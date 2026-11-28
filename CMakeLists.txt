@@ -336,6 +336,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/main.qml
             src/desktop/ui/qml/themes/FluxTheme.qml
             src/desktop/ui/qml/views/HomeHubView.qml
+            src/desktop/ui/qml/views/HomeHubColumnCard.qml
             src/desktop/ui/qml/views/MultiGroupDots.qml
             src/desktop/ui/qml/views/HomeTopBar.qml
             src/desktop/ui/qml/views/RepoCardDelegate.qml
@@ -359,6 +360,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffHunkView.qml
             src/desktop/ui/qml/views/DiffBlameView.qml
             src/desktop/ui/qml/views/MarkdownPreviewView.qml
+            src/desktop/ui/qml/views/MarkdownBlockDelegate.qml
             src/desktop/ui/qml/views/MarkdownToolbar.qml
             src/desktop/ui/qml/views/MarkdownTocSidebar.qml
             src/desktop/ui/qml/views/RichFilePreviewView.qml
@@ -373,6 +375,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/StashManagerModal.qml
             src/desktop/ui/qml/views/ConflictResolverModal.qml
             src/desktop/ui/qml/views/CommitHistoryPanel.qml
+            src/desktop/ui/qml/views/CommitDiffViewerPane.qml
+            src/desktop/ui/qml/views/CommitDragGhostOverlay.qml
             src/desktop/ui/qml/views/CommitFilesPane.qml
             src/desktop/ui/qml/views/WipSectionCard.qml
             src/desktop/ui/qml/views/WipCommitBox.qml
@@ -411,6 +415,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxUiUtils.js
             src/desktop/ui/qml/views/FluxClipboard.qml
             src/desktop/ui/qml/views/CloneRepositoryModal.qml
+            src/desktop/ui/qml/views/CloneProviderHeaderCard.qml
+            src/desktop/ui/qml/views/CloneStatusSection.qml
             src/desktop/ui/qml/views/RemoteAccessGuide.qml
             src/desktop/ui/qml/views/CustomServerPopup.qml
             src/desktop/ui/qml/views/ProviderSidebar.qml
@@ -430,6 +436,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalHeaderBar.qml
             src/desktop/ui/qml/views/TerminalPagerFooter.qml
             src/desktop/ui/qml/views/TerminalPromptBar.qml
+            src/desktop/ui/qml/views/TerminalDockContainer.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
             assets/logo.png

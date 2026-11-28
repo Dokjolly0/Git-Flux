@@ -287,171 +287,112 @@ Item {
                 // -------------------------------------------------------------
                 // COLUMN 1: REPOSITORIES
                 // -------------------------------------------------------------
-                Rectangle {
+                HomeHubColumnCard {
                     visible: Boolean(homeHubVm && homeHubVm.showRepositories)
                     SplitView.preferredWidth: parent.width / root.visibleColumnCount
                     SplitView.minimumWidth: 340
                     SplitView.fillWidth: (root.visibleColumnCount === 1) || Boolean(homeHubVm && !homeHubVm.showGroups && !homeHubVm.showWorkspaces)
-                    color: fluxTheme.surface
-                    radius: 14
-                    border.color: fluxTheme.borderSubtle
-                    border.width: 1
+                    theme: fluxTheme
+                    titleText: "Repositories"
+                    count: homeHubVm.repositoriesCount
+                    countBgColor: fluxTheme.infoBg
+                    countBorderColor: fluxTheme.info
+                    countTextColor: fluxTheme.accentCyan
+                    addHoverBorderColor: fluxTheme.accentCyan
+                    onAddClicked: hubDialogs.openAddRepoFolder()
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 12
+                    // Repo List
+                    ListView {
+                        id: repoListView
+                        SmoothWheelScroller {}
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        flickableDirection: Flickable.VerticalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 6000
+                        flickDeceleration: 1000
+                        ScrollBar.vertical: FluxScrollBar {}
+                        model: homeHubVm.repositories
+                        spacing: 8
 
-                        // Col Header
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: "Repositories"
-                                color: fluxTheme.textPrimary
-                                font.pixelSize: 15
-                                font.bold: true
-                            }
-                            Rectangle {
-                                height: 22
-                                width: repoCountText.implicitWidth + 14
-                                radius: 11
-                                color: fluxTheme.infoBg
-                                border.color: fluxTheme.info
-                                border.width: 1
-                                Text {
-                                    id: repoCountText
-                                    anchors.centerIn: parent
-                                    text: homeHubVm.repositoriesCount
-                                    color: fluxTheme.accentCyan
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            Button {
-                                text: "+"
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                hoverEnabled: true
-                                onClicked: hubDialogs.openAddRepoFolder()
-                                contentItem: Text {
-                                    text: "+"
-                                    color: parent.hovered ? fluxTheme.textPrimary : fluxTheme.textMuted
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                background: Rectangle {
-                                    color: parent.hovered ? fluxTheme.cardHover : fluxTheme.surfaceElevated
-                                    radius: 8
-                                    border.color: parent.hovered ? fluxTheme.accentCyan : fluxTheme.border
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: fluxTheme.animFast
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Repo List
-                        ListView {
-                            id: repoListView
-                            SmoothWheelScroller {}
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            flickableDirection: Flickable.VerticalFlick
-                            boundsBehavior: Flickable.StopAtBounds
-                            maximumFlickVelocity: 6000
-                            flickDeceleration: 1000
-                            ScrollBar.vertical: FluxScrollBar {
-                            }
-                            model: homeHubVm.repositories
-                            spacing: 8
-
-                            delegate: RepoCardDelegate {
-                                width: repoListView.width
-                                hubVm: root.homeHubVmRef
-                                dragContainer: root
-                                isDraggingRepo: root.isDraggingRepo
-                                onReconnectRequested: function(repoId) { hubDialogs.openReconnectFolder(repoId); }
-                                onRenameRequested: function(repoId, displayName) { hubDialogs.openRenameRepo(repoId, displayName); }
-                                onAddToGroupRequested: function(repoId, displayName) { hubDialogs.openAddRepoToGroups(repoId, displayName); }
-                                onDragStarted: function(repoId, repoName) { root.startDraggingRepo(repoId, repoName); }
-                                onDragMoved: function(rootX, rootY) {
-                                    dragGhostRepo.x = rootX - dragGhostRepo.width / 2;
-                                    dragGhostRepo.y = rootY - dragGhostRepo.height / 2;
-                                    const grp = root.findGroupAtRootPos(rootX, rootY);
-                                    if (grp) {
-                                        root.hoveredGroupId = grp.id;
-                                        root.hoveredGroupName = grp.name;
+                        delegate: RepoCardDelegate {
+                            width: repoListView.width
+                            hubVm: root.homeHubVmRef
+                            dragContainer: root
+                            isDraggingRepo: root.isDraggingRepo
+                            onReconnectRequested: function(repoId) { hubDialogs.openReconnectFolder(repoId); }
+                            onRenameRequested: function(repoId, displayName) { hubDialogs.openRenameRepo(repoId, displayName); }
+                            onAddToGroupRequested: function(repoId, displayName) { hubDialogs.openAddRepoToGroups(repoId, displayName); }
+                            onDragStarted: function(repoId, repoName) { root.startDraggingRepo(repoId, repoName); }
+                            onDragMoved: function(rootX, rootY) {
+                                dragGhostRepo.x = rootX - dragGhostRepo.width / 2;
+                                dragGhostRepo.y = rootY - dragGhostRepo.height / 2;
+                                const grp = root.findGroupAtRootPos(rootX, rootY);
+                                if (grp) {
+                                    root.hoveredGroupId = grp.id;
+                                    root.hoveredGroupName = grp.name;
+                                    root.hoveredWorkspaceId = "";
+                                    root.hoveredWorkspaceName = "";
+                                } else {
+                                    const ws = root.findWorkspaceAtRootPos(rootX, rootY);
+                                    if (ws) {
+                                        root.hoveredWorkspaceId = ws.id;
+                                        root.hoveredWorkspaceName = ws.name;
+                                        root.hoveredGroupId = "";
+                                        root.hoveredGroupName = "";
+                                    } else {
+                                        root.hoveredGroupId = "";
+                                        root.hoveredGroupName = "";
                                         root.hoveredWorkspaceId = "";
                                         root.hoveredWorkspaceName = "";
-                                    } else {
-                                        const ws = root.findWorkspaceAtRootPos(rootX, rootY);
-                                        if (ws) {
-                                            root.hoveredWorkspaceId = ws.id;
-                                            root.hoveredWorkspaceName = ws.name;
-                                            root.hoveredGroupId = "";
-                                            root.hoveredGroupName = "";
-                                        } else {
-                                            root.hoveredGroupId = "";
-                                            root.hoveredGroupName = "";
-                                            root.hoveredWorkspaceId = "";
-                                            root.hoveredWorkspaceName = "";
-                                        }
                                     }
                                 }
-                                onDragEnded: function() {
-                                    const rId = root.draggedRepoId;
-                                    const rName = root.draggedRepoName;
-                                    const gId = root.hoveredGroupId;
-                                    const gName = root.hoveredGroupName;
-                                    const wId = root.hoveredWorkspaceId;
-                                    const wName = root.hoveredWorkspaceName;
-                                    root.clearDragState();
-                                    if (gId && gId.length > 0) {
-                                        root.dropRepoOnGroup(gId, gName, rId, rName);
-                                    } else if (wId && wId.length > 0) {
-                                        root.dropRepoOnWorkspace(wId, wName, rId, rName);
-                                    }
-                                }
-                                onDragCanceled: root.clearDragState()
                             }
+                            onDragEnded: function() {
+                                const rId = root.draggedRepoId;
+                                const rName = root.draggedRepoName;
+                                const gId = root.hoveredGroupId;
+                                const gName = root.hoveredGroupName;
+                                const wId = root.hoveredWorkspaceId;
+                                const wName = root.hoveredWorkspaceName;
+                                root.clearDragState();
+                                if (gId && gId.length > 0) {
+                                    root.dropRepoOnGroup(gId, gName, rId, rName);
+                                } else if (wId && wId.length > 0) {
+                                    root.dropRepoOnWorkspace(wId, wName, rId, rName);
+                                }
+                            }
+                            onDragCanceled: root.clearDragState()
+                        }
 
-                            // Empty State
-                            Rectangle {
+                        // Empty State
+                        Rectangle {
+                            anchors.centerIn: parent
+                            visible: homeHubVm.repositoriesCount === 0
+                            color: "transparent"
+                            width: 260
+                            height: 110
+
+                            ColumnLayout {
                                 anchors.centerIn: parent
-                                visible: homeHubVm.repositoriesCount === 0
-                                color: "transparent"
-                                width: 260
-                                height: 110
+                                spacing: 10
 
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 10
+                                Text {
+                                    text: "Nessun repository registrato."
+                                    color: fluxTheme.textMuted
+                                    font.pixelSize: 13
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.alignment: Qt.AlignHCenter
+                                }
 
-                                    Text {
-                                        text: "Nessun repository registrato."
-                                        color: fluxTheme.textMuted
-                                        font.pixelSize: 13
-                                        horizontalAlignment: Text.AlignHCenter
-                                        Layout.alignment: Qt.AlignHCenter
-                                    }
-
-                                    FluxActionButton {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: "📁 Sfoglia cartella..."
-                                        textColor: fluxTheme.accentCyan
-                                        fontBold: true
-                                        fontPixelSize: 12
-                                        onClicked: hubDialogs.openAddRepoFolder()
-                                    }
+                                FluxActionButton {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: "📁 Sfoglia cartella..."
+                                    textColor: fluxTheme.accentCyan
+                                    fontBold: true
+                                    fontPixelSize: 12
+                                    onClicked: hubDialogs.openAddRepoFolder()
                                 }
                             }
                         }
@@ -461,143 +402,84 @@ Item {
                 // -------------------------------------------------------------
                 // COLUMN 2: GROUPS
                 // -------------------------------------------------------------
-                Rectangle {
+                HomeHubColumnCard {
                     visible: Boolean(homeHubVm && homeHubVm.showGroups)
                     SplitView.preferredWidth: parent.width / root.visibleColumnCount
                     SplitView.minimumWidth: 340
                     SplitView.fillWidth: (root.visibleColumnCount === 1) || Boolean(homeHubVm && !homeHubVm.showWorkspaces)
-                    color: fluxTheme.surface
-                    radius: 14
-                    border.color: fluxTheme.borderSubtle
-                    border.width: 1
+                    theme: fluxTheme
+                    titleText: "Gruppi"
+                    count: homeHubVm.groupsCount
+                    countBgColor: Qt.alpha(fluxTheme.accentPurple, 0.22)
+                    countBorderColor: fluxTheme.accentPurple
+                    countTextColor: fluxTheme.accentPurple
+                    addHoverBorderColor: fluxTheme.accentPurple
+                    onAddClicked: hubDialogs.openCreateGroup()
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 12
+                    // Group List
+                    ListView {
+                        id: groupListView
+                        SmoothWheelScroller {}
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        flickableDirection: Flickable.VerticalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 6000
+                        flickDeceleration: 1000
+                        ScrollBar.vertical: FluxScrollBar {}
+                        model: homeHubVm.groups
+                        spacing: 8
 
-                        // Col Header
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: "Gruppi"
-                                color: fluxTheme.textPrimary
-                                font.pixelSize: 15
-                                font.bold: true
-                            }
-                            Rectangle {
-                                height: 22
-                                width: groupCountText.implicitWidth + 14
-                                radius: 11
-                                color: Qt.alpha(fluxTheme.accentPurple, 0.22)
-                                border.color: fluxTheme.accentPurple
-                                border.width: 1
-                                Text {
-                                    id: groupCountText
-                                    anchors.centerIn: parent
-                                    text: homeHubVm.groupsCount
-                                    color: fluxTheme.accentPurple
-                                    font.pixelSize: 11
-                                    font.bold: true
+                        delegate: GroupCardDelegate {
+                            width: groupListView.width
+                            hubVm: root.homeHubVmRef
+                            dragContainer: root
+                            isDraggingRepo: root.isDraggingRepo
+                            isDraggingGroup: root.isDraggingGroup
+                            hoveredGroupId: root.hoveredGroupId
+                            onEditRequested: function(groupId, groupName, colorHex) { hubDialogs.openEditGroup(groupId, groupName, colorHex); }
+                            onAddRepoRequested: function(groupId, groupName) { hubDialogs.openAddRepoToGroup(groupId, groupName); }
+                            onFetchRequested: function(groupId) {
+                                if (typeof batchOperationsVm !== "undefined" && batchOperationsVm) {
+                                    batchOperationsVm.fetchGroup(groupId);
+                                    batchProgressModal.open();
                                 }
                             }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            Button {
-                                text: "+"
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                hoverEnabled: true
-                                onClicked: hubDialogs.openCreateGroup()
-                                contentItem: Text {
-                                    text: "+"
-                                    color: parent.hovered ? fluxTheme.textPrimary : fluxTheme.textMuted
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                background: Rectangle {
-                                    color: parent.hovered ? fluxTheme.cardHover : fluxTheme.surfaceElevated
-                                    radius: 8
-                                    border.color: parent.hovered ? fluxTheme.accentPurple : fluxTheme.border
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: fluxTheme.animFast
-                                        }
-                                    }
+                            onDragStarted: function(groupId, groupName, colorVal) { root.startDraggingGroup(groupId, groupName, colorVal); }
+                            onDragMoved: function(rootX, rootY) {
+                                dragGhostGroup.x = rootX - dragGhostGroup.width / 2;
+                                dragGhostGroup.y = rootY - dragGhostGroup.height / 2;
+                                const ws = root.findWorkspaceAtRootPos(rootX, rootY);
+                                if (ws) {
+                                    root.hoveredWorkspaceId = ws.id;
+                                    root.hoveredWorkspaceName = ws.name;
+                                } else {
+                                    root.hoveredWorkspaceId = "";
+                                    root.hoveredWorkspaceName = "";
                                 }
                             }
+                            onDragEnded: function() {
+                                const gId = root.draggedGroupId;
+                                const gName = root.draggedGroupName;
+                                const wId = root.hoveredWorkspaceId;
+                                const wName = root.hoveredWorkspaceName;
+                                root.clearDragState();
+                                if (wId && wId.length > 0) {
+                                    root.dropGroupOnWorkspace(wId, wName, gId, gName);
+                                }
+                            }
+                            onDragCanceled: root.clearDragState()
                         }
 
-                        // Group List
-                        ListView {
-                            id: groupListView
-                            SmoothWheelScroller {}
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            flickableDirection: Flickable.VerticalFlick
-                            boundsBehavior: Flickable.StopAtBounds
-                            maximumFlickVelocity: 6000
-                            flickDeceleration: 1000
-                            ScrollBar.vertical: FluxScrollBar {
-                            }
-                            model: homeHubVm.groups
-                            spacing: 8
-
-                            delegate: GroupCardDelegate {
-                                width: groupListView.width
-                                hubVm: root.homeHubVmRef
-                                dragContainer: root
-                                isDraggingRepo: root.isDraggingRepo
-                                isDraggingGroup: root.isDraggingGroup
-                                hoveredGroupId: root.hoveredGroupId
-                                onEditRequested: function(groupId, groupName, colorHex) { hubDialogs.openEditGroup(groupId, groupName, colorHex); }
-                                onAddRepoRequested: function(groupId, groupName) { hubDialogs.openAddRepoToGroup(groupId, groupName); }
-                                onFetchRequested: function(groupId) {
-                                    if (typeof batchOperationsVm !== "undefined" && batchOperationsVm) {
-                                        batchOperationsVm.fetchGroup(groupId);
-                                        batchProgressModal.open();
-                                    }
-                                }
-                                onDragStarted: function(groupId, groupName, colorVal) { root.startDraggingGroup(groupId, groupName, colorVal); }
-                                onDragMoved: function(rootX, rootY) {
-                                    dragGhostGroup.x = rootX - dragGhostGroup.width / 2;
-                                    dragGhostGroup.y = rootY - dragGhostGroup.height / 2;
-                                    const ws = root.findWorkspaceAtRootPos(rootX, rootY);
-                                    if (ws) {
-                                        root.hoveredWorkspaceId = ws.id;
-                                        root.hoveredWorkspaceName = ws.name;
-                                    } else {
-                                        root.hoveredWorkspaceId = "";
-                                        root.hoveredWorkspaceName = "";
-                                    }
-                                }
-                                onDragEnded: function() {
-                                    const gId = root.draggedGroupId;
-                                    const gName = root.draggedGroupName;
-                                    const wId = root.hoveredWorkspaceId;
-                                    const wName = root.hoveredWorkspaceName;
-                                    root.clearDragState();
-                                    if (wId && wId.length > 0) {
-                                        root.dropGroupOnWorkspace(wId, wName, gId, gName);
-                                    }
-                                }
-                                onDragCanceled: root.clearDragState()
-                            }
-
-                            // Empty State
-                            Text {
-                                anchors.centerIn: parent
-                                visible: homeHubVm.groupsCount === 0
-                                text: "Nessun gruppo creato.\nOrganizza i repo in gruppi con '+ Gruppo'."
-                                color: fluxTheme.textPlaceholder
-                                font.pixelSize: 12
-                                horizontalAlignment: Text.AlignHCenter
-                            }
+                        // Empty State
+                        Text {
+                            anchors.centerIn: parent
+                            visible: homeHubVm.groupsCount === 0
+                            text: "Nessun gruppo creato.\nOrganizza i repo in gruppi con '+ Gruppo'."
+                            color: fluxTheme.textPlaceholder
+                            font.pixelSize: 12
+                            horizontalAlignment: Text.AlignHCenter
                         }
                     }
                 }
@@ -605,122 +487,63 @@ Item {
                 // -------------------------------------------------------------
                 // COLUMN 3: WORKSPACES
                 // -------------------------------------------------------------
-                Rectangle {
+                HomeHubColumnCard {
                     visible: Boolean(homeHubVm && homeHubVm.showWorkspaces)
                     SplitView.preferredWidth: parent.width / root.visibleColumnCount
                     SplitView.minimumWidth: 340
                     SplitView.fillWidth: true
-                    color: fluxTheme.surface
-                    radius: 14
-                    border.color: fluxTheme.borderSubtle
-                    border.width: 1
+                    theme: fluxTheme
+                    titleText: "Workspace"
+                    count: homeHubVm.workspacesCount
+                    countBgColor: fluxTheme.successBg
+                    countBorderColor: fluxTheme.success
+                    countTextColor: fluxTheme.accentTeal
+                    addHoverBorderColor: fluxTheme.accentTeal
+                    onAddClicked: hubDialogs.openCreateWorkspace()
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 12
+                    // Workspace List
+                    ListView {
+                        id: wsListView
+                        SmoothWheelScroller {}
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        flickableDirection: Flickable.VerticalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 6000
+                        flickDeceleration: 1000
+                        ScrollBar.vertical: FluxScrollBar {}
+                        model: homeHubVm.workspaces
+                        spacing: 8
 
-                        // Col Header
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: "Workspace"
-                                color: fluxTheme.textPrimary
-                                font.pixelSize: 15
-                                font.bold: true
-                            }
-                            Rectangle {
-                                height: 22
-                                width: wsCountText.implicitWidth + 14
-                                radius: 11
-                                color: fluxTheme.successBg
-                                border.color: fluxTheme.success
-                                border.width: 1
-                                Text {
-                                    id: wsCountText
-                                    anchors.centerIn: parent
-                                    text: homeHubVm.workspacesCount
-                                    color: fluxTheme.accentTeal
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            Button {
-                                text: "+"
-                                Layout.preferredWidth: 28
-                                Layout.preferredHeight: 28
-                                hoverEnabled: true
-                                onClicked: hubDialogs.openCreateWorkspace()
-                                contentItem: Text {
-                                    text: "+"
-                                    color: parent.hovered ? fluxTheme.textPrimary : fluxTheme.textMuted
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                background: Rectangle {
-                                    color: parent.hovered ? fluxTheme.cardHover : fluxTheme.surfaceElevated
-                                    radius: 8
-                                    border.color: parent.hovered ? fluxTheme.accentTeal : fluxTheme.border
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: fluxTheme.animFast
-                                        }
-                                    }
+                        delegate: WorkspaceCardDelegate {
+                            width: wsListView.width
+                            hubVm: root.homeHubVmRef
+                            isDraggingRepo: root.isDraggingRepo
+                            isDraggingGroup: root.isDraggingGroup
+                            hoveredWorkspaceId: root.hoveredWorkspaceId
+                            draggedGroupColor: root.draggedGroupColor
+                            draggedGroupName: root.draggedGroupName
+                            draggedRepoName: root.draggedRepoName
+                            onEditRequested: function(workspaceId, workspaceName, colorHex) { hubDialogs.openEditWorkspace(workspaceId, workspaceName, colorHex); }
+                            onAddRepoRequested: function(workspaceId, workspaceName) { hubDialogs.openAddRepoToWorkspace(workspaceId, workspaceName); }
+                            onAddGroupRequested: function(workspaceId, workspaceName) { hubDialogs.openAddGroupToWorkspace(workspaceId, workspaceName); }
+                            onFetchRequested: function(workspaceId) {
+                                if (typeof batchOperationsVm !== "undefined" && batchOperationsVm) {
+                                    batchOperationsVm.fetchWorkspace(workspaceId);
+                                    batchProgressModal.open();
                                 }
                             }
                         }
 
-                        // Workspace List
-                        ListView {
-                            id: wsListView
-                            SmoothWheelScroller {}
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            flickableDirection: Flickable.VerticalFlick
-                            boundsBehavior: Flickable.StopAtBounds
-                            maximumFlickVelocity: 6000
-                            flickDeceleration: 1000
-                            ScrollBar.vertical: FluxScrollBar {
-                            }
-                            model: homeHubVm.workspaces
-                            spacing: 8
-
-                            delegate: WorkspaceCardDelegate {
-                                width: wsListView.width
-                                hubVm: root.homeHubVmRef
-                                isDraggingRepo: root.isDraggingRepo
-                                isDraggingGroup: root.isDraggingGroup
-                                hoveredWorkspaceId: root.hoveredWorkspaceId
-                                draggedGroupColor: root.draggedGroupColor
-                                draggedGroupName: root.draggedGroupName
-                                draggedRepoName: root.draggedRepoName
-                                onEditRequested: function(workspaceId, workspaceName, colorHex) { hubDialogs.openEditWorkspace(workspaceId, workspaceName, colorHex); }
-                                onAddRepoRequested: function(workspaceId, workspaceName) { hubDialogs.openAddRepoToWorkspace(workspaceId, workspaceName); }
-                                onAddGroupRequested: function(workspaceId, workspaceName) { hubDialogs.openAddGroupToWorkspace(workspaceId, workspaceName); }
-                                onFetchRequested: function(workspaceId) {
-                                    if (typeof batchOperationsVm !== "undefined" && batchOperationsVm) {
-                                        batchOperationsVm.fetchWorkspace(workspaceId);
-                                        batchProgressModal.open();
-                                    }
-                                }
-                            }
-
-                            // Empty State
-                            Text {
-                                anchors.centerIn: parent
-                                visible: homeHubVm.workspacesCount === 0
-                                text: "Nessun workspace configurato.\nCrea un ambiente persistente con '+ Workspace'."
-                                color: fluxTheme.textPlaceholder
-                                font.pixelSize: 12
-                                horizontalAlignment: Text.AlignHCenter
-                            }
+                        // Empty State
+                        Text {
+                            anchors.centerIn: parent
+                            visible: homeHubVm.workspacesCount === 0
+                            text: "Nessun workspace configurato.\nCrea un ambiente persistente con '+ Workspace'."
+                            color: fluxTheme.textPlaceholder
+                            font.pixelSize: 12
+                            horizontalAlignment: Text.AlignHCenter
                         }
                     }
                 }

@@ -675,190 +675,30 @@ Rectangle {
                     }
 
                     // 1B. FULL-SIZE DIFF & BLAME VIEWER
-                    ColumnLayout {
+                    CommitDiffViewerPane {
                         anchors.fill: parent
                         visible: root.isDiffOpen
-                        spacing: 0
-
-                        Rectangle {
-                            visible: root.isMultiSelectMode && root.selectedFile !== null && (root.activeDiffFileCommits.length > 0 || (root.branchManager && root.branchManager.isMultiSelectContiguousRange))
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            color: root.theme.surface
-                            border.color: root.theme.borderSubtle
-                            border.width: 1
-
-                            Flickable {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                contentWidth: diffCommitChipsRow.implicitWidth
-                                contentHeight: height
-                                clip: true
-                                flickableDirection: Flickable.HorizontalFlick
-
-                                Row {
-                                    id: diffCommitChipsRow
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 6
-
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "Confronto:"
-                                        color: root.theme.textMuted
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                    }
-
-                                    Rectangle {
-                                        visible: Boolean(root.branchManager && root.branchManager.isMultiSelectContiguousRange)
-                                        height: 24
-                                        width: totalDiffChipText.implicitWidth + 16
-                                        radius: 12
-                                        color: root.activeDiffCommitSha === "" ? root.theme.infoBg : (totalDiffChipMa.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated)
-                                        border.color: root.activeDiffCommitSha === "" ? root.theme.accentCyan : root.theme.border
-                                        border.width: 1
-
-                                        Text {
-                                            id: totalDiffChipText
-                                            anchors.centerIn: parent
-                                            text: "∑ Diff totale (" + (root.branchManager ? root.branchManager.effectiveSelectedCommitsCount : 0) + " commit)"
-                                            color: root.activeDiffCommitSha === "" ? root.theme.infoText : root.theme.textMuted
-                                            font.pixelSize: 11
-                                            font.bold: root.activeDiffCommitSha === ""
-                                        }
-
-                                        MouseArea {
-                                            id: totalDiffChipMa
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (root.selectedFile) {
-                                                    root.openMultiCommitFileDiff(root.selectedFile, "");
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: root.activeDiffFileCommits
-
-                                        delegate: Rectangle {
-                                            id: commitAttrChip
-                                            required property var modelData
-                                            readonly property bool isActiveChip: root.activeDiffCommitSha === commitAttrChip.modelData.sha
-                                            height: 24
-                                            width: Math.min(240, chipInnerRow.implicitWidth + 16)
-                                            radius: 12
-                                            color: commitAttrChip.isActiveChip ? root.theme.infoBg : (chipMa.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated)
-                                            border.color: commitAttrChip.isActiveChip ? root.theme.accentCyan : root.theme.border
-                                            border.width: 1
-
-                                            Row {
-                                                id: chipInnerRow
-                                                anchors.centerIn: parent
-                                                spacing: 5
-                                                Text {
-                                                    text: commitAttrChip.modelData.shortSha || ""
-                                                    color: commitAttrChip.isActiveChip ? root.theme.accentCyan : root.theme.infoText
-                                                    font.family: "monospace"
-                                                    font.pixelSize: 10
-                                                    font.bold: true
-                                                }
-                                                Text {
-                                                    text: commitAttrChip.modelData.subject || ""
-                                                    color: commitAttrChip.isActiveChip ? root.theme.textPrimary : root.theme.textSecondary
-                                                    font.pixelSize: 10
-                                                    elide: Text.ElideRight
-                                                    width: Math.min(implicitWidth, 155)
-                                                }
-                                            }
-
-                                            MouseArea {
-                                                id: chipMa
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                ToolTip.visible: containsMouse
-                                                ToolTip.delay: 300
-                                                ToolTip.text: (commitAttrChip.modelData.shortSha || "") + " — " + (commitAttrChip.modelData.subject || "") +
-                                                              (commitAttrChip.modelData.authorName ? ("\nAutore: " + commitAttrChip.modelData.authorName) : "") +
-                                                              "\n+" + (commitAttrChip.modelData.additions || 0) + " / -" + (commitAttrChip.modelData.deletions || 0)
-                                                onClicked: {
-                                                    if (root.selectedFile) {
-                                                        root.openMultiCommitFileDiff(root.selectedFile, commitAttrChip.modelData.sha);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        theme: root.theme
+                        sessionVm: root.sessionVm
+                        branchManager: root.branchManager
+                        isMultiSelectMode: root.isMultiSelectMode
+                        selectedFile: root.selectedFile
+                        activeDiffCommitSha: root.activeDiffCommitSha
+                        activeDiffFileCommits: root.activeDiffFileCommits
+                        onOpenMultiCommitFileDiffRequested: function (file, sha) {
+                            root.openMultiCommitFileDiff(file, sha);
                         }
-
-                        DiffViewerPanel {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            showBackButton: true
-                            diffViewer: root.sessionVm ? root.sessionVm.commitDiffViewer : null
-                            onBackRequested: root.closeFileDiff()
-                        }
+                        onBackRequested: root.closeFileDiff()
                     }
                 }
 
-                // Vertical Drag Resize Handle between Graph/Diff and Bottom Terminal
-                Rectangle {
-                    visible: root.isTerminalVisible
+                TerminalDockContainer {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 6
-                    color: "transparent"
-                    z: 20
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 44
-                        height: 2
-                        radius: 1
-                        color: (resizeHandleMa.containsMouse || resizeHandleMa.pressed) ? root.theme.accentCyan : root.theme.borderSubtle
-                        Behavior on color { ColorAnimation { duration: root.theme.animFast } }
-                    }
-
-                    MouseArea {
-                        id: resizeHandleMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.SizeVerCursor
-                        property real dragStartY: 0
-                        property real dragStartHeight: 280
-
-                        onPressed: function (mouse) {
-                            dragStartY = mapToItem(leftColumnHost, 0, mouse.y).y;
-                            dragStartHeight = terminalDock.height;
-                            if (root.terminalVm && root.terminalVm.isMaximized) {
-                                root.terminalVm.isMaximized = false;
-                            }
-                        }
-
-                        onPositionChanged: function (mouse) {
-                            if (!pressed) return;
-                            const currentY = mapToItem(leftColumnHost, 0, mouse.y).y;
-                            const delta = dragStartY - currentY;
-                            const maxH = Math.max(220, leftColumnHost.height - 166);
-                            root.terminalHeight = Math.max(150, Math.min(maxH, dragStartHeight + delta));
-                        }
-                    }
-                }
-
-                TerminalDockPanel {
-                    id: terminalDock
-                    visible: root.isTerminalVisible
+                    theme: root.theme
                     terminalVm: root.terminalVm
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: (root.terminalVm && root.terminalVm.isMaximized)
-                        ? Math.max(260, leftColumnHost.height * 0.70)
-                        : Math.max(150, Math.min(root.terminalHeight, Math.max(220, leftColumnHost.height - 166)))
-                    z: 30
+                    hostItem: leftColumnHost
+                    terminalHeight: root.terminalHeight
+                    onTerminalHeightChangedRequested: function (nextHeight) { root.terminalHeight = nextHeight; }
                 }
             }
         }
@@ -896,48 +736,11 @@ Rectangle {
     }
 
     // FLOATING DRAG GHOST (Badge Drag & Drop)
-    Rectangle {
+    CommitDragGhostOverlay {
         id: dragGhostBadge
-        visible: false
-        z: 99999
-        width: Math.max(160, dragGhostLabel.implicitWidth + 32)
-        height: 28
-        radius: 6
-        color: (root.hoveredTargetBranch !== "") ? root.theme.accentBlue : root.theme.infoBg
-        border.color: (root.hoveredTargetBranch !== "") ? root.theme.infoText : root.theme.accentCyan
-        border.width: (root.hoveredTargetBranch !== "") ? 2 : 1.5
-        opacity: 0.95
-
-        Behavior on color {
-            ColorAnimation { duration: 100 }
-        }
-        Behavior on border.color {
-            ColorAnimation { duration: 100 }
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 8
-
-            Text {
-                text: (root.hoveredTargetBranch !== "") ? "🔀" : "🌿"
-                font.pixelSize: 13
-            }
-
-            Text {
-                id: dragGhostLabel
-                text: (root.hoveredTargetBranch !== "")
-                    ? (root.draggingBranchName + " ➔ " + root.hoveredTargetBranch + " (Rilascia per unire)")
-                    : (root.draggingBranchName + " (Trascina su un altro branch)")
-                color: root.theme.selectionText
-                font.pixelSize: 11
-                font.bold: true
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-        }
+        theme: root.theme
+        draggingBranchName: root.draggingBranchName
+        hoveredTargetBranch: root.hoveredTargetBranch
     }
 
     CommitGraphMenus {
