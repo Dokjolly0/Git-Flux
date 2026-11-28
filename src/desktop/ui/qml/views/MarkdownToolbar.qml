@@ -32,78 +32,45 @@ Rectangle {
         spacing: 8
 
         // TOC Drawer Toggle
-        Button {
+        FluxActionButton {
             id: tocBtn
             Layout.preferredHeight: 26
-            leftPadding: 9
-            rightPadding: 9
-            hoverEnabled: true
+            horizontalPadding: 9
+            contentSpacing: 5
+            cornerRadius: 7
             enabled: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc && toolbarRoot.diffViewer.markdownToc.length > 0)
             opacity: enabled ? 1.0 : 0.45
-            background: Rectangle {
-                color: toolbarRoot.showToc ? toolbarRoot.theme.infoBg : (tocBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface)
-                radius: 7
-                border.color: toolbarRoot.showToc ? toolbarRoot.theme.accentCyan : toolbarRoot.theme.border
-                border.width: 1
-                Behavior on color {
-                    ColorAnimation {
-                        duration: toolbarRoot.theme.animFast
-                    }
-                }
+            iconText: "📑"
+            iconPixelSize: 10
+            text: {
+                const tocCount = (toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc) ? toolbarRoot.diffViewer.markdownToc.length : 0;
+                return "Indice" + (tocCount > 0 ? (" (" + tocCount + ")") : "");
             }
-            contentItem: RowLayout {
-                spacing: 5
-                Text {
-                    text: "📑"
-                    font.pixelSize: 10
-                }
-                Text {
-                    text: {
-                        const tocCount = (toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc) ? toolbarRoot.diffViewer.markdownToc.length : 0;
-                        return "Indice" + (tocCount > 0 ? (" (" + tocCount + ")") : "");
-                    }
-                    color: toolbarRoot.showToc ? toolbarRoot.theme.accentCyan : toolbarRoot.theme.textSecondary
-                    font.pixelSize: 11
-                    font.bold: toolbarRoot.showToc
-                }
-            }
+            baseColor: toolbarRoot.showToc ? toolbarRoot.theme.infoBg : toolbarRoot.theme.surface
+            hoverColor: toolbarRoot.showToc ? toolbarRoot.theme.infoBg : toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.showToc ? toolbarRoot.theme.accentCyan : toolbarRoot.theme.border
+            textColor: toolbarRoot.showToc ? toolbarRoot.theme.accentCyan : toolbarRoot.theme.textSecondary
+            fontBold: toolbarRoot.showToc
             onClicked: toolbarRoot.toggleTocRequested()
         }
 
         // Rich Diff Toggle & Jump to Next Change
-        Button {
+        FluxActionButton {
             id: richDiffBtn
-            Layout.preferredHeight: 26
-            leftPadding: 9
-            rightPadding: 9
-            hoverEnabled: true
             readonly property bool isActive: toolbarRoot.diffViewer ? toolbarRoot.diffViewer.showMarkdownRichDiff : true
-            background: Rectangle {
-                color: richDiffBtn.isActive ? toolbarRoot.theme.successBg : (richDiffBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface)
-                radius: 7
-                border.color: richDiffBtn.isActive ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.border
-                border.width: 1
-                Behavior on color {
-                    ColorAnimation {
-                        duration: toolbarRoot.theme.animFast
-                    }
-                }
-            }
-            contentItem: RowLayout {
-                spacing: 5
-                Rectangle {
-                    Layout.preferredWidth: 7
-                    Layout.preferredHeight: 7
-                    radius: 3.5
-                    color: richDiffBtn.isActive ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.textMuted
-                }
-                Text {
-                    text: "Rich Diff" + (toolbarRoot.changedBlocksCount > 0 ? (" (" + toolbarRoot.changedBlocksCount + ")") : "")
-                    color: richDiffBtn.isActive ? toolbarRoot.theme.successText : toolbarRoot.theme.textMuted
-                    font.pixelSize: 11
-                    font.bold: richDiffBtn.isActive
-                }
-            }
+            Layout.preferredHeight: 26
+            horizontalPadding: 9
+            contentSpacing: 5
+            cornerRadius: 7
+            iconText: "●"
+            iconPixelSize: 8
+            iconColor: isActive ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.textMuted
+            text: "Rich Diff" + (toolbarRoot.changedBlocksCount > 0 ? (" (" + toolbarRoot.changedBlocksCount + ")") : "")
+            baseColor: isActive ? toolbarRoot.theme.successBg : toolbarRoot.theme.surface
+            hoverColor: isActive ? toolbarRoot.theme.successBg : toolbarRoot.theme.cardHover
+            baseBorderColor: isActive ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.border
+            textColor: isActive ? toolbarRoot.theme.successText : toolbarRoot.theme.textMuted
+            fontBold: isActive
             onClicked: {
                 if (toolbarRoot.diffViewer) {
                     toolbarRoot.diffViewer.setShowMarkdownRichDiff(!toolbarRoot.diffViewer.showMarkdownRichDiff);
@@ -111,30 +78,18 @@ Rectangle {
             }
         }
 
-        Button {
+        FluxActionButton {
             id: nextChangeBtn
             visible: toolbarRoot.changedBlocksCount > 0
             Layout.preferredHeight: 26
-            leftPadding: 9
-            rightPadding: 9
-            hoverEnabled: true
-            background: Rectangle {
-                color: nextChangeBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface
-                radius: 7
-                border.color: toolbarRoot.theme.border
-                border.width: 1
-                Behavior on color {
-                    ColorAnimation {
-                        duration: toolbarRoot.theme.animFast
-                    }
-                }
-            }
-            contentItem: Text {
-                text: "↓ Prossima modifica"
-                color: toolbarRoot.theme.accentCyan
-                font.pixelSize: 11
-                font.bold: true
-            }
+            horizontalPadding: 9
+            cornerRadius: 7
+            baseColor: toolbarRoot.theme.surface
+            hoverColor: toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.theme.border
+            textColor: toolbarRoot.theme.accentCyan
+            fontBold: true
+            text: "↓ Prossima modifica"
             onClicked: toolbarRoot.jumpToNextChangeRequested()
         }
 
@@ -143,28 +98,16 @@ Rectangle {
         }
 
         // Width Toggle (GitHub Centered vs Full Width)
-        Button {
+        FluxActionButton {
             id: widthToggleBtn
             Layout.preferredHeight: 26
-            leftPadding: 9
-            rightPadding: 9
-            hoverEnabled: true
-            background: Rectangle {
-                color: widthToggleBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface
-                radius: 7
-                border.color: toolbarRoot.theme.border
-                border.width: 1
-                Behavior on color {
-                    ColorAnimation {
-                        duration: toolbarRoot.theme.animFast
-                    }
-                }
-            }
-            contentItem: Text {
-                text: toolbarRoot.fullWidth ? "↔ Larghezza lettore" : "↔ Espandi pagina"
-                color: toolbarRoot.theme.textSecondary
-                font.pixelSize: 11
-            }
+            horizontalPadding: 9
+            cornerRadius: 7
+            baseColor: toolbarRoot.theme.surface
+            hoverColor: toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.theme.border
+            textColor: toolbarRoot.theme.textSecondary
+            text: toolbarRoot.fullWidth ? "↔ Larghezza lettore" : "↔ Espandi pagina"
             onClicked: toolbarRoot.toggleFullWidthRequested()
         }
 
@@ -182,22 +125,14 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 2
 
-                Button {
-                    id: zoomOutBtn
+                FluxIconButton {
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 20
-                    background: Rectangle {
-                        color: zoomOutBtn.hovered ? toolbarRoot.theme.cardHover : "transparent"
-                        radius: 3
-                    }
-                    contentItem: Text {
-                        text: "A-"
-                        color: toolbarRoot.theme.textSecondary
-                        font.pixelSize: 10
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    cornerRadius: 3
+                    iconText: "A-"
+                    iconPixelSize: 10
+                    iconBold: true
+                    hoverIconColor: toolbarRoot.theme.textSecondary
                     onClicked: toolbarRoot.zoomDeltaRequested(-0.1)
                 }
 
@@ -209,44 +144,32 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                 }
 
-                Button {
-                    id: zoomInBtn
+                FluxIconButton {
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 20
-                    background: Rectangle {
-                        color: zoomInBtn.hovered ? toolbarRoot.theme.cardHover : "transparent"
-                        radius: 3
-                    }
-                    contentItem: Text {
-                        text: "A+"
-                        color: toolbarRoot.theme.textSecondary
-                        font.pixelSize: 10
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    cornerRadius: 3
+                    iconText: "A+"
+                    iconPixelSize: 10
+                    iconBold: true
+                    hoverIconColor: toolbarRoot.theme.textSecondary
                     onClicked: toolbarRoot.zoomDeltaRequested(0.1)
                 }
             }
         }
 
         // Copy Full Markdown Source
-        Button {
+        FluxActionButton {
             id: copyMdBtn
             Layout.preferredHeight: 24
+            horizontalPadding: 10
+            cornerRadius: 4
             enabled: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownSource && toolbarRoot.diffViewer.markdownSource.length > 0)
-            background: Rectangle {
-                color: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successBg : (copyMdBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surfaceElevated)
-                radius: 4
-                border.color: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.borderHighlight
-                border.width: 1
-            }
-            contentItem: Text {
-                text: toolbarRoot.copiedWholeFile ? "✓ Copiato!" : "📋 Copia .md"
-                color: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
-                font.pixelSize: 11
-                font.bold: toolbarRoot.copiedWholeFile
-            }
+            baseColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successBg : toolbarRoot.theme.surfaceElevated
+            hoverColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successBg : toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.borderHighlight
+            textColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
+            fontBold: toolbarRoot.copiedWholeFile
+            text: toolbarRoot.copiedWholeFile ? "✓ Copiato!" : "📋 Copia .md"
             onClicked: toolbarRoot.copyWholeRequested()
         }
     }

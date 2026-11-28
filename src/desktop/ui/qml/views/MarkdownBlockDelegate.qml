@@ -285,21 +285,19 @@ Item {
                                 Layout.fillWidth: true
                             }
 
-                            Button {
+                            FluxActionButton {
                                 id: copyCodeBtn
                                 Layout.preferredHeight: 20
-                                background: Rectangle {
-                                    color: codeCard.copiedBlock ? blockDelegate.theme.successBg : (copyCodeBtn.hovered ? blockDelegate.theme.borderHighlight : blockDelegate.theme.border)
-                                    radius: 4
-                                    border.color: codeCard.copiedBlock ? blockDelegate.theme.accentTeal : blockDelegate.theme.borderHighlight
-                                    border.width: 1
-                                }
-                                contentItem: Text {
-                                    text: codeCard.copiedBlock ? "✓ Copiato" : "Copia"
-                                    color: codeCard.copiedBlock ? blockDelegate.theme.successText : blockDelegate.theme.textSecondary
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
+                                theme: blockDelegate.theme
+                                horizontalPadding: 8
+                                cornerRadius: 4
+                                fontPixelSize: 10
+                                text: codeCard.copiedBlock ? "✓ Copiato" : "Copia"
+                                baseColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.border
+                                hoverColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.borderHighlight
+                                baseBorderColor: codeCard.copiedBlock ? blockDelegate.theme.accentTeal : blockDelegate.theme.borderHighlight
+                                hoverBorderColor: codeCard.copiedBlock ? blockDelegate.theme.accentTeal : blockDelegate.theme.borderHighlight
+                                textColor: codeCard.copiedBlock ? blockDelegate.theme.successText : blockDelegate.theme.textSecondary
                                 onClicked: {
                                     blockDelegate.clipboard.copy(modelData.rawText || "");
                                     codeCard.copiedBlock = true;

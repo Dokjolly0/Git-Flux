@@ -41,9 +41,9 @@ Item {
             }
         }
 
-        delegate: Rectangle {
-            readonly property bool isHeaderRow: false
-            readonly property alias codeEdit: blameCodeText
+        delegate: DiffSelectableRow {
+            isHeaderRow: false
+            codeEdit: blameCodeText
             width: blameListView.width
             height: 22
             color: index % 2 === 0 ? blameRoot.theme.canvas : blameRoot.theme.surface
@@ -135,7 +135,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1
-                color: blameRoot.panel ? blameRoot.panel.gridLineColor : Qt.rgba(0.58, 0.64, 0.72, 0.14)
+                color: blameRoot.panel ? blameRoot.panel.gridLineColor : blameRoot.theme.diffGridLine
                 z: 4
             }
         }

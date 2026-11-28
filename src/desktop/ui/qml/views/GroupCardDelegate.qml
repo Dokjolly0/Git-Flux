@@ -74,7 +74,7 @@ HubCardShell {
             iconPixelSize: 12
             iconColor: grpCardRect.fluxTheme.textMuted
             hoverIconColor: grpCardRect.fluxTheme.danger
-            hoverBgColor: grpCardRect.fluxTheme.dangerBg
+            hoverColor: grpCardRect.fluxTheme.dangerBg
             tooltipText: "Elimina gruppo"
             onClicked: if (grpCardRect.hubVm) grpCardRect.hubVm.removeGroup(grpCardRect.id)
         }

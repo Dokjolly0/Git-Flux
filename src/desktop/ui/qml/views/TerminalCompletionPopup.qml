@@ -113,7 +113,7 @@ Rectangle {
         anchors.margins: -1
         radius: 11
         color: "transparent"
-        border.color: "#44000000"
+        border.color: fluxTheme.shadowBorder
         border.width: 2
         z: -1
     }

@@ -58,29 +58,21 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
-            Button {
-                text: "+"
+            FluxIconButton {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                hoverEnabled: true
+                iconText: "+"
+                iconPixelSize: 15
+                iconBold: true
+                cornerRadius: 8
+                baseColor: panelCard.theme.surfaceElevated
+                hoverColor: panelCard.theme.cardHover
+                borderColor: panelCard.theme.border
+                hoverBorderColor: panelCard.addHoverBorderColor
+                iconColor: panelCard.theme.textMuted
+                hoverIconColor: panelCard.theme.textPrimary
+                animDuration: panelCard.theme.animFast
                 onClicked: panelCard.addClicked()
-                contentItem: Text {
-                    text: "+"
-                    color: parent.hovered ? panelCard.theme.textPrimary : panelCard.theme.textMuted
-                    font.pixelSize: 15
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    color: parent.hovered ? panelCard.theme.cardHover : panelCard.theme.surfaceElevated
-                    radius: 8
-                    border.color: parent.hovered ? panelCard.addHoverBorderColor : panelCard.theme.border
-                    border.width: 1
-                    Behavior on color {
-                        ColorAnimation { duration: panelCard.theme.animFast }
-                    }
-                }
             }
         }
     }

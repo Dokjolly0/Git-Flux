@@ -42,7 +42,7 @@ MouseArea {
         const idx = listView.indexAt(Math.max(10, Math.min(width - 10, mouseX)), clampedY);
         if (idx < 0) return null;
 
-        const rowItem = listView.itemAtIndex(idx);
+        const rowItem = listView.itemAtIndex(idx) as DiffSelectableRow;
         if (!rowItem) return null;
         if (rowItem.isHeaderRow === true) {
             return { index: idx, isHeader: true, col: 0, codeEdit: null, target: forcedTarget };

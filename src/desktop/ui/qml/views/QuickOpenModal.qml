@@ -5,7 +5,7 @@ import "../themes"
 
 Item {
     id: root
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: FluxTheme {}
     visible: false
 
     signal sessionStarted(var repoIds)
@@ -29,7 +29,7 @@ Item {
     // Darkened backdrop
     Rectangle {
         anchors.fill: parent
-        color: "#000000"
+        color: root.theme.shadowBase
         opacity: 0.68
 
         MouseArea {
@@ -54,7 +54,7 @@ Item {
             anchors.fill: parent
             anchors.margins: -10
             radius: 24
-            color: "#000000"
+            color: root.theme.shadowBase
             opacity: 0.30
         }
         Rectangle {
@@ -62,7 +62,7 @@ Item {
             anchors.fill: parent
             anchors.margins: -3
             radius: 18
-            color: "#000000"
+            color: root.theme.shadowBase
             opacity: 0.45
         }
 

@@ -61,7 +61,7 @@ Rectangle {
             ctx.beginPath();
             ctx.arc(cx, cy, r, 0, Math.PI * 2, false);
             ctx.closePath();
-            ctx.fillStyle = "#000000";
+            ctx.fillStyle = theme.shadowBase.toString();
             ctx.fill();
 
             if (root.ringWidth > 0 && root.ringColor.a > 0) {

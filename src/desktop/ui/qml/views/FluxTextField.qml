@@ -5,11 +5,12 @@ import "../themes"
 TextField {
     id: control
 
-    FluxTheme { id: theme }
+    property FluxTheme theme: FluxTheme {}
 
     property color backgroundColor: theme.inputBg
     property color borderColor: theme.border
     property color focusBorderColor: theme.borderFocus
+    property int borderWidth: 1
     property int cornerRadius: theme.radiusSm
     property bool showClearButton: false
 
@@ -27,33 +28,23 @@ TextField {
         color: control.backgroundColor
         radius: control.cornerRadius
         border.color: control.activeFocus ? control.focusBorderColor : control.borderColor
-        border.width: 1
+        border.width: control.borderWidth
 
         Behavior on border.color {
-            ColorAnimation { duration: theme.animFast }
+            ColorAnimation { duration: control.theme.animFast }
         }
     }
 
-    Button {
+    FluxIconButton {
         visible: control.showClearButton && control.text.length > 0
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         width: 20
         height: 20
-        padding: 0
-        hoverEnabled: true
-        background: Rectangle {
-            radius: 10
-            color: parent.hovered ? theme.cardHover : "transparent"
-        }
-        contentItem: Text {
-            text: "✕"
-            color: parent.hovered ? theme.textPrimary : theme.textSecondary
-            font.pixelSize: 10
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
+        iconText: "✕"
+        iconPixelSize: 10
+        cornerRadius: 10
         onClicked: {
             control.text = "";
             control.forceActiveFocus();

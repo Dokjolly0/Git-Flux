@@ -28,13 +28,15 @@ MenuItem {
     font.bold: control.selected
 
     onImplicitWidthChanged: {
-        if (control.menu && typeof control.menu.updateContentWidth === "function") {
-            control.menu.updateContentWidth();
+        const m = control.menu as FluxMenu;
+        if (m) {
+            m.updateContentWidth();
         }
     }
     onVisibleChanged: {
-        if (control.menu && typeof control.menu.updateContentWidth === "function") {
-            control.menu.updateContentWidth();
+        const m = control.menu as FluxMenu;
+        if (m) {
+            m.updateContentWidth();
         }
     }
 

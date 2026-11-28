@@ -130,28 +130,17 @@ Rectangle {
         }
 
         // Stop running command button
-        Button {
+        FluxActionButton {
             visible: Boolean(headerBar.terminalVm && headerBar.terminalVm.isRunning)
+            variant: "danger"
             Layout.preferredHeight: 24
-            leftPadding: 8
-            rightPadding: 8
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: parent.hovered ? headerBar.theme.danger : headerBar.theme.dangerBg
-                border.color: headerBar.theme.danger
-                border.width: 1
-            }
-            contentItem: Text {
-                text: "⏹ Stop"
-                color: parent.hovered ? headerBar.theme.selectionText : headerBar.theme.dangerText
-                font.pixelSize: 10
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: "Interrompi il comando in esecuzione (Ctrl+C)"
+            horizontalPadding: 8
+            cornerRadius: headerBar.theme.radiusXs
+            hoverTextColor: headerBar.theme.selectionText
+            fontPixelSize: 10
+            fontBold: true
+            text: "⏹ Stop"
+            tooltipText: "Interrompi il comando in esecuzione (Ctrl+C)"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.interruptRunningCommand();
@@ -160,28 +149,19 @@ Rectangle {
         }
 
         // Reopen last pager output button (when closed)
-        Button {
+        FluxActionButton {
             visible: Boolean(!headerBar.isPagerOpen && headerBar.terminalVm && headerBar.terminalVm.hasLastPagerOutput)
             Layout.preferredHeight: 24
-            leftPadding: 8
-            rightPadding: 8
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: parent.hovered ? headerBar.theme.surfaceGlass : headerBar.theme.infoBg
-                border.color: headerBar.theme.borderHighlight
-                border.width: 1
-            }
-            contentItem: Text {
-                text: "📄 Riapri pager"
-                color: headerBar.theme.infoText
-                font.pixelSize: 10
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: "Riapri l'ultimo output paginato (" + (headerBar.terminalVm ? headerBar.terminalVm.pagerCommand : "") + ")"
+            horizontalPadding: 8
+            cornerRadius: headerBar.theme.radiusXs
+            baseColor: headerBar.theme.infoBg
+            hoverColor: headerBar.theme.surfaceGlass
+            baseBorderColor: headerBar.theme.borderHighlight
+            textColor: headerBar.theme.infoText
+            fontPixelSize: 10
+            fontBold: true
+            text: "📄 Riapri pager"
+            tooltipText: "Riapri l'ultimo output paginato (" + (headerBar.terminalVm ? headerBar.terminalVm.pagerCommand : "") + ")"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.reopenLastPager();
@@ -190,38 +170,24 @@ Rectangle {
         }
 
         // Copy Output button
-        Button {
+        FluxActionButton {
             id: copyOutputBtn
             objectName: "copyOutputBtn"
             readonly property bool isCopied: headerBar.copiedFeedbackTarget === "output"
-            Layout.preferredWidth: isCopied ? (copyOutputBtnText.implicitWidth + 14) : 24
+            Layout.preferredWidth: isCopied ? implicitWidth : 24
             Layout.preferredHeight: 24
-            leftPadding: isCopied ? 7 : 0
-            rightPadding: isCopied ? 7 : 0
-            topPadding: 0
-            bottomPadding: 0
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: copyOutputBtn.isCopied
-                    ? headerBar.theme.successBg
-                    : (copyOutputBtn.hovered ? headerBar.theme.cardHover : "transparent")
-                border.color: copyOutputBtn.isCopied ? headerBar.theme.success : "transparent"
-                border.width: copyOutputBtn.isCopied ? 1 : 0
-            }
-            contentItem: Text {
-                id: copyOutputBtnText
-                text: copyOutputBtn.isCopied ? "✓ Copiato" : "⧉"
-                color: copyOutputBtn.isCopied
-                    ? headerBar.theme.successText
-                    : (copyOutputBtn.hovered ? headerBar.theme.textPrimary : headerBar.theme.textSecondary)
-                font.pixelSize: copyOutputBtn.isCopied ? 10 : 12
-                font.bold: copyOutputBtn.isCopied
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: copyOutputBtn.isCopied ? "✓ Output copiato negli appunti" : "Copia tutto l'output del terminale"
+            horizontalPadding: isCopied ? 7 : 0
+            cornerRadius: headerBar.theme.radiusXs
+            borderWidth: isCopied ? 1 : 0
+            baseColor: isCopied ? headerBar.theme.successBg : "transparent"
+            hoverColor: isCopied ? headerBar.theme.successBg : headerBar.theme.cardHover
+            baseBorderColor: isCopied ? headerBar.theme.success : "transparent"
+            textColor: isCopied ? headerBar.theme.successText : headerBar.theme.textSecondary
+            hoverTextColor: isCopied ? headerBar.theme.successText : headerBar.theme.textPrimary
+            fontPixelSize: isCopied ? 10 : 12
+            fontBold: isCopied
+            text: isCopied ? "✓ Copiato" : "⧉"
+            tooltipText: isCopied ? "✓ Output copiato negli appunti" : "Copia tutto l'output del terminale"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.copyWithFeedbackRequested(headerBar.terminalVm.copyActiveOutput(), "output");
@@ -230,23 +196,12 @@ Rectangle {
         }
 
         // Clear Output button
-        Button {
+        FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: parent.hovered ? headerBar.theme.cardHover : "transparent"
-            }
-            contentItem: Text {
-                text: "⌫"
-                color: parent.hovered ? headerBar.theme.textPrimary : headerBar.theme.textSecondary
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: "Pulisci terminale (Ctrl+L)"
+            iconText: "⌫"
+            iconPixelSize: 12
+            tooltipText: "Pulisci terminale (Ctrl+L)"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.clearActiveOutput();
@@ -256,23 +211,13 @@ Rectangle {
         }
 
         // Maximize / Restore button
-        Button {
+        FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: parent.hovered ? headerBar.theme.cardHover : "transparent"
-            }
-            contentItem: Text {
-                text: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "⤡" : "⤢"
-                color: parent.hovered ? headerBar.theme.borderFocus : headerBar.theme.textSecondary
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "Ripristina altezza terminale" : "Espandi pannello terminale"
+            iconText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "⤡" : "⤢"
+            iconPixelSize: 12
+            hoverIconColor: headerBar.theme.borderFocus
+            tooltipText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "Ripristina altezza terminale" : "Espandi pannello terminale"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isMaximized = !headerBar.terminalVm.isMaximized;
@@ -281,24 +226,15 @@ Rectangle {
         }
 
         // Close / Hide terminal dock button
-        Button {
+        FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            hoverEnabled: true
-            background: Rectangle {
-                radius: headerBar.theme.radiusXs
-                color: parent.hovered ? headerBar.theme.dangerBg : "transparent"
-            }
-            contentItem: Text {
-                text: "✕"
-                color: parent.hovered ? headerBar.theme.dangerText : headerBar.theme.textSecondary
-                font.pixelSize: 11
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            ToolTip.visible: hovered
-            ToolTip.text: "Nascondi terminale (Ctrl+T)"
+            iconText: "✕"
+            iconPixelSize: 11
+            iconBold: true
+            hoverColor: headerBar.theme.dangerBg
+            hoverIconColor: headerBar.theme.dangerText
+            tooltipText: "Nascondi terminale (Ctrl+T)"
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isVisible = false;

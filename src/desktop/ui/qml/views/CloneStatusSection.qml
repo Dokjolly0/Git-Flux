@@ -11,7 +11,12 @@ ColumnLayout {
     property var effectiveHubVm: null
     property var profilesVm: null
     property bool modalVisible: false
-    property var guideActionHandler: null
+
+    signal guideActionRequested(string action, string host)
+
+    function showGuideFeedback(msg) {
+        cloneGuide.showFeedback(msg);
+    }
 
     spacing: 10
 
@@ -26,29 +31,6 @@ ColumnLayout {
         selectedTextColor: statusPane.theme.selectionText
         color: statusPane.theme.textSecondary
         font.pixelSize: 11
-    }
-
-    component GuideButton: Button {
-        id: guideBtn
-        property color accent: statusPane.theme.accentCyan
-        Layout.preferredHeight: 24
-        leftPadding: 10
-        rightPadding: 10
-        hoverEnabled: true
-        contentItem: Text {
-            text: guideBtn.text
-            color: guideBtn.hovered ? statusPane.theme.textPrimary : guideBtn.accent
-            font.pixelSize: 11
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            radius: 4
-            color: guideBtn.hovered ? statusPane.theme.infoBg : statusPane.theme.inputBg
-            border.color: guideBtn.accent
-            border.width: 1
-        }
     }
 
     // Progress Indicator with Real-Time Percentage
@@ -179,11 +161,14 @@ ColumnLayout {
                     font.bold: errorBanner.issue.length > 0
                 }
 
-                GuideButton {
+                FluxActionButton {
+                    variant: "guide"
+                    Layout.preferredHeight: 24
                     visible: errorBanner.issue.length === 0
                     Layout.alignment: Qt.AlignTop
                     text: "Copia"
-                    accent: statusPane.theme.dangerText
+                    baseBorderColor: statusPane.theme.dangerText
+                    textColor: statusPane.theme.dangerText
                     onClicked: statusPane.clipboard.copy(
                         errorBanner.rawLog.length > 0 ? errorBanner.rawLog : errorText.text)
                 }
@@ -204,7 +189,7 @@ ColumnLayout {
                     id: cloneGuide
                     width: cloneGuideFlick.width - 10
                     profilesVm: statusPane.profilesVm
-                    actionHandler: statusPane.guideActionHandler
+                    onActionRequested: (action, host) => statusPane.guideActionRequested(action, host)
                     host: statusPane.effectiveHubVm ? statusPane.effectiveHubVm.cloneIssueHost : ""
                     guide: (statusPane.profilesVm && errorBanner.issue.length > 0)
                         ? statusPane.profilesVm.troubleshootingGuide(errorBanner.issue, host) : ({})

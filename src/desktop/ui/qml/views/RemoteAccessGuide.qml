@@ -17,7 +17,8 @@ ColumnLayout {
     property string feedback: ""
     property bool showLog: false
     property var profilesVm: null
-    property var actionHandler: null // function(action, host) -> feedback text
+
+    signal actionRequested(string action, string host)
 
     spacing: 8
 
@@ -34,38 +35,19 @@ ColumnLayout {
         font.pixelSize: 11
     }
 
-    component GuideButton: Button {
-        id: guideBtn
-        property color accent: guideRoot.theme.accentCyan
-        Layout.preferredHeight: 24
-        leftPadding: 10
-        rightPadding: 10
-        hoverEnabled: true
-        contentItem: Text {
-            text: guideBtn.text
-            color: guideBtn.hovered ? guideRoot.theme.textPrimary : guideBtn.accent
-            font.pixelSize: 11
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            radius: 4
-            color: guideBtn.hovered ? guideRoot.theme.infoBg : guideRoot.theme.inputBg
-            border.color: guideBtn.accent
-            border.width: 1
-        }
-    }
-
     Timer {
         id: feedbackTimer
         interval: 2500
         onTriggered: guideRoot.feedback = ""
     }
 
-    function act(action) {
-        guideRoot.feedback = guideRoot.actionHandler ? guideRoot.actionHandler(action, guideRoot.host) : "";
+    function showFeedback(msg) {
+        guideRoot.feedback = msg || "";
         if (guideRoot.feedback.length > 0) feedbackTimer.restart();
+    }
+
+    function act(action) {
+        guideRoot.actionRequested(action, guideRoot.host);
     }
 
     Text {
@@ -143,13 +125,14 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
 
-                        GuideButton {
+                        FluxActionButton {
+                            variant: "guide"
+                            Layout.preferredHeight: 24
                             text: "Copia"
                             Layout.alignment: Qt.AlignTop
                             onClicked: {
                                 guideRoot.clipboard.copy(modelData.command);
-                                guideRoot.feedback = "Comando copiato negli appunti";
-                                feedbackTimer.restart();
+                                guideRoot.showFeedback("Comando copiato negli appunti");
                             }
                         }
                     }
@@ -159,14 +142,19 @@ ColumnLayout {
                     visible: (modelData.url || "").length > 0 || (modelData.action || "").length > 0
                     spacing: 6
 
-                    GuideButton {
+                    FluxActionButton {
+                        variant: "guide"
+                        Layout.preferredHeight: 24
                         visible: (modelData.action || "").length > 0
                         text: modelData.actionLabel || ""
-                        accent: guideRoot.theme.accentTeal
+                        baseBorderColor: guideRoot.theme.accentTeal
+                        textColor: guideRoot.theme.accentTeal
                         onClicked: guideRoot.act(modelData.action)
                     }
 
-                    GuideButton {
+                    FluxActionButton {
+                        variant: "guide"
+                        Layout.preferredHeight: 24
                         visible: (modelData.url || "").length > 0
                         text: (modelData.urlLabel || "Apri") + " ↗"
                         onClicked: Qt.openUrlExternally(modelData.url)
@@ -181,19 +169,24 @@ ColumnLayout {
         visible: guideRoot.logText.length > 0
         spacing: 6
 
-        GuideButton {
+        FluxActionButton {
+            variant: "guide"
+            Layout.preferredHeight: 24
             text: guideRoot.showLog ? "Nascondi log" : "Mostra log"
-            accent: guideRoot.theme.textMuted
+            baseBorderColor: guideRoot.theme.textMuted
+            textColor: guideRoot.theme.textMuted
             onClicked: guideRoot.showLog = !guideRoot.showLog
         }
 
-        GuideButton {
+        FluxActionButton {
+            variant: "guide"
+            Layout.preferredHeight: 24
             text: "Copia log"
-            accent: guideRoot.theme.textMuted
+            baseBorderColor: guideRoot.theme.textMuted
+            textColor: guideRoot.theme.textMuted
             onClicked: {
                 guideRoot.clipboard.copy(guideRoot.logText);
-                guideRoot.feedback = "Log copiato negli appunti";
-                feedbackTimer.restart();
+                guideRoot.showFeedback("Log copiato negli appunti");
             }
         }
 

@@ -197,42 +197,26 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
-            Button {
+            FluxActionButton {
                 visible: cardShell.primaryActionVisible
                 Layout.preferredHeight: 26
-                leftPadding: 10
-                rightPadding: 10
-                hoverEnabled: true
-                ToolTip.visible: hovered && cardShell.primaryActionTooltip.length > 0
-                ToolTip.text: cardShell.primaryActionTooltip
+                theme: cardShell.fluxTheme
+                horizontalPadding: 10
+                contentSpacing: 5
+                cornerRadius: 7
+                iconText: cardShell.primaryActionIcon
+                iconPixelSize: 9
+                iconColor: cardShell.primaryActionIconColor
+                text: cardShell.primaryActionText
+                fontPixelSize: 11
+                textColor: cardShell.primaryActionTextColor
+                baseColor: cardShell.primaryActionBgColor
+                hoverColor: cardShell.primaryActionHoverColor
+                baseBorderColor: cardShell.primaryActionBorderColor
+                hoverBorderColor: cardShell.primaryActionHoverBorderColor
+                tooltipText: cardShell.primaryActionTooltip
+                animDuration: cardShell.fluxTheme.animFast
                 onClicked: cardShell.primaryActionClicked()
-
-                contentItem: RowLayout {
-                    spacing: cardShell.primaryActionIcon.length > 0 ? 5 : 0
-                    Text {
-                        visible: cardShell.primaryActionIcon.length > 0
-                        text: cardShell.primaryActionIcon
-                        font.pixelSize: 9
-                        color: cardShell.primaryActionIconColor
-                    }
-                    Text {
-                        text: cardShell.primaryActionText
-                        color: cardShell.primaryActionTextColor
-                        font.pixelSize: 11
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-
-                background: Rectangle {
-                    color: parent.hovered ? cardShell.primaryActionHoverColor : cardShell.primaryActionBgColor
-                    radius: 7
-                    border.color: parent.hovered ? cardShell.primaryActionHoverBorderColor : cardShell.primaryActionBorderColor
-                    border.width: 1
-                    Behavior on color { ColorAnimation { duration: cardShell.fluxTheme.animFast } }
-                    Behavior on border.color { ColorAnimation { duration: cardShell.fluxTheme.animFast } }
-                }
             }
 
             RowLayout {

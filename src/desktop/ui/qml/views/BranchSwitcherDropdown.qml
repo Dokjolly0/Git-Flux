@@ -23,13 +23,13 @@ Rectangle {
         rightPadding: 10
 
         background: Rectangle {
-            color: parent.down
+            color: branchBtn.down
                 ? root.theme.cardHover
-                : (parent.hovered || branchPopup.opened ? root.theme.card : root.theme.surfaceElevated)
+                : (branchBtn.hovered || branchPopup.opened ? root.theme.card : root.theme.surfaceElevated)
             radius: 9
             border.color: root.branchManager && root.branchManager.hasConflicts
                 ? root.theme.danger
-                : (branchPopup.opened || parent.hovered ? root.theme.borderFocus : root.theme.borderHighlight)
+                : (branchPopup.opened || branchBtn.hovered ? root.theme.borderFocus : root.theme.borderHighlight)
             border.width: 1
 
             Behavior on color {

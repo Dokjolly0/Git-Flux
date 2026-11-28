@@ -108,6 +108,7 @@ Dialog {
             }
 
             ProgressBar {
+                id: batchProgressBar
                 Layout.fillWidth: true
                 from: 0
                 to: 100
@@ -122,7 +123,7 @@ Dialog {
                 contentItem: Item {
                     implicitHeight: 8
                     Rectangle {
-                        width: parent.parent.visualPosition * parent.width
+                        width: batchProgressBar.visualPosition * parent.width
                         height: 8
                         radius: 4
                         gradient: Gradient {

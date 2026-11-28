@@ -7,6 +7,10 @@ Item {
     id: hunkRoot
     readonly property FluxTheme theme: FluxTheme {}
 
+    component HunkLineContainer: Rectangle {
+        property DiffCodeText codeEdit: null
+    }
+
     property var panel: null
     readonly property var diffViewer: panel ? panel.diffViewer : null
     readonly property alias listView: hunkListView
@@ -105,8 +109,8 @@ Item {
                                 id: hunkLinesRepeater
                                 model: (modelData.lines && modelData.lines.length > 300) ? modelData.lines.slice(0, 300) : (modelData.lines || [])
 
-                                delegate: Rectangle {
-                                    readonly property alias codeEdit: hunkLineText
+                                delegate: HunkLineContainer {
+                                    codeEdit: hunkLineText
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: hunkCardDelegate.wrapEnabled ? Math.max(20, hunkLineText.implicitHeight + 6) : 20
                                     color: modelData.bgColor || "transparent"
@@ -188,7 +192,7 @@ Item {
                                         anchors.right: parent.right
                                         anchors.bottom: parent.bottom
                                         height: 1
-                                        color: hunkRoot.panel ? hunkRoot.panel.gridLineColor : Qt.rgba(0.58, 0.64, 0.72, 0.14)
+                                        color: hunkRoot.panel ? hunkRoot.panel.gridLineColor : hunkRoot.theme.diffGridLine
                                     }
                                 }
                             }
@@ -218,7 +222,7 @@ Item {
                                         }
                                     }
                                 }
-                                const rowItem = hunkLinesRepeater.itemAt(bestIdx);
+                                const rowItem = hunkLinesRepeater.itemAt(bestIdx) as HunkLineContainer;
                                 if (!rowItem || !rowItem.codeEdit) return null;
                                 const ce = rowItem.codeEdit;
                                 const pt = mapToItem(ce, mouseX, mouseY);

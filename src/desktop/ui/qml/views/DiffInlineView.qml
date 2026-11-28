@@ -42,12 +42,12 @@ Item {
             }
         }
 
-        delegate: Rectangle {
+        delegate: DiffSelectableRow {
             id: inlineRowDelegate
             width: inlineListView.width
-            readonly property bool isHeaderRow: model.lineKind === "header"
+            isHeaderRow: model.lineKind === "header"
             readonly property real textAreaWidth: Math.max(60, inlineRowDelegate.width - 108)
-            readonly property alias codeEdit: inlineCodeText
+            codeEdit: inlineCodeText
             readonly property bool wrapEnabled: Boolean(inlineRoot.panel && inlineRoot.panel.effectiveWrap)
             height: isHeaderRow
                 ? 28
@@ -177,7 +177,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1
-                color: inlineRoot.panel ? inlineRoot.panel.gridLineColor : Qt.rgba(0.58, 0.64, 0.72, 0.14)
+                color: inlineRoot.panel ? inlineRoot.panel.gridLineColor : inlineRoot.theme.diffGridLine
                 z: 4
             }
         }

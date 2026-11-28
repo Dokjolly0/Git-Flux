@@ -111,7 +111,7 @@ T.Menu {
             anchors.topMargin: -8
             anchors.bottomMargin: -16
             radius: 22
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.16
         }
         Rectangle {
@@ -121,7 +121,7 @@ T.Menu {
             anchors.topMargin: -4
             anchors.bottomMargin: -9
             radius: 17
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.24
         }
         Rectangle {
@@ -131,7 +131,7 @@ T.Menu {
             anchors.topMargin: -1
             anchors.bottomMargin: -3
             radius: 14
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.34
         }
 

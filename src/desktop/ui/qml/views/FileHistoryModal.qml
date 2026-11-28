@@ -119,17 +119,19 @@ Dialog {
                     color: fileHistoryModal.theme.textMuted
                 }
 
-                TextField {
+                FluxTextField {
                     id: fileHistorySearchField
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    color: fileHistoryModal.theme.textPrimary
+                    implicitHeight: 34
+                    leftPadding: 0
+                    rightPadding: 0
+                    backgroundColor: "transparent"
+                    borderColor: "transparent"
+                    focusBorderColor: "transparent"
+                    borderWidth: 0
                     placeholderTextColor: fileHistoryModal.theme.textPlaceholder
-                    font.pixelSize: 12
-                    background: Item {
-                    }
                     placeholderText: "Cerca percorso o nome file (es. main.cpp, src/core/...)..."
-                    selectByMouse: true
 
                     onTextChanged: fileHistoryModal.applyFilter(text)
 
@@ -163,20 +165,14 @@ Dialog {
                     }
                 }
 
-                Button {
+                FluxIconButton {
                     visible: fileHistorySearchField.text.length > 0
-                    text: "✕"
-                    flat: true
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                    iconText: "✕"
+                    iconColor: fileHistoryModal.theme.textMuted
+                    iconPixelSize: 11
                     onClicked: fileHistorySearchField.text = ""
-                    contentItem: Text {
-                        text: "✕"
-                        color: fileHistoryModal.theme.textMuted
-                        font.pixelSize: 11
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    background: Item {
-                    }
                 }
             }
         }

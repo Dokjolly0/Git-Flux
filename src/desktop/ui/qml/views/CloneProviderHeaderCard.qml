@@ -12,37 +12,18 @@ ColumnLayout {
     property bool activeProfileRemovable: false
     property bool showTokenConfig: false
     property bool sshGuideExpanded: true
-    property var guideActionHandler: null
 
     signal refreshSelectedRepoUrlRequested()
     signal clearSelectedRepoRequested()
     signal toggleTokenConfigRequested()
     signal toggleSshGuideRequested()
+    signal guideActionRequested(string action, string host)
+
+    function showGuideFeedback(msg) {
+        sshGuide.showFeedback(msg);
+    }
 
     spacing: 10
-
-    component GuideButton: Button {
-        id: guideBtn
-        property color accent: providerHeader.theme.accentCyan
-        Layout.preferredHeight: 24
-        leftPadding: 10
-        rightPadding: 10
-        hoverEnabled: true
-        contentItem: Text {
-            text: guideBtn.text
-            color: guideBtn.hovered ? providerHeader.theme.textPrimary : guideBtn.accent
-            font.pixelSize: 11
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            radius: 4
-            color: guideBtn.hovered ? providerHeader.theme.infoBg : providerHeader.theme.inputBg
-            border.color: guideBtn.accent
-            border.width: 1
-        }
-    }
 
     // PROVIDER SUB-HEADER (Account, Badges, Protocol Switch)
     Rectangle {
@@ -260,17 +241,23 @@ ColumnLayout {
                     }
                 }
 
-                GuideButton {
+                FluxActionButton {
+                    variant: "guide"
+                    Layout.preferredHeight: 24
                     visible: sshCheckCard.isIssue
                     text: providerHeader.sshGuideExpanded ? "Nascondi ▴" : "Come risolvere ▾"
-                    accent: providerHeader.theme.warning
+                    baseBorderColor: providerHeader.theme.warning
+                    textColor: providerHeader.theme.warning
                     onClicked: providerHeader.toggleSshGuideRequested()
                 }
 
-                GuideButton {
+                FluxActionButton {
+                    variant: "guide"
+                    Layout.preferredHeight: 24
                     visible: sshCheckCard.checkState === "ok"
                     text: "Verifica di nuovo"
-                    accent: providerHeader.theme.accentTeal
+                    baseBorderColor: providerHeader.theme.accentTeal
+                    textColor: providerHeader.theme.accentTeal
                     onClicked: providerHeader.profilesVm.recheckSsh()
                 }
             }
@@ -290,7 +277,7 @@ ColumnLayout {
                     id: sshGuide
                     width: sshGuideFlick.width - 10
                     profilesVm: providerHeader.profilesVm
-                    actionHandler: providerHeader.guideActionHandler
+                    onActionRequested: (action, host) => providerHeader.guideActionRequested(action, host)
                     guide: (providerHeader.profilesVm && sshCheckCard.isIssue)
                         ? providerHeader.profilesVm.troubleshootingGuide(sshCheckCard.checkState, "") : ({})
                     logText: providerHeader.profilesVm ? providerHeader.profilesVm.sshCheckOutput : ""

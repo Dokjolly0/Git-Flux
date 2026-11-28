@@ -6,6 +6,12 @@ import "FluxUiUtils.js" as UiUtils
 Item {
     id: refCell
 
+    component RefBadgeBox: Rectangle {
+        property string badgeBranchName: ""
+        property string badgeType: "local"
+        property bool badgeIsHead: false
+    }
+
     required property FluxTheme theme
     property string sha: ""
     property string subject: ""
@@ -33,7 +39,7 @@ Item {
 
     function findBadgeAtViewportPos(viewportItem, vx, vy) {
         for (let i = 0; i < badgeRepeater.count; ++i) {
-            const badge = badgeRepeater.itemAt(i);
+            const badge = badgeRepeater.itemAt(i) as RefBadgeBox;
             if (!badge || !badge.visible) continue;
             const pt = viewportItem.mapToItem(badge, vx, vy);
             if (pt.x >= 0 && pt.x <= badge.width && pt.y >= 0 && pt.y <= badge.height) {
@@ -88,7 +94,7 @@ Item {
             id: badgeRepeater
             model: refCell.primaryDecs
 
-            delegate: Rectangle {
+            delegate: RefBadgeBox {
                 id: branchBadge
                 required property var modelData
                 height: 22
@@ -118,9 +124,9 @@ Item {
                 }
                 z: 10
 
-                property string badgeBranchName: modelData.name || ""
-                property string badgeType: modelData.type || "local"
-                property bool badgeIsHead: modelData.isHead || false
+                badgeBranchName: modelData.name || ""
+                badgeType: modelData.type || "local"
+                badgeIsHead: modelData.isHead || false
 
                 Text {
                     id: decText

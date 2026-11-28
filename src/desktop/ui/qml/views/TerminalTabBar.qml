@@ -197,25 +197,14 @@ ScrollView {
                 anchors.centerIn: parent
                 spacing: 0
 
-                Button {
+                FluxIconButton {
                     id: addTabBtn
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 22
-                    hoverEnabled: true
-                    background: Rectangle {
-                        radius: tabScroll.theme.radiusXs
-                        color: addTabBtn.hovered ? tabScroll.theme.cardHover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "+"
-                        color: addTabBtn.hovered ? tabScroll.theme.textPrimary : tabScroll.theme.textSecondary
-                        font.pixelSize: 13
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    ToolTip.visible: hovered
-                    ToolTip.text: "Nuova scheda terminale nella root del repository (Ctrl+Shift+T)"
+                    iconText: "+"
+                    iconPixelSize: 13
+                    iconBold: true
+                    tooltipText: "Nuova scheda terminale nella root del repository (Ctrl+Shift+T)"
                     onClicked: {
                         if (tabScroll.terminalVm) {
                             tabScroll.terminalVm.createTab("");
@@ -231,25 +220,17 @@ ScrollView {
                     color: tabScroll.theme.borderHighlight
                 }
 
-                Button {
+                FluxIconButton {
                     id: shellMenuBtn
                     visible: tabScroll.terminalVm && tabScroll.terminalVm.availableShells.length > 1
                     Layout.preferredWidth: 18
                     Layout.preferredHeight: 22
-                    hoverEnabled: true
-                    background: Rectangle {
-                        radius: tabScroll.theme.radiusXs
-                        color: (shellMenuBtn.hovered || shellPickerMenu.opened) ? tabScroll.theme.cardHover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "▾"
-                        color: shellPickerMenu.opened ? tabScroll.theme.borderFocus : tabScroll.theme.textSecondary
-                        font.pixelSize: 9
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    ToolTip.visible: hovered
-                    ToolTip.text: "Apri nuova scheda con shell specifica"
+                    iconText: "▾"
+                    iconPixelSize: 9
+                    baseColor: shellPickerMenu.opened ? tabScroll.theme.cardHover : "transparent"
+                    iconColor: shellPickerMenu.opened ? tabScroll.theme.borderFocus : tabScroll.theme.textSecondary
+                    hoverIconColor: iconColor
+                    tooltipText: "Apri nuova scheda con shell specifica"
                     onClicked: shellPickerMenu.open()
 
                     FluxMenu {

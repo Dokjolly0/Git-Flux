@@ -48,22 +48,17 @@ Rectangle {
             Layout.fillWidth: true
         }
 
-        Button {
+        FluxIconButton {
             id: closeBtn
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
-            hoverEnabled: true
-            background: Rectangle {
-                radius: 7
-                color: closeBtn.hovered ? root.theme.cardHover : "transparent"
-            }
-            contentItem: Text {
-                text: "✕"
-                color: closeBtn.hovered ? root.theme.textPrimary : root.theme.textSecondary
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
+            iconText: "✕"
+            iconBold: true
+            iconPixelSize: 12
+            cornerRadius: 7
+            hoverColor: root.theme.cardHover
+            iconColor: root.theme.textSecondary
+            hoverIconColor: root.theme.textPrimary
             onClicked: root.closeRequested()
         }
     }

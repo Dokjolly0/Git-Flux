@@ -132,10 +132,10 @@ Item {
         height: root.thumbHeight
         radius: 3
         color: barMouseArea.isDragging
-            ? Qt.rgba(0.0, 0.898, 1.0, 0.24)
+            ? root.theme.scrollThumbActive
             : (barMouseArea.containsMouse
-                ? Qt.rgba(0.22, 0.74, 0.97, 0.19)
-                : Qt.rgba(0.58, 0.64, 0.72, 0.14))
+                ? root.theme.scrollThumbHover
+                : root.theme.diffGridLine)
         border.width: 1
         border.color: barMouseArea.isDragging
             ? root.theme.accentCyan

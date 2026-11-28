@@ -96,29 +96,20 @@ Rectangle {
             onClicked: pagerFooter.scrollToBottomRequested()
         }
 
-        Button {
+        FluxActionButton {
             id: pagerCopyBtn
             objectName: "pagerCopyBtn"
             readonly property bool isCopied: pagerFooter.copiedFeedbackTarget === "pager"
             Layout.preferredHeight: 24
-            leftPadding: 8
-            rightPadding: 8
-            hoverEnabled: true
-            background: Rectangle {
-                radius: pagerFooter.theme.radiusXs
-                color: pagerCopyBtn.isCopied
-                    ? pagerFooter.theme.successBg
-                    : (pagerCopyBtn.hovered ? pagerFooter.theme.cardHover : pagerFooter.theme.surfaceElevated)
-                border.color: pagerCopyBtn.isCopied ? pagerFooter.theme.success : pagerFooter.theme.borderHighlight
-                border.width: 1
-            }
-            contentItem: Text {
-                text: pagerCopyBtn.isCopied ? "✓ Copiato" : "⧉ Copia"
-                color: pagerCopyBtn.isCopied ? pagerFooter.theme.successText : pagerFooter.theme.textSecondary
-                font.pixelSize: 10
-                font.bold: true
-                verticalAlignment: Text.AlignVCenter
-            }
+            horizontalPadding: 8
+            cornerRadius: pagerFooter.theme.radiusXs
+            baseColor: isCopied ? pagerFooter.theme.successBg : pagerFooter.theme.surfaceElevated
+            hoverColor: isCopied ? pagerFooter.theme.successBg : pagerFooter.theme.cardHover
+            baseBorderColor: isCopied ? pagerFooter.theme.success : pagerFooter.theme.borderHighlight
+            textColor: isCopied ? pagerFooter.theme.successText : pagerFooter.theme.textSecondary
+            fontPixelSize: 10
+            fontBold: true
+            text: isCopied ? "✓ Copiato" : "⧉ Copia"
             onClicked: pagerFooter.copyPagerOutputRequested()
         }
 

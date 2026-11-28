@@ -67,48 +67,31 @@ Rectangle {
         }
 
         // Commit Action Button
-        Button {
+        FluxActionButton {
             id: wipCommitButton
             Layout.fillWidth: true
             Layout.preferredHeight: 34
-            hoverEnabled: true
+            theme: commitBox.theme
+            variant: "success"
+            cornerRadius: 8
+            fontPixelSize: 11
+            iconText: "✓"
+            iconPixelSize: 12
+            iconColor: enabled ? commitBox.theme.selectionText : commitBox.theme.textMuted
+            baseColor: commitBox.theme.success
+            hoverColor: commitBox.theme.accentTeal
+            baseBorderColor: commitBox.theme.accentTeal
+            hoverBorderColor: commitBox.theme.accentTeal
+            textColor: commitBox.theme.selectionText
+            animDuration: commitBox.theme.animFast
             enabled: wipSummaryField.text.trim().length > 0 && commitBox.totalFilesCount > 0
-
-            background: Rectangle {
-                color: !wipCommitButton.enabled ? commitBox.theme.surfaceElevated : (wipCommitButton.hovered ? commitBox.theme.accentTeal : commitBox.theme.success)
-                radius: 8
-                border.color: wipCommitButton.enabled ? commitBox.theme.accentTeal : commitBox.theme.border
-                border.width: 1
-                Behavior on color {
-                    ColorAnimation {
-                        duration: commitBox.theme.animFast
-                    }
+            text: {
+                const staged = (commitBox.sessionVm && commitBox.sessionVm.workingTree) ? commitBox.sessionVm.workingTree.stagedCount : 0;
+                if (staged > 0) {
+                    return "Crea commit (" + staged + " file in staging)";
                 }
+                return "Metti in staging e crea commit (" + commitBox.totalFilesCount + " file)";
             }
-
-            contentItem: RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
-                Text {
-                    text: "✓"
-                    color: wipCommitButton.enabled ? commitBox.theme.selectionText : commitBox.theme.textMuted
-                    font.bold: true
-                    font.pixelSize: 12
-                }
-                Text {
-                    text: {
-                        const staged = (commitBox.sessionVm && commitBox.sessionVm.workingTree) ? commitBox.sessionVm.workingTree.stagedCount : 0;
-                        if (staged > 0) {
-                            return "Crea commit (" + staged + " file in staging)";
-                        }
-                        return "Metti in staging e crea commit (" + commitBox.totalFilesCount + " file)";
-                    }
-                    color: wipCommitButton.enabled ? commitBox.theme.selectionText : commitBox.theme.textMuted
-                    font.bold: true
-                    font.pixelSize: 11
-                }
-            }
-
             onClicked: {
                 commitBox.commitRequested(wipSummaryField.text.trim(), wipDescriptionField.text.trim());
             }

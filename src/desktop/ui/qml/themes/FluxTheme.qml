@@ -61,6 +61,19 @@ QtObject {
     readonly property color selectionBg: _live ? _live.selectionBg : "#1D4ED8"
     readonly property color selectionText: _live ? _live.selectionText : "#FFFFFF"
 
+    // Shadows, Overlays & Diff Helpers
+    readonly property color shadowBase: "#000000"
+    readonly property color shadowBorder: Qt.alpha(shadowBase, 0.267)
+    readonly property color diffGridLine: Qt.alpha(textSecondary, 0.14)
+    readonly property color scrollThumbHover: Qt.alpha(borderFocus, 0.19)
+    readonly property color scrollThumbActive: Qt.alpha(accentCyan, 0.24)
+    readonly property color previewSurfaceDark: "#080B10"
+    readonly property color previewSurfaceLight: "#F1F5F9"
+    readonly property color checkerDarkA: "#151D2B"
+    readonly property color checkerDarkB: "#0E141F"
+    readonly property color checkerLightA: "#E2E8F0"
+    readonly property color checkerLightB: "#CBD5E1"
+
     // Modern Rounded Corner Radii
     readonly property int radiusXs: 6
     readonly property int radiusSm: 8

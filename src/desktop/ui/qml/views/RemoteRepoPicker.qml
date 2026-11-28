@@ -149,17 +149,20 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
 
-            Button {
+            FluxActionButton {
                 Layout.preferredHeight: 22
+                theme: pickerRoot.theme
+                text: "Scegli ▼"
+                textColor: pickerRoot.theme.warningText
+                fontPixelSize: 10
+                cornerRadius: 4
+                borderWidth: 0
+                horizontalPadding: 8
+                baseColor: Qt.alpha(pickerRoot.theme.warning, 0.35)
+                hoverColor: Qt.alpha(pickerRoot.theme.warning, 0.5)
                 onClicked: {
                     pickerRoot.openPickerRequested();
                     searchField.forceActiveFocus();
-                }
-                contentItem: Text {
-                    text: "Scegli ▼"; color: pickerRoot.theme.warningText; font.pixelSize: 10; font.bold: true
-                }
-                background: Rectangle {
-                    color: pickerRoot.theme.warning; opacity: 0.35; radius: 4
                 }
             }
         }

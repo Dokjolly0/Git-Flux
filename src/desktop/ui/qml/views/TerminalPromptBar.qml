@@ -14,7 +14,8 @@ Rectangle {
     property int completionSelectedIndex: 0
     property bool completionUserNavigated: false
     property bool completionSelectedIsExecuteAction: false
-    property var handleTabShortcutFn: null
+
+    signal tabShortcutRequested(var keyEvent)
 
     readonly property bool isStdinMode: Boolean(promptBar.terminalVm && promptBar.terminalVm.isRunning)
     readonly property alias cmdInput: cmdInput
@@ -167,7 +168,7 @@ Rectangle {
             // Inline translucent ghost-text suggestion
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                x: typedMetrics.advanceWidth - cmdInput.contentX
+                x: cmdInput.cursorRectangle.x
                 visible: Boolean(
                     promptBar.terminalVm &&
                     !promptBar.terminalVm.isRunning &&
@@ -290,7 +291,8 @@ Rectangle {
                 }
 
                 Keys.onPressed: function (event) {
-                    if (promptBar.handleTabShortcutFn && promptBar.handleTabShortcutFn(event)) return;
+                    promptBar.tabShortcutRequested(event);
+                    if (event.accepted) return;
                     if (!promptBar.terminalVm) return;
 
                     // Ctrl+Space: force open autocomplete popup

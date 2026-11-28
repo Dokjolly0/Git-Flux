@@ -116,7 +116,7 @@ HubCardShell {
             iconPixelSize: 12
             iconColor: repoCardRect.fluxTheme.textMuted
             hoverIconColor: repoCardRect.fluxTheme.danger
-            hoverBgColor: repoCardRect.fluxTheme.dangerBg
+            hoverColor: repoCardRect.fluxTheme.dangerBg
             tooltipText: "Rimuovi dal catalogo"
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.removeRepository(repoCardRect.id)
         }

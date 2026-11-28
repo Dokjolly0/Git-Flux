@@ -70,7 +70,7 @@ Rectangle {
     property real savedScrollRatio: 0
     property string savedScrollFileKey: ""
 
-    readonly property color gridLineColor: Qt.rgba(0.58, 0.64, 0.72, 0.14)
+    readonly property color gridLineColor: theme.diffGridLine
     readonly property color gutterBorderColor: theme.borderSubtle
 
     // Shared text selection state (supports single-line, multi-line & off-screen copy)

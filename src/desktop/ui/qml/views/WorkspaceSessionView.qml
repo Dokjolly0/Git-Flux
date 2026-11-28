@@ -22,41 +22,19 @@ Rectangle {
 
     signal quickOpenRequested()
 
-    component TopBarCapsuleButton: Button {
-        id: capsuleBtn
-        property color textColor: root.theme.textPrimary
-
+    component TopBarCapsuleButton: FluxActionButton {
+        theme: root.theme
         Layout.preferredHeight: 32
-        leftPadding: 12
-        rightPadding: 12
-        hoverEnabled: true
-        background: Rectangle {
-            color: capsuleBtn.down
-                ? root.theme.cardHover
-                : (capsuleBtn.hovered ? root.theme.card : root.theme.surfaceElevated)
-            radius: 9
-            border.color: capsuleBtn.hovered ? root.theme.borderHighlight : root.theme.border
-            border.width: 1
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: root.theme.animFast
-                }
-            }
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: root.theme.animFast
-                }
-            }
-        }
-        contentItem: Text {
-            text: capsuleBtn.text
-            color: capsuleBtn.textColor
-            font.pixelSize: 11
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
+        horizontalPadding: 12
+        cornerRadius: 9
+        fontPixelSize: 11
+        baseColor: root.theme.surfaceElevated
+        hoverColor: root.theme.card
+        downColor: root.theme.cardHover
+        baseBorderColor: root.theme.border
+        hoverBorderColor: root.theme.borderHighlight
+        textColor: root.theme.textPrimary
+        animDuration: root.theme.animFast
     }
 
     ColumnLayout {
@@ -449,18 +427,16 @@ Rectangle {
                     elide: Text.ElideRight
                 }
 
-                Button {
-                    text: "✕"
+                FluxIconButton {
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24
-                    hoverEnabled: true
-                    background: Rectangle {
-                        radius: root.theme.radiusXs
-                        color: parent.hovered ? Qt.alpha(root.theme.selectionText, 0.15) : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "✕"; color: root.theme.selectionText; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    }
+                    iconText: "✕"
+                    iconBold: true
+                    iconPixelSize: 11
+                    cornerRadius: root.theme.radiusXs
+                    hoverColor: Qt.alpha(root.theme.selectionText, 0.15)
+                    iconColor: root.theme.selectionText
+                    hoverIconColor: root.theme.selectionText
                     onClicked: bannerText.text = ""
                 }
             }
@@ -681,10 +657,10 @@ Rectangle {
     }
 
     Connections {
-        target: Qt.application
+        target: Application
 
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationActive && root.sessionVm && root.sessionVm.hasOpenTabs) {
+            if (Application.state === Qt.ApplicationActive && root.sessionVm && root.sessionVm.hasOpenTabs) {
                 root.sessionVm.checkWorkingTreeUpdates();
             }
         }

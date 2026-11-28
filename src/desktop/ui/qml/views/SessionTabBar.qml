@@ -72,17 +72,18 @@ Rectangle {
 
         // Back to Home Hub button
         Button {
+            id: homeBtn
             Layout.preferredHeight: 30
             Layout.alignment: Qt.AlignVCenter
             leftPadding: 10
             rightPadding: 10
             hoverEnabled: true
             background: Rectangle {
-                color: parent.down
+                color: homeBtn.down
                     ? tabBarRoot.theme.cardHover
-                    : (parent.hovered ? tabBarRoot.theme.surfaceGlass : tabBarRoot.theme.surfaceElevated)
+                    : (homeBtn.hovered ? tabBarRoot.theme.surfaceGlass : tabBarRoot.theme.surfaceElevated)
                 radius: tabBarRoot.theme.radiusSm
-                border.color: parent.hovered ? tabBarRoot.theme.borderHighlight : tabBarRoot.theme.borderSubtle
+                border.color: homeBtn.hovered ? tabBarRoot.theme.borderHighlight : tabBarRoot.theme.borderSubtle
                 border.width: 1
 
                 Behavior on color {

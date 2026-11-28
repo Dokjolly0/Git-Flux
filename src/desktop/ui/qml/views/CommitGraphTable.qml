@@ -75,7 +75,7 @@ ColumnLayout {
 
         // If hovering directly over a specific branch badge in Col 1, prefer that exact badge
         if (listPt.x <= graphCol.effBranchTagWidth) {
-            const rowItem = commitTableListView.itemAtIndex(rowIndex);
+            const rowItem = commitTableListView.itemAtIndex(rowIndex) as CommitGraphRowDelegate;
             if (rowItem && rowItem.findBadgeAtViewportPos) {
                 const hitBadge = rowItem.findBadgeAtViewportPos(commitTableListView, listPt.x, listPt.y);
                 if (hitBadge && (hitBadge.type === "local" || hitBadge.type === "remote") &&
@@ -353,7 +353,7 @@ ColumnLayout {
                 if (rowIdx < 0 || rowIdx >= commitTableListView.count) {
                     return null;
                 }
-                const rowItem = commitTableListView.itemAtIndex(rowIdx);
+                const rowItem = commitTableListView.itemAtIndex(rowIdx) as CommitGraphRowDelegate;
                 const hitBadge = (rowItem && rowItem.findBadgeAtViewportPos)
                     ? rowItem.findBadgeAtViewportPos(branchDragOverlay, vx, vy)
                     : null;

@@ -138,14 +138,14 @@ ColumnLayout {
                 }
             }
 
-            delegate: Rectangle {
+            delegate: DiffSelectableRow {
                 id: splitRow
                 width: splitListView.width
-                readonly property bool isHeaderRow: modelData.isHunkHeader === true
+                isHeaderRow: modelData.isHunkHeader === true
                 readonly property real leftTextAreaWidth: Math.max(40, Math.floor(splitRow.width / 2) - 40)
                 readonly property real rightTextAreaWidth: Math.max(40, splitRow.width - Math.floor(splitRow.width / 2) - 41)
-                readonly property alias leftCodeEdit: leftCodeText
-                readonly property alias rightCodeEdit: rightCodeText
+                leftCodeEdit: leftCodeText
+                rightCodeEdit: rightCodeText
                 readonly property bool wrapEnabled: Boolean(splitRoot.panel && splitRoot.panel.effectiveWrap)
                 height: isHeaderRow
                     ? 28
@@ -257,7 +257,7 @@ ColumnLayout {
                             anchors.bottom: parent.bottom
                             height: 1
                             visible: !parent.isEmptySide
-                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : Qt.rgba(0.58, 0.64, 0.72, 0.14)
+                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
                             z: 4
                         }
                     }
@@ -336,7 +336,7 @@ ColumnLayout {
                             anchors.bottom: parent.bottom
                             height: 1
                             visible: !parent.isEmptySide
-                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : Qt.rgba(0.58, 0.64, 0.72, 0.14)
+                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
                             z: 4
                         }
                     }

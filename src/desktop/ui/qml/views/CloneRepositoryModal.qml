@@ -93,9 +93,9 @@ Dialog {
     }
 
     Connections {
-        target: Qt.application
+        target: Application
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationActive && root.visible && root.sshIssueShown) {
+            if (Application.state === Qt.ApplicationActive && root.visible && root.sshIssueShown) {
                 root.profilesVm.recheckSshIfFailing();
             }
         }
@@ -284,6 +284,7 @@ Dialog {
                     spacing: 10
 
                     CloneProviderHeaderCard {
+                        id: providerHeaderCard
                         Layout.fillWidth: true
                         theme: root.theme
                         profilesVm: root.profilesVm
@@ -291,7 +292,7 @@ Dialog {
                         activeProfileRemovable: root.activeProfileRemovable
                         showTokenConfig: root.showTokenConfig
                         sshGuideExpanded: root.sshGuideExpanded
-                        guideActionHandler: root.runGuideAction
+                        onGuideActionRequested: (action, host) => providerHeaderCard.showGuideFeedback(root.runGuideAction(action, host))
                         onRefreshSelectedRepoUrlRequested: root.refreshSelectedRepoUrl()
                         onClearSelectedRepoRequested: {
                             root.selectedRepoFullName = "";
@@ -588,13 +589,14 @@ Dialog {
                     }
 
                     CloneStatusSection {
+                        id: cloneStatusSection
                         Layout.fillWidth: true
                         theme: root.theme
                         clipboard: root.clipboard
                         effectiveHubVm: root.effectiveHubVm
                         profilesVm: root.profilesVm
                         modalVisible: root.visible
-                        guideActionHandler: root.runGuideAction
+                        onGuideActionRequested: (action, host) => cloneStatusSection.showGuideFeedback(root.runGuideAction(action, host))
                     }
                 }
             }

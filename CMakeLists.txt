@@ -366,6 +366,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffCodeText.qml
             src/desktop/ui/qml/views/DiffHScrollBar.qml
             src/desktop/ui/qml/views/DiffHunkExpandActions.qml
+            src/desktop/ui/qml/views/DiffSelectableRow.qml
             src/desktop/ui/qml/views/DiffListSelectionMouseArea.qml
             src/desktop/ui/qml/views/DiffToolbar.qml
             src/desktop/ui/qml/views/DiffInlineView.qml
@@ -422,6 +423,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxColorSwatchRow.qml
             src/desktop/ui/qml/views/DiffHorizontalWheelHandler.qml
             src/desktop/ui/qml/views/FluxActionButton.qml
+            src/desktop/ui/qml/views/FluxIconButton.qml
             src/desktop/ui/qml/views/FluxBranchOpWatcher.qml
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
             src/desktop/ui/qml/views/SmoothScrollRegistry.js

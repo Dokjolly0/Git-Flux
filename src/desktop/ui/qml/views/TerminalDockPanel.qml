@@ -331,7 +331,7 @@ Rectangle {
                     terminalVm: panelRoot.terminalVm
                     pagerMode: false
                     autoScroll: panelRoot.autoScroll
-                    handleTabShortcutFn: panelRoot.handleTerminalTabShortcut
+                    onTabShortcutRequested: (event) => panelRoot.handleTerminalTabShortcut(event)
                     onCopySelectionRequested: function(edit) { panelRoot.copySelectionWithFeedback(edit, "selection"); }
                     onCopyAllRequested: {
                         if (panelRoot.terminalVm) {
@@ -362,29 +362,23 @@ Rectangle {
                 }
 
                 // Floating "Jump to bottom" button when user scrolled up
-                Button {
+                FluxActionButton {
                     visible: !panelRoot.isPagerOpen && !panelRoot.autoScroll && outputPane.contentHeight > outputPane.height + 10
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.rightMargin: 16
                     anchors.bottomMargin: 10
                     height: 26
-                    leftPadding: 10
-                    rightPadding: 10
-                    hoverEnabled: true
-                    background: Rectangle {
-                        radius: 13
-                        color: parent.hovered ? fluxTheme.surfaceGlass : fluxTheme.infoBg
-                        border.color: fluxTheme.borderFocus
-                        border.width: 1
-                    }
-                    contentItem: Text {
-                        text: "↓ Torna in fondo"
-                        color: fluxTheme.textPrimary
-                        font.pixelSize: 10
-                        font.bold: true
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    horizontalPadding: 10
+                    cornerRadius: 13
+                    baseColor: fluxTheme.infoBg
+                    hoverColor: fluxTheme.surfaceGlass
+                    baseBorderColor: fluxTheme.borderFocus
+                    hoverBorderColor: fluxTheme.borderFocus
+                    textColor: fluxTheme.textPrimary
+                    fontPixelSize: 10
+                    fontBold: true
+                    text: "↓ Torna in fondo"
                     onClicked: {
                         panelRoot.autoScroll = true;
                         panelRoot.scrollOutputToBottom();
@@ -403,7 +397,7 @@ Rectangle {
                     anchors.bottomMargin: 4
                     terminalVm: panelRoot.terminalVm
                     pagerMode: true
-                    handleTabShortcutFn: panelRoot.handleTerminalTabShortcut
+                    onTabShortcutRequested: (event) => panelRoot.handleTerminalTabShortcut(event)
                     onCopySelectionRequested: function(edit) { panelRoot.copySelectionWithFeedback(edit, "selection"); }
                     onCopyAllRequested: {
                         if (panelRoot.terminalVm) {
@@ -484,7 +478,7 @@ Rectangle {
                 completionSelectedIndex: completionPopup.selectedIndex
                 completionUserNavigated: completionPopup.userNavigated
                 completionSelectedIsExecuteAction: completionPopup.selectedIsExecuteAction
-                handleTabShortcutFn: panelRoot.handleTerminalTabShortcut
+                onTabShortcutRequested: (event) => panelRoot.handleTerminalTabShortcut(event)
                 onResetCompletionSelectionRequested: completionPopup.resetSelection()
                 onMoveCompletionSelectionRequested: function (delta) { completionPopup.moveSelection(delta); }
                 onApplyCompletionRequested: function (idx) { panelRoot.applyAcceptedCompletion(idx); }

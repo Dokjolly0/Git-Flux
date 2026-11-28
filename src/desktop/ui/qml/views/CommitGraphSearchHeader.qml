@@ -62,18 +62,19 @@ ColumnLayout {
                 color: commitFilterInput.activeFocus ? searchHeader.theme.accentCyan : searchHeader.theme.textMuted
             }
 
-            TextField {
+            FluxTextField {
                 id: commitFilterInput
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
+                implicitHeight: 28
+                leftPadding: 0
+                rightPadding: 0
+                backgroundColor: "transparent"
+                borderColor: "transparent"
+                focusBorderColor: "transparent"
+                borderWidth: 0
                 placeholderText: "Filtra per messaggio, autore o hash commit... (Ctrl+F)"
                 placeholderTextColor: searchHeader.theme.textPlaceholder
-                color: searchHeader.theme.textPrimary
-                font.pixelSize: 12
-                selectByMouse: true
-                background: Rectangle {
-                    color: "transparent"
-                }
                 onTextChanged: {
                     if (searchHeader.branchManager && searchHeader.branchManager.commitHistory) {
                         searchHeader.branchManager.commitHistory.searchFilter = text;
@@ -108,19 +109,14 @@ ColumnLayout {
                 }
             }
 
-            Button {
+            FluxIconButton {
                 visible: commitFilterInput.text.length > 0
-                text: "✕"
-                flat: true
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                iconText: "✕"
+                iconColor: searchHeader.theme.textMuted
+                iconPixelSize: 11
                 onClicked: commitFilterInput.text = ""
-                contentItem: Text {
-                    text: "✕"
-                    color: searchHeader.theme.textMuted
-                    font.pixelSize: 11
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Item {}
             }
 
             // Filter Counter Badge
@@ -146,26 +142,21 @@ ColumnLayout {
             }
 
             // File History (Ctrl+H) Button
-            Button {
+            FluxActionButton {
+                readonly property bool isHistoryActive: Boolean(searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "")
                 Layout.preferredHeight: 24
-                background: Rectangle {
-                    color: parent.hovered ? searchHeader.theme.borderHighlight : ((searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "") ? searchHeader.theme.infoBg : searchHeader.theme.cardHover)
-                    radius: 4
-                    border.color: (searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "") ? searchHeader.theme.accentCyan : searchHeader.theme.borderHighlight
-                    border.width: 1
-                }
-                contentItem: RowLayout {
-                    spacing: 4
-                    Text {
-                        text: "📄"; font.pixelSize: 10
-                    }
-                    Text {
-                        text: (searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "") ? "Cronologia attiva" : "Cronologia file (Ctrl+H)"
-                        color: (searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "") ? searchHeader.theme.accentCyan : searchHeader.theme.textMuted
-                        font.pixelSize: 10
-                        font.bold: (searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "")
-                    }
-                }
+                horizontalPadding: 8
+                contentSpacing: 4
+                cornerRadius: 4
+                fontPixelSize: 10
+                fontBold: isHistoryActive
+                iconText: "📄"
+                iconPixelSize: 10
+                text: isHistoryActive ? "Cronologia attiva" : "Cronologia file (Ctrl+H)"
+                baseColor: isHistoryActive ? searchHeader.theme.infoBg : searchHeader.theme.cardHover
+                hoverColor: searchHeader.theme.borderHighlight
+                baseBorderColor: isHistoryActive ? searchHeader.theme.accentCyan : searchHeader.theme.borderHighlight
+                textColor: isHistoryActive ? searchHeader.theme.accentCyan : searchHeader.theme.textMuted
                 onClicked: searchHeader.openFileHistoryRequested()
             }
         }
@@ -210,23 +201,20 @@ ColumnLayout {
             Item {
                 Layout.fillWidth: true
             }
-            Button {
+            FluxActionButton {
                 Layout.preferredHeight: 22
-                background: Rectangle {
-                    color: parent.hovered ? searchHeader.theme.borderHighlight : searchHeader.theme.cardHover
-                    radius: 3
-                    border.color: searchHeader.theme.borderHighlight
-                    border.width: 1
-                }
-                contentItem: RowLayout {
-                    spacing: 4
-                    Text {
-                        text: "✕"; color: searchHeader.theme.danger; font.bold: true; font.pixelSize: 10
-                    }
-                    Text {
-                        text: "Chiudi cronologia file"; color: searchHeader.theme.textPrimary; font.pixelSize: 10
-                    }
-                }
+                horizontalPadding: 8
+                contentSpacing: 4
+                cornerRadius: 3
+                fontPixelSize: 10
+                iconText: "✕"
+                iconColor: searchHeader.theme.danger
+                iconPixelSize: 10
+                text: "Chiudi cronologia file"
+                baseColor: searchHeader.theme.cardHover
+                hoverColor: searchHeader.theme.borderHighlight
+                baseBorderColor: searchHeader.theme.borderHighlight
+                textColor: searchHeader.theme.textPrimary
                 onClicked: searchHeader.clearFileHistoryRequested()
             }
         }

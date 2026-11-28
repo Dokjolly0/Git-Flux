@@ -27,13 +27,15 @@ ApplicationWindow {
                 ToolTip.toolTip.leftPadding = 11;
                 ToolTip.toolTip.rightPadding = 11;
                 ToolTip.toolTip.font.pixelSize = 11;
-                if (ToolTip.toolTip.background) {
-                    ToolTip.toolTip.background.radius = fluxTheme.radiusSm;
-                    ToolTip.toolTip.background.color = Qt.binding(function () { return fluxTheme.surfaceElevated; });
-                    ToolTip.toolTip.background.border.color = Qt.binding(function () { return fluxTheme.borderHighlight; });
+                const bg = ToolTip.toolTip.background as Rectangle;
+                if (bg) {
+                    bg.radius = fluxTheme.radiusSm;
+                    bg.color = Qt.binding(function () { return fluxTheme.surfaceElevated; });
+                    bg.border.color = Qt.binding(function () { return fluxTheme.borderHighlight; });
                 }
-                if (ToolTip.toolTip.contentItem) {
-                    ToolTip.toolTip.contentItem.color = Qt.binding(function () { return fluxTheme.textPrimary; });
+                const ci = ToolTip.toolTip.contentItem as Text;
+                if (ci) {
+                    ci.color = Qt.binding(function () { return fluxTheme.textPrimary; });
                 }
             }
         }

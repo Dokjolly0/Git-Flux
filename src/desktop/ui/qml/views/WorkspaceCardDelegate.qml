@@ -95,7 +95,7 @@ HubCardShell {
             iconPixelSize: 12
             iconColor: wsCardRect.fluxTheme.textMuted
             hoverIconColor: wsCardRect.fluxTheme.danger
-            hoverBgColor: wsCardRect.fluxTheme.dangerBg
+            hoverColor: wsCardRect.fluxTheme.dangerBg
             tooltipText: "Elimina workspace"
             onClicked: if (wsCardRect.hubVm) wsCardRect.hubVm.removeWorkspace(wsCardRect.id)
         }

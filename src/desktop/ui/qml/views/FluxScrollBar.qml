@@ -7,9 +7,11 @@ ScrollBar {
 
     readonly property FluxTheme theme: FluxTheme {}
 
+    readonly property Flickable flickableParent: control.parent as Flickable
+
     policy: ScrollBar.AsNeeded
     hoverEnabled: true
-    active: hovered || pressed || recentlyScrolled || ((control.parent && control.parent.moving) === true) || ((control.parent && control.parent.flicking) === true)
+    active: hovered || pressed || recentlyScrolled || (flickableParent ? (flickableParent.moving || flickableParent.flicking) : false)
 
     // SmoothWheelScroller moves contentX/contentY directly, which doesn't set the
     // Flickable's moving/flicking flags: light the bar up on position changes too.

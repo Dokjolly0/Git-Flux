@@ -14,7 +14,8 @@ Flickable {
     property bool autoScroll: true
     property bool programmaticScroll: false
     property real lastContentY: 0
-    property var handleTabShortcutFn: null
+
+    signal tabShortcutRequested(var keyEvent)
 
     readonly property alias textEdit: innerTextEdit
     readonly property alias textDocument: innerTextEdit.textDocument
@@ -238,7 +239,8 @@ Flickable {
         }
 
         Keys.onPressed: function (event) {
-            if (flickRoot.handleTabShortcutFn && flickRoot.handleTabShortcutFn(event)) return;
+            flickRoot.tabShortcutRequested(event);
+            if (event.accepted) return;
             const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
             const alt = (event.modifiers & Qt.AltModifier) !== 0;
             const shift = (event.modifiers & Qt.ShiftModifier) !== 0;

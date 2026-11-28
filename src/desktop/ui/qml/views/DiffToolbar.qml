@@ -47,55 +47,41 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 3
 
-            Button {
+            FluxActionButton {
                 id: segCodeBtn
-                Layout.preferredHeight: 22
-                leftPadding: 9
-                rightPadding: 9
-                hoverEnabled: true
                 readonly property bool active: !segRoot.previewActive
-                background: Rectangle {
-                    color: segCodeBtn.active ? toolbarRoot.theme.infoBg : (segCodeBtn.hovered ? toolbarRoot.theme.card : "transparent")
-                    radius: toolbarRoot.theme.radiusXs
-                    border.color: segCodeBtn.active ? toolbarRoot.theme.borderFocus : "transparent"
-                    border.width: 1
-                    Behavior on color { ColorAnimation { duration: 110 } }
-                }
-                contentItem: Text {
-                    text: segRoot.codeLabel
-                    color: segCodeBtn.active ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
-                    font.pixelSize: 11
-                    font.bold: segCodeBtn.active
-                }
+                Layout.preferredHeight: 22
+                horizontalPadding: 9
+                cornerRadius: toolbarRoot.theme.radiusXs
+                baseColor: active ? toolbarRoot.theme.infoBg : "transparent"
+                hoverColor: active ? toolbarRoot.theme.infoBg : toolbarRoot.theme.card
+                baseBorderColor: active ? toolbarRoot.theme.borderFocus : "transparent"
+                textColor: active ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
+                fontBold: active
+                animDuration: 110
+                text: segRoot.codeLabel
                 onClicked: segRoot.codeClicked()
             }
 
-            Button {
+            FluxActionButton {
                 id: segPrevBtn
-                Layout.preferredHeight: 22
-                leftPadding: 9
-                rightPadding: 9
-                hoverEnabled: true
                 readonly property bool active: segRoot.previewActive
-                background: Rectangle {
-                    color: segPrevBtn.active ? toolbarRoot.theme.successBg : (segPrevBtn.hovered ? toolbarRoot.theme.card : "transparent")
-                    radius: toolbarRoot.theme.radiusXs
-                    border.color: segPrevBtn.active ? toolbarRoot.theme.successText : "transparent"
-                    border.width: 1
-                    Behavior on color { ColorAnimation { duration: 110 } }
-                }
-                contentItem: Text {
-                    text: segRoot.previewLabel
-                    color: segPrevBtn.active ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
-                    font.pixelSize: 11
-                    font.bold: segPrevBtn.active
-                }
+                Layout.preferredHeight: 22
+                horizontalPadding: 9
+                cornerRadius: toolbarRoot.theme.radiusXs
+                baseColor: active ? toolbarRoot.theme.successBg : "transparent"
+                hoverColor: active ? toolbarRoot.theme.successBg : toolbarRoot.theme.card
+                baseBorderColor: active ? toolbarRoot.theme.successText : "transparent"
+                textColor: active ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
+                fontBold: active
+                animDuration: 110
+                text: segRoot.previewLabel
                 onClicked: segRoot.previewClicked()
             }
         }
     }
 
-    component ViewModeTabButton: Button {
+    component ViewModeTabButton: FluxActionButton {
         id: vmBtn
         property string modeId: ""
         property string modeIcon: ""
@@ -107,26 +93,18 @@ Rectangle {
             : (modeId === "split")
 
         Layout.preferredHeight: 22
-        leftPadding: 9
-        rightPadding: 9
-        hoverEnabled: true
-        background: Rectangle {
-            color: vmBtn.isCurrent ? toolbarRoot.theme.infoBg : (vmBtn.hovered ? toolbarRoot.theme.card : "transparent")
-            radius: toolbarRoot.theme.radiusXs
-            border.color: vmBtn.isCurrent ? toolbarRoot.theme.borderFocus : "transparent"
-            border.width: 1
-            Behavior on color { ColorAnimation { duration: 110 } }
-        }
-        contentItem: RowLayout {
-            spacing: 4
-            Text { text: vmBtn.modeIcon; font.pixelSize: 10 }
-            Text {
-                text: vmBtn.modeLabel
-                color: vmBtn.isCurrent ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
-                font.pixelSize: 11
-                font.bold: vmBtn.isCurrent
-            }
-        }
+        horizontalPadding: 9
+        contentSpacing: 4
+        cornerRadius: toolbarRoot.theme.radiusXs
+        baseColor: vmBtn.isCurrent ? toolbarRoot.theme.infoBg : "transparent"
+        hoverColor: vmBtn.isCurrent ? toolbarRoot.theme.infoBg : toolbarRoot.theme.card
+        baseBorderColor: vmBtn.isCurrent ? toolbarRoot.theme.borderFocus : "transparent"
+        textColor: vmBtn.isCurrent ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
+        fontBold: vmBtn.isCurrent
+        animDuration: 110
+        iconText: vmBtn.modeIcon
+        iconPixelSize: 10
+        text: vmBtn.modeLabel
         onClicked: {
             if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setViewMode(vmBtn.modeId);
         }
@@ -139,24 +117,20 @@ Rectangle {
         spacing: 8
 
         // Back Button (shown when diff view replaces the graph in GitKraken mode)
-        Button {
+        FluxActionButton {
             visible: toolbarRoot.showBackButton
             Layout.preferredHeight: 30
-            leftPadding: 11
-            rightPadding: 11
-            hoverEnabled: true
-            background: Rectangle {
-                color: parent.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.card
-                radius: toolbarRoot.theme.radiusSm
-                border.color: parent.hovered ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
-                border.width: 1
-                Behavior on color { ColorAnimation { duration: toolbarRoot.theme.animFast } }
-            }
-            contentItem: RowLayout {
-                spacing: 6
-                Text { text: "←"; color: toolbarRoot.theme.borderFocus; font.bold: true; font.pixelSize: 13 }
-                Text { text: "Torna al grafo"; color: toolbarRoot.theme.textPrimary; font.bold: true; font.pixelSize: 11 }
-            }
+            horizontalPadding: 11
+            contentSpacing: 6
+            baseColor: toolbarRoot.theme.card
+            hoverColor: toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.theme.borderHighlight
+            hoverBorderColor: toolbarRoot.theme.borderFocus
+            iconText: "←"
+            iconColor: toolbarRoot.theme.borderFocus
+            iconPixelSize: 13
+            text: "Torna al grafo"
+            fontBold: true
             onClicked: toolbarRoot.backRequested()
         }
 
@@ -287,36 +261,24 @@ Rectangle {
         }
 
         // Context Lines Selector
-        Button {
+        FluxActionButton {
             id: contextBtn
+            readonly property bool isFull: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext)
             visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary &&
                 !toolbarRoot.showingMarkdownPreview && !toolbarRoot.showingRichPreview && toolbarRoot.diffViewer.viewMode !== "blame")
             Layout.preferredHeight: 28
-            leftPadding: 10
-            rightPadding: 10
-            hoverEnabled: true
-            background: Rectangle {
-                color: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext) ? toolbarRoot.theme.infoBg : (contextBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface)
-                radius: 7
-                border.color: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext) ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
-                border.width: 1
-                Behavior on color { ColorAnimation { duration: 110 } }
-            }
-            contentItem: RowLayout {
-                spacing: 4
-                Text { text: "↕"; color: toolbarRoot.theme.borderFocus; font.pixelSize: 11; font.bold: true }
-                Text {
-                    text: {
-                        if (!toolbarRoot.diffViewer) return "Contesto: 10";
-                        if (toolbarRoot.diffViewer.isFullContext) return "File completo";
-                        return "Contesto: " + toolbarRoot.diffViewer.contextLines;
-                    }
-                    color: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext) ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
-                    font.pixelSize: 11
-                    font.bold: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext)
-                }
-                Text { text: "▾"; color: toolbarRoot.theme.textMuted; font.pixelSize: 9 }
-            }
+            horizontalPadding: 10
+            contentSpacing: 4
+            cornerRadius: 7
+            animDuration: 110
+            baseColor: isFull ? toolbarRoot.theme.infoBg : toolbarRoot.theme.surface
+            hoverColor: isFull ? toolbarRoot.theme.infoBg : toolbarRoot.theme.cardHover
+            baseBorderColor: isFull ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
+            iconText: "↕"
+            iconColor: toolbarRoot.theme.borderFocus
+            textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
+            fontBold: isFull
+            text: (!toolbarRoot.diffViewer ? "Contesto: 10" : (isFull ? "File completo" : "Contesto: " + toolbarRoot.diffViewer.contextLines)) + " ▾"
             onClicked: contextMenu.open()
 
             FluxMenu {
@@ -358,27 +320,20 @@ Rectangle {
         }
 
         // Word Wrap Toggle
-        Button {
+        FluxActionButton {
             id: wrapBtn
             visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary &&
                 !toolbarRoot.showingMarkdownPreview && !toolbarRoot.showingRichPreview && toolbarRoot.diffViewer.viewMode !== "blame")
             Layout.preferredHeight: 28
-            leftPadding: 10
-            rightPadding: 10
-            hoverEnabled: true
-            background: Rectangle {
-                color: toolbarRoot.effectiveWrap ? toolbarRoot.theme.infoBg : (wrapBtn.hovered ? toolbarRoot.theme.cardHover : toolbarRoot.theme.surface)
-                radius: 7
-                border.color: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
-                border.width: 1
-                Behavior on color { ColorAnimation { duration: 110 } }
-            }
-            contentItem: Text {
-                text: "↩ A capo"
-                color: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
-                font.pixelSize: 11
-                font.bold: toolbarRoot.effectiveWrap
-            }
+            horizontalPadding: 10
+            cornerRadius: 7
+            animDuration: 110
+            baseColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.infoBg : toolbarRoot.theme.surface
+            hoverColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.infoBg : toolbarRoot.theme.cardHover
+            baseBorderColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
+            textColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
+            fontBold: toolbarRoot.effectiveWrap
+            text: "↩ A capo"
             onClicked: toolbarRoot.toggleWrapRequested()
         }
 

@@ -32,17 +32,21 @@ Item {
             const ctx = getContext("2d");
             ctx.reset();
             if (mode === "solid-dark") {
-                ctx.fillStyle = "#080B10";
+                ctx.fillStyle = imgPreviewRoot.theme.previewSurfaceDark;
                 ctx.fillRect(0, 0, width, height);
                 return;
             }
             if (mode === "solid-light") {
-                ctx.fillStyle = "#F1F5F9";
+                ctx.fillStyle = imgPreviewRoot.theme.previewSurfaceLight;
                 ctx.fillRect(0, 0, width, height);
                 return;
             }
-            const c1 = (mode === "checker-light") ? "#E2E8F0" : "#151D2B";
-            const c2 = (mode === "checker-light") ? "#CBD5E1" : "#0E141F";
+            const c1 = (mode === "checker-light")
+                ? imgPreviewRoot.theme.checkerLightA
+                : imgPreviewRoot.theme.checkerDarkA;
+            const c2 = (mode === "checker-light")
+                ? imgPreviewRoot.theme.checkerLightB
+                : imgPreviewRoot.theme.checkerDarkB;
             const tile = 12;
             ctx.fillStyle = c1;
             ctx.fillRect(0, 0, width, height);

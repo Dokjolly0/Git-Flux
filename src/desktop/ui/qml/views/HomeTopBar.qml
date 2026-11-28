@@ -138,25 +138,17 @@ Rectangle {
                     }
                 }
 
-                Button {
+                FluxIconButton {
                     visible: searchInput.text.length > 0
-                    text: "✕"
-                    flat: true
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 22
-                    hoverEnabled: true
+                    iconText: "✕"
+                    iconPixelSize: 11
+                    cornerRadius: 6
+                    hoverColor: topBarRoot.fluxTheme.cardHover
+                    iconColor: topBarRoot.fluxTheme.textMuted
+                    hoverIconColor: topBarRoot.fluxTheme.textPrimary
                     onClicked: searchInput.text = ""
-                    contentItem: Text {
-                        text: "✕"
-                        color: parent.hovered ? topBarRoot.fluxTheme.textPrimary : topBarRoot.fluxTheme.textMuted
-                        font.pixelSize: 11
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    background: Rectangle {
-                        radius: 6
-                        color: parent.hovered ? topBarRoot.fluxTheme.cardHover : "transparent"
-                    }
                 }
             }
         }
@@ -219,46 +211,45 @@ Rectangle {
             }
 
             // Clone Repository Action
-            Button {
+            FluxActionButton {
                 Layout.preferredHeight: 36
-                leftPadding: 14
-                rightPadding: 14
-                hoverEnabled: true
+                theme: topBarRoot.fluxTheme
+                iconText: "⬇"
+                iconPixelSize: 12
+                iconColor: topBarRoot.fluxTheme.accentCyan
+                text: "Clona"
+                fontPixelSize: 12
+                contentSpacing: 6
+                horizontalPadding: 14
+                cornerRadius: 9
+                baseColor: topBarRoot.fluxTheme.surfaceElevated
+                hoverColor: topBarRoot.fluxTheme.cardHover
+                baseBorderColor: topBarRoot.fluxTheme.border
+                hoverBorderColor: topBarRoot.fluxTheme.accentCyan
+                textColor: topBarRoot.fluxTheme.textPrimary
+                animDuration: topBarRoot.fluxTheme.animFast
                 onClicked: topBarRoot.cloneRequested()
-                contentItem: RowLayout {
-                    spacing: 6
-                    Text { text: "⬇"; color: topBarRoot.fluxTheme.accentCyan; font.pixelSize: 12 }
-                    Text { text: "Clona"; color: topBarRoot.fluxTheme.textPrimary; font.pixelSize: 12; font.bold: true }
-                }
-                background: Rectangle {
-                    color: parent.hovered ? topBarRoot.fluxTheme.cardHover : topBarRoot.fluxTheme.surfaceElevated
-                    radius: 9
-                    border.color: parent.hovered ? topBarRoot.fluxTheme.accentCyan : topBarRoot.fluxTheme.border
-                    border.width: 1
-                    Behavior on color { ColorAnimation { duration: topBarRoot.fluxTheme.animFast } }
-                    Behavior on border.color { ColorAnimation { duration: topBarRoot.fluxTheme.animFast } }
-                }
             }
 
             // Quick Open Action
-            Button {
+            FluxActionButton {
                 Layout.preferredHeight: 36
-                leftPadding: 14
-                rightPadding: 14
-                hoverEnabled: true
+                theme: topBarRoot.fluxTheme
+                iconText: "⚡"
+                iconPixelSize: 12
+                iconColor: topBarRoot.fluxTheme.selectionText
+                text: "Quick Open"
+                fontPixelSize: 12
+                contentSpacing: 6
+                horizontalPadding: 14
+                cornerRadius: 9
+                baseColor: topBarRoot.fluxTheme.accentBlue
+                hoverColor: topBarRoot.fluxTheme.accentBlueHover
+                baseBorderColor: topBarRoot.fluxTheme.accentCyan
+                hoverBorderColor: topBarRoot.fluxTheme.accentCyan
+                textColor: topBarRoot.fluxTheme.selectionText
+                animDuration: topBarRoot.fluxTheme.animFast
                 onClicked: topBarRoot.quickOpenRequested()
-                contentItem: RowLayout {
-                    spacing: 6
-                    Text { text: "⚡"; font.pixelSize: 12; color: topBarRoot.fluxTheme.selectionText }
-                    Text { text: "Quick Open"; color: topBarRoot.fluxTheme.selectionText; font.pixelSize: 12; font.bold: true }
-                }
-                background: Rectangle {
-                    color: parent.hovered ? topBarRoot.fluxTheme.accentBlueHover : topBarRoot.fluxTheme.accentBlue
-                    radius: 9
-                    border.color: topBarRoot.fluxTheme.accentCyan
-                    border.width: 1
-                    Behavior on color { ColorAnimation { duration: topBarRoot.fluxTheme.animFast } }
-                }
             }
         }
     }

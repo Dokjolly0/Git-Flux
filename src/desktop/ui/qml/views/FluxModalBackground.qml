@@ -14,7 +14,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: -8
         radius: 20
-        color: "#000000"
+        color: theme.shadowBase
         opacity: 0.30
     }
     Rectangle {
@@ -22,7 +22,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: -2
         radius: 16
-        color: "#000000"
+        color: theme.shadowBase
         opacity: 0.40
     }
 }

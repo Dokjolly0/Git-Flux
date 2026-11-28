@@ -57,7 +57,7 @@ Item {
         const listPt = root.mapToItem(groupListView, rootX, rootY);
         if (listPt.x < -30 || listPt.x > groupListView.width + 30 || listPt.y < 0 || listPt.y > groupListView.height) return null;
         const sampleX = Math.max(10, Math.min(groupListView.width - 10, listPt.x + groupListView.contentX));
-        const item = groupListView.itemAt(sampleX, listPt.y + groupListView.contentY);
+        const item = groupListView.itemAt(sampleX, listPt.y + groupListView.contentY) as GroupCardDelegate;
         if (item && item.grpCardId) return {id: item.grpCardId, name: item.grpCardName};
         return null;
     }
@@ -67,7 +67,7 @@ Item {
         const listPt = root.mapToItem(wsListView, rootX, rootY);
         if (listPt.x < -30 || listPt.x > wsListView.width + 30 || listPt.y < 0 || listPt.y > wsListView.height) return null;
         const sampleX = Math.max(10, Math.min(wsListView.width - 10, listPt.x + wsListView.contentX));
-        const item = wsListView.itemAt(sampleX, listPt.y + wsListView.contentY);
+        const item = wsListView.itemAt(sampleX, listPt.y + wsListView.contentY) as WorkspaceCardDelegate;
         if (item && item.wsCardId) return {id: item.wsCardId, name: item.wsCardName};
         return null;
     }
@@ -244,16 +244,15 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Button {
-                    text: "✕"
-                    flat: true
+                FluxIconButton {
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                    iconText: "✕"
+                    iconPixelSize: 13
+                    iconColor: fluxTheme.textMuted
+                    hoverIconColor: fluxTheme.textPrimary
+                    hoverColor: "transparent"
                     onClicked: feedbackBanner.dismiss()
-                    contentItem: Text {
-                        text: "✕"; color: fluxTheme.textMuted; font.pixelSize: 13
-                    }
-                    background: Rectangle {
-                        color: "transparent"
-                    }
                 }
             }
         }
