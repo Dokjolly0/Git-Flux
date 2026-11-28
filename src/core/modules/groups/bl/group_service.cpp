@@ -222,33 +222,6 @@ namespace gf::groups::bl
         return g;
     }
 
-    std::expected<Group, GroupServiceError>
-    GroupService::reorderRepositories(const GroupId& id, std::vector<RepositoryId> orderedIds) const
-    {
-        auto groupRes = groupStore_.getById(id);
-        if (!groupRes || !groupRes->has_value())
-        {
-            return std::unexpected(GroupServiceError{
-                .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
-            });
-        }
-
-        auto g = std::move(**groupRes);
-        g.repositoryIds = std::move(orderedIds);
-        g.updatedAtUnixEpochMs = currentUnixMs();
-
-        if (const auto saveRes = groupStore_.save(g); !saveRes)
-        {
-            return std::unexpected(GroupServiceError{
-                .kind = GroupServiceError::Kind::StorageError,
-                .message = saveRes.error().message
-            });
-        }
-
-        return g;
-    }
-
     std::expected<bool, GroupServiceError>
     GroupService::deleteGroup(const GroupId& id) const
     {

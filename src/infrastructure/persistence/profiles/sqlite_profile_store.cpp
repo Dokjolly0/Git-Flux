@@ -27,14 +27,6 @@ ON CONFLICT(id) DO UPDATE SET
     updated_at_ms = excluded.updated_at_ms;
 )";
 
-        constexpr std::string_view kSelectByIdSql = R"(
-SELECT id, provider_type, display_name, host, username,
-       encrypted_token, token_salt, token_iv, token_tag,
-       preferred_protocol, custom_api_url, created_at_ms, updated_at_ms
-FROM git_provider_profiles
-WHERE id = ?;
-)";
-
         constexpr std::string_view kSelectAllSql = R"(
 SELECT id, provider_type, display_name, host, username,
        encrypted_token, token_salt, token_iv, token_tag,
@@ -101,21 +93,6 @@ DELETE FROM git_provider_profiles WHERE id = ?;
 
         if (const auto stepRes = stmtRes->step(); !stepRes) return std::unexpected(stepRes.error());
         return {};
-    }
-
-    std::expected<std::optional<core::git::bo::GitProviderProfile>, sqlite::SqliteError>
-    SqliteProfileStore::getProfile(const std::string& id) const
-    {
-        auto stmtRes = sqlite::SqliteStatement::prepare(m_conn, kSelectByIdSql);
-        if (!stmtRes) return std::unexpected(stmtRes.error());
-
-        if (const auto b = stmtRes->bindText(1, id); !b) return std::unexpected(b.error());
-
-        auto stepRes = stmtRes->step();
-        if (!stepRes) return std::unexpected(stepRes.error());
-        if (!*stepRes) return std::nullopt;
-
-        return mapProfileRow(*stmtRes);
     }
 
     std::expected<std::vector<core::git::bo::GitProviderProfile>, sqlite::SqliteError>

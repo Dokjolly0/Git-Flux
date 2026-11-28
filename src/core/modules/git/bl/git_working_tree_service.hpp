@@ -15,9 +15,6 @@ namespace gf::git::bl
         [[nodiscard]] std::expected<bo::RepoWorkingTreeStatus, ports::GitOpsError>
         getWorkingTreeStatus(const std::filesystem::path& repoPath) const;
 
-        [[nodiscard]] std::expected<bool, ports::GitOpsError>
-        isRepositoryClean(const std::filesystem::path& repoPath) const;
-
         [[nodiscard]] std::expected<bo::GitBranchHead, ports::GitOpsError>
         getCurrentBranch(const std::filesystem::path& repoPath) const;
 

@@ -19,9 +19,5 @@ namespace gf::git::bl
         /// Reconstructs the complete file replacing each hunk with its chosen resolution.
         [[nodiscard]] static std::expected<std::string, std::string>
         reconstruct(std::string_view originalContent, const std::vector<bo::ConflictHunk>& hunks);
-
-        /// Fast check to verify whether text contains valid Git conflict markers.
-        [[nodiscard]] static bool
-        hasConflictMarkers(std::string_view content) noexcept;
     };
 } // namespace gf::git::bl

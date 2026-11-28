@@ -157,11 +157,6 @@ namespace gf::core::git::bl
         return {};
     }
 
-    bool isSshRemoteUrl(const std::string_view url) noexcept
-    {
-        return bo::isSshSchemeOrScpUrl(url);
-    }
-
     std::string extractRemoteHost(const std::string_view url)
     {
         const auto parsed = bo::parseRemoteUrl(url);

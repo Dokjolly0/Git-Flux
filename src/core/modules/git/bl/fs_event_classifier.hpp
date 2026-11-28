@@ -13,10 +13,6 @@ namespace gf::git::bl
         classify(const std::filesystem::path& repoRoot,
                  const std::filesystem::path& changedPath) noexcept;
 
-        [[nodiscard]] static bool
-        isIgnored(const std::filesystem::path& repoRoot,
-                  const std::filesystem::path& changedPath) noexcept;
-
     private:
         [[nodiscard]] static std::filesystem::path
         toRelativePath(const std::filesystem::path& repoRoot,

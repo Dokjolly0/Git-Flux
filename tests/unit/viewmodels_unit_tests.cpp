@@ -3318,11 +3318,9 @@ TEST_CASE (
 
     gf::tasks::bl::BackgroundTaskRunner runner(2);
     gf::git::bl::MultiRepoBatchCoordinator coordinator(
-        *ctx.repoService,
         *ctx.groupService,
         *ctx.workspaceService,
         remoteMergeService,
-        statusService,
         runner
     );
 

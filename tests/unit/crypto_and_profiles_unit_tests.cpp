@@ -99,11 +99,11 @@ TEST_CASE (
     auto saveRes = store.saveProfile(profile);
     REQUIRE(saveRes.has_value());
 
-    // 2. Retrieve profile
-    auto getRes = store.getProfile("github");
-    REQUIRE(getRes.has_value());
-    REQUIRE(getRes->has_value());
-    const auto& loaded = **getRes;
+    // 2. Retrieve profiles
+    auto allInitialRes = store.getAllProfiles();
+    REQUIRE(allInitialRes.has_value());
+    REQUIRE(allInitialRes->size() == 1);
+    const auto& loaded = allInitialRes->front();
     CHECK(loaded.id == "github");
     CHECK(loaded.displayName == "GitHub");
     CHECK(loaded.host == "github.com");
@@ -117,25 +117,20 @@ TEST_CASE (
     profile.username = "DokjollyUpdated";
     REQUIRE(store.saveProfile(profile).has_value());
 
-    auto getUpdated = store.getProfile("github");
-    REQUIRE(getUpdated.has_value());
-    REQUIRE(getUpdated->has_value());
-    CHECK((*getUpdated)->username == "DokjollyUpdated");
-    CHECK((*getUpdated)->preferredProtocol == "https");
+    auto allUpdatedRes = store.getAllProfiles();
+    REQUIRE(allUpdatedRes.has_value());
+    REQUIRE(allUpdatedRes->size() == 1);
+    CHECK(allUpdatedRes->front().username == "DokjollyUpdated");
+    CHECK(allUpdatedRes->front().preferredProtocol == "https");
 
-    // 4. Retrieve all profiles
-    auto allRes = store.getAllProfiles();
-    REQUIRE(allRes.has_value());
-    CHECK(allRes->size() == 1);
-
-    // 5. Delete profile
+    // 4. Delete profile
     auto delRes = store.deleteProfile("github");
     REQUIRE(delRes.has_value());
     CHECK(*delRes == true);
 
-    auto getDeleted = store.getProfile("github");
-    REQUIRE(getDeleted.has_value());
-    CHECK(!getDeleted->has_value());
+    auto allDeletedRes = store.getAllProfiles();
+    REQUIRE(allDeletedRes.has_value());
+    CHECK(allDeletedRes->empty());
 }
 
 TEST_CASE (
@@ -359,10 +354,6 @@ TEST_CASE (
         CHECK(extractRemoteHost("https://user:tok@gitlab.com/a/b.git") == "gitlab.com");
         CHECK(extractRemoteHost("mygitea:a/b.git") == "mygitea");
         CHECK(extractRemoteHost("/home/me/repo").empty());
-        CHECK(isSshRemoteUrl("git@github.com:a/b.git"));
-        CHECK(isSshRemoteUrl("ssh://git@host/a.git"));
-        CHECK_FALSE(isSshRemoteUrl("https://github.com/a/b.git"));
-        CHECK_FALSE(isSshRemoteUrl("/home/me/repo"));
         CHECK(remoteAccessIssueToString(RemoteAccessIssue::SshKeyRejected) == "sshKeyRejected");
     }
 }

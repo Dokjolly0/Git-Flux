@@ -19,17 +19,6 @@ namespace gf::git::bl
         return m_gitOps.getWorkingTreeStatus(repoPath);
     }
 
-    std::expected<bool, ports::GitOpsError>
-    GitWorkingTreeService::isRepositoryClean(const std::filesystem::path& repoPath) const
-    {
-        auto statusResult = getWorkingTreeStatus(repoPath);
-        if (!statusResult)
-        {
-            return std::unexpected(statusResult.error());
-        }
-        return statusResult->isClean();
-    }
-
     std::expected<bo::GitBranchHead, ports::GitOpsError>
     GitWorkingTreeService::getCurrentBranch(const std::filesystem::path& repoPath) const
     {

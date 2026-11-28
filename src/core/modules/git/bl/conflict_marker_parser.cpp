@@ -68,13 +68,6 @@ namespace gf::git::bl
         }
     } // namespace
 
-    bool ConflictMarkerParser::hasConflictMarkers(const std::string_view content) noexcept
-    {
-        return content.find("<<<<<<<") != std::string_view::npos &&
-            content.find("=======") != std::string_view::npos &&
-            content.find(">>>>>>>") != std::string_view::npos;
-    }
-
     std::vector<bo::ConflictHunk>
     ConflictMarkerParser::parseHunks(const std::string_view content)
     {

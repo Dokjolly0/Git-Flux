@@ -44,12 +44,6 @@ namespace gf::terminal::bl
         /// Discovers (via `git <cmd> -h` + `--git-completion-helper`), caches, and returns all options for `subcommand`.
         [[nodiscard]] std::vector<bo::GitOptionSpec> loadOptionsFor(std::string_view subcommand);
 
-        /// Seeds options for a subcommand directly (useful for tests).
-        void setCachedOptionsFor(std::string subcommand, std::vector<bo::GitOptionSpec> options);
-
-        /// Seeds the full command catalog directly (useful for tests).
-        void setCommandsForTesting(std::vector<bo::GitCommandSpec> commands);
-
         // --- Pure static parsers (unit-testable without spawning Git) ---
 
         [[nodiscard]] static std::vector<bo::GitCommandSpec> parseHelpAllOutput(std::string_view output);
@@ -58,6 +52,7 @@ namespace gf::terminal::bl
         [[nodiscard]] static std::vector<bo::GitOptionSpec> parseCompletionHelperOptions(std::string_view output);
 
     private:
+        void setCachedOptionsFor(std::string subcommand, std::vector<bo::GitOptionSpec> options);
         [[nodiscard]] static std::vector<std::string> parseListCmdsOutput(std::string_view output);
         [[nodiscard]] static std::vector<bo::GitCommandSpec> builtinFallbackCommands();
         gf::git::ports::IGitCommandExecutor* m_executor{nullptr};

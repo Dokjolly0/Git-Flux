@@ -2,9 +2,7 @@
 
 #include "core/modules/git/bo/batch_operation_models.hpp"
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
-#include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
-#include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
 
@@ -25,11 +23,9 @@ namespace gf::git::bl
     class MultiRepoBatchCoordinator
     {
     public:
-        explicit MultiRepoBatchCoordinator(repositories::bl::RepositoryService& repoService,
-                                           groups::bl::GroupService& groupService,
+        explicit MultiRepoBatchCoordinator(groups::bl::GroupService& groupService,
                                            workspaces::bl::WorkspaceService& workspaceService,
                                            GitRemoteMergeService& remoteMergeService,
-                                           GitWorkingTreeService& workingTreeService,
                                            tasks::bl::BackgroundTaskRunner& taskRunner);
         /// Cancels this coordinator's batches and waits for the ones already running, so no
         /// background task can touch a destroyed coordinator (or its callbacks' owners).
@@ -39,9 +35,6 @@ namespace gf::git::bl
         MultiRepoBatchCoordinator& operator=(const MultiRepoBatchCoordinator&) = delete;
         MultiRepoBatchCoordinator(MultiRepoBatchCoordinator&&) = delete;
         MultiRepoBatchCoordinator& operator=(MultiRepoBatchCoordinator&&) = delete;
-
-        [[nodiscard]] std::vector<bo::RepoBatchTarget>
-        resolveTargets(const std::vector<std::string>& repoIds) const;
 
         [[nodiscard]] std::vector<bo::RepoBatchTarget>
         resolveGroupTargets(const std::string& groupId) const;
@@ -65,41 +58,24 @@ namespace gf::git::bl
                                                const BatchProgressCallback& onProgress = nullptr,
                                                const BatchCompletionCallback& onCompleted = nullptr);
 
-        std::string executeBatchStatusAsync(const std::vector<bo::RepoBatchTarget>& targets,
-                                            const BatchProgressCallback& onProgress = nullptr,
-                                            const BatchCompletionCallback& onCompleted = nullptr);
-
-        // Esecuzione Sincrona
-        bo::BatchOperationReport executeBatchFetchSync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                       const std::string& remoteName = "origin",
-                                                       const BatchProgressCallback& onProgress = nullptr);
-
-        bo::BatchOperationReport executeBatchStatusSync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                        const BatchProgressCallback& onProgress = nullptr);
-
         bool cancelBatch(const std::string& operationId) const;
 
     private:
-        std::string executeBatchAsync(bo::BatchOperationType opType,
-                                      std::string_view opPrefix,
-                                      const std::vector<bo::RepoBatchTarget>& targets,
+        std::string executeBatchAsync(const std::vector<bo::RepoBatchTarget>& targets,
                                       const std::string& remoteName,
                                       tasks::bo::TaskPriority priority,
                                       const BatchProgressCallback& onProgress,
                                       const BatchCompletionCallback& onCompleted);
 
         bo::BatchOperationReport runBatchLoop(const std::string& operationId,
-                                              bo::BatchOperationType opType,
                                               const std::vector<bo::RepoBatchTarget>& targets,
                                               const std::string& remoteName,
                                               const BatchProgressCallback& onProgress,
                                               tasks::ports::ITaskProgressSink* sink) const;
 
-        repositories::bl::RepositoryService& m_repoService;
         groups::bl::GroupService& m_groupService;
         workspaces::bl::WorkspaceService& m_workspaceService;
         GitRemoteMergeService& m_remoteMergeService;
-        GitWorkingTreeService& m_workingTreeService;
         tasks::bl::BackgroundTaskRunner& m_taskRunner;
 
         std::atomic<uint64_t> m_nextOpId{1};

@@ -639,14 +639,6 @@ namespace gf::terminal::bl
         m_optionsCache[std::move(subcommand)] = std::move(options);
     }
 
-    void GitCatalogService::setCommandsForTesting(std::vector<bo::GitCommandSpec> commands)
-    {
-        std::scoped_lock lock(m_mutex);
-        m_baseCommands = std::move(commands);
-        m_aliases.clear();
-        m_discovered.store(true, std::memory_order_release);
-    }
-
     std::vector<bo::GitOptionSpec> GitCatalogService::loadOptionsFor(const std::string_view subcommand)
     {
         if (subcommand.empty() || !isValidCommandName(subcommand))

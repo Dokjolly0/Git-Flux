@@ -405,10 +405,6 @@ TEST_CASE (
         CHECK(statusRes->branch.ahead == 2);
         CHECK(statusRes->branch.behind == 1);
 
-        auto cleanRes = service.isRepositoryClean(tempPath);
-        REQUIRE(cleanRes.has_value());
-        CHECK(*cleanRes == true);
-
         auto branchRes = service.getCurrentBranch(tempPath);
         REQUIRE(branchRes.has_value());
         CHECK(branchRes->headName == "feature/phase2");

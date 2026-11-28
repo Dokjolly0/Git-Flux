@@ -25,46 +25,6 @@ namespace gf::git::bl
         return m_gitOps.listBranches(repoPath);
     }
 
-    std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-    GitBranchService::getLocalBranches(const std::filesystem::path& repoPath) const
-    {
-        auto all = listBranches(repoPath);
-        if (!all)
-        {
-            return all;
-        }
-
-        std::vector<bo::GitBranch> localBranches;
-        for (auto& b : *all)
-        {
-            if (b.type == bo::BranchType::Local)
-            {
-                localBranches.push_back(std::move(b));
-            }
-        }
-        return localBranches;
-    }
-
-    std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-    GitBranchService::getRemoteBranches(const std::filesystem::path& repoPath) const
-    {
-        auto all = listBranches(repoPath);
-        if (!all)
-        {
-            return all;
-        }
-
-        std::vector<bo::GitBranch> remoteBranches;
-        for (auto& b : *all)
-        {
-            if (b.type == bo::BranchType::Remote)
-            {
-                remoteBranches.push_back(std::move(b));
-            }
-        }
-        return remoteBranches;
-    }
-
     std::expected<std::optional<bo::GitBranch>, ports::GitOpsError>
     GitBranchService::getCurrentBranch(const std::filesystem::path& repoPath) const
     {

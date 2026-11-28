@@ -5,7 +5,6 @@
 
 #include <expected>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,10 +23,6 @@ namespace gf::git::bl
         /// Returns commit history with pagination and filtering options.
         [[nodiscard]] std::expected<std::vector<bo::GitCommitLogItem>, ports::GitOpsError>
         getCommitHistory(const std::filesystem::path& repoPath, const bo::CommitLogOptions& options = {}) const;
-
-        /// Returns details of a single commit given its SHA hash or reference.
-        [[nodiscard]] std::expected<std::optional<bo::GitCommitLogItem>, ports::GitOpsError>
-        getCommitDetails(const std::filesystem::path& repoPath, const std::string& commitSha) const;
 
         /// Returns the list of files modified, added, deleted, or renamed by a commit.
         [[nodiscard]] std::expected<std::vector<bo::CommitFileChange>, ports::GitOpsError>

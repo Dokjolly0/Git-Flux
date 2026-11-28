@@ -284,14 +284,17 @@ TEST_CASE (
         CHECK(sandbox.readFile("README.md") == "# Divergent line on feature\n");
     }
 
-    SECTION("8. Filtraggio getLocalBranches vs getRemoteBranches") {
-        auto locals = branchService.getLocalBranches(sandbox.root);
-        REQUIRE(locals.has_value());
-        CHECK_FALSE(locals->empty());
-
-        auto remotes = branchService.getRemoteBranches(sandbox.root);
-        REQUIRE(remotes.has_value());
-        CHECK(remotes->empty());
+    SECTION("8. Elenco branch locali vs remoti") {
+        auto all = branchService.listBranches(sandbox.root);
+        REQUIRE(all.has_value());
+        const bool hasLocal = std::any_of(all->begin(), all->end(), [](const auto& b) {
+            return b.type == gf::git::bo::BranchType::Local;
+        });
+        const bool hasRemote = std::any_of(all->begin(), all->end(), [](const auto& b) {
+            return b.type == gf::git::bo::BranchType::Remote;
+        });
+        CHECK(hasLocal);
+        CHECK_FALSE(hasRemote);
     }
 }
 

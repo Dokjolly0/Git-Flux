@@ -194,20 +194,7 @@ TEST_CASE (
         CHECK((*filteredRes)[0].subject == "feat: first commit");
     }
 
-    SECTION("4. Dettaglio singolo commit tramite getCommitDetails") {
-        auto logRes = historyService.getCommitHistory(sandbox.root);
-        REQUIRE(logRes.has_value());
-        REQUIRE(!logRes->empty());
-
-        const auto targetSha = (*logRes)[1].sha;
-        auto details = historyService.getCommitDetails(sandbox.root, targetSha);
-        REQUIRE(details.has_value());
-        REQUIRE(details->has_value());
-        CHECK((*details)->sha == targetSha);
-        CHECK((*details)->subject == (*logRes)[1].subject);
-    }
-
-    SECTION("5. Creazione, elenco ed eliminazione tag (Lightweight e Annotated)") {
+    SECTION("4. Creazione, elenco ed eliminazione tag (Lightweight e Annotated)") {
         // Lightweight tag v0.1.0 on first commit
         auto commits = historyService.getCommitHistory(sandbox.root);
         REQUIRE(commits.has_value());

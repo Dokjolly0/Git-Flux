@@ -58,9 +58,6 @@ namespace gf::groups::bl
         [[nodiscard]] std::expected<bo::Group, GroupServiceError>
         removeRepositoryFromGroup(const bo::GroupId& id, const repositories::bo::RepositoryId& repoId) const;
 
-        [[nodiscard]] std::expected<bo::Group, GroupServiceError>
-        reorderRepositories(const bo::GroupId& id, std::vector<repositories::bo::RepositoryId> orderedIds) const;
-
         [[nodiscard]] std::expected<bool, GroupServiceError>
         deleteGroup(const bo::GroupId& id) const;
 

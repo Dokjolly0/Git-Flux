@@ -117,8 +117,8 @@ namespace gf::desktop
 
         m_taskRunner = std::make_unique<tasks::bl::BackgroundTaskRunner>(4);
         m_batchCoordinator = std::make_unique<git::bl::MultiRepoBatchCoordinator>(
-            *m_repoService, *m_groupService, *m_workspaceService,
-            *m_remoteMergeService, *m_workingTreeService, *m_taskRunner
+            *m_groupService, *m_workspaceService,
+            *m_remoteMergeService, *m_taskRunner
         );
 
         m_homeHubVm = std::make_unique<HomeHubViewModel>(*m_repoService, *m_groupService, *m_workspaceService,

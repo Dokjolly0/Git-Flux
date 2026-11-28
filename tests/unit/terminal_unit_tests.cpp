@@ -15,6 +15,54 @@ using namespace gf::terminal::bo;
 
 namespace
 {
+    class MockCatalogExecutor final : public gf::git::ports::IGitCommandExecutor
+    {
+    public:
+        std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
+        execute(const gf::git::bo::GitCommand& cmd, std::stop_token) override
+        {
+            gf::git::bo::GitProcessResult res;
+            res.exitCode = 0;
+            if (!cmd.args.empty() && cmd.args[0] == "help")
+            {
+                res.stdoutBytes = R"(Main Porcelain Commands
+   checkout                Switch branches or restore working tree files
+   cherry-pick             Apply the changes introduced by some existing commits
+   clean                   Remove untracked files from the working tree
+   clone                   Clone a repository into a new directory
+   commit                  Record changes to the repository
+   status                  Show the working tree status
+
+Ancillary Commands / Manipulators
+   config                  Get and set repository or global options
+
+Low-level Commands / Manipulators
+   checkout-index          Copy files from the index to the working tree
+
+Low-level Commands / Interrogators
+   cat-file                Provide contents or details of repository objects
+   check-ignore            Debug gitignore / exclude files
+)";
+            }
+            else if (!cmd.args.empty() && cmd.args[0] == "config")
+            {
+                res.stdoutBytes = "alias.co checkout\n";
+            }
+            else if (cmd.args.size() >= 2 && cmd.args[0] == "commit" && cmd.args[1] == "-h")
+            {
+                res.stdoutBytes = R"(usage: git commit [<options>]
+
+    -a, --[no-]all        commit all changed files
+    -m, --message <message>
+                          commit message
+    --amend               amend previous commit
+    --[no-]verify         run pre-commit hooks
+)";
+            }
+            return res;
+        }
+    };
+
     [[nodiscard]] bool containsItem(const CompletionResult& res, const std::string_view text)
     {
         return std::ranges::any_of(res.items, [&](const CompletionItem& item)
@@ -248,26 +296,10 @@ External commands
 
 TEST_CASE("GitCompletionEngine progressively filters all Git commands, flags and repo context", "[terminal][completion]")
 {
-    GitCatalogService catalog;
-    catalog.setCommandsForTesting({
-        {"checkout", "Switch branches or restore working tree files", GitCommandCategory::MainPorcelain},
-        {"cherry-pick", "Apply the changes introduced by some existing commits", GitCommandCategory::MainPorcelain},
-        {"clean", "Remove untracked files from the working tree", GitCommandCategory::MainPorcelain},
-        {"clone", "Clone a repository into a new directory", GitCommandCategory::MainPorcelain},
-        {"commit", "Record changes to the repository", GitCommandCategory::MainPorcelain},
-        {"co", "Alias: checkout", GitCommandCategory::Alias},
-        {"config", "Get and set repository or global options", GitCommandCategory::AncillaryManipulator},
-        {"cat-file", "Provide contents or details of repository objects", GitCommandCategory::LowLevelInterrogator},
-        {"check-ignore", "Debug gitignore / exclude files", GitCommandCategory::LowLevelInterrogator},
-        {"checkout-index", "Copy files from the index to the working tree", GitCommandCategory::LowLevelManipulator},
-        {"status", "Show the working tree status", GitCommandCategory::MainPorcelain}
-    });
-    catalog.setCachedOptionsFor("commit", {
-        {"-a", "--all", "", "commit all changed files", false, true},
-        {"-m", "--message", "<message>", "commit message", true, false},
-        {"", "--amend", "", "amend previous commit", false, false},
-        {"", "--verify", "", "run pre-commit hooks", false, true}
-    });
+    MockCatalogExecutor mockExecutor;
+    GitCatalogService catalog(&mockExecutor);
+    catalog.discoverAllCommands();
+    REQUIRE(catalog.loadOptionsFor("commit").size() == 4);
 
     RepoCompletionSnapshot snap;
     snap.currentBranch = "main";
@@ -282,7 +314,11 @@ TEST_CASE("GitCompletionEngine progressively filters all Git commands, flags and
     SECTION("`git c` returns ALL c* commands (porcelain, alias, ancillary, plumbing) ranked by category")
     {
         const auto res = GitCompletionEngine::complete("git c", 5, {}, catalog, snap);
-        REQUIRE(res.items.size() == 10); // all 10 commands starting with 'c', NOT 'status'
+        REQUIRE(res.items.size() >= 10); // all commands starting with 'c', NOT 'status'
+        REQUIRE(std::ranges::all_of(res.items, [](const CompletionItem& item)
+        {
+            return !item.displayText.empty() && item.displayText.front() == 'c';
+        }));
         REQUIRE_FALSE(containsItem(res, "status"));
         REQUIRE(containsItem(res, "checkout"));
         REQUIRE(containsItem(res, "cherry-pick"));

@@ -26,43 +26,6 @@ namespace gf::git::bl
         return m_gitOps.getCommitLog(repoPath, options);
     }
 
-    std::expected<std::optional<bo::GitCommitLogItem>, ports::GitOpsError>
-    GitHistoryService::getCommitDetails(const std::filesystem::path& repoPath,
-                                        const std::string& commitSha) const
-    {
-        if (auto valid = validateRepoPath(repoPath, "history"); !valid)
-        {
-            return std::unexpected(valid.error());
-        }
-
-        if (commitSha.empty())
-        {
-            return std::unexpected(ports::GitOpsError{
-                .kind = ports::GitOpsError::Kind::InvalidOperation,
-                .exitCode = -1,
-                .message = "L'hash del commit non può essere vuoto",
-                .command = "log"
-            });
-        }
-
-        bo::CommitLogOptions options;
-        options.revisionRange = commitSha;
-        options.maxCount = 1;
-
-        auto logResult = m_gitOps.getCommitLog(repoPath, options);
-        if (!logResult)
-        {
-            return std::unexpected(logResult.error());
-        }
-
-        if (logResult->empty())
-        {
-            return std::nullopt;
-        }
-
-        return logResult->front();
-    }
-
     std::expected<std::vector<bo::CommitFileChange>, ports::GitOpsError>
     GitHistoryService::getCommitFiles(const std::filesystem::path& repoPath,
                                       const std::string& commitSha) const
