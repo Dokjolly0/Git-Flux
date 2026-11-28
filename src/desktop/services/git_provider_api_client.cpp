@@ -102,6 +102,99 @@ namespace gf::desktop::services
             item.forksCount = obj.value(QStringLiteral("forks_count")).toInt();
             return item;
         }
+
+        QByteArray buildBitbucketAuthHeader(const core::git::bo::GitProviderProfile& profile, const QString& token)
+        {
+            if (!profile.username.empty())
+            {
+                const QString credentials = QStringLiteral("%1:%2").arg(QString::fromStdString(profile.username), token);
+                return QStringLiteral("Basic %1").arg(QString::fromLatin1(credentials.toUtf8().toBase64())).toUtf8();
+            }
+            return QStringLiteral("Bearer %1").arg(token).toUtf8();
+        }
+
+        QStringList extractBitbucketWorkspaceSlugs(const QJsonDocument& doc, const std::string& fallbackUsername)
+        {
+            QStringList slugs;
+            if (doc.isObject())
+            {
+                const auto arr = doc.object().value(QStringLiteral("values")).toArray();
+                for (const auto& val : arr)
+                {
+                    if (!val.isObject()) continue;
+                    const auto slug = val.toObject().value(QStringLiteral("workspace")).toObject()
+                                          .value(QStringLiteral("slug")).toString();
+                    if (!slug.isEmpty() && !slugs.contains(slug))
+                    {
+                        slugs.append(slug);
+                    }
+                }
+            }
+            if (slugs.isEmpty() && !fallbackUsername.empty())
+            {
+                slugs.append(QString::fromStdString(fallbackUsername));
+            }
+            return slugs;
+        }
+
+        core::git::bo::RemoteRepositoryItem parseBitbucketRepoItem(const QJsonObject& obj)
+        {
+            core::git::bo::RemoteRepositoryItem item;
+            item.name = obj.value(QStringLiteral("name")).toString().toStdString();
+            item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
+            item.description = obj.value(QStringLiteral("description")).toString().toStdString();
+            item.isPrivate = obj.value(QStringLiteral("is_private")).toBool();
+
+            const auto cloneLinks = obj.value(QStringLiteral("links")).toObject()
+                                       .value(QStringLiteral("clone")).toArray();
+            for (const auto& cl : cloneLinks)
+            {
+                const auto cObj = cl.toObject();
+                const auto cName = cObj.value(QStringLiteral("name")).toString();
+                const auto href = cObj.value(QStringLiteral("href")).toString().toStdString();
+                if (cName == QStringLiteral("https"))
+                {
+                    item.httpsUrl = href;
+                }
+                else if (cName == QStringLiteral("ssh"))
+                {
+                    item.sshUrl = href;
+                }
+            }
+
+            if (item.sshUrl.empty() && !item.fullName.empty())
+            {
+                item.sshUrl = "git@bitbucket.org:" + item.fullName + ".git";
+            }
+            if (item.httpsUrl.empty() && !item.fullName.empty())
+            {
+                item.httpsUrl = "https://bitbucket.org/" + item.fullName + ".git";
+            }
+
+            item.updatedAt = obj.value(QStringLiteral("updated_on")).toString().toStdString();
+            return item;
+        }
+
+        QString formatBitbucketWorkspacesError(const int statusCode, const QString& apiMsg, const QString& networkErr)
+        {
+            if (!apiMsg.isEmpty())
+            {
+                return QStringLiteral(
+                           "Bitbucket (%1): %2. Crea un 'API token with scopes' su id.atlassian.com con lo scope 'read:repository:bitbucket'.")
+                       .arg(statusCode).arg(apiMsg);
+            }
+            if (statusCode == 401)
+            {
+                return QStringLiteral(
+                    "Autenticazione fallita (HTTP 401). Verifica email e token: su id.atlassian.com genera un 'API token with scopes' selezionando Bitbucket e lo scope 'read:repository:bitbucket'.");
+            }
+            if (statusCode == 403)
+            {
+                return QStringLiteral(
+                    "Accesso negato (HTTP 403). Assicurati che l'API token abbia lo scope 'read:repository:bitbucket'.");
+            }
+            return QStringLiteral("Errore API Bitbucket (%1): %2").arg(statusCode).arg(networkErr);
+        }
     } // namespace
     GitProviderApiClient::GitProviderApiClient(QNetworkAccessManager* nam, QObject* parent)
         : QObject(parent), m_nam(nam)
@@ -280,17 +373,7 @@ namespace gf::desktop::services
             return;
         }
 
-        QByteArray authHeaderVal;
-        if (!profile.username.empty())
-        {
-            const QString credentials = QStringLiteral("%1:%2").arg(QString::fromStdString(profile.username), token);
-            authHeaderVal = QStringLiteral("Basic %1").arg(QString::fromLatin1(credentials.toUtf8().toBase64())).
-                                                       toUtf8();
-        }
-        else
-        {
-            authHeaderVal = QStringLiteral("Bearer %1").arg(token).toUtf8();
-        }
+        const QByteArray authHeaderVal = buildBitbucketAuthHeader(profile, token);
 
         // Bitbucket Cloud API 2.0 requires workspace-scoped repository listing.
         // Step 1: Discover workspaces accessible to the user via /2.0/user/workspaces
@@ -301,28 +384,7 @@ namespace gf::desktop::services
             m_nam, this, request,
             [this, profileId, authHeaderVal, profile](const QJsonDocument& doc, const QJsonParseError&)
             {
-                QStringList workspaceSlugs;
-                if (doc.isObject())
-                {
-                    const auto rootObj = doc.object();
-                    const auto arr = rootObj.value(QStringLiteral("values")).toArray();
-                    for (const auto& val : arr)
-                    {
-                        if (!val.isObject()) continue;
-                        const auto wObj = val.toObject().value(QStringLiteral("workspace")).toObject();
-                        const auto slug = wObj.value(QStringLiteral("slug")).toString();
-                        if (!slug.isEmpty() && !workspaceSlugs.contains(slug))
-                        {
-                            workspaceSlugs.append(slug);
-                        }
-                    }
-                }
-
-                if (workspaceSlugs.isEmpty() && !profile.username.empty())
-                {
-                    workspaceSlugs.append(QString::fromStdString(profile.username));
-                }
-
+                const QStringList workspaceSlugs = extractBitbucketWorkspaceSlugs(doc, profile.username);
                 if (workspaceSlugs.isEmpty())
                 {
                     emit repositoriesFetched(profileId, {});
@@ -350,15 +412,13 @@ namespace gf::desktop::services
                         emit fetchFailed(
                             profileId,
                             QStringLiteral("Errore caricamento repository Bitbucket: %1").arg(state->lastError));
+                        return;
                     }
-                    else
+                    std::ranges::sort(state->allItems, [](const auto& a, const auto& b)
                     {
-                        std::sort(state->allItems.begin(), state->allItems.end(), [](const auto& a, const auto& b)
-                        {
-                            return a.updatedAt > b.updatedAt;
-                        });
-                        emit repositoriesFetched(profileId, state->allItems);
-                    }
+                        return a.updatedAt > b.updatedAt;
+                    });
+                    emit repositoriesFetched(profileId, state->allItems);
                 };
 
                 for (const auto& slug : workspaceSlugs)
@@ -377,43 +437,10 @@ namespace gf::desktop::services
                                 const auto arr = rDoc.object().value(QStringLiteral("values")).toArray();
                                 for (const auto& val : arr)
                                 {
-                                    if (!val.isObject()) continue;
-                                    const auto obj = val.toObject();
-
-                                    core::git::bo::RemoteRepositoryItem item;
-                                    item.name = obj.value(QStringLiteral("name")).toString().toStdString();
-                                    item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
-                                    item.description = obj.value(QStringLiteral("description")).toString().toStdString();
-                                    item.isPrivate = obj.value(QStringLiteral("is_private")).toBool();
-
-                                    const auto links = obj.value(QStringLiteral("links")).toObject();
-                                    const auto cloneLinks = links.value(QStringLiteral("clone")).toArray();
-                                    for (const auto& cl : cloneLinks)
+                                    if (val.isObject())
                                     {
-                                        const auto cObj = cl.toObject();
-                                        const auto cName = cObj.value(QStringLiteral("name")).toString();
-                                        const auto href = cObj.value(QStringLiteral("href")).toString().toStdString();
-                                        if (cName == QStringLiteral("https"))
-                                        {
-                                            item.httpsUrl = href;
-                                        }
-                                        else if (cName == QStringLiteral("ssh"))
-                                        {
-                                            item.sshUrl = href;
-                                        }
+                                        state->allItems.push_back(parseBitbucketRepoItem(val.toObject()));
                                     }
-
-                                    if (item.sshUrl.empty() && !item.fullName.empty())
-                                    {
-                                        item.sshUrl = "git@bitbucket.org:" + item.fullName + ".git";
-                                    }
-                                    if (item.httpsUrl.empty() && !item.fullName.empty())
-                                    {
-                                        item.httpsUrl = "https://bitbucket.org/" + item.fullName + ".git";
-                                    }
-
-                                    item.updatedAt = obj.value(QStringLiteral("updated_on")).toString().toStdString();
-                                    state->allItems.push_back(std::move(item));
                                 }
                             }
                             finishWorkspaceBatch();
@@ -427,29 +454,7 @@ namespace gf::desktop::services
             },
             [this, profileId](const int statusCode, const QString& apiMsg, const QString& networkErr)
             {
-                if (!apiMsg.isEmpty())
-                {
-                    emit fetchFailed(
-                        profileId, QStringLiteral(
-                                       "Bitbucket (%1): %2. Crea un 'API token with scopes' su id.atlassian.com con lo scope 'read:repository:bitbucket'.")
-                                   .arg(statusCode).arg(apiMsg));
-                }
-                else if (statusCode == 401)
-                {
-                    emit fetchFailed(profileId, QStringLiteral(
-                                         "Autenticazione fallita (HTTP 401). Verifica email e token: su id.atlassian.com genera un 'API token with scopes' selezionando Bitbucket e lo scope 'read:repository:bitbucket'."));
-                }
-                else if (statusCode == 403)
-                {
-                    emit fetchFailed(profileId, QStringLiteral(
-                                         "Accesso negato (HTTP 403). Assicurati che l'API token abbia lo scope 'read:repository:bitbucket'."));
-                }
-                else
-                {
-                    emit fetchFailed(
-                        profileId,
-                        QStringLiteral("Errore API Bitbucket (%1): %2").arg(statusCode).arg(networkErr));
-                }
+                emit fetchFailed(profileId, formatBitbucketWorkspacesError(statusCode, apiMsg, networkErr));
             });
     }
 

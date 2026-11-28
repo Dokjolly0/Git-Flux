@@ -26,6 +26,95 @@ namespace gf::infra::git::credentials
         {
             return core::getUserHomeDir().value_or(std::filesystem::current_path());
         }
+
+        struct SshHostBlock
+        {
+            // Concrete aliases of the current "Host" block (patterns like "*" or "!foo" are dropped).
+            std::vector<std::string> aliases;
+            std::string hostName;
+            std::string identityFile;
+            std::string user;
+            int port = 0; // 0 = not set (ssh default 22)
+
+            void reset()
+            {
+                aliases.clear();
+                hostName.clear();
+                identityFile.clear();
+                user.clear();
+                port = 0;
+            }
+        };
+
+        [[nodiscard]] bool looksLikeGitHostName(const std::string& lowerName)
+        {
+            if (lowerName.empty())
+            {
+                return false;
+            }
+            constexpr std::array<std::string_view, 6> kForgeNames = {
+                "github", "gitlab", "bitbucket", "gitea", "forgejo", "codeberg"
+            };
+            for (const auto forge : kForgeNames)
+            {
+                if (lowerName.find(forge) != std::string::npos)
+                {
+                    return true;
+                }
+            }
+            return lowerName.starts_with("git.") || lowerName.find(".git.") != std::string::npos;
+        }
+
+        void normalizeSshKeyEqualsLine(std::string& line)
+        {
+            // ssh_config also accepts "Key=Value" and "Key = Value"
+            if (const auto eq = line.find('='); eq != std::string::npos)
+            {
+                if (const auto firstSpace = line.find_first_of(" \t");
+                    firstSpace == std::string::npos || eq < firstSpace ||
+                    line.find_first_not_of(" \t", firstSpace) == eq)
+                {
+                    line[eq] = ' ';
+                }
+            }
+        }
+
+        [[nodiscard]] bool isGitSshBlock(const SshHostBlock& block)
+        {
+            if (toLower(block.user) == "git" ||
+                looksLikeGitHostName(toLower(block.hostName)) ||
+                toLower(block.identityFile).find("git") != std::string::npos)
+            {
+                return true;
+            }
+            for (const auto& alias : block.aliases)
+            {
+                if (looksLikeGitHostName(toLower(alias)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void applySshBlockSettings(core::git::bo::GitProviderProfile& profile,
+                                   const SshHostBlock& block,
+                                   const std::filesystem::path& keyPath,
+                                   const bool keyExists)
+        {
+            if (keyExists)
+            {
+                profile.hasSshKey = true;
+                profile.sshKeyPath = keyPath.string();
+                profile.preferredProtocol = "ssh";
+            }
+            // First block wins (ssh itself applies the first match), so don't override.
+            if (profile.sshHostAlias.empty())
+            {
+                profile.sshHostAlias = block.aliases.front();
+                profile.sshPort = block.port;
+            }
+        }
     } // namespace
 
     SystemCredentialDetector::SystemCredentialDetector(std::filesystem::path homeDir)
@@ -90,98 +179,42 @@ namespace gf::infra::git::credentials
 
         std::ifstream file(sshConfigPath);
         std::string line;
-        // Concrete aliases of the current "Host" block (patterns like "*" or "!foo" are dropped).
-        std::vector<std::string> currentAliases;
-        std::string currentHostName;
-        std::string currentIdentityFile;
-        std::string currentUser;
-        int currentPort = 0; // 0 = not set (ssh default 22)
+        SshHostBlock block;
 
         auto finalizeBlock = [&]
         {
-            if (currentAliases.empty())
+            if (block.aliases.empty() || !isGitSshBlock(block))
             {
                 return;
             }
 
-            const auto& primaryAlias = currentAliases.front();
-            const auto hostToUse = !currentHostName.empty() ? currentHostName : primaryAlias;
-            const auto keyPath = expandTilde(currentIdentityFile);
-            const bool keyExists = !currentIdentityFile.empty() && std::filesystem::exists(keyPath, ec);
+            const auto& primaryAlias = block.aliases.front();
+            const auto hostToUse = !block.hostName.empty() ? block.hostName : primaryAlias;
+            const auto keyPath = expandTilde(block.identityFile);
+            const bool keyExists = !block.identityFile.empty() && std::filesystem::exists(keyPath, ec);
 
-            // Check if this host is actually a Git host (filter out general VPS/SSH boxes like remote-viewer, alex-violatto)
-            const auto lowerHostName = toLower(currentHostName);
-            const auto lowerUser = toLower(currentUser);
-            const auto lowerIdentity = toLower(currentIdentityFile);
-
-            constexpr std::array<std::string_view, 6> kForgeNames = {
-                "github", "gitlab", "bitbucket", "gitea", "forgejo", "codeberg"
-            };
-            auto looksLikeGitHost = [&](const std::string& name)
-            {
-                if (name.empty()) return false;
-                for (const auto forge : kForgeNames)
-                {
-                    if (name.find(forge) != std::string::npos) return true;
-                }
-                return name.starts_with("git.") || name.find(".git.") != std::string::npos;
-            };
-
-            bool isGitHost = lowerUser == "git" ||
-                looksLikeGitHost(lowerHostName) ||
-                lowerIdentity.find("git") != std::string::npos;
-            for (const auto& alias : currentAliases)
-            {
-                isGitHost = isGitHost || looksLikeGitHost(toLower(alias));
-            }
-
-            if (!isGitHost)
-            {
-                return;
-            }
-
-            auto applySshSettings = [&](core::git::bo::GitProviderProfile& p)
-            {
-                if (keyExists)
-                {
-                    p.hasSshKey = true;
-                    p.sshKeyPath = keyPath.string();
-                    p.preferredProtocol = "ssh";
-                }
-                // First block wins (ssh itself applies the first match), so don't override.
-                if (p.sshHostAlias.empty())
-                {
-                    p.sshHostAlias = primaryAlias;
-                    p.sshPort = currentPort;
-                }
-            };
-
-            // Find if profile for host already exists (built-in provider or an earlier block)
             const auto it = std::ranges::find_if(profiles, [&](const auto& p)
             {
-                if (p.host == hostToUse) return true;
-                return std::ranges::find(currentAliases, p.host) != currentAliases.end();
+                return p.host == hostToUse || std::ranges::find(block.aliases, p.host) != block.aliases.end();
             });
 
             if (it != profiles.end())
             {
-                applySshSettings(*it);
+                applySshBlockSettings(*it, block, keyPath, keyExists);
+                return;
             }
-            else
-            {
-                // New custom host profile (e.g. git.alexviolatto.dev)
-                core::git::bo::GitProviderProfile custom;
-                custom.id = "custom_" + primaryAlias;
-                custom.providerType = core::git::bo::GitProviderType::Custom;
-                custom.displayName = primaryAlias;
-                custom.host = hostToUse;
-                custom.username = currentUser;
-                custom.preferredProtocol = "ssh";
-                // The SSH port never applies to the web API: always https://<host>
-                custom.customApiUrl = "https://" + hostToUse;
-                applySshSettings(custom);
-                profiles.push_back(custom);
-            }
+
+            core::git::bo::GitProviderProfile custom;
+            custom.id = "custom_" + primaryAlias;
+            custom.providerType = core::git::bo::GitProviderType::Custom;
+            custom.displayName = primaryAlias;
+            custom.host = hostToUse;
+            custom.username = block.user;
+            custom.preferredProtocol = "ssh";
+            // The SSH port never applies to the web API: always https://<host>
+            custom.customApiUrl = "https://" + hostToUse;
+            applySshBlockSettings(custom, block, keyPath, keyExists);
+            profiles.push_back(custom);
         };
 
         while (std::getline(file, line))
@@ -192,17 +225,7 @@ namespace gf::infra::git::credentials
                 continue;
             }
 
-            // ssh_config also accepts "Key=Value" and "Key = Value"
-            if (const auto eq = line.find('='); eq != std::string::npos)
-            {
-                if (const auto firstSpace = line.find_first_of(" \t");
-                    firstSpace == std::string::npos || eq < firstSpace ||
-                    line.find_first_not_of(" \t", firstSpace) == eq)
-                {
-                    line[eq] = ' ';
-                }
-            }
-
+            normalizeSshKeyEqualsLine(line);
             std::istringstream iss(line);
             std::string key;
             iss >> key;
@@ -211,35 +234,29 @@ namespace gf::infra::git::credentials
             if (key == "host")
             {
                 finalizeBlock();
-                currentAliases.clear();
-                currentHostName = "";
-                currentIdentityFile = "";
-                currentUser = "";
-                currentPort = 0;
+                block.reset();
 
                 // "Host a b c": every non-pattern token is an alias of the same block
                 std::string alias;
                 while (iss >> alias)
                 {
-                    if (alias.find_first_of("*?!") != std::string::npos) continue;
-                    currentAliases.push_back(alias);
+                    if (alias.find_first_of("*?!") == std::string::npos)
+                    {
+                        block.aliases.push_back(alias);
+                    }
                 }
             }
             else if (key == "match")
             {
                 // A Match block isn't tied to a concrete host name: ignore its settings.
                 finalizeBlock();
-                currentAliases.clear();
-                currentHostName = "";
-                currentIdentityFile = "";
-                currentUser = "";
-                currentPort = 0;
+                block.reset();
             }
-            else if (currentHostName.empty() && key == "hostname")
+            else if (block.hostName.empty() && key == "hostname")
             {
-                iss >> currentHostName;
+                iss >> block.hostName;
             }
-            else if (currentIdentityFile.empty() && key == "identityfile")
+            else if (block.identityFile.empty() && key == "identityfile")
             {
                 std::string path;
                 iss >> path;
@@ -247,17 +264,17 @@ namespace gf::infra::git::credentials
                 {
                     path = path.substr(1, path.size() - 2);
                 }
-                currentIdentityFile = path;
+                block.identityFile = path;
             }
-            else if (currentUser.empty() && key == "user")
+            else if (block.user.empty() && key == "user")
             {
-                iss >> currentUser;
+                iss >> block.user;
             }
-            else if (currentPort == 0 && key == "port")
+            else if (block.port == 0 && key == "port")
             {
                 if (int port = 0; iss >> port && port > 0 && port <= 65535)
                 {
-                    currentPort = port;
+                    block.port = port;
                 }
             }
         }
