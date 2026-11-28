@@ -276,15 +276,21 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/branch_list_model.cpp
             src/desktop/viewmodels/commit_graph_layout_engine.cpp
             src/desktop/viewmodels/commit_history_list_model.cpp
+            src/desktop/viewmodels/commit_history_queries.cpp
             src/desktop/viewmodels/branch_manager_selection.cpp
+            src/desktop/viewmodels/branch_manager_remotes.cpp
+            src/desktop/viewmodels/branch_manager_history.cpp
             src/desktop/viewmodels/branch_manager_viewmodel.cpp
             src/desktop/viewmodels/stash_list_model.cpp
             src/desktop/viewmodels/stash_manager_viewmodel.cpp
             src/desktop/viewmodels/conflict_hunk_list_model.cpp
             src/desktop/viewmodels/conflict_resolver_viewmodel.cpp
             src/desktop/viewmodels/workspace_session_viewmodel.cpp
+            src/desktop/viewmodels/workspace_session_operations.cpp
             src/desktop/viewmodels/batch_operations_viewmodel.cpp
             src/desktop/viewmodels/home_hub_viewmodel.cpp
+            src/desktop/viewmodels/home_hub_clone.cpp
+            src/desktop/viewmodels/home_hub_collections.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/ssh_connection_probe.cpp

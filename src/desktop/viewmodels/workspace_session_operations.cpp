@@ -1,0 +1,426 @@
+#include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "desktop/services/desktop_viewmodel_utils.hpp"
+
+#include "core/modules/git/bl/git_rebase_service.hpp"
+#include "core/modules/git/bl/git_repository_watcher_service.hpp"
+#include "core/modules/groups/bl/group_service.hpp"
+#include "core/modules/repositories/bl/repository_service.hpp"
+#include "core/modules/workspaces/bl/workspace_service.hpp"
+
+#include <QMetaObject>
+
+#include <filesystem>
+#include <optional>
+#include <vector>
+
+namespace gf::desktop
+{
+    void WorkspaceSessionViewModel::openRepositories(const QStringList& repoIds)
+    {
+        if (repoIds.isEmpty())
+        {
+            return;
+        }
+
+        bool anyAdded = false;
+        int firstNewIndex = -1;
+
+        for (const auto& id : repoIds)
+        {
+            auto repoRes = m_repoService.getRepository(repositories::bo::RepositoryId{id.toStdString()});
+            if (!repoRes || !repoRes->has_value())
+            {
+                continue;
+            }
+
+            const QString rId = QString::fromStdString((*repoRes)->id.value());
+            const QString rPath = QString::fromStdString((*repoRes)->localPath.string());
+            const QString rName = QString::fromStdString((*repoRes)->displayName);
+
+            bool alreadyOpen = false;
+            for (std::size_t i = 0; i < m_tabs.size(); ++i)
+            {
+                if (m_tabs[i].repoId == rId || (!rPath.isEmpty() && m_tabs[i].path == rPath))
+                {
+                    alreadyOpen = true;
+                    if (firstNewIndex < 0)
+                    {
+                        firstNewIndex = static_cast<int>(i);
+                    }
+                    break;
+                }
+            }
+
+            if (!alreadyOpen)
+            {
+                if (firstNewIndex < 0)
+                {
+                    firstNewIndex = static_cast<int>(m_tabs.size());
+                }
+                addTabInternal(rId, rName, rPath);
+                anyAdded = true;
+            }
+        }
+
+        if (anyAdded)
+        {
+            emit tabsChanged();
+        }
+
+        if (!m_tabs.empty())
+        {
+            if (m_activeTabIndex < 0)
+            {
+                setActiveTabIndex(firstNewIndex >= 0 ? firstNewIndex : 0);
+            }
+            else if (firstNewIndex >= 0 && m_activeTabIndex != firstNewIndex)
+            {
+                setActiveTabIndex(firstNewIndex);
+            }
+        }
+    }
+
+    void WorkspaceSessionViewModel::openGroup(const QString& groupName,
+                                              const QStringList& repoIds,
+                                              const QString& groupId)
+    {
+        closeAllTabs();
+        m_sessionKind = QStringLiteral("group");
+        m_currentGroupName = groupName;
+        m_currentGroupColor.clear();
+        m_preferredGroupOrder.clear();
+
+        if (!groupId.isEmpty())
+        {
+            m_preferredGroupOrder.push_back(groupId);
+            if (m_groupService)
+            {
+                if (const auto gRes = m_groupService->getGroup(groups::bo::GroupId{groupId.toStdString()});
+                    gRes && gRes->has_value())
+                {
+                    const auto col = (**gRes).resolvedColor();
+                    m_currentGroupColor = QString::fromUtf8(col.data(), static_cast<qsizetype>(col.size()));
+                }
+            }
+        }
+        else if (m_groupService && !groupName.isEmpty())
+        {
+            if (const auto allRes = m_groupService->getAllGroups(); allRes)
+            {
+                for (const auto& g : *allRes)
+                {
+                    if (QString::fromStdString(g.name) == groupName)
+                    {
+                        m_preferredGroupOrder.push_back(QString::fromStdString(g.id.value()));
+                        const auto col = g.resolvedColor();
+                        m_currentGroupColor = QString::fromUtf8(col.data(), static_cast<qsizetype>(col.size()));
+                        break;
+                    }
+                }
+            }
+        }
+
+        emit currentGroupNameChanged();
+        openRepositories(repoIds);
+    }
+
+    void WorkspaceSessionViewModel::openWorkspace(const QString& workspaceId)
+    {
+        auto wsOpt = m_workspaceService.getWorkspace(workspaces::bo::WorkspaceId{workspaceId.toStdString()});
+        if (!wsOpt || !wsOpt->has_value())
+        {
+            return;
+        }
+
+        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
+
+        closeAllTabs();
+
+        m_sessionKind = QStringLiteral("workspace");
+        m_currentWorkspaceId = workspaceId;
+        m_currentGroupName = QString::fromStdString((*wsOpt)->name);
+        const auto wsCol = (*wsOpt)->resolvedColor();
+        m_currentGroupColor = QString::fromUtf8(wsCol.data(), static_cast<qsizetype>(wsCol.size()));
+        m_preferredGroupOrder.clear();
+        m_preferredGroupOrder.reserve((*wsOpt)->groupIds.size());
+        for (const auto& gId : (*wsOpt)->groupIds)
+        {
+            m_preferredGroupOrder.push_back(QString::fromStdString(gId.value()));
+        }
+        emit currentGroupNameChanged();
+
+        auto reposRes = m_workspaceService.resolveWorkspaceRepositories(
+            workspaces::bo::WorkspaceId{workspaceId.toStdString()});
+        if (!reposRes || reposRes->empty())
+        {
+            return;
+        }
+
+        for (const auto& repo : *reposRes)
+        {
+            const QString rId = QString::fromStdString(repo.id.value());
+            const QString rPath = QString::fromStdString(repo.localPath.string());
+            const QString rName = QString::fromStdString(repo.displayName);
+            addTabInternal(rId, rName, rPath);
+        }
+
+        emit tabsChanged();
+
+        if (!m_tabs.empty())
+        {
+            int targetIndex = 0;
+            if (savedSessionRes && savedSessionRes->activeRepositoryId.has_value())
+            {
+                const QString savedRepoId = QString::fromStdString(savedSessionRes->activeRepositoryId->value());
+                for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+                {
+                    if (m_tabs[static_cast<std::size_t>(i)].repoId == savedRepoId)
+                    {
+                        targetIndex = i;
+                        break;
+                    }
+                }
+            }
+            setActiveTabIndex(targetIndex);
+        }
+    }
+
+    void WorkspaceSessionViewModel::refreshActiveTab()
+    {
+        const QString path = activeRepoPath();
+        if (path.isEmpty())
+        {
+            m_workingTree.refresh({});
+            m_diffViewer.clear();
+            m_commitDiffViewer.clear();
+            m_branchManager.setRepositoryPath({});
+            m_stashManager.setRepoPath({});
+            m_conflictResolver.setRepoPath({});
+            m_isRebaseInProgress = false;
+            emit rebaseStatusChanged();
+            return;
+        }
+
+        m_observedHeadOid.clear();
+        m_observedBranch.clear();
+        m_workingTree.refresh(path);
+        m_diffViewer.clear();
+        m_commitDiffViewer.clear();
+        m_branchManager.setRepositoryPath(path);
+        if (m_stashManager.repoPath() == path)
+        {
+            m_stashManager.refresh();
+        }
+        else
+        {
+            m_stashManager.setRepoPath(path);
+        }
+        m_conflictResolver.setRepoPath(path);
+        if (m_terminalVm && m_activeTabIndex >= 0 && m_activeTabIndex < static_cast<int>(m_tabs.size()))
+        {
+            const auto& tab = m_tabs[static_cast<std::size_t>(m_activeTabIndex)];
+            m_terminalVm->setActiveRepository(tab.repoId, tab.name, tab.path, tab.branch);
+        }
+        checkRebaseStatus();
+    }
+
+    void WorkspaceSessionViewModel::checkWorkingTreeUpdates()
+    {
+        const QString path = activeRepoPath();
+        if (path.isEmpty())
+        {
+            return;
+        }
+        m_workingTree.refresh(path);
+    }
+
+    void WorkspaceSessionViewModel::onWorkingTreeRefreshed(const QString& repoPath)
+    {
+        if (repoPath != activeRepoPath())
+        {
+            return;
+        }
+
+        const bool hasWip = !m_workingTree.isClean();
+        const int count = m_workingTree.stagedCount() + m_workingTree.unstagedCount() + m_workingTree.untrackedCount();
+        m_branchManager.setWipStatus(hasWip, count);
+
+        const QString head = m_workingTree.headOid();
+        const QString branch = m_workingTree.branchName();
+        const bool headMoved = (!m_observedHeadOid.isEmpty() && head != m_observedHeadOid) ||
+                               (!m_observedBranch.isEmpty() && branch != m_observedBranch);
+        m_observedHeadOid = head;
+        m_observedBranch = branch;
+        if (headMoved)
+        {
+            m_branchManager.refresh();
+        }
+        checkRebaseStatus();
+
+        if (m_activeTabIndex >= 0 && m_activeTabIndex < static_cast<int>(m_tabs.size()))
+        {
+            auto& tab = m_tabs[static_cast<std::size_t>(m_activeTabIndex)];
+            if (tab.isDirty != hasWip || tab.branch != branch)
+            {
+                tab.isDirty = hasWip;
+                tab.branch = branch;
+                emit tabsChanged();
+            }
+        }
+        if (m_terminalVm && !branch.isEmpty())
+        {
+            m_terminalVm->updateActiveBranch(repoPath, branch);
+        }
+    }
+
+    void WorkspaceSessionViewModel::checkRebaseStatus()
+    {
+        const QString path = activeRepoPath();
+        if (path.isEmpty())
+        {
+            if (m_isRebaseInProgress)
+            {
+                m_isRebaseInProgress = false;
+                emit rebaseStatusChanged();
+            }
+            return;
+        }
+
+        auto inProg = m_rebaseService.isRebaseInProgress(std::filesystem::path(path.toStdString()));
+        const bool status = inProg ? *inProg : false;
+        if (m_isRebaseInProgress != status)
+        {
+            m_isRebaseInProgress = status;
+            emit rebaseStatusChanged();
+        }
+    }
+
+    template <typename Work>
+    bool WorkspaceSessionViewModel::runRebaseStep(Work work, bool reportOutcome)
+    {
+        const QString path = activeRepoPath();
+        if (path.isEmpty())
+        {
+            return false;
+        }
+
+        ++m_pendingOperations;
+        m_gitExecutor.run(this,
+                          [work, repoPath = std::filesystem::path(path.toStdString())]() { return work(repoPath); },
+                          [this, path, reportOutcome](auto res)
+                          {
+                              --m_pendingOperations;
+                              if (!res)
+                              {
+                                  return;
+                              }
+                              if (path == activeRepoPath())
+                              {
+                                  refreshActiveTab();
+                              }
+                              if constexpr (requires { res->status; })
+                              {
+                                  if (reportOutcome && res->status != gf::git::bo::RebaseStatus::Conflict)
+                                  {
+                                      emit rebaseSucceeded(QString::fromStdString(res->message));
+                                  }
+                              }
+                          });
+        return true;
+    }
+
+    bool WorkspaceSessionViewModel::startRebase(const QString& upstream, const QString& onto)
+    {
+        if (upstream.trimmed().isEmpty())
+        {
+            return false;
+        }
+
+        gf::git::bo::RebaseOptions opts{
+            .upstream = upstream.trimmed().toStdString()
+        };
+        if (!onto.trimmed().isEmpty())
+        {
+            opts.onto = onto.trimmed().toStdString();
+        }
+
+        auto& service = m_rebaseService;
+        return runRebaseStep([&service, opts](const std::filesystem::path& repo)
+        {
+            return service.startRebase(repo, opts);
+        }, true);
+    }
+
+    bool WorkspaceSessionViewModel::continueRebase()
+    {
+        auto& service = m_rebaseService;
+        return runRebaseStep([&service](const std::filesystem::path& repo) { return service.continueRebase(repo); },
+                             true);
+    }
+
+    bool WorkspaceSessionViewModel::skipRebase()
+    {
+        auto& service = m_rebaseService;
+        return runRebaseStep([&service](const std::filesystem::path& repo) { return service.skipRebase(repo); },
+                             true);
+    }
+
+    bool WorkspaceSessionViewModel::abortRebase()
+    {
+        auto& service = m_rebaseService;
+        return runRebaseStep([&service](const std::filesystem::path& repo) { return service.abortRebase(repo); },
+                             false);
+    }
+
+    bool WorkspaceSessionViewModel::waitForIdle(int timeoutMs)
+    {
+        return waitUntilIdle(timeoutMs, [this]()
+        {
+            return m_pendingOperations == 0 && m_workingTree.waitForIdle(0) && m_commitBox.waitForIdle(0)
+                && m_branchManager.waitForIdle(0) && m_stashManager.waitForIdle(0)
+                && m_conflictResolver.waitForIdle(0);
+        });
+    }
+
+    bool WorkspaceSessionViewModel::openConflictResolver(const QString& relativePath)
+    {
+        const QString path = activeRepoPath();
+        if (path.isEmpty() || relativePath.isEmpty())
+        {
+            return false;
+        }
+
+        m_conflictResolver.setRepoPath(path);
+        return m_conflictResolver.loadFile(relativePath);
+    }
+
+    void WorkspaceSessionViewModel::onCommitSucceeded(const QString& /*sha*/, const QString& /*summary*/)
+    {
+        refreshActiveTab();
+    }
+
+    void WorkspaceSessionViewModel::onFsDebouncedBatch(const gf::git::bo::FsDebouncedBatch& batch)
+    {
+        QMetaObject::invokeMethod(this, [this, batch]()
+        {
+            const QString currentActive = activeRepoPath();
+            if (currentActive.isEmpty())
+            {
+                return;
+            }
+
+            if (std::filesystem::path(currentActive.toStdString()) == batch.repositoryPath)
+            {
+                if (batch.requiresWorkingTreeRefresh() || batch.requiresBranchRefresh())
+                {
+                    m_workingTree.refresh(currentActive);
+                }
+                if (batch.requiresBranchRefresh())
+                {
+                    m_branchManager.setRepositoryPath(currentActive);
+                    m_stashManager.refresh();
+                }
+            }
+        }, Qt::QueuedConnection);
+    }
+} // namespace gf::desktop
