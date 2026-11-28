@@ -12,6 +12,20 @@
 
 namespace gf::desktop
 {
+    inline constexpr std::size_t kMaxRenderedDiffLines = 5000;
+    inline constexpr int kMaxVisualLineLength = 4096;
+
+    [[nodiscard]] inline int computeVisualLineLength(const std::string& content) noexcept
+    {
+        int visualLen = 0;
+        for (const char c : content)
+        {
+            visualLen += (c == '\t') ? (4 - (visualLen % 4)) : 1;
+            if (visualLen >= kMaxVisualLineLength) return kMaxVisualLineLength;
+        }
+        return visualLen;
+    }
+
     /// Everything the view shows for a diff, built off the GUI thread: syntax highlighting,
     /// split/hunk rows, inline-model rows and, for Markdown, the rendered document.
     struct DiffViewModel::PreparedDiff

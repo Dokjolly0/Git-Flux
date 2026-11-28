@@ -271,6 +271,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/diff_line_list_model.cpp
             src/desktop/viewmodels/diff_rich_preview_builder.cpp
             src/desktop/viewmodels/diff_viewmodel.cpp
+            src/desktop/viewmodels/diff_viewmodel_loaders.cpp
             src/desktop/viewmodels/commit_box_viewmodel.cpp
             src/desktop/viewmodels/working_tree_viewmodel.cpp
             src/desktop/viewmodels/branch_list_model.cpp
@@ -300,10 +301,12 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
+            src/desktop/viewmodels/git_profiles_diagnostics.cpp
             src/desktop/viewmodels/terminal_completion_list_model.cpp
             src/desktop/viewmodels/terminal_completion_pager.cpp
             src/desktop/viewmodels/terminal_output_list_model.cpp
             src/desktop/viewmodels/terminal_session_viewmodel.cpp
+            src/desktop/viewmodels/terminal_session_execution.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/bootstrap/app_bootstrap.cpp
     )
