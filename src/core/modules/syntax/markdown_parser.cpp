@@ -25,11 +25,6 @@ namespace gf::core::syntax
             return c >= '0' && c <= '9';
         }
 
-        [[nodiscard]] constexpr std::size_t utf8SeqLen(const unsigned char b) noexcept
-        {
-            return core::utf8SeqLen(b);
-        }
-
         [[nodiscard]] constexpr std::string_view trimSpaces(const std::string_view sv) noexcept
         {
             return core::trim(sv);
@@ -586,7 +581,7 @@ namespace gf::core::syntax
         {
             if (const auto uc = static_cast<unsigned char>(sv[i]); uc >= 0x80)
             {
-                const std::size_t seqLen = utf8SeqLen(uc);
+                const std::size_t seqLen = core::utf8SeqLen(uc);
                 const std::size_t clampedLen = std::min(seqLen, n - i);
                 if (clampedLen == 2)
                 {
@@ -653,10 +648,7 @@ namespace gf::core::syntax
             if (uc >= 0x80)
             {
                 const std::size_t start = i;
-                while (i < n && static_cast<unsigned char>(text[i]) >= 0x80)
-                {
-                    i = std::min(n, i + utf8SeqLen(static_cast<unsigned char>(text[i])));
-                }
+                i = detail::scanUtf8RunEnd(text, i);
                 out.append(text.substr(start, i - start));
                 continue;
             }
@@ -688,34 +680,25 @@ namespace gf::core::syntax
             // Simple inline HTML tags
             if (c == '<')
             {
-                const std::string_view sub = text.substr(i);
-                if (sub.starts_with("<!--"))
+                if (const auto comment = detail::scanHtmlCommentSpan(text, i))
                 {
-                    if (const auto endPos = text.find("-->", i + 4); endPos != std::string_view::npos)
-                    {
-                        i = endPos + 3;
-                    }
-                    else
+                    if (!comment->terminated)
                     {
                         break;
                     }
+                    i = comment->endPos;
                     continue;
                 }
-                if (i + 1 < n && (sub[1] == 'h' || sub[1] == 'H'))
+                if (const auto gt = detail::scanAngleHttpAutolinkGt(text, i))
                 {
-                    if (const auto gt = text.find('>', i + 1);
-                        gt != std::string_view::npos &&
-                        (sub.substr(1).starts_with("http://") || sub.substr(1).starts_with("https://")))
-                    {
-                        const std::string_view url = text.substr(i + 1, gt - (i + 1));
-                        out.append("<a href=\"");
-                        out.append(escapeHrefAttr(url));
-                        out.append(R"(" style="color:#58A6FF;text-decoration:none;">)");
-                        out.append(escapeInlineText(url));
-                        out.append("</a>");
-                        i = gt + 1;
-                        continue;
-                    }
+                    const std::string_view url = text.substr(i + 1, *gt - (i + 1));
+                    out.append("<a href=\"");
+                    out.append(escapeHrefAttr(url));
+                    out.append(R"(" style="color:#58A6FF;text-decoration:none;">)");
+                    out.append(escapeInlineText(url));
+                    out.append("</a>");
+                    i = *gt + 1;
+                    continue;
                 }
 
                 if (const auto gt = text.find('>', i + 1); gt != std::string_view::npos && gt - i < 120)
@@ -825,16 +808,15 @@ namespace gf::core::syntax
             }
 
             // Bold **...** or __...__
-            if ((c == '*' || c == '_') && i + 1 < n && text[i + 1] == c && i + 2 < n && !mdIsSpace(text[i + 2]))
+            if (c == '*' || c == '_')
             {
-                const char delim[3] = {c, c, '\0'};
-                if (const auto closePos = text.find(delim, i + 2);
-                    closePos != std::string_view::npos && closePos > i + 2 && !mdIsSpace(text[closePos - 1]))
+                const char delim[2] = {c, c};
+                if (const auto closePos = detail::scanDelimitedDoubleSpan(text, i, std::string_view(delim, 2), true))
                 {
                     out.append(R"(<b style="color:#F0F6FC;">)");
-                    out.append(renderInlineHtml(text.substr(i + 2, closePos - (i + 2))));
+                    out.append(renderInlineHtml(text.substr(i + 2, *closePos - (i + 2))));
                     out.append("</b>");
-                    i = closePos + 2;
+                    i = *closePos + 2;
                     continue;
                 }
             }
@@ -854,17 +836,13 @@ namespace gf::core::syntax
             }
 
             // Strikethrough ~~...~~
-            if (c == '~' && i + 1 < n && text[i + 1] == '~' && i + 2 < n && !mdIsSpace(text[i + 2]))
+            if (const auto closePos = detail::scanDelimitedDoubleSpan(text, i, "~~", false))
             {
-                if (const auto closePos = text.find("~~", i + 2);
-                    closePos != std::string_view::npos && closePos > i + 2)
-                {
-                    out.append(R"(<s style="color:#8B949E;">)");
-                    out.append(renderInlineHtml(text.substr(i + 2, closePos - (i + 2))));
-                    out.append("</s>");
-                    i = closePos + 2;
-                    continue;
-                }
+                out.append(R"(<s style="color:#8B949E;">)");
+                out.append(renderInlineHtml(text.substr(i + 2, *closePos - (i + 2))));
+                out.append("</s>");
+                i = *closePos + 2;
+                continue;
             }
 
             // Plain escaped character

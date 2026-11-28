@@ -35,11 +35,6 @@ namespace gf::core::syntax
             return core::toLowerAsciiChar(c);
         }
 
-        [[nodiscard]] constexpr std::size_t utf8SequenceLength(const unsigned char leadByte) noexcept
-        {
-            return core::utf8SeqLen(leadByte);
-        }
-
         [[nodiscard]] std::size_t clampUtf8Boundary(const std::string_view text, const std::size_t maxBytes) noexcept
         {
             if (text.size() <= maxBytes)
@@ -262,11 +257,7 @@ namespace gf::core::syntax
                 if (uc >= 0x80)
                 {
                     const std::size_t start = i;
-                    while (i < n && static_cast<unsigned char>(text[i]) >= 0x80)
-                    {
-                        const std::size_t len = utf8SequenceLength(static_cast<unsigned char>(text[i]));
-                        i = std::min(n, i + len);
-                    }
+                    i = detail::scanUtf8RunEnd(text, i);
                     pushMergedToken(tokens, defaultType, text.substr(start, i - start));
                     continue;
                 }
@@ -307,37 +298,27 @@ namespace gf::core::syntax
                 }
 
                 // 6. HTML comment <!-- ... -->
-                if (c == '<' && text.substr(i).starts_with("<!--"))
+                if (const auto comment = detail::scanHtmlCommentSpan(text, i))
                 {
-                    if (auto endPos = text.find("-->", i + 4); endPos != std::string_view::npos)
-                    {
-                        endPos += 3;
-                        tokens.push_back({.type = TokenType::Comment, .text = std::string(text.substr(i, endPos - i))});
-                        i = endPos;
-                    }
-                    else
-                    {
-                        tokens.push_back({.type = TokenType::Comment, .text = std::string(text.substr(i))});
-                        break;
-                    }
+                    tokens.push_back({
+                        .type = TokenType::Comment,
+                        .text = std::string(text.substr(i, comment->endPos - i))
+                    });
+                    i = comment->endPos;
                     continue;
                 }
 
                 // 7. URL autolink (<https://...> or bare http(s)://...)
-                if (c == '<' && (text.substr(i + 1).starts_with("http://") || text.substr(i + 1).
-                    starts_with("https://")))
+                if (const auto gt = detail::scanAngleHttpAutolinkGt(text, i))
                 {
-                    if (const auto gt = text.find('>', i + 1); gt != std::string_view::npos)
-                    {
-                        tokens.push_back({.type = TokenType::Punctuation, .text = "<"});
-                        tokens.push_back({
-                            .type = TokenType::MarkdownLink,
-                            .text = std::string(text.substr(i + 1, gt - (i + 1)))
-                        });
-                        tokens.push_back({.type = TokenType::Punctuation, .text = ">"});
-                        i = gt + 1;
-                        continue;
-                    }
+                    tokens.push_back({.type = TokenType::Punctuation, .text = "<"});
+                    tokens.push_back({
+                        .type = TokenType::MarkdownLink,
+                        .text = std::string(text.substr(i + 1, *gt - (i + 1)))
+                    });
+                    tokens.push_back({.type = TokenType::Punctuation, .text = ">"});
+                    i = *gt + 1;
+                    continue;
                 }
                 if (c == 'h' &&
                     (text.substr(i).starts_with("https://") || text.substr(i).starts_with("http://")) &&
@@ -378,18 +359,14 @@ namespace gf::core::syntax
                 }
 
                 // 9. Bold (**...**)
-                if (c == '*' && i + 1 < n && text[i + 1] == '*' && i + 2 < n && !asciiIsSpace(text[i + 2]))
+                if (const auto endPos = detail::scanDelimitedDoubleSpan(text, i, "**", true))
                 {
-                    if (const auto endPos = text.find("**", i + 2);
-                        endPos != std::string_view::npos && endPos > i + 2 && !asciiIsSpace(text[endPos - 1]))
-                    {
-                        tokens.push_back({
-                            .type = TokenType::MarkdownBold,
-                            .text = std::string(text.substr(i, endPos + 2 - i))
-                        });
-                        i = endPos + 2;
-                        continue;
-                    }
+                    tokens.push_back({
+                        .type = TokenType::MarkdownBold,
+                        .text = std::string(text.substr(i, *endPos + 2 - i))
+                    });
+                    i = *endPos + 2;
+                    continue;
                 }
 
                 // 10. Italic (*...*)
@@ -408,18 +385,14 @@ namespace gf::core::syntax
                 }
 
                 // 11. Strikethrough (~~...~~)
-                if (c == '~' && i + 1 < n && text[i + 1] == '~' && i + 2 < n && !asciiIsSpace(text[i + 2]))
+                if (const auto endPos = detail::scanDelimitedDoubleSpan(text, i, "~~", false))
                 {
-                    if (const auto endPos = text.find("~~", i + 2);
-                        endPos != std::string_view::npos && endPos > i + 2)
-                    {
-                        tokens.push_back({
-                            .type = TokenType::Comment,
-                            .text = std::string(text.substr(i, endPos + 2 - i))
-                        });
-                        i = endPos + 2;
-                        continue;
-                    }
+                    tokens.push_back({
+                        .type = TokenType::Comment,
+                        .text = std::string(text.substr(i, *endPos + 2 - i))
+                    });
+                    i = *endPos + 2;
+                    continue;
                 }
 
                 // 12. Simple inline HTML tags like <br/>, <div align="center">, </div>, <kbd>
@@ -443,10 +416,9 @@ namespace gf::core::syntax
                 ++i;
                 while (i < n)
                 {
-                    if (const auto nextU = static_cast<unsigned char>(text[i]); nextU >= 0x80)
+                    if (static_cast<unsigned char>(text[i]) >= 0x80)
                     {
-                        const std::size_t seqLen = utf8SequenceLength(nextU);
-                        i = std::min(n, i + seqLen);
+                        i = detail::scanUtf8RunEnd(text, i);
                         continue;
                     }
                     if (const char nc = text[i];
@@ -672,7 +644,7 @@ namespace gf::core::syntax
                     while (i < n && line[i] != ' ' && line[i] != '\t' && line[i] != '\r' && line[i] != '\n')
                     {
                         const auto uc = static_cast<unsigned char>(line[i]);
-                        i = uc >= 0x80 ? std::min(n, i + utf8SequenceLength(uc)) : (i + 1);
+                        i = uc >= 0x80 ? std::min(n, i + core::utf8SeqLen(uc)) : (i + 1);
                     }
                     tokens.push_back({.type = TokenType::PlainText, .text = std::string(line.substr(start, i - start))});
                 }
@@ -1129,10 +1101,7 @@ namespace gf::core::syntax
             if (static_cast<unsigned char>(c) >= 0x80)
             {
                 const std::size_t start = i;
-                while (i < n && static_cast<unsigned char>(line[i]) >= 0x80)
-                {
-                    i = std::min(n, i + utf8SequenceLength(static_cast<unsigned char>(line[i])));
-                }
+                i = detail::scanUtf8RunEnd(line, i);
                 tokens.push_back({.type = TokenType::PlainText, .text = std::string(line.substr(start, i - start))});
                 prevTokenType = TokenType::PlainText;
                 prevNonWhitespaceChar = '\0';

@@ -2,11 +2,89 @@
 
 #include "core/shared/string_utils.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <string_view>
 
 namespace gf::core::syntax::detail
 {
+    [[nodiscard]] inline std::size_t scanUtf8RunEnd(const std::string_view sv,
+                                                    std::size_t startPos) noexcept
+    {
+        const std::size_t n = sv.size();
+        while (startPos < n && static_cast<unsigned char>(sv[startPos]) >= 0x80)
+        {
+            startPos = std::min(n, startPos + core::utf8SeqLen(static_cast<unsigned char>(sv[startPos])));
+        }
+        return startPos;
+    }
+
+    struct HtmlCommentSpan
+    {
+        std::size_t endPos = 0;
+        bool terminated = false;
+    };
+
+    [[nodiscard]] constexpr std::optional<HtmlCommentSpan> scanHtmlCommentSpan(const std::string_view sv,
+                                                                               const std::size_t startPos) noexcept
+    {
+        if (startPos >= sv.size() || !sv.substr(startPos).starts_with("<!--"))
+        {
+            return std::nullopt;
+        }
+        if (const auto endPos = sv.find("-->", startPos + 4); endPos != std::string_view::npos)
+        {
+            return HtmlCommentSpan{.endPos = endPos + 3, .terminated = true};
+        }
+        return HtmlCommentSpan{.endPos = sv.size(), .terminated = false};
+    }
+
+    [[nodiscard]] constexpr std::optional<std::size_t> scanAngleHttpAutolinkGt(const std::string_view sv,
+                                                                               const std::size_t ltPos) noexcept
+    {
+        if (ltPos + 1 >= sv.size() || sv[ltPos] != '<')
+        {
+            return std::nullopt;
+        }
+        const std::string_view afterLt = sv.substr(ltPos + 1);
+        if (!afterLt.starts_with("http://") && !afterLt.starts_with("https://"))
+        {
+            return std::nullopt;
+        }
+        const auto gt = sv.find('>', ltPos + 1);
+        if (gt == std::string_view::npos)
+        {
+            return std::nullopt;
+        }
+        return gt;
+    }
+
+    [[nodiscard]] constexpr std::optional<std::size_t> scanDelimitedDoubleSpan(
+        const std::string_view sv,
+        const std::size_t openPos,
+        const std::string_view delim,
+        const bool requireNonSpaceBeforeClose) noexcept
+    {
+        if (delim.size() != 2 || openPos + 2 >= sv.size() || sv[openPos] != delim[0] || sv[openPos + 1] != delim[1])
+        {
+            return std::nullopt;
+        }
+        if (isAsciiWhitespace(sv[openPos + 2]))
+        {
+            return std::nullopt;
+        }
+        const auto closePos = sv.find(delim, openPos + 2);
+        if (closePos == std::string_view::npos || closePos <= openPos + 2)
+        {
+            return std::nullopt;
+        }
+        if (requireNonSpaceBeforeClose && isAsciiWhitespace(sv[closePos - 1]))
+        {
+            return std::nullopt;
+        }
+        return closePos;
+    }
+
     struct IndentInfo
     {
         std::size_t wsEnd = 0;

@@ -14,11 +14,6 @@ namespace gf::infra::persistence::repositories
 
     namespace
     {
-        RepositoryStoreError makeStorageError(const sqlite::SqliteError& err)
-        {
-            return sqlite::makeStorageError<RepositoryStoreError>(err);
-        }
-
         Repository rowToRepository(const sqlite::SqliteStatement& stmt)
         {
             Repository repo;
@@ -61,32 +56,32 @@ ON CONFLICT(id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, repo.id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(2, repo.displayName); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, core::pathToUtf8(repo.localPath)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(4, static_cast<int>(repo.pathStatus)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(5, repo.registeredAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(6, repo.lastAccessedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -98,7 +93,7 @@ ON CONFLICT(id) DO UPDATE SET
                     .message = "Percorso già associato a un altro repository"
                 });
             }
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
         }
 
         return {};
@@ -116,17 +111,17 @@ WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
         }
 
         if (*stepRes)
@@ -148,17 +143,17 @@ WHERE local_path = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, core::pathToUtf8(path)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
         }
 
         if (*stepRes)
@@ -180,7 +175,7 @@ ORDER BY display_name COLLATE NOCASE ASC;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stmtRes.error()));
         }
 
         std::vector<Repository> results;
@@ -189,7 +184,7 @@ ORDER BY display_name COLLATE NOCASE ASC;
             auto stepRes = stmtRes->step();
             if (!stepRes)
             {
-                return std::unexpected(makeStorageError(stepRes.error()));
+                return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
             }
             if (!*stepRes)
             {
@@ -205,7 +200,7 @@ ORDER BY display_name COLLATE NOCASE ASC;
     SqliteRepositoryStore::remove(const RepositoryId& id)
     {
         return sqlite::deleteRowById<RepositoryStoreError>(
-            conn_, "DELETE FROM repositories WHERE id = ?;", id.value(), makeStorageError);
+            conn_, "DELETE FROM repositories WHERE id = ?;", id.value(), sqlite::makeStorageError<RepositoryStoreError>);
     }
 
     std::expected<void, RepositoryStoreError>
@@ -220,20 +215,20 @@ WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, core::pathToUtf8(newPath)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(2, static_cast<int>(RepositoryPathStatus::Valid)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -245,7 +240,7 @@ WHERE id = ?;
                     .message = "Il nuovo percorso è già utilizzato da un altro repository"
                 });
             }
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
         }
 
         if (conn_.changes() == 0)

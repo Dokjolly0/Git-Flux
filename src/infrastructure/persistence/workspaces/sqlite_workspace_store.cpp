@@ -16,11 +16,6 @@ namespace gf::infra::persistence::workspaces
 
     namespace
     {
-        WorkspaceStoreError makeStorageError(const sqlite::SqliteError& err)
-        {
-            return sqlite::makeStorageError<WorkspaceStoreError>(err);
-        }
-
         Workspace rowToWorkspace(const sqlite::SqliteStatement& stmt)
         {
             Workspace ws;
@@ -106,7 +101,7 @@ namespace gf::infra::persistence::workspaces
         auto tx = sqlite::SqliteTransaction::begin(conn_);
         if (!tx)
         {
-            return std::unexpected(makeStorageError(tx.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(tx.error()));
         }
 
         constexpr std::string_view kUpsertWsSql = R"(
@@ -121,28 +116,28 @@ ON CONFLICT(id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kUpsertWsSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, workspace.id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(2, workspace.name); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, workspace.color); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(4, workspace.createdAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(5, workspace.updatedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -154,7 +149,7 @@ ON CONFLICT(id) DO UPDATE SET
                     .message = "Nome workspace già esistente"
                 });
             }
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         // 1. workspace_groups
@@ -185,7 +180,7 @@ ON CONFLICT(id) DO UPDATE SET
 
         if (const auto commitRes = tx->commit(); !commitRes)
         {
-            return std::unexpected(makeStorageError(commitRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(commitRes.error()));
         }
 
         return {};
@@ -203,17 +198,17 @@ WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         if (!*stepRes)
@@ -252,7 +247,7 @@ ORDER BY name COLLATE NOCASE ASC;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         std::vector<Workspace> list;
@@ -261,7 +256,7 @@ ORDER BY name COLLATE NOCASE ASC;
             auto stepRes = stmtRes->step();
             if (!stepRes)
             {
-                return std::unexpected(makeStorageError(stepRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
             }
             if (!*stepRes)
             {
@@ -295,7 +290,7 @@ ORDER BY name COLLATE NOCASE ASC;
     SqliteWorkspaceStore::remove(const WorkspaceId& id)
     {
         return sqlite::deleteRowById<WorkspaceStoreError>(
-            conn_, "DELETE FROM workspaces WHERE id = ?;", id.value(), makeStorageError);
+            conn_, "DELETE FROM workspaces WHERE id = ?;", id.value(), sqlite::makeStorageError<WorkspaceStoreError>);
     }
 
     std::expected<void, WorkspaceStoreError>
@@ -331,62 +326,62 @@ ON CONFLICT(workspace_id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, session.workspaceId.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(2, session.schemaVersion); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, serializeRepoIds(session.openedRepositoryIds)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (session.activeRepositoryId)
         {
             if (const auto bindRes = stmtRes->bindText(4, session.activeRepositoryId->value()); !bindRes)
             {
-                return std::unexpected(makeStorageError(bindRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
             }
         }
         else
         {
             if (const auto bindRes = stmtRes->bindNull(4); !bindRes)
             {
-                return std::unexpected(makeStorageError(bindRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
             }
         }
         if (const auto bindRes = stmtRes->bindInt(5, session.layout.leftSidebarCollapsed ? 1 : 0); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(6, session.layout.rightSidebarCollapsed ? 1 : 0); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindDouble(7, session.layout.leftSidebarWidth); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindDouble(8, session.layout.rightSidebarWidth); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(9, session.layout.activeView); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(10, session.customStateJson.empty() ? "{}" : session.customStateJson); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(11, session.updatedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -415,17 +410,17 @@ WHERE workspace_id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         if (!*stepRes)

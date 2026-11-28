@@ -56,6 +56,52 @@ namespace gf::desktop::services
             }
             return {};
         }
+
+        template <typename OnJson, typename OnError>
+        void executeJsonGet(QNetworkAccessManager* nam,
+                            QObject* context,
+                            const QNetworkRequest& request,
+                            OnJson&& onJson,
+                            OnError&& onError)
+        {
+            auto* reply = nam->get(request);
+            QObject::connect(reply, &QNetworkReply::finished, context,
+                             [reply,
+                              onJson = std::forward<OnJson>(onJson),
+                              onError = std::forward<OnError>(onError)]()
+            {
+                reply->deleteLater();
+                if (reply->error() != QNetworkReply::NoError)
+                {
+                    const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const QString apiMsg = extractJsonApiErrorMessage(reply->readAll());
+                    onError(statusCode, apiMsg, reply->errorString());
+                    return;
+                }
+
+                QJsonParseError parseErr{};
+                const auto doc = QJsonDocument::fromJson(reply->readAll(), &parseErr);
+                onJson(doc, parseErr);
+            });
+        }
+
+        core::git::bo::RemoteRepositoryItem parseGitHubLikeRepoItem(const QJsonObject& obj,
+                                                                    const QString& starsKey)
+        {
+            core::git::bo::RemoteRepositoryItem item;
+            item.name = obj.value(QStringLiteral("name")).toString().toStdString();
+            item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
+            item.description = obj.value(QStringLiteral("description")).toString().toStdString();
+            item.isPrivate = obj.value(QStringLiteral("private")).toBool();
+            item.defaultBranch = obj.value(QStringLiteral("default_branch")).toString(QStringLiteral("main"))
+                                     .toStdString();
+            item.httpsUrl = obj.value(QStringLiteral("clone_url")).toString().toStdString();
+            item.sshUrl = obj.value(QStringLiteral("ssh_url")).toString().toStdString();
+            item.updatedAt = obj.value(QStringLiteral("updated_at")).toString().toStdString();
+            item.starsCount = obj.value(starsKey).toInt();
+            item.forksCount = obj.value(QStringLiteral("forks_count")).toInt();
+            return item;
+        }
     } // namespace
     GitProviderApiClient::GitProviderApiClient(QNetworkAccessManager* nam, QObject* parent)
         : QObject(parent), m_nam(nam)
@@ -115,15 +161,30 @@ namespace gf::desktop::services
             token.isEmpty() ? QByteArray{} : QStringLiteral("Bearer %1").arg(token).toUtf8());
         request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
 
-        auto* reply = m_nam->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, profileId]()
-        {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError)
+        executeJsonGet(
+            m_nam, this, request,
+            [this, profileId](const QJsonDocument& doc, const QJsonParseError& parseErr)
             {
-                const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                const QString apiMsg = extractJsonApiErrorMessage(reply->readAll());
+                if (parseErr.error != QJsonParseError::NoError || !doc.isArray())
+                {
+                    emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitHub non valida"));
+                    return;
+                }
 
+                std::vector<core::git::bo::RemoteRepositoryItem> items;
+                const auto arr = doc.array();
+                items.reserve(arr.size());
+                for (const auto& val : arr)
+                {
+                    if (val.isObject())
+                    {
+                        items.push_back(parseGitHubLikeRepoItem(val.toObject(), QStringLiteral("stargazers_count")));
+                    }
+                }
+                emit repositoriesFetched(profileId, items);
+            },
+            [this, profileId](const int statusCode, const QString& apiMsg, const QString& networkErr)
+            {
                 if (statusCode == 401)
                 {
                     emit fetchFailed(profileId, apiMsg.isEmpty()
@@ -142,47 +203,9 @@ namespace gf::desktop::services
                 {
                     emit fetchFailed(
                         profileId, QStringLiteral("Errore API GitHub (%1): %2").arg(statusCode).arg(
-                            apiMsg.isEmpty() ? reply->errorString() : apiMsg));
+                            apiMsg.isEmpty() ? networkErr : apiMsg));
                 }
-                return;
-            }
-
-            const auto data = reply->readAll();
-            QJsonParseError parseErr;
-            const auto doc = QJsonDocument::fromJson(data, &parseErr);
-            if (parseErr.error != QJsonParseError::NoError || !doc.isArray())
-            {
-                emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitHub non valida"));
-                return;
-            }
-
-            std::vector<core::git::bo::RemoteRepositoryItem> items;
-            const auto arr = doc.array();
-            items.reserve(arr.size());
-
-            for (const auto& val : arr)
-            {
-                if (!val.isObject()) continue;
-                const auto obj = val.toObject();
-
-                core::git::bo::RemoteRepositoryItem item;
-                item.name = obj.value(QStringLiteral("name")).toString().toStdString();
-                item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
-                item.description = obj.value(QStringLiteral("description")).toString().toStdString();
-                item.isPrivate = obj.value(QStringLiteral("private")).toBool();
-                item.defaultBranch = obj.value(QStringLiteral("default_branch")).toString(QStringLiteral("main")).
-                                         toStdString();
-                item.httpsUrl = obj.value(QStringLiteral("clone_url")).toString().toStdString();
-                item.sshUrl = obj.value(QStringLiteral("ssh_url")).toString().toStdString();
-                item.updatedAt = obj.value(QStringLiteral("updated_at")).toString().toStdString();
-                item.starsCount = obj.value(QStringLiteral("stargazers_count")).toInt();
-                item.forksCount = obj.value(QStringLiteral("forks_count")).toInt();
-
-                items.push_back(std::move(item));
-            }
-
-            emit repositoriesFetched(profileId, items);
-        });
+            });
     }
 
     void GitProviderApiClient::fetchGitLab(
@@ -202,49 +225,46 @@ namespace gf::desktop::services
             token.isEmpty() ? QByteArray{} : QByteArray("PRIVATE-TOKEN"),
             token.isEmpty() ? QByteArray{} : token.toUtf8());
 
-        auto* reply = m_nam->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, profileId]()
-        {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError)
+        executeJsonGet(
+            m_nam, this, request,
+            [this, profileId](const QJsonDocument& doc, const QJsonParseError&)
             {
-                emit fetchFailed(profileId, QStringLiteral("Errore API GitLab: %1").arg(reply->errorString()));
-                return;
-            }
+                if (!doc.isArray())
+                {
+                    emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitLab non valida"));
+                    return;
+                }
 
-            const auto doc = QJsonDocument::fromJson(reply->readAll());
-            if (!doc.isArray())
+                std::vector<core::git::bo::RemoteRepositoryItem> items;
+                const auto arr = doc.array();
+                items.reserve(arr.size());
+
+                for (const auto& val : arr)
+                {
+                    if (!val.isObject()) continue;
+                    const auto obj = val.toObject();
+
+                    core::git::bo::RemoteRepositoryItem item;
+                    item.name = obj.value(QStringLiteral("name")).toString().toStdString();
+                    item.fullName = obj.value(QStringLiteral("path_with_namespace")).toString().toStdString();
+                    item.description = obj.value(QStringLiteral("description")).toString().toStdString();
+                    const auto vis = obj.value(QStringLiteral("visibility")).toString();
+                    item.isPrivate = (vis == QStringLiteral("private") || vis == QStringLiteral("internal"));
+                    item.defaultBranch = obj.value(QStringLiteral("default_branch")).toString(QStringLiteral("main")).
+                                             toStdString();
+                    item.httpsUrl = obj.value(QStringLiteral("http_url_to_repo")).toString().toStdString();
+                    item.sshUrl = obj.value(QStringLiteral("ssh_url_to_repo")).toString().toStdString();
+                    item.updatedAt = obj.value(QStringLiteral("last_activity_at")).toString().toStdString();
+
+                    items.push_back(std::move(item));
+                }
+
+                emit repositoriesFetched(profileId, items);
+            },
+            [this, profileId](const int, const QString&, const QString& networkErr)
             {
-                emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitLab non valida"));
-                return;
-            }
-
-            std::vector<core::git::bo::RemoteRepositoryItem> items;
-            const auto arr = doc.array();
-            items.reserve(arr.size());
-
-            for (const auto& val : arr)
-            {
-                if (!val.isObject()) continue;
-                const auto obj = val.toObject();
-
-                core::git::bo::RemoteRepositoryItem item;
-                item.name = obj.value(QStringLiteral("name")).toString().toStdString();
-                item.fullName = obj.value(QStringLiteral("path_with_namespace")).toString().toStdString();
-                item.description = obj.value(QStringLiteral("description")).toString().toStdString();
-                const auto vis = obj.value(QStringLiteral("visibility")).toString();
-                item.isPrivate = (vis == QStringLiteral("private") || vis == QStringLiteral("internal"));
-                item.defaultBranch = obj.value(QStringLiteral("default_branch")).toString(QStringLiteral("main")).
-                                         toStdString();
-                item.httpsUrl = obj.value(QStringLiteral("http_url_to_repo")).toString().toStdString();
-                item.sshUrl = obj.value(QStringLiteral("ssh_url_to_repo")).toString().toStdString();
-                item.updatedAt = obj.value(QStringLiteral("last_activity_at")).toString().toStdString();
-
-                items.push_back(std::move(item));
-            }
-
-            emit repositoriesFetched(profileId, items);
-        });
+                emit fetchFailed(profileId, QStringLiteral("Errore API GitLab: %1").arg(networkErr));
+            });
     }
 
     void GitProviderApiClient::fetchBitbucket(
@@ -277,15 +297,136 @@ namespace gf::desktop::services
         const QUrl workspacesUrl(QStringLiteral("https://api.bitbucket.org/2.0/user/workspaces?pagelen=100"));
         const auto request = createApiRequest(workspacesUrl, "application/json", "Authorization", authHeaderVal);
 
-        auto* reply = m_nam->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, profileId, authHeaderVal, profile]()
-        {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError)
+        executeJsonGet(
+            m_nam, this, request,
+            [this, profileId, authHeaderVal, profile](const QJsonDocument& doc, const QJsonParseError&)
             {
-                const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                const QString apiMsg = extractJsonApiErrorMessage(reply->readAll());
+                QStringList workspaceSlugs;
+                if (doc.isObject())
+                {
+                    const auto rootObj = doc.object();
+                    const auto arr = rootObj.value(QStringLiteral("values")).toArray();
+                    for (const auto& val : arr)
+                    {
+                        if (!val.isObject()) continue;
+                        const auto wObj = val.toObject().value(QStringLiteral("workspace")).toObject();
+                        const auto slug = wObj.value(QStringLiteral("slug")).toString();
+                        if (!slug.isEmpty() && !workspaceSlugs.contains(slug))
+                        {
+                            workspaceSlugs.append(slug);
+                        }
+                    }
+                }
 
+                if (workspaceSlugs.isEmpty() && !profile.username.empty())
+                {
+                    workspaceSlugs.append(QString::fromStdString(profile.username));
+                }
+
+                if (workspaceSlugs.isEmpty())
+                {
+                    emit repositoriesFetched(profileId, {});
+                    return;
+                }
+
+                struct WorkspaceFetchState
+                {
+                    int remaining = 0;
+                    std::vector<core::git::bo::RemoteRepositoryItem> allItems;
+                    QString lastError;
+                };
+
+                auto state = std::make_shared<WorkspaceFetchState>();
+                state->remaining = workspaceSlugs.size();
+
+                auto finishWorkspaceBatch = [this, profileId, state]()
+                {
+                    if (--state->remaining > 0)
+                    {
+                        return;
+                    }
+                    if (state->allItems.empty() && !state->lastError.isEmpty())
+                    {
+                        emit fetchFailed(
+                            profileId,
+                            QStringLiteral("Errore caricamento repository Bitbucket: %1").arg(state->lastError));
+                    }
+                    else
+                    {
+                        std::sort(state->allItems.begin(), state->allItems.end(), [](const auto& a, const auto& b)
+                        {
+                            return a.updatedAt > b.updatedAt;
+                        });
+                        emit repositoriesFetched(profileId, state->allItems);
+                    }
+                };
+
+                for (const auto& slug : workspaceSlugs)
+                {
+                    const QUrl repoUrl(
+                        QStringLiteral("https://api.bitbucket.org/2.0/repositories/%1?pagelen=100&sort=-updated_on").
+                        arg(slug));
+                    const auto repoReq = createApiRequest(repoUrl, "application/json", "Authorization", authHeaderVal);
+
+                    executeJsonGet(
+                        m_nam, this, repoReq,
+                        [state, finishWorkspaceBatch](const QJsonDocument& rDoc, const QJsonParseError&)
+                        {
+                            if (rDoc.isObject())
+                            {
+                                const auto arr = rDoc.object().value(QStringLiteral("values")).toArray();
+                                for (const auto& val : arr)
+                                {
+                                    if (!val.isObject()) continue;
+                                    const auto obj = val.toObject();
+
+                                    core::git::bo::RemoteRepositoryItem item;
+                                    item.name = obj.value(QStringLiteral("name")).toString().toStdString();
+                                    item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
+                                    item.description = obj.value(QStringLiteral("description")).toString().toStdString();
+                                    item.isPrivate = obj.value(QStringLiteral("is_private")).toBool();
+
+                                    const auto links = obj.value(QStringLiteral("links")).toObject();
+                                    const auto cloneLinks = links.value(QStringLiteral("clone")).toArray();
+                                    for (const auto& cl : cloneLinks)
+                                    {
+                                        const auto cObj = cl.toObject();
+                                        const auto cName = cObj.value(QStringLiteral("name")).toString();
+                                        const auto href = cObj.value(QStringLiteral("href")).toString().toStdString();
+                                        if (cName == QStringLiteral("https"))
+                                        {
+                                            item.httpsUrl = href;
+                                        }
+                                        else if (cName == QStringLiteral("ssh"))
+                                        {
+                                            item.sshUrl = href;
+                                        }
+                                    }
+
+                                    if (item.sshUrl.empty() && !item.fullName.empty())
+                                    {
+                                        item.sshUrl = "git@bitbucket.org:" + item.fullName + ".git";
+                                    }
+                                    if (item.httpsUrl.empty() && !item.fullName.empty())
+                                    {
+                                        item.httpsUrl = "https://bitbucket.org/" + item.fullName + ".git";
+                                    }
+
+                                    item.updatedAt = obj.value(QStringLiteral("updated_on")).toString().toStdString();
+                                    state->allItems.push_back(std::move(item));
+                                }
+                            }
+                            finishWorkspaceBatch();
+                        },
+                        [state, finishWorkspaceBatch](const int, const QString&, const QString& networkErr)
+                        {
+                            state->lastError = networkErr;
+                            finishWorkspaceBatch();
+                        });
+                }
+            },
+            [this, profileId](const int statusCode, const QString& apiMsg, const QString& networkErr)
+            {
                 if (!apiMsg.isEmpty())
                 {
                     emit fetchFailed(
@@ -307,137 +448,9 @@ namespace gf::desktop::services
                 {
                     emit fetchFailed(
                         profileId,
-                        QStringLiteral("Errore API Bitbucket (%1): %2").arg(statusCode).arg(reply->errorString()));
+                        QStringLiteral("Errore API Bitbucket (%1): %2").arg(statusCode).arg(networkErr));
                 }
-                return;
-            }
-
-            const auto doc = QJsonDocument::fromJson(reply->readAll());
-            QStringList workspaceSlugs;
-            if (doc.isObject())
-            {
-                const auto rootObj = doc.object();
-                const auto arr = rootObj.value(QStringLiteral("values")).toArray();
-                for (const auto& val : arr)
-                {
-                    if (!val.isObject()) continue;
-                    const auto wObj = val.toObject().value(QStringLiteral("workspace")).toObject();
-                    const auto slug = wObj.value(QStringLiteral("slug")).toString();
-                    if (!slug.isEmpty() && !workspaceSlugs.contains(slug))
-                    {
-                        workspaceSlugs.append(slug);
-                    }
-                }
-            }
-
-            if (workspaceSlugs.isEmpty() && !profile.username.empty())
-            {
-                workspaceSlugs.append(QString::fromStdString(profile.username));
-            }
-
-            if (workspaceSlugs.isEmpty())
-            {
-                emit repositoriesFetched(profileId, {});
-                return;
-            }
-
-            struct WorkspaceFetchState
-            {
-                int remaining = 0;
-                std::vector<core::git::bo::RemoteRepositoryItem> allItems;
-                QString lastError;
-            };
-
-            auto state = std::make_shared<WorkspaceFetchState>();
-            state->remaining = workspaceSlugs.size();
-
-            for (const auto& slug : workspaceSlugs)
-            {
-                const QUrl repoUrl(
-                    QStringLiteral("https://api.bitbucket.org/2.0/repositories/%1?pagelen=100&sort=-updated_on").
-                    arg(slug));
-                const auto repoReq = createApiRequest(repoUrl, "application/json", "Authorization", authHeaderVal);
-
-                auto* repoReply = m_nam->get(repoReq);
-                connect(repoReply, &QNetworkReply::finished, this, [this, repoReply, profileId, state]()
-                {
-                    repoReply->deleteLater();
-                    state->remaining--;
-
-                    if (repoReply->error() == QNetworkReply::NoError)
-                    {
-                        const auto rDoc = QJsonDocument::fromJson(repoReply->readAll());
-                        if (rDoc.isObject())
-                        {
-                            const auto arr = rDoc.object().value(QStringLiteral("values")).toArray();
-                            for (const auto& val : arr)
-                            {
-                                if (!val.isObject()) continue;
-                                const auto obj = val.toObject();
-
-                                core::git::bo::RemoteRepositoryItem item;
-                                item.name = obj.value(QStringLiteral("name")).toString().toStdString();
-                                item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
-                                const auto desc = obj.value(QStringLiteral("description")).toString();
-                                item.description = desc.toStdString();
-                                item.isPrivate = obj.value(QStringLiteral("is_private")).toBool();
-
-                                const auto links = obj.value(QStringLiteral("links")).toObject();
-                                const auto cloneLinks = links.value(QStringLiteral("clone")).toArray();
-                                for (const auto& cl : cloneLinks)
-                                {
-                                    const auto cObj = cl.toObject();
-                                    const auto cName = cObj.value(QStringLiteral("name")).toString();
-                                    const auto href = cObj.value(QStringLiteral("href")).toString().toStdString();
-                                    if (cName == QStringLiteral("https"))
-                                    {
-                                        item.httpsUrl = href;
-                                    }
-                                    else if (cName == QStringLiteral("ssh"))
-                                    {
-                                        item.sshUrl = href;
-                                    }
-                                }
-
-                                if (item.sshUrl.empty() && !item.fullName.empty())
-                                {
-                                    item.sshUrl = "git@bitbucket.org:" + item.fullName + ".git";
-                                }
-                                if (item.httpsUrl.empty() && !item.fullName.empty())
-                                {
-                                    item.httpsUrl = "https://bitbucket.org/" + item.fullName + ".git";
-                                }
-
-                                item.updatedAt = obj.value(QStringLiteral("updated_on")).toString().toStdString();
-                                state->allItems.push_back(std::move(item));
-                            }
-                        }
-                    }
-                    else
-                    {
-                        state->lastError = repoReply->errorString();
-                    }
-
-                    if (state->remaining <= 0)
-                    {
-                        if (state->allItems.empty() && !state->lastError.isEmpty())
-                        {
-                            emit fetchFailed(
-                                profileId,
-                                QStringLiteral("Errore caricamento repository Bitbucket: %1").arg(state->lastError));
-                        }
-                        else
-                        {
-                            std::sort(state->allItems.begin(), state->allItems.end(), [](const auto& a, const auto& b)
-                            {
-                                return a.updatedAt > b.updatedAt;
-                            });
-                            emit repositoriesFetched(profileId, state->allItems);
-                        }
-                    }
-                });
-            }
-        });
+            });
     }
 
     void GitProviderApiClient::fetchCustom(
@@ -479,66 +492,47 @@ namespace gf::desktop::services
             token.isEmpty() ? QByteArray{} : QByteArray("Authorization"),
             token.isEmpty() ? QByteArray{} : QStringLiteral("token %1").arg(token).toUtf8());
 
-        auto* reply = m_nam->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, profileId]()
-        {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError)
+        executeJsonGet(
+            m_nam, this, request,
+            [this, profileId](const QJsonDocument& doc, const QJsonParseError&)
             {
-                const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                QJsonArray arr;
+                if (doc.isArray())
+                {
+                    arr = doc.array();
+                }
+                else if (doc.isObject())
+                {
+                    const auto obj = doc.object();
+                    if (obj.contains(QStringLiteral("data")) && obj.value(QStringLiteral("data")).isArray())
+                    {
+                        arr = obj.value(QStringLiteral("data")).toArray();
+                    }
+                }
+
+                if (arr.isEmpty() && !doc.isArray() && (!doc.isObject() || !doc.object().contains(QStringLiteral("data"))))
+                {
+                    emit fetchFailed(profileId, QStringLiteral("Risposta non valida dal server personalizzato"));
+                    return;
+                }
+
+                std::vector<core::git::bo::RemoteRepositoryItem> items;
+                items.reserve(arr.size());
+                for (const auto& val : arr)
+                {
+                    if (val.isObject())
+                    {
+                        items.push_back(parseGitHubLikeRepoItem(val.toObject(), QStringLiteral("stars_count")));
+                    }
+                }
+
+                emit repositoriesFetched(profileId, items);
+            },
+            [this, profileId](const int statusCode, const QString&, const QString& networkErr)
+            {
                 emit fetchFailed(
                     profileId,
-                    QStringLiteral("Errore connessione server personalizzato (%1): %2").arg(statusCode).arg(
-                        reply->errorString()));
-                return;
-            }
-
-            const auto doc = QJsonDocument::fromJson(reply->readAll());
-            QJsonArray arr;
-            if (doc.isArray())
-            {
-                arr = doc.array();
-            }
-            else if (doc.isObject())
-            {
-                const auto obj = doc.object();
-                if (obj.contains(QStringLiteral("data")) && obj.value(QStringLiteral("data")).isArray())
-                {
-                    arr = obj.value(QStringLiteral("data")).toArray();
-                }
-            }
-
-            if (arr.isEmpty() && !doc.isArray() && (!doc.isObject() || !doc.object().contains(QStringLiteral("data"))))
-            {
-                emit fetchFailed(profileId, QStringLiteral("Risposta non valida dal server personalizzato"));
-                return;
-            }
-
-            std::vector<core::git::bo::RemoteRepositoryItem> items;
-            items.reserve(arr.size());
-
-            for (const auto& val : arr)
-            {
-                if (!val.isObject()) continue;
-                const auto obj = val.toObject();
-
-                core::git::bo::RemoteRepositoryItem item;
-                item.name = obj.value(QStringLiteral("name")).toString().toStdString();
-                item.fullName = obj.value(QStringLiteral("full_name")).toString().toStdString();
-                item.description = obj.value(QStringLiteral("description")).toString().toStdString();
-                item.isPrivate = obj.value(QStringLiteral("private")).toBool();
-                item.httpsUrl = obj.value(QStringLiteral("clone_url")).toString().toStdString();
-                item.sshUrl = obj.value(QStringLiteral("ssh_url")).toString().toStdString();
-                item.defaultBranch = obj.value(QStringLiteral("default_branch")).toString(QStringLiteral("main")).
-                                         toStdString();
-                item.starsCount = obj.value(QStringLiteral("stars_count")).toInt();
-                item.forksCount = obj.value(QStringLiteral("forks_count")).toInt();
-                item.updatedAt = obj.value(QStringLiteral("updated_at")).toString().toStdString();
-
-                items.push_back(std::move(item));
-            }
-
-            emit repositoriesFetched(profileId, items);
-        });
+                    QStringLiteral("Errore connessione server personalizzato (%1): %2").arg(statusCode).arg(networkErr));
+            });
     }
 } // namespace gf::desktop::services
