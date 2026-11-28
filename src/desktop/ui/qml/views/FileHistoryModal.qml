@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../themes"
+import "FluxUiUtils.js" as UiUtils
 
 Dialog {
     id: fileHistoryModal
@@ -18,20 +19,6 @@ Dialog {
     width: 580
     height: 480
     anchors.centerIn: Overlay.overlay
-
-    function getDirectory(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return "";
-        return path.substring(0, lastSlash + 1);
-    }
-
-    function getFilename(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return path;
-        return path.substring(lastSlash + 1);
-    }
 
     function openModal() {
         // Asynchronous: the list fills in when `git ls-files` completes (onRepositoryFilesLoaded).
@@ -240,7 +227,7 @@ Dialog {
 
                         // Directory prefix (dimmed)
                         Text {
-                            text: fileHistoryModal.getDirectory(fileItemRect.modelData)
+                            text: UiUtils.getDirectory(fileItemRect.modelData)
                             color: fileHistoryModal.theme.textMuted
                             font.pixelSize: 11
                             elide: Text.ElideMiddle
@@ -250,7 +237,7 @@ Dialog {
 
                         // Filename (highlighted)
                         Text {
-                            text: fileHistoryModal.getFilename(fileItemRect.modelData)
+                            text: UiUtils.getFilename(fileItemRect.modelData)
                             color: fileItemRect.isCurrent ? fileHistoryModal.theme.accentCyan : fileHistoryModal.theme.textPrimary
                             font.bold: true
                             font.pixelSize: 11

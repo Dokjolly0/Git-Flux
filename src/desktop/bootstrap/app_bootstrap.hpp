@@ -36,6 +36,7 @@
 #include "infrastructure/security/crypto_vault.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 #include "desktop/services/git_provider_api_client.hpp"
+#include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -113,5 +114,6 @@ namespace gf::desktop
         std::unique_ptr<services::SshConnectionProbe> m_sshProbe;
         std::unique_ptr<viewmodels::GitProfilesViewModel> m_gitProfilesVm;
         std::unique_ptr<ThemeManager> m_themeManager;
+        std::unique_ptr<ClipboardBridge> m_clipboardBridge;
     };
 } // namespace gf::desktop

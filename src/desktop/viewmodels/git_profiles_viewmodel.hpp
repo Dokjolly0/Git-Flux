@@ -118,7 +118,6 @@ namespace gf::desktop::viewmodels
     Q_INVOKABLE QVariantMap troubleshootingGuide(const QString& issue, const QString& host = QString()) const;
     // Copies the public key matching the profile serving `host` (active profile when empty).
     Q_INVOKABLE bool copyPublicKey(const QString& host = QString());
-    Q_INVOKABLE void copyToClipboard(const QString& text);
 
         signals :
 

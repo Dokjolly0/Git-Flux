@@ -556,11 +556,6 @@ namespace gf::desktop
         return loadDiff(m_currentRepoPath, m_filePath, scope);
     }
 
-    void DiffViewModel::copyToClipboard(const QString& text) const
-    {
-        copyTextToClipboard(text);
-    }
-
     QString DiffViewModel::extractSelectedText(const QString& target,
                                                int startRow, int startCol,
                                                int endRow, int endCol,

@@ -118,7 +118,6 @@ namespace gf::desktop
 
     Q_INVOKABLE void openInFileManager(const QString& path);
     Q_INVOKABLE void openInTerminal(const QString& path);
-    Q_INVOKABLE void copyToClipboard(const QString& text);
 
     Q_INVOKABLE void resetCloneState();
     Q_INVOKABLE bool addRepository(const QString& path, const QString& displayName = QString());

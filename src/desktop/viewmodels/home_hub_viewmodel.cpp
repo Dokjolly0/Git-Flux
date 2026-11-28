@@ -1,5 +1,4 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
-#include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/repositories/bo/repository.hpp"
@@ -969,14 +968,6 @@ namespace gf::desktop
         const QString err = QStringLiteral("Nessun emulatore di terminale trovato nel sistema.");
         setLastError(err);
         emit errorOccurred(err);
-    }
-
-    void HomeHubViewModel::copyToClipboard(const QString& text)
-    {
-        if (copyTextToClipboard(text))
-        {
-            setStatus(QStringLiteral("Copiato negli appunti: %1").arg(text));
-        }
     }
 
     bool HomeHubViewModel::renameRepository(const QString& repoId, const QString& newDisplayName)

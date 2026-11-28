@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../themes"
+import "FluxUiUtils.js" as UiUtils
 
 Item {
     id: pane
@@ -24,20 +25,6 @@ Item {
     readonly property bool isEmpty: pane.fileViewMode === "path"
         ? (!pathFiles || pathFiles.length === 0)
         : (!treeModel || treeModel.length === 0)
-
-    function getDirectory(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return "";
-        return path.substring(0, lastSlash + 1);
-    }
-
-    function getFilename(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return path;
-        return path.substring(lastSlash + 1);
-    }
 
     component FileStatusIcon: Text {
         property bool isConflicted: false
@@ -319,7 +306,7 @@ Item {
                     }
 
                     Text {
-                        text: pane.getDirectory(modelData.path)
+                        text: UiUtils.getDirectory(modelData.path)
                         color: pane.theme.textMuted
                         font.pixelSize: 11
                         elide: Text.ElideMiddle
@@ -328,7 +315,7 @@ Item {
                     }
 
                     Text {
-                        text: pane.getFilename(modelData.path)
+                        text: UiUtils.getFilename(modelData.path)
                         color: fDelegate.isSelected ? pane.theme.accentCyan : pane.theme.textPrimary
                         font.bold: true
                         font.pixelSize: 11

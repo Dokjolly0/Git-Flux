@@ -1481,11 +1481,6 @@ namespace gf::desktop
         return true;
     }
 
-    void BranchManagerViewModel::copyToClipboard(const QString& text)
-    {
-        copyTextToClipboard(text);
-    }
-
     QString BranchManagerViewModel::buildPullRequestUrl(const QString& sourceBranch,
                                                         const QString& targetBranch,
                                                         const QString& title,

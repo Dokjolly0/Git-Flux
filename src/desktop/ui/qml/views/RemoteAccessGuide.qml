@@ -8,6 +8,7 @@ import "../themes"
 ColumnLayout {
     id: guideRoot
     readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var guide: ({})
     property string host: ""
@@ -146,7 +147,7 @@ ColumnLayout {
                             text: "Copia"
                             Layout.alignment: Qt.AlignTop
                             onClicked: {
-                                if (guideRoot.profilesVm) guideRoot.profilesVm.copyToClipboard(modelData.command);
+                                guideRoot.clipboard.copy(modelData.command);
                                 guideRoot.feedback = "Comando copiato negli appunti";
                                 feedbackTimer.restart();
                             }
@@ -190,7 +191,7 @@ ColumnLayout {
             text: "Copia log"
             accent: guideRoot.theme.textMuted
             onClicked: {
-                if (guideRoot.profilesVm) guideRoot.profilesVm.copyToClipboard(guideRoot.logText);
+                guideRoot.clipboard.copy(guideRoot.logText);
                 guideRoot.feedback = "Log copiato negli appunti";
                 feedbackTimer.restart();
             }

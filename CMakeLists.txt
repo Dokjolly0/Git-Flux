@@ -287,6 +287,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
+            src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
             src/desktop/viewmodels/terminal_completion_list_model.cpp
@@ -340,6 +341,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/RepoCardDelegate.qml
             src/desktop/ui/qml/views/GroupCardDelegate.qml
             src/desktop/ui/qml/views/WorkspaceCardDelegate.qml
+            src/desktop/ui/qml/views/HubCardIconButton.qml
+            src/desktop/ui/qml/views/HubCardShell.qml
             src/desktop/ui/qml/views/HomeHubDialogs.qml
             src/desktop/ui/qml/views/QuickOpenModal.qml
             src/desktop/ui/qml/views/WorkspaceSessionView.qml
@@ -395,6 +398,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxBranchOpWatcher.qml
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
             src/desktop/ui/qml/views/SmoothScrollRegistry.js
+            src/desktop/ui/qml/views/FluxUiUtils.js
+            src/desktop/ui/qml/views/FluxClipboard.qml
             src/desktop/ui/qml/views/CloneRepositoryModal.qml
             src/desktop/ui/qml/views/RemoteAccessGuide.qml
             src/desktop/ui/qml/views/CustomServerPopup.qml

@@ -169,6 +169,7 @@ namespace gf::desktop
         m_workspaceSessionVm->branchManager()->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
         m_themeManager = std::make_unique<ThemeManager>();
+        m_clipboardBridge = std::make_unique<ClipboardBridge>();
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
@@ -232,6 +233,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
+        rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
     }
 

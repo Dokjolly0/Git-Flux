@@ -187,7 +187,6 @@ namespace gf::desktop
         void setRichPreviewRendered(bool rendered);
     Q_INVOKABLE void openPreviewExternally(const QString& side = QStringLiteral("new"));
     Q_INVOKABLE void revealInFileManager() const;
-    Q_INVOKABLE void copyToClipboard(const QString& text) const;
     Q_INVOKABLE QString extractSelectedText(const QString& target,
                                             int startRow, int startCol,
                                             int endRow, int endCol,

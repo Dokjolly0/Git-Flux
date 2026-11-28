@@ -2,10 +2,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../themes"
+import "FluxUiUtils.js" as UiUtils
 
 Item {
     id: menusRoot
     readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var sessionVm: null
     property var branchManager: null
@@ -18,16 +20,6 @@ Item {
     signal createPullRequestRequested(string sourceBranch, string targetBranch)
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
-
-    function resolveStashIndex(selector) {
-        if (selector) {
-            const m = selector.match(/^stash@\{(\d+)\}$/);
-            if (m && m.length > 1) {
-                return parseInt(m[1], 10);
-            }
-        }
-        return 0;
-    }
 
     function openCommitMenu(sha, subject) {
         commitContextMenu.targetSha = sha || "";
@@ -43,7 +35,7 @@ Item {
         stashContextMenu.targetSha = sha || "";
         stashContextMenu.targetSubject = subject || "";
         stashContextMenu.targetSelector = selector || "stash@{0}";
-        stashContextMenu.stashIndex = resolveStashIndex(stashContextMenu.targetSelector);
+        stashContextMenu.stashIndex = UiUtils.resolveStashIndex(stashContextMenu.targetSelector);
         stashContextMenu.popup();
     }
 
@@ -182,17 +174,13 @@ Item {
         FluxMenuItem {
             text: "📋 Copia SHA (" + (commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "") + ")"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.copyToClipboard(commitContextMenu.targetSha);
-            }
+            onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSha)
         }
 
         FluxMenuItem {
             text: "📋 Copia messaggio del commit"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.copyToClipboard(commitContextMenu.targetSubject);
-            }
+            onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSubject)
         }
     }
 
@@ -265,17 +253,13 @@ Item {
         FluxMenuItem {
             text: "📋 Copia SHA (" + (stashContextMenu.targetSha ? stashContextMenu.targetSha.substring(0, 7) : "") + ")"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.copyToClipboard(stashContextMenu.targetSha);
-            }
+            onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSha)
         }
 
         FluxMenuItem {
             text: "📋 Copia messaggio dello stash"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.copyToClipboard(stashContextMenu.targetSubject);
-            }
+            onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSubject)
         }
     }
 
@@ -399,9 +383,7 @@ Item {
         FluxMenuItem {
             text: "📋 Copia nome"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.copyToClipboard(badgeContextMenu.targetName);
-            }
+            onClicked: menusRoot.clipboard.copy(badgeContextMenu.targetName)
         }
     }
 
@@ -640,11 +622,7 @@ Item {
         FluxMenuItem {
             text: "📋 Copia percorso file"
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager && changedFileContextMenu.targetPath !== "") {
-                    menusRoot.branchManager.copyToClipboard(changedFileContextMenu.targetPath);
-                }
-            }
+            onClicked: menusRoot.clipboard.copy(changedFileContextMenu.targetPath)
         }
     }
 

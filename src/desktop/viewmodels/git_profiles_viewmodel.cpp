@@ -985,13 +985,8 @@ namespace gf::desktop::viewmodels
         const auto key = QString::fromUtf8(file.readAll()).trimmed();
         // Never hand out a private key by mistake.
         if (key.isEmpty() || key.contains(QStringLiteral("PRIVATE KEY"))) return false;
-        copyToClipboard(key);
+        gf::desktop::copyTextToClipboard(key);
         return true;
-    }
-
-    void GitProfilesViewModel::copyToClipboard(const QString& text)
-    {
-        gf::desktop::copyTextToClipboard(text);
     }
 
     namespace

@@ -8,6 +8,7 @@ Rectangle {
     color: theme.canvas
 
     readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var diffViewer: null
     property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "Consolas"
@@ -125,7 +126,7 @@ Rectangle {
             }
             onCopyWholeRequested: {
                 if (root.diffViewer && root.diffViewer.markdownSource) {
-                    root.diffViewer.copyToClipboard(root.diffViewer.markdownSource);
+                    root.clipboard.copy(root.diffViewer.markdownSource);
                     root.copiedWholeFile = true;
                     copyWholeTimer.restart();
                 }
@@ -495,11 +496,9 @@ Rectangle {
                                                         font.bold: true
                                                     }
                                                     onClicked: {
-                                                        if (root.diffViewer) {
-                                                            root.diffViewer.copyToClipboard(modelData.rawText || "");
-                                                            codeCard.copiedBlock = true;
-                                                            copyBlockTimer.restart();
-                                                        }
+                                                        root.clipboard.copy(modelData.rawText || "");
+                                                        codeCard.copiedBlock = true;
+                                                        copyBlockTimer.restart();
                                                     }
                                                 }
                                             }

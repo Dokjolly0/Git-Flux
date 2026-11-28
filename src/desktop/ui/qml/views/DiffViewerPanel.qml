@@ -6,6 +6,7 @@ import "../themes"
 Rectangle {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
     color: theme.canvas
 
     property var sessionVm: null
@@ -112,7 +113,7 @@ Rectangle {
         const text = root.diffViewer.extractSelectedText(
             root.selTarget, root.selStartRow, root.selStartCol, root.selEndRow, root.selEndCol, root.selHunkIndex);
         if (text && text.length > 0) {
-            root.diffViewer.copyToClipboard(text);
+            root.clipboard.copy(text);
         }
     }
 
@@ -121,7 +122,7 @@ Rectangle {
         const text = root.diffViewer.extractSelectedText(
             target, row, 0, row, 1000000, hunkIdx !== undefined ? hunkIdx : -1);
         if (text !== undefined && text !== null) {
-            root.diffViewer.copyToClipboard(text);
+            root.clipboard.copy(text);
         }
     }
 

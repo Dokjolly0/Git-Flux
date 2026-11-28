@@ -7,6 +7,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
     title: "Clona Repository"
     modal: true
     width: 820
@@ -1013,7 +1014,7 @@ Dialog {
                                     Layout.alignment: Qt.AlignTop
                                     text: "Copia"
                                     accent: root.theme.dangerText
-                                    onClicked: if (root.profilesVm) root.profilesVm.copyToClipboard(
+                                    onClicked: root.clipboard.copy(
                                         errorBanner.rawLog.length > 0 ? errorBanner.rawLog : errorText.text)
                                 }
                             }

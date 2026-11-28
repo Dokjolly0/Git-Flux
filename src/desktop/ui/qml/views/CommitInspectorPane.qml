@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../themes"
+import "FluxUiUtils.js" as UiUtils
 
 Rectangle {
     id: inspector
@@ -47,30 +48,6 @@ Rectangle {
     border.width: 1
     clip: true
 
-    function getDirectory(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return "";
-        return path.substring(0, lastSlash + 1);
-    }
-
-    function getFilename(path) {
-        if (!path) return "";
-        const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (lastSlash === -1) return path;
-        return path.substring(lastSlash + 1);
-    }
-
-    function resolveStashIndex(selector) {
-        if (selector) {
-            const m = selector.match(/^stash@\{(\d+)\}$/);
-            if (m && m.length > 1) {
-                return parseInt(m[1], 10);
-            }
-        }
-        return 0;
-    }
-
     function countByStatus(statuses) {
         if (!inspector.commitFiles) return 0;
         let count = 0;
@@ -115,7 +92,7 @@ Rectangle {
 
             if (q !== "") {
                 const p = (f.path || "").toLowerCase();
-                const fn = (f.filename || inspector.getFilename(f.path) || "").toLowerCase();
+                const fn = (f.filename || UiUtils.getFilename(f.path) || "").toLowerCase();
                 if (p.indexOf(q) === -1 && fn.indexOf(q) === -1) continue;
             }
             res.push(f);
@@ -127,11 +104,11 @@ Rectangle {
         const list = (inspector.filteredCommitFiles || []).slice(0);
         if (inspector.fileSortOrder === "name_asc") {
             list.sort(function (a, b) {
-                return inspector.getFilename(a.path).toLowerCase().localeCompare(inspector.getFilename(b.path).toLowerCase());
+                return UiUtils.getFilename(a.path).toLowerCase().localeCompare(UiUtils.getFilename(b.path).toLowerCase());
             });
         } else if (inspector.fileSortOrder === "name_desc") {
             list.sort(function (a, b) {
-                return inspector.getFilename(b.path).toLowerCase().localeCompare(inspector.getFilename(a.path).toLowerCase());
+                return UiUtils.getFilename(b.path).toLowerCase().localeCompare(UiUtils.getFilename(a.path).toLowerCase());
             });
         }
         return list;
@@ -259,17 +236,17 @@ Rectangle {
             const nodeFiles = node.files.slice(0);
             if (inspector.fileSortOrder === "name_desc") {
                 nodeFiles.sort(function (a, b) {
-                    return inspector.getFilename(b.path).toLowerCase().localeCompare(inspector.getFilename(a.path).toLowerCase());
+                    return UiUtils.getFilename(b.path).toLowerCase().localeCompare(UiUtils.getFilename(a.path).toLowerCase());
                 });
             } else if (inspector.fileSortOrder === "name_asc") {
                 nodeFiles.sort(function (a, b) {
-                    return inspector.getFilename(a.path).toLowerCase().localeCompare(inspector.getFilename(b.path).toLowerCase());
+                    return UiUtils.getFilename(a.path).toLowerCase().localeCompare(UiUtils.getFilename(b.path).toLowerCase());
                 });
             }
 
             for (let fIdx = 0; fIdx < nodeFiles.length; ++fIdx) {
                 const fileObj = nodeFiles[fIdx];
-                const fname = inspector.getFilename(fileObj.path);
+                const fname = UiUtils.getFilename(fileObj.path);
                 items.push({
                     isFolder: false,
                     name: fname,
@@ -819,7 +796,7 @@ Rectangle {
                         ToolTip.text: "Applica questo stash e rimuovilo dalla lista"
                         onClicked: {
                             if (inspector.sessionVm && inspector.sessionVm.stashManager && inspector.selectedCommit) {
-                                inspector.sessionVm.stashManager.pop(inspector.resolveStashIndex(inspector.selectedCommit.stashSelector));
+                                inspector.sessionVm.stashManager.pop(UiUtils.resolveStashIndex(inspector.selectedCommit.stashSelector));
                             }
                         }
                     }
@@ -852,7 +829,7 @@ Rectangle {
                         ToolTip.text: "Applica questo stash mantenendolo salvato"
                         onClicked: {
                             if (inspector.sessionVm && inspector.sessionVm.stashManager && inspector.selectedCommit) {
-                                inspector.sessionVm.stashManager.apply(inspector.resolveStashIndex(inspector.selectedCommit.stashSelector), false);
+                                inspector.sessionVm.stashManager.apply(UiUtils.resolveStashIndex(inspector.selectedCommit.stashSelector), false);
                             }
                         }
                     }
@@ -885,7 +862,7 @@ Rectangle {
                         ToolTip.text: "Elimina definitivamente questo stash"
                         onClicked: {
                             if (inspector.sessionVm && inspector.sessionVm.stashManager && inspector.selectedCommit) {
-                                inspector.sessionVm.stashManager.drop(inspector.resolveStashIndex(inspector.selectedCommit.stashSelector));
+                                inspector.sessionVm.stashManager.drop(UiUtils.resolveStashIndex(inspector.selectedCommit.stashSelector));
                             }
                         }
                     }
@@ -1686,7 +1663,7 @@ Rectangle {
                                 }
 
                                 Text {
-                                    text: inspector.getDirectory(grpFileRow.modelData.path)
+                                    text: UiUtils.getDirectory(grpFileRow.modelData.path)
                                     color: inspector.theme.textMuted
                                     font.pixelSize: 10
                                     elide: Text.ElideMiddle
@@ -1695,7 +1672,7 @@ Rectangle {
                                 }
 
                                 Text {
-                                    text: inspector.getFilename(grpFileRow.modelData.path)
+                                    text: UiUtils.getFilename(grpFileRow.modelData.path)
                                     color: grpFileRow.isSelectedHere ? inspector.theme.accentCyan : inspector.theme.textSecondary
                                     font.pixelSize: 11
                                     font.bold: true

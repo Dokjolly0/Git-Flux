@@ -6,6 +6,7 @@ import "../themes"
 Rectangle {
     id: panelRoot
     FluxTheme { id: fluxTheme }
+    FluxClipboard { id: clipboardBridge }
 
     color: fluxTheme.inputBg
     radius: 12
@@ -195,18 +196,8 @@ Rectangle {
         }
     }
 
-    // Hidden TextEdit helper for cross-platform clipboard copy
-    TextEdit {
-        id: clipboardHelper
-        visible: false
-    }
-
     function copyTextToClipboard(text) {
-        if (!text || text.length === 0) return false;
-        clipboardHelper.text = text;
-        clipboardHelper.selectAll();
-        clipboardHelper.copy();
-        return true;
+        return clipboardBridge.copy(text);
     }
 
     function triggerCopiedFeedback(targetId, message) {

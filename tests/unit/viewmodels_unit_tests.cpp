@@ -501,9 +501,14 @@ TEST_CASE (
     CHECK((*grpWithOne)->repositoryIds.size() == 1);
     CHECK((*grpWithOne)->repositoryIds[0].value() == repoBId.toStdString());
 
-    // 8. Copy to clipboard
-    vm.copyToClipboard("/test/path");
-    CHECK(vm.statusMessage().contains("Copiato negli appunti"));
+    // 8. Copy to clipboard via shared ClipboardBridge
+    ClipboardBridge clipboardBridge;
+    const bool hasClipboard = (qGuiApp != nullptr && QGuiApplication::clipboard() != nullptr);
+    CHECK(clipboardBridge.copy("/test/path") == hasClipboard);
+    if (hasClipboard)
+    {
+        CHECK(QGuiApplication::clipboard()->text() == "/test/path");
+    }
 }
 
 TEST_CASE (
@@ -2779,8 +2784,6 @@ TEST_CASE (
     CHECK(branchVmWithRebase.mergeBranchInto("feature/test", "develop"));
     REQUIRE(branchVmWithRebase.waitForIdle());
     CHECK(mockOps.lastMergeNoFastForward.load() == true);
-
-    branchVmWithRebase.copyToClipboard("sample commit sha");
 
     // File history & repository files
     QSignalSpy fileHistorySpy(&branchVmWithRebase, &BranchManagerViewModel::fileHistoryPathChanged);

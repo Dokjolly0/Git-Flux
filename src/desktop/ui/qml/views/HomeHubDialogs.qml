@@ -7,6 +7,7 @@ import "../themes"
 Item {
     id: dialogsRoot
     readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var hubVm: null
     property var profilesVm: null
@@ -633,8 +634,7 @@ Item {
                 fontBold: true
                 fontPixelSize: 12
                 onClicked: {
-                    const vm = dialogsRoot.profilesVm ? dialogsRoot.profilesVm : dialogsRoot.hubVm;
-                    if (vm) vm.copyToClipboard(errorFeedbackDialog.errorMessage);
+                    dialogsRoot.clipboard.copy(errorFeedbackDialog.errorMessage);
                     copied = true;
                     copiedResetTimer.restart();
                 }

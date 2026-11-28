@@ -89,16 +89,6 @@ ColumnLayout {
         return false;
     }
 
-    function resolveStashIndex(selector) {
-        if (selector) {
-            const m = selector.match(/^stash@\{(\d+)\}$/);
-            if (m && m.length > 1) {
-                return parseInt(m[1], 10);
-            }
-        }
-        return 0;
-    }
-
     function findBranchAtHostPos(hostItem, hostX, hostY, excludedBranch) {
         if (!graphCol.branchManager || !graphCol.branchManager.commitHistory || !hostItem) return "";
         const listPt = hostItem.mapToItem(commitTableListView, hostX, hostY);

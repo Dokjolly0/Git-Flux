@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QGuiApplication>
+#include <QObject>
 #include <QString>
 #include <QThread>
 
@@ -73,6 +74,20 @@ namespace gf::desktop
         }
         return false;
     }
+
+    /// Global QML-accessible bridge (`gfClipboard`) for copying plain text to the system clipboard.
+    class ClipboardBridge final : public QObject
+    {
+        Q_OBJECT
+
+    public:
+        using QObject::QObject;
+
+        Q_INVOKABLE bool copy(const QString& text) const
+        {
+            return copyTextToClipboard(text);
+        }
+    };
 
     /// Formats a UTC Unix epoch timestamp in milliseconds as `YYYY-MM-DD HH:MM` (or `-` when unset).
     [[nodiscard]] inline QString formatTimestampMs(const std::int64_t epochMs)

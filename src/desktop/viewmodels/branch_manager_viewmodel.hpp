@@ -164,7 +164,6 @@ namespace gf::desktop
     bool setRemoteUrl(const QString& remoteName, const QString& newUrl);
     Q_INVOKABLE bool convertRemoteToSsh(const QString& remoteName = "origin");
 
-    Q_INVOKABLE void copyToClipboard(const QString& text);
         [[nodiscard]] Q_INVOKABLE QString buildPullRequestUrl(const QString& sourceBranch, const QString& targetBranch,
                                                               const QString& title = QString(),
                                                               const QString& body = QString()) const;

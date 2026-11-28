@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/modules/terminal/bl/git_catalog_service.hpp"
+#include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/theme/theme_palette.hpp"
 #include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "infrastructure/git/git_discovery.hpp"
@@ -557,6 +558,8 @@ TEST_CASE("TerminalDockPanel keeps prompt focus for Ctrl+V and Up/Down after cli
     const auto qmlPath = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
         / "src" / "desktop" / "ui" / "qml" / "views" / "TerminalDockPanel.qml";
     QQmlEngine engine;
+    ClipboardBridge clipboardBridge;
+    engine.rootContext()->setContextProperty(QStringLiteral("gfClipboard"), &clipboardBridge);
     QQmlComponent component(&engine, QUrl::fromLocalFile(QString::fromStdString(qmlPath.string())));
     INFO("QML errors: " << component.errorString().toStdString());
     REQUIRE(component.isReady());
