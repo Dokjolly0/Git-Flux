@@ -377,7 +377,17 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/WipSectionCard.qml
             src/desktop/ui/qml/views/WipCommitBox.qml
             src/desktop/ui/qml/views/CommitGraphTable.qml
+            src/desktop/ui/qml/views/CommitGraphSearchHeader.qml
+            src/desktop/ui/qml/views/CommitGraphColumnHeader.qml
+            src/desktop/ui/qml/views/CommitGraphRowDelegate.qml
+            src/desktop/ui/qml/views/CommitGraphRefCell.qml
+            src/desktop/ui/qml/views/CommitGraphLaneCell.qml
             src/desktop/ui/qml/views/CommitInspectorPane.qml
+            src/desktop/ui/qml/views/CommitMultiSelectBanner.qml
+            src/desktop/ui/qml/views/CommitSingleHeader.qml
+            src/desktop/ui/qml/views/CommitFileFilterToolbar.qml
+            src/desktop/ui/qml/views/CommitMultiGroupsView.qml
+            src/desktop/ui/qml/views/CommitWipFilesSplitPane.qml
             src/desktop/ui/qml/views/CommitGraphMenus.qml
             src/desktop/ui/qml/views/FileHistoryModal.qml
             src/desktop/ui/qml/views/FluxScrollBar.qml
@@ -416,6 +426,10 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalTextPane.qml
             src/desktop/ui/qml/views/TerminalTabDialogs.qml
             src/desktop/ui/qml/views/TerminalTabMenus.qml
+            src/desktop/ui/qml/views/TerminalTabBar.qml
+            src/desktop/ui/qml/views/TerminalHeaderBar.qml
+            src/desktop/ui/qml/views/TerminalPagerFooter.qml
+            src/desktop/ui/qml/views/TerminalPromptBar.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
             assets/logo.png
