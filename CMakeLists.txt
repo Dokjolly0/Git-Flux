@@ -80,11 +80,15 @@ add_library(gf_application STATIC
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
+        src/core/modules/syntax/syntax_markdown_highlighter.cpp
         src/core/modules/syntax/markdown_parser.cpp
+        src/core/modules/syntax/markdown_inline_renderer.cpp
+        src/core/modules/syntax/markdown_diff_parser.cpp
         src/core/modules/terminal/bl/ansi_parser.cpp
         src/core/modules/terminal/bl/command_line_tokenizer.cpp
         src/core/modules/terminal/bl/git_catalog_service.cpp
         src/core/modules/terminal/bl/git_completion_engine.cpp
+        src/core/modules/terminal/bl/git_completion_helpers.cpp
         src/core/modules/terminal/bl/script_parameter_analyzer.cpp
 )
 target_include_directories(gf_application PUBLIC
