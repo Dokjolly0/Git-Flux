@@ -34,7 +34,6 @@ namespace gf::desktop
         Q_OBJECT
 
         Q_PROPERTY(int stagedCount READ stagedCount NOTIFY statusChanged)
-        Q_PROPERTY(int unstagedCount READ unstagedCount NOTIFY statusChanged)
         Q_PROPERTY(int untrackedCount READ untrackedCount NOTIFY statusChanged)
         Q_PROPERTY(bool isClean READ isClean NOTIFY statusChanged)
 

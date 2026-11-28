@@ -5,20 +5,17 @@
 #include <QPalette>
 #include <QString>
 #include <QStringList>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <vector>
 
 namespace gf::desktop
 {
-    /// Complete color palette definition for a GitFlux UI theme (dark, light, or custom).
+    /// Complete color palette definition for a GitFlux UI theme (dark or light).
     struct ThemeDefinition
     {
         QString id;
         QString displayName;
         bool isDark = true;
-        bool isCustom = false;
 
         // Surfaces & Containers
         QColor canvas;
@@ -74,7 +71,7 @@ namespace gf::desktop
     };
 
     /// Shared Qt theme & color palette manager exposed to C++ and QML (`gfTheme`).
-    /// Supports built-in Dark and Light presets plus runtime-registered custom themes.
+    /// Supports built-in Dark and Light presets.
     class ThemeManager final : public QObject
     {
         Q_OBJECT
@@ -82,7 +79,6 @@ namespace gf::desktop
         Q_PROPERTY(QString activeThemeId READ activeThemeId WRITE setActiveThemeId NOTIFY themeChanged)
         Q_PROPERTY(QString activeThemeName READ activeThemeName NOTIFY themeChanged)
         Q_PROPERTY(bool isDark READ isDark NOTIFY themeChanged)
-        Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY availableThemesChanged)
         Q_PROPERTY(QStringList accentPalette READ accentPalette CONSTANT)
 
         // Surfaces
@@ -166,7 +162,6 @@ namespace gf::desktop
         void setActiveThemeId(const QString& themeId);
         [[nodiscard]] QString activeThemeName() const;
         [[nodiscard]] bool isDark() const noexcept;
-        [[nodiscard]] QVariantList availableThemes() const;
         [[nodiscard]] QStringList accentPalette() const;
 
         [[nodiscard]] QColor canvas() const noexcept { return currentTheme().canvas; }
@@ -229,18 +224,10 @@ namespace gf::desktop
         [[nodiscard]] int fontBody() const noexcept { return 13; }
         [[nodiscard]] int fontCaption() const noexcept { return 11; }
 
-        Q_INVOKABLE bool setActiveTheme(const QString& themeId);
-        Q_INVOKABLE bool registerCustomTheme(const QVariantMap& definition);
-        Q_INVOKABLE bool removeCustomTheme(const QString& themeId);
-        Q_INVOKABLE [[nodiscard]] QVariantMap exportTheme(const QString& themeId) const;
-
     signals:
         void themeChanged();
-        void availableThemesChanged();
 
     private:
-        [[nodiscard]] int findThemeIndex(const QString& themeId) const noexcept;
-
         std::vector<ThemeDefinition> m_themes;
         int m_activeIndex = 0;
     };

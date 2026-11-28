@@ -21,11 +21,6 @@ namespace gf::desktop
         return m_selectedGroupIds;
     }
 
-    int QuickOpenViewModel::selectedGroupsCount() const noexcept
-    {
-        return static_cast<int>(m_selectedGroupIds.size());
-    }
-
     bool QuickOpenViewModel::hasSelection() const noexcept
     {
         return !m_selectedGroupIds.isEmpty();

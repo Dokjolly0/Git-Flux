@@ -124,14 +124,17 @@ namespace gf::desktop
         }
     }
 
-    void BranchManagerViewModel::setConflicts(const std::vector<std::string>& files)
+    void BranchManagerViewModel::setHasConflicts(const bool hasConflicts)
     {
-        m_conflictedFiles.clear();
-        for (const auto& f : files)
+        if (m_hasConflicts != hasConflicts)
         {
-            m_conflictedFiles.append(QString::fromStdString(f));
+            m_hasConflicts = hasConflicts;
+            emit conflictsChanged();
         }
-        emit conflictsChanged();
+        else if (hasConflicts)
+        {
+            emit conflictsChanged();
+        }
     }
 
     void BranchManagerViewModel::setRepositoryPath(const QString& path)
@@ -547,7 +550,7 @@ namespace gf::desktop
         {
             if (sameRepo)
             {
-                setConflicts(conflictedFiles);
+                setHasConflicts(true);
                 refresh();
             }
             completeOperation(id, false, QStringLiteral("Conflitti di merge rilevati"),
@@ -557,7 +560,7 @@ namespace gf::desktop
         }
         if (sameRepo)
         {
-            setConflicts({});
+            setHasConflicts(false);
             m_followHeadPending = true; // select HEAD once the reload lands, even if it did not move
             refresh();
         }
@@ -570,7 +573,6 @@ namespace gf::desktop
                                                      bool ok,
                                                      const QString& errorMessage,
                                                      bool hasConflict,
-                                                     const std::vector<std::string>& conflictedFiles,
                                                      const QString& okMessage,
                                                      const QString& switchedBranch)
     {
@@ -583,7 +585,7 @@ namespace gf::desktop
         {
             if (sameRepo)
             {
-                setConflicts(conflictedFiles);
+                setHasConflicts(true);
                 refresh();
             }
             completeOperation(id, false, QStringLiteral("Conflitti rilevati durante il rebase"));
@@ -650,7 +652,7 @@ namespace gf::desktop
                 }
                 if (sameRepo)
                 {
-                    setConflicts({});
+                    setHasConflicts(false);
                     m_followHeadPending = true; // select HEAD once the reload lands, even if it did not move
                     refresh();
                 }
@@ -1297,12 +1299,12 @@ namespace gf::desktop
                 if (!res)
                 {
                     handleRebaseOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
-                                        false, {}, okMessage, {});
+                                        false, okMessage, {});
                     return;
                 }
                 handleRebaseOutcome(id, sameRepo, true, {},
                                     res->status == git::bo::RebaseStatus::Conflict,
-                                    res->conflictedFiles, okMessage, {});
+                                    okMessage, {});
             });
         return true;
     }
@@ -1339,12 +1341,12 @@ namespace gf::desktop
                 if (!res)
                 {
                     handleRebaseOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
-                                        false, {}, okMessage, switchedTo);
+                                        false, okMessage, switchedTo);
                     return;
                 }
                 handleRebaseOutcome(id, sameRepo, true, {},
                                     res->status == git::bo::RebaseStatus::Conflict,
-                                    res->conflictedFiles, okMessage, switchedTo);
+                                    okMessage, switchedTo);
             });
         return true;
     }

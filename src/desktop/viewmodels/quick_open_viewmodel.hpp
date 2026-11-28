@@ -22,7 +22,6 @@ namespace gf::desktop
         Q_OBJECT
 
         Q_PROPERTY(QStringList selectedGroupIds READ selectedGroupIds NOTIFY selectionChanged)
-        Q_PROPERTY(int selectedGroupsCount READ selectedGroupsCount NOTIFY selectionChanged)
         Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
 
         Q_PROPERTY(QVariantList resolvedRepositories READ resolvedRepositories NOTIFY resolvedRepositoriesChanged)
@@ -36,7 +35,6 @@ namespace gf::desktop
         ~QuickOpenViewModel() override = default;
 
         [[nodiscard]] QStringList selectedGroupIds() const;
-        [[nodiscard]] int selectedGroupsCount() const noexcept;
         [[nodiscard]] bool hasSelection() const noexcept;
 
         [[nodiscard]] QVariantList resolvedRepositories() const noexcept;

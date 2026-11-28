@@ -2,58 +2,10 @@
 
 #include "core/shared/accent_palette.hpp"
 
-#include <array>
-
 namespace gf::desktop
 {
     namespace
     {
-        struct ColorTokenEntry
-        {
-            QLatin1StringView key;
-            QColor ThemeDefinition::*member;
-        };
-
-        constexpr std::array kColorTokens = {
-            ColorTokenEntry{QLatin1StringView("canvas"), &ThemeDefinition::canvas},
-            ColorTokenEntry{QLatin1StringView("surface"), &ThemeDefinition::surface},
-            ColorTokenEntry{QLatin1StringView("surfaceElevated"), &ThemeDefinition::surfaceElevated},
-            ColorTokenEntry{QLatin1StringView("surfaceGlass"), &ThemeDefinition::surfaceGlass},
-            ColorTokenEntry{QLatin1StringView("card"), &ThemeDefinition::card},
-            ColorTokenEntry{QLatin1StringView("cardHover"), &ThemeDefinition::cardHover},
-            ColorTokenEntry{QLatin1StringView("inputBg"), &ThemeDefinition::inputBg},
-            ColorTokenEntry{QLatin1StringView("headerBg"), &ThemeDefinition::headerBg},
-            ColorTokenEntry{QLatin1StringView("footerBg"), &ThemeDefinition::footerBg},
-            ColorTokenEntry{QLatin1StringView("border"), &ThemeDefinition::border},
-            ColorTokenEntry{QLatin1StringView("borderSubtle"), &ThemeDefinition::borderSubtle},
-            ColorTokenEntry{QLatin1StringView("borderHighlight"), &ThemeDefinition::borderHighlight},
-            ColorTokenEntry{QLatin1StringView("borderFocus"), &ThemeDefinition::borderFocus},
-            ColorTokenEntry{QLatin1StringView("accentCyan"), &ThemeDefinition::accentCyan},
-            ColorTokenEntry{QLatin1StringView("accentBlue"), &ThemeDefinition::accentBlue},
-            ColorTokenEntry{QLatin1StringView("accentBlueHover"), &ThemeDefinition::accentBlueHover},
-            ColorTokenEntry{QLatin1StringView("accentPurple"), &ThemeDefinition::accentPurple},
-            ColorTokenEntry{QLatin1StringView("accentTeal"), &ThemeDefinition::accentTeal},
-            ColorTokenEntry{QLatin1StringView("defaultTabAccent"), &ThemeDefinition::defaultTabAccent},
-            ColorTokenEntry{QLatin1StringView("textPrimary"), &ThemeDefinition::textPrimary},
-            ColorTokenEntry{QLatin1StringView("textSecondary"), &ThemeDefinition::textSecondary},
-            ColorTokenEntry{QLatin1StringView("textMuted"), &ThemeDefinition::textMuted},
-            ColorTokenEntry{QLatin1StringView("textPlaceholder"), &ThemeDefinition::textPlaceholder},
-            ColorTokenEntry{QLatin1StringView("danger"), &ThemeDefinition::danger},
-            ColorTokenEntry{QLatin1StringView("dangerBg"), &ThemeDefinition::dangerBg},
-            ColorTokenEntry{QLatin1StringView("dangerText"), &ThemeDefinition::dangerText},
-            ColorTokenEntry{QLatin1StringView("success"), &ThemeDefinition::success},
-            ColorTokenEntry{QLatin1StringView("successBg"), &ThemeDefinition::successBg},
-            ColorTokenEntry{QLatin1StringView("successText"), &ThemeDefinition::successText},
-            ColorTokenEntry{QLatin1StringView("warning"), &ThemeDefinition::warning},
-            ColorTokenEntry{QLatin1StringView("warningBg"), &ThemeDefinition::warningBg},
-            ColorTokenEntry{QLatin1StringView("warningText"), &ThemeDefinition::warningText},
-            ColorTokenEntry{QLatin1StringView("info"), &ThemeDefinition::info},
-            ColorTokenEntry{QLatin1StringView("infoBg"), &ThemeDefinition::infoBg},
-            ColorTokenEntry{QLatin1StringView("infoText"), &ThemeDefinition::infoText},
-            ColorTokenEntry{QLatin1StringView("selectionBg"), &ThemeDefinition::selectionBg},
-            ColorTokenEntry{QLatin1StringView("selectionText"), &ThemeDefinition::selectionText},
-        };
-
         [[nodiscard]] QColor defaultAccentQColor()
         {
             return QColor(QString::fromUtf8(gf::core::kDefaultAccentColor.data(),
@@ -90,7 +42,6 @@ namespace gf::desktop
         t.id = QStringLiteral("dark");
         t.displayName = QStringLiteral("Flux Dark");
         t.isDark = true;
-        t.isCustom = false;
 
         t.canvas = QColor(QStringLiteral("#080B10"));
         t.surface = QColor(QStringLiteral("#0F141C"));
@@ -143,7 +94,6 @@ namespace gf::desktop
         t.id = QStringLiteral("light");
         t.displayName = QStringLiteral("Flux Light");
         t.isDark = false;
-        t.isCustom = false;
 
         t.canvas = QColor(QStringLiteral("#F8FAFC"));
         t.surface = QColor(QStringLiteral("#FFFFFF"));
@@ -215,7 +165,22 @@ namespace gf::desktop
 
     void ThemeManager::setActiveThemeId(const QString& themeId)
     {
-        (void)setActiveTheme(themeId);
+        const QString trimmed = themeId.trimmed();
+        int idx = -1;
+        for (int i = 0; i < static_cast<int>(m_themes.size()); ++i)
+        {
+            if (m_themes[static_cast<std::size_t>(i)].id.compare(trimmed, Qt::CaseInsensitive) == 0)
+            {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0 || idx == m_activeIndex)
+        {
+            return;
+        }
+        m_activeIndex = idx;
+        emit themeChanged();
     }
 
     QString ThemeManager::activeThemeName() const
@@ -228,22 +193,6 @@ namespace gf::desktop
         return currentTheme().isDark;
     }
 
-    QVariantList ThemeManager::availableThemes() const
-    {
-        QVariantList out;
-        out.reserve(static_cast<qsizetype>(m_themes.size()));
-        for (const auto& t : m_themes)
-        {
-            QVariantMap m;
-            m[QStringLiteral("id")] = t.id;
-            m[QStringLiteral("displayName")] = t.displayName;
-            m[QStringLiteral("isDark")] = t.isDark;
-            m[QStringLiteral("isCustom")] = t.isCustom;
-            out.append(m);
-        }
-        return out;
-    }
-
     QStringList ThemeManager::accentPalette() const
     {
         QStringList out;
@@ -251,137 +200,6 @@ namespace gf::desktop
         for (const std::string_view hex : gf::core::kAccentPalette)
         {
             out.append(QString::fromUtf8(hex.data(), static_cast<qsizetype>(hex.size())));
-        }
-        return out;
-    }
-
-    int ThemeManager::findThemeIndex(const QString& themeId) const noexcept
-    {
-        const QString trimmed = themeId.trimmed();
-        for (int i = 0; i < static_cast<int>(m_themes.size()); ++i)
-        {
-            if (m_themes[static_cast<std::size_t>(i)].id.compare(trimmed, Qt::CaseInsensitive) == 0)
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    bool ThemeManager::setActiveTheme(const QString& themeId)
-    {
-        const int idx = findThemeIndex(themeId);
-        if (idx < 0)
-        {
-            return false;
-        }
-        if (idx == m_activeIndex)
-        {
-            return true;
-        }
-        m_activeIndex = idx;
-        emit themeChanged();
-        return true;
-    }
-
-    bool ThemeManager::registerCustomTheme(const QVariantMap& definition)
-    {
-        const QString id = definition.value(QStringLiteral("id")).toString().trimmed();
-        if (id.isEmpty() ||
-            id.compare(QStringLiteral("dark"), Qt::CaseInsensitive) == 0 ||
-            id.compare(QStringLiteral("light"), Qt::CaseInsensitive) == 0)
-        {
-            return false;
-        }
-
-        const QString baseId = definition.value(QStringLiteral("baseTheme")).toString().trimmed();
-        const int baseIdx = baseId.isEmpty() ? 0 : findThemeIndex(baseId);
-        ThemeDefinition custom = (baseIdx >= 0) ? m_themes[static_cast<std::size_t>(baseIdx)] : darkPreset();
-
-        custom.id = id;
-        const QString name = definition.value(QStringLiteral("displayName")).toString().trimmed();
-        custom.displayName = name.isEmpty() ? id : name;
-        if (definition.contains(QStringLiteral("isDark")))
-        {
-            custom.isDark = definition.value(QStringLiteral("isDark")).toBool();
-        }
-        custom.isCustom = true;
-
-        for (const auto& entry : kColorTokens)
-        {
-            const QString keyStr(entry.key);
-            if (!definition.contains(keyStr))
-            {
-                continue;
-            }
-            const QVariant rawVal = definition.value(keyStr);
-            const QColor parsed = rawVal.canConvert<QColor>() ? rawVal.value<QColor>() : QColor(rawVal.toString().trimmed());
-            if (parsed.isValid())
-            {
-                custom.*(entry.member) = parsed;
-            }
-        }
-
-        const int existingIdx = findThemeIndex(id);
-        if (existingIdx >= 0)
-        {
-            m_themes[static_cast<std::size_t>(existingIdx)] = std::move(custom);
-            emit availableThemesChanged();
-            if (existingIdx == m_activeIndex)
-            {
-                emit themeChanged();
-            }
-            return true;
-        }
-
-        m_themes.push_back(std::move(custom));
-        emit availableThemesChanged();
-        return true;
-    }
-
-    bool ThemeManager::removeCustomTheme(const QString& themeId)
-    {
-        const int idx = findThemeIndex(themeId);
-        if (idx < 0 || !m_themes[static_cast<std::size_t>(idx)].isCustom)
-        {
-            return false;
-        }
-
-        const bool removingActive = (idx == m_activeIndex);
-        m_themes.erase(m_themes.begin() + idx);
-        if (removingActive)
-        {
-            m_activeIndex = 0; // Fall back to built-in dark theme
-        }
-        else if (idx < m_activeIndex)
-        {
-            --m_activeIndex;
-        }
-        emit availableThemesChanged();
-        if (removingActive)
-        {
-            emit themeChanged();
-        }
-        return true;
-    }
-
-    QVariantMap ThemeManager::exportTheme(const QString& themeId) const
-    {
-        const int idx = themeId.trimmed().isEmpty() ? m_activeIndex : findThemeIndex(themeId);
-        if (idx < 0)
-        {
-            return {};
-        }
-
-        const auto& t = m_themes[static_cast<std::size_t>(idx)];
-        QVariantMap out;
-        out[QStringLiteral("id")] = t.id;
-        out[QStringLiteral("displayName")] = t.displayName;
-        out[QStringLiteral("isDark")] = t.isDark;
-        out[QStringLiteral("isCustom")] = t.isCustom;
-        for (const auto& entry : kColorTokens)
-        {
-            out[QString(entry.key)] = (t.*(entry.member)).name(QColor::HexRgb);
         }
         return out;
     }

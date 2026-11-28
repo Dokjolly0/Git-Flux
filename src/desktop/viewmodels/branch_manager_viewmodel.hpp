@@ -40,7 +40,6 @@ namespace gf::desktop
         Q_PROPERTY(QString remoteUrl READ remoteUrl NOTIFY remoteUrlChanged)
         Q_PROPERTY(QString fileHistoryPath READ fileHistoryPath NOTIFY fileHistoryPathChanged)
         Q_PROPERTY(bool hasConflicts READ hasConflicts NOTIFY conflictsChanged)
-        Q_PROPERTY(QStringList conflictedFiles READ conflictedFiles NOTIFY conflictsChanged)
         // Id of the operation started by the last call (read right after calling it; matched by
         // operationFinished). 0 when no operation was ever started.
         Q_PROPERTY(int lastOperationId READ lastOperationId)
@@ -51,9 +50,6 @@ namespace gf::desktop
         // Multi-commit selection state & scope flag (ready for future Settings persistence)
         Q_PROPERTY(bool allowCrossBranchMultiSelect READ allowCrossBranchMultiSelect WRITE setAllowCrossBranchMultiSelect NOTIFY multiSelectSettingsChanged)
         Q_PROPERTY(bool multiSelectBranchFilterActive READ multiSelectBranchFilterActive WRITE setMultiSelectBranchFilterActive NOTIFY multiSelectChanged)
-        Q_PROPERTY(QStringList selectedCommitShas READ selectedCommitShas NOTIFY multiSelectChanged)
-        Q_PROPERTY(QStringList effectiveSelectedCommitShas READ effectiveSelectedCommitShas NOTIFY multiSelectChanged)
-        Q_PROPERTY(bool isMultiSelectActive READ isMultiSelectActive NOTIFY multiSelectChanged)
         Q_PROPERTY(bool hasRawMultiSelection READ hasRawMultiSelection NOTIFY multiSelectChanged)
         Q_PROPERTY(int selectedCommitsCount READ selectedCommitsCount NOTIFY multiSelectChanged)
         Q_PROPERTY(int effectiveSelectedCommitsCount READ effectiveSelectedCommitsCount NOTIFY multiSelectChanged)
@@ -102,23 +98,19 @@ namespace gf::desktop
             m_httpsCredentialResolver = std::move(resolver);
         }
         [[nodiscard]] QString fileHistoryPath() const noexcept { return m_fileHistoryPath; }
-        [[nodiscard]] bool hasConflicts() const noexcept { return !m_conflictedFiles.isEmpty(); }
-        [[nodiscard]] QStringList conflictedFiles() const noexcept { return m_conflictedFiles; }
+        [[nodiscard]] bool hasConflicts() const noexcept { return m_hasConflicts; }
         [[nodiscard]] int lastOperationId() const noexcept { return m_lastOperationId; }
 
         [[nodiscard]] BranchListModel* branchList() noexcept { return &m_branchListModel; }
         [[nodiscard]] CommitHistoryListModel* commitHistory() noexcept { return &m_commitHistoryModel; }
 
         [[nodiscard]] bool allowCrossBranchMultiSelect() const noexcept { return m_allowCrossBranchMultiSelect; }
-        Q_INVOKABLE void setAllowCrossBranchMultiSelect(bool allow);
+        void setAllowCrossBranchMultiSelect(bool allow);
         [[nodiscard]] bool multiSelectBranchFilterActive() const noexcept
         {
             return !m_allowCrossBranchMultiSelect || m_multiSelectBranchFilterActive;
         }
-        Q_INVOKABLE void setMultiSelectBranchFilterActive(bool active);
-        [[nodiscard]] QStringList selectedCommitShas() const noexcept { return m_selectedCommitShas; }
-        [[nodiscard]] QStringList effectiveSelectedCommitShas() const noexcept { return m_effectiveSelectedShas; }
-        [[nodiscard]] bool isMultiSelectActive() const noexcept { return m_effectiveSelectedShas.size() > 1; }
+        void setMultiSelectBranchFilterActive(bool active);
         [[nodiscard]] bool hasRawMultiSelection() const noexcept { return m_selectedCommitShas.size() > 1; }
         [[nodiscard]] int selectedCommitsCount() const noexcept { return static_cast<int>(m_selectedCommitShas.size()); }
         [[nodiscard]] int effectiveSelectedCommitsCount() const noexcept { return static_cast<int>(m_effectiveSelectedShas.size()); }
@@ -169,7 +161,7 @@ namespace gf::desktop
     Q_INVOKABLE bool pullRemote(const QString& remoteName = "origin", const QString& strategy = "default");
     Q_INVOKABLE bool pushRemote(const QString& remoteName = "origin", bool setUpstream = false, bool force = false,
                                 bool tags = false, bool forceUnconditional = false);
-    Q_INVOKABLE bool setRemoteUrl(const QString& remoteName, const QString& newUrl);
+    bool setRemoteUrl(const QString& remoteName, const QString& newUrl);
     Q_INVOKABLE bool convertRemoteToSsh(const QString& remoteName = "origin");
 
     Q_INVOKABLE void copyToClipboard(const QString& text);
@@ -182,7 +174,7 @@ namespace gf::desktop
     Q_INVOKABLE void requestCommitFiles(const QString& commitSha);
 
     // Multi-commit selection operations
-    Q_INVOKABLE void selectSingleCommit(int rowIndex);
+    void selectSingleCommit(int rowIndex);
     Q_INVOKABLE void setSelectionAnchorSha(const QString& sha);
     Q_INVOKABLE bool selectCommitRangeTo(int targetIndex);
     Q_INVOKABLE bool toggleCommitSelectionAt(int rowIndex);
@@ -257,9 +249,8 @@ namespace gf::desktop
                                 bool hasConflict, const std::vector<std::string>& conflictedFiles,
                                 const QString& sourceBranch);
         void handleRebaseOutcome(int id, bool sameRepo, bool ok, const QString& errorMessage,
-                                 bool hasConflict, const std::vector<std::string>& conflictedFiles,
-                                 const QString& okMessage, const QString& switchedBranch);
-        void setConflicts(const std::vector<std::string>& files);
+                                 bool hasConflict, const QString& okMessage, const QString& switchedBranch);
+        void setHasConflicts(bool hasConflicts);
         void setStatusMessage(const QString& message);
         void recomputeMultiSelectionState(bool triggerReload);
         void resetMultiSelectionState();
@@ -289,7 +280,7 @@ namespace gf::desktop
         QString m_remoteUrl;
         std::vector<git::bo::GitRemote> m_remotes; // last loaded `git remote -v`
         HttpsCredentialResolver m_httpsCredentialResolver;
-        QStringList m_conflictedFiles;
+        bool m_hasConflicts = false;
         bool m_refreshScheduled = false;   // a coalesced refresh is queued on the event loop
         bool m_refreshRunning = false;     // a background reload is in flight
         bool m_refreshAgain = false;       // another reload was requested while one was running

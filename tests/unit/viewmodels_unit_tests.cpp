@@ -524,7 +524,7 @@ TEST_CASE (
 
     QuickOpenViewModel vm(*ctx.groupService, *ctx.repoService);
 
-    CHECK(vm.selectedGroupsCount() == 0);
+    CHECK(vm.selectedGroupIds().isEmpty());
     CHECK(vm.hasSelection() == false);
     CHECK(vm.resolvedRepositoriesCount() == 0);
     CHECK(vm.deduplicatedCount() == 0);
@@ -534,14 +534,14 @@ TEST_CASE (
 
     // Select Group 1
     vm.toggleGroup(g1Id);
-    CHECK(vm.selectedGroupsCount() == 1);
+    CHECK(vm.selectedGroupIds().size() == 1);
     CHECK(vm.hasSelection() == true);
     CHECK(vm.resolvedRepositoriesCount() == 2);
     CHECK(vm.deduplicatedCount() == 0);
 
     // Select Group 2 as well -> B is shared!
     vm.toggleGroup(g2Id);
-    CHECK(vm.selectedGroupsCount() == 2);
+    CHECK(vm.selectedGroupIds().size() == 2);
     CHECK(vm.resolvedRepositoriesCount() == 3); // A, B, C
     CHECK(vm.deduplicatedCount() == 1); // 1 duplicate united
 
@@ -562,7 +562,7 @@ TEST_CASE (
 
     // Clear selection
     vm.clearSelection();
-    CHECK(vm.selectedGroupsCount() == 0);
+    CHECK(vm.selectedGroupIds().isEmpty());
     CHECK(vm.resolvedRepositoriesCount() == 0);
     CHECK(vm.deduplicatedCount() == 0);
 
@@ -1282,27 +1282,22 @@ TEST_CASE (
     SECTION("CommitBoxViewModel validates message and triggers commit") {
         CommitBoxViewModel commitVm(stagingService);
 
-        CHECK_FALSE(commitVm.canCommit());
+        CHECK_FALSE(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
 
-        QSignalSpy canCommitSpy(&commitVm, &CommitBoxViewModel::canCommitChanged);
         commitVm.setCommitMessage("feat(core): initial implementation");
-        CHECK(commitVm.canCommit());
-        CHECK(canCommitSpy.count() >= 1);
 
         QSignalSpy successSpy(&commitVm, &CommitBoxViewModel::commitSucceeded);
         bool committed = commitVm.executeCommit(QString::fromStdString(validTempDir.string()));
         REQUIRE(committed);
         // Running: busy, and a second commit can't start
         CHECK(commitVm.isBusy());
-        CHECK_FALSE(commitVm.canCommit());
         CHECK_FALSE(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
         REQUIRE(commitVm.waitForIdle());
         CHECK(mockOps.commitCalled);
         CHECK(successSpy.count() == 1);
 
-        // Upon commit completion, message is reset
-        CHECK(commitVm.commitMessage().isEmpty());
-        CHECK_FALSE(commitVm.canCommit());
+        // Upon commit completion, message is reset so a repeat executeCommit refuses to start
+        CHECK_FALSE(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
     }
 }
 
@@ -2233,7 +2228,7 @@ TEST_CASE (
         REQUIRE(finishedSpy.count() == 1);
         CHECK_FALSE(finishedSpy.at(0).at(1).toBool());
         CHECK(branchVm.hasConflicts());
-        CHECK(branchVm.conflictedFiles() == QStringList{"src/a.cpp", "src/b.cpp"});
+        CHECK(branchVm.statusMessage().contains(QStringLiteral("2")));
     }
 
     SECTION("switching repository mid-operation reports the outcome but keeps the new state") {
@@ -3359,10 +3354,9 @@ TEST_CASE (
     CHECK(completedSpy.count() >= 1);
 
     // 2. Cancel batch operation test
-    QStringList fetchList;
-    fetchList << QString::fromStdString(r1Res->id.value())
-              << QString::fromStdString(r2Res->id.value());
-    batchVm.fetchRepositories(fetchList, "origin");
+    auto wsRes = ctx.workspaceService->createWorkspace("Batch WS", {gRes->id});
+    REQUIRE(wsRes.has_value());
+    batchVm.fetchWorkspace(QString::fromStdString(wsRes->id.value()), "origin");
 
     if (batchVm.isRunning()) {
         bool canceled = batchVm.cancelCurrentOperation();
@@ -5625,9 +5619,13 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
         REQUIRE(vm.selectCommitRangeTo(5));
 
         // Must contain ONLY C5 -> C4 -> C3 (skipping F2, M1, F1!)
-        REQUIRE(vm.selectedCommitShas() == QStringList({QStringLiteral("c500000"), QStringLiteral("c400000"), QStringLiteral("c300000")}));
-        REQUIRE(vm.effectiveSelectedCommitShas() == vm.selectedCommitShas());
-        REQUIRE(vm.isMultiSelectActive());
+        REQUIRE(vm.selectedCommitsCount() == 3);
+        REQUIRE(vm.effectiveSelectedCommitsCount() == 3);
+        REQUIRE(vm.isShaSelected(QStringLiteral("c500000")));
+        REQUIRE(vm.isShaSelected(QStringLiteral("c400000")));
+        REQUIRE(vm.isShaSelected(QStringLiteral("c300000")));
+        REQUIRE_FALSE(vm.isShaSelected(QStringLiteral("f200000")));
+        REQUIRE(vm.hasRawMultiSelection());
         REQUIRE(vm.isMultiSelectContiguousRange());
         REQUIRE(vm.multiSelectRangeBase() == QStringLiteral("c200000"));
         REQUIRE(vm.multiSelectRangeHead() == QStringLiteral("c500000"));
@@ -5641,10 +5639,9 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
 
         // Ctrl+Click on C1 (row 7, on --first-parent line) IS allowed, making selection non-contiguous (skips C2)
         REQUIRE(vm.toggleCommitSelectionAt(7));
-        REQUIRE(vm.selectedCommitShas() == QStringList({
-            QStringLiteral("c500000"), QStringLiteral("c400000"),
-            QStringLiteral("c300000"), QStringLiteral("c100000")
-        }));
+        REQUIRE(vm.selectedCommitsCount() == 4);
+        REQUIRE(vm.isShaSelected(QStringLiteral("c100000")));
+        REQUIRE_FALSE(vm.isShaSelected(QStringLiteral("c200000")));
         REQUIRE_FALSE(vm.isMultiSelectContiguousRange());
 
         // Shift+Click to root C1 sets empty tree as baseRevision
@@ -5673,9 +5670,10 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
         vm.setMultiSelectBranchFilterActive(true);
         REQUIRE(vm.multiSelectBranchFilterActive());
         REQUIRE(vm.selectedCommitsCount() == 6); // raw selection preserved!
-        REQUIRE(vm.effectiveSelectedCommitShas() == QStringList({
-            QStringLiteral("c500000"), QStringLiteral("c400000"), QStringLiteral("c300000")
-        }));
+        REQUIRE(vm.effectiveSelectedCommitsCount() == 3);
+        REQUIRE(vm.isShaEffectivelySelected(QStringLiteral("c500000")));
+        REQUIRE(vm.isShaEffectivelySelected(QStringLiteral("c400000")));
+        REQUIRE(vm.isShaEffectivelySelected(QStringLiteral("c300000")));
         REQUIRE(vm.isMultiSelectContiguousRange());
         REQUIRE(vm.isShaSelected(QStringLiteral("f200000")));
         REQUIRE_FALSE(vm.isShaEffectivelySelected(QStringLiteral("f200000")));
@@ -5689,9 +5687,12 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
         // Ctrl+Click toggles individual commit from another branch cleanly
         vm.selectSingleCommit(0);
         REQUIRE(vm.toggleCommitSelectionAt(1)); // add F2
-        REQUIRE(vm.selectedCommitShas() == QStringList({QStringLiteral("c500000"), QStringLiteral("f200000")}));
+        REQUIRE(vm.selectedCommitsCount() == 2);
+        REQUIRE(vm.isShaSelected(QStringLiteral("c500000")));
+        REQUIRE(vm.isShaSelected(QStringLiteral("f200000")));
         REQUIRE(vm.toggleCommitSelectionAt(1)); // remove F2 -> back to single commit C5
-        REQUIRE(vm.selectedCommitShas() == QStringList({QStringLiteral("c500000")}));
+        REQUIRE(vm.selectedCommitsCount() == 1);
+        REQUIRE(vm.isShaSelected(QStringLiteral("c500000")));
         REQUIRE_FALSE(vm.hasRawMultiSelection());
 
         // Esc / clearMultiSelection collapses back to anchor
@@ -5699,7 +5700,8 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
         REQUIRE(vm.hasRawMultiSelection());
         vm.clearMultiSelection();
         REQUIRE_FALSE(vm.hasRawMultiSelection());
-        REQUIRE(vm.selectedCommitShas() == QStringList({QStringLiteral("c500000")}));
+        REQUIRE(vm.selectedCommitsCount() == 1);
+        REQUIRE(vm.isShaSelected(QStringLiteral("c500000")));
     }
 
     std::error_code ec;

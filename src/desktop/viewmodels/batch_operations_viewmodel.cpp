@@ -106,37 +106,6 @@ namespace gf::desktop
         ));
     }
 
-    void BatchOperationsViewModel::fetchRepositories(const QStringList& repoIds, const QString& remoteName)
-    {
-        if (repoIds.isEmpty() || m_isRunning)
-        {
-            return;
-        }
-
-        std::vector<std::string> ids;
-        ids.reserve(repoIds.size());
-        for (const auto& id : repoIds)
-        {
-            ids.push_back(id.toStdString());
-        }
-
-        auto targets = m_coordinator.resolveTargets(ids);
-        if (targets.empty())
-        {
-            emit operationFailed("Nessun repository valido selezionato");
-            return;
-        }
-
-        beginBatchOperation(QStringLiteral("Fetch Selezionati"), QStringLiteral("Avvio fetch su repository..."));
-
-        m_currentOperationId = QString::fromStdString(m_coordinator.executeBatchFetchAsync(
-            targets,
-            remoteName.toStdString(),
-            makeProgressCallback(),
-            makeReportCallback()
-        ));
-    }
-
     bool BatchOperationsViewModel::cancelCurrentOperation()
     {
         if (!m_isRunning || m_currentOperationId.isEmpty())

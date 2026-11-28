@@ -31,58 +31,21 @@ namespace gf::desktop
 
     void CommitBoxViewModel::setCommitMessage(const QString& msg)
     {
-        if (m_commitMessage != msg)
-        {
-            m_commitMessage = msg;
-            emit commitMessageChanged();
-            emit canCommitChanged();
-        }
-    }
-
-    void CommitBoxViewModel::setAuthorName(const QString& name)
-    {
-        if (m_authorName != name)
-        {
-            m_authorName = name;
-            emit authorChanged();
-        }
-    }
-
-    void CommitBoxViewModel::setAuthorEmail(const QString& email)
-    {
-        if (m_authorEmail != email)
-        {
-            m_authorEmail = email;
-            emit authorChanged();
-        }
-    }
-
-    bool CommitBoxViewModel::canCommit() const noexcept
-    {
-        return !m_commitMessage.trimmed().isEmpty() && !m_isBusy;
+        m_commitMessage = msg;
     }
 
     bool CommitBoxViewModel::executeCommit(const QString& repoPath)
     {
-        if (!canCommit() || repoPath.trimmed().isEmpty())
+        if (m_commitMessage.trimmed().isEmpty() || m_isBusy || repoPath.trimmed().isEmpty())
         {
             return false;
         }
 
         m_isBusy = true;
         emit isBusyChanged();
-        emit canCommitChanged();
 
         gf::git::bo::CommitOptions options;
         options.message = m_commitMessage.toStdString();
-
-        if (!m_authorName.trimmed().isEmpty() && !m_authorEmail.trimmed().isEmpty())
-        {
-            options.author = gf::git::bo::CommitAuthor{
-                .name = m_authorName.toStdString(),
-                .email = m_authorEmail.toStdString()
-            };
-        }
 
         const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
         const QString committedMessage = m_commitMessage;
@@ -98,7 +61,6 @@ namespace gf::desktop
                         {
                             m_isBusy = false;
                             emit isBusyChanged();
-                            emit canCommitChanged();
 
                             if (!result)
                             {
@@ -109,9 +71,7 @@ namespace gf::desktop
                             if (m_commitMessage == committedMessage)
                             {
                                 m_commitMessage.clear();
-                                emit commitMessageChanged();
                             }
-                            emit canCommitChanged();
 
                             emit commitSucceeded(QString::fromStdString(result->commitSha),
                                                  QString::fromStdString(result->summary));
@@ -122,12 +82,5 @@ namespace gf::desktop
     bool CommitBoxViewModel::waitForIdle(int timeoutMs)
     {
         return waitUntilIdle(timeoutMs, [this]() { return !m_isBusy; });
-    }
-
-    void CommitBoxViewModel::clear()
-    {
-        m_commitMessage.clear();
-        emit commitMessageChanged();
-        emit canCommitChanged();
     }
 } // namespace gf::desktop

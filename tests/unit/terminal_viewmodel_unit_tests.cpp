@@ -1220,20 +1220,19 @@ TEST_CASE("TerminalDockPanel keeps prompt focus for Ctrl+V and Up/Down after cli
     }
 }
 
-TEST_CASE("ThemeManager provides dark, light and custom palettes with live QML updates", "[qml][ui][theme][terminal]")
+TEST_CASE("ThemeManager provides dark and light palettes with live QML updates", "[qml][ui][theme][terminal]")
 {
     ensureTerminalTestQtApp();
 
     ThemeManager themeMgr;
     REQUIRE(themeMgr.activeThemeId() == QStringLiteral("dark"));
     REQUIRE(themeMgr.isDark());
-    REQUIRE(themeMgr.availableThemes().size() == 2);
     REQUIRE(themeMgr.accentPalette().size() == 8);
     CHECK(themeMgr.defaultTabAccent() == QColor(QStringLiteral("#38BDF8")));
     CHECK(themeMgr.currentQPalette().color(QPalette::Window) == themeMgr.surface());
 
     QSignalSpy themeSpy(&themeMgr, &ThemeManager::themeChanged);
-    REQUIRE(themeMgr.setActiveTheme(QStringLiteral("light")));
+    themeMgr.setActiveThemeId(QStringLiteral("light"));
     CHECK(themeSpy.count() == 1);
     CHECK(themeMgr.activeThemeId() == QStringLiteral("light"));
     CHECK_FALSE(themeMgr.isDark());
@@ -1241,36 +1240,13 @@ TEST_CASE("ThemeManager provides dark, light and custom palettes with live QML u
     CHECK(themeMgr.textPrimary() == QColor(QStringLiteral("#0F172A")));
     CHECK(themeMgr.currentQPalette().color(QPalette::Window) == QColor(QStringLiteral("#FFFFFF")));
 
-    // Built-in presets cannot be overwritten or deleted
-    CHECK_FALSE(themeMgr.registerCustomTheme({
-        {QStringLiteral("id"), QStringLiteral("dark")},
-        {QStringLiteral("canvas"), QStringLiteral("#111111")}
-    }));
-    CHECK_FALSE(themeMgr.removeCustomTheme(QStringLiteral("light")));
+    // Unknown theme id is ignored safely without altering active theme
+    themeMgr.setActiveThemeId(QStringLiteral("nonexistent"));
+    CHECK(themeMgr.activeThemeId() == QStringLiteral("light"));
+    CHECK(themeSpy.count() == 1);
 
-    // Custom theme inherits unspecified tokens from baseTheme and applies overrides
-    REQUIRE(themeMgr.registerCustomTheme({
-        {QStringLiteral("id"), QStringLiteral("ocean-night")},
-        {QStringLiteral("displayName"), QStringLiteral("Ocean Night")},
-        {QStringLiteral("baseTheme"), QStringLiteral("dark")},
-        {QStringLiteral("canvas"), QStringLiteral("#0B1622")},
-        {QStringLiteral("headerBg"), QStringLiteral("#102030")},
-        {QStringLiteral("defaultTabAccent"), QStringLiteral("#2DD4BF")}
-    }));
-    CHECK(themeMgr.availableThemes().size() == 3);
-    REQUIRE(themeMgr.setActiveTheme(QStringLiteral("ocean-night")));
-    CHECK(themeMgr.isDark());
-    CHECK(themeMgr.canvas() == QColor(QStringLiteral("#0B1622")));
-    CHECK(themeMgr.headerBg() == QColor(QStringLiteral("#102030")));
-    CHECK(themeMgr.defaultTabAccent() == QColor(QStringLiteral("#2DD4BF")));
-    CHECK(themeMgr.textPrimary() == QColor(QStringLiteral("#F8FAFC"))); // inherited from dark
-
-    const QVariantMap exported = themeMgr.exportTheme(QStringLiteral("ocean-night"));
-    CHECK(exported.value(QStringLiteral("isCustom")).toBool());
-    CHECK(exported.value(QStringLiteral("canvas")).toString().compare(QStringLiteral("#0b1622"), Qt::CaseInsensitive) == 0);
-
-    // Live QML bindings in TerminalDockPanel react to gfTheme switches (dark -> light -> custom)
-    themeMgr.setActiveTheme(QStringLiteral("dark"));
+    // Live QML bindings in TerminalDockPanel react to gfTheme switches (dark -> light -> dark)
+    themeMgr.setActiveThemeId(QStringLiteral("dark"));
     const auto qmlPath = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
         / "src" / "desktop" / "ui" / "qml" / "views" / "TerminalDockPanel.qml";
     QQmlEngine engine;
@@ -1309,20 +1285,13 @@ TEST_CASE("ThemeManager provides dark, light and custom palettes with live QML u
     CHECK(headerBar->property("color").value<QColor>() == QColor(QStringLiteral("#0A0E15")));
     CHECK(promptRepoText->property("color").value<QColor>() == QColor(QStringLiteral("#38BDF8")));
 
-    REQUIRE(themeMgr.setActiveTheme(QStringLiteral("light")));
+    themeMgr.setActiveThemeId(QStringLiteral("light"));
     QCoreApplication::processEvents();
     CHECK(islandBody->property("color").value<QColor>() == QColor(QStringLiteral("#F8FAFC")));
     CHECK(headerBar->property("color").value<QColor>() == QColor(QStringLiteral("#F1F5F9")));
     CHECK(promptRepoText->property("color").value<QColor>() == QColor(QStringLiteral("#0284C7")));
 
-    REQUIRE(themeMgr.setActiveTheme(QStringLiteral("ocean-night")));
-    QCoreApplication::processEvents();
-    CHECK(islandBody->property("color").value<QColor>() == QColor(QStringLiteral("#0B1622")));
-    CHECK(headerBar->property("color").value<QColor>() == QColor(QStringLiteral("#102030")));
-    CHECK(promptRepoText->property("color").value<QColor>() == QColor(QStringLiteral("#2DD4BF")));
-
-    // Removing the active custom theme falls back safely to dark
-    REQUIRE(themeMgr.removeCustomTheme(QStringLiteral("ocean-night")));
+    themeMgr.setActiveThemeId(QStringLiteral("dark"));
     QCoreApplication::processEvents();
     CHECK(themeMgr.activeThemeId() == QStringLiteral("dark"));
     CHECK(islandBody->property("color").value<QColor>() == QColor(QStringLiteral("#080B10")));
