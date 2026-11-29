@@ -655,7 +655,11 @@ if (GF_BUILD_TESTING)
                 tests/unit/git_profiles_viewmodel_unit_tests.cpp
                 tests/unit/flux_ui_kit_qml_unit_tests.cpp
                 tests/unit/support/qt_app_cleanup_listener.cpp
-                tests/unit/terminal_viewmodel_unit_tests.cpp
+                tests/unit/terminal_session_viewmodel_unit_tests.cpp
+                tests/unit/terminal_dock_input_unit_tests.cpp
+                tests/unit/terminal_dock_tabs_unit_tests.cpp
+                tests/unit/terminal_dock_feedback_unit_tests.cpp
+                tests/unit/theme_manager_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
