@@ -72,3 +72,19 @@ CREATE TABLE IF NOT EXISTS app_settings (
 `tests/integration/sqlite_settings_store_integration_tests.cpp` covers CRUD, ordering, UTF-8
 values, the service round-trip and the V4 -> V5 upgrade preserving existing data. Shared helper:
 `tests/integration/support/migrated_in_memory_db.hpp`.
+
+## Legacy QSettings import
+
+`gf::desktop::LegacySettingsImporter` (`src/desktop/services/legacy_settings_importer.*`) migrates the
+preferences that used to live in `QSettings` into the database, once:
+
+| Legacy key | New setting |
+|---|---|
+| `home/showRepositories` / `showGroups` / `showWorkspaces` | `appearance.home.show_*` |
+| `clone/lastDestinationParentFolder` | `general.clone_default_parent_folder` |
+
+- Guarded by the `internal.legacy_qsettings_import_done` flag.
+- Imported keys are removed from `QSettings` only after the whole import succeeded; on a storage error
+  nothing is removed and the import is retried at the next launch.
+- A corrupted legacy state with every column hidden is ignored (defaults are kept).
+- Unrelated `QSettings` users (author avatar cache) are not touched.

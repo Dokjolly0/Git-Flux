@@ -300,6 +300,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
+            src/desktop/services/legacy_settings_importer.cpp
             src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
@@ -623,6 +624,7 @@ if (GF_BUILD_TESTING)
         add_executable(gf_viewmodels_tests
                 tests/unit/viewmodels_unit_tests.cpp
                 tests/unit/terminal_viewmodel_unit_tests.cpp
+                tests/unit/legacy_settings_importer_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels
