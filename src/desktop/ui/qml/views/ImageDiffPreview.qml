@@ -214,7 +214,7 @@ Item {
                         RichPreviewPillButton {
                             text: "↗"
                             ToolTip.visible: hovered
-                            ToolTip.text: "Apri versione precedente"
+                            ToolTip.text: qsTr("Open previous version")
                             onClicked: if (imgPreviewRoot.diffViewer) imgPreviewRoot.diffViewer.openPreviewExternally("old")
                         }
                     }
@@ -284,7 +284,7 @@ Item {
                         RichPreviewPillButton {
                             text: "↗"
                             ToolTip.visible: hovered
-                            ToolTip.text: "Apri versione attuale"
+                            ToolTip.text: qsTr("Open current version")
                             onClicked: if (imgPreviewRoot.diffViewer) imgPreviewRoot.diffViewer.openPreviewExternally("new")
                         }
                     }
@@ -399,7 +399,7 @@ Item {
                 implicitWidth: swLbl1.implicitWidth + 12
                 radius: 5
                 color: Qt.alpha(imgPreviewRoot.theme.dangerBg, 0.85)
-                Text { id: swLbl1; anchors.centerIn: parent; text: "◀ PRIMA"; color: imgPreviewRoot.theme.dangerText; font.pixelSize: 10; font.bold: true }
+                Text { id: swLbl1; anchors.centerIn: parent; text: qsTr("◀ BEFORE"); color: imgPreviewRoot.theme.dangerText; font.pixelSize: 10; font.bold: true }
             }
             Rectangle {
                 anchors.right: parent.right
@@ -409,7 +409,7 @@ Item {
                 implicitWidth: swLbl2.implicitWidth + 12
                 radius: 5
                 color: Qt.alpha(imgPreviewRoot.theme.successBg, 0.85)
-                Text { id: swLbl2; anchors.centerIn: parent; text: "DOPO ▶"; color: imgPreviewRoot.theme.successText; font.pixelSize: 10; font.bold: true }
+                Text { id: swLbl2; anchors.centerIn: parent; text: qsTr("AFTER ▶"); color: imgPreviewRoot.theme.successText; font.pixelSize: 10; font.bold: true }
             }
         }
     }
@@ -533,7 +533,7 @@ Item {
                     spacing: 8
                     Rectangle { width: 10; height: 10; radius: 2; color: imgPreviewRoot.theme.danger }
                     Text {
-                        text: "Pixel modificati (" + (imgPreviewRoot.hasViewer ? imgPreviewRoot.diffViewer.imageDiffPercent.toFixed(2) : "0") + "%)"
+                        text: qsTr("Modified pixels (%1%)").arg((imgPreviewRoot.hasViewer ? imgPreviewRoot.diffViewer.imageDiffPercent.toFixed(2) : "0"))
                         color: imgPreviewRoot.theme.textPrimary
                         font.pixelSize: 11
                         font.bold: true

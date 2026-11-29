@@ -73,7 +73,7 @@ ColumnLayout {
                 borderColor: "transparent"
                 focusBorderColor: "transparent"
                 borderWidth: 0
-                placeholderText: "Filtra per messaggio, autore o hash commit... (Ctrl+F)"
+                placeholderText: qsTr("Filter by message, author or commit hash... (Ctrl+F)")
                 placeholderTextColor: searchHeader.theme.textPlaceholder
                 onTextChanged: {
                     if (searchHeader.branchManager && searchHeader.branchManager.commitHistory) {
@@ -152,7 +152,7 @@ ColumnLayout {
                 fontBold: isHistoryActive
                 iconText: "📄"
                 iconPixelSize: 10
-                text: isHistoryActive ? "Cronologia attiva" : "Cronologia file (Ctrl+H)"
+                text: isHistoryActive ? qsTr("History active") : qsTr("File history (Ctrl+H)")
                 baseColor: isHistoryActive ? searchHeader.theme.infoBg : searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
                 baseBorderColor: isHistoryActive ? searchHeader.theme.accentCyan : searchHeader.theme.borderHighlight
@@ -181,7 +181,7 @@ ColumnLayout {
                 text: "📄"; font.pixelSize: 12
             }
             Text {
-                text: "Cronologia file:"
+                text: qsTr("File history:")
                 color: searchHeader.theme.textMuted
                 font.pixelSize: 11
             }
@@ -194,7 +194,7 @@ ColumnLayout {
                 Layout.maximumWidth: searchHeader.width * 0.35
             }
             Text {
-                text: "(" + (searchHeader.branchManager && searchHeader.branchManager.commitHistory ? searchHeader.branchManager.commitHistory.totalCommitsCount : 0) + " commit trovati)"
+                text: qsTr("(%1 commits found)").arg((searchHeader.branchManager && searchHeader.branchManager.commitHistory ? searchHeader.branchManager.commitHistory.totalCommitsCount : 0))
                 color: searchHeader.theme.textMuted
                 font.pixelSize: 10
             }
@@ -210,7 +210,7 @@ ColumnLayout {
                 iconText: "✕"
                 iconColor: searchHeader.theme.danger
                 iconPixelSize: 10
-                text: "Chiudi cronologia file"
+                text: qsTr("Close file history")
                 baseColor: searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
                 baseBorderColor: searchHeader.theme.borderHighlight
@@ -247,7 +247,7 @@ ColumnLayout {
                 spacing: 0
 
                 Text {
-                    text: "HEAD detached: non sei su nessun branch"
+                    text: qsTr("HEAD detached: you are not on any branch")
                     color: searchHeader.theme.warningText
                     font.pixelSize: 12
                     font.bold: true
@@ -255,7 +255,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: "I commit fatti qui non appartengono a nessun branch e andranno persi al prossimo checkout. Crea un branch o passa a uno esistente."
+                    text: qsTr("Commits made here do not belong to any branch and will be lost on the next checkout. Create a branch or switch to an existing one.")
                     color: searchHeader.theme.textSecondary
                     font.pixelSize: 10
                     elide: Text.ElideRight
@@ -275,7 +275,7 @@ ColumnLayout {
                 Text {
                     id: detachedCreateText
                     anchors.centerIn: parent
-                    text: "🌿 Crea branch qui"
+                    text: qsTr("🌿 Create branch here")
                     color: searchHeader.theme.warningText
                     font.pixelSize: 11
                     font.bold: true
@@ -287,7 +287,7 @@ ColumnLayout {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     ToolTip.visible: containsMouse
-                    ToolTip.text: "Crea un branch sul commit attuale e passa a quel branch"
+                    ToolTip.text: qsTr("Create a branch on the current commit and switch to it")
                     onClicked: searchHeader.createBranchRequested("HEAD")
                 }
             }

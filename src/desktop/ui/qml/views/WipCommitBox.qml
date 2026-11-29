@@ -38,7 +38,7 @@ Rectangle {
             id: wipSummaryField
             Layout.fillWidth: true
             Layout.preferredHeight: 34
-            placeholderText: "Riepilogo commit (es: feat: nuova funzionalità)"
+            placeholderText: qsTr("Commit summary (e.g. feat: new feature)")
             font.pixelSize: 11
         }
 
@@ -47,7 +47,7 @@ Rectangle {
             id: wipDescriptionField
             Layout.fillWidth: true
             Layout.preferredHeight: 52
-            placeholderText: "Descrizione dettagliata (opzionale)..."
+            placeholderText: qsTr("Detailed description (optional)...")
             placeholderTextColor: commitBox.theme.textMuted
             color: commitBox.theme.textSecondary
             font.pixelSize: 10
@@ -88,9 +88,9 @@ Rectangle {
             text: {
                 const staged = (commitBox.sessionVm && commitBox.sessionVm.workingTree) ? commitBox.sessionVm.workingTree.stagedCount : 0;
                 if (staged > 0) {
-                    return "Crea commit (" + staged + " file in staging)";
+                    return qsTr("Create commit (%1 staged files)").arg(staged);
                 }
-                return "Metti in staging e crea commit (" + commitBox.totalFilesCount + " file)";
+                return qsTr("Stage and create commit (%1 files)").arg(commitBox.totalFilesCount);
             }
             onClicked: {
                 commitBox.commitRequested(wipSummaryField.text.trim(), wipDescriptionField.text.trim());

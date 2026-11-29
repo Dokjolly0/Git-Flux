@@ -163,8 +163,8 @@ Item {
         ToolTip.visible: containsMouse && !isDragging
         ToolTip.delay: 500
         ToolTip.text: (containsMouse && mouseX < parent.width / 2)
-            ? "Prima del commit (righe rimosse)"
-            : "Nuova versione (righe aggiunte)"
+            ? qsTr("Before the commit (removed lines)")
+            : qsTr("New version (added lines)")
 
         onPressed: (mouse) => {
             if (!root.scrollable) {

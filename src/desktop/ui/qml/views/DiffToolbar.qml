@@ -30,7 +30,7 @@ Rectangle {
     component SegmentedPreviewToggle: Rectangle {
         id: segRoot
         property string codeLabel: "<> Diff"
-        property string previewLabel: "👁 Anteprima"
+        property string previewLabel: qsTr("👁 Preview")
         property bool previewActive: false
         signal codeClicked()
         signal previewClicked()
@@ -129,18 +129,18 @@ Rectangle {
             iconText: "←"
             iconColor: toolbarRoot.theme.borderFocus
             iconPixelSize: 13
-            text: "Torna al grafo"
+            text: qsTr("Back to graph")
             fontBold: true
             onClicked: toolbarRoot.backRequested()
         }
 
         Text {
             text: {
-                if (!toolbarRoot.diffViewer) return "Nessun file selezionato";
+                if (!toolbarRoot.diffViewer) return qsTr("No file selected");
                 if (toolbarRoot.diffViewer.isLoading && toolbarRoot.diffViewer.loadingFilePath && toolbarRoot.diffViewer.loadingFilePath !== "") {
                     return toolbarRoot.diffViewer.loadingFilePath;
                 }
-                return toolbarRoot.diffViewer.filePath !== "" ? toolbarRoot.diffViewer.filePath : "Nessun file selezionato";
+                return toolbarRoot.diffViewer.filePath !== "" ? toolbarRoot.diffViewer.filePath : qsTr("No file selected");
             }
             color: toolbarRoot.theme.textPrimary
             font.bold: true
@@ -162,7 +162,7 @@ Rectangle {
             Text {
                 id: loadingBadgeTxt
                 anchors.centerIn: parent
-                text: "⏳ Caricamento..."
+                text: qsTr("⏳ Loading...")
                 color: toolbarRoot.theme.infoText
                 font.pixelSize: 10
                 font.bold: true
@@ -244,7 +244,7 @@ Rectangle {
         SegmentedPreviewToggle {
             visible: Boolean(toolbarRoot.isMarkdown && toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
             codeLabel: "<> Diff"
-            previewLabel: "👁 Anteprima"
+            previewLabel: qsTr("👁 Preview")
             previewActive: toolbarRoot.showingMarkdownPreview
             onCodeClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setMarkdownRendered(false)
             onPreviewClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setMarkdownRendered(true)
@@ -253,8 +253,8 @@ Rectangle {
         // SVG Segmented Switch
         SegmentedPreviewToggle {
             visible: Boolean(toolbarRoot.isSvgPreviewable && toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
-            codeLabel: "<> Codice"
-            previewLabel: "🖼 Anteprima"
+            codeLabel: qsTr("<> Code")
+            previewLabel: qsTr("🖼 Preview")
             previewActive: toolbarRoot.showingRichPreview
             onCodeClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setRichPreviewRendered(false)
             onPreviewClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setRichPreviewRendered(true)
@@ -278,7 +278,7 @@ Rectangle {
             iconColor: toolbarRoot.theme.borderFocus
             textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
             fontBold: isFull
-            text: (!toolbarRoot.diffViewer ? "Contesto: 10" : (isFull ? "File completo" : "Contesto: " + toolbarRoot.diffViewer.contextLines)) + " ▾"
+            text: (!toolbarRoot.diffViewer ? qsTr("Context: 10") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines))) + " ▾"
             onClicked: contextMenu.open()
 
             FluxMenu {
@@ -286,33 +286,33 @@ Rectangle {
                 y: contextBtn.height + 4
 
                 ContextOptionItem {
-                    text: "3 righe (compatto)"
+                    text: qsTr("3 lines (compact)")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 3)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(3)
                 }
                 ContextOptionItem {
-                    text: "10 righe (predefinito)"
+                    text: qsTr("10 lines (default)")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 10)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(10)
                 }
                 ContextOptionItem {
-                    text: "25 righe"
+                    text: qsTr("25 lines")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 25)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(25)
                 }
                 ContextOptionItem {
-                    text: "50 righe"
+                    text: qsTr("50 lines")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 50)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(50)
                 }
                 FluxMenuSeparator {}
                 ContextOptionItem {
-                    text: "+15 righe extra"
+                    text: qsTr("+15 extra lines")
                     enabled: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isFullContext)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.expandContext(15)
                 }
                 ContextOptionItem {
-                    text: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext) ? "Torna al contesto ridotto" : "Mostra file completo"
+                    text: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext) ? qsTr("Back to reduced context") : qsTr("Show full file")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.toggleFullContext()
                 }
@@ -333,7 +333,7 @@ Rectangle {
             baseBorderColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
             textColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
             fontBold: toolbarRoot.effectiveWrap
-            text: "↩ A capo"
+            text: qsTr("↩ Wrap")
             onClicked: toolbarRoot.toggleWrapRequested()
         }
 

@@ -274,7 +274,7 @@ Rectangle {
         id: diffCopyMenu
 
         FluxMenuItem {
-            text: root.hasSelection ? "Copia selezione" : "Copia riga"
+            text: root.hasSelection ? qsTr("Copy selection") : qsTr("Copy line")
             enabled: root.hasSelection || root.contextMenuRow >= 0
             onTriggered: {
                 if (root.hasSelection) {
@@ -285,7 +285,7 @@ Rectangle {
             }
         }
         FluxMenuItem {
-            text: "Seleziona tutto"
+            text: qsTr("Select all")
             enabled: root.diffViewer && !root.diffViewer.isEmpty
             onTriggered: { root.selectAllInActiveView(); }
         }
@@ -293,7 +293,7 @@ Rectangle {
             visible: root.hasSelection
         }
         FluxMenuItem {
-            text: "Deseleziona"
+            text: qsTr("Deselect")
             visible: root.hasSelection
             onTriggered: { root.clearSelection(); }
         }
@@ -337,8 +337,8 @@ Rectangle {
                 anchors.centerIn: parent
                 visible: !root.diffViewer || root.diffViewer.isEmpty
                 text: (root.diffViewer && root.diffViewer.isLoading)
-                    ? "Caricamento del diff..."
-                    : "Seleziona un file per visualizzarne il diff o il blame"
+                    ? qsTr("Loading diff...")
+                    : qsTr("Select a file to see its diff or blame")
                 color: root.theme.textMuted
                 font.pixelSize: 13
             }

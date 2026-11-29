@@ -90,7 +90,7 @@ ListView {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: groupCard.visibleGroupFiles.length + " file"
+                        text: qsTr("%1 files").arg(groupCard.visibleGroupFiles.length)
                         color: groupsList.theme.textMuted
                         font.pixelSize: 10
                     }
@@ -118,7 +118,7 @@ ListView {
                     ToolTip.visible: containsMouse
                     ToolTip.delay: 300
                     ToolTip.text: (groupCard.modelData.shortSha || "") + " — " + (groupCard.modelData.subject || "") +
-                                  (groupCard.modelData.authorName ? ("\nAutore: " + groupCard.modelData.authorName) : "")
+                                  (groupCard.modelData.authorName ? (qsTr("\nAuthor: %1").arg(groupCard.modelData.authorName)) : "")
                     onClicked: groupsList.toggleGroupCollapsedRequested(groupCard.modelData.sha)
                 }
             }
@@ -217,7 +217,7 @@ ListView {
 
             Text {
                 visible: !groupCard.isCollapsed && groupCard.visibleGroupFiles.length === 0
-                text: "Nessun file corrispondente al filtro"
+                text: qsTr("No files matching the filter")
                 color: groupsList.theme.textMuted
                 font.pixelSize: 10
                 Layout.leftMargin: 16

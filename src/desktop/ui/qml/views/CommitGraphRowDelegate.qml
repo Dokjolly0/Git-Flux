@@ -205,7 +205,7 @@ Rectangle {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: commitRow.subject || "(Nessun messaggio)"
+                text: commitRow.subject || qsTr("(No message)")
                 color: (commitRow.sha === "WIP")
                     ? commitRow.theme.warning
                     : (commitRow.isStash
@@ -231,7 +231,7 @@ Rectangle {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: (commitRow.sha === "WIP") ? "Modifiche locali" : (commitRow.authorName || "")
+                text: (commitRow.sha === "WIP") ? qsTr("Local changes") : (commitRow.authorName || "")
                 color: (commitRow.sha === "WIP") ? commitRow.theme.warning : commitRow.theme.textSecondary
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -251,7 +251,7 @@ Rectangle {
                 anchors.leftMargin: 8
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: (commitRow.sha === "WIP") ? "Adesso" : (commitRow.authorDateFormatted || commitRow.authorDate || "")
+                text: (commitRow.sha === "WIP") ? qsTr("Now") : (commitRow.authorDateFormatted || commitRow.authorDate || "")
                 color: commitRow.theme.textSecondary
                 font.pixelSize: 11
                 elide: Text.ElideRight

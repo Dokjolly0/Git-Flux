@@ -238,7 +238,7 @@ Item {
                     spacing: 4
 
                     Text {
-                        text: "Riferimenti (" + refCell.allDecs.length + ")"
+                        text: qsTr("References (%1)").arg(refCell.allDecs.length)
                         color: refCell.theme.textMuted
                         font.pixelSize: 10
                         font.bold: true
@@ -301,7 +301,7 @@ Item {
                     }
 
                     Text {
-                        text: "Doppio clic: checkout · Clic destro: azioni"
+                        text: qsTr("Double-click: checkout · Right-click: actions")
                         color: refCell.theme.textPlaceholder
                         font.pixelSize: 9
                         topPadding: 2
@@ -389,7 +389,7 @@ Item {
         Text {
             id: commitCountText
             anchors.centerIn: parent
-            text: commitCountBadge.displayCount + " commit"
+            text: qsTr("%1 commits").arg(commitCountBadge.displayCount)
             color: refCell.theme.textSecondary
             font.pixelSize: 10
             font.weight: Font.Medium
@@ -403,11 +403,11 @@ Item {
         ToolTip.delay: 400
         ToolTip.text: commitCountBadge.isHoverCount
             ? (commitCountBadge.displayCount === 1
-                ? "1 commit fino a questo punto (rev-list --count)"
-                : (commitCountBadge.displayCount + " commit fino a questo punto (rev-list --count)"))
+                ? qsTr("1 commit up to this point (rev-list --count)")
+                : (qsTr("%1 commits up to this point (rev-list --count)").arg(commitCountBadge.displayCount)))
             : (commitCountBadge.displayCount === 1
-                ? "1 commit totale su questo branch (rev-list --count)"
-                : (commitCountBadge.displayCount + " commit totali su questo branch (rev-list --count)"))
+                ? qsTr("1 commit in total on this branch (rev-list --count)")
+                : (qsTr("%1 commits in total on this branch (rev-list --count)").arg(commitCountBadge.displayCount)))
     }
 
     // Short connecting segment between the commit count pill and the graph column

@@ -276,7 +276,7 @@ Item {
 
                             Text {
                                 visible: modelData.isDiagram === true
-                                text: "Diagramma sorgente"
+                                text: qsTr("Source diagram")
                                 color: blockDelegate.theme.textPlaceholder
                                 font.pixelSize: 10
                             }
@@ -292,7 +292,7 @@ Item {
                                 horizontalPadding: 8
                                 cornerRadius: 4
                                 fontPixelSize: 10
-                                text: codeCard.copiedBlock ? "✓ Copiato" : "Copia"
+                                text: codeCard.copiedBlock ? qsTr("✓ Copied") : qsTr("Copy")
                                 baseColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.border
                                 hoverColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.borderHighlight
                                 baseBorderColor: codeCard.copiedBlock ? blockDelegate.theme.accentTeal : blockDelegate.theme.borderHighlight
@@ -377,11 +377,11 @@ Item {
                         visible: (modelData.alertType || "none") !== "none"
                         text: {
                             const a = modelData.alertType;
-                            if (a === "note") return "ℹ Nota";
-                            if (a === "tip") return "💡 Suggerimento";
-                            if (a === "important") return "❗ Importante";
-                            if (a === "warning") return "⚠ Avviso";
-                            if (a === "caution") return "🔥 Attenzione";
+                            if (a === "note") return qsTr("ℹ Note");
+                            if (a === "tip") return qsTr("💡 Tip");
+                            if (a === "important") return qsTr("❗ Important");
+                            if (a === "warning") return qsTr("⚠ Warning");
+                            if (a === "caution") return qsTr("🔥 Caution");
                             return "";
                         }
                         color: quoteRect.accentColor
@@ -588,7 +588,7 @@ Item {
                     spacing: 4
 
                     Text {
-                        text: "− Rimosso (" + (modelData.deletedLineCount || 1) + (modelData.deletedLineCount === 1 ? " riga)" : " righe)")
+                        text: qsTr("− Removed (%1%2").arg((modelData.deletedLineCount || 1)).arg((modelData.deletedLineCount === 1 ? qsTr(" line)") : qsTr(" lines)")))
                         color: blockDelegate.theme.danger
                         font.pixelSize: 10
                         font.bold: true

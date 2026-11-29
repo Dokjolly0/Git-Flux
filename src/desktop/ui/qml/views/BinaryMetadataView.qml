@@ -60,7 +60,7 @@ Flickable {
                     Layout.fillWidth: true
                     spacing: 3
                     Text {
-                        text: metaRoot.hasViewer ? (metaRoot.diffViewer.formatDescription || "File binario") : ""
+                        text: metaRoot.hasViewer ? (metaRoot.diffViewer.formatDescription || qsTr("Binary file")) : ""
                         color: metaRoot.theme.textPrimary
                         font.pixelSize: 15
                         font.bold: true
@@ -79,12 +79,12 @@ Flickable {
                     spacing: 6
                     RichPreviewPillButton {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
-                        text: "↗ Prima"
+                        text: qsTr("↗ Before")
                         onClicked: if (metaRoot.diffViewer) metaRoot.diffViewer.openPreviewExternally("old")
                     }
                     RichPreviewPillButton {
                         visible: metaRoot.hasViewer && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
-                        text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? "↗ Dopo" : "↗ Apri nel sistema"
+                        text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? qsTr("↗ After") : qsTr("↗ Open in system")
                         active: true
                         onClicked: {
                             if (!metaRoot.diffViewer) return;
@@ -117,7 +117,7 @@ Flickable {
                     Layout.rightMargin: 8
                     Layout.preferredHeight: 24
                     spacing: 10
-                    Text { Layout.preferredWidth: 140; text: "PROPRIETÀ"; color: metaRoot.theme.textMuted; font.pixelSize: 10; font.bold: true }
+                    Text { Layout.preferredWidth: 140; text: qsTr("PROPERTY"); color: metaRoot.theme.textMuted; font.pixelSize: 10; font.bold: true }
                     Text {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob
                         Layout.fillWidth: true; text: "PRIMA"; color: metaRoot.theme.dangerText; font.pixelSize: 10; font.bold: true
@@ -183,7 +183,7 @@ Flickable {
             spacing: 8
             Item { Layout.fillWidth: true }
             RichPreviewPillButton {
-                text: "🔍 Ispeziona byte in esadecimale (Hex)"
+                text: qsTr("🔍 Inspect bytes in hexadecimal (Hex)")
                 onClicked: metaRoot.switchToHexRequested()
             }
             Item { Layout.fillWidth: true }

@@ -46,8 +46,8 @@ Rectangle {
         Text {
             id: dragGhostLabel
             text: (dragGhostBadge.hoveredTargetBranch !== "")
-                ? (dragGhostBadge.draggingBranchName + " ➔ " + dragGhostBadge.hoveredTargetBranch + " (Rilascia per unire)")
-                : (dragGhostBadge.draggingBranchName + " (Trascina su un altro branch)")
+                ? (qsTr("%1 ➔ %2 (Release to merge)").arg(dragGhostBadge.draggingBranchName).arg(dragGhostBadge.hoveredTargetBranch))
+                : (qsTr("%1 (Drag onto another branch)").arg(dragGhostBadge.draggingBranchName))
             color: dragGhostBadge.theme.selectionText
             font.pixelSize: 11
             font.bold: true

@@ -66,7 +66,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Applica questo stash e rimuovilo dalla lista"
+                ToolTip.text: qsTr("Apply this stash and remove it from the list")
                 onClicked: {
                     if (header.sessionVm && header.sessionVm.stashManager && header.selectedCommit) {
                         header.sessionVm.stashManager.pop(UiUtils.resolveStashIndex(header.selectedCommit.stashSelector));
@@ -99,7 +99,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Applica questo stash mantenendolo salvato"
+                ToolTip.text: qsTr("Apply this stash and keep it saved")
                 onClicked: {
                     if (header.sessionVm && header.sessionVm.stashManager && header.selectedCommit) {
                         header.sessionVm.stashManager.apply(UiUtils.resolveStashIndex(header.selectedCommit.stashSelector), false);
@@ -132,7 +132,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Elimina definitivamente questo stash"
+                ToolTip.text: qsTr("Permanently delete this stash")
                 onClicked: {
                     if (header.sessionVm && header.sessionVm.stashManager && header.selectedCommit) {
                         header.sessionVm.stashManager.drop(UiUtils.resolveStashIndex(header.selectedCommit.stashSelector));
@@ -154,7 +154,7 @@ ColumnLayout {
             Text {
                 id: editMsgText
                 anchors.centerIn: parent
-                text: "✏ Modifica"
+                text: qsTr("✏ Edit")
                 color: header.theme.accentPurple
                 font.pixelSize: 11
                 font.bold: true
@@ -166,7 +166,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Modifica titolo e descrizione del commit"
+                ToolTip.text: qsTr("Edit the commit title and description")
                 onClicked: header.startMessageEditRequested()
             }
         }
@@ -190,7 +190,7 @@ ColumnLayout {
                 }
                 Text {
                     id: createBranchHereText
-                    text: "Crea branch qui"
+                    text: qsTr("Create branch here")
                     color: header.theme.infoText
                     font.pixelSize: 11
                     font.bold: true
@@ -203,7 +203,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Crea un nuovo branch a partire da questo commit"
+                ToolTip.text: qsTr("Create a new branch from this commit")
                 onClicked: {
                     if (header.selectedCommit) {
                         header.createBranchRequested(header.selectedCommit.sha);
@@ -334,7 +334,7 @@ ColumnLayout {
         spacing: 4
 
         Text {
-            text: coAuthorsSection.coAuthors.length === 1 ? "CO-AUTORE" : ("CO-AUTORI (" + coAuthorsSection.coAuthors.length + ")")
+            text: coAuthorsSection.coAuthors.length === 1 ? "CO-AUTORE" : (qsTr("CO-AUTHORS (%1)").arg(coAuthorsSection.coAuthors.length))
             color: header.theme.textMuted
             font.pixelSize: 10
             font.bold: true

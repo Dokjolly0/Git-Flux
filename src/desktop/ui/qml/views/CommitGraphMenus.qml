@@ -84,7 +84,7 @@ Item {
         property string targetSubject: ""
 
         FluxMenuItem {
-            text: "📌 Checkout commit (" + (commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "") + ")"
+            text: qsTr("📌 Checkout commit (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : ""))
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.branchManager) menusRoot.branchManager.checkoutCommit(commitContextMenu.targetSha);
@@ -92,7 +92,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "✏ Modifica messaggio del commit..."
+            text: qsTr("✏ Edit commit message...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.startMessageEditRequested();
@@ -100,7 +100,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🌿 Crea branch a questo commit..."
+            text: qsTr("🌿 Create branch at this commit...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createBranchRequested(commitContextMenu.targetSha);
@@ -108,7 +108,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🏷 Crea tag a questo commit..."
+            text: qsTr("🏷 Create tag at this commit...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createTagRequested(commitContextMenu.targetSha);
@@ -118,24 +118,24 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenu {
-            title: "🔄 Reset branch corrente a questo commit"
+            title: qsTr("🔄 Reset current branch to this commit")
 
             FluxMenuItem {
-                text: "🟡 Soft (--soft): mantieni file modificati in staging"
+                text: qsTr("🟡 Soft (--soft): keep changed files staged")
                 font.pixelSize: 11
                 onClicked: {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "soft");
                 }
             }
             FluxMenuItem {
-                text: "🔵 Misto (--mixed): mantieni file nell'albero di lavoro"
+                text: qsTr("🔵 Mixed (--mixed): keep files in the working tree")
                 font.pixelSize: 11
                 onClicked: {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "mixed");
                 }
             }
             FluxMenuItem {
-                text: "🔴 Hard (--hard): scarta tutte le modifiche"
+                text: qsTr("🔴 Hard (--hard): discard all changes")
                 font.pixelSize: 11
                 onClicked: {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "hard");
@@ -146,7 +146,7 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
-            text: "🍒 Cherry-pick di questo commit"
+            text: qsTr("🍒 Cherry-pick this commit")
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.branchManager) menusRoot.branchManager.cherryPickCommit(commitContextMenu.targetSha);
@@ -154,7 +154,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "⏪ Revert di questo commit"
+            text: qsTr("⏪ Revert this commit")
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.branchManager) menusRoot.branchManager.revertCommit(commitContextMenu.targetSha);
@@ -162,7 +162,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📁 Crea Git Worktree a questo commit..."
+            text: qsTr("📁 Create Git worktree at this commit...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createWorktreeRequested(commitContextMenu.targetSha);
@@ -172,13 +172,13 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
-            text: "📋 Copia SHA (" + (commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "") + ")"
+            text: qsTr("📋 Copy SHA (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : ""))
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSha)
         }
 
         FluxMenuItem {
-            text: "📋 Copia messaggio del commit"
+            text: qsTr("📋 Copy commit message")
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSubject)
         }
@@ -191,7 +191,7 @@ Item {
         id: wipContextMenu
 
         FluxMenuItem {
-            text: "🧹 Scarta tutte le modifiche locali"
+            text: qsTr("🧹 Discard all local changes")
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.sessionVm) menusRoot.sessionVm.discardAllWorkingTreeChanges();
@@ -199,7 +199,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📦 Salva modifiche in Stash..."
+            text: qsTr("📦 Save changes to stash...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.stashModalRequested();
@@ -229,7 +229,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📋 Applica Stash (" + stashContextMenu.targetSelector + ")"
+            text: qsTr("📋 Apply stash (%1)").arg(stashContextMenu.targetSelector)
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.sessionVm && menusRoot.sessionVm.stashManager) {
@@ -239,7 +239,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🗑 Elimina Stash (Drop " + stashContextMenu.targetSelector + ")"
+            text: qsTr("🗑 Delete stash (Drop %1)").arg(stashContextMenu.targetSelector)
             font.pixelSize: 11
             onClicked: {
                 if (menusRoot.sessionVm && menusRoot.sessionVm.stashManager) {
@@ -251,13 +251,13 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
-            text: "📋 Copia SHA (" + (stashContextMenu.targetSha ? stashContextMenu.targetSha.substring(0, 7) : "") + ")"
+            text: qsTr("📋 Copy SHA (%1)").arg((stashContextMenu.targetSha ? stashContextMenu.targetSha.substring(0, 7) : ""))
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSha)
         }
 
         FluxMenuItem {
-            text: "📋 Copia messaggio dello stash"
+            text: qsTr("📋 Copy stash message")
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSubject)
         }
@@ -295,7 +295,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🔀 Merge '" + badgeContextMenu.targetName + "' nel branch corrente"
+            text: qsTr("🔀 Merge '%1' into the current branch").arg(badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
             font.pixelSize: 11
             onClicked: {
@@ -304,7 +304,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🔄 Rebase del branch corrente su '" + badgeContextMenu.targetName + "'"
+            text: qsTr("🔄 Rebase the current branch onto '%1'").arg(badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
             font.pixelSize: 11
             onClicked: {
@@ -313,7 +313,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🚀 Crea Pull Request..."
+            text: qsTr("🚀 Create pull request...")
             visible: badgeContextMenu.badgeType !== "tag"
             font.pixelSize: 11
             onClicked: {
@@ -328,7 +328,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🌿 Crea branch da qui..."
+            text: qsTr("🌿 Create branch from here...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createBranchRequested(badgeContextMenu.targetName);
@@ -336,7 +336,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🏷 Crea tag da qui..."
+            text: qsTr("🏷 Create tag from here...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createTagRequested(badgeContextMenu.targetCommitSha || badgeContextMenu.targetName);
@@ -344,7 +344,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📁 Crea Git Worktree..."
+            text: qsTr("📁 Create Git worktree...")
             font.pixelSize: 11
             onClicked: {
                 menusRoot.createWorktreeRequested(badgeContextMenu.targetName);
@@ -354,7 +354,7 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
-            text: "✏ Rinomina branch..."
+            text: qsTr("✏ Rename branch...")
             visible: badgeContextMenu.badgeType === "local"
             font.pixelSize: 11
             onClicked: {
@@ -363,7 +363,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🗑 Elimina branch..."
+            text: qsTr("🗑 Delete branch...")
             visible: badgeContextMenu.badgeType === "local" && !badgeContextMenu.isCurrentHead
             font.pixelSize: 11
             onClicked: {
@@ -372,7 +372,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🗑 Elimina tag..."
+            text: qsTr("🗑 Delete tag...")
             visible: badgeContextMenu.badgeType === "tag"
             font.pixelSize: 11
             onClicked: {
@@ -381,7 +381,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📋 Copia nome"
+            text: qsTr("📋 Copy name")
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(badgeContextMenu.targetName)
         }
@@ -422,10 +422,10 @@ Item {
         FluxMenuItem {
             enabled: branchDropMenu.canFastForward
             text: branchDropMenu.fastForwardChecking
-                ? "⏳ Verifica fast-forward..."
+                ? qsTr("⏳ Checking fast-forward...")
                 : (branchDropMenu.canFastForward
-                    ? "⏩ Fast-forward '" + branchDropMenu.targetBranch.replace(/^origin\//, "") + "' a '" + branchDropMenu.sourceBranch + "'"
-                    : "⏩ Fast-forward non disponibile")
+                    ? qsTr("⏩ Fast-forward '%1' to '%2'").arg(branchDropMenu.targetBranch.replace(/^origin\//, "")).arg(branchDropMenu.sourceBranch)
+                    : qsTr("⏩ Fast-forward not available"))
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -438,7 +438,7 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
-            text: "🔀 Merge '" + branchDropMenu.sourceBranch + "' in '" + branchDropMenu.targetBranch + "'"
+            text: qsTr("🔀 Merge '%1' into '%2'").arg(branchDropMenu.sourceBranch).arg(branchDropMenu.targetBranch)
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -449,7 +449,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🔄 Rebase '" + branchDropMenu.sourceBranch + "' su '" + branchDropMenu.targetBranch + "'"
+            text: qsTr("🔄 Rebase '%1' onto '%2'").arg(branchDropMenu.sourceBranch).arg(branchDropMenu.targetBranch)
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -460,7 +460,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "🚀 Crea Pull Request ('" + branchDropMenu.sourceBranch + "' ➔ '" + branchDropMenu.targetBranch + "')..."
+            text: qsTr("🚀 Create pull request ('%1' ➔ '%2')...").arg(branchDropMenu.sourceBranch).arg(branchDropMenu.targetBranch)
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -474,7 +474,7 @@ Item {
     // ==========================================
     Dialog {
         id: renameBranchModal
-        title: "Rinomina Branch"
+        title: qsTr("Rename branch")
         modal: true
         width: 400
         height: 205
@@ -496,7 +496,7 @@ Item {
         background: FluxModalBackground {}
 
         header: FluxModalHeader {
-            titleText: "✏ Rinomina Branch: " + renameBranchModal.targetBranch
+            titleText: qsTr("✏ Rename branch: %1").arg(renameBranchModal.targetBranch)
             onCloseRequested: renameBranchModal.close()
         }
 
@@ -522,13 +522,13 @@ Item {
                 Layout.fillWidth: true
             }
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 32
                 onClicked: renameBranchModal.close()
             }
             FluxActionButton {
                 id: confirmRenameBtn
-                text: "✓ Rinomina"
+                text: qsTr("✓ Rename")
                 variant: "primary"
                 fontBold: true
                 Layout.preferredHeight: 32
@@ -558,10 +558,10 @@ Item {
     // ==========================================
     FluxConfirmDialog {
         id: deleteBranchConfirmDialog
-        title: "Conferma Eliminazione Branch"
-        headerText: "🗑 Elimina Branch"
-        messageText: "Sei sicuro di voler eliminare definitivamente il branch '" + targetBranch + "'?"
-        confirmText: "🗑 Elimina"
+        title: qsTr("Confirm branch deletion")
+        headerText: qsTr("🗑 Delete branch")
+        messageText: qsTr("Are you sure you want to permanently delete the branch '%1'?").arg(targetBranch)
+        confirmText: qsTr("🗑 Delete")
         destructive: true
 
         property string targetBranch: ""
@@ -582,10 +582,10 @@ Item {
     // ==========================================
     FluxConfirmDialog {
         id: deleteTagConfirmDialog
-        title: "Conferma Eliminazione Tag"
-        headerText: "🗑 Elimina Tag"
-        messageText: "Sei sicuro di voler eliminare il tag '" + targetTag + "'?"
-        confirmText: "🗑 Elimina"
+        title: qsTr("Confirm tag deletion")
+        headerText: qsTr("🗑 Delete tag")
+        messageText: qsTr("Are you sure you want to delete the tag '%1'?").arg(targetTag)
+        confirmText: qsTr("🗑 Delete")
         destructive: true
 
         property string targetTag: ""
@@ -609,7 +609,7 @@ Item {
         property string targetPath: ""
 
         FluxMenuItem {
-            text: "📄 Cronologia file (Ctrl+H)"
+            text: qsTr("📄 File history (Ctrl+H)")
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -620,7 +620,7 @@ Item {
         }
 
         FluxMenuItem {
-            text: "📋 Copia percorso file"
+            text: qsTr("📋 Copy file path")
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(changedFileContextMenu.targetPath)
         }

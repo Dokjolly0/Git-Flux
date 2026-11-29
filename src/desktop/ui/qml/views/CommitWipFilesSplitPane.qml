@@ -82,7 +82,7 @@ SplitView {
             : 34
         SplitView.preferredHeight: wipSplit.wipUnstagedExpanded ? 180 : 34
 
-        titleText: "Modifiche Unstaged / Untracked"
+        titleText: qsTr("Unstaged / untracked changes")
         accentColor: wipSplit.theme.warning
         fileCount: wipSplit.wipUnstagedPathFiles.length
         extraBadgeText: untrackedInTree > 0 ? (untrackedInTree + " untracked") : ""
@@ -97,8 +97,8 @@ SplitView {
         treeModel: wipSplit.wipUnstagedTreeItems
         treeScope: "wip-unstaged:"
         emptyText: wipSplit.wipUnstagedTotalCount === 0
-            ? "Nessuna modifica unstaged o untracked"
-            : "Nessun file corrisponde al filtro selezionato"
+            ? qsTr("No unstaged or untracked changes")
+            : qsTr("No files match the selected filter")
         fileViewMode: wipSplit.fileViewMode
         selectedFile: wipSplit.selectedFile
         isWipSelected: wipSplit.isWipSelected
@@ -132,7 +132,7 @@ SplitView {
         SplitView.maximumHeight: wipSplit.wipStagedExpanded ? Infinity : 34
         SplitView.preferredHeight: wipSplit.wipStagedExpanded ? 180 : 34
 
-        titleText: "Modifiche in Staging"
+        titleText: qsTr("Staged changes")
         accentColor: wipSplit.theme.accentTeal
         fileCount: wipSplit.wipStagedPathFiles.length
         isExpanded: wipSplit.wipStagedExpanded
@@ -146,8 +146,8 @@ SplitView {
         treeModel: wipSplit.wipStagedTreeItems
         treeScope: "wip-staged:"
         emptyText: wipSplit.wipStagedTotalCount === 0
-            ? "Nessun file in staging (usa + sui file sopra per prepararli al commit)"
-            : "Nessun file corrisponde al filtro selezionato"
+            ? qsTr("No staged files (use + on the files above to prepare them for the commit)")
+            : qsTr("No files match the selected filter")
         fileViewMode: wipSplit.fileViewMode
         selectedFile: wipSplit.selectedFile
         isWipSelected: wipSplit.isWipSelected

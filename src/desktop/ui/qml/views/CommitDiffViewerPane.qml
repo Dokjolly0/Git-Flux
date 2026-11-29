@@ -44,7 +44,7 @@ ColumnLayout {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Confronto:"
+                    text: qsTr("Compare:")
                     color: diffPane.theme.textMuted
                     font.pixelSize: 11
                     font.bold: true
@@ -62,7 +62,7 @@ ColumnLayout {
                     Text {
                         id: totalDiffChipText
                         anchors.centerIn: parent
-                        text: "∑ Diff totale (" + (diffPane.branchManager ? diffPane.branchManager.effectiveSelectedCommitsCount : 0) + " commit)"
+                        text: qsTr("∑ Total diff (%1 commits)").arg((diffPane.branchManager ? diffPane.branchManager.effectiveSelectedCommitsCount : 0))
                         color: diffPane.activeDiffCommitSha === "" ? diffPane.theme.infoText : diffPane.theme.textMuted
                         font.pixelSize: 11
                         font.bold: diffPane.activeDiffCommitSha === ""
@@ -123,7 +123,7 @@ ColumnLayout {
                             ToolTip.visible: containsMouse
                             ToolTip.delay: 300
                             ToolTip.text: (commitAttrChip.modelData.shortSha || "") + " — " + (commitAttrChip.modelData.subject || "") +
-                                          (commitAttrChip.modelData.authorName ? ("\nAutore: " + commitAttrChip.modelData.authorName) : "") +
+                                          (commitAttrChip.modelData.authorName ? (qsTr("\nAuthor: %1").arg(commitAttrChip.modelData.authorName)) : "") +
                                           "\n+" + (commitAttrChip.modelData.additions || 0) + " / -" + (commitAttrChip.modelData.deletions || 0)
                             onClicked: {
                                 if (diffPane.selectedFile) {

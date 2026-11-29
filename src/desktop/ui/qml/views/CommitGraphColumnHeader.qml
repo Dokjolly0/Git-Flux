@@ -34,7 +34,7 @@ Rectangle {
         property int minWidth: 60
         property int maxWidth: 400
         property bool invertDelta: false
-        property string tooltipText: "Trascina per ridimensionare • Doppio click per ripristinare"
+        property string tooltipText: qsTr("Drag to resize • Double-click to reset")
         signal widthUpdated(int newWidth)
         signal resetRequested()
 
@@ -163,7 +163,7 @@ Rectangle {
                 currentWidth: headerBar.effGraphWidth
                 minWidth: 48
                 maxWidth: 360
-                tooltipText: "Trascina per ridimensionare il grafo • Doppio click per auto-adattare"
+                tooltipText: qsTr("Drag to resize the graph • Double-click to auto-fit")
                 onWidthUpdated: function (w) { headerBar.graphWidthUpdated(w); }
                 onResetRequested: headerBar.graphWidthReset()
             }
@@ -266,7 +266,7 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: headerBar.resetAllWidthsRequested()
                     ToolTip.visible: containsMouse
-                    ToolTip.text: "Ripristina larghezze predefinite colonne"
+                    ToolTip.text: qsTr("Reset default column widths")
                     Rectangle {
                         anchors.fill: parent
                         radius: 4

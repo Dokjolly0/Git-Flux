@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Modifica Messaggio Commit"
+    title: qsTr("Edit commit message")
     modal: true
     width: Math.min(580, Overlay.overlay ? Overlay.overlay.width - 48 : 580)
     padding: 18
@@ -72,7 +72,7 @@ Dialog {
         if (root.branchManager.rewordCommit(root.targetSha, newMessage)) {
             opWatcher.pendingOperationId = root.branchManager.lastOperationId;
         } else {
-            errorText.text = root.branchManager.statusMessage || "Impossibile avviare la modifica del commit.";
+            errorText.text = root.branchManager.statusMessage || qsTr("Unable to start editing the commit.");
         }
     }
 
@@ -83,7 +83,7 @@ Dialog {
         onFailed: (message) => {
             errorText.text = message && message.length > 0
                 ? message
-                : "Errore durante la riscrittura del commit.";
+                : qsTr("Error while rewriting the commit.");
         }
     }
 
@@ -91,7 +91,7 @@ Dialog {
 
     header: FluxModalHeader {
         implicitHeight: 46
-        titleText: "✏️ Modifica Messaggio Commit"
+        titleText: qsTr("✏️ Edit commit message")
         onCloseRequested: root.close()
     }
 
@@ -176,7 +176,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Titolo del commit"
+                    text: qsTr("Commit title")
                     color: root.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true
@@ -203,8 +203,8 @@ Dialog {
                         id: charCountText
                         anchors.centerIn: parent
                         text: root.isOverRecommendedLength
-                            ? (subjectField.text.length + " / 72 (consigliati ≤ 72)")
-                            : (subjectField.text.length + " / 72 caratteri")
+                            ? (qsTr("%1 / 72 (recommended ≤ 72)").arg(subjectField.text.length))
+                            : (qsTr("%1 / 72 characters").arg(subjectField.text.length))
                         color: root.isOverRecommendedLength ? root.theme.warningText : root.theme.textSecondary
                         font.pixelSize: 10
                         font.bold: root.isOverRecommendedLength
@@ -219,7 +219,7 @@ Dialog {
                 implicitHeight: 38
                 font.pixelSize: 13
                 font.bold: true
-                placeholderText: "Es. feat(ui): migliora layout modale commit"
+                placeholderText: qsTr("E.g. feat(ui): improve commit dialog layout")
                 focusBorderColor: root.theme.accentPurple
                 borderColor: root.isOverRecommendedLength ? Qt.alpha(root.theme.warning, 0.55) : root.theme.border
                 enabled: !root.isSaving
@@ -239,14 +239,14 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Descrizione"
+                    text: qsTr("Description")
                     color: root.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true
                 }
 
                 Text {
-                    text: "(opzionale · dettagli e motivazione)"
+                    text: qsTr("(optional · details and rationale)")
                     color: root.theme.textMuted
                     font.pixelSize: 11
                 }
@@ -274,7 +274,7 @@ Dialog {
 
                     TextArea {
                         id: bodyArea
-                        placeholderText: "Aggiungi una descrizione estesa delle modifiche..."
+                        placeholderText: qsTr("Add a detailed description of the changes...")
                         placeholderTextColor: root.theme.textMuted
                         color: root.theme.textPrimary
                         selectionColor: root.theme.selectionBg
@@ -325,8 +325,8 @@ Dialog {
                     font.pixelSize: 11
                     color: root.isHead ? root.theme.infoText : root.theme.warningText
                     text: root.isHead
-                        ? "Questo è l'ultimo commit del branch (HEAD): verrà eseguito un amend generando un nuovo SHA. Se è già stato pushato servirà un force push."
-                        : "Questo commit precede altri commit del branch: verrà eseguito un rebase che aggiornerà gli SHA di questo commit e di tutti i successivi (i file non cambiano). Se già pushati servirà un force push."
+                        ? qsTr("This is the last commit of the branch (HEAD): an amend will be performed, generating a new SHA. If it has already been pushed, a force push will be required.")
+                        : qsTr("This commit precedes other commits on the branch: a rebase will be performed that updates the SHAs of this commit and all the following ones (files do not change). If they have already been pushed, a force push will be required.")
                 }
             }
         }
@@ -348,7 +348,7 @@ Dialog {
         buttonSpacing: 10
 
         Text {
-            text: "Ctrl+Invio per salvare · Esc per annullare"
+            text: qsTr("Ctrl+Enter to save · Esc to cancel")
             color: root.theme.textMuted
             font.pixelSize: 11
             Layout.fillWidth: true
@@ -356,7 +356,7 @@ Dialog {
         }
 
         FluxActionButton {
-            text: "Annulla"
+            text: qsTr("Cancel")
             Layout.preferredHeight: 34
             fontPixelSize: 12
             enabled: !root.isSaving
@@ -365,8 +365,8 @@ Dialog {
 
         FluxActionButton {
             text: root.isSaving
-                ? "Salvataggio..."
-                : (root.isHead ? "✓ Salva Modifiche" : "✓ Salva e Riscrivi")
+                ? qsTr("Saving...")
+                : (root.isHead ? qsTr("✓ Save changes") : qsTr("✓ Save and rewrite"))
             Layout.preferredHeight: 34
             enabled: root.canSubmit
             baseColor: root.theme.accentPurple

@@ -44,7 +44,7 @@ Rectangle {
             iconPixelSize: 10
             text: {
                 const tocCount = (toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc) ? toolbarRoot.diffViewer.markdownToc.length : 0;
-                return "Indice" + (tocCount > 0 ? (" (" + tocCount + ")") : "");
+                return qsTr("Contents%1").arg((tocCount > 0 ? (" (" + tocCount + ")") : ""));
             }
             baseColor: toolbarRoot.showToc ? toolbarRoot.theme.infoBg : toolbarRoot.theme.surface
             hoverColor: toolbarRoot.showToc ? toolbarRoot.theme.infoBg : toolbarRoot.theme.cardHover
@@ -89,7 +89,7 @@ Rectangle {
             baseBorderColor: toolbarRoot.theme.border
             textColor: toolbarRoot.theme.accentCyan
             fontBold: true
-            text: "↓ Prossima modifica"
+            text: qsTr("↓ Next change")
             onClicked: toolbarRoot.jumpToNextChangeRequested()
         }
 
@@ -107,7 +107,7 @@ Rectangle {
             hoverColor: toolbarRoot.theme.cardHover
             baseBorderColor: toolbarRoot.theme.border
             textColor: toolbarRoot.theme.textSecondary
-            text: toolbarRoot.fullWidth ? "↔ Larghezza lettore" : "↔ Espandi pagina"
+            text: toolbarRoot.fullWidth ? qsTr("↔ Reader width") : qsTr("↔ Expand page")
             onClicked: toolbarRoot.toggleFullWidthRequested()
         }
 
@@ -169,7 +169,7 @@ Rectangle {
             baseBorderColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.borderHighlight
             textColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
             fontBold: toolbarRoot.copiedWholeFile
-            text: toolbarRoot.copiedWholeFile ? "✓ Copiato!" : "📋 Copia .md"
+            text: toolbarRoot.copiedWholeFile ? qsTr("✓ Copied!") : qsTr("📋 Copy .md")
             onClicked: toolbarRoot.copyWholeRequested()
         }
     }

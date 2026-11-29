@@ -94,7 +94,7 @@ ColumnLayout {
                     text: "📁"; font.pixelSize: 11
                 }
                 Text {
-                    text: toolbar.totalFilesCount + " file"
+                    text: qsTr("%1 files").arg(toolbar.totalFilesCount)
                     color: toolbar.fileCategoryFilter === "all" ? toolbar.theme.textPrimary : toolbar.theme.textMuted
                     font.bold: true
                     font.pixelSize: 11
@@ -122,7 +122,7 @@ ColumnLayout {
         FileCategoryChip {
             categoryCode: "A"
             iconText: "➕"
-            suffixText: "creati"
+            suffixText: qsTr("new")
             count: toolbar.addedFilesCount
             activeBgColor: toolbar.theme.successBg
             activeBorderColor: toolbar.theme.accentTeal
@@ -144,7 +144,7 @@ ColumnLayout {
         FileCategoryChip {
             categoryCode: "R"
             iconText: "⇄"
-            suffixText: "rinominati"
+            suffixText: qsTr("renamed")
             count: toolbar.renamedFilesCount
             activeBgColor: toolbar.theme.infoBg
             activeBorderColor: toolbar.theme.accentCyan
@@ -243,7 +243,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Scarta tutte le modifiche locali (ripristina tutti i file)"
+                ToolTip.text: qsTr("Discard all local changes (restore all files)")
                 onClicked: {
                     if (toolbar.sessionVm && toolbar.sessionVm.workingTree) {
                         toolbar.sessionVm.workingTree.discardAll(toolbar.sessionVm.activeRepoPath);
@@ -265,7 +265,7 @@ ColumnLayout {
             Text {
                 id: expText
                 anchors.centerIn: parent
-                text: toolbar.hasCollapsedFolders ? "⊞ Espandi" : "⊟ Comprimi"
+                text: toolbar.hasCollapsedFolders ? qsTr("⊞ Expand") : qsTr("⊟ Collapse")
                 color: toolbar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -357,7 +357,7 @@ ColumnLayout {
                 }
 
                 Text {
-                    text: "Filtra file modificati..."
+                    text: qsTr("Filter changed files...")
                     color: toolbar.theme.textMuted
                     font.pixelSize: 11
                     visible: fileSearchInput.text === "" && !fileSearchInput.activeFocus

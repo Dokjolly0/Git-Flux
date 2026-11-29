@@ -158,7 +158,7 @@ Rectangle {
                     Text {
                         id: fmtLabel
                         anchors.centerIn: parent
-                        text: root.kindIcon(root.fileKind) + "  " + (root.hasViewer ? (root.diffViewer.formatDescription || "File binario") : "")
+                        text: root.kindIcon(root.fileKind) + "  " + (root.hasViewer ? (root.diffViewer.formatDescription || qsTr("Binary file")) : "")
                         color: theme.textSecondary
                         font.pixelSize: 11
                         font.bold: true
@@ -195,7 +195,7 @@ Rectangle {
                         id: pxDiffText
                         anchors.centerIn: parent
                         text: root.hasViewer
-                            ? (root.diffViewer.imageDiffPercent.toFixed(root.diffViewer.imageDiffPercent < 1.0 ? 2 : 1) + "% pixel modificati")
+                            ? (qsTr("%1% modified pixels").arg(root.diffViewer.imageDiffPercent.toFixed(root.diffViewer.imageDiffPercent < 1.0 ? 2 : 1)))
                             : ""
                         color: theme.dangerText
                         font.pixelSize: 10
@@ -221,23 +221,23 @@ Rectangle {
                         spacing: 2
 
                         RichPreviewPillButton {
-                            text: "Affiancata"
+                            text: qsTr("Side by side")
                             active: root.imageMode === "side"
                             onClicked: root.imageMode = "side"
                         }
                         RichPreviewPillButton {
-                            text: "Scorrimento"
+                            text: qsTr("Swipe")
                             active: root.imageMode === "swipe"
                             onClicked: root.imageMode = "swipe"
                         }
                         RichPreviewPillButton {
-                            text: "Sovrapposizione"
+                            text: qsTr("Onion skin")
                             active: root.imageMode === "onion"
                             onClicked: root.imageMode = "onion"
                         }
                         RichPreviewPillButton {
                             visible: root.hasDiffImg
-                            text: "Differenza"
+                            text: qsTr("Difference")
                             active: root.imageMode === "diff"
                             activeBg: theme.dangerBg
                             activeBorder: theme.danger
@@ -253,11 +253,11 @@ Rectangle {
                     spacing: 3
 
                     RichPreviewPillButton {
-                        text: root.backdropMode === "checker-dark" ? "▦ Scuro"
-                            : (root.backdropMode === "checker-light" ? "▦ Chiaro"
-                               : (root.backdropMode === "solid-dark" ? "■ Nero" : "□ Bianco"))
+                        text: root.backdropMode === "checker-dark" ? qsTr("▦ Dark")
+                            : (root.backdropMode === "checker-light" ? qsTr("▦ Light")
+                               : (root.backdropMode === "solid-dark" ? qsTr("■ Black") : qsTr("□ White")))
                         ToolTip.visible: hovered
-                        ToolTip.text: "Cambia sfondo trasparenza"
+                        ToolTip.text: qsTr("Change transparency background")
                         onClicked: {
                             if (root.backdropMode === "checker-dark") root.backdropMode = "checker-light";
                             else if (root.backdropMode === "checker-light") root.backdropMode = "solid-dark";
@@ -271,7 +271,7 @@ Rectangle {
                         onClicked: root.stepZoom(0.8)
                     }
                     RichPreviewPillButton {
-                        text: root.zoomFactor <= 0 ? "Adatta" : (Math.round(root.zoomFactor * 100) + "%")
+                        text: root.zoomFactor <= 0 ? qsTr("Fit") : (Math.round(root.zoomFactor * 100) + "%")
                         active: root.zoomFactor > 0
                         onClicked: root.zoomFactor = (root.zoomFactor <= 0 ? 1.0 : 0)
                     }
@@ -297,7 +297,7 @@ Rectangle {
                         spacing: 2
 
                         RichPreviewPillButton {
-                            text: root.hasVisual ? "Anteprima" : (root.hasArchive ? "Contenuto" : (root.hasFont ? "Font" : "Dettagli"))
+                            text: root.hasVisual ? qsTr("Preview") : (root.hasArchive ? qsTr("Content") : (root.hasFont ? "Font" : qsTr("Details")))
                             active: root.activeTab === "preview"
                             onClicked: root.activeTab = "preview"
                         }
@@ -312,9 +312,9 @@ Rectangle {
                 // Open externally & reveal in folder
                 RichPreviewPillButton {
                     visible: root.hasViewer && (root.diffViewer.hasNewBlob || root.diffViewer.hasOldBlob)
-                    text: "↗ Apri"
+                    text: qsTr("↗ Open")
                     ToolTip.visible: hovered
-                    ToolTip.text: "Apri con l'applicazione predefinita di sistema"
+                    ToolTip.text: qsTr("Open with the system default application")
                     onClicked: {
                         if (!root.diffViewer) return;
                         root.diffViewer.openPreviewExternally(root.diffViewer.hasNewBlob ? "new" : "old");
@@ -325,7 +325,7 @@ Rectangle {
                     visible: root.hasViewer && root.diffViewer.canRevealInFileManager
                     text: "📂"
                     ToolTip.visible: hovered
-                    ToolTip.text: "Apri cartella contenitore"
+                    ToolTip.text: qsTr("Open containing folder")
                     onClicked: if (root.diffViewer) root.diffViewer.revealInFileManager()
                 }
             }
@@ -396,7 +396,7 @@ Rectangle {
                     text: root.fontSampleText
                     onTextChanged: root.fontSampleText = text
                     font.pixelSize: 12
-                    placeholderText: "Testo di anteprima del font..."
+                    placeholderText: qsTr("Font preview text...")
                 }
 
                 RowLayout {
@@ -407,7 +407,7 @@ Rectangle {
                     FontSpecimenPane {
                         visible: root.hasViewer && root.diffViewer.oldFontFamily && root.diffViewer.oldFontFamily.length > 0
                         border.color: theme.danger
-                        headerText: "PRIMA — " + (root.hasViewer ? root.diffViewer.oldFontFamily : "")
+                        headerText: qsTr("BEFORE — %1").arg((root.hasViewer ? root.diffViewer.oldFontFamily : ""))
                         headerColor: theme.dangerText
                         fontFamily: root.hasViewer ? root.diffViewer.oldFontFamily : ""
                     }
@@ -415,7 +415,7 @@ Rectangle {
                     FontSpecimenPane {
                         visible: root.hasViewer && root.diffViewer.newFontFamily && root.diffViewer.newFontFamily.length > 0
                         border.color: theme.success
-                        headerText: ((root.hasViewer && root.diffViewer.oldFontFamily.length > 0) ? "DOPO — " : "FONT — ") +
+                        headerText: ((root.hasViewer && root.diffViewer.oldFontFamily.length > 0) ? qsTr("AFTER — ") : "FONT — ") +
                                     (root.hasViewer ? root.diffViewer.newFontFamily : "")
                         headerColor: theme.successText
                         fontFamily: root.hasViewer ? root.diffViewer.newFontFamily : ""

@@ -191,7 +191,7 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     visible: !root.diffViewer || !root.diffViewer.markdownBlocks || root.diffViewer.markdownBlocks.length === 0
-                    text: "Nessun contenuto Markdown da visualizzare"
+                    text: qsTr("No Markdown content to display")
                     color: theme.textMuted
                     font.pixelSize: 13
                 }

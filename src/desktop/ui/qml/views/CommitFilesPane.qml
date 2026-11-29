@@ -11,7 +11,7 @@ Item {
     property var pathFiles: []
     property var treeModel: []
     property string treeScope: ""
-    property string emptyText: "Nessun file"
+    property string emptyText: qsTr("No files")
     property string fileViewMode: "path" // "path" | "tree"
     property var selectedFile: null
     property bool isWipSelected: false
@@ -41,7 +41,7 @@ Item {
         color: pane.theme.danger
         font.pixelSize: 11
         ToolTip.visible: isConflicted && rowHovered
-        ToolTip.text: "In conflitto: clic per risolvere"
+        ToolTip.text: qsTr("In conflict: click to resolve")
     }
 
     component FileTrailingMetaAndActions: RowLayout {
@@ -69,7 +69,7 @@ Item {
             Text {
                 id: multiCommitPillText
                 anchors.centerIn: parent
-                text: (trailingMeta.fileObj ? (trailingMeta.fileObj.commitCount || 0) : 0) + " commit"
+                text: qsTr("%1 commits").arg((trailingMeta.fileObj ? (trailingMeta.fileObj.commitCount || 0) : 0))
                 color: pane.theme.accentCyan
                 font.pixelSize: 9
                 font.bold: true
@@ -87,7 +87,7 @@ Item {
                     for (let i = 0; i < Math.min(list.length, 8); ++i) {
                         lines.push(list[i].shortSha + " · " + list[i].subject);
                     }
-                    if (list.length > 8) lines.push("+" + (list.length - 8) + " altri...");
+                    if (list.length > 8) lines.push(qsTr("+%1 more...").arg((list.length - 8)));
                     return lines.join("\n");
                 }
             }
@@ -229,7 +229,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     preventStealing: true
                     ToolTip.visible: containsMouse
-                    ToolTip.text: "Scarta modifiche (ripristina file)"
+                    ToolTip.text: qsTr("Discard changes (restore file)")
                     onClicked: function (mouse) {
                         mouse.accepted = true;
                         if (pane.sessionVm && pane.sessionVm.workingTree) {

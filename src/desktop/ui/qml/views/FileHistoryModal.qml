@@ -14,7 +14,7 @@ Dialog {
 
     signal fileSelected(string filePath)
 
-    title: "Cronologia File (File History)"
+    title: qsTr("File history")
     modal: true
     width: 580
     height: 480
@@ -76,7 +76,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "📄 Cronologia File (File History) • Ctrl+H"
+        titleText: qsTr("📄 File history • Ctrl+H")
         onCloseRequested: fileHistoryModal.close()
     }
 
@@ -86,14 +86,14 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Text {
-                text: "Seleziona o cerca un file per esaminarne l'intera storia dei commit e visualizzarne i diff:"
+                text: qsTr("Select or search for a file to review its full commit history and view its diffs:")
                 color: fileHistoryModal.theme.textMuted
                 font.pixelSize: 11
                 Layout.fillWidth: true
                 elide: Text.ElideRight
             }
             Text {
-                text: (fileHistoryModal.allRepoFiles.length) + " file tracciati"
+                text: qsTr("%1 tracked files").arg((fileHistoryModal.allRepoFiles.length))
                 color: fileHistoryModal.theme.textMuted
                 font.pixelSize: 11
             }
@@ -131,7 +131,7 @@ Dialog {
                     focusBorderColor: "transparent"
                     borderWidth: 0
                     placeholderTextColor: fileHistoryModal.theme.textPlaceholder
-                    placeholderText: "Cerca percorso o nome file (es. main.cpp, src/core/...)..."
+                    placeholderText: qsTr("Search path or file name (e.g. main.cpp, src/core/...)...")
 
                     onTextChanged: fileHistoryModal.applyFilter(text)
 
@@ -256,7 +256,7 @@ Dialog {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "Nessun file trovato"
+                    text: qsTr("No files found")
                     color: fileHistoryModal.theme.textMuted
                     font.pixelSize: 12
                     visible: fileHistoryModal.filteredRepoFiles.length === 0
@@ -270,7 +270,7 @@ Dialog {
         buttonSpacing: 10
 
         Text {
-            text: "Suggerimento: usa i tasti ↑ ↓ per navigare e Invio per selezionare"
+            text: qsTr("Tip: use the ↑ ↓ keys to navigate and Enter to select")
             color: fileHistoryModal.theme.textMuted
             font.pixelSize: 10
         }
@@ -280,13 +280,13 @@ Dialog {
         }
 
         FluxActionButton {
-            text: "Annulla"
+            text: qsTr("Cancel")
             Layout.preferredHeight: 32
             onClicked: fileHistoryModal.close()
         }
 
         FluxActionButton {
-            text: "📄 Mostra Cronologia"
+            text: qsTr("📄 Show history")
             variant: "primary"
             fontBold: true
             Layout.preferredHeight: 32

@@ -25,7 +25,7 @@ Row {
         Text {
             id: plus15Text
             anchors.centerIn: parent
-            text: "+15 righe"
+            text: qsTr("+15 lines")
             color: expandRoot.theme.infoText
             font.pixelSize: 9
             font.bold: true
@@ -54,7 +54,7 @@ Row {
         Text {
             id: fullCtxText
             anchors.centerIn: parent
-            text: "File completo"
+            text: qsTr("Full file")
             color: expandRoot.theme.borderFocus
             font.pixelSize: 9
             font.bold: true

@@ -292,7 +292,7 @@ ColumnLayout {
                         text: "📜"; font.pixelSize: 32; Layout.alignment: Qt.AlignHCenter
                     }
                     Text {
-                        text: "Nessun commit trovato per questo repository."
+                        text: qsTr("No commits found for this repository.")
                         color: graphCol.theme.textPrimary
                         font.pixelSize: 13
                         font.bold: true
@@ -301,7 +301,7 @@ ColumnLayout {
                     }
                     FluxActionButton {
                         Layout.alignment: Qt.AlignHCenter
-                        text: "🔄 Ricarica cronologia"
+                        text: qsTr("🔄 Reload history")
                         baseColor: graphCol.theme.surface
                         hoverColor: graphCol.theme.cardHover
                         baseBorderColor: graphCol.theme.info

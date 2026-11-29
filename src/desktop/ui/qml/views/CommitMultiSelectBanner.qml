@@ -37,9 +37,9 @@ ColumnLayout {
                     const eff = banner.branchManager.effectiveSelectedCommitsCount;
                     const raw = banner.branchManager.selectedCommitsCount;
                     if (eff < raw) {
-                        return eff + " di " + raw + " commit";
+                        return qsTr("%1 of %2 commits").arg(eff).arg(raw);
                     }
-                    return eff + " commit selezionati";
+                    return qsTr("%1 commits selected").arg(eff);
                 }
                 color: banner.theme.accentCyan
                 font.pixelSize: 11
@@ -94,7 +94,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Torna alla selezione singola (Esc)"
+                ToolTip.text: qsTr("Back to single selection (Esc)")
                 onClicked: {
                     if (banner.branchManager) {
                         banner.branchManager.clearMultiSelection();
@@ -127,7 +127,7 @@ ColumnLayout {
                     color: banner.multiSelectViewMode === "total" ? banner.theme.accentBlue : (msTotalMa.containsMouse ? banner.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "∑ Totale"
+                        text: qsTr("∑ Total")
                         color: banner.multiSelectViewMode === "total" ? banner.theme.selectionText : banner.theme.textMuted
                         font.pixelSize: 11
                         font.bold: banner.multiSelectViewMode === "total"
@@ -150,7 +150,7 @@ ColumnLayout {
                     color: banner.multiSelectViewMode === "by_commit" ? banner.theme.accentBlue : (msByCommitMa.containsMouse ? banner.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "Per commit"
+                        text: qsTr("By commit")
                         color: banner.multiSelectViewMode === "by_commit" ? banner.theme.selectionText : banner.theme.textMuted
                         font.pixelSize: 11
                         font.bold: banner.multiSelectViewMode === "by_commit"
@@ -174,7 +174,7 @@ ColumnLayout {
             readonly property bool canToggleFilter: Boolean(banner.branchManager && banner.branchManager.allowCrossBranchMultiSelect)
             readonly property string branchLabel: (banner.branchManager && banner.branchManager.multiSelectReferenceBranch !== "")
                 ? banner.branchManager.multiSelectReferenceBranch
-                : "questo branch"
+                : qsTr("this branch")
             height: 24
             width: branchFilterRow.implicitWidth + 16
             radius: 5
@@ -194,7 +194,7 @@ ColumnLayout {
                     font.bold: true
                 }
                 Text {
-                    text: "Solo " + branchFilterPill.branchLabel
+                    text: qsTr("Only %1").arg(branchFilterPill.branchLabel)
                     color: branchFilterPill.isFilterOn ? banner.theme.successText : banner.theme.textSecondary
                     font.pixelSize: 11
                     font.bold: branchFilterPill.isFilterOn
@@ -209,8 +209,8 @@ ColumnLayout {
                 ToolTip.visible: containsMouse
                 ToolTip.delay: 250
                 ToolTip.text: branchFilterPill.canToggleFilter
-                    ? "Confronta al volo solo i commit sulla linea (--first-parent) di " + branchFilterPill.branchLabel
-                    : "Filtro branch attivo di default (--first-parent). Attiva 'Cross-branch' per includere altri branch."
+                    ? qsTr("Quickly compare only the commits on the (--first-parent) line of %1").arg(branchFilterPill.branchLabel)
+                    : qsTr("Branch filter active by default (--first-parent). Enable 'Cross-branch' to include other branches.")
                 onClicked: {
                     if (banner.branchManager && banner.branchManager.allowCrossBranchMultiSelect) {
                         banner.branchManager.multiSelectBranchFilterActive = !banner.branchManager.multiSelectBranchFilterActive;
@@ -254,8 +254,8 @@ ColumnLayout {
                 ToolTip.visible: containsMouse
                 ToolTip.delay: 250
                 ToolTip.text: crossBranchPill.isCrossOn
-                    ? "Modalità cross-branch attiva: Shift/Ctrl+Click include anche altri branch"
-                    : "Attiva per consentire selezione e confronto tra commit di branch diversi"
+                    ? qsTr("Cross-branch mode on: Shift/Ctrl+Click also includes other branches")
+                    : qsTr("Turn on to allow selecting and comparing commits from different branches")
                 onClicked: {
                     if (banner.branchManager) {
                         banner.branchManager.allowCrossBranchMultiSelect = !banner.branchManager.allowCrossBranchMultiSelect;
@@ -271,8 +271,8 @@ ColumnLayout {
 
         Text {
             text: (banner.branchManager && banner.branchManager.isMultiSelectContiguousRange)
-                ? "Diff netto cumulativo (range --first-parent)"
-                : "Aggregazione multi-commit (non contigui)"
+                ? qsTr("Cumulative net diff (--first-parent range)")
+                : qsTr("Multi-commit aggregation (non-contiguous)")
             color: banner.theme.textMuted
             font.pixelSize: 10
             elide: Text.ElideRight
@@ -280,7 +280,7 @@ ColumnLayout {
         }
 
         Text {
-            text: banner.multiCommitsListExpanded ? "Nascondi commit ▴" : "Mostra commit ▾"
+            text: banner.multiCommitsListExpanded ? qsTr("Hide commits ▴") : qsTr("Show commits ▾")
             color: expandCommitsMa.containsMouse ? banner.theme.infoText : banner.theme.accentCyan
             font.pixelSize: 10
             font.bold: true

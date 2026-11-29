@@ -191,7 +191,7 @@ Rectangle {
                 text: "👆"; font.pixelSize: 28; Layout.alignment: Qt.AlignHCenter
             }
             Text {
-                text: "Seleziona un commit per visualizzarne dettagli e file modificati."
+                text: qsTr("Select a commit to see its details and changed files.")
                 color: inspector.theme.textMuted
                 font.pixelSize: 12
                 horizontalAlignment: Text.AlignHCenter
@@ -253,7 +253,7 @@ Rectangle {
             }
 
             Text {
-                text: "Modifiche locali non committate nell'area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto."
+                text: qsTr("Uncommitted local changes in the working directory. Stage the files and create the commit below.")
                 color: inspector.theme.textMuted
                 font.pixelSize: 11
                 Layout.fillWidth: true
@@ -306,8 +306,8 @@ Rectangle {
             treeModel: inspector.treeItems
             treeScope: "commit:"
             emptyText: inspector.totalFilesCount === 0
-                ? (inspector.isMultiSelectMode ? "Nessuna modifica netta nei commit selezionati" : "Nessun file modificato in questo commit")
-                : "Nessun file corrisponde al filtro selezionato"
+                ? (inspector.isMultiSelectMode ? qsTr("No net changes in the selected commits") : qsTr("No files changed in this commit"))
+                : qsTr("No files match the selected filter")
             fileViewMode: inspector.fileViewMode
             selectedFile: inspector.selectedFile
             isWipSelected: inspector.isWipSelected

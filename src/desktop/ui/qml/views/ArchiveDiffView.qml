@@ -24,28 +24,28 @@ ColumnLayout {
         Rectangle {
             visible: archiveRoot.hasViewer && archiveRoot.diffViewer.archiveAddedCount > 0
             implicitHeight: 24; implicitWidth: arAddTxt.implicitWidth + 12; radius: 5; color: archiveRoot.theme.successBg; border.color: archiveRoot.theme.success
-            Text { id: arAddTxt; anchors.centerIn: parent; text: "+" + (archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveAddedCount : 0) + " aggiunti"; color: archiveRoot.theme.successText; font.pixelSize: 11; font.bold: true }
+            Text { id: arAddTxt; anchors.centerIn: parent; text: qsTr("+%1 added").arg((archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveAddedCount : 0)); color: archiveRoot.theme.successText; font.pixelSize: 11; font.bold: true }
         }
         Rectangle {
             visible: archiveRoot.hasViewer && archiveRoot.diffViewer.archiveModifiedCount > 0
             implicitHeight: 24; implicitWidth: arModTxt.implicitWidth + 12; radius: 5; color: archiveRoot.theme.warningBg; border.color: archiveRoot.theme.warning
-            Text { id: arModTxt; anchors.centerIn: parent; text: "~" + (archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveModifiedCount : 0) + " modificati"; color: archiveRoot.theme.warningText; font.pixelSize: 11; font.bold: true }
+            Text { id: arModTxt; anchors.centerIn: parent; text: qsTr("~%1 modified").arg((archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveModifiedCount : 0)); color: archiveRoot.theme.warningText; font.pixelSize: 11; font.bold: true }
         }
         Rectangle {
             visible: archiveRoot.hasViewer && archiveRoot.diffViewer.archiveRemovedCount > 0
             implicitHeight: 24; implicitWidth: arRemTxt.implicitWidth + 12; radius: 5; color: archiveRoot.theme.dangerBg; border.color: archiveRoot.theme.danger
-            Text { id: arRemTxt; anchors.centerIn: parent; text: "-" + (archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveRemovedCount : 0) + " rimossi"; color: archiveRoot.theme.dangerText; font.pixelSize: 11; font.bold: true }
+            Text { id: arRemTxt; anchors.centerIn: parent; text: qsTr("-%1 removed").arg((archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveRemovedCount : 0)); color: archiveRoot.theme.dangerText; font.pixelSize: 11; font.bold: true }
         }
         Rectangle {
             visible: archiveRoot.hasViewer && archiveRoot.diffViewer.archiveUnchangedCount > 0
             implicitHeight: 24; implicitWidth: arUnchTxt.implicitWidth + 12; radius: 5; color: archiveRoot.theme.surfaceElevated; border.color: archiveRoot.theme.borderHighlight
-            Text { id: arUnchTxt; anchors.centerIn: parent; text: (archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveUnchangedCount : 0) + " invariati"; color: archiveRoot.theme.textMuted; font.pixelSize: 11 }
+            Text { id: arUnchTxt; anchors.centerIn: parent; text: qsTr("%1 unchanged").arg((archiveRoot.hasViewer ? archiveRoot.diffViewer.archiveUnchangedCount : 0)); color: archiveRoot.theme.textMuted; font.pixelSize: 11 }
         }
 
         Item { Layout.fillWidth: true }
 
         RichPreviewPillButton {
-            text: "Solo modifiche"
+            text: qsTr("Changes only")
             active: archiveRoot.archiveOnlyChanged
             onClicked: archiveRoot.archiveOnlyChanged = !archiveRoot.archiveOnlyChanged
         }
@@ -53,7 +53,7 @@ ColumnLayout {
         FluxTextField {
             Layout.preferredWidth: 220
             Layout.preferredHeight: 26
-            placeholderText: "Filtra file nell'archivio..."
+            placeholderText: qsTr("Filter files in the archive...")
             font.pixelSize: 11
             text: archiveRoot.archiveFilterText
             onTextChanged: archiveRoot.archiveFilterText = text

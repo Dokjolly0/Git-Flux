@@ -21,8 +21,8 @@ ColumnLayout {
 
         Text {
             text: hexRoot.hasViewer && hexRoot.diffViewer.hexTruncated
-                ? "Anteprima esadecimale (primi 4 KB)"
-                : "Dump esadecimale completo"
+                ? qsTr("Hex preview (first 4 KB)")
+                : qsTr("Full hex dump")
             color: hexRoot.theme.textMuted
             font.pixelSize: 11
             font.bold: true
@@ -38,7 +38,7 @@ ColumnLayout {
             Text {
                 id: hexDiffBadge
                 anchors.centerIn: parent
-                text: (hexRoot.hasViewer ? hexRoot.diffViewer.hexChangedRows : 0) + " righe modificate"
+                text: qsTr("%1 modified lines").arg((hexRoot.hasViewer ? hexRoot.diffViewer.hexChangedRows : 0))
                 color: hexRoot.theme.warningText
                 font.pixelSize: 10
                 font.bold: true
@@ -49,7 +49,7 @@ ColumnLayout {
 
         RichPreviewPillButton {
             visible: hexRoot.hasViewer && hexRoot.diffViewer.hasOldBlob && hexRoot.diffViewer.hasNewBlob
-            text: "Solo righe modificate"
+            text: qsTr("Modified lines only")
             active: hexRoot.hexOnlyChanged
             onClicked: hexRoot.hexOnlyChanged = !hexRoot.hexOnlyChanged
         }

@@ -31,7 +31,7 @@ ColumnLayout {
                 color: "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: "Originale (Base)"
+                    text: qsTr("Original (Base)")
                     color: splitRoot.theme.danger
                     font.pixelSize: 11
                     font.bold: true
@@ -50,7 +50,7 @@ ColumnLayout {
                 color: "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: "Modificato (Head)"
+                    text: qsTr("Modified (Head)")
                     color: splitRoot.theme.success
                     font.pixelSize: 11
                     font.bold: true
