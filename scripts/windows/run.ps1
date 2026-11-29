@@ -175,7 +175,12 @@ if ($VisualStudio) {
     Write-Host "🐛 Launching under Visual Studio Debugger..." -ForegroundColor Yellow
     $Devenv = Get-Command devenv.exe -ErrorAction SilentlyContinue
     if (-not $Devenv) {
-        $DevenvCandidates = @(
+        $DevenvCandidates = @()
+        $VsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path $VsWhere) {
+            $DevenvCandidates += & $VsWhere -latest -prerelease -products * -find "Common7\IDE\devenv.exe"
+        }
+        $DevenvCandidates += @(
             "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\devenv.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\devenv.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\devenv.exe"
