@@ -88,3 +88,24 @@ preferences that used to live in `QSettings` into the database, once:
   nothing is removed and the import is retried at the next launch.
 - A corrupted legacy state with every column hidden is ignored (defaults are kept).
 - Unrelated `QSettings` users (author avatar cache) are not touched.
+
+## SettingsViewModel and wiring
+
+`gf::desktop::SettingsViewModel` (`src/desktop/viewmodels/settings_viewmodel.*`) is a thin QML facade over
+`SettingsService`; it holds an `AppSettings` snapshot and contains no validation logic.
+
+| Property | Type | Notes |
+|---|---|---|
+| `language` | `"en"` / `"it"` | unsupported codes are ignored |
+| `availableLanguages` | `[{code, name}]` | names are native (`English`, `Italiano`) and not translated |
+| `cloneDefaultParentFolder` | string | trimmed |
+| `showRepositories` / `showGroups` / `showWorkspaces` | bool | hiding the last visible column is rejected |
+| `multiSelectViewMode` | `"total"` / `"by_commit"` | unsupported values are ignored |
+| `lastError` | string | cleared by the next successful change |
+
+When a change is rejected the matching `*Changed` signal is still emitted with the unchanged value so
+bound controls re-sync.
+
+Composition (`AppBootstrap::initialize`): `SqliteSettingsStore` -> `SettingsService` -> `SettingsViewModel`,
+exposed to QML as the `settingsVm` context property and registered as `GitFlux.Desktop.SettingsViewModel`.
+`AppBootstrap::settingsViewModel()` / `settingsService()` give access to the other desktop components.

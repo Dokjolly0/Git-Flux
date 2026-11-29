@@ -80,11 +80,14 @@ namespace gf::desktop
         m_repoStore = std::make_unique<infra::persistence::repositories::SqliteRepositoryStore>(*m_connection);
         m_groupStore = std::make_unique<infra::persistence::groups::SqliteGroupStore>(*m_connection);
         m_workspaceStore = std::make_unique<infra::persistence::workspaces::SqliteWorkspaceStore>(*m_connection);
+        m_settingsStore = std::make_unique<infra::persistence::settings::SqliteSettingsStore>(*m_connection);
 
         m_repoService = std::make_unique<repositories::bl::RepositoryService>(*m_repoStore);
         m_groupService = std::make_unique<groups::bl::GroupService>(*m_groupStore, *m_repoStore);
         m_workspaceService = std::make_unique<workspaces::bl::WorkspaceService>(
             *m_workspaceStore, *m_groupStore, *m_repoStore);
+        m_settingsService = std::make_unique<settings::bl::SettingsService>(*m_settingsStore);
+        m_settingsVm = std::make_unique<SettingsViewModel>(*m_settingsService);
 
         auto gitDiscovery = infra::git::GitDiscovery::discover();
         std::filesystem::path gitExe = gitDiscovery
@@ -223,6 +226,8 @@ namespace gf::desktop
                                                                      "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<ThemeManager>("GitFlux.Desktop", 1, 0, "ThemeManager",
                                                  "Theme manager managed by bootstrap");
+        qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
+                                                      "ViewModel managed by bootstrap");
 
         auto* rootCtx = engine.rootContext();
         engine.addImageProvider(QStringLiteral("diffpreview"), new DiffImageProvider());
@@ -232,6 +237,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("terminalSessionVm"), m_terminalVm.get());
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
+        rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
@@ -250,6 +256,16 @@ namespace gf::desktop
     ThemeManager& AppBootstrap::themeManager() noexcept
     {
         return *m_themeManager;
+    }
+
+    SettingsViewModel& AppBootstrap::settingsViewModel() noexcept
+    {
+        return *m_settingsVm;
+    }
+
+    settings::bl::SettingsService& AppBootstrap::settingsService() noexcept
+    {
+        return *m_settingsService;
     }
 
     repositories::bl::RepositoryService& AppBootstrap::repositoryService() noexcept

@@ -4,9 +4,11 @@
 #include "infrastructure/persistence/repositories/sqlite_repository_store.hpp"
 #include "infrastructure/persistence/groups/sqlite_group_store.hpp"
 #include "infrastructure/persistence/workspaces/sqlite_workspace_store.hpp"
+#include "infrastructure/persistence/settings/sqlite_settings_store.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
+#include "core/modules/settings/bl/settings_service.hpp"
 #include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/modules/git/bl/git_diff_service.hpp"
@@ -28,6 +30,7 @@
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/viewmodels/git_profiles_viewmodel.hpp"
@@ -62,6 +65,8 @@ namespace gf::desktop
         [[nodiscard]] HomeHubViewModel& homeHubViewModel() noexcept;
         [[nodiscard]] WorkspaceSessionViewModel& workspaceSessionViewModel() noexcept;
         [[nodiscard]] ThemeManager& themeManager() noexcept;
+        [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
+        [[nodiscard]] settings::bl::SettingsService& settingsService() noexcept;
         [[nodiscard]] repositories::bl::RepositoryService& repositoryService() noexcept;
         [[nodiscard]] groups::bl::GroupService& groupService() noexcept;
         [[nodiscard]] workspaces::bl::WorkspaceService& workspaceService() noexcept;
@@ -74,10 +79,12 @@ namespace gf::desktop
         std::unique_ptr<infra::persistence::repositories::SqliteRepositoryStore> m_repoStore;
         std::unique_ptr<infra::persistence::groups::SqliteGroupStore> m_groupStore;
         std::unique_ptr<infra::persistence::workspaces::SqliteWorkspaceStore> m_workspaceStore;
+        std::unique_ptr<infra::persistence::settings::SqliteSettingsStore> m_settingsStore;
 
         std::unique_ptr<repositories::bl::RepositoryService> m_repoService;
         std::unique_ptr<groups::bl::GroupService> m_groupService;
         std::unique_ptr<workspaces::bl::WorkspaceService> m_workspaceService;
+        std::unique_ptr<settings::bl::SettingsService> m_settingsService;
 
         std::unique_ptr<infra::git::NativeGitCommandExecutor> m_gitExecutor;
         std::unique_ptr<infra::git::NativeRepositoryGitOps> m_gitOps;
@@ -105,6 +112,7 @@ namespace gf::desktop
         std::unique_ptr<TerminalSessionViewModel> m_terminalVm;
         std::unique_ptr<WorkspaceSessionViewModel> m_workspaceSessionVm;
         std::unique_ptr<BatchOperationsViewModel> m_batchOperationsVm;
+        std::unique_ptr<SettingsViewModel> m_settingsVm;
 
         std::unique_ptr<infra::persistence::profiles::SqliteProfileStore> m_profileStore;
         std::unique_ptr<infra::security::CryptoVault> m_cryptoVault;
