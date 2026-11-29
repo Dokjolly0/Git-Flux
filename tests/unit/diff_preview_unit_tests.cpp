@@ -1,0 +1,469 @@
+#include "support/viewmodel_test_prelude.hpp"
+#include "support/mock_full_git_ops.hpp"
+
+
+#include "desktop/services/diff_file_inspector.hpp"
+#include "desktop/services/diff_image_provider.hpp"
+#include <QBuffer>
+#include <QImage>
+
+namespace
+{
+    std::string makeTestPngBytes(int width, int height, QColor fillColor, bool drawRedBox = false)
+    {
+        QImage img(width, height, QImage::Format_ARGB32);
+        img.fill(fillColor);
+        if (drawRedBox)
+        {
+            for (int y = 0; y < height / 2; ++y)
+            {
+                for (int x = 0; x < width / 2; ++x)
+                {
+                    img.setPixelColor(x, y, QColor(220, 38, 38, 255));
+                }
+            }
+        }
+        QByteArray ba;
+        QBuffer buf(&ba);
+        buf.open(QIODevice::WriteOnly);
+        img.save(&buf, "PNG");
+        return std::string(ba.constData(), static_cast<std::size_t>(ba.size()));
+    }
+
+    // Builds a minimal valid uncompressed (stored) ZIP archive with the given entries.
+    std::string makeTestZipBytes(const std::vector<std::pair<std::string, std::string>>& files)
+    {
+        auto pushLE16 = [](std::string& s, std::uint16_t v)
+        {
+            s.push_back(static_cast<char>(v & 0xFF));
+            s.push_back(static_cast<char>((v >> 8) & 0xFF));
+        };
+        auto pushLE32 = [](std::string& s, std::uint32_t v)
+        {
+            s.push_back(static_cast<char>(v & 0xFF));
+            s.push_back(static_cast<char>((v >> 8) & 0xFF));
+            s.push_back(static_cast<char>((v >> 16) & 0xFF));
+            s.push_back(static_cast<char>((v >> 24) & 0xFF));
+        };
+        auto simpleHash = [](const std::string& data) -> std::uint32_t
+        {
+            std::uint32_t h = 2166136261u;
+            for (unsigned char c : data) h = (h ^ c) * 16777619u;
+            return h;
+        };
+
+        std::string zip;
+        struct CdRec { std::string name; std::uint32_t crc; std::uint32_t size; std::uint32_t offset; };
+        std::vector<CdRec> records;
+
+        for (const auto& [name, content] : files)
+        {
+            const std::uint32_t offset = static_cast<std::uint32_t>(zip.size());
+            const std::uint32_t crc = simpleHash(content);
+            const std::uint32_t sz = static_cast<std::uint32_t>(content.size());
+            pushLE32(zip, 0x04034b50u);
+            pushLE16(zip, 20); pushLE16(zip, 0); pushLE16(zip, 0); pushLE16(zip, 0); pushLE16(zip, 0);
+            pushLE32(zip, crc); pushLE32(zip, sz); pushLE32(zip, sz);
+            pushLE16(zip, static_cast<std::uint16_t>(name.size())); pushLE16(zip, 0);
+            zip.append(name);
+            zip.append(content);
+            records.push_back({name, crc, sz, offset});
+        }
+
+        const std::uint32_t cdOffset = static_cast<std::uint32_t>(zip.size());
+        for (const auto& r : records)
+        {
+            pushLE32(zip, 0x02014b50u);
+            pushLE16(zip, 20); pushLE16(zip, 20); pushLE16(zip, 0); pushLE16(zip, 0);
+            pushLE16(zip, 0); pushLE16(zip, 0);
+            pushLE32(zip, r.crc); pushLE32(zip, r.size); pushLE32(zip, r.size);
+            pushLE16(zip, static_cast<std::uint16_t>(r.name.size()));
+            pushLE16(zip, 0); pushLE16(zip, 0); pushLE16(zip, 0); pushLE16(zip, 0);
+            pushLE32(zip, 0); pushLE32(zip, r.offset);
+            zip.append(r.name);
+        }
+        const std::uint32_t cdSize = static_cast<std::uint32_t>(zip.size()) - cdOffset;
+
+        pushLE32(zip, 0x06054b50u);
+        pushLE16(zip, 0); pushLE16(zip, 0);
+        pushLE16(zip, static_cast<std::uint16_t>(records.size()));
+        pushLE16(zip, static_cast<std::uint16_t>(records.size()));
+        pushLE32(zip, cdSize);
+        pushLE32(zip, cdOffset);
+        pushLE16(zip, 0);
+        return zip;
+    }
+
+    class MockBlobGitOps final : public MockFullGitOps
+    {
+    public:
+        std::map<std::string, gf::git::bo::FileBlob> blobsByRev;
+
+        std::expected<gf::git::bo::FileBlob, gf::git::ports::GitOpsError>
+        getFileBlob(const std::filesystem::path&, const std::string& revision, const std::string&, std::size_t) override
+        {
+            if (const auto it = blobsByRev.find(revision); it != blobsByRev.end())
+            {
+                return it->second;
+            }
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::PathNotFound,
+                .exitCode = 1,
+                .message = "not found",
+                .command = "git show"
+            });
+        }
+    };
+} // namespace
+
+
+TEST_CASE (
+"DiffViewModel - Context lines, Markdown preview, Rich Diff e evidenziazione multi-riga"
+,
+"[desktop][viewmodels][diff][markdown]"
+)
+ {
+    ensureQtApp();
+
+    MockFullGitOps mockOps;
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel diffVm(diffService);
+
+    const QString repoPath = QString::fromStdString(std::filesystem::temp_directory_path().string());
+
+    CHECK(diffVm.contextLines() == 10);
+    CHECK_FALSE(diffVm.isFullContext());
+    CHECK_FALSE(diffVm.isMarkdown());
+    CHECK_FALSE(diffVm.isMarkdownRendered());
+    CHECK(diffVm.showMarkdownRichDiff());
+
+    SECTION("Controllo dinamico delle righe di contesto e full-context toggle") {
+        QSignalSpy ctxSpy(&diffVm, &DiffViewModel::contextLinesChanged);
+        QSignalSpy loadedSpy(&diffVm, &DiffViewModel::diffLoaded);
+
+        gf::git::bo::DiffHunk hunk;
+        hunk.header = "@@ -1,2 +1,2 @@";
+        hunk.oldStartLine = 1;
+        hunk.newStartLine = 1;
+        hunk.lines = {
+            {.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 1, .newLineNumber = 1, .content = "int a = 1;"},
+            {.kind = gf::git::bo::DiffLineKind::Addition, .oldLineNumber = std::nullopt, .newLineNumber = 2, .content = "int b = 2;"}
+        };
+        mockOps.diffToReturn.oldPath = "src/main.cpp";
+        mockOps.diffToReturn.newPath = "src/main.cpp";
+        mockOps.diffToReturn.additionsCount = 1;
+        mockOps.diffToReturn.hunks = {hunk};
+
+        REQUIRE(diffVm.loadDiff(repoPath, "src/main.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 10);
+        CHECK(loadedSpy.count() == 1);
+
+        diffVm.setContextLines(25);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == 25);
+        CHECK(mockOps.lastContextLinesRequested == 25);
+        CHECK(ctxSpy.count() == 1);
+        CHECK(loadedSpy.count() == 2);
+
+        diffVm.expandContext(15);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == 40);
+        CHECK(mockOps.lastContextLinesRequested == 40);
+        CHECK(ctxSpy.count() == 2);
+
+        diffVm.toggleFullContext();
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == -1);
+        CHECK(diffVm.isFullContext());
+        CHECK(mockOps.lastContextLinesRequested == -1);
+
+        diffVm.toggleFullContext();
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == 40);
+        CHECK_FALSE(diffVm.isFullContext());
+        CHECK(mockOps.lastContextLinesRequested == 40);
+    }
+
+    SECTION("Markdown preview, TOC, blocchi box-drawing, Rich Diff e stato multi-riga negli hunk") {
+        const std::string mdContent =
+            "# Architettura\n"
+            "\n"
+            "Testo con class e https://example.com\n"
+            "\n"
+            "```text\n"
+            "file-service/\n"
+            "├── cmd/\n"
+            "├── tree/   # folders\n"
+            "└── README.md\n"
+            "```\n"
+            "\n"
+            "```go\n"
+            "func main() {}\n"
+            "```\n"
+            "\n"
+            "| Modulo | Stato |\n"
+            "| --- | --- |\n"
+            "| Core | OK |\n";
+
+        mockOps.fileContentToReturn = mdContent;
+
+        gf::git::bo::DiffHunk mdHunk;
+        mdHunk.header = "@@ -1,18 +1,18 @@";
+        mdHunk.oldStartLine = 1;
+        mdHunk.newStartLine = 1;
+        mdHunk.lines = {
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 1,  .newLineNumber = 1,  .content = "# Architettura"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 3,  .newLineNumber = 3,  .content = "Testo con class e https://example.com"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 5,  .newLineNumber = 5,  .content = "```text"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 6,  .newLineNumber = 6,  .content = "file-service/"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 7,  .newLineNumber = 7,  .content = "├── cmd/"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 8,  .newLineNumber = 8,  .content = "├── tree/   # folders"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 10, .newLineNumber = 10, .content = "```"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 12, .newLineNumber = 12, .content = "```go"},
+            {.kind = gf::git::bo::DiffLineKind::Addition, .oldLineNumber = std::nullopt, .newLineNumber = 13, .content = "func main() {}"},
+            {.kind = gf::git::bo::DiffLineKind::Context,  .oldLineNumber = 14, .newLineNumber = 14, .content = "```"}
+        };
+        mockOps.diffToReturn.oldPath = "README.md";
+        mockOps.diffToReturn.newPath = "README.md";
+        mockOps.diffToReturn.additionsCount = 1;
+        mockOps.diffToReturn.deletionsCount = 0;
+        mockOps.diffToReturn.hunks = {mdHunk};
+
+        REQUIRE(diffVm.loadDiff(repoPath, "README.md", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isMarkdown());
+        CHECK(diffVm.markdownSource() == QString::fromStdString(mdContent));
+        REQUIRE(diffVm.markdownToc().size() == 1);
+        CHECK(diffVm.markdownToc()[0].toMap()[QStringLiteral("anchor")].toString() == QStringLiteral("architettura"));
+
+        bool foundTreeCard = false;
+        bool foundGoCard = false;
+        bool foundTable = false;
+        for (const QVariant& item : diffVm.markdownBlocks()) {
+            const QVariantMap blk = item.toMap();
+            const QString kind = blk[QStringLiteral("kind")].toString();
+            if (kind == QStringLiteral("code")) {
+                const QString lang = blk[QStringLiteral("languageTag")].toString();
+                if (lang == QStringLiteral("text")) {
+                    foundTreeCard = true;
+                    CHECK(blk[QStringLiteral("rawText")].toString().contains(QStringLiteral("├── cmd/")));
+                    CHECK(blk[QStringLiteral("html")].toString().contains(QStringLiteral("├──")));
+                    CHECK_FALSE(blk[QStringLiteral("html")].toString().contains(QStringLiteral("#7F848E")));
+                } else if (lang == QStringLiteral("go")) {
+                    foundGoCard = true;
+                    CHECK(blk[QStringLiteral("changeStatus")].toString() == QStringLiteral("added"));
+                }
+            } else if (kind == QStringLiteral("table")) {
+                foundTable = true;
+            }
+        }
+        CHECK(foundTreeCard);
+        CHECK(foundGoCard);
+        CHECK(foundTable);
+
+        // Verify hunk line highlighting respects multi-line Markdown fence state
+        bool proseWithoutKeywordColor = false;
+        bool goLineWithKeywordColor = false;
+        for (int row = 0; row < diffVm.linesModel()->rowCount(); ++row) {
+            QModelIndex idx = diffVm.linesModel()->index(row, 0);
+            QString raw = diffVm.linesModel()->data(idx, DiffLineListModel::ContentRole).toString();
+            QString rich = diffVm.linesModel()->data(idx, DiffLineListModel::RichContentRole).toString();
+            if (raw.contains(QStringLiteral("Testo con class"))) {
+                proseWithoutKeywordColor = !rich.contains(QStringLiteral("#C678DD"));
+            } else if (raw == QStringLiteral("func main() {}")) {
+                goLineWithKeywordColor = rich.contains(QStringLiteral("#C678DD"));
+            }
+        }
+        CHECK(proseWithoutKeywordColor);
+        CHECK(goLineWithKeywordColor);
+
+        // Sticky rendered mode across non-md -> md transitions
+        QSignalSpy renderedSpy(&diffVm, &DiffViewModel::markdownRenderedChanged);
+        diffVm.setMarkdownRendered(true);
+        CHECK(diffVm.isMarkdownRendered());
+        CHECK(renderedSpy.count() == 1);
+
+        QSignalSpy richDiffSpy(&diffVm, &DiffViewModel::showMarkdownRichDiffChanged);
+        diffVm.setShowMarkdownRichDiff(false);
+        CHECK_FALSE(diffVm.showMarkdownRichDiff());
+        CHECK(richDiffSpy.count() == 1);
+
+        // Load a C++ file -> isMarkdownRendered becomes false automatically
+        mockOps.fileContentToReturn.clear();
+        gf::git::bo::DiffHunk cppHunk;
+        cppHunk.header = "@@ -1,1 +1,1 @@";
+        cppHunk.lines = {{.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 1, .content = "int x = 0;"}};
+        mockOps.diffToReturn.oldPath = "src/app.cpp";
+        mockOps.diffToReturn.newPath = "src/app.cpp";
+        mockOps.diffToReturn.hunks = {cppHunk};
+
+        REQUIRE(diffVm.loadDiff(repoPath, "src/app.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK_FALSE(diffVm.isMarkdown());
+        CHECK_FALSE(diffVm.isMarkdownRendered());
+        CHECK(diffVm.markdownBlocks().isEmpty());
+
+        // Switching back to .md remembers sticky rendered preference
+        mockOps.fileContentToReturn = "# Docs\n";
+        gf::git::bo::DiffHunk docsHunk;
+        docsHunk.header = "@@ -1,1 +1,1 @@";
+        docsHunk.lines = {{.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 1, .content = "# Docs"}};
+        mockOps.diffToReturn.oldPath = "DOCS.md";
+        mockOps.diffToReturn.newPath = "DOCS.md";
+        mockOps.diffToReturn.hunks = {docsHunk};
+
+        REQUIRE(diffVm.loadDiff(repoPath, "DOCS.md", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isMarkdown());
+        CHECK(diffVm.isMarkdownRendered());
+    }
+}
+
+TEST_CASE("DiffViewModel and DiffFileInspector preview images, archives, and binary files", "[viewmodel][diff][binary]")
+{
+    ensureQtApp();
+
+    SECTION("Modified PNG image exposes dimensions, pixel diff, and image provider URLs")
+    {
+        MockBlobGitOps mockOps;
+        mockOps.diffToReturn.oldPath = "assets/banner.png";
+        mockOps.diffToReturn.newPath = "assets/banner.png";
+        mockOps.diffToReturn.isBinary = true;
+
+        const std::string oldPng = makeTestPngBytes(32, 32, QColor(15, 23, 42, 255), false);
+        const std::string newPng = makeTestPngBytes(32, 32, QColor(15, 23, 42, 255), true);
+        mockOps.blobsByRev[":0"] = gf::git::bo::FileBlob{.bytes = oldPng, .totalSize = oldPng.size()};
+        mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = newPng, .totalSize = newPng.size()};
+
+        gf::git::bl::GitDiffService diffService(mockOps);
+        DiffViewModel vm(diffService);
+
+        REQUIRE(vm.loadDiff(QString::fromStdString(std::filesystem::temp_directory_path().string()),
+                            QStringLiteral("assets/banner.png"), QStringLiteral("unstaged")));
+        REQUIRE(vm.waitForIdle());
+
+        CHECK(vm.isBinary());
+        CHECK(vm.isRichPreviewRendered());
+        CHECK(vm.isImage());
+        CHECK(vm.hasVisualPreview());
+        CHECK(vm.fileKind() == "image");
+        CHECK(vm.formatBadge() == "PNG");
+        CHECK(vm.oldImageWidth() == 32);
+        CHECK(vm.oldImageHeight() == 32);
+        CHECK(vm.newImageWidth() == 32);
+        CHECK(vm.newImageHeight() == 32);
+        // Quarter of 32x32 image changed (25%)
+        CHECK(std::abs(vm.imageDiffPercent() - 25.0) < 0.5);
+        CHECK(vm.oldImageUrl().startsWith("image://diffpreview/"));
+        CHECK(vm.newImageUrl().startsWith("image://diffpreview/"));
+        CHECK(vm.diffImageUrl().startsWith("image://diffpreview/"));
+
+        gf::desktop::DiffImageProvider provider;
+        QSize sz;
+        const QString oldId = vm.oldImageUrl().mid(QStringLiteral("image://diffpreview/").size());
+        const QString diffId = vm.diffImageUrl().mid(QStringLiteral("image://diffpreview/").size());
+        CHECK(provider.requestImage(oldId, &sz, QSize()).size() == QSize(32, 32));
+        CHECK(provider.requestImage(diffId, &sz, QSize()).size() == QSize(32, 32));
+    }
+
+    SECTION("Switching repeatedly between image files produces unique monotonic image URLs")
+    {
+        MockBlobGitOps mockOps;
+        mockOps.diffToReturn.isBinary = true;
+        mockOps.diffToReturn.isNewFile = true;
+
+        const std::string pngA = makeTestPngBytes(64, 64, QColor(255, 0, 0, 255), false);
+        const std::string pngB = makeTestPngBytes(48, 48, QColor(0, 255, 0, 255), false);
+
+        gf::git::bl::GitDiffService diffService(mockOps);
+        DiffViewModel vm(diffService);
+        gf::desktop::DiffImageProvider provider;
+        const QString repo = QString::fromStdString(std::filesystem::temp_directory_path().string());
+
+        mockOps.diffToReturn.oldPath = "icons/a.png";
+        mockOps.diffToReturn.newPath = "icons/a.png";
+        mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = pngA, .totalSize = pngA.size()};
+        REQUIRE(vm.loadDiff(repo, QStringLiteral("icons/a.png"), QStringLiteral("untracked")));
+        REQUIRE(vm.waitForIdle());
+        const QString urlA1 = vm.newImageUrl();
+        CHECK(vm.newImageWidth() == 64);
+
+        mockOps.diffToReturn.oldPath = "icons/b.png";
+        mockOps.diffToReturn.newPath = "icons/b.png";
+        mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = pngB, .totalSize = pngB.size()};
+        REQUIRE(vm.loadDiff(repo, QStringLiteral("icons/b.png"), QStringLiteral("untracked")));
+        REQUIRE(vm.waitForIdle());
+        const QString urlB = vm.newImageUrl();
+        CHECK(vm.newImageWidth() == 48);
+        CHECK(urlB != urlA1);
+
+        QSize sz;
+        const QImage imgB = provider.requestImage(urlB.mid(QStringLiteral("image://diffpreview/").size()), &sz, QSize());
+        REQUIRE(imgB.size() == QSize(48, 48));
+        CHECK(imgB.pixelColor(0, 0).green() == 255);
+
+        // Switching back to a.png must also produce a brand-new URL
+        mockOps.diffToReturn.oldPath = "icons/a.png";
+        mockOps.diffToReturn.newPath = "icons/a.png";
+        mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = pngA, .totalSize = pngA.size()};
+        REQUIRE(vm.loadDiff(repo, QStringLiteral("icons/a.png"), QStringLiteral("untracked")));
+        REQUIRE(vm.waitForIdle());
+        const QString urlA2 = vm.newImageUrl();
+        CHECK(urlA2 != urlB);
+        CHECK(urlA2 != urlA1);
+        const QImage imgA2 = provider.requestImage(urlA2.mid(QStringLiteral("image://diffpreview/").size()), &sz, QSize());
+        REQUIRE(imgA2.size() == QSize(64, 64));
+        CHECK(imgA2.pixelColor(0, 0).red() == 255);
+    }
+
+    SECTION("ZIP archive diff classifies added, removed, modified, and unchanged entries")
+    {
+        const std::string oldZip = makeTestZipBytes({
+            {"keep.txt", "same"},
+            {"edit.txt", "before"},
+            {"gone.txt", "removed"}
+        });
+        const std::string newZip = makeTestZipBytes({
+            {"keep.txt", "same"},
+            {"edit.txt", "after-updated"},
+            {"added.txt", "hello"}
+        });
+
+        const auto insp = gf::desktop::DiffFileInspector::inspect(
+            "bundle.zip",
+            gf::git::bo::FileBlob{.bytes = oldZip, .totalSize = oldZip.size()},
+            gf::git::bo::FileBlob{.bytes = newZip, .totalSize = newZip.size()});
+
+        REQUIRE(insp.valid);
+        CHECK(insp.fileKind == "archive");
+        CHECK(insp.formatBadge == "ZIP");
+        CHECK(insp.archiveAddedCount == 1);
+        CHECK(insp.archiveRemovedCount == 1);
+        CHECK(insp.archiveModifiedCount == 1);
+        CHECK(insp.archiveUnchangedCount == 1);
+        CHECK(insp.archiveEntries.size() == 4);
+    }
+
+    SECTION("Generic binary, PDF, and Hex diff detect metadata and changed byte rows")
+    {
+        const std::string oldPdf = "%PDF-1.5\n1 0 obj << /Type /Page >> endobj\n<< /Title (Old Doc) >>";
+        const std::string newPdf = "%PDF-1.7\n1 0 obj << /Type /Page >> endobj\n2 0 obj << /Type /Page >> endobj\n<< /Title (New Doc) >>";
+
+        const auto insp = gf::desktop::DiffFileInspector::inspect(
+            "docs/spec.pdf",
+            gf::git::bo::FileBlob{.bytes = oldPdf, .totalSize = oldPdf.size()},
+            gf::git::bo::FileBlob{.bytes = newPdf, .totalSize = newPdf.size()});
+
+        REQUIRE(insp.valid);
+        CHECK(insp.fileKind == "pdf");
+        CHECK(insp.formatBadge == "PDF");
+        CHECK_FALSE(insp.oldSha256.isEmpty());
+        CHECK_FALSE(insp.newSha256.isEmpty());
+        CHECK(insp.oldSha256 != insp.newSha256);
+        CHECK(insp.hexChangedRows > 0);
+        CHECK_FALSE(insp.hexRows.isEmpty());
+        CHECK_FALSE(insp.metadataRows.isEmpty());
+    }
+}
+

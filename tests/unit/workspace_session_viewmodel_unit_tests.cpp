@@ -1,0 +1,479 @@
+#include "support/viewmodel_test_prelude.hpp"
+#include "support/mock_full_git_ops.hpp"
+
+
+class MockFsWatcherPort final : public gf::git::ports::IFsWatcherPort
+{
+public:
+    std::set<std::filesystem::path> watchedPaths;
+    gf::git::ports::FsRawEventCallback eventCb;
+
+    std::expected<void, gf::git::ports::FsWatcherError> watchRepository(const std::filesystem::path& repoPath) override
+    {
+        watchedPaths.insert(repoPath);
+        return {};
+    }
+
+    std::expected<void, gf::git::ports::FsWatcherError>
+    unwatchRepository(const std::filesystem::path& repoPath) override
+    {
+        watchedPaths.erase(repoPath);
+        return {};
+    }
+
+    bool isWatching(const std::filesystem::path& repoPath) const override
+    {
+        return watchedPaths.contains(repoPath);
+    }
+
+    void setEventCallback(gf::git::ports::FsRawEventCallback cb) override
+    {
+        eventCb = std::move(cb);
+    }
+};
+
+
+TEST_CASE (
+"WorkspaceSessionViewModel multi-tab orchestration"
+,
+"[viewmodel][session][tabs]"
+)
+ {
+    ensureQtApp();
+
+    TestContext ctx;
+    auto r1Res = ctx.repoService->registerRepository({
+        .localPath = ctx.repoAPath,
+        .displayName = "Repo 1"
+    });
+    REQUIRE(r1Res.has_value());
+
+    auto r2Res = ctx.repoService->registerRepository({
+        .localPath = ctx.repoBPath,
+        .displayName = "Repo 2"
+    });
+    REQUIRE(r2Res.has_value());
+
+    MockFullGitOps mockOps;
+    gf::git::bl::GitWorkingTreeService statusService(mockOps);
+    gf::git::bl::GitStagingService stagingService(mockOps);
+    gf::git::bl::GitDiffService diffService(mockOps);
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    gf::git::bl::GitStashService stashService(mockOps);
+    gf::git::bl::GitRebaseService rebaseService(mockOps);
+    gf::git::bl::GitConflictService conflictService(mockOps);
+
+    WorkspaceSessionViewModel sessionVm(
+        *ctx.repoService,
+        *ctx.workspaceService,
+        statusService,
+        stagingService,
+        diffService,
+        branchService,
+        historyService,
+        remoteMergeService,
+        stashService,
+        rebaseService,
+        conflictService
+    );
+
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.activeTabIndex() == -1);
+
+    QSignalSpy tabsSpy(&sessionVm, &WorkspaceSessionViewModel::tabsChanged);
+    QSignalSpy activeSpy(&sessionVm, &WorkspaceSessionViewModel::activeTabChanged);
+
+    // Open Repo 1
+    sessionVm.openRepository(QString::fromStdString(r1Res->id.value()), "Repo 1", QString::fromStdString(ctx.repoAPath.string()));
+    CHECK(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.tabs().size() == 1);
+    CHECK(sessionVm.activeTabIndex() == 0);
+    CHECK(sessionVm.activeRepoName().toStdString() == "Repo 1");
+    CHECK(sessionVm.activeRepoPath().toStdString() == ctx.repoAPath.string());
+
+    // Open Repo 2
+    sessionVm.openRepository(QString::fromStdString(r2Res->id.value()), "Repo 2", QString::fromStdString(ctx.repoBPath.string()));
+    CHECK(sessionVm.tabs().size() == 2);
+    CHECK(sessionVm.activeTabIndex() == 1);
+    CHECK(sessionVm.activeRepoName().toStdString() == "Repo 2");
+
+    // Re-opening Repo 1 switches to existing tab
+    sessionVm.openRepository(QString::fromStdString(r1Res->id.value()), "Repo 1", QString::fromStdString(ctx.repoAPath.string()));
+    CHECK(sessionVm.tabs().size() == 2);
+    CHECK(sessionVm.activeTabIndex() == 0);
+
+    // Close active tab
+    sessionVm.closeTab(0);
+    CHECK(sessionVm.tabs().size() == 1);
+    CHECK(sessionVm.activeTabIndex() == 0);
+    CHECK(sessionVm.activeRepoName().toStdString() == "Repo 2");
+
+    // Close last tab
+    sessionVm.closeTab(0);
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.activeTabIndex() == -1);
+
+    // Test openGroup orchestration: opens all repos in group, sets currentGroupName
+    QSignalSpy groupNameSpy(&sessionVm, &WorkspaceSessionViewModel::currentGroupNameChanged);
+    sessionVm.openGroup("Core Microservices", {
+        QString::fromStdString(r1Res->id.value()),
+        QString::fromStdString(r2Res->id.value())
+    });
+
+    CHECK(sessionVm.currentGroupName() == "Core Microservices");
+    CHECK(groupNameSpy.count() >= 1);
+    CHECK(sessionVm.tabs().size() == 2);
+    CHECK(sessionVm.hasOpenTabs());
+
+    // Closing all tabs clears group name
+    sessionVm.closeAllTabs();
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.currentGroupName().isEmpty());
+
+    // Test openWorkspace orchestration: closes previous tabs, sets workspace name, batch opens repos, activates tab 0
+    auto wsRes = ctx.workspaceService->createWorkspace("Production Team", {}, {r1Res->id, r2Res->id});
+    REQUIRE(wsRes.has_value());
+
+    sessionVm.openWorkspace(QString::fromStdString(wsRes->id.value()));
+    CHECK(sessionVm.currentGroupName() == "Production Team");
+    CHECK(sessionVm.tabs().size() == 2);
+    CHECK(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.activeTabIndex() == 0);
+    CHECK(sessionVm.activeRepoName().toStdString() == "Repo 1");
+
+    sessionVm.closeAllTabs();
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+}
+
+TEST_CASE (
+"WorkspaceSessionViewModel Rebase operations and state tracking"
+,
+"[viewmodel][session][rebase]"
+)
+ {
+    ensureQtApp();
+
+    TestContext ctx;
+    auto r1Res = ctx.repoService->registerRepository({
+        .localPath = ctx.repoAPath,
+        .displayName = "Repo Rebase"
+    });
+    REQUIRE(r1Res.has_value());
+
+    MockFullGitOps mockOps;
+    gf::git::bl::GitWorkingTreeService statusService(mockOps);
+    gf::git::bl::GitStagingService stagingService(mockOps);
+    gf::git::bl::GitDiffService diffService(mockOps);
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    gf::git::bl::GitStashService stashService(mockOps);
+    gf::git::bl::GitRebaseService rebaseService(mockOps);
+    gf::git::bl::GitConflictService conflictService(mockOps);
+
+    WorkspaceSessionViewModel sessionVm(
+        *ctx.repoService,
+        *ctx.workspaceService,
+        statusService,
+        stagingService,
+        diffService,
+        branchService,
+        historyService,
+        remoteMergeService,
+        stashService,
+        rebaseService,
+        conflictService
+    );
+
+    sessionVm.openRepository(QString::fromStdString(r1Res->id.value()), "Repo Rebase", QString::fromStdString(ctx.repoAPath.string()));
+    CHECK(sessionVm.hasOpenTabs());
+
+    CHECK_FALSE(sessionVm.isRebaseInProgress());
+
+    // Start rebase
+    QSignalSpy rebaseSucceededSpy(&sessionVm, &WorkspaceSessionViewModel::rebaseSucceeded);
+    bool rebaseStarted = sessionVm.startRebase("main");
+    CHECK(rebaseStarted);
+    REQUIRE(sessionVm.waitForIdle());
+    CHECK(mockOps.startRebaseCalled);
+    CHECK(rebaseSucceededSpy.count() == 1);
+
+    // Continue rebase
+    bool cont = sessionVm.continueRebase();
+    CHECK(cont);
+    REQUIRE(sessionVm.waitForIdle());
+    CHECK(mockOps.continueRebaseCalled);
+
+    // Skip rebase
+    bool skipped = sessionVm.skipRebase();
+    CHECK(skipped);
+    REQUIRE(sessionVm.waitForIdle());
+    CHECK(mockOps.skipRebaseCalled);
+
+    // Abort rebase
+    bool aborted = sessionVm.abortRebase();
+    CHECK(aborted);
+    REQUIRE(sessionVm.waitForIdle());
+    CHECK(mockOps.abortRebaseCalled);
+
+    // Sub-viewmodels accessors
+    CHECK(sessionVm.stashManager() != nullptr);
+    CHECK(sessionVm.conflictResolver() != nullptr);
+    CHECK(sessionVm.workingTree() != nullptr);
+}
+
+TEST_CASE (
+"WorkspaceSessionViewModel - Watcher Integration & Auto-Refresh"
+,
+"[desktop][viewmodels][watcher]"
+)
+ {
+    TestContext ctx;
+    auto r1Res = ctx.repoService->registerRepository({
+        .localPath = ctx.repoAPath,
+        .displayName = "Repo Auto-Refresh"
+    });
+    REQUIRE(r1Res.has_value());
+
+    MockFullGitOps mockOps;
+    gf::git::bl::GitWorkingTreeService statusService(mockOps);
+    gf::git::bl::GitStagingService stagingService(mockOps);
+    gf::git::bl::GitDiffService diffService(mockOps);
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    gf::git::bl::GitStashService stashService(mockOps);
+    gf::git::bl::GitRebaseService rebaseService(mockOps);
+    gf::git::bl::GitConflictService conflictService(mockOps);
+
+    MockFsWatcherPort watcherPort;
+    gf::git::bl::GitRepositoryWatcherService watcherService(watcherPort);
+
+    WorkspaceSessionViewModel sessionVm(
+        *ctx.repoService,
+        *ctx.workspaceService,
+        statusService,
+        stagingService,
+        diffService,
+        branchService,
+        historyService,
+        remoteMergeService,
+        stashService,
+        rebaseService,
+        conflictService,
+        &watcherService
+    );
+
+    // Opening repository starts watching
+    sessionVm.openRepository(QString::fromStdString(r1Res->id.value()), "Repo Auto-Refresh", QString::fromStdString(ctx.repoAPath.string()));
+    CHECK(sessionVm.hasOpenTabs());
+    CHECK(watcherPort.isWatching(ctx.repoAPath));
+
+    // Simulate an event arriving from file system
+    gf::git::bo::FsRawEvent event{
+        .repositoryPath = ctx.repoAPath,
+        .changedPath = ctx.repoAPath / ".git" / "HEAD",
+        .changeType = gf::git::bo::FsChangeType::Modified
+    };
+    watcherService.onRawEvent(event);
+    watcherService.flushAll();
+
+    // Process queued Qt events (QMetaObject::invokeMethod), then the asynchronous status read
+    QCoreApplication::processEvents();
+    REQUIRE(sessionVm.workingTree()->waitForIdle());
+
+    CHECK(mockOps.getStatusCalled);
+
+    // Test checkWorkingTreeUpdates
+    mockOps.getStatusCalled = false;
+    sessionVm.checkWorkingTreeUpdates();
+    REQUIRE(sessionVm.workingTree()->waitForIdle());
+    CHECK(mockOps.getStatusCalled);
+
+    // Closing repository tab stops watching
+    sessionVm.closeTab(0);
+    CHECK_FALSE(watcherPort.isWatching(ctx.repoAPath));
+}
+
+TEST_CASE("WorkspaceSessionViewModel clusters tabs by group and exposes multi-group badges", "[viewmodel][tabs][groups]")
+{
+    ensureQtApp();
+
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-tab-groups-vm-test";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    const auto repoApiDir = baseDir / "api";
+    const auto repoSharedDir = baseDir / "shared-core";
+    const auto repoPosDir = baseDir / "pos-ui";
+    const auto repoSoloDir = baseDir / "solo-tools";
+    for (const auto& dir : {repoApiDir, repoSharedDir, repoPosDir, repoSoloDir})
+    {
+        std::filesystem::create_directories(dir / ".git");
+    }
+
+    auto& repoService = bootstrap.repositoryService();
+    auto& groupService = bootstrap.groupService();
+    auto& wsService = bootstrap.workspaceService();
+    auto& homeVm = bootstrap.homeHubViewModel();
+    auto& sessionVm = bootstrap.workspaceSessionViewModel();
+
+    const auto rApi = repoService.registerRepository({.localPath = repoApiDir, .displayName = "api"}).value();
+    const auto rShared = repoService.registerRepository({.localPath = repoSharedDir, .displayName = "shared-core"}).value();
+    const auto rPos = repoService.registerRepository({.localPath = repoPosDir, .displayName = "pos-ui"}).value();
+    const auto rSolo = repoService.registerRepository({.localPath = repoSoloDir, .displayName = "solo-tools"}).value();
+
+    REQUIRE(homeVm.createGroup(QStringLiteral("Backend"),
+                               {QString::fromStdString(rApi.id.value()), QString::fromStdString(rShared.id.value())},
+                               QStringLiteral("#38BDF8")));
+    REQUIRE(homeVm.createGroup(QStringLiteral("POS"),
+                               {QString::fromStdString(rShared.id.value()), QString::fromStdString(rPos.id.value())},
+                               QStringLiteral("#34D399")));
+
+    const auto allGroups = groupService.getAllGroups().value();
+    REQUIRE(allGroups.size() == 2);
+    const auto grpBackend = allGroups[0].name == "Backend" ? allGroups[0] : allGroups[1];
+    const auto grpPos = allGroups[0].name == "POS" ? allGroups[0] : allGroups[1];
+
+    // GroupListModel exposes custom groupColor role
+    const auto* groupModel = homeVm.groupModel();
+    REQUIRE(groupModel->rowCount() == 2);
+    const auto backendItem = groupModel->findById(QString::fromStdString(grpBackend.id.value()));
+    REQUIRE(backendItem.has_value());
+    CHECK(backendItem->color == QStringLiteral("#38BDF8"));
+
+    // Create workspace with Backend, POS, and direct ungrouped repo solo-tools
+    const auto ws = wsService.createWorkspace("Workstation",
+                                              {grpBackend.id, grpPos.id},
+                                              {rSolo.id}).value();
+
+    // WorkspaceListModel exposes groupColors matching each group's resolved color
+    // and per-repository group colors/names for repos inside the workspace
+    homeVm.refreshAll();
+    const auto wsItem = homeVm.workspaceModel()->findById(QString::fromStdString(ws.id.value()));
+    REQUIRE(wsItem.has_value());
+    REQUIRE(wsItem->groupColors.size() == 2);
+    CHECK(wsItem->groupColors[0] == QStringLiteral("#38BDF8"));
+    CHECK(wsItem->groupColors[1] == QStringLiteral("#34D399"));
+    REQUIRE(wsItem->repositoryNames == QStringList({QStringLiteral("api"),
+                                                    QStringLiteral("shared-core"),
+                                                    QStringLiteral("pos-ui"),
+                                                    QStringLiteral("solo-tools")}));
+    REQUIRE(wsItem->repositoryGroupColors.size() == 4);
+    CHECK(wsItem->repositoryGroupColors[0].toStringList() == QStringList({QStringLiteral("#38BDF8")}));
+    CHECK(wsItem->repositoryGroupColors[1].toStringList() == QStringList({QStringLiteral("#38BDF8"), QStringLiteral("#34D399")}));
+    CHECK(wsItem->repositoryGroupColors[2].toStringList() == QStringList({QStringLiteral("#34D399")}));
+    CHECK(wsItem->repositoryGroupColors[3].toStringList().isEmpty());
+    REQUIRE(wsItem->repositoryGroupNames.size() == 4);
+    CHECK(wsItem->repositoryGroupNames[0].toStringList() == QStringList({QStringLiteral("Backend")}));
+    CHECK(wsItem->repositoryGroupNames[1].toStringList() == QStringList({QStringLiteral("Backend"), QStringLiteral("POS")}));
+    CHECK(wsItem->repositoryGroupNames[2].toStringList() == QStringList({QStringLiteral("POS")}));
+    CHECK(wsItem->repositoryGroupNames[3].toStringList().isEmpty());
+
+    const QModelIndex wsIdx = homeVm.workspaceModel()->index(0, 0);
+    CHECK(homeVm.workspaceModel()->data(wsIdx, WorkspaceListModel::RepositoryGroupColorsRole).toList().size() == 4);
+    CHECK(homeVm.workspaceModel()->data(wsIdx, WorkspaceListModel::RepositoryGroupNamesRole).toList().size() == 4);
+
+    sessionVm.openWorkspace(QString::fromStdString(ws.id.value()));
+    CHECK(sessionVm.sessionKind() == QStringLiteral("workspace"));
+    CHECK(sessionVm.tabs().size() == 4);
+
+    // Clusters: [Backend (api, shared-core)], [POS (pos-ui)], [Ungrouped (solo-tools)]
+    const auto clusters = sessionVm.tabClusters();
+    REQUIRE(clusters.size() == 3);
+
+    const auto c0 = clusters[0].toMap();
+    CHECK(c0.value("groupName").toString() == QStringLiteral("Backend"));
+    CHECK(c0.value("groupColor").toString() == QStringLiteral("#38BDF8"));
+    CHECK_FALSE(c0.value("isUngrouped").toBool());
+    const auto c0Tabs = c0.value("tabs").toList();
+    REQUIRE(c0Tabs.size() == 2);
+    CHECK(c0Tabs[0].toMap().value("name").toString() == QStringLiteral("api"));
+
+    // Shared repo sits in first opened group (Backend) and exposes BOTH groups for stacked dots + hover highlight
+    const auto sharedTab = c0Tabs[1].toMap();
+    CHECK(sharedTab.value("name").toString() == QStringLiteral("shared-core"));
+    CHECK(sharedTab.value("primaryGroupName").toString() == QStringLiteral("Backend"));
+    const auto sharedGroups = sharedTab.value("groups").toList();
+    REQUIRE(sharedGroups.size() == 2);
+    CHECK(sharedGroups[0].toMap().value("name").toString() == QStringLiteral("Backend"));
+    CHECK(sharedGroups[0].toMap().value("color").toString() == QStringLiteral("#38BDF8"));
+    CHECK(sharedGroups[1].toMap().value("name").toString() == QStringLiteral("POS"));
+    CHECK(sharedGroups[1].toMap().value("color").toString() == QStringLiteral("#34D399"));
+
+    const auto c1 = clusters[1].toMap();
+    CHECK(c1.value("groupName").toString() == QStringLiteral("POS"));
+    CHECK(c1.value("groupColor").toString() == QStringLiteral("#34D399"));
+    REQUIRE(c1.value("tabs").toList().size() == 1);
+    CHECK(c1.value("tabs").toList()[0].toMap().value("name").toString() == QStringLiteral("pos-ui"));
+
+    const auto c2 = clusters[2].toMap();
+    CHECK(c2.value("isUngrouped").toBool());
+    REQUIRE(c2.value("tabs").toList().size() == 1);
+    CHECK(c2.value("tabs").toList()[0].toMap().value("name").toString() == QStringLiteral("solo-tools"));
+
+    // Updating a group color via HomeHubViewModel refreshes open tabs and workspace repo colors automatically
+    REQUIRE(homeVm.updateGroupColor(QString::fromStdString(grpPos.id.value()), QStringLiteral("#FB7185")));
+    const auto updatedWsItem = homeVm.workspaceModel()->findById(QString::fromStdString(ws.id.value()));
+    REQUIRE(updatedWsItem.has_value());
+    REQUIRE(updatedWsItem->repositoryGroupColors.size() == 4);
+    CHECK(updatedWsItem->repositoryGroupColors[1].toStringList() == QStringList({QStringLiteral("#38BDF8"), QStringLiteral("#FB7185")}));
+    CHECK(updatedWsItem->repositoryGroupColors[2].toStringList() == QStringList({QStringLiteral("#FB7185")}));
+    const auto updatedClusters = sessionVm.tabClusters();
+    REQUIRE(updatedClusters.size() == 3);
+    CHECK(updatedClusters[1].toMap().value("groupColor").toString() == QStringLiteral("#FB7185"));
+    const auto updatedSharedGroups = updatedClusters[0].toMap().value("tabs").toList()[1].toMap().value("groups").toList();
+    REQUIRE(updatedSharedGroups.size() == 2);
+    CHECK(updatedSharedGroups[1].toMap().value("color").toString() == QStringLiteral("#FB7185"));
+
+    // Switching active tab inside workspace persists across close + reopen (and across other sessions)
+    CHECK(sessionVm.activeTabIndex() == 0);
+    sessionVm.setActiveTabIndex(2);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("pos-ui"));
+    sessionVm.closeAllTabs();
+
+    // Opening a single repository must not overwrite the workspace's last active repository
+    sessionVm.openRepository(QString::fromStdString(rApi.id.value()),
+                             QString::fromStdString(rApi.displayName),
+                             QString::fromStdString(rApi.localPath.string()));
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("api"));
+
+    sessionVm.openWorkspace(QString::fromStdString(ws.id.value()));
+    CHECK(sessionVm.tabs().size() == 4);
+    CHECK(sessionVm.activeTabIndex() == 2);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("pos-ui"));
+
+    // Switching to the direct repo, closing an earlier tab, closing all, and reopening restores solo-tools
+    sessionVm.setActiveTabIndex(3);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+    sessionVm.closeTab(0);
+    CHECK(sessionVm.tabs().size() == 3);
+    CHECK(sessionVm.activeTabIndex() == 2);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+    sessionVm.closeAllTabs();
+
+    sessionVm.openWorkspace(QString::fromStdString(ws.id.value()));
+    CHECK(sessionVm.tabs().size() == 4);
+    CHECK(sessionVm.activeTabIndex() == 3);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+
+    // Renaming and updating workspace color via HomeHubViewModel refreshes WorkspaceListModel and active session badge
+    REQUIRE(homeVm.renameWorkspace(QString::fromStdString(ws.id.value()), QStringLiteral("Main Workstation")));
+    REQUIRE(homeVm.updateWorkspaceColor(QString::fromStdString(ws.id.value()), QStringLiteral("#FBBF24")));
+    const auto renamedWsItem = homeVm.workspaceModel()->findById(QString::fromStdString(ws.id.value()));
+    REQUIRE(renamedWsItem.has_value());
+    CHECK(renamedWsItem->name == QStringLiteral("Main Workstation"));
+    CHECK(renamedWsItem->color == QStringLiteral("#FBBF24"));
+    const QModelIndex renamedWsIdx = homeVm.workspaceModel()->index(0, 0);
+    CHECK(homeVm.workspaceModel()->data(renamedWsIdx, WorkspaceListModel::ColorRole).toString() == QStringLiteral("#FBBF24"));
+    CHECK(sessionVm.currentGroupName() == QStringLiteral("Main Workstation"));
+    CHECK(sessionVm.currentGroupColor() == QStringLiteral("#FBBF24"));
+
+    sessionVm.closeAllTabs();
+    std::filesystem::remove_all(baseDir, ec);
+}
+

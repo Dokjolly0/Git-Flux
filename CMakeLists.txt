@@ -639,7 +639,22 @@ if (GF_BUILD_TESTING)
 
         # MVVM Unit Tests (ViewModels & Models with Catch2 + QSignalSpy)
         add_executable(gf_viewmodels_tests
-                tests/unit/viewmodels_unit_tests.cpp
+                tests/unit/list_models_unit_tests.cpp
+                tests/unit/branch_commit_history_models_unit_tests.cpp
+                tests/unit/home_hub_viewmodel_unit_tests.cpp
+                tests/unit/quick_open_viewmodel_unit_tests.cpp
+                tests/unit/working_tree_commit_box_unit_tests.cpp
+                tests/unit/workspace_session_viewmodel_unit_tests.cpp
+                tests/unit/branch_manager_async_unit_tests.cpp
+                tests/unit/branch_manager_operations_unit_tests.cpp
+                tests/unit/stash_manager_viewmodel_unit_tests.cpp
+                tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
+                tests/unit/batch_operations_viewmodel_unit_tests.cpp
+                tests/unit/diff_viewmodel_unit_tests.cpp
+                tests/unit/diff_preview_unit_tests.cpp
+                tests/unit/git_profiles_viewmodel_unit_tests.cpp
+                tests/unit/flux_ui_kit_qml_unit_tests.cpp
+                tests/unit/support/qt_app_cleanup_listener.cpp
                 tests/unit/terminal_viewmodel_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
