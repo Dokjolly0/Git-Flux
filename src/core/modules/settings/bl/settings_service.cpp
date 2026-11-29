@@ -1,0 +1,183 @@
+#include "core/modules/settings/bl/settings_service.hpp"
+#include "core/modules/settings/bo/setting_key.hpp"
+
+#include <string_view>
+#include <unordered_map>
+
+namespace gf::settings::bl
+{
+    namespace
+    {
+        namespace keys = bo::keys;
+
+        constexpr std::string_view kTrue = "true";
+        constexpr std::string_view kFalse = "false";
+
+        [[nodiscard]] constexpr std::string_view boolToString(const bool value) noexcept
+        {
+            return value ? kTrue : kFalse;
+        }
+
+        [[nodiscard]] bool parseBool(const std::string_view value, const bool fallback) noexcept
+        {
+            if (value == kTrue) return true;
+            if (value == kFalse) return false;
+            return fallback;
+        }
+
+        [[nodiscard]] SettingsServiceError toServiceError(const ports::SettingsStoreError& err)
+        {
+            return SettingsServiceError{
+                .kind = SettingsServiceError::Kind::StorageError,
+                .message = err.message
+            };
+        }
+
+        [[nodiscard]] constexpr std::string_view keyForColumn(const bo::HomeColumn column) noexcept
+        {
+            switch (column)
+            {
+            case bo::HomeColumn::Repositories: return keys::kShowRepositories;
+            case bo::HomeColumn::Groups: return keys::kShowGroups;
+            case bo::HomeColumn::Workspaces: return keys::kShowWorkspaces;
+            }
+            return keys::kShowRepositories;
+        }
+
+        [[nodiscard]] bool& columnFlag(bo::AppSettings& settings, const bo::HomeColumn column) noexcept
+        {
+            switch (column)
+            {
+            case bo::HomeColumn::Repositories: return settings.showRepositories;
+            case bo::HomeColumn::Groups: return settings.showGroups;
+            case bo::HomeColumn::Workspaces: return settings.showWorkspaces;
+            }
+            return settings.showRepositories;
+        }
+
+        using ValueMap = std::unordered_map<std::string, std::string>;
+
+        [[nodiscard]] const std::string* find(const ValueMap& values, const std::string_view key)
+        {
+            const auto it = values.find(std::string(key));
+            return it == values.end() ? nullptr : &it->second;
+        }
+    } // namespace
+
+    SettingsService::SettingsService(ports::ISettingsStore& store) noexcept
+        : store_(store)
+    {
+    }
+
+    std::expected<bo::AppSettings, SettingsServiceError> SettingsService::loadAll() const
+    {
+        const auto entries = store_.getAll();
+        if (!entries)
+        {
+            return std::unexpected(toServiceError(entries.error()));
+        }
+
+        ValueMap values;
+        for (const auto& [key, value] : *entries)
+        {
+            values.emplace(key, value);
+        }
+
+        bo::AppSettings settings;
+
+        if (const auto* v = find(values, keys::kLanguage))
+        {
+            settings.language = bo::parseLanguage(*v).value_or(settings.language);
+        }
+        if (const auto* v = find(values, keys::kCloneDefaultParentFolder))
+        {
+            settings.cloneDefaultParentFolder = *v;
+        }
+        if (const auto* v = find(values, keys::kMultiSelectViewMode))
+        {
+            settings.multiSelectViewMode = bo::parseMultiSelectViewMode(*v).value_or(settings.multiSelectViewMode);
+        }
+        for (const auto column : {bo::HomeColumn::Repositories, bo::HomeColumn::Groups, bo::HomeColumn::Workspaces})
+        {
+            if (const auto* v = find(values, keyForColumn(column)))
+            {
+                auto& flag = columnFlag(settings, column);
+                flag = parseBool(*v, flag);
+            }
+        }
+
+        // Repair a corrupted state where every column ended up hidden.
+        if (!settings.hasVisibleHomeColumn())
+        {
+            settings.showRepositories = true;
+            settings.showGroups = true;
+            settings.showWorkspaces = true;
+        }
+        return settings;
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setLanguage(const bo::AppLanguage language) const
+    {
+        return put(keys::kLanguage, bo::toCode(language));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setCloneDefaultParentFolder(const std::string_view folder) const
+    {
+        return put(keys::kCloneDefaultParentFolder, folder);
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setHomeColumnVisible(const bo::HomeColumn column, const bool visible) const
+    {
+        if (!visible)
+        {
+            const auto current = loadAll();
+            if (!current)
+            {
+                return std::unexpected(current.error());
+            }
+            auto next = *current;
+            columnFlag(next, column) = false;
+            if (!next.hasVisibleHomeColumn())
+            {
+                return std::unexpected(SettingsServiceError{
+                    .kind = SettingsServiceError::Kind::LastVisibleHomeColumn,
+                    .message = "At least one Home column must remain visible"
+                });
+            }
+        }
+        return put(keyForColumn(column), boolToString(visible));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setMultiSelectViewMode(const bo::MultiSelectViewMode mode) const
+    {
+        return put(keys::kMultiSelectViewMode, bo::toCode(mode));
+    }
+
+    std::expected<bool, SettingsServiceError> SettingsService::isLegacyImportDone() const
+    {
+        const auto value = store_.get(keys::kLegacyImportDone);
+        if (!value)
+        {
+            return std::unexpected(toServiceError(value.error()));
+        }
+        return value->has_value() && parseBool(**value, false);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const
+    {
+        return put(keys::kLegacyImportDone, kTrue);
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::put(const std::string_view key, const std::string_view value) const
+    {
+        if (const auto res = store_.set(key, value); !res)
+        {
+            return std::unexpected(toServiceError(res.error()));
+        }
+        return {};
+    }
+} // namespace gf::settings::bl

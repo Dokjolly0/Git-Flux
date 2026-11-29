@@ -1,0 +1,57 @@
+#pragma once
+
+#include "core/modules/settings/bo/app_language.hpp"
+#include "core/modules/settings/bo/app_settings.hpp"
+#include "core/modules/settings/bo/home_column.hpp"
+#include "core/modules/settings/bo/multi_select_view_mode.hpp"
+#include "core/modules/settings/ports/settings_store.hpp"
+
+#include <expected>
+#include <string>
+#include <string_view>
+
+namespace gf::settings::bl
+{
+    struct SettingsServiceError
+    {
+        enum class Kind
+        {
+            LastVisibleHomeColumn, // at least one Home column must stay visible
+            StorageError
+        };
+
+        Kind kind = Kind::StorageError;
+        std::string message;
+    };
+
+    class SettingsService
+    {
+    public:
+        explicit SettingsService(ports::ISettingsStore& store) noexcept;
+
+        /// Loads every setting; missing or invalid persisted values fall back to the defaults.
+        [[nodiscard]] std::expected<bo::AppSettings, SettingsServiceError> loadAll() const;
+
+        [[nodiscard]] std::expected<void, SettingsServiceError> setLanguage(bo::AppLanguage language) const;
+
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setCloneDefaultParentFolder(std::string_view folder) const;
+
+        /// Rejects hiding the last visible column (LastVisibleHomeColumn).
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setHomeColumnVisible(bo::HomeColumn column, bool visible) const;
+
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setMultiSelectViewMode(bo::MultiSelectViewMode mode) const;
+
+        /// Internal flag used by the one-shot QSettings import.
+        [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> markLegacyImportDone() const;
+
+    private:
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        put(std::string_view key, std::string_view value) const;
+
+        ports::ISettingsStore& store_;
+    };
+} // namespace gf::settings::bl

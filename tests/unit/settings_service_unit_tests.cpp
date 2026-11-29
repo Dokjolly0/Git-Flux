@@ -1,0 +1,106 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "core/modules/settings/bl/settings_service.hpp"
+#include "support/fake_settings_store.hpp"
+
+using namespace gf::settings::bo;
+using gf::settings::bl::SettingsService;
+using gf::settings::bl::SettingsServiceError;
+using gf::tests::FakeSettingsStore;
+
+TEST_CASE("SettingsService loads defaults from an empty store", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    REQUIRE(*loaded == AppSettings{});
+}
+
+TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setLanguage(AppLanguage::Italian));
+    REQUIRE(service.setCloneDefaultParentFolder("D:/Projects"));
+    REQUIRE(service.setMultiSelectViewMode(MultiSelectViewMode::ByCommit));
+    REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->language == AppLanguage::Italian);
+    REQUIRE(loaded->cloneDefaultParentFolder == "D:/Projects");
+    REQUIRE(loaded->multiSelectViewMode == MultiSelectViewMode::ByCommit);
+    REQUIRE(loaded->showRepositories);
+    REQUIRE_FALSE(loaded->showGroups);
+    REQUIRE(loaded->showWorkspaces);
+    REQUIRE(store.data.at("general.language") == "it");
+}
+
+TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    store.data["general.language"] = "klingon";
+    store.data["commits.multi_select_view_mode"] = "nope";
+    store.data["appearance.home.show_groups"] = "maybe";
+    const SettingsService service(store);
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    REQUIRE(*loaded == AppSettings{});
+}
+
+TEST_CASE("SettingsService refuses to hide the last visible Home column", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setHomeColumnVisible(HomeColumn::Repositories, false));
+    REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
+
+    const auto res = service.setHomeColumnVisible(HomeColumn::Workspaces, false);
+    REQUIRE_FALSE(res.has_value());
+    REQUIRE(res.error().kind == SettingsServiceError::Kind::LastVisibleHomeColumn);
+    REQUIRE(service.loadAll()->showWorkspaces);
+
+    // Showing a column again is always allowed.
+    REQUIRE(service.setHomeColumnVisible(HomeColumn::Repositories, true));
+}
+
+TEST_CASE("SettingsService repairs a state with every column hidden", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    store.data["appearance.home.show_repositories"] = "false";
+    store.data["appearance.home.show_groups"] = "false";
+    store.data["appearance.home.show_workspaces"] = "false";
+    const SettingsService service(store);
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->hasVisibleHomeColumn());
+}
+
+TEST_CASE("SettingsService tracks the legacy import flag", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.isLegacyImportDone().value() == false);
+    REQUIRE(service.markLegacyImportDone());
+    REQUIRE(service.isLegacyImportDone().value() == true);
+}
+
+TEST_CASE("SettingsService maps storage failures", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    store.failing = true;
+    const SettingsService service(store);
+
+    const auto loaded = service.loadAll();
+    REQUIRE_FALSE(loaded.has_value());
+    REQUIRE(loaded.error().kind == SettingsServiceError::Kind::StorageError);
+    REQUIRE(loaded.error().message == "boom");
+    REQUIRE_FALSE(service.setLanguage(AppLanguage::Italian).has_value());
+}

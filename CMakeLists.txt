@@ -78,6 +78,7 @@ add_library(gf_application STATIC
         src/core/modules/repositories/bl/repository_service.cpp
         src/core/modules/groups/bl/group_service.cpp
         src/core/modules/workspaces/bl/workspace_service.cpp
+        src/core/modules/settings/bl/settings_service.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
         src/core/modules/syntax/syntax_markdown_highlighter.cpp
@@ -576,6 +577,7 @@ if (GF_BUILD_TESTING)
             tests/unit/crypto_and_profiles_unit_tests.cpp
             tests/unit/terminal_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
+            tests/unit/settings_service_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native

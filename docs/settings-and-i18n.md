@@ -33,3 +33,16 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.
+
+## Store port and service
+
+- `ports::ISettingsStore` - raw key/value persistence (`get`, `set`, `getAll`, `remove`) returning
+  `std::expected<_, SettingsStoreError>`. Typing and validation are not its concern.
+- `bl::SettingsService` - the only entry point for the rest of the application:
+  - `loadAll()` returns `AppSettings`; missing or invalid persisted values fall back to defaults,
+    and a state with every Home column hidden is repaired (all shown).
+  - `setLanguage`, `setCloneDefaultParentFolder`, `setMultiSelectViewMode`, `setHomeColumnVisible`.
+  - `setHomeColumnVisible(column, false)` fails with `LastVisibleHomeColumn` when it would hide
+    the last visible column (rule previously enforced in `HomeHubViewModel`).
+  - `isLegacyImportDone` / `markLegacyImportDone` back the one-shot `QSettings` import.
+- Tests use `tests/unit/support/fake_settings_store.hpp` (in-memory store with a failure switch).
