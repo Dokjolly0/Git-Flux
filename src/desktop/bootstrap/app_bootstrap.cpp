@@ -90,7 +90,7 @@ namespace gf::desktop
         m_workspaceService = std::make_unique<workspaces::bl::WorkspaceService>(
             *m_workspaceStore, *m_groupStore, *m_repoStore);
         m_settingsService = std::make_unique<settings::bl::SettingsService>(*m_settingsStore);
-        importLegacySettings();
+        prepareSettings();
         m_settingsVm = std::make_unique<SettingsViewModel>(*m_settingsService);
 
         auto gitDiscovery = infra::git::GitDiscovery::discover();
@@ -235,6 +235,19 @@ namespace gf::desktop
         qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
                                                       "ViewModel managed by bootstrap");
 
+        // Install the translator before any QML is loaded, then follow runtime language changes.
+        m_languageManager = std::make_unique<LanguageManager>(&engine);
+        m_languageManager->apply(settings::bo::parseLanguage(m_settingsVm->language().toStdString())
+                                     .value_or(settings::bo::kDefaultLanguage));
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::languageChanged, m_languageManager.get(),
+                         [manager = m_languageManager.get()](const QString& code)
+                         {
+                             if (const auto language = settings::bo::parseLanguage(code.toStdString()))
+                             {
+                                 manager->apply(*language);
+                             }
+                         });
+
         auto* rootCtx = engine.rootContext();
         engine.addImageProvider(QStringLiteral("diffpreview"), new DiffImageProvider());
         rootCtx->setContextProperty(QStringLiteral("homeHubVm"), m_homeHubVm.get());
@@ -264,13 +277,30 @@ namespace gf::desktop
         return *m_themeManager;
     }
 
-    void AppBootstrap::importLegacySettings()
+    void AppBootstrap::prepareSettings()
     {
-        // The in-memory database is only used by tests: never touch the real user QSettings there.
+        // The in-memory database is only used by tests: never touch the real user QSettings or
+        // depend on the system locale there.
         if (m_dbPath == ":memory:")
         {
             return;
         }
+        importLegacySettings();
+        ensureLanguageConfigured();
+    }
+
+    void AppBootstrap::ensureLanguageConfigured()
+    {
+        const auto configured = m_settingsService->isLanguageConfigured();
+        if (configured && !*configured)
+        {
+            // First run: follow the system language and store it so later runs are stable.
+            (void)m_settingsService->setLanguage(LanguageManager::detectSystemLanguage());
+        }
+    }
+
+    void AppBootstrap::importLegacySettings()
+    {
         QSettings legacy;
         if (const auto res = LegacySettingsImporter::run(legacy, *m_settingsService); !res)
         {

@@ -22,6 +22,7 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "support/qt_test_app.hpp"
 #include "core/modules/git/ports/repository_git_ops.hpp"
 #include "core/modules/git/ports/fs_watcher_port.hpp"
 #include "core/modules/git/bl/git_working_tree_service.hpp"
@@ -81,23 +82,7 @@ using namespace gf::workspaces::bl;
 
 namespace
 {
-    static int s_argc = 1;
-    static char s_appName[] = "gf_viewmodels_tests";
-    static char* s_argv[] = {s_appName, nullptr};
-
-    void ensureQtApp()
-    {
-        if (!QCoreApplication::instance())
-        {
-            if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH") && std::filesystem::exists(
-                "C:/Qt/6.6.2/msvc2019_64/plugins"))
-            {
-                qputenv("QT_PLUGIN_PATH", "C:/Qt/6.6.2/msvc2019_64/plugins");
-            }
-            qputenv("QT_QPA_PLATFORM", "offscreen");
-            new QGuiApplication(s_argc, s_argv);
-        }
-    }
+    using gf::tests::ensureQtApp;
 
     struct QtAppCleanupListener : Catch::EventListenerBase
     {

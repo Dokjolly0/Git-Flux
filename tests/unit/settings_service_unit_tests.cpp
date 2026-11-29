@@ -82,6 +82,23 @@ TEST_CASE("SettingsService repairs a state with every column hidden", "[unit][se
     REQUIRE(loaded->hasVisibleHomeColumn());
 }
 
+TEST_CASE("SettingsService reports whether a language was ever stored", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.isLanguageConfigured().value() == false);
+
+    store.data["general.language"] = "klingon"; // invalid value does not count
+    REQUIRE(service.isLanguageConfigured().value() == false);
+
+    REQUIRE(service.setLanguage(AppLanguage::English));
+    REQUIRE(service.isLanguageConfigured().value() == true);
+
+    store.failing = true;
+    REQUIRE_FALSE(service.isLanguageConfigured().has_value());
+}
+
 TEST_CASE("SettingsService tracks the legacy import flag", "[unit][settings][service]")
 {
     FakeSettingsStore store;

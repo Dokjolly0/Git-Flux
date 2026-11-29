@@ -121,6 +121,16 @@ namespace gf::settings::bl
         return put(keys::kLanguage, bo::toCode(language));
     }
 
+    std::expected<bool, SettingsServiceError> SettingsService::isLanguageConfigured() const
+    {
+        const auto value = store_.get(keys::kLanguage);
+        if (!value)
+        {
+            return std::unexpected(toServiceError(value.error()));
+        }
+        return value->has_value() && bo::parseLanguage(**value).has_value();
+    }
+
     std::expected<void, SettingsServiceError>
     SettingsService::setCloneDefaultParentFolder(const std::string_view folder) const
     {

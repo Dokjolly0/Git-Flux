@@ -34,6 +34,9 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setLanguage(bo::AppLanguage language) const;
 
+        /// True once a language has been stored (explicitly chosen or auto-detected at first run).
+        [[nodiscard]] std::expected<bool, SettingsServiceError> isLanguageConfigured() const;
+
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setCloneDefaultParentFolder(std::string_view folder) const;
 

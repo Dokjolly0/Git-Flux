@@ -252,7 +252,7 @@ if (GF_BUILD_DESKTOP)
         endif ()
     endif ()
 
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network)
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network LinguistTools)
     if (GF_BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Test)
     endif ()
@@ -303,6 +303,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
             src/desktop/services/legacy_settings_importer.cpp
+            src/desktop/i18n/language_manager.cpp
             src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
@@ -491,6 +492,12 @@ if (GF_BUILD_DESKTOP)
     target_compile_options(git_flux PRIVATE
             $<$<CXX_COMPILER_ID:MSVC>:/wd4702>
     )
+    # Translations: English is the source language (no .ts needed); Italian is embedded as :/i18n/git_flux_it.qm.
+    # Run the `update_translations` target to refresh the .ts files after changing qsTr()/tr() strings.
+    qt_add_translations(git_flux
+            TS_FILES src/desktop/translations/git_flux_it.ts
+    )
+
     gf_deploy_runtime_dlls(git_flux)
 
     # Installation rules
@@ -629,6 +636,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
+                tests/unit/language_manager_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels

@@ -30,6 +30,7 @@
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/i18n/language_manager.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
@@ -66,6 +67,8 @@ namespace gf::desktop
         [[nodiscard]] WorkspaceSessionViewModel& workspaceSessionViewModel() noexcept;
         [[nodiscard]] ThemeManager& themeManager() noexcept;
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
+        /// Available after registerWithQml().
+        [[nodiscard]] LanguageManager* languageManager() noexcept { return m_languageManager.get(); }
         [[nodiscard]] settings::bl::SettingsService& settingsService() noexcept;
         [[nodiscard]] repositories::bl::RepositoryService& repositoryService() noexcept;
         [[nodiscard]] groups::bl::GroupService& groupService() noexcept;
@@ -74,7 +77,9 @@ namespace gf::desktop
         static std::filesystem::path defaultDatabasePath();
 
     private:
+        void prepareSettings();
         void importLegacySettings();
+        void ensureLanguageConfigured();
         void linkMultiSelectViewMode();
 
         std::filesystem::path m_dbPath;
@@ -116,6 +121,7 @@ namespace gf::desktop
         std::unique_ptr<WorkspaceSessionViewModel> m_workspaceSessionVm;
         std::unique_ptr<BatchOperationsViewModel> m_batchOperationsVm;
         std::unique_ptr<SettingsViewModel> m_settingsVm;
+        std::unique_ptr<LanguageManager> m_languageManager;
 
         std::unique_ptr<infra::persistence::profiles::SqliteProfileStore> m_profileStore;
         std::unique_ptr<infra::security::CryptoVault> m_cryptoVault;

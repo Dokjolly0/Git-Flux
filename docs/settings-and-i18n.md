@@ -126,3 +126,37 @@ exposed to QML as the `settingsVm` context property and registered as `GitFlux.D
   still switch the mode for the current session.
 - `AppBootstrap::importLegacySettings` runs the legacy import before the ViewModels are created; it is
   skipped for the in-memory database used by tests so the real user `QSettings` are never modified.
+
+## Localization (i18n)
+
+English is the **source language** of the code: every user-visible string is written in English inside
+`qsTr()` (QML) or `tr()` / `QCoreApplication::translate()` (C++). English therefore needs no `.ts` file and
+no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compiled to
+`:/i18n/git_flux_it.qm` and embedded in the executable by `qt_add_translations` (see `CMakeLists.txt`).
+
+### LanguageManager (`src/desktop/i18n/language_manager.*`)
+
+- `apply(AppLanguage)` removes the installed `QTranslator`, installs the one for the new language (none for
+  English), updates the default `QLocale` and calls `QQmlEngine::retranslate()` so every `qsTr()` binding is
+  re-evaluated: switching language needs no restart.
+- The translator comes from an injectable `TranslatorFactory` (default: `resourceTranslatorFactory()`), which
+  keeps the manager unit-testable without `.qm` files. A missing translation falls back to the source text.
+- `detectSystemLanguage()` returns Italian for Italian system locales and English otherwise.
+
+### Which language is used
+
+1. First run (no stored value): the system language is detected and **stored** in the database
+   (`SettingsService::isLanguageConfigured()` tells whether a value exists). Skipped for the in-memory test database.
+2. Later runs: the stored `general.language` value.
+3. `AppBootstrap::registerWithQml` creates the manager, applies the language **before any QML is loaded** and
+   follows `SettingsViewModel::languageChanged`.
+
+### Workflow
+
+- Add or change a string: wrap it in `qsTr()` / `tr()` (English text).
+- Update the catalogs: build the `update_translations` target (runs `lupdate` over the target sources) and
+  translate the new entries in `git_flux_it.ts` (Qt Linguist or a text editor).
+- Add a language:
+  1. add the value to `AppLanguage` (`app_language.hpp`: enum, `kSupportedLanguages`, `toCode`),
+  2. add its native name in `SettingsViewModel` and its locale in `LanguageManager::localeFor`,
+  3. create `git_flux_<code>.ts` and list it in `TS_FILES` in `CMakeLists.txt`.
