@@ -22,7 +22,7 @@ TEST_CASE("SettingsViewModel exposes defaults and the supported languages", "[un
     CHECK(vm.showRepositories());
     CHECK(vm.showGroups());
     CHECK(vm.showWorkspaces());
-    CHECK(vm.multiSelectViewMode() == QStringLiteral("total"));
+    CHECK(vm.multiSelectScope() == QStringLiteral("single_branch"));
     CHECK(vm.lastError().isEmpty());
 
     const auto languages = vm.availableLanguages();
@@ -36,13 +36,13 @@ TEST_CASE("SettingsViewModel loads persisted values", "[unit][settings][viewmode
 {
     FakeSettingsStore store;
     store.data["general.language"] = "it";
-    store.data["commits.multi_select_view_mode"] = "by_commit";
+    store.data["commits.multi_select_scope"] = "cross_branch";
     store.data["appearance.home.show_groups"] = "false";
     const SettingsService service(store);
 
     SettingsViewModel vm(service);
     CHECK(vm.language() == QStringLiteral("it"));
-    CHECK(vm.multiSelectViewMode() == QStringLiteral("by_commit"));
+    CHECK(vm.multiSelectScope() == QStringLiteral("cross_branch"));
     CHECK_FALSE(vm.showGroups());
 }
 
@@ -54,12 +54,12 @@ TEST_CASE("SettingsViewModel persists changes and emits signals", "[unit][settin
 
     QSignalSpy languageSpy(&vm, &SettingsViewModel::languageChanged);
     QSignalSpy folderSpy(&vm, &SettingsViewModel::cloneDefaultParentFolderChanged);
-    QSignalSpy modeSpy(&vm, &SettingsViewModel::multiSelectViewModeChanged);
+    QSignalSpy modeSpy(&vm, &SettingsViewModel::multiSelectScopeChanged);
     QSignalSpy groupsSpy(&vm, &SettingsViewModel::showGroupsChanged);
 
     vm.setLanguage(QStringLiteral("it"));
     vm.setCloneDefaultParentFolder(QStringLiteral("  D:/Projects  "));
-    vm.setMultiSelectViewMode(QStringLiteral("by_commit"));
+    vm.setMultiSelectScope(QStringLiteral("cross_branch"));
     vm.setShowGroups(false);
 
     CHECK(languageSpy.count() == 1);
@@ -71,7 +71,7 @@ TEST_CASE("SettingsViewModel persists changes and emits signals", "[unit][settin
 
     CHECK(store.data.at("general.language") == "it");
     CHECK(store.data.at("general.clone_default_parent_folder") == "D:/Projects");
-    CHECK(store.data.at("commits.multi_select_view_mode") == "by_commit");
+    CHECK(store.data.at("commits.multi_select_scope") == "cross_branch");
     CHECK(store.data.at("appearance.home.show_groups") == "false");
 }
 
@@ -82,11 +82,11 @@ TEST_CASE("SettingsViewModel does not emit when the value is unchanged or invali
     SettingsViewModel vm(service);
 
     QSignalSpy languageSpy(&vm, &SettingsViewModel::languageChanged);
-    QSignalSpy modeSpy(&vm, &SettingsViewModel::multiSelectViewModeChanged);
+    QSignalSpy modeSpy(&vm, &SettingsViewModel::multiSelectScopeChanged);
 
     vm.setLanguage(QStringLiteral("en")); // already English
     vm.setLanguage(QStringLiteral("xx")); // unsupported
-    vm.setMultiSelectViewMode(QStringLiteral("bogus"));
+    vm.setMultiSelectScope(QStringLiteral("bogus"));
 
     CHECK(languageSpy.isEmpty());
     CHECK(modeSpy.isEmpty());

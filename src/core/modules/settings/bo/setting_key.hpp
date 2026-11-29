@@ -11,7 +11,7 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kShowRepositories = "appearance.home.show_repositories";
     inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";
     inline constexpr std::string_view kShowWorkspaces = "appearance.home.show_workspaces";
-    inline constexpr std::string_view kMultiSelectViewMode = "commits.multi_select_view_mode";
+    inline constexpr std::string_view kMultiSelectScope = "commits.multi_select_scope";
 
     // Internal bookkeeping flag (not part of AppSettings).
     inline constexpr std::string_view kLegacyImportDone = "internal.legacy_qsettings_import_done";

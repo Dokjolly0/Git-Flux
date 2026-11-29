@@ -8,6 +8,8 @@ Item {
     FluxTheme { id: fluxTheme }
 
     readonly property var homeHubVmRef: (typeof homeHubVm !== "undefined") ? homeHubVm : null
+    // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
+    readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
 
     property bool isDraggingRepo: false
     property string draggedRepoId: ""
@@ -584,9 +586,10 @@ Item {
 
     HomeHubDialogs {
         id: hubDialogs
+        objectName: "hubDialogs"
         hubVm: root.homeHubVmRef
         profilesVm: (typeof gitProfilesVm !== "undefined") ? gitProfilesVm : null
-        settingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
+        settingsVm: root.settingsVmRef
     }
 
     // =========================================================================

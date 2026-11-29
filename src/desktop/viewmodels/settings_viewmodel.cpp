@@ -62,9 +62,9 @@ namespace gf::desktop
         return QString::fromStdString(m_settings.cloneDefaultParentFolder);
     }
 
-    QString SettingsViewModel::multiSelectViewMode() const
+    QString SettingsViewModel::multiSelectScope() const
     {
-        return fromCode(bo::toCode(m_settings.multiSelectViewMode));
+        return fromCode(bo::toCode(m_settings.multiSelectScope));
     }
 
     bool SettingsViewModel::report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result)
@@ -96,13 +96,13 @@ namespace gf::desktop
         emit cloneDefaultParentFolderChanged(cloneDefaultParentFolder());
     }
 
-    void SettingsViewModel::setMultiSelectViewMode(const QString& mode)
+    void SettingsViewModel::setMultiSelectScope(const QString& mode)
     {
-        const auto parsed = bo::parseMultiSelectViewMode(mode.toStdString());
-        if (!parsed || *parsed == m_settings.multiSelectViewMode) return;
-        if (!report(m_service.setMultiSelectViewMode(*parsed))) return;
-        m_settings.multiSelectViewMode = *parsed;
-        emit multiSelectViewModeChanged(multiSelectViewMode());
+        const auto parsed = bo::parseMultiSelectScope(mode.toStdString());
+        if (!parsed || *parsed == m_settings.multiSelectScope) return;
+        if (!report(m_service.setMultiSelectScope(*parsed))) return;
+        m_settings.multiSelectScope = *parsed;
+        emit multiSelectScopeChanged(multiSelectScope());
     }
 
     void SettingsViewModel::setShowRepositories(const bool show)

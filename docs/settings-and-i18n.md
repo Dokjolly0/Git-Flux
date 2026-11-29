@@ -14,7 +14,7 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 ## Domain model (`gf::settings::bo`)
 
 - `AppLanguage` - `English` (`en`, default) / `Italian` (`it`); `toCode` / `parseLanguage`.
-- `MultiSelectViewMode` - `Total` (`total`, default) / `ByCommit` (`by_commit`).
+- `MultiSelectScope` - `SingleBranch` (`single_branch`, default: only commits on the same `--first-parent` line) / `CrossBranch` (`cross_branch`: commits of different branches can be selected and compared).
 - `AppSettings` - aggregate with defaults; `hasVisibleHomeColumn()` backs the rule that at least
   one Home column must remain visible.
 - `keys::*` (`setting_key.hpp`) - persistent identifiers. They are primary keys in the database:
@@ -29,7 +29,7 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `appearance.home.show_repositories` | bool | `true` | Appearance |
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
-| `commits.multi_select_view_mode` | `total` / `by_commit` | `total` | Commits |
+| `commits.multi_select_scope` | `single_branch` / `cross_branch` | `single_branch` | Commits |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.
@@ -41,7 +41,7 @@ Invalid or unknown persisted values fall back to the default.
 - `bl::SettingsService` - the only entry point for the rest of the application:
   - `loadAll()` returns `AppSettings`; missing or invalid persisted values fall back to defaults,
     and a state with every Home column hidden is repaired (all shown).
-  - `setLanguage`, `setCloneDefaultParentFolder`, `setMultiSelectViewMode`, `setHomeColumnVisible`.
+  - `setLanguage`, `setCloneDefaultParentFolder`, `setMultiSelectScope`, `setHomeColumnVisible`.
   - `setHomeColumnVisible(column, false)` fails with `LastVisibleHomeColumn` when it would hide
     the last visible column (rule previously enforced in `HomeHubViewModel`).
   - `isLegacyImportDone` / `markLegacyImportDone` back the one-shot `QSettings` import.
@@ -100,7 +100,7 @@ preferences that used to live in `QSettings` into the database, once:
 | `availableLanguages` | `[{code, name}]` | names are native (`English`, `Italiano`) and not translated |
 | `cloneDefaultParentFolder` | string | trimmed |
 | `showRepositories` / `showGroups` / `showWorkspaces` | bool | hiding the last visible column is rejected |
-| `multiSelectViewMode` | `"total"` / `"by_commit"` | unsupported values are ignored |
+| `multiSelectScope` | `"single_branch"` / `"cross_branch"` | unsupported values are ignored |
 | `lastError` | string | cleared by the next successful change |
 
 When a change is rejected the matching `*Changed` signal is still emitted with the unchanged value so
@@ -121,8 +121,8 @@ exposed to QML as the `settingsVm` context property and registered as `GitFlux.D
 - `lastCloneDestinationPath` is the `general.clone_default_parent_folder` setting: it is updated after
   each clone and can be edited in the Settings modal. When empty, the parent folder of the first
   registered repository is suggested.
-- `BranchManagerViewModel::multiSelectViewMode` starts from `commits.multi_select_view_mode` and follows
-  later changes of that setting (wired in `AppBootstrap::linkMultiSelectViewMode`). The commit panel can
+- `BranchManagerViewModel::allowCrossBranchMultiSelect` starts from `commits.multi_select_scope` and follows
+  later changes of that setting (wired in `AppBootstrap::linkMultiSelectScope`). The selection banner can
   still switch the mode for the current session.
 - `AppBootstrap::importLegacySettings` runs the legacy import before the ViewModels are created; it is
   skipped for the in-memory database used by tests so the real user `QSettings` are never modified.
@@ -174,7 +174,7 @@ through `HomeHubDialogs.openSettings()`; `HomeHubView` passes the `settingsVm` c
 | `SettingsRow.qml` | Title + description on the left, the control on the right |
 | `SettingsGeneralPage.qml` | Language, default clone folder |
 | `SettingsAppearancePage.qml` | Home sections visibility |
-| `SettingsCommitsPage.qml` | Default multi-commit selection view |
+| `SettingsCommitsPage.qml` | Multi-commit selection scope (single branch / cross-branch) |
 | `FluxSegmentedControl.qml` | New shared single-choice control (reusable outside settings) |
 | `FluxUiUtils.js` | New `urlToLocalPath` / `localPathToUrl` helpers (Windows-aware) for folder dialogs |
 
@@ -196,7 +196,7 @@ All new UI strings are English `qsTr()` calls; the Italian translations of the s
 
 `tests/unit/settings_qml_unit_tests.cpp` loads the modal and pages in an offscreen window and drives them
 with real mouse clicks (language switch end to end, Home columns incl. the "last visible" rule,
-multi-select default view). `tests/unit/support/qt_test_app.hpp` now also sets `QML2_IMPORT_PATH` when
+multi-select scope). `tests/unit/support/qt_test_app.hpp` now also sets `QML2_IMPORT_PATH` when
 unset, so QML tests run without extra environment setup.
 
 ## String extraction status and the message layers

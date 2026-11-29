@@ -2,7 +2,7 @@
 
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
-#include "core/modules/settings/bo/multi_select_view_mode.hpp"
+#include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
 #include <set>
@@ -24,18 +24,18 @@ TEST_CASE("AppLanguage codes round-trip and reject unknown values", "[unit][sett
     REQUIRE_FALSE(parseLanguage("EN").has_value());
 }
 
-TEST_CASE("MultiSelectViewMode codes round-trip and reject unknown values", "[unit][settings][commits]")
+TEST_CASE("MultiSelectScope codes round-trip and reject unknown values", "[unit][settings][commits]")
 {
-    for (const auto mode : {MultiSelectViewMode::Total, MultiSelectViewMode::ByCommit})
+    for (const auto mode : {MultiSelectScope::SingleBranch, MultiSelectScope::CrossBranch})
     {
-        const auto parsed = parseMultiSelectViewMode(toCode(mode));
+        const auto parsed = parseMultiSelectScope(toCode(mode));
         REQUIRE(parsed.has_value());
         REQUIRE(*parsed == mode);
     }
 
-    REQUIRE(toCode(MultiSelectViewMode::ByCommit) == "by_commit");
-    REQUIRE_FALSE(parseMultiSelectViewMode("").has_value());
-    REQUIRE_FALSE(parseMultiSelectViewMode("per_commit").has_value());
+    REQUIRE(toCode(MultiSelectScope::CrossBranch) == "cross_branch");
+    REQUIRE_FALSE(parseMultiSelectScope("").has_value());
+    REQUIRE_FALSE(parseMultiSelectScope("per_commit").has_value());
 }
 
 TEST_CASE("AppSettings defaults are sensible", "[unit][settings][defaults]")
@@ -47,7 +47,7 @@ TEST_CASE("AppSettings defaults are sensible", "[unit][settings][defaults]")
     REQUIRE(settings.showRepositories);
     REQUIRE(settings.showGroups);
     REQUIRE(settings.showWorkspaces);
-    REQUIRE(settings.multiSelectViewMode == MultiSelectViewMode::Total);
+    REQUIRE(settings.multiSelectScope == MultiSelectScope::SingleBranch);
     REQUIRE(settings.hasVisibleHomeColumn());
 }
 
@@ -67,7 +67,7 @@ TEST_CASE("Setting keys are unique and namespaced", "[unit][settings][keys]")
     namespace k = gf::settings::bo::keys;
     const std::set<std::string_view> all{
         k::kLanguage, k::kCloneDefaultParentFolder, k::kShowRepositories, k::kShowGroups,
-        k::kShowWorkspaces, k::kMultiSelectViewMode, k::kLegacyImportDone};
+        k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone};
 
     REQUIRE(all.size() == 7);
     for (const auto key : all)

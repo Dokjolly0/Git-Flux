@@ -77,13 +77,13 @@ TEST_CASE("SettingsService round-trips through the SQLite store", "[integration]
 
     namespace bo = gf::settings::bo;
     REQUIRE(service.setLanguage(bo::AppLanguage::Italian).has_value());
-    REQUIRE(service.setMultiSelectViewMode(bo::MultiSelectViewMode::ByCommit).has_value());
+    REQUIRE(service.setMultiSelectScope(bo::MultiSelectScope::CrossBranch).has_value());
     REQUIRE(service.setHomeColumnVisible(bo::HomeColumn::Workspaces, false).has_value());
 
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
     REQUIRE(loaded->language == bo::AppLanguage::Italian);
-    REQUIRE(loaded->multiSelectViewMode == bo::MultiSelectViewMode::ByCommit);
+    REQUIRE(loaded->multiSelectScope == bo::MultiSelectScope::CrossBranch);
     REQUIRE_FALSE(loaded->showWorkspaces);
 }
 

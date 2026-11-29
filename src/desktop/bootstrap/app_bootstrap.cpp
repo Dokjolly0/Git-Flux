@@ -177,7 +177,7 @@ namespace gf::desktop
         });
         m_workspaceSessionVm->branchManager()->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
-        linkMultiSelectViewMode();
+        linkMultiSelectScope();
         m_themeManager = std::make_unique<ThemeManager>();
         m_clipboardBridge = std::make_unique<ClipboardBridge>();
     }
@@ -309,12 +309,16 @@ namespace gf::desktop
         }
     }
 
-    void AppBootstrap::linkMultiSelectViewMode()
+    void AppBootstrap::linkMultiSelectScope()
     {
+        // The preference decides whether the history graph allows selecting commits of other branches.
         auto* branchManager = m_workspaceSessionVm->branchManager();
-        branchManager->setMultiSelectViewMode(m_settingsVm->multiSelectViewMode());
-        QObject::connect(m_settingsVm.get(), &SettingsViewModel::multiSelectViewModeChanged, branchManager,
-                         &BranchManagerViewModel::setMultiSelectViewMode);
+        const auto apply = [branchManager](const QString& scope)
+        {
+            branchManager->setAllowCrossBranchMultiSelect(scope == QLatin1String("cross_branch"));
+        };
+        apply(m_settingsVm->multiSelectScope());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::multiSelectScopeChanged, branchManager, apply);
     }
 
     SettingsViewModel& AppBootstrap::settingsViewModel() noexcept

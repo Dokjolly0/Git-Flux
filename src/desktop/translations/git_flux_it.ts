@@ -1582,7 +1582,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Clear the terminal output</source>
-        <translation>Pulisci l'output del terminale</translation>
+        <translation>Pulisci l&apos;output del terminale</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1632,7 +1632,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>File too large (&gt; 2 MiB) for the text preview</source>
-        <translation>File troppo grande (&gt; 2 MiB) per l'anteprima testuale</translation>
+        <translation>File troppo grande (&gt; 2 MiB) per l&apos;anteprima testuale</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1712,17 +1712,17 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Missing path in porcelain record &apos;1&apos;</source>
-        <translation>Path mancante in record porcelain '1'</translation>
+        <translation>Path mancante in record porcelain &apos;1&apos;</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Missing path in porcelain record &apos;u&apos;</source>
-        <translation>Path mancante in record porcelain 'u'</translation>
+        <translation>Path mancante in record porcelain &apos;u&apos;</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Missing path or origPath in porcelain record &apos;2&apos;</source>
-        <translation>Path o origPath mancante in record porcelain '2'</translation>
+        <translation>Path o origPath mancante in record porcelain &apos;2&apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1737,7 +1737,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>No changes in the staging area to include in the commit</source>
-        <translation>Nessuna modifica nell'area di staging da includere nel commit</translation>
+        <translation>Nessuna modifica nell&apos;area di staging da includere nel commit</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1847,7 +1847,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>The commit hash cannot be empty</source>
-        <translation>L'hash del commit non può essere vuoto</translation>
+        <translation>L&apos;hash del commit non può essere vuoto</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1922,7 +1922,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>The remote URL cannot be empty</source>
-        <translation>L'URL del remote non può essere vuoto</translation>
+        <translation>L&apos;URL del remote non può essere vuoto</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1932,7 +1932,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>The remote repository URL cannot be empty</source>
-        <translation>L'URL del repository remoto non può essere vuoto</translation>
+        <translation>L&apos;URL del repository remoto non può essere vuoto</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1987,7 +1987,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Unable to find the git executable in the PATH</source>
-        <translation>Impossibile trovare l'eseguibile git nel PATH</translation>
+        <translation>Impossibile trovare l&apos;eseguibile git nel PATH</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2192,7 +2192,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>update the remote URL</source>
-        <translation>aggiornare l'URL del remote</translation>
+        <translation>aggiornare l&apos;URL del remote</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2227,7 +2227,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Invalid tag name according to the git specification: &apos;</source>
-        <translation>Nome del tag non valido secondo le specifiche git: '</translation>
+        <translation>Nome del tag non valido secondo le specifiche git: &apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2307,7 +2307,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Fast-forward not possible: &apos;</source>
-        <translation>Fast-forward impossibile: '</translation>
+        <translation>Fast-forward impossibile: &apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2372,7 +2372,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>Invalid remote name: &apos;</source>
-        <translation>Nome del remote non valido: '</translation>
+        <translation>Nome del remote non valido: &apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2417,7 +2417,7 @@ Autore: %1</translation>
     <message>
         <location line="+1"/>
         <source>The branch &apos;</source>
-        <translation>Il branch '</translation>
+        <translation>Il branch &apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3470,7 +3470,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubDialogs</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+124"/>
+        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+125"/>
         <source>Select the project folder or the .git folder</source>
         <translation>Seleziona cartella del progetto o cartella .git</translation>
     </message>
@@ -3720,7 +3720,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubView</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubView.qml" line="+78"/>
+        <location filename="../ui/qml/views/HomeHubView.qml" line="+80"/>
         <source>The repository &apos;%1&apos; is already part of the group &apos;%2&apos;.</source>
         <translation>Il repository &apos;%1&apos; fa già parte del gruppo &apos;%2&apos;.</translation>
     </message>
@@ -3959,7 +3959,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+97"/>
         <source>Repository &apos;%1&apos; cloned successfully!</source>
-        <translation>Repository '%1' clonato con successo!</translation>
+        <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
     <message>
         <location line="+58"/>
@@ -4844,23 +4844,23 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>Default view</source>
-        <translation>Vista predefinita</translation>
+        <source>Selection scope</source>
+        <translation>Ambito di selezione</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>How changed files are listed when you select several commits, even on different branches. &quot;Total&quot; merges them into one list, &quot;By commit&quot; groups them per commit.</source>
-        <translation>Come vengono elencati i file modificati quando selezioni più commit, anche di branch diversi. &quot;Totale&quot; li unisce in un unico elenco, &quot;Per commit&quot; li raggruppa per commit.</translation>
+        <source>Which commits can be selected together in the history graph. &quot;Single branch&quot; only allows commits on the same line (--first-parent) of one branch; &quot;Cross-branch&quot; also lets you select and compare commits of different branches. You can still toggle it from the selection banner.</source>
+        <translation>Quali commit si possono selezionare insieme nel grafo della cronologia. &quot;Singolo branch&quot; consente solo commit sulla stessa linea (--first-parent) di un branch; &quot;Cross-branch&quot; permette anche di selezionare e confrontare commit di branch diversi. Puoi comunque cambiarlo dal banner di selezione.</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Total</source>
-        <translation>Totale</translation>
+        <location line="+7"/>
+        <source>Single branch</source>
+        <translation>Singolo branch</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>By commit</source>
-        <translation>Per commit</translation>
+        <source>Cross-branch</source>
+        <translation>Cross-branch</translation>
     </message>
 </context>
 <context>

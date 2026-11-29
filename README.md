@@ -64,7 +64,7 @@
           *Base*, or *Combined* content.
 - **⚙️ Settings & Localization:**
     - **Settings modal** (gear button in the Home top bar) persisted in the local SQLite database: language, default
-      clone folder, visible Home sections and the default multi-commit selection view.
+      clone folder, visible Home sections and the multi-commit selection scope (single branch or cross-branch).
     - **English and Italian UI**, switchable at runtime without a restart (the system language is used on first run).
       See [docs/settings-and-i18n.md](docs/settings-and-i18n.md).
 

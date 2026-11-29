@@ -2,7 +2,9 @@
 
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
+#include "desktop/viewmodels/branch_manager_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <QQmlApplicationEngine>
@@ -159,14 +161,48 @@ TEST_CASE("Settings Appearance page toggles Home columns and keeps one visible",
     CHECK(groups->property("checked").toBool());
 }
 
-TEST_CASE("Settings Commits page selects the default multi-select view", "[unit][settings][qml]")
+TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[unit][settings][qml]")
 {
     SettingsUiFixture fx;
     auto* page = fx.createPage("SettingsCommitsPage.qml");
+    auto* single = findItemByText(page, QStringLiteral("Single branch"));
+    auto* cross = findItemByText(page, QStringLiteral("Cross-branch"));
+    REQUIRE(single != nullptr);
+    REQUIRE(cross != nullptr);
 
-    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("By commit")));
-    CHECK(fx.vm().multiSelectViewMode() == QStringLiteral("by_commit"));
+    // The current value is visibly marked as selected.
+    CHECK(single->property("selected").toBool());
+    CHECK_FALSE(cross->property("selected").toBool());
 
-    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("Total")));
-    CHECK(fx.vm().multiSelectViewMode() == QStringLiteral("total"));
+    SettingsUiFixture::click(fx.window, cross);
+    CHECK(fx.vm().multiSelectScope() == QStringLiteral("cross_branch"));
+    CHECK(cross->property("selected").toBool());
+    CHECK_FALSE(single->property("selected").toBool());
+    CHECK(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
+
+    SettingsUiFixture::click(fx.window, single);
+    CHECK(fx.vm().multiSelectScope() == QStringLiteral("single_branch"));
+    CHECK(single->property("selected").toBool());
+    CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
+}
+
+TEST_CASE("The Home hub passes the real SettingsViewModel down to the settings modal", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setMultiSelectScope(QStringLiteral("cross_branch"));
+
+    const QString path = QString::fromStdString((qmlViewsDir() / "HomeHubView.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> hub(component.create());
+    REQUIRE(hub != nullptr);
+
+    auto* dialogs = hub->findChild<QObject*>(QStringLiteral("hubDialogs"));
+    REQUIRE(dialogs != nullptr);
+    CHECK(dialogs->property("settingsVm").value<QObject*>() == &fx.vm());
+
+    auto* modal = dialogs->findChild<QObject*>(QStringLiteral("settingsModal"));
+    REQUIRE(modal != nullptr);
+    CHECK(modal->property("settingsVm").value<QObject*>() == &fx.vm());
 }

@@ -110,6 +110,7 @@ Item {
 
     SettingsModal {
         id: settingsModal
+        objectName: "settingsModal"
         settingsVm: dialogsRoot.settingsVm
     }
 

@@ -93,9 +93,9 @@ namespace gf::settings::bl
         {
             settings.cloneDefaultParentFolder = *v;
         }
-        if (const auto* v = find(values, keys::kMultiSelectViewMode))
+        if (const auto* v = find(values, keys::kMultiSelectScope))
         {
-            settings.multiSelectViewMode = bo::parseMultiSelectViewMode(*v).value_or(settings.multiSelectViewMode);
+            settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
         }
         for (const auto column : {bo::HomeColumn::Repositories, bo::HomeColumn::Groups, bo::HomeColumn::Workspaces})
         {
@@ -161,9 +161,9 @@ namespace gf::settings::bl
     }
 
     std::expected<void, SettingsServiceError>
-    SettingsService::setMultiSelectViewMode(const bo::MultiSelectViewMode mode) const
+    SettingsService::setMultiSelectScope(const bo::MultiSelectScope mode) const
     {
-        return put(keys::kMultiSelectViewMode, bo::toCode(mode));
+        return put(keys::kMultiSelectScope, bo::toCode(mode));
     }
 
     std::expected<bool, SettingsServiceError> SettingsService::isLegacyImportDone() const

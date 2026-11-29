@@ -3,7 +3,7 @@
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
 #include "core/modules/settings/bo/home_column.hpp"
-#include "core/modules/settings/bo/multi_select_view_mode.hpp"
+#include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/ports/settings_store.hpp"
 
 #include <expected>
@@ -45,7 +45,7 @@ namespace gf::settings::bl
         setHomeColumnVisible(bo::HomeColumn column, bool visible) const;
 
         [[nodiscard]] std::expected<void, SettingsServiceError>
-        setMultiSelectViewMode(bo::MultiSelectViewMode mode) const;
+        setMultiSelectScope(bo::MultiSelectScope mode) const;
 
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;

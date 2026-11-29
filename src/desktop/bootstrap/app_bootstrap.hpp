@@ -80,7 +80,7 @@ namespace gf::desktop
         void prepareSettings();
         void importLegacySettings();
         void ensureLanguageConfigured();
-        void linkMultiSelectViewMode();
+        void linkMultiSelectScope();
 
         std::filesystem::path m_dbPath;
         std::unique_ptr<infra::persistence::sqlite::SqliteConnection> m_connection;

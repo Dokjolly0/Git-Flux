@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/modules/settings/bo/app_language.hpp"
-#include "core/modules/settings/bo/multi_select_view_mode.hpp"
+#include "core/modules/settings/bo/multi_select_scope.hpp"
 
 #include <string>
 
@@ -19,7 +19,7 @@ namespace gf::settings::bo
         bool showWorkspaces = true;
 
         // Commits
-        MultiSelectViewMode multiSelectViewMode = kDefaultMultiSelectViewMode;
+        MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
 
         /// At least one Home column must stay visible.
         [[nodiscard]] constexpr bool hasVisibleHomeColumn() const noexcept

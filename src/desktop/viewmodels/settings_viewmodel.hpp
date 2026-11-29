@@ -26,9 +26,9 @@ namespace gf::desktop
         Q_PROPERTY(bool showGroups READ showGroups WRITE setShowGroups NOTIFY showGroupsChanged)
         Q_PROPERTY(bool showWorkspaces READ showWorkspaces WRITE setShowWorkspaces NOTIFY showWorkspacesChanged)
 
-        // Commits: "total" | "by_commit"
-        Q_PROPERTY(QString multiSelectViewMode READ multiSelectViewMode WRITE setMultiSelectViewMode
-                       NOTIFY multiSelectViewModeChanged)
+        // Commits: "single_branch" | "cross_branch"
+        Q_PROPERTY(QString multiSelectScope READ multiSelectScope WRITE setMultiSelectScope
+                       NOTIFY multiSelectScopeChanged)
 
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
@@ -42,7 +42,7 @@ namespace gf::desktop
         [[nodiscard]] bool showRepositories() const noexcept { return m_settings.showRepositories; }
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
-        [[nodiscard]] QString multiSelectViewMode() const;
+        [[nodiscard]] QString multiSelectScope() const;
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
 
@@ -53,7 +53,7 @@ namespace gf::desktop
         void setShowGroups(bool show);
         void setShowWorkspaces(bool show);
         /// Unknown modes are ignored.
-        void setMultiSelectViewMode(const QString& mode);
+        void setMultiSelectScope(const QString& mode);
 
     signals:
         void languageChanged(const QString& code);
@@ -61,7 +61,7 @@ namespace gf::desktop
         void showRepositoriesChanged(bool show);
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);
-        void multiSelectViewModeChanged(const QString& mode);
+        void multiSelectScopeChanged(const QString& mode);
         void lastErrorChanged(const QString& message);
 
     private:

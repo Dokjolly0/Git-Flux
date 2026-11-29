@@ -25,14 +25,14 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
 
     REQUIRE(service.setLanguage(AppLanguage::Italian));
     REQUIRE(service.setCloneDefaultParentFolder("D:/Projects"));
-    REQUIRE(service.setMultiSelectViewMode(MultiSelectViewMode::ByCommit));
+    REQUIRE(service.setMultiSelectScope(MultiSelectScope::CrossBranch));
     REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
 
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
     REQUIRE(loaded->language == AppLanguage::Italian);
     REQUIRE(loaded->cloneDefaultParentFolder == "D:/Projects");
-    REQUIRE(loaded->multiSelectViewMode == MultiSelectViewMode::ByCommit);
+    REQUIRE(loaded->multiSelectScope == MultiSelectScope::CrossBranch);
     REQUIRE(loaded->showRepositories);
     REQUIRE_FALSE(loaded->showGroups);
     REQUIRE(loaded->showWorkspaces);
@@ -43,7 +43,7 @@ TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][
 {
     FakeSettingsStore store;
     store.data["general.language"] = "klingon";
-    store.data["commits.multi_select_view_mode"] = "nope";
+    store.data["commits.multi_select_scope"] = "nope";
     store.data["appearance.home.show_groups"] = "maybe";
     const SettingsService service(store);
 

@@ -102,15 +102,18 @@ TEST_CASE("HomeHubViewModel keeps working in memory when no settings are linked"
     CHECK(standalone.showGroups());
 }
 
-TEST_CASE("BranchManagerViewModel multi-select view mode follows the settings default", "[unit][settings][commits]")
+TEST_CASE("BranchManagerViewModel cross-branch selection follows the settings", "[unit][settings][commits]")
 {
     BootstrapFixture fx;
     auto* branchManager = fx.bootstrap.workspaceSessionViewModel().branchManager();
 
-    CHECK(branchManager->multiSelectViewMode() == QStringLiteral("total"));
+    CHECK_FALSE(branchManager->allowCrossBranchMultiSelect()); // default: single branch
 
-    fx.settings().setMultiSelectViewMode(QStringLiteral("by_commit"));
-    CHECK(branchManager->multiSelectViewMode() == QStringLiteral("by_commit"));
-    CHECK(fx.bootstrap.settingsService().loadAll()->multiSelectViewMode ==
-          gf::settings::bo::MultiSelectViewMode::ByCommit);
+    fx.settings().setMultiSelectScope(QStringLiteral("cross_branch"));
+    CHECK(branchManager->allowCrossBranchMultiSelect());
+    CHECK(fx.bootstrap.settingsService().loadAll()->multiSelectScope ==
+          gf::settings::bo::MultiSelectScope::CrossBranch);
+
+    fx.settings().setMultiSelectScope(QStringLiteral("single_branch"));
+    CHECK_FALSE(branchManager->allowCrossBranchMultiSelect());
 }
