@@ -28,10 +28,12 @@ endfunction()
 # Helper to automatically copy runtime DLLs (e.g. Qt6Core.dll on Windows)
 function(gf_deploy_runtime_dlls target_name)
     if (WIN32 AND GF_BUILD_DESKTOP)
+        # Targets without shared-library dependencies expand TARGET_RUNTIME_DLLS to nothing: copying
+        # would then be invoked with the destination only and fail, so fall back to a no-op.
         add_custom_command(TARGET ${target_name} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_RUNTIME_DLLS:${target_name}>
-                $<TARGET_FILE_DIR:${target_name}>
+                COMMAND ${CMAKE_COMMAND} -E $<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>,copy_if_different,true>
+                $<$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>:$<TARGET_RUNTIME_DLLS:${target_name}>>
+                $<$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>:$<TARGET_FILE_DIR:${target_name}>>
                 COMMAND_EXPAND_LISTS
         )
         if (OPENSSL_RUNTIME_DLLS)
@@ -162,7 +164,19 @@ if (WIN32)
         endif ()
     endif ()
     if (OPENSSL_RUNTIME_DLLS)
-        list(REMOVE_DUPLICATES OPENSSL_RUNTIME_DLLS)
+        # The same DLL can be reached through differently spelled paths ("Library/bin" vs "Library/lib/../bin"),
+        # which REMOVE_DUPLICATES does not detect and makes copy_if_different fail. Keep one file per name.
+        set(_ssl_unique_dlls "")
+        set(_ssl_seen_names "")
+        foreach (_dll IN LISTS OPENSSL_RUNTIME_DLLS)
+            file(REAL_PATH "${_dll}" _dll_real)
+            get_filename_component(_dll_name "${_dll_real}" NAME)
+            if (NOT _dll_name IN_LIST _ssl_seen_names)
+                list(APPEND _ssl_seen_names "${_dll_name}")
+                list(APPEND _ssl_unique_dlls "${_dll_real}")
+            endif ()
+        endforeach ()
+        set(OPENSSL_RUNTIME_DLLS "${_ssl_unique_dlls}")
         message(STATUS "OpenSSL Windows runtime DLLs detected: ${OPENSSL_RUNTIME_DLLS}")
     endif ()
 endif ()
@@ -304,6 +318,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/author_avatar_helper.cpp
             src/desktop/services/legacy_settings_importer.cpp
             src/desktop/i18n/language_manager.cpp
+            src/desktop/i18n/core_message_catalog.cpp
+            src/desktop/i18n/core_message_translator.cpp
             src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
@@ -669,6 +685,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
                 tests/unit/translations_catalog_unit_tests.cpp
+                tests/unit/core_message_translator_unit_tests.cpp
                 tests/unit/settings_qml_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
