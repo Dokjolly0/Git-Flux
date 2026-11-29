@@ -11,7 +11,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidRepositoryPath,
                 .exitCode = -1,
-                .message = "Il percorso del repository non può essere vuoto",
+                .message = "The repository path cannot be empty",
                 .command = std::string(commandContext)
             });
         }
@@ -21,7 +21,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::PathNotFound,
                 .exitCode = -1,
-                .message = "La directory del repository non esiste: " + repoPath.string(),
+                .message = "The repository directory does not exist: " + repoPath.string(),
                 .command = std::string(commandContext)
             });
         }
@@ -38,7 +38,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidRepositoryPath,
                 .exitCode = -1,
-                .message = "Il percorso del file non può essere vuoto",
+                .message = "The file path cannot be empty",
                 .command = std::string(commandContext)
             });
         }
@@ -49,7 +49,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidRepositoryPath,
                 .exitCode = -1,
-                .message = "Il percorso del file deve essere relativo al repository: " + std::string(filePath),
+                .message = "The file path must be relative to the repository: " + std::string(filePath),
                 .command = std::string(commandContext)
             });
         }
@@ -61,7 +61,7 @@ namespace gf::git::bl
                 return std::unexpected(ports::GitOpsError{
                     .kind = ports::GitOpsError::Kind::InvalidRepositoryPath,
                     .exitCode = -1,
-                    .message = "Rilevato tentativo di path traversal illegale: " + std::string(filePath),
+                    .message = "Illegal path traversal attempt detected: " + std::string(filePath),
                     .command = std::string(commandContext)
                 });
             }

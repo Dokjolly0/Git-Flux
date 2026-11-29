@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/git_profiles_internal.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include <QUrl>
@@ -588,7 +589,7 @@ namespace gf::desktop::viewmodels
             if (!saveRes)
             {
                 m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Error while saving to SQLite: %1").arg(
-                    QString::fromStdString(saveRes.error().message));
+                    translateCoreMessage(saveRes.error().message));
                 emit fetchErrorChanged();
                 return;
             }

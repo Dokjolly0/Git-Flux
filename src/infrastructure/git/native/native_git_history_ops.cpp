@@ -260,7 +260,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile recuperare la cronologia commit: " + execResult.error().message,
+                .message = "Unable to retrieve the commit history: " + execResult.error().message,
                 .command = "git log"
             });
         }
@@ -312,7 +312,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::listTrackedFiles(const std::filesystem::path& repoPath)
     {
         auto execResult = detail::runGitChecked(
-            m_executor, repoPath, {"ls-files"}, "recuperare i file del repository", "git ls-files",
+            m_executor, repoPath, {"ls-files"}, "retrieve the repository files", "git ls-files",
             detail::defaultGitFailure, gf::git::bo::GitLockPolicy::NoOptionalLocks, 15'000);
         if (!execResult) return std::unexpected(execResult.error());
 
@@ -427,7 +427,7 @@ namespace gf::infra::git
         }
 
         auto res = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "creare il tag", "git tag",
+            m_executor, repoPath, std::move(args), "create the tag", "git tag",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -452,7 +452,7 @@ namespace gf::infra::git
                                       const std::string& tagName)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"tag", "-d", tagName}, "eliminare il tag", "git tag -d",
+            m_executor, repoPath, {"tag", "-d", tagName}, "delete the tag", "git tag -d",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;

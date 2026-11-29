@@ -142,7 +142,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato nel catalogo: " + id.value()
+                .message = "Repository not found in the catalog: " + id.value()
             });
         }
 
@@ -185,7 +185,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato per riconnessione: " + id.value()
+                .message = "Repository not found for reconnection: " + id.value()
             });
         }
 
@@ -226,7 +226,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::StorageError,
-                .message = "Errore durante il recupero del repository riconnesso"
+                .message = "Error while retrieving the reconnected repository"
             });
         }
 
@@ -241,7 +241,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato"
+                .message = "Repository not found"
             });
         }
         auto repo = std::move(**repoRes);

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_branch_service.hpp"
 #include "core/modules/git/bl/git_history_service.hpp"
@@ -36,7 +37,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -67,7 +68,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -101,7 +102,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 const QString newSha = QString::fromStdString(*res);
@@ -143,7 +144,7 @@ namespace gf::desktop
                 if (!res || !res->success)
                 {
                     completeOperation(id, false, res ? QString::fromStdString(res->message)
-                                                     : QString::fromStdString(res.error().message));
+                                                     : translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -179,7 +180,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -207,7 +208,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -239,7 +240,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Worktree created successfully in %1").arg(targetPath));
@@ -279,7 +280,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    handleRebaseOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
+                    handleRebaseOutcome(id, sameRepo, false, translateCoreMessage(res.error().message),
                                         false, okMessage, {});
                     return;
                 }
@@ -321,7 +322,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    handleRebaseOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
+                    handleRebaseOutcome(id, sameRepo, false, translateCoreMessage(res.error().message),
                                         false, okMessage, switchedTo);
                     return;
                 }
@@ -368,7 +369,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    handleMergeOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
+                    handleMergeOutcome(id, sameRepo, false, translateCoreMessage(res.error().message),
                                        false, {}, sourceBranch);
                     return;
                 }
@@ -436,7 +437,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -509,7 +510,7 @@ namespace gf::desktop
                                     }
                                     else
                                     {
-                                        setStatusMessage(QString::fromStdString(logRes.error().message));
+                                        setStatusMessage(translateCoreMessage(logRes.error().message));
                                     }
                                 }
                                 updateBusy();

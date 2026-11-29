@@ -34,7 +34,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::InvalidName,
-                .message = "Il nome del workspace non può essere vuoto"
+                .message = "The workspace name cannot be empty"
             });
         }
 
@@ -42,7 +42,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::InvalidColor,
-                .message = "Colore workspace non valido (atteso formato #RRGGBB)"
+                .message = "Invalid workspace color (expected #RRGGBB format)"
             });
         }
 
@@ -53,7 +53,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::GroupNotFound,
-                    .message = "Gruppo non trovato: " + gId.value()
+                    .message = "Group not found: " + gId.value()
                 });
             }
         }
@@ -65,7 +65,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::RepositoryNotFound,
-                    .message = "Repository diretto non trovato nel catalogo: " + rId.value()
+                    .message = "Direct repository not found in the catalog: " + rId.value()
                 });
             }
         }
@@ -87,7 +87,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un workspace con questo nome"
+                    .message = "A workspace with this name already exists"
                 });
             }
             return std::unexpected(WorkspaceServiceError{
@@ -111,7 +111,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::InvalidName,
-                .message = "Il nuovo nome del workspace non può essere vuoto"
+                .message = "The new workspace name cannot be empty"
             });
         }
 
@@ -120,7 +120,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
-                .message = "Workspace non trovato: " + id.value()
+                .message = "Workspace not found: " + id.value()
             });
         }
 
@@ -134,7 +134,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un workspace con questo nome"
+                    .message = "A workspace with this name already exists"
                 });
             }
             return std::unexpected(WorkspaceServiceError{
@@ -153,7 +153,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::InvalidColor,
-                .message = "Colore workspace non valido (atteso formato #RRGGBB)"
+                .message = "Invalid workspace color (expected #RRGGBB format)"
             });
         }
 
@@ -162,7 +162,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
-                .message = "Workspace non trovato: " + id.value()
+                .message = "Workspace not found: " + id.value()
             });
         }
 
@@ -191,7 +191,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
-                .message = "Workspace non trovato"
+                .message = "Workspace not found"
             });
         }
 
@@ -202,7 +202,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::GroupNotFound,
-                    .message = "Gruppo non trovato: " + gId.value()
+                    .message = "Group not found: " + gId.value()
                 });
             }
         }
@@ -214,7 +214,7 @@ namespace gf::workspaces::bl
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::RepositoryNotFound,
-                    .message = "Repository non trovato: " + rId.value()
+                    .message = "Repository not found: " + rId.value()
                 });
             }
         }
@@ -285,7 +285,7 @@ namespace gf::workspaces::bl
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
-                .message = "Workspace non trovato: " + id.value()
+                .message = "Workspace not found: " + id.value()
             });
         }
 

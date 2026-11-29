@@ -40,7 +40,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "L'hash del commit non può essere vuoto",
+                .message = "The commit hash cannot be empty",
                 .command = "diff-tree"
             });
         }
@@ -113,7 +113,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidTagName,
                 .exitCode = -1,
-                .message = "Nome del tag non valido secondo le specifiche git: '" + options.name + "'",
+                .message = "Invalid tag name according to the git specification: '" + options.name + "'",
                 .command = "tag"
             });
         }
@@ -136,7 +136,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidTagName,
                 .exitCode = -1,
-                .message = "Il nome del tag da eliminare non può essere vuoto",
+                .message = "The name of the tag to delete cannot be empty",
                 .command = "tag -d"
             });
         }

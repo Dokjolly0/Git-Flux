@@ -102,7 +102,7 @@ namespace gf::terminal::bl::detail
                             .insertText = val,
                             .displayText = val,
                             .detail = prevParam->description.empty()
-                                          ? ("Valore per " + prevParam->name)
+                                          ? ("Value for " + prevParam->name)
                                           : prevParam->description,
                             .categoryLabel = "value",
                             .kind = bo::CompletionItemKind::GitFlag,
@@ -122,10 +122,10 @@ namespace gf::terminal::bl::detail
             {
                 out.push_back(bo::CompletionItem{
                     .insertText = "",
-                    .displayText = hasExistingArgs ? "▶ Esegui script" : "▶ Esegui senza parametri",
+                    .displayText = hasExistingArgs ? "▶ Run script" : "▶ Run without parameters",
                     .detail = hasExistingArgs
-                                  ? "Premi Invio per eseguire con i parametri selezionati"
-                                  : "Premi Invio per avviare con i valori predefiniti",
+                                  ? "Press Enter to run with the selected parameters"
+                                  : "Press Enter to start with the default values",
                     .categoryLabel = "run",
                     .kind = bo::CompletionItemKind::ExecuteAction,
                     .matchStart = 0,
@@ -156,7 +156,7 @@ namespace gf::terminal::bl::detail
                 out.push_back(bo::CompletionItem{
                     .insertText = flag,
                     .displayText = std::move(display),
-                    .detail = desc.empty() ? ("Parametro " + badge) : desc,
+                    .detail = desc.empty() ? ("Parameter " + badge) : desc,
                     .categoryLabel = "param",
                     .kind = bo::CompletionItemKind::GitFlag,
                     .matchStart = 0,
@@ -508,11 +508,11 @@ namespace gf::terminal::bl::detail
         };
         static constexpr BuiltinSpec kBuiltins[] = {
             {"git", "Git distributed version control system", 1000},
-            {"cd", "Cambia la directory corrente del terminale", 700},
-            {"clear", "Pulisci l'output del terminale", 650},
-            {"cls", "Pulisci l'output del terminale", 640},
-            {"pwd", "Mostra la directory corrente", 630},
-            {"exit", "Chiudi la scheda terminale corrente", 600}
+            {"cd", "Change the terminal's current directory", 700},
+            {"clear", "Clear the terminal output", 650},
+            {"cls", "Clear the terminal output", 640},
+            {"pwd", "Show the current directory", 630},
+            {"exit", "Close the current terminal tab", 600}
         };
 
         std::unordered_set<std::string> seen;
@@ -623,10 +623,10 @@ namespace gf::terminal::bl::detail
                 {
                     result.items.push_back(bo::CompletionItem{
                         .insertText = "",
-                        .displayText = "▶ Esegui comando",
+                        .displayText = "▶ Run command",
                         .detail = (cmd0 == "cd")
-                            ? ("Premi Invio per aprire \"" + seg.activePrefix + "\"")
-                            : ("Premi Invio per eseguire con \"" + seg.activePrefix + "\""),
+                            ? ("Press Enter to open \"" + seg.activePrefix + "\"")
+                            : ("Press Enter to run with \"" + seg.activePrefix + "\""),
                         .categoryLabel = "run",
                         .kind = bo::CompletionItemKind::ExecuteAction,
                         .matchStart = 0,

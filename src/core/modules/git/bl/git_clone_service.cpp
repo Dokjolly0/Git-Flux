@@ -66,7 +66,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::StorageError,
                 .exitCode = -1,
-                .message = "Repository clonato con successo, ma registrazione nel catalogo fallita: " + regRes.error().
+                .message = "Repository cloned successfully, but registration in the catalog failed: " + regRes.error().
                 message,
                 .command = "registerRepository"
             });

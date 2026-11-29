@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_clone_service.hpp"
 #include "core/modules/git/bl/remote_access_diagnostics.hpp"
@@ -79,13 +80,13 @@ namespace gf::desktop
                     .arg(QString::fromStdString(targetPath.string()));
             case gf::git::ports::GitOpsError::Kind::NetworkAuthenticationFailed:
                 return QCoreApplication::translate("HomeHubViewModel", "Authentication failed or host unreachable during the clone:\n%1")
-                    .arg(QString::fromStdString(error.message));
+                    .arg(translateCoreMessage(error.message));
             case gf::git::ports::GitOpsError::Kind::RemoteNotFound:
                 return QCoreApplication::translate("HomeHubViewModel", "Remote repository not found or invalid URL:\n%1")
-                    .arg(QString::fromStdString(error.message));
+                    .arg(translateCoreMessage(error.message));
             default:
                 return QCoreApplication::translate("HomeHubViewModel", "Error while cloning the repository:\n%1")
-                    .arg(QString::fromStdString(error.message));
+                    .arg(translateCoreMessage(error.message));
             }
         }
     } // namespace
@@ -230,7 +231,7 @@ namespace gf::desktop
 
                 const QString repoName = QString::fromStdString(result->displayName);
                 const QString repoSavedPath = QString::fromStdString(result->localPath.string());
-                const QString successMsg = QStringLiteral("Repository '%1' clonato con successo!").arg(repoName);
+                const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' cloned successfully!").arg(repoName);
 
                 m_cloneStatusMessage = successMsg;
                 emit cloneStatusMessageChanged(successMsg);
@@ -288,11 +289,11 @@ namespace gf::desktop
         const QUrl url = QUrl::fromLocalFile(path);
         if (QDesktopServices::openUrl(url))
         {
-            setStatus(QStringLiteral("Aperto nel gestore file: %1").arg(path));
+            setStatus(QCoreApplication::translate("HomeHubViewModel", "Opened in the file manager: %1").arg(path));
         }
         else
         {
-            const QString err = QStringLiteral("Impossibile aprire il gestore file per: %1").arg(path);
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Unable to open the file manager for: %1").arg(path);
             setLastError(err);
             emit errorOccurred(err);
         }
@@ -347,7 +348,7 @@ namespace gf::desktop
             }
         }
 
-        const QString err = QStringLiteral("Nessun emulatore di terminale trovato nel sistema.");
+        const QString err = QCoreApplication::translate("HomeHubViewModel", "No terminal emulator found on the system.");
         setLastError(err);
         emit errorOccurred(err);
     }

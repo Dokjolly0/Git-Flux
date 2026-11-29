@@ -58,7 +58,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch non valido: " + options.name,
+                .message = "Invalid branch name: " + options.name,
                 .command = "branch"
             });
         }
@@ -81,7 +81,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Specificatore di checkout non può essere vuoto",
+                .message = "Checkout specifier cannot be empty",
                 .command = "checkout"
             });
         }
@@ -91,7 +91,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del nuovo branch non valido: " + options.branchOrCommit,
+                .message = "Invalid new branch name: " + options.branchOrCommit,
                 .command = "checkout"
             });
         }
@@ -115,7 +115,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch da eliminare non può essere vuoto",
+                .message = "The name of the branch to delete cannot be empty",
                 .command = "branch -d"
             });
         }
@@ -139,7 +139,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch originario non può essere vuoto",
+                .message = "The original branch name cannot be empty",
                 .command = "branch -m"
             });
         }
@@ -149,7 +149,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nuovo nome del branch non valido: " + newName,
+                .message = "Invalid new branch name: " + newName,
                 .command = "branch -m"
             });
         }
@@ -172,7 +172,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "reset"
             });
         }
@@ -193,7 +193,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "revert"
             });
         }
@@ -215,7 +215,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "reword"
             });
         }
@@ -224,7 +224,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::EmptyCommitMessage,
                 .exitCode = -1,
-                .message = "Il messaggio del commit non può essere vuoto",
+                .message = "The commit message cannot be empty",
                 .command = "reword"
             });
         }
@@ -262,7 +262,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Branch di origine o destinazione non specificato",
+                .message = "Source or destination branch not specified",
                 .command = "fast-forward"
             });
         }
@@ -284,7 +284,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Percorso della directory del worktree non specificato",
+                .message = "Worktree directory path not specified",
                 .command = "worktree"
             });
         }

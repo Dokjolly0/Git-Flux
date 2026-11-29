@@ -611,7 +611,7 @@ namespace gf::infra::terminal
             const auto* shell = pickShell(availableShells, request.shellKind);
             if (!shell)
             {
-                errorMessage = "Nessuna shell disponibile sul sistema.";
+                errorMessage = "No shell available on the system.";
                 return;
             }
             applicationPath = shell->executablePath.wstring();
@@ -710,7 +710,7 @@ namespace gf::infra::terminal
                 !CreatePipe(&stderrRead, &stderrWrite, &sa, 0))
             {
                 cleanupPipes();
-                return std::unexpected(std::string("Impossibile creare le pipe di I/O del terminale."));
+                return std::unexpected(std::string("Unable to create the terminal I/O pipes."));
             }
 
             SetHandleInformation(stdinWrite, HANDLE_FLAG_INHERIT, 0);
@@ -754,7 +754,7 @@ namespace gf::infra::terminal
                 if (job) CloseHandle(job);
                 std::error_code ec;
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
-                return std::unexpected(std::string("Impossibile avviare il processo (Win32 error ") +
+                return std::unexpected(std::string("Unable to start the process (Win32 error ") +
                                        std::to_string(err) + ").");
             }
 
@@ -789,7 +789,7 @@ namespace gf::infra::terminal
                 const auto* shell = pickShell(availableShells, request.shellKind);
                 if (!shell)
                 {
-                    return std::unexpected(std::string("Nessuna shell POSIX disponibile."));
+                    return std::unexpected(std::string("No POSIX shell available."));
                 }
                 exePath = gf::core::pathToUtf8(shell->executablePath);
                 argvStorage.push_back(exePath);
@@ -811,7 +811,7 @@ namespace gf::infra::terminal
                     if (fd >= 0) ::close(fd);
                 }
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
-                return std::unexpected(std::string("Impossibile creare pipe POSIX."));
+                return std::unexpected(std::string("Unable to create POSIX pipes."));
             }
 
             const auto envStorage = process::buildPosixEnvironment(withTerminalEnvDefaults(extraEnv));
@@ -834,7 +834,7 @@ namespace gf::infra::terminal
                     ::close(fd);
                 }
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
-                return std::unexpected(std::string("fork() fallita."));
+                return std::unexpected(std::string("fork() failed."));
             }
 
             if (pid == 0)
@@ -881,13 +881,13 @@ namespace gf::infra::terminal
     {
         if (request.commandLine.empty())
         {
-            return std::unexpected(std::string("Comando vuoto."));
+            return std::unexpected(std::string("Empty command."));
         }
 
         std::error_code ec;
         if (request.workingDirectory.empty() || !std::filesystem::exists(request.workingDirectory, ec))
         {
-            return std::unexpected(std::string("Directory di lavoro non valida: ") +
+            return std::unexpected(std::string("Invalid working directory: ") +
                                    gf::core::pathToUtf8(request.workingDirectory));
         }
 

@@ -363,7 +363,7 @@ namespace gf::infra::git
             {
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
-                    .message = "Creazione pipe overlapped fallita"
+                    .message = "Overlapped pipe creation failed"
                 });
             }
 
@@ -436,7 +436,7 @@ namespace gf::infra::git
             {
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::SpawnFailed,
-                    .message = "CreateProcessW fallita per git.exe"
+                    .message = "CreateProcessW failed for git.exe"
                 });
             }
 
@@ -459,7 +459,7 @@ namespace gf::infra::git
                 TerminateProcess(procHandle.h, 1);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
-                    .message = "Inizializzazione eventi overlapped fallita"
+                    .message = "Overlapped events initialization failed"
                 });
             }
 
@@ -518,7 +518,7 @@ namespace gf::infra::git
             {
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
-                    .message = "pipe() fallita"
+                    .message = "pipe() failed"
                 });
             }
 
@@ -570,7 +570,7 @@ namespace gf::infra::git
                 ::close(errPipe[0]);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::SpawnFailed,
-                    .message = "posix_spawn fallita"
+                    .message = "posix_spawn failed"
                 });
             }
 
@@ -637,7 +637,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
-                .message = "Eseguibile Git non trovato: " + core::pathToUtf8(gitExecutablePath_)
+                .message = "Git executable not found: " + core::pathToUtf8(gitExecutablePath_)
             });
         }
         if (!command.workingDirectory.empty() && !std::filesystem::exists(command.workingDirectory, fsEc))

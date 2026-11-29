@@ -54,7 +54,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Nome del remote non valido: '" + name + "'",
+                .message = "Invalid remote name: '" + name + "'",
                 .command = "remote add"
             });
         }
@@ -64,7 +64,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "L'URL del remote non può essere vuoto",
+                .message = "The remote URL cannot be empty",
                 .command = "remote add"
             });
         }
@@ -87,7 +87,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il nome del remote da rimuovere non può essere vuoto",
+                .message = "The name of the remote to remove cannot be empty",
                 .command = "remote remove"
             });
         }
@@ -111,7 +111,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il nome del remote non può essere vuoto",
+                .message = "The remote name cannot be empty",
                 .command = "remote set-url"
             });
         }
@@ -121,7 +121,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "L'URL del remote non può essere vuoto",
+                .message = "The remote URL cannot be empty",
                 .command = "remote set-url"
             });
         }
@@ -183,7 +183,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il branch o commit sorgente per il merge non può essere vuoto",
+                .message = "The source branch or commit for the merge cannot be empty",
                 .command = "merge"
             });
         }

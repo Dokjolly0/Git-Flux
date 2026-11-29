@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/terminal_completion_list_model.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 namespace gf::desktop
 {
@@ -24,9 +25,12 @@ namespace gf::desktop
         switch (role)
         {
         case DisplayTextRole:
-            return QString::fromStdString(item.displayText);
+            // Execute-action rows ("Run script", ...) are texts of the core; other rows are commands/paths.
+            return item.kind == gf::terminal::bo::CompletionItemKind::ExecuteAction
+                       ? translateCoreMessage(item.displayText)
+                       : QString::fromStdString(item.displayText);
         case DetailRole:
-            return QString::fromStdString(item.detail);
+            return translateCoreMessage(item.detail);
         case CategoryLabelRole:
             return QString::fromStdString(item.categoryLabel);
         case KindRole:

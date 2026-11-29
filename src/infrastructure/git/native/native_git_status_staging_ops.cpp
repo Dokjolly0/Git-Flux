@@ -109,7 +109,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire git status: " + execResult.error().message,
+                .message = "Unable to run git status: " + execResult.error().message,
                 .command = "git status"
             });
         }
@@ -124,7 +124,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = kind,
                 .exitCode = execResult->exitCode,
-                .message = execResult->stderrBytes.empty() ? "Errore generico in git status" : execResult->stderrBytes,
+                .message = execResult->stderrBytes.empty() ? "Generic error in git status" : execResult->stderrBytes,
                 .command = "git status"
             });
         }
@@ -135,7 +135,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = 0,
-                .message = "Parsing porcelain fallito: " + parseResult.error(),
+                .message = "Porcelain parsing failed: " + parseResult.error(),
                 .command = "git status"
             });
         }
@@ -298,7 +298,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = restoreRes ? restoreRes->exitCode : -1,
-                .message = "Impossibile scartare le modifiche per: " + path,
+                .message = "Unable to discard the changes for: " + path,
                 .command = "discard"
             });
         }
@@ -324,7 +324,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::NothingToCommit,
                     .exitCode = 1,
-                    .message = "Nessuna modifica nell'area di staging da includere nel commit",
+                    .message = "No changes in the staging area to include in the commit",
                     .command = "git commit"
                 });
             }
@@ -357,7 +357,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire git commit: " + execResult.error().message,
+                .message = "Unable to run git commit: " + execResult.error().message,
                 .command = "git commit"
             });
         }

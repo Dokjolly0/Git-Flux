@@ -51,7 +51,7 @@ namespace gf::infra::git::detail
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire " + std::string(errorVerb) + ": " + exec.error().message,
+                .message = "Unable to " + std::string(errorVerb) + ": " + exec.error().message,
                 .command = std::string(commandLabel)
             });
         }

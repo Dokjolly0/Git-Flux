@@ -216,7 +216,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Lettura binaria non supportata da questo adapter",
+                .message = "Binary reading not supported by this adapter",
                 .command = "git show"
             });
         }
@@ -448,7 +448,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "rewordCommit non supportato da questa implementazione",
+                .message = "rewordCommit not supported by this implementation",
                 .command = "reword"
             });
         }
@@ -480,7 +480,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "fastForwardBranch non supportato da questa implementazione",
+                .message = "fastForwardBranch not supported by this implementation",
                 .command = "fast-forward"
             });
         }

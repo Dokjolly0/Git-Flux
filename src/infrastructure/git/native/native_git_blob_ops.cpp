@@ -44,7 +44,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "File troppo grande (> 2 MiB) per l'anteprima testuale",
+                .message = "File too large (> 2 MiB) for the text preview",
                 .command = commandLabel
             });
         }
@@ -53,7 +53,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il file contiene dati binari",
+                .message = "The file contains binary data",
                 .command = commandLabel
             });
         }
@@ -82,7 +82,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::PathNotFound,
                     .exitCode = -1,
-                    .message = "File non trovato nella working tree: " + filePath,
+                    .message = "File not found in the working tree: " + filePath,
                     .command = "read file"
                 });
             }
@@ -93,7 +93,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                     .exitCode = -1,
-                    .message = "Impossibile determinare la dimensione del file: " + filePath,
+                    .message = "Unable to determine the file size: " + filePath,
                     .command = "read file"
                 });
             }
@@ -104,7 +104,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                     .exitCode = -1,
-                    .message = "Impossibile leggere il file: " + filePath,
+                    .message = "Unable to read the file: " + filePath,
                     .command = "read file"
                 });
             }

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/diff_viewmodel_internal.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/diff_image_provider.hpp"
 
 #include "core/shared/utf8_path.hpp"
@@ -428,6 +429,6 @@ namespace gf::desktop
             buildMarkdownDocument(fallback, diff, out);
         }
         out.markdownNotice = QCoreApplication::translate("DiffViewModel", "Unable to load the full file (%1) — partial preview.")
-            .arg(QString::fromStdString(contentRes.error().message));
+            .arg(translateCoreMessage(contentRes.error().message));
     }
 } // namespace gf::desktop

@@ -128,13 +128,13 @@ namespace gf::git::bl
             {
                 if (currentHunkIndex >= hunks.size())
                 {
-                    return std::unexpected("Trovato blocco conflitto inatteso senza hunk associato");
+                    return std::unexpected("Unexpected conflict block found without an associated hunk");
                 }
                 const auto& hunk = hunks[currentHunkIndex];
                 if (!hunk.isResolved)
                 {
                     return std::unexpected(
-                        "Il conflitto #" + std::to_string(currentHunkIndex) + " non è ancora stato risolto");
+                        "Conflict #" + std::to_string(currentHunkIndex) + " has not been resolved yet");
                 }
                 result.append(hunk.resolvedContent());
                 ++currentHunkIndex;

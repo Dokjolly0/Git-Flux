@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
 
@@ -135,7 +136,7 @@ namespace gf::desktop
         opts.httpsCredential = httpsCredentialFor(allRemotes ? QStringLiteral("origin") : remoteName, false);
 
         const int operationId = runOperation(
-            allRemotes ? QStringLiteral("Fetch da tutti i remote...") : QStringLiteral("Fetch da %1...").arg(remoteName),
+            allRemotes ? QCoreApplication::translate("BranchManagerViewModel", "Fetching from all remotes...") : QStringLiteral("Fetch da %1...").arg(remoteName),
             [&service, repoPath, opts]() { return service.fetchRemote(repoPath, opts); },
             [this, remoteName, allRemotes](int id, bool sameRepo, auto res)
             {
@@ -166,7 +167,7 @@ namespace gf::desktop
 
         const QString stratLabel = (strategy == "rebase")
                                        ? QCoreApplication::translate("BranchManagerViewModel", " with rebase")
-                                       : ((strategy == "ff-only") ? QStringLiteral(" (solo fast-forward)") : QString());
+                                       : ((strategy == "ff-only") ? QCoreApplication::translate("BranchManagerViewModel", " (fast-forward only)") : QString());
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
         git::bo::RemoteOperationOptions opts{
@@ -300,7 +301,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)

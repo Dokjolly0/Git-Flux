@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/conflict_resolver_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_conflict_service.hpp"
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
@@ -149,7 +150,7 @@ namespace gf::desktop
                             setLoading(false);
                             if (!*result)
                             {
-                                setError(QString::fromStdString(result->error().message));
+                                setError(translateCoreMessage(result->error().message));
                                 return;
                             }
 
@@ -218,7 +219,7 @@ namespace gf::desktop
                             setBusy(false);
                             if (!applyRes)
                             {
-                                setError(QString::fromStdString(applyRes.error().message));
+                                setError(translateCoreMessage(applyRes.error().message));
                                 return;
                             }
                             // Clear only if the view still shows the file that was resolved.

@@ -124,7 +124,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::EmptyCommitMessage,
                 .exitCode = -1,
-                .message = "Il messaggio di commit non può essere vuoto",
+                .message = "The commit message cannot be empty",
                 .command = "commit"
             });
         }

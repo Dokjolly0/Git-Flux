@@ -23,7 +23,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il percorso del file in conflitto non può essere vuoto",
+                .message = "The path of the conflicted file cannot be empty",
                 .command = "conflict"
             });
         }
@@ -46,7 +46,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il percorso del file non può essere vuoto",
+                .message = "The file path cannot be empty",
                 .command = "show"
             });
         }
@@ -56,7 +56,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Lo stage deve essere 1 (base), 2 (ours) o 3 (theirs)",
+                .message = "The stage must be 1 (base), 2 (ours) or 3 (theirs)",
                 .command = "show"
             });
         }
@@ -78,7 +78,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il percorso del file da risolvere non può essere vuoto",
+                .message = "The path of the file to resolve cannot be empty",
                 .command = "conflict-resolve"
             });
         }

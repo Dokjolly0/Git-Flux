@@ -23,7 +23,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il branch o commit upstream di destinazione non può essere vuoto",
+                .message = "The target upstream branch or commit cannot be empty",
                 .command = "git rebase"
             });
         }
@@ -93,7 +93,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Il commit SHA per il cherry-pick non può essere vuoto",
+                .message = "The commit SHA for the cherry-pick cannot be empty",
                 .command = "git cherry-pick"
             });
         }

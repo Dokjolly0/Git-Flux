@@ -94,7 +94,7 @@ namespace gf::infra::persistence::workspaces
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "Workspace non valido (ID o nome vuoto)"
+                .message = "Invalid workspace (empty ID or name)"
             });
         }
 
@@ -146,7 +146,7 @@ ON CONFLICT(id) DO UPDATE SET
             {
                 return std::unexpected(WorkspaceStoreError{
                     .kind = WorkspaceStoreError::Kind::DuplicateName,
-                    .message = "Nome workspace già esistente"
+                    .message = "Workspace name already exists"
                 });
             }
             return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
@@ -159,7 +159,7 @@ ON CONFLICT(id) DO UPDATE SET
                 "INSERT INTO workspace_groups (workspace_id, group_id, sort_order) VALUES (?, ?, ?);",
                 workspace.id.value(),
                 workspace.groupIds,
-                "Gruppo referenziato inesistente o errore foreign key");
+                "Referenced group does not exist or foreign key error");
             !grpRel)
         {
             return std::unexpected(grpRel.error());
@@ -172,7 +172,7 @@ ON CONFLICT(id) DO UPDATE SET
                 "INSERT INTO workspace_repositories (workspace_id, repository_id, sort_order) VALUES (?, ?, ?);",
                 workspace.id.value(),
                 workspace.directRepositoryIds,
-                "Repository referenziato inesistente o errore foreign key");
+                "Referenced repository does not exist or foreign key error");
             !repoRel)
         {
             return std::unexpected(repoRel.error());
@@ -300,7 +300,7 @@ ORDER BY name COLLATE NOCASE ASC;
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "WorkspaceSession non valida (ID vuoto o schema <= 0)"
+                .message = "Invalid WorkspaceSession (empty ID or schema <= 0)"
             });
         }
 
@@ -388,7 +388,7 @@ ON CONFLICT(workspace_id) DO UPDATE SET
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "Impossibile salvare sessione (workspace inesistente o errore foreign key)"
+                .message = "Unable to save the session (workspace does not exist or foreign key error)"
             });
         }
 

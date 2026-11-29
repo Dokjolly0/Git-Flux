@@ -22,7 +22,7 @@ namespace gf::infra::git
                 return gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::InvalidRemoteUrl,
                     .exitCode = -1,
-                    .message = "L'URL del repository remoto non può essere vuoto",
+                    .message = "The remote repository URL cannot be empty",
                     .command = "git clone"
                 };
             }
@@ -31,7 +31,7 @@ namespace gf::infra::git
                 return gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::InvalidRepositoryPath,
                     .exitCode = -1,
-                    .message = "Il percorso di destinazione non può essere vuoto",
+                    .message = "The destination path cannot be empty",
                     .command = "git clone"
                 };
             }
@@ -42,7 +42,7 @@ namespace gf::infra::git
                 return gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists,
                     .exitCode = -1,
-                    .message = "La cartella di destinazione esiste già e non è vuota: " +
+                    .message = "The destination folder already exists and is not empty: " +
                                options.destinationPath.string(),
                     .command = "git clone"
                 };
@@ -182,7 +182,7 @@ namespace gf::infra::git
                                       const std::string& url)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"remote", "add", name, url}, "aggiungere il remote", "git remote add",
+            m_executor, repoPath, {"remote", "add", name, url}, "add the remote", "git remote add",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -202,7 +202,7 @@ namespace gf::infra::git
                                          const std::string& name)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"remote", "remove", name}, "rimuovere il remote", "git remote remove",
+            m_executor, repoPath, {"remote", "remove", name}, "remove the remote", "git remote remove",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -224,7 +224,7 @@ namespace gf::infra::git
                                          const std::string& url)
     {
         return detail::runGitVoid(m_executor, repoPath, {"remote", "set-url", name, url},
-                                  "aggiornare l'URL del remote", "git remote set-url");
+                                  "update the remote URL", "git remote set-url");
     }
 
     std::expected<gf::git::bo::RemoteOperationResult, gf::git::ports::GitOpsError>
@@ -249,7 +249,7 @@ namespace gf::infra::git
         }
 
         auto exec = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "il fetch", "git fetch",
+            m_executor, repoPath, std::move(args), "run the fetch", "git fetch",
             detail::classifyRemoteFailure,
             gf::git::bo::GitLockPolicy::Standard, 60'000, options.httpsCredential);
         if (!exec) return std::unexpected(exec.error());
@@ -274,7 +274,7 @@ namespace gf::infra::git
         }
 
         auto exec = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "il pull", "git pull",
+            m_executor, repoPath, std::move(args), "run the pull", "git pull",
             [](const gf::git::bo::GitProcessResult& ex, const std::string& label)
             {
                 if (ex.stderrBytes.find("Automatic merge failed") != std::string::npos ||
@@ -316,7 +316,7 @@ namespace gf::infra::git
         }
 
         auto exec = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "il push", "git push",
+            m_executor, repoPath, std::move(args), "run the push", "git push",
             detail::classifyRemoteFailure,
             gf::git::bo::GitLockPolicy::Standard, 60'000, options.httpsCredential);
         if (!exec) return std::unexpected(exec.error());
@@ -358,7 +358,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire il merge: " + execResult.error().message,
+                .message = "Unable to run the merge: " + execResult.error().message,
                 .command = "git merge"
             });
         }
@@ -412,7 +412,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::abortMerge(const std::filesystem::path& repoPath)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"merge", "--abort"}, "annullare il merge", "git merge --abort",
+            m_executor, repoPath, {"merge", "--abort"}, "abort the merge", "git merge --abort",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -472,7 +472,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire il clone: " + execResult.error().message,
+                .message = "Unable to run the clone: " + execResult.error().message,
                 .command = "git clone"
             });
         }

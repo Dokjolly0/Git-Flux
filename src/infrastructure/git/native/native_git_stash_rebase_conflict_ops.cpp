@@ -301,7 +301,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::NothingToStash,
                 .exitCode = exec->exitCode,
-                .message = "Nessuna modifica locale da salvare nello stash",
+                .message = "No local changes to save in the stash",
                 .command = "git stash push"
             });
         }
@@ -376,7 +376,7 @@ namespace gf::infra::git
             args.emplace_back(*options.branch);
         }
         return executeRebaseStep(
-            m_executor, repoPath, std::move(args), "avviare il rebase", "git rebase",
+            m_executor, repoPath, std::move(args), "start the rebase", "git rebase",
             false, true, gf::git::bo::RebaseStatus::UpToDate, [] { return false; });
     }
 
@@ -385,7 +385,7 @@ namespace gf::infra::git
     {
         return executeRebaseStep(
             m_executor, repoPath, {"-c", "core.editor=true", "rebase", "--continue"},
-            "continuare il rebase", "git rebase --continue",
+            "continue the rebase", "git rebase --continue",
             true, false, gf::git::bo::RebaseStatus::Applied,
             [&] { const auto p = isRebaseInProgress(repoPath); return p && *p; });
     }
@@ -395,7 +395,7 @@ namespace gf::infra::git
     {
         return executeRebaseStep(
             m_executor, repoPath, {"-c", "core.editor=true", "rebase", "--skip"},
-            "saltare il commit nel rebase", "git rebase --skip",
+            "skip the commit in the rebase", "git rebase --skip",
             true, false, gf::git::bo::RebaseStatus::Skipped,
             [&] { const auto p = isRebaseInProgress(repoPath); return p && *p; });
     }
@@ -404,7 +404,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::abortRebase(const std::filesystem::path& repoPath)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"rebase", "--abort"}, "annullare il rebase", "git rebase --abort",
+            m_executor, repoPath, {"rebase", "--abort"}, "abort the rebase", "git rebase --abort",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 const std::string combined = exec.stdoutBytes + "\n" + exec.stderrBytes;
@@ -436,7 +436,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile recuperare stage " + std::to_string(stage) + ": " + execResult.error().message,
+                .message = "Unable to retrieve stage " + std::to_string(stage) + ": " + execResult.error().message,
                 .command = "git show"
             });
         }
@@ -476,7 +476,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::PathNotFound,
                 .exitCode = -1,
-                .message = "File non trovato: " + fullPath.string(),
+                .message = "File not found: " + fullPath.string(),
                 .command = "conflict"
             });
         }
@@ -487,7 +487,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                 .exitCode = -1,
-                .message = "Impossibile aprire il file in conflitto: " + fullPath.string(),
+                .message = "Unable to open the conflicted file: " + fullPath.string(),
                 .command = "conflict"
             });
         }
@@ -545,7 +545,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                     .exitCode = -1,
-                    .message = "Impossibile salvare la risoluzione nel file: " + fullPath.string(),
+                    .message = "Unable to save the resolution to the file: " + fullPath.string(),
                     .command = "conflict-resolve"
                 });
             }
@@ -555,7 +555,7 @@ namespace gf::infra::git
         if (options.autoStage)
         {
             return detail::runGitVoid(m_executor, repoPath, {"add", "--", options.filePath},
-                                      "eseguire stage del file risolto", "git add",
+                                      "stage the resolved file", "git add",
                                       gf::git::bo::GitLockPolicy::Standard, 15'000);
         }
 

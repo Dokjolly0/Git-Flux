@@ -46,7 +46,7 @@ namespace gf::infra::persistence::groups
         {
             return std::unexpected(GroupStoreError{
                 .kind = GroupStoreError::Kind::StorageError,
-                .message = "Gruppo non valido (ID o nome vuoto)"
+                .message = "Invalid group (empty ID or name)"
             });
         }
 
@@ -98,7 +98,7 @@ ON CONFLICT(id) DO UPDATE SET
             {
                 return std::unexpected(GroupStoreError{
                     .kind = GroupStoreError::Kind::DuplicateName,
-                    .message = "Nome gruppo già esistente"
+                    .message = "Group name already exists"
                 });
             }
             return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stepRes.error()));
@@ -111,7 +111,7 @@ ON CONFLICT(id) DO UPDATE SET
                 "INSERT INTO group_repositories (group_id, repository_id, sort_order) VALUES (?, ?, ?);",
                 group.id.value(),
                 group.repositoryIds,
-                "Repository non presente nel catalogo o errore foreign key");
+                "Repository not present in the catalog or foreign key error");
             !relRes)
         {
             return std::unexpected(relRes.error());

@@ -42,7 +42,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
-                .message = "Impossibile trovare git.exe nel PATH di sistema"
+                .message = "Unable to find git.exe in the system PATH"
             });
         }
 
@@ -76,7 +76,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
-                .message = "Variabile PATH non definita"
+                .message = "PATH variable not defined"
             });
         }
         std::stringstream ss(pathEnv);
@@ -99,7 +99,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
-                .message = "Impossibile trovare l'eseguibile git nel PATH"
+                .message = "Unable to find the git executable in the PATH"
             });
         }
 #endif

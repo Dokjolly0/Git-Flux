@@ -39,7 +39,7 @@ namespace gf::infra::persistence::repositories
         {
             return std::unexpected(RepositoryStoreError{
                 .kind = RepositoryStoreError::Kind::StorageError,
-                .message = "Repository non valida (ID, nome o percorso vuoti)"
+                .message = "Invalid repository (empty ID, name or path)"
             });
         }
 
@@ -90,7 +90,7 @@ ON CONFLICT(id) DO UPDATE SET
             {
                 return std::unexpected(RepositoryStoreError{
                     .kind = RepositoryStoreError::Kind::DuplicatePath,
-                    .message = "Percorso già associato a un altro repository"
+                    .message = "Path already associated with another repository"
                 });
             }
             return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
@@ -237,7 +237,7 @@ WHERE id = ?;
             {
                 return std::unexpected(RepositoryStoreError{
                     .kind = RepositoryStoreError::Kind::DuplicatePath,
-                    .message = "Il nuovo percorso è già utilizzato da un altro repository"
+                    .message = "The new path is already used by another repository"
                 });
             }
             return std::unexpected(sqlite::makeStorageError<RepositoryStoreError>(stepRes.error()));
@@ -247,7 +247,7 @@ WHERE id = ?;
         {
             return std::unexpected(RepositoryStoreError{
                 .kind = RepositoryStoreError::Kind::NotFound,
-                .message = "Repository non trovato per aggiornamento percorso"
+                .message = "Repository not found for path update"
             });
         }
 

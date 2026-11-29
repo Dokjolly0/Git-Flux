@@ -43,7 +43,7 @@ namespace gf::git::bl
                 std::lock_guard lock(state->mutex);
                 if (!state->alive)
                 {
-                    return std::unexpected(std::string("Coordinatore batch non più disponibile"));
+                    return std::unexpected(std::string("Batch coordinator no longer available"));
                 }
                 ++state->running;
             }
@@ -140,7 +140,7 @@ namespace gf::git::bl
                     .repoName = repoName,
                     .repoPath = repoPath,
                     .status = bo::RepoBatchItemStatus::Skipped,
-                    .message = "Operazione batch annullata",
+                    .message = "Batch operation cancelled",
                     .durationMs = std::chrono::milliseconds(0)
                 });
                 report.skippedCount++;
@@ -174,7 +174,7 @@ namespace gf::git::bl
                 res)
             {
                 itemResult.status = bo::RepoBatchItemStatus::Succeeded;
-                itemResult.message = "Fetch completato con successo";
+                itemResult.message = "Fetch completed successfully";
                 report.succeededCount++;
             }
             else
@@ -197,7 +197,7 @@ namespace gf::git::bl
                     .completedCount = completed,
                     .totalCount = targets.size(),
                     .currentRepoName = repoName,
-                    .currentMessage = "Completato " + repoName
+                    .currentMessage = "Completed " + repoName
                 });
             }
 
@@ -205,7 +205,7 @@ namespace gf::git::bl
             {
                 const int pct = targets.empty() ? 100 : static_cast<int>(completed * 100 / targets.size());
                 sink->reportProgress(
-                    pct, "Completato " + std::to_string(completed) + "/" + std::to_string(targets.size()));
+                    pct, "Completed " + std::to_string(completed) + "/" + std::to_string(targets.size()));
             }
         }
 

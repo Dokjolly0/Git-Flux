@@ -548,7 +548,7 @@ namespace gf::terminal::bl
                         byName[name] = discovered.size();
                         discovered.push_back(bo::GitCommandSpec{
                             .name = name,
-                            .description = "Comando Git",
+                            .description = "Git command",
                             .category = bo::GitCommandCategory::External
                         });
                     }

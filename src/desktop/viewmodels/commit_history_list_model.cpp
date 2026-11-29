@@ -9,6 +9,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -497,7 +498,7 @@ namespace gf::desktop
         {
             bool matchWip = m_searchFilter.isEmpty() ||
                 QStringLiteral("wip").contains(m_searchFilter.toLower()) ||
-                QStringLiteral("modifiche locali").contains(m_searchFilter.toLower());
+                QCoreApplication::translate("CommitHistoryListModel", "local changes").contains(m_searchFilter.toLower());
             if (matchWip)
             {
                 git::bo::GitCommitLogItem wip;
@@ -506,13 +507,13 @@ namespace gf::desktop
                 wip.subject = QString("// WIP - %1 %2")
                               .arg(m_wipCount)
                               .arg(m_wipCount == 1
-                                       ? QStringLiteral("file modificato")
-                                       : QStringLiteral("file modificati"))
+                                       ? QCoreApplication::translate("CommitHistoryListModel", "modified file")
+                                       : QCoreApplication::translate("CommitHistoryListModel", "modified files"))
                               .toStdString();
-                wip.authorName = "Modifiche locali";
+                wip.authorName = QCoreApplication::translate("CommitHistoryListModel", "Local changes").toStdString();
                 wip.authorEmail = "";
                 wip.authorDateIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
-                wip.committerName = "Modifiche locali";
+                wip.committerName = QCoreApplication::translate("CommitHistoryListModel", "Local changes").toStdString();
                 wip.committerEmail = "";
                 wip.committerDateIso = wip.authorDateIso;
                 if (!m_headSha.isEmpty())
@@ -563,8 +564,8 @@ namespace gf::desktop
             m_commits[0].subject = QString("// WIP - %1 %2")
                                    .arg(m_wipCount)
                                    .arg(m_wipCount == 1
-                                            ? QStringLiteral("file modificato")
-                                            : QStringLiteral("file modificati"))
+                                            ? QCoreApplication::translate("CommitHistoryListModel", "modified file")
+                                            : QCoreApplication::translate("CommitHistoryListModel", "modified files"))
                                    .toStdString();
             emit dataChanged(index(0, 0), index(0, 0), {SubjectRole});
             return;

@@ -116,7 +116,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Revisioni di intervallo non valide per il diff",
+                .message = "Invalid range revisions for the diff",
                 .command = "diff"
             });
         }

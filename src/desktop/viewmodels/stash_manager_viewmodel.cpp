@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/stash_manager_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_stash_service.hpp"
 #include "core/shared/utf8_path.hpp"
@@ -104,7 +105,7 @@ namespace gf::desktop
                                 }
                                 else
                                 {
-                                    setError(QString::fromStdString(result.error().message));
+                                    setError(translateCoreMessage(result.error().message));
                                 }
                             }
                             updateBusy();

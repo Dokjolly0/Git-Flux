@@ -184,7 +184,7 @@ namespace gf::desktop::viewmodels
             spec.title = QCoreApplication::translate("GitProfilesViewModel", "SSH connection to %1 failed").arg(serverHost);
             spec.summary = QCoreApplication::translate("GitProfilesViewModel", "The server does not respond on the SSH port. On Gitea/Forgejo servers in Docker, SSH is usually on a different port (for example 2222).");
             spec.steps << makeStep(QStringLiteral("Diagnostica dettagliata"),
-                                   QStringLiteral("Mostra dove si ferma la connessione."),
+                                   QCoreApplication::translate("git_profiles_diagnostics", "Shows where the connection stops."),
                                    QStringLiteral("ssh -vT %1").arg(testCommand.mid(QStringLiteral("ssh -T ").size())));
             spec.steps << makeStep(QStringLiteral("Se SSH usa un'altra porta, aggiungila a ~/.ssh/config"),
                                    QCoreApplication::translate("GitProfilesViewModel", "Git Flux reads the block at the next startup and uses it for clones."),

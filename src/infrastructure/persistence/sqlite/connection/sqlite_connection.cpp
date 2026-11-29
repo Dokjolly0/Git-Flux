@@ -41,7 +41,7 @@ namespace gf::infra::persistence::sqlite
         constexpr int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX;
         if (const int rc = sqlite3_open_v2(pathUtf8.c_str(), &db, flags, nullptr); rc != SQLITE_OK)
         {
-            std::string err = db ? sqlite3_errmsg(db) : "Apertura database SQLite fallita";
+            std::string err = db ? sqlite3_errmsg(db) : "Opening the SQLite database failed";
             if (db)
             {
                 sqlite3_close_v2(db);
@@ -102,7 +102,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = SQLITE_MISUSE,
-                .message = "Connessione al database non aperta"
+                .message = "Database connection not open"
             });
         }
 

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include "core/modules/git/bl/git_branch_service.hpp"
@@ -370,7 +371,7 @@ namespace gf::desktop
                 Outcome outcome;
                 if (auto res = branchService.checkoutBranch(repoPath, opts); !res)
                 {
-                    outcome.error = QString::fromStdString(res.error().message);
+                    outcome.error = translateCoreMessage(res.error().message);
                 }
                 else
                 {
@@ -425,7 +426,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -459,7 +460,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -488,7 +489,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -588,7 +589,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    handleMergeOutcome(id, sameRepo, false, QString::fromStdString(res.error().message),
+                    handleMergeOutcome(id, sameRepo, false, translateCoreMessage(res.error().message),
                                        false, {}, sourceBranch);
                     return;
                 }
@@ -615,7 +616,7 @@ namespace gf::desktop
             {
                 if (!res)
                 {
-                    completeOperation(id, false, QString::fromStdString(res.error().message));
+                    completeOperation(id, false, translateCoreMessage(res.error().message));
                     return;
                 }
                 if (sameRepo)
@@ -624,7 +625,7 @@ namespace gf::desktop
                     m_followHeadPending = true; // select HEAD once the reload lands, even if it did not move
                     refresh();
                 }
-                completeOperation(id, true, QStringLiteral("Merge annullato"),
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Merge aborted"),
                                   QCoreApplication::translate("BranchManagerViewModel", "Merge aborted successfully"));
             });
         return true;

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/groups/bo/group.hpp"
@@ -64,7 +65,7 @@ namespace gf::desktop
             else
             {
                 emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Error while creating the group: ") +
-                    QString::fromStdString(result.error().message));
+                    translateCoreMessage(result.error().message));
             }
             return false;
         }
@@ -126,7 +127,7 @@ namespace gf::desktop
             else
             {
                 emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Error while creating the workspace: ") +
-                    QString::fromStdString(result.error().message));
+                    translateCoreMessage(result.error().message));
             }
             return false;
         }
@@ -159,7 +160,7 @@ namespace gf::desktop
             }
             else
             {
-                err = QCoreApplication::translate("HomeHubViewModel", "Workspace rename error: ") + QString::fromStdString(res.error().message);
+                err = QCoreApplication::translate("HomeHubViewModel", "Workspace rename error: ") + translateCoreMessage(res.error().message);
             }
             setLastError(err);
             emit errorOccurred(err);
@@ -186,7 +187,7 @@ namespace gf::desktop
         if (!res)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Workspace color update error: ") +
-                QString::fromStdString(res.error().message);
+                translateCoreMessage(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
@@ -234,7 +235,7 @@ namespace gf::desktop
             }
             else
             {
-                err = QCoreApplication::translate("HomeHubViewModel", "Group rename error: ") + QString::fromStdString(res.error().message);
+                err = QCoreApplication::translate("HomeHubViewModel", "Group rename error: ") + translateCoreMessage(res.error().message);
             }
             setLastError(err);
             emit errorOccurred(err);
@@ -261,7 +262,7 @@ namespace gf::desktop
         if (!res)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Group color update error: ") +
-                QString::fromStdString(res.error().message);
+                translateCoreMessage(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
@@ -286,7 +287,7 @@ namespace gf::desktop
         if (!res)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Error associating the repository with the group: ") +
-                QString::fromStdString(res.error().message);
+                translateCoreMessage(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
@@ -311,7 +312,7 @@ namespace gf::desktop
         if (!res)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Error removing the repository from the group: ") +
-                QString::fromStdString(res.error().message);
+                translateCoreMessage(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;

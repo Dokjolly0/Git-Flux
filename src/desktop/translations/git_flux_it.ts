@@ -174,7 +174,7 @@
         <translation>Modalità solo branch: puoi aggiungere solo commit sulla stessa linea (--first-parent). Attiva la modalità cross-branch per selezionare altri branch.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_remotes.cpp" line="+72"/>
+        <location filename="../viewmodels/branch_manager_remotes.cpp" line="+73"/>
         <source>The push to &apos;%1&apos; was rejected because the local history diverges from the remote one (for example after an amend, rebase or reset).</source>
         <translation>Il push su &apos;%1&apos; è stato rifiutato perché la cronologia locale diverge da quella remota (ad esempio dopo un amend, rebase o reset).</translation>
     </message>
@@ -209,7 +209,12 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+35"/>
+        <source>Fetching from all remotes...</source>
+        <translation>Fetch da tutti i remote...</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Fetch from all remotes completed</source>
         <translation>Fetch da tutti i remote completato</translation>
     </message>
@@ -224,7 +229,12 @@
         <translation> con rebase</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+1"/>
+        <source> (fast-forward only)</source>
+        <translation> (solo fast-forward)</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <source>Pull from %1 completed successfully%2</source>
         <translation>Pull da %1 completato con successo%2</translation>
     </message>
@@ -274,7 +284,7 @@
         <translation>L&apos;URL remoto non è in formato HTTP/HTTPS valido da convertire: %1</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_history.cpp" line="+48"/>
+        <location filename="../viewmodels/branch_manager_history.cpp" line="+49"/>
         <source>Reset to commit %1 completed successfully</source>
         <translation>Reset al commit %1 completato con successo</translation>
     </message>
@@ -395,7 +405,7 @@
         <translation>Fast-forward di &apos;%1&apos; a &apos;%2&apos; completato con successo</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+367"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+368"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
@@ -466,7 +476,12 @@
         <translation>Annullamento del merge in corso...</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+15"/>
+        <source>Merge aborted</source>
+        <translation>Merge annullato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Merge aborted successfully</source>
         <translation>Merge annullato con successo</translation>
     </message>
@@ -1168,6 +1183,32 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>CommitHistoryListModel</name>
+    <message>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+501"/>
+        <source>local changes</source>
+        <translation>modifiche locali</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <location line="+57"/>
+        <source>modified file</source>
+        <translation>file modificato</translation>
+    </message>
+    <message>
+        <location line="-56"/>
+        <location line="+57"/>
+        <source>modified files</source>
+        <translation>file modificati</translation>
+    </message>
+    <message>
+        <location line="-55"/>
+        <location line="+3"/>
+        <source>Local changes</source>
+        <translation>Modifiche locali</translation>
+    </message>
+</context>
+<context>
     <name>CommitInspectorPane</name>
     <message>
         <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+194"/>
@@ -1476,7 +1517,7 @@ Autore: %1</translation>
 <context>
     <name>ConflictResolverViewModel</name>
     <message>
-        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+114"/>
+        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+115"/>
         <source>No repository selected</source>
         <translation>Nessun repository selezionato</translation>
     </message>
@@ -1494,6 +1535,919 @@ Autore: %1</translation>
         <location line="+6"/>
         <source>Not all conflicts have been resolved</source>
         <translation>Non tutti i conflitti sono stati risolti</translation>
+    </message>
+</context>
+<context>
+    <name>CoreMessages</name>
+    <message>
+        <location filename="../i18n/core_message_catalog.cpp" line="+14"/>
+        <source>A group with this name already exists</source>
+        <translation>Esiste già un gruppo con questo nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A workspace with this name already exists</source>
+        <translation>Esiste già un workspace con questo nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Add all changes in the current directory</source>
+        <translation>Aggiungi tutte le modifiche nella directory corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Batch coordinator no longer available</source>
+        <translation>Coordinatore batch non più disponibile</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Batch operation cancelled</source>
+        <translation>Operazione batch annullata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Binary reading not supported by this adapter</source>
+        <translation>Lettura binaria non supportata da questo adapter</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Change the terminal&apos;s current directory</source>
+        <translation>Cambia la directory corrente del terminale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checkout specifier cannot be empty</source>
+        <translation>Specificatore di checkout non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Clear the terminal output</source>
+        <translation>Pulisci l'output del terminale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Close the current terminal tab</source>
+        <translation>Chiudi la scheda terminale corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>CreateProcessW failed for git.exe</source>
+        <translation>CreateProcessW fallita per git.exe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Current branch</source>
+        <translation>Branch corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Current commit (HEAD)</source>
+        <translation>Commit corrente (HEAD)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Database connection not open</source>
+        <translation>Connessione al database non aperta</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Empty command.</source>
+        <translation>Comando vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Empty repository path</source>
+        <translation>Percorso repository vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Error while retrieving the reconnected repository</source>
+        <translation>Errore durante il recupero del repository riconnesso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fetch completed successfully</source>
+        <translation>Fetch completato con successo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File too large (&gt; 2 MiB) for the text preview</source>
+        <translation>File troppo grande (&gt; 2 MiB) per l'anteprima testuale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Generic error in git status</source>
+        <translation>Errore generico in git status</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git command</source>
+        <translation>Comando Git</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Group name already exists</source>
+        <translation>Nome gruppo già esistente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Group not found</source>
+        <translation>Gruppo non trovato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid WorkspaceSession (empty ID or schema &lt;= 0)</source>
+        <translation>WorkspaceSession non valida (ID vuoto o schema &lt;= 0)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid commit SHA</source>
+        <translation>SHA del commit non valido</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid group (empty ID or name)</source>
+        <translation>Gruppo non valido (ID o nome vuoto)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid group color (expected #RRGGBB format)</source>
+        <translation>Colore gruppo non valido (atteso formato #RRGGBB)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid range revisions for the diff</source>
+        <translation>Revisioni di intervallo non valide per il diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid repository (empty ID, name or path)</source>
+        <translation>Repository non valida (ID, nome o percorso vuoti)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid source or destination branch</source>
+        <translation>Branch di origine o destinazione non valido</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid working directory: </source>
+        <translation>Directory di lavoro non valida: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid workspace (empty ID or name)</source>
+        <translation>Workspace non valido (ID o nome vuoto)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid workspace color (expected #RRGGBB format)</source>
+        <translation>Colore workspace non valido (atteso formato #RRGGBB)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local branch</source>
+        <translation>Branch locale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Missing path in porcelain record &apos;1&apos;</source>
+        <translation>Path mancante in record porcelain '1'</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Missing path in porcelain record &apos;u&apos;</source>
+        <translation>Path mancante in record porcelain 'u'</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Missing path or origPath in porcelain record &apos;2&apos;</source>
+        <translation>Path o origPath mancante in record porcelain '2'</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Modified file</source>
+        <translation>File modificato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No POSIX shell available.</source>
+        <translation>Nessuna shell POSIX disponibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No changes in the staging area to include in the commit</source>
+        <translation>Nessuna modifica nell'area di staging da includere nel commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No local changes to save in the stash</source>
+        <translation>Nessuna modifica locale da salvare nello stash</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No shell available on the system.</source>
+        <translation>Nessuna shell disponibile sul sistema.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Opening the SQLite database failed</source>
+        <translation>Apertura database SQLite fallita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Overlapped events initialization failed</source>
+        <translation>Inizializzazione eventi overlapped fallita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Overlapped pipe creation failed</source>
+        <translation>Creazione pipe overlapped fallita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>PATH variable not defined</source>
+        <translation>Variabile PATH non definita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path already associated with another repository</source>
+        <translation>Percorso già associato a un altro repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Press Enter to run with the selected parameters</source>
+        <translation>Premi Invio per eseguire con i parametri selezionati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Press Enter to start with the default values</source>
+        <translation>Premi Invio per avviare con i valori predefiniti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Referenced group does not exist or foreign key error</source>
+        <translation>Gruppo referenziato inesistente o errore foreign key</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Referenced repository does not exist or foreign key error</source>
+        <translation>Repository referenziato inesistente o errore foreign key</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remote branch</source>
+        <translation>Branch remoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remote repository</source>
+        <translation>Repository remoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository does not exist in the catalog</source>
+        <translation>Repository non esistente nel catalogo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not found</source>
+        <translation>Repository non trovato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not found for path update</source>
+        <translation>Repository non trovato per aggiornamento percorso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not present in the catalog or foreign key error</source>
+        <translation>Repository non presente nel catalogo o errore foreign key</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show the current directory</source>
+        <translation>Mostra la directory corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Source or destination branch not specified</source>
+        <translation>Branch di origine o destinazione non specificato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit SHA cannot be empty</source>
+        <translation>SHA del commit non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit SHA for the cherry-pick cannot be empty</source>
+        <translation>Il commit SHA per il cherry-pick non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit hash cannot be empty</source>
+        <translation>L'hash del commit non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit message cannot be empty</source>
+        <translation>Il messaggio di commit non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The destination path cannot be empty</source>
+        <translation>Il percorso di destinazione non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The file contains binary data</source>
+        <translation>Il file contiene dati binari</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The file path cannot be empty</source>
+        <translation>Il percorso del file non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The group name cannot be empty</source>
+        <translation>Il nome del gruppo non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The name of the branch to delete cannot be empty</source>
+        <translation>Nome del branch da eliminare non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The name of the remote to remove cannot be empty</source>
+        <translation>Il nome del remote da rimuovere non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The name of the tag to delete cannot be empty</source>
+        <translation>Il nome del tag da eliminare non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The new name cannot be empty</source>
+        <translation>Il nuovo nome non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The new path is already used by another repository</source>
+        <translation>Il nuovo percorso è già utilizzato da un altro repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The new workspace name cannot be empty</source>
+        <translation>Il nuovo nome del workspace non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The original branch name cannot be empty</source>
+        <translation>Nome del branch originario non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The path of the conflicted file cannot be empty</source>
+        <translation>Il percorso del file in conflitto non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The path of the file to resolve cannot be empty</source>
+        <translation>Il percorso del file da risolvere non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The remote URL cannot be empty</source>
+        <translation>L'URL del remote non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The remote name cannot be empty</source>
+        <translation>Il nome del remote non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The remote repository URL cannot be empty</source>
+        <translation>L'URL del repository remoto non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The repository path cannot be empty</source>
+        <translation>Il percorso del repository non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The source branch or commit for the merge cannot be empty</source>
+        <translation>Il branch o commit sorgente per il merge non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The stage must be 1 (base), 2 (ours) or 3 (theirs)</source>
+        <translation>Lo stage deve essere 1 (base), 2 (ours) o 3 (theirs)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The target upstream branch or commit cannot be empty</source>
+        <translation>Il branch o commit upstream di destinazione non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The workspace name cannot be empty</source>
+        <translation>Il nome del workspace non può essere vuoto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create POSIX pipes.</source>
+        <translation>Impossibile creare pipe POSIX.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create the terminal I/O pipes.</source>
+        <translation>Impossibile creare le pipe di I/O del terminale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to edit the message: a rebase is in progress</source>
+        <translation>Impossibile modificare il messaggio: un rebase è in corso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to edit the message: operation in progress (</source>
+        <translation>Impossibile modificare il messaggio: operazione in corso (</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to find git.exe in the system PATH</source>
+        <translation>Impossibile trovare git.exe nel PATH di sistema</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to find the git executable in the PATH</source>
+        <translation>Impossibile trovare l'eseguibile git nel PATH</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to prepare statement: connection closed</source>
+        <translation>Impossibile preparare statement: connessione chiusa</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to save the session (workspace does not exist or foreign key error)</source>
+        <translation>Impossibile salvare sessione (workspace inesistente o errore foreign key)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to write the temporary file for the rewritten commit</source>
+        <translation>Impossibile scrivere il file temporaneo per il commit riscritto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unexpected conflict block found without an associated hunk</source>
+        <translation>Trovato blocco conflitto inatteso senza hunk associato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Untracked file</source>
+        <translation>File non tracciato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Workspace name already exists</source>
+        <translation>Nome workspace già esistente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Workspace not found</source>
+        <translation>Workspace non trovato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Worktree directory path not specified</source>
+        <translation>Percorso della directory del worktree non specificato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>abort the cherry-pick</source>
+        <translation>annullare il cherry-pick</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>abort the merge</source>
+        <translation>annullare il merge</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>abort the rebase</source>
+        <translation>annullare il rebase</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>add the remote</source>
+        <translation>aggiungere il remote</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>bindDouble failed</source>
+        <translation>Fallito bindDouble</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>bindInt failed</source>
+        <translation>Fallito bindInt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>bindInt64 failed</source>
+        <translation>Fallito bindInt64</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>bindNull failed</source>
+        <translation>Fallito bindNull</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>bindText failed</source>
+        <translation>Fallito bindText</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>continue the rebase</source>
+        <translation>continuare il rebase</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>create the branch</source>
+        <translation>creare il branch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>create the tag</source>
+        <translation>creare il tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>create the worktree</source>
+        <translation>creare il worktree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>delete the branch</source>
+        <translation>eliminare il branch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>delete the tag</source>
+        <translation>eliminare il tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>fastForwardBranch not supported by this implementation</source>
+        <translation>fastForwardBranch non supportato da questa implementazione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>fork() failed.</source>
+        <translation>fork() fallita.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>pipe() failed</source>
+        <translation>pipe() fallita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>posix_spawn failed</source>
+        <translation>posix_spawn fallita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>remove the remote</source>
+        <translation>rimuovere il remote</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>rename the branch</source>
+        <translation>rinominare il branch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>retrieve the repository files</source>
+        <translation>recuperare i file del repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>rewordCommit not supported by this implementation</source>
+        <translation>rewordCommit non supportato da questa implementazione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>run the checkout</source>
+        <translation>eseguire il checkout</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>run the fetch</source>
+        <translation>eseguire il fetch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>run the pull</source>
+        <translation>eseguire il pull</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>run the push</source>
+        <translation>eseguire il push</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>run the reset</source>
+        <translation>eseguire il reset</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>skip the commit in the rebase</source>
+        <translation>saltare il commit nel rebase</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>sqlite3_step failed</source>
+        <translation>Fallito sqlite3_step</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>stage the resolved file</source>
+        <translation>eseguire lo stage del file risolto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>start the rebase</source>
+        <translation>avviare il rebase</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>update the remote URL</source>
+        <translation>aggiornare l'URL del remote</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>▶ Run command</source>
+        <translation>▶ Esegui comando</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>▶ Run script</source>
+        <translation>▶ Esegui script</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>▶ Run without parameters</source>
+        <translation>▶ Esegui senza parametri</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Repository cloned successfully, but registration in the catalog failed: </source>
+        <translation>Repository clonato con successo, ma registrazione nel catalogo fallita: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The destination folder already exists and is not empty: </source>
+        <translation>La cartella di destinazione esiste già e non è vuota: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git identity not configured (user.name / user.email): </source>
+        <translation>Identità git non configurata (user.name / user.email): </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid tag name according to the git specification: &apos;</source>
+        <translation>Nome del tag non valido secondo le specifiche git: '</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The file path must be relative to the repository: </source>
+        <translation>Il percorso del file deve essere relativo al repository: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Direct repository not found in the catalog: </source>
+        <translation>Repository diretto non trovato nel catalogo: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to save the resolution to the file: </source>
+        <translation>Impossibile salvare la risoluzione nel file: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Illegal path traversal attempt detected: </source>
+        <translation>Rilevato tentativo di path traversal illegale: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The repository directory does not exist: </source>
+        <translation>La directory del repository non esiste: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to start the process (Win32 error </source>
+        <translation>Impossibile avviare il processo (Win32 error </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not found for reconnection: </source>
+        <translation>Repository non trovato per riconnessione: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to retrieve the commit history: </source>
+        <translation>Impossibile recuperare la cronologia commit: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository directory does not exist: </source>
+        <translation>Directory del repository inesistente: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not found in the catalog: </source>
+        <translation>Repository non trovato nel catalogo: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File not found in the working tree: </source>
+        <translation>File non trovato nella working tree: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to open the conflicted file: </source>
+        <translation>Impossibile aprire il file in conflitto: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to determine the file size: </source>
+        <translation>Impossibile determinare la dimensione del file: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to discard the changes for: </source>
+        <translation>Impossibile scartare le modifiche per: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to retrieve the branches: </source>
+        <translation>Impossibile recuperare i branch: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fast-forward not possible: &apos;</source>
+        <translation>Fast-forward impossibile: '</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to run cherry-pick: </source>
+        <translation>Impossibile eseguire cherry-pick: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git executable not found: </source>
+        <translation>Eseguibile Git non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Porcelain parsing failed: </source>
+        <translation>Parsing porcelain fallito: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to run git commit: </source>
+        <translation>Impossibile eseguire git commit: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to run git status: </source>
+        <translation>Impossibile eseguire git status: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid new branch name: </source>
+        <translation>Nuovo nome del branch non valido: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Press Enter to run with &quot;</source>
+        <translation>Premi Invio per eseguire con &quot;</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to read the file: </source>
+        <translation>Impossibile leggere il file: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to retrieve stage </source>
+        <translation>Impossibile recuperare stage </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to run the clone: </source>
+        <translation>Impossibile eseguire il clone: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to run the merge: </source>
+        <translation>Impossibile eseguire il merge: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local branch not found: </source>
+        <translation>Branch locale non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid remote name: &apos;</source>
+        <translation>Nome del remote non valido: '</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository not found: </source>
+        <translation>Repository non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid branch name: </source>
+        <translation>Nome del branch non valido: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Press Enter to open &quot;</source>
+        <translation>Premi Invio per aprire &quot;</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reference not found: </source>
+        <translation>Riferimento non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Workspace not found: </source>
+        <translation>Workspace non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit not found: </source>
+        <translation>Commit non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Group not found: </source>
+        <translation>Gruppo non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File not found: </source>
+        <translation>File non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The branch &apos;</source>
+        <translation>Il branch '</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit </source>
+        <translation>Il commit </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Completed </source>
+        <translation>Completato </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Conflict #</source>
+        <translation>Il conflitto #</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Parameter </source>
+        <translation>Parametro </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to </source>
+        <translation>Impossibile </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Value for </source>
+        <translation>Valore per </translation>
     </message>
 </context>
 <context>
@@ -1844,7 +2798,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewModel</name>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+430"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+431"/>
         <source>Unable to load the full file (%1) — partial preview.</source>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
@@ -2128,7 +3082,7 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+530"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+531"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
@@ -2843,7 +3797,7 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
 <context>
     <name>HomeHubViewModel</name>
     <message>
-        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+214"/>
+        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+215"/>
         <source>The repository path cannot be empty</source>
         <translation>Il percorso del repository non può essere vuoto</translation>
     </message>
@@ -2927,7 +3881,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository non trovato</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_clone.cpp" line="+57"/>
+        <location filename="../viewmodels/home_hub_clone.cpp" line="+58"/>
         <source>Clone failed: the SSH key is not accepted by %1.</source>
         <translation>Clone non riuscito: la chiave SSH non è accettata da %1.</translation>
     </message>
@@ -3003,7 +3957,27 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Specificare una cartella di destinazione locale valida</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_collections.cpp" line="+46"/>
+        <location line="+97"/>
+        <source>Repository &apos;%1&apos; cloned successfully!</source>
+        <translation>Repository '%1' clonato con successo!</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>Opened in the file manager: %1</source>
+        <translation>Aperto nel gestore file: %1</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Unable to open the file manager for: %1</source>
+        <translation>Impossibile aprire il gestore file per: %1</translation>
+    </message>
+    <message>
+        <location line="+55"/>
+        <source>No terminal emulator found on the system.</source>
+        <translation>Nessun emulatore di terminale trovato nel sistema.</translation>
+    </message>
+    <message>
+        <location filename="../viewmodels/home_hub_collections.cpp" line="+47"/>
         <location line="+172"/>
         <source>The group name cannot be empty</source>
         <translation>Il nome del gruppo non può essere vuoto</translation>
@@ -4035,7 +5009,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>StashManagerViewModel</name>
     <message>
-        <location filename="../viewmodels/stash_manager_viewmodel.cpp" line="+118"/>
+        <location filename="../viewmodels/stash_manager_viewmodel.cpp" line="+119"/>
         <source>No repository selected</source>
         <translation>Nessun repository selezionato</translation>
     </message>
@@ -4252,6 +5226,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+67"/>
         <source>📄 Output in the pager (%1 lines) — use &quot;Reopen pager&quot; in the top bar to view it again</source>
         <translation>📄 Output nel pager (%1 righe) — usa &quot;Riapri pager&quot; nella barra in alto per consultarlo di nuovo</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>^C (command interrupted)</source>
+        <translation>^C (comando interrotto)</translation>
     </message>
 </context>
 <context>
@@ -4659,6 +5638,14 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+12"/>
         <source>✕ Cancel (Abort)</source>
         <translation>✕ Annulla (Abort)</translation>
+    </message>
+</context>
+<context>
+    <name>git_profiles_diagnostics</name>
+    <message>
+        <location filename="../viewmodels/git_profiles_diagnostics.cpp" line="-38"/>
+        <source>Shows where the connection stops.</source>
+        <translation>Mostra dove si ferma la connessione.</translation>
     </message>
 </context>
 </TS>

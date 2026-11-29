@@ -72,17 +72,17 @@ namespace gf::terminal::bl
             for (const auto& br : snap.localBranches)
             {
                 const bool isCurr = (br == snap.currentBranch);
-                matchAndPush(br, isCurr ? "Branch corrente" : "Branch locale", "branch",
+                matchAndPush(br, isCurr ? "Current branch" : "Local branch", "branch",
                              bo::CompletionItemKind::Branch, isCurr ? 620 : 600);
             }
 
-            matchAndPush("HEAD", "Commit corrente (HEAD)", "ref", bo::CompletionItemKind::Branch, 560);
+            matchAndPush("HEAD", "Current commit (HEAD)", "ref", bo::CompletionItemKind::Branch, 560);
 
             if (includeRemoteBranches)
             {
                 for (const auto& rbr : snap.remoteBranches)
                 {
-                    matchAndPush(rbr, "Branch remoto", "remote", bo::CompletionItemKind::Branch, 540);
+                    matchAndPush(rbr, "Remote branch", "remote", bo::CompletionItemKind::Branch, 540);
                 }
             }
 
@@ -112,7 +112,7 @@ namespace gf::terminal::bl
                 out.push_back(bo::CompletionItem{
                     .insertText = remote,
                     .displayText = remote,
-                    .detail = "Repository remoto",
+                    .detail = "Remote repository",
                     .categoryLabel = "remote",
                     .kind = bo::CompletionItemKind::Remote,
                     .matchStart = 0,
@@ -178,13 +178,13 @@ namespace gf::terminal::bl
 
             for (const auto& f : snap.modifiedFiles)
             {
-                pushFile(f, "File modificato", 580);
+                pushFile(f, "Modified file", 580);
             }
             if (includeUntracked)
             {
                 for (const auto& f : snap.untrackedFiles)
                 {
-                    pushFile(f, "File non tracciato", 560);
+                    pushFile(f, "Untracked file", 560);
                 }
             }
         }
@@ -246,7 +246,7 @@ namespace gf::terminal::bl
                     result.items.push_back(bo::CompletionItem{
                         .insertText = ".",
                         .displayText = ".",
-                        .detail = "Aggiungi tutte le modifiche nella directory corrente",
+                        .detail = "Add all changes in the current directory",
                         .categoryLabel = "path",
                         .kind = bo::CompletionItemKind::FilePath,
                         .matchStart = 0,

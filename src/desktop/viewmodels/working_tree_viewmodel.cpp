@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/working_tree_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/git/bl/git_staging_service.hpp"
@@ -97,7 +98,7 @@ namespace gf::desktop
                                 }
                                 else
                                 {
-                                    emit operationFailed(QString::fromStdString(result.error().message));
+                                    emit operationFailed(translateCoreMessage(result.error().message));
                                 }
                             }
                             if (m_refreshQueued)

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/repositories/bo/repository.hpp"
@@ -277,7 +278,7 @@ namespace gf::desktop
                 break;
             default:
                 errStr = QCoreApplication::translate("HomeHubViewModel", "Error while registering the repository: ") +
-                    QString::fromStdString(result.error().message);
+                    translateCoreMessage(result.error().message);
                 break;
             }
             setLastError(errStr);
@@ -343,7 +344,7 @@ namespace gf::desktop
                 break;
             default:
                 errStr = QCoreApplication::translate("HomeHubViewModel", "Unable to reconnect the repository: ") +
-                    QString::fromStdString(result.error().message);
+                    translateCoreMessage(result.error().message);
                 break;
             }
             setLastError(errStr);

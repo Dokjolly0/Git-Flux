@@ -251,7 +251,7 @@ namespace gf::desktop
 
             if (effectiveCancelled)
             {
-                const QString msg = QStringLiteral("^C (comando interrotto)");
+                const QString msg = QCoreApplication::translate("TerminalSessionViewModel", "^C (command interrupted)");
                 t->outputModel->appendLine(QStringLiteral("system"), msg.toHtmlEscaped(), msg);
             }
             t->outputModel->finishCommandHeader(

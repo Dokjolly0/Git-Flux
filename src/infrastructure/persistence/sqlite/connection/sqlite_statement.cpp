@@ -45,7 +45,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = SQLITE_MISUSE,
-                .message = "Impossibile preparare statement: connessione chiusa"
+                .message = "Unable to prepare statement: connection closed"
             });
         }
 
@@ -85,7 +85,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = rc,
-                .message = "Fallito bindText"
+                .message = "bindText failed"
             });
         }
         return {};
@@ -98,7 +98,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = rc,
-                .message = "Fallito bindInt64"
+                .message = "bindInt64 failed"
             });
         }
         return {};
@@ -111,7 +111,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = rc,
-                .message = "Fallito bindInt"
+                .message = "bindInt failed"
             });
         }
         return {};
@@ -124,7 +124,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = rc,
-                .message = "Fallito bindDouble"
+                .message = "bindDouble failed"
             });
         }
         return {};
@@ -137,7 +137,7 @@ namespace gf::infra::persistence::sqlite
         {
             return std::unexpected(SqliteError{
                 .code = rc,
-                .message = "Fallito bindNull"
+                .message = "bindNull failed"
             });
         }
         return {};
@@ -157,7 +157,7 @@ namespace gf::infra::persistence::sqlite
         }
         return std::unexpected(SqliteError{
             .code = rc,
-            .message = "Fallito sqlite3_step"
+            .message = "sqlite3_step failed"
         });
     }
 

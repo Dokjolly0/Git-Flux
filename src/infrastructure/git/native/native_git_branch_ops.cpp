@@ -142,7 +142,7 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::EmptyCommitMessage,
                     .exitCode = -1,
-                    .message = "Il messaggio del commit non può essere vuoto",
+                    .message = "The commit message cannot be empty",
                     .command = "reword"
                 });
             }
@@ -223,8 +223,8 @@ namespace gf::infra::git
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
                     .exitCode = -1,
-                    .message = "Il commit " + targetSha.substr(0, 7) +
-                               " non appartiene al branch corrente: fai prima il checkout del branch che lo contiene",
+                    .message = "The commit " + targetSha.substr(0, 7) +
+                               " does not belong to the current branch: check out the branch that contains it first",
                     .command = "reword"
                 });
             }
@@ -271,7 +271,7 @@ namespace gf::infra::git
                 return std::unexpected(GitOpsError{
                     .kind = GitOpsError::Kind::InvalidBranchName,
                     .exitCode = -1,
-                    .message = "Branch di origine o destinazione non valido",
+                    .message = "Invalid source or destination branch",
                     .command = "fast-forward"
                 });
             }
@@ -286,7 +286,7 @@ namespace gf::infra::git
                 return std::unexpected(GitOpsError{
                     .kind = GitOpsError::Kind::BranchNotFound,
                     .exitCode = tgt.error().exitCode,
-                    .message = "Branch locale non trovato: " + targetBranch,
+                    .message = "Local branch not found: " + targetBranch,
                     .command = "git rev-parse"
                 });
             }
@@ -297,7 +297,7 @@ namespace gf::infra::git
                 return std::unexpected(GitOpsError{
                     .kind = GitOpsError::Kind::BranchNotFound,
                     .exitCode = src.error().exitCode,
-                    .message = "Riferimento non trovato: " + sourceRef,
+                    .message = "Reference not found: " + sourceRef,
                     .command = "git rev-parse"
                 });
             }
@@ -332,7 +332,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile recuperare i branch: " + execResult.error().message,
+                .message = "Unable to retrieve the branches: " + execResult.error().message,
                 .command = "git for-each-ref"
             });
         }
@@ -381,7 +381,7 @@ namespace gf::infra::git
         }
 
         auto res = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "creare il branch", "git branch",
+            m_executor, repoPath, std::move(args), "create the branch", "git branch",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -462,7 +462,7 @@ namespace gf::infra::git
         args.push_back(checkoutTarget);
 
         auto res = detail::runGitChecked(
-            m_executor, repoPath, std::move(args), "il checkout", "git checkout",
+            m_executor, repoPath, std::move(args), "run the checkout", "git checkout",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -494,7 +494,7 @@ namespace gf::infra::git
     {
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"branch", force ? "-D" : "-d", branchName},
-            "eliminare il branch", "git branch -d",
+            "delete the branch", "git branch -d",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -524,7 +524,7 @@ namespace gf::infra::git
     {
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"branch", "-m", oldName, newName},
-            "rinominare il branch", "git branch -m",
+            "rename the branch", "git branch -m",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 auto kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed;
@@ -567,7 +567,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
-                .message = "Impossibile eseguire cherry-pick: " + execResult.error().message,
+                .message = "Unable to run cherry-pick: " + execResult.error().message,
                 .command = "git cherry-pick"
             });
         }
@@ -637,7 +637,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::abortCherryPick(const std::filesystem::path& repoPath)
     {
         auto res = detail::runGitChecked(
-            m_executor, repoPath, {"cherry-pick", "--abort"}, "annullare il cherry-pick", "git cherry-pick --abort",
+            m_executor, repoPath, {"cherry-pick", "--abort"}, "abort the cherry-pick", "git cherry-pick --abort",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
             {
                 const std::string combined = exec.stdoutBytes + "\n" + exec.stderrBytes;
@@ -659,7 +659,7 @@ namespace gf::infra::git
         std::string flag = "--mixed";
         if (mode == "soft") flag = "--soft";
         else if (mode == "hard") flag = "--hard";
-        return detail::runGitVoid(m_executor, repoPath, {"reset", flag, commitSha}, "eseguire il reset", "git reset");
+        return detail::runGitVoid(m_executor, repoPath, {"reset", flag, commitSha}, "run the reset", "git reset");
     }
 
     std::expected<void, gf::git::ports::GitOpsError>
@@ -684,7 +684,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitOpsError{
                 GitOpsError::Kind::RebaseInProgress, -1,
-                "Impossibile modificare il messaggio: un rebase è in corso", "reword"
+                "Unable to edit the message: a rebase is in progress", "reword"
             });
         }
         for (const char* pseudoRef : {"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"})
@@ -693,7 +693,7 @@ namespace gf::infra::git
             {
                 return std::unexpected(GitOpsError{
                     GitOpsError::Kind::InvalidOperation, -1,
-                    std::string("Impossibile modificare il messaggio: operazione in corso (") + pseudoRef + ")",
+                    std::string("Unable to edit the message: operation in progress (") + pseudoRef + ")",
                     "reword"
                 });
             }
@@ -702,7 +702,7 @@ namespace gf::infra::git
         if (commitSha.empty() || commitSha.front() == '-')
         {
             return std::unexpected(GitOpsError{
-                GitOpsError::Kind::CommitNotFound, -1, "SHA del commit non valido", "reword"
+                GitOpsError::Kind::CommitNotFound, -1, "Invalid commit SHA", "reword"
             });
         }
 
@@ -712,7 +712,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitOpsError{
                 GitOpsError::Kind::CommitNotFound, targetSha.error().exitCode,
-                "Commit non trovato: " + commitSha, "git rev-parse"
+                "Commit not found: " + commitSha, "git rev-parse"
             });
         }
         auto headSha = detail::runGitCapture(m_executor, repoPath, {"rev-parse", "--verify", "HEAD"});
@@ -726,7 +726,7 @@ namespace gf::infra::git
         {
             return std::unexpected(GitOpsError{
                 GitOpsError::Kind::InvalidOperation, identRes.error().exitCode,
-                "Identità git non configurata (user.name / user.email): " + identRes.error().message, "git var"
+                "Git identity not configured (user.name / user.email): " + identRes.error().message, "git var"
             });
         }
         const std::string& committerIdent = *identRes;
@@ -764,7 +764,7 @@ namespace gf::infra::git
                 {
                     return std::unexpected(GitOpsError{
                         GitOpsError::Kind::StorageError, -1,
-                        "Impossibile scrivere il file temporaneo per il commit riscritto", "reword"
+                        "Unable to write the temporary file for the rewritten commit", "reword"
                     });
                 }
                 ofs.write(rebuilt.data(), static_cast<std::streamsize>(rebuilt.size()));
@@ -820,8 +820,8 @@ namespace gf::infra::git
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Fast-forward impossibile: '" + targetBranch + "' non è un antenato di '" + sourceRef +
-                           "' (i branch sono divergenti)",
+                .message = "Fast-forward not possible: '" + targetBranch + "' is not an ancestor of '" + sourceRef +
+                           "' (the branches have diverged)",
                 .command = "fast-forward"
             });
         }
@@ -855,7 +855,7 @@ namespace gf::infra::git
                     return std::unexpected(GitOpsError{
                         .kind = GitOpsError::Kind::InvalidOperation,
                         .exitCode = -1,
-                        .message = "Il branch '" + targetBranch + "' è in checkout in un altro worktree",
+                        .message = "The branch '" + targetBranch + "' is checked out in another worktree",
                         .command = "fast-forward"
                     });
                 }
@@ -878,6 +878,6 @@ namespace gf::infra::git
     {
         std::vector<std::string> args = {"worktree", "add", worktreePath.string()};
         if (!commitOrBranch.empty()) args.push_back(commitOrBranch);
-        return detail::runGitVoid(m_executor, repoPath, std::move(args), "creare il worktree", "git worktree");
+        return detail::runGitVoid(m_executor, repoPath, std::move(args), "create the worktree", "git worktree");
     }
 } // namespace gf::infra::git

@@ -27,7 +27,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidName,
-                .message = "Il nome del gruppo non può essere vuoto"
+                .message = "The group name cannot be empty"
             });
         }
 
@@ -35,7 +35,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidColor,
-                .message = "Colore gruppo non valido (atteso formato #RRGGBB)"
+                .message = "Invalid group color (expected #RRGGBB format)"
             });
         }
 
@@ -46,7 +46,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::RepositoryNotFound,
-                    .message = "Repository non trovato nel catalogo: " + rId.value()
+                    .message = "Repository not found in the catalog: " + rId.value()
                 });
             }
         }
@@ -67,7 +67,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un gruppo con questo nome"
+                    .message = "A group with this name already exists"
                 });
             }
             return std::unexpected(GroupServiceError{
@@ -86,7 +86,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidName,
-                .message = "Il nuovo nome non può essere vuoto"
+                .message = "The new name cannot be empty"
             });
         }
 
@@ -95,7 +95,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato: " + id.value()
+                .message = "Group not found: " + id.value()
             });
         }
 
@@ -109,7 +109,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un gruppo con questo nome"
+                    .message = "A group with this name already exists"
                 });
             }
             return std::unexpected(GroupServiceError{
@@ -128,7 +128,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidColor,
-                .message = "Colore gruppo non valido (atteso formato #RRGGBB)"
+                .message = "Invalid group color (expected #RRGGBB format)"
             });
         }
 
@@ -137,7 +137,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato: " + id.value()
+                .message = "Group not found: " + id.value()
             });
         }
 
@@ -163,7 +163,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::RepositoryNotFound,
-                .message = "Repository non esistente nel catalogo"
+                .message = "Repository does not exist in the catalog"
             });
         }
 
@@ -172,7 +172,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
+                .message = "Group not found"
             });
         }
 
@@ -201,7 +201,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
+                .message = "Group not found"
             });
         }
 
