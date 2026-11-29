@@ -109,3 +109,20 @@ bound controls re-sync.
 Composition (`AppBootstrap::initialize`): `SqliteSettingsStore` -> `SettingsService` -> `SettingsViewModel`,
 exposed to QML as the `settingsVm` context property and registered as `GitFlux.Desktop.SettingsViewModel`.
 `AppBootstrap::settingsViewModel()` / `settingsService()` give access to the other desktop components.
+
+## Single source of truth (QSettings removed from the Home hub)
+
+`HomeHubViewModel` no longer touches `QSettings`. It is linked to the `SettingsViewModel` with
+`setSettingsViewModel()` (done in `AppBootstrap`); the glue lives in `home_hub_settings.cpp`:
+
+- Home column visibility: the setters delegate to `SettingsViewModel` (validation in `SettingsService`),
+  and the hub updates its cache from the settings signals. Without a linked settings object the hub
+  keeps the values in memory and still refuses to hide the last visible column.
+- `lastCloneDestinationPath` is the `general.clone_default_parent_folder` setting: it is updated after
+  each clone and can be edited in the Settings modal. When empty, the parent folder of the first
+  registered repository is suggested.
+- `BranchManagerViewModel::multiSelectViewMode` starts from `commits.multi_select_view_mode` and follows
+  later changes of that setting (wired in `AppBootstrap::linkMultiSelectViewMode`). The commit panel can
+  still switch the mode for the current session.
+- `AppBootstrap::importLegacySettings` runs the legacy import before the ViewModels are created; it is
+  skipped for the in-memory database used by tests so the real user `QSettings` are never modified.

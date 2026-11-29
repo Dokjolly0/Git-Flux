@@ -33,8 +33,15 @@ namespace gf::git::bl
     class GitCloneService;
 }
 
+namespace gf::settings::bo
+{
+    enum class HomeColumn;
+}
+
 namespace gf::desktop
 {
+    class SettingsViewModel;
+
     class HomeHubViewModel : public QObject
     {
         Q_OBJECT
@@ -99,6 +106,10 @@ namespace gf::desktop
         using HttpsCredentialLoader = std::function<std::optional<gf::git::bl::HttpsCredential>()>;
         using HttpsCredentialResolver = std::function<HttpsCredentialLoader(const QString& remoteUrl)>;
         void setHttpsCredentialResolver(HttpsCredentialResolver resolver) { m_httpsCredentialResolver = std::move(resolver); }
+        /// Links the persisted preferences (Home columns visibility, default clone folder).
+        /// Optional: without it the values live in memory only.
+        void setSettingsViewModel(SettingsViewModel* settings);
+
         [[nodiscard]] QString lastCloneDestinationPath() const noexcept { return m_lastCloneDestinationPath; }
     Q_INVOKABLE void setLastCloneDestinationPath(const QString& path);
 
@@ -225,6 +236,9 @@ namespace gf::desktop
         QString m_cloneErrorLog;
         void setCloneDiagnostics(const QString& issue, const QString& host, const QString& log);
         QString m_lastCloneDestinationPath;
+        SettingsViewModel* m_settings{nullptr};
+        void setColumnVisible(gf::settings::bo::HomeColumn column, bool show);
+        void applyColumnVisibility(gf::settings::bo::HomeColumn column, bool show);
         bool m_showRepositories{true};
         bool m_showGroups{true};
         bool m_showWorkspaces{true};

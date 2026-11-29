@@ -74,6 +74,9 @@ namespace gf::desktop
         static std::filesystem::path defaultDatabasePath();
 
     private:
+        void importLegacySettings();
+        void linkMultiSelectViewMode();
+
         std::filesystem::path m_dbPath;
         std::unique_ptr<infra::persistence::sqlite::SqliteConnection> m_connection;
         std::unique_ptr<infra::persistence::repositories::SqliteRepositoryStore> m_repoStore;

@@ -1,5 +1,6 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/services/diff_image_provider.hpp"
+#include "desktop/services/legacy_settings_importer.hpp"
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 
@@ -8,6 +9,8 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFontDatabase>
+#include <QSettings>
+#include <QtLogging>
 #include <stdexcept>
 
 namespace gf::desktop
@@ -87,6 +90,7 @@ namespace gf::desktop
         m_workspaceService = std::make_unique<workspaces::bl::WorkspaceService>(
             *m_workspaceStore, *m_groupStore, *m_repoStore);
         m_settingsService = std::make_unique<settings::bl::SettingsService>(*m_settingsStore);
+        importLegacySettings();
         m_settingsVm = std::make_unique<SettingsViewModel>(*m_settingsService);
 
         auto gitDiscovery = infra::git::GitDiscovery::discover();
@@ -165,12 +169,14 @@ namespace gf::desktop
             *m_profileStore, *m_cryptoVault, *m_credentialDetector, m_gitApiClient.get(), nullptr, m_sshProbe.get()
         );
         m_gitProfilesVm->initialize();
+        m_homeHubVm->setSettingsViewModel(m_settingsVm.get());
         m_homeHubVm->setHttpsCredentialResolver([vm = m_gitProfilesVm.get()](const QString& url)
         {
             return vm->httpsCredentialLoader(url);
         });
         m_workspaceSessionVm->branchManager()->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
+        linkMultiSelectViewMode();
         m_themeManager = std::make_unique<ThemeManager>();
         m_clipboardBridge = std::make_unique<ClipboardBridge>();
     }
@@ -256,6 +262,28 @@ namespace gf::desktop
     ThemeManager& AppBootstrap::themeManager() noexcept
     {
         return *m_themeManager;
+    }
+
+    void AppBootstrap::importLegacySettings()
+    {
+        // The in-memory database is only used by tests: never touch the real user QSettings there.
+        if (m_dbPath == ":memory:")
+        {
+            return;
+        }
+        QSettings legacy;
+        if (const auto res = LegacySettingsImporter::run(legacy, *m_settingsService); !res)
+        {
+            qWarning().noquote() << "Legacy settings import failed:" << QString::fromStdString(res.error().message);
+        }
+    }
+
+    void AppBootstrap::linkMultiSelectViewMode()
+    {
+        auto* branchManager = m_workspaceSessionVm->branchManager();
+        branchManager->setMultiSelectViewMode(m_settingsVm->multiSelectViewMode());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::multiSelectViewModeChanged, branchManager,
+                         &BranchManagerViewModel::setMultiSelectViewMode);
     }
 
     SettingsViewModel& AppBootstrap::settingsViewModel() noexcept

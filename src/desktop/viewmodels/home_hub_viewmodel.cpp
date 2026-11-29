@@ -7,7 +7,6 @@
 #include "core/modules/workspaces/bl/workspace_service.hpp"
 #include "core/modules/workspaces/bo/workspace.hpp"
 
-#include <QSettings>
 #include <QUrl>
 
 namespace gf::desktop
@@ -26,25 +25,11 @@ namespace gf::desktop
           m_groupModel(std::make_unique<GroupListModel>(this)),
           m_workspaceModel(std::make_unique<WorkspaceListModel>(this))
     {
-        QSettings settings;
-        m_lastCloneDestinationPath = settings.value(QStringLiteral("clone/lastDestinationParentFolder"), QString()).
-                                              toString();
-        if (m_lastCloneDestinationPath.isEmpty())
+        // Fallback suggestion until a persisted default arrives via setSettingsViewModel().
+        auto allRepos = m_repoService.getAllRepositories();
+        if (allRepos.has_value() && !allRepos->empty())
         {
-            auto allRepos = m_repoService.getAllRepositories();
-            if (allRepos.has_value() && !allRepos->empty())
-            {
-                m_lastCloneDestinationPath = QString::fromStdString(allRepos->front().localPath.parent_path().string());
-            }
-        }
-        m_showRepositories = settings.value(QStringLiteral("home/showRepositories"), true).toBool();
-        m_showGroups = settings.value(QStringLiteral("home/showGroups"), true).toBool();
-        m_showWorkspaces = settings.value(QStringLiteral("home/showWorkspaces"), true).toBool();
-        if (!m_showRepositories && !m_showGroups && !m_showWorkspaces)
-        {
-            m_showRepositories = true;
-            m_showGroups = true;
-            m_showWorkspaces = true;
+            m_lastCloneDestinationPath = QString::fromStdString(allRepos->front().localPath.parent_path().string());
         }
         refreshAll();
     }
@@ -311,51 +296,6 @@ namespace gf::desktop
         emit repositoryAdded(repoName, repoSavedPath);
         refreshAll();
         return true;
-    }
-
-    void HomeHubViewModel::setShowRepositories(bool show)
-    {
-        if (m_showRepositories == show) return;
-        if (!show && !m_showGroups && !m_showWorkspaces) return; // Prevent disabling all 3
-        m_showRepositories = show;
-        QSettings settings;
-        settings.setValue(QStringLiteral("home/showRepositories"), m_showRepositories);
-        emit showRepositoriesChanged(m_showRepositories);
-    }
-
-    void HomeHubViewModel::setShowGroups(bool show)
-    {
-        if (m_showGroups == show) return;
-        if (!show && !m_showRepositories && !m_showWorkspaces) return; // Prevent disabling all 3
-        m_showGroups = show;
-        QSettings settings;
-        settings.setValue(QStringLiteral("home/showGroups"), m_showGroups);
-        emit showGroupsChanged(m_showGroups);
-    }
-
-    void HomeHubViewModel::setShowWorkspaces(bool show)
-    {
-        if (m_showWorkspaces == show) return;
-        if (!show && !m_showRepositories && !m_showGroups) return; // Prevent disabling all 3
-        m_showWorkspaces = show;
-        QSettings settings;
-        settings.setValue(QStringLiteral("home/showWorkspaces"), m_showWorkspaces);
-        emit showWorkspacesChanged(m_showWorkspaces);
-    }
-
-    void HomeHubViewModel::toggleShowRepositories()
-    {
-        setShowRepositories(!m_showRepositories);
-    }
-
-    void HomeHubViewModel::toggleShowGroups()
-    {
-        setShowGroups(!m_showGroups);
-    }
-
-    void HomeHubViewModel::toggleShowWorkspaces()
-    {
-        setShowWorkspaces(!m_showWorkspaces);
     }
 
     bool HomeHubViewModel::reconnectRepository(const QString& repoId, const QString& newPath)

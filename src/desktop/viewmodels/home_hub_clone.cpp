@@ -2,11 +2,11 @@
 
 #include "core/modules/git/bl/git_clone_service.hpp"
 #include "core/modules/git/bl/remote_access_diagnostics.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
 
 #include <QDebug>
 #include <QDesktopServices>
 #include <QProcess>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -249,9 +249,11 @@ namespace gf::desktop
         const QString trimmed = path.trimmed();
         if (trimmed.isEmpty() || m_lastCloneDestinationPath == trimmed) return;
         m_lastCloneDestinationPath = trimmed;
-        QSettings settings;
-        settings.setValue(QStringLiteral("clone/lastDestinationParentFolder"), m_lastCloneDestinationPath);
         emit lastCloneDestinationPathChanged(m_lastCloneDestinationPath);
+        if (m_settings)
+        {
+            m_settings->setCloneDefaultParentFolder(m_lastCloneDestinationPath);
+        }
     }
 
     void HomeHubViewModel::resetCloneState()

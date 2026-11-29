@@ -294,6 +294,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/home_hub_viewmodel.cpp
             src/desktop/viewmodels/home_hub_clone.cpp
             src/desktop/viewmodels/home_hub_collections.cpp
+            src/desktop/viewmodels/home_hub_settings.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
@@ -627,6 +628,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/terminal_viewmodel_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/home_hub_settings_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels
