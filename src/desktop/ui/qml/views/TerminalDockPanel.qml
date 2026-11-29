@@ -203,7 +203,7 @@ Rectangle {
 
     function triggerCopiedFeedback(targetId, message) {
         copiedFeedbackTarget = targetId || "toast";
-        copiedFeedbackMessage = message || "✓ Copiato negli appunti";
+        copiedFeedbackMessage = message || qsTr("✓ Copied to the clipboard");
         copiedFeedbackTimer.restart();
     }
 
@@ -211,10 +211,10 @@ Rectangle {
         if (!copyTextToClipboard(text)) return;
         let msg = message;
         if (!msg) {
-            if (targetId === "cwd") msg = "✓ Percorso copiato negli appunti";
-            else if (targetId === "output") msg = "✓ Output copiato negli appunti";
-            else if (targetId === "pager") msg = "✓ Output pager copiato negli appunti";
-            else msg = "✓ Copiato negli appunti";
+            if (targetId === "cwd") msg = qsTr("✓ Path copied to the clipboard");
+            else if (targetId === "output") msg = qsTr("✓ Output copied to the clipboard");
+            else if (targetId === "pager") msg = qsTr("✓ Pager output copied to the clipboard");
+            else msg = qsTr("✓ Copied to the clipboard");
         }
         triggerCopiedFeedback(targetId, msg);
     }
@@ -222,7 +222,7 @@ Rectangle {
     function copySelectionWithFeedback(textEdit, targetId) {
         if (!textEdit || textEdit.selectedText.length === 0) return;
         textEdit.copy();
-        triggerCopiedFeedback(targetId || "selection", "✓ Selezione copiata negli appunti");
+        triggerCopiedFeedback(targetId || "selection", qsTr("✓ Selection copied to the clipboard"));
     }
 
     Timer {
@@ -378,7 +378,7 @@ Rectangle {
                     textColor: fluxTheme.textPrimary
                     fontPixelSize: 10
                     fontBold: true
-                    text: "↓ Torna in fondo"
+                    text: qsTr("↓ Back to bottom")
                     onClicked: {
                         panelRoot.autoScroll = true;
                         panelRoot.scrollOutputToBottom();
@@ -434,7 +434,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: panelRoot.copiedFeedbackMessage.length > 0
                             ? panelRoot.copiedFeedbackMessage
-                            : "✓ Copiato negli appunti"
+                            : qsTr("✓ Copied to the clipboard")
                         color: fluxTheme.successText
                         font.pixelSize: 10
                         font.bold: true

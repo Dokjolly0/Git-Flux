@@ -103,7 +103,7 @@ ColumnLayout {
             RowLayout {
                 spacing: 2
                 Text {
-                    text: "Protocollo:"
+                    text: qsTr("Protocol:")
                     color: providerHeader.theme.textMuted
                     font.pixelSize: 11
                 }
@@ -175,7 +175,7 @@ ColumnLayout {
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: 28
                 ToolTip.visible: hovered
-                ToolTip.text: "Rimuovi questo server"
+                ToolTip.text: qsTr("Remove this server")
                 onClicked: {
                     if (providerHeader.profilesVm) {
                         providerHeader.profilesVm.removeCustomProfile(providerHeader.profilesVm.activeProfileId);
@@ -186,8 +186,8 @@ ColumnLayout {
 
             FluxActionButton {
                 text: providerHeader.showTokenConfig
-                    ? "Nascondi"
-                    : (providerHeader.profilesVm && providerHeader.profilesVm.activeProfileHasToken ? "Modifica Token" : "+ Inserisci Token")
+                    ? qsTr("Hide")
+                    : (providerHeader.profilesVm && providerHeader.profilesVm.activeProfileHasToken ? qsTr("Edit token") : qsTr("+ Enter token"))
                 Layout.preferredHeight: 26
                 textColor: providerHeader.showTokenConfig ? providerHeader.theme.accentCyan : providerHeader.theme.textMuted
                 baseBorderColor: providerHeader.showTokenConfig ? providerHeader.theme.accentCyan : providerHeader.theme.borderHighlight
@@ -231,13 +231,13 @@ ColumnLayout {
                     text: {
                         if (!providerHeader.profilesVm) return "";
                         const host = providerHeader.profilesVm.activeProfileHost;
-                        if (sshCheckCard.checkState === "checking") return "⏳ Verifica della chiave SSH su " + host + "…";
+                        if (sshCheckCard.checkState === "checking") return qsTr("⏳ Checking the SSH key on %1…").arg(host);
                         if (sshCheckCard.checkState === "ok") {
                             const acc = providerHeader.profilesVm.sshCheckAccount;
-                            return "✔ Chiave SSH accettata da " + host + (acc.length > 0 ? " (account @" + acc + ")" : "");
+                            return qsTr("✔ SSH key accepted by %1%2").arg(host).arg((acc.length > 0 ? " (account @" + acc + ")" : ""));
                         }
                         const g = providerHeader.profilesVm.troubleshootingGuide(sshCheckCard.checkState, "");
-                        return "⚠️ " + g.title + (providerHeader.profilesVm.sshAutoSwitchedToHttps ? " — per ora uso HTTPS" : "");
+                        return "⚠️ " + g.title + (providerHeader.profilesVm.sshAutoSwitchedToHttps ? qsTr(" — using HTTPS for now") : "");
                     }
                 }
 
@@ -245,7 +245,7 @@ ColumnLayout {
                     variant: "guide"
                     Layout.preferredHeight: 24
                     visible: sshCheckCard.isIssue
-                    text: providerHeader.sshGuideExpanded ? "Nascondi ▴" : "Come risolvere ▾"
+                    text: providerHeader.sshGuideExpanded ? qsTr("Hide ▴") : qsTr("How to fix ▾")
                     baseBorderColor: providerHeader.theme.warning
                     textColor: providerHeader.theme.warning
                     onClicked: providerHeader.toggleSshGuideRequested()
@@ -255,7 +255,7 @@ ColumnLayout {
                     variant: "guide"
                     Layout.preferredHeight: 24
                     visible: sshCheckCard.checkState === "ok"
-                    text: "Verifica di nuovo"
+                    text: qsTr("Check again")
                     baseBorderColor: providerHeader.theme.accentTeal
                     textColor: providerHeader.theme.accentTeal
                     onClicked: providerHeader.profilesVm.recheckSsh()

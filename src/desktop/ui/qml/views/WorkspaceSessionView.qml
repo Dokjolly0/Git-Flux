@@ -104,7 +104,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "⬇ Pull con Rebase (--rebase)"
+                        text: qsTr("⬇ Pull with rebase (--rebase)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -113,7 +113,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "⬇ Pull Solo Fast-Forward (--ff-only)"
+                        text: qsTr("⬇ Pull fast-forward only (--ff-only)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -123,7 +123,7 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: "⬇ Fetch da tutti i remote (--all)"
+                        text: qsTr("⬇ Fetch from all remotes (--all)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -153,7 +153,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "⬆ Push & Imposta Upstream (-u)"
+                        text: qsTr("⬆ Push & set upstream (-u)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -162,7 +162,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "⬆ Push Sicuro con Force-With-Lease"
+                        text: qsTr("⬆ Safe push with force-with-lease")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -171,7 +171,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "⬆ Push con Tutti i Tag (--tags)"
+                        text: qsTr("⬆ Push with all tags (--tags)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -185,7 +185,7 @@ Rectangle {
                 TopBarCapsuleButton {
                     text: "🌿 Branch"
                     ToolTip.visible: hovered
-                    ToolTip.text: "Crea un nuovo branch a partire dal branch attuale (HEAD)"
+                    ToolTip.text: qsTr("Create a new branch from the current branch (HEAD)")
                     onClicked: {
                         createBranchModal.openWithStartPoint("");
                     }
@@ -197,7 +197,7 @@ Rectangle {
                     visible: root.hasWipChanges
                     text: "📦 Stash"
                     textColor: root.theme.textPrimary
-                    tooltipText: "Salva le modifiche locali (WIP) nello Stash"
+                    tooltipText: qsTr("Save local changes (WIP) to the stash")
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.stashManager) {
                             root.sessionVm.stashManager.refresh();
@@ -206,7 +206,7 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: "📦 Salva modifiche correnti ( inclusi non tracciati )"
+                        text: qsTr("📦 Save current changes ( including untracked )")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -215,7 +215,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "📦 Nuovo Stash con messaggio personalizzato..."
+                        text: qsTr("📦 New stash with custom message...")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -226,7 +226,7 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: "⚙ Gestione completa Stash..."
+                        text: qsTr("⚙ Full stash management...")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -243,7 +243,7 @@ Rectangle {
                     visible: root.hasStashes
                     text: root.stashCount > 1 ? ("↩ Pop (" + root.stashCount + ")") : "↩ Pop"
                     textColor: root.theme.textPrimary
-                    tooltipText: "Applica e rimuovi il commit di stash più recente (pop stash@{0})"
+                    tooltipText: qsTr("Apply and remove the most recent stash commit (pop stash@{0})")
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.stashManager) {
                             root.sessionVm.stashManager.pop(0);
@@ -251,7 +251,7 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: "↩ Pop ultimo stash (stash@{0})"
+                        text: qsTr("↩ Pop latest stash (stash@{0})")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -260,7 +260,7 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: "📋 Applica ultimo stash senza rimuoverlo (Apply)"
+                        text: qsTr("📋 Apply latest stash without removing it (Apply)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -270,7 +270,7 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: "⚙ Gestione completa Stash (" + root.stashCount + ")..."
+                        text: qsTr("⚙ Full stash management (%1)...").arg(root.stashCount)
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -333,8 +333,8 @@ Rectangle {
                     }
                     ToolTip.visible: hovered
                     ToolTip.text: root.isTerminalVisible
-                        ? "Nascondi terminale integrato (Ctrl+T)"
-                        : "Apri terminale integrato nella root del repository (Ctrl+T)"
+                        ? qsTr("Hide integrated terminal (Ctrl+T)")
+                        : qsTr("Open the integrated terminal in the repository root (Ctrl+T)")
                     onClicked: {
                         if (root.terminalVm) {
                             root.terminalVm.toggleVisible();
@@ -487,21 +487,21 @@ Rectangle {
                 spacing: 12
 
                 Text {
-                    text: "⚠ OPERAZIONE DI REBASE IN CORSO"
+                    text: qsTr("⚠ REBASE OPERATION IN PROGRESS")
                     color: root.theme.warningText
                     font.bold: true
                     font.pixelSize: 12
                 }
 
                 Text {
-                    text: "Risolvi i conflitti pendenti oppure prosegui con l'applicazione dei commit."
+                    text: qsTr("Resolve the pending conflicts or continue applying the commits.")
                     color: root.theme.warningText
                     font.pixelSize: 11
                     Layout.fillWidth: true
                 }
 
                 FluxActionButton {
-                    text: "✓ Continua Rebase"
+                    text: qsTr("✓ Continue rebase")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10
@@ -518,7 +518,7 @@ Rectangle {
                 }
 
                 FluxActionButton {
-                    text: "⏭ Salta Commit"
+                    text: qsTr("⏭ Skip commit")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10
@@ -530,7 +530,7 @@ Rectangle {
                 }
 
                 FluxActionButton {
-                    text: "✕ Annulla (Abort)"
+                    text: qsTr("✕ Cancel (Abort)")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10

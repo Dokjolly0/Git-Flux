@@ -260,11 +260,11 @@ Rectangle {
                     objectName: "completionFooterHint"
                     text: popupRoot.selectedIsExecuteAction
                         ? (popupRoot.totalCount > 1
-                            ? "Invio esegui  •  ↓ / Tab scegli parametro  •  Esc chiudi"
-                            : "Invio / Tab esegui  •  Esc chiudi")
+                            ? qsTr("Enter run  •  ↓ / Tab pick parameter  •  Esc close")
+                            : qsTr("Enter / Tab run  •  Esc close"))
                         : (popupRoot.enterWillComplete
-                            ? "Tab / Invio completa  •  ↑↓ naviga  •  Shift+Invio esegui  •  Esc chiudi"
-                            : "Tab completa  •  ↑↓ naviga  •  Invio esegui  •  Esc chiudi")
+                            ? qsTr("Tab / Enter complete  •  ↑↓ navigate  •  Shift+Enter run  •  Esc close")
+                            : qsTr("Tab complete  •  ↑↓ navigate  •  Enter run  •  Esc close"))
                     color: fluxTheme.textMuted
                     font.pixelSize: 10
                     Layout.fillWidth: true
@@ -272,7 +272,7 @@ Rectangle {
                 }
 
                 Text {
-                    text: popupRoot.totalCount + (popupRoot.totalCount === 1 ? " risultato" : " risultati")
+                    text: popupRoot.totalCount + (popupRoot.totalCount === 1 ? qsTr(" result") : qsTr(" results"))
                     color: fluxTheme.info
                     font.pixelSize: 10
                     font.bold: true

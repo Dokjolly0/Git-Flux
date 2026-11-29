@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Risolutore Conflitti a 3 Vie"
+    title: qsTr("3-way conflict resolver")
     modal: true
     width: 920
     height: 650
@@ -47,7 +47,7 @@ Dialog {
                 spacing: 10
 
                 Text {
-                    text: "⚔ Risoluzione Conflitti:"
+                    text: qsTr("⚔ Resolving conflicts:")
                     color: root.theme.textPrimary
                     font.bold: true
                     font.pixelSize: 13
@@ -55,7 +55,7 @@ Dialog {
 
                 Text {
                     text: !root.conflictResolver ? ""
-                        : (root.conflictResolver.isLoading ? "⏳ Caricamento del file..." : root.conflictResolver.currentFilePath)
+                        : (root.conflictResolver.isLoading ? qsTr("⏳ Loading file...") : root.conflictResolver.currentFilePath)
                     color: root.theme.borderFocus
                     font.bold: true
                     font.pixelSize: 13
@@ -76,8 +76,8 @@ Dialog {
                         id: hunkProgressText
                         anchors.centerIn: parent
                         text: {
-                            if (!root.conflictResolver) return "0 / 0 risolti";
-                            return root.conflictResolver.resolvedHunks + " / " + root.conflictResolver.totalHunks + " risolti";
+                            if (!root.conflictResolver) return qsTr("0 / 0 resolved");
+                            return qsTr("%1 / %2 resolved").arg(root.conflictResolver.resolvedHunks).arg(root.conflictResolver.totalHunks);
                         }
                         color: (root.conflictResolver && root.conflictResolver.allResolved) ? root.theme.successText : root.theme.warningText
                         font.bold: true
@@ -151,7 +151,7 @@ Dialog {
                             spacing: 8
 
                             Text {
-                                text: "Hunk #" + (model.hunkIndex + 1) + " (Linea " + model.startLine + ")"
+                                text: qsTr("Hunk #%1 (Line %2)").arg((model.hunkIndex + 1)).arg(model.startLine)
                                 color: root.theme.textPrimary
                                 font.bold: true
                                 font.pixelSize: 12
@@ -168,7 +168,7 @@ Dialog {
                                 Text {
                                     id: statusHunkText
                                     anchors.centerIn: parent
-                                    text: model.isResolved ? "✓ Risolto" : "⚠ Da Risolvere"
+                                    text: model.isResolved ? qsTr("✓ Resolved") : qsTr("⚠ To resolve")
                                     color: model.isResolved ? root.theme.successText : root.theme.dangerText
                                     font.bold: true
                                     font.pixelSize: 10
@@ -181,10 +181,10 @@ Dialog {
 
                             Text {
                                 text: {
-                                    if (model.chosenSide === 1) return "Scelto: Ours";
-                                    if (model.chosenSide === 2) return "Scelto: Theirs";
-                                    if (model.chosenSide === 3) return "Scelto: Custom";
-                                    return "Nessuna selezione";
+                                    if (model.chosenSide === 1) return qsTr("Chosen: Ours");
+                                    if (model.chosenSide === 2) return qsTr("Chosen: Theirs");
+                                    if (model.chosenSide === 3) return qsTr("Chosen: Custom");
+                                    return qsTr("No selection");
                                 }
                                 color: root.theme.textSecondary
                                 font.pixelSize: 11
@@ -213,7 +213,7 @@ Dialog {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: "◀ Ours (Locale / HEAD)"
+                                            text: qsTr("◀ Ours (Local / HEAD)")
                                             color: root.theme.successText
                                             font.bold: true
                                             font.pixelSize: 11
@@ -222,7 +222,7 @@ Dialog {
                                             Layout.fillWidth: true
                                         }
                                         FluxActionButton {
-                                            text: "Scegli Ours"
+                                            text: qsTr("Choose Ours")
                                             Layout.preferredHeight: 24
                                             leftPadding: 10
                                             rightPadding: 10
@@ -276,7 +276,7 @@ Dialog {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: "Theirs (In arrivo / Remote) ▶"
+                                            text: qsTr("Theirs (Incoming / Remote) ▶")
                                             color: root.theme.accentPurple
                                             font.bold: true
                                             font.pixelSize: 11
@@ -285,7 +285,7 @@ Dialog {
                                             Layout.fillWidth: true
                                         }
                                         FluxActionButton {
-                                            text: "Scegli Theirs"
+                                            text: qsTr("Choose Theirs")
                                             Layout.preferredHeight: 24
                                             leftPadding: 10
                                             rightPadding: 10
@@ -341,7 +341,7 @@ Dialog {
                                     Layout.fillWidth: true
                                     FluxCheckBox {
                                         id: customExpandCheck
-                                        text: "Modifica manuale personalizzata"
+                                        text: qsTr("Custom manual edit")
                                         checked: model.chosenSide === 3
                                     }
 
@@ -351,7 +351,7 @@ Dialog {
 
                                     FluxActionButton {
                                         visible: customExpandCheck.checked
-                                        text: "Salva come Risoluzione Personalizzata"
+                                        text: qsTr("Save as custom resolution")
                                         Layout.preferredHeight: 24
                                         leftPadding: 10
                                         rightPadding: 10
@@ -407,7 +407,7 @@ Dialog {
 
             FluxCheckBox {
                 id: autoStageCheck
-                text: "Esegui Stage automatico (git add) dopo il salvataggio"
+                text: qsTr("Stage automatically (git add) after saving")
                 checked: true
             }
 
@@ -420,14 +420,14 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 onClicked: root.close()
             }
 
             FluxActionButton {
                 id: applyBtn
-                text: "✓ Applica Risoluzione e Salva"
+                text: qsTr("✓ Apply resolution and save")
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16

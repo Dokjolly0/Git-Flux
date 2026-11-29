@@ -156,8 +156,8 @@ Rectangle {
                 anchors.left: parent.left
                 visible: cmdInput.text.length === 0
                 text: promptBar.isStdinMode
-                    ? "Modalità stdin: scrivi input per il processo attivo (Ctrl+C per interrompere)..."
-                    : "Scrivi un comando Git (es. git c...) o shell — Tab completa, Ctrl+Spazio suggerimenti"
+                    ? qsTr("stdin mode: type input for the active process (Ctrl+C to interrupt)...")
+                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, Ctrl+Space suggests")
                 color: promptBar.isStdinMode ? promptBar.theme.warningText : promptBar.theme.textPlaceholder
                 font.family: cmdInput.font.family
                 font.pixelSize: 12

@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: batchOperationsVm ? batchOperationsVm.currentOperationName : "Operazione Batch"
+    title: batchOperationsVm ? batchOperationsVm.currentOperationName : qsTr("Batch operation")
     modal: true
     width: 620
     height: 490
@@ -49,7 +49,7 @@ Dialog {
                 spacing: 2
 
                 Text {
-                    text: batchOperationsVm ? batchOperationsVm.currentOperationName : "Operazione Multi-Repository"
+                    text: batchOperationsVm ? batchOperationsVm.currentOperationName : qsTr("Multi-repository operation")
                     color: root.theme.textPrimary
                     font.bold: true
                     font.pixelSize: 15
@@ -91,8 +91,8 @@ Dialog {
                 Layout.fillWidth: true
                 Text {
                     text: batchOperationsVm && batchOperationsVm.isRunning
-                        ? "Avanzamento (" + batchOperationsVm.completedRepos + " di " + batchOperationsVm.totalRepos + " repository)"
-                        : "Completato: " + (batchOperationsVm ? batchOperationsVm.succeededCount : 0) + " riusciti, " + (batchOperationsVm ? batchOperationsVm.failedCount : 0) + " falliti"
+                        ? qsTr("Progress (%1 of %2 repositories)").arg(batchOperationsVm.completedRepos).arg(batchOperationsVm.totalRepos)
+                        : qsTr("Completed: %1 succeeded, %2 failed").arg((batchOperationsVm ? batchOperationsVm.succeededCount : 0)).arg((batchOperationsVm ? batchOperationsVm.failedCount : 0))
                     color: root.theme.textSecondary
                     font.pixelSize: 12
                 }
@@ -212,7 +212,7 @@ Dialog {
                 Text {
                     anchors.centerIn: parent
                     visible: resultsList.count === 0
-                    text: batchOperationsVm && batchOperationsVm.isRunning ? "Elaborazione in corso..." : "Nessuna operazione recente."
+                    text: batchOperationsVm && batchOperationsVm.isRunning ? qsTr("Processing...") : qsTr("No recent operations.")
                     color: root.theme.textMuted
                     font.pixelSize: 12
                 }
@@ -232,7 +232,7 @@ Dialog {
 
             FluxActionButton {
                 visible: batchOperationsVm && batchOperationsVm.isRunning
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 baseColor: root.theme.dangerBg
                 hoverColor: root.theme.danger
@@ -250,7 +250,7 @@ Dialog {
 
             FluxActionButton {
                 visible: !batchOperationsVm || !batchOperationsVm.isRunning
-                text: "Chiudi"
+                text: qsTr("Close")
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16

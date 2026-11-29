@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Gestione Branch & Sincronizzazione Remota"
+    title: qsTr("Branch management & remote sync")
     modal: true
     width: 660
     height: 520
@@ -20,7 +20,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "⚙ Gestione Branch & Sincronizzazione Remota"
+        titleText: qsTr("⚙ Branch management & remote sync")
         onCloseRequested: root.close()
     }
 
@@ -53,14 +53,14 @@ Dialog {
 
                 FluxActionButton {
                     visible: root.branchManager && root.branchManager.remoteUrl && root.branchManager.remoteUrl.startsWith("http")
-                    text: "🔑 Passa a SSH"
+                    text: qsTr("🔑 Switch to SSH")
                     Layout.preferredHeight: 30
                     leftPadding: 10
                     rightPadding: 10
                     hoverBorderColor: root.theme.borderFocus
                     textColor: root.theme.borderFocus
                     fontBold: true
-                    ToolTip.text: "Converti l'URL in formato SSH (git@...) per autenticarti senza prompt di password"
+                    ToolTip.text: qsTr("Convert the URL to SSH format (git@...) to authenticate without password prompts")
                     ToolTip.visible: hovered
                     onClicked: {
                         if (root.branchManager) root.branchManager.convertRemoteToSsh("origin");
@@ -111,7 +111,7 @@ Dialog {
                 // If merge conflicts are present, show Abort button
                 FluxActionButton {
                     visible: root.branchManager && root.branchManager.hasConflicts
-                    text: "⚠ Annulla Merge (Abort)"
+                    text: qsTr("⚠ Cancel merge (Abort)")
                     Layout.preferredHeight: 30
                     leftPadding: 12
                     rightPadding: 12
@@ -298,7 +298,7 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Chiudi"
+                text: qsTr("Close")
                 Layout.preferredHeight: 32
                 leftPadding: 16
                 rightPadding: 16

@@ -12,8 +12,8 @@ Dialog {
     property color headerColor: theme.dangerText
     property string messageText: ""
     property string detailText: ""
-    property string cancelText: "Annulla"
-    property string confirmText: "Conferma"
+    property string cancelText: qsTr("Cancel")
+    property string confirmText: qsTr("Confirm")
     property bool destructive: true
     property bool confirmEnabled: true
 

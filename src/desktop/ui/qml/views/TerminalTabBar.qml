@@ -147,7 +147,7 @@ ScrollView {
                             hoverEnabled: true
                             cursorShape: shellBadge.canSwitchShell ? Qt.PointingHandCursor : Qt.ArrowCursor
                             ToolTip.visible: shellBadge.canSwitchShell && containsMouse
-                            ToolTip.text: "Cambia shell per questa scheda (attuale: " + shellBadge.shellId + ")"
+                            ToolTip.text: qsTr("Change shell for this tab (current: %1)").arg(shellBadge.shellId)
                             onClicked: {
                                 if (tabScroll.terminalVm && shellBadge.canSwitchShell) {
                                     tabScroll.openShellBadgeMenuRequested(shellBadge);
@@ -204,7 +204,7 @@ ScrollView {
                     iconText: "+"
                     iconPixelSize: 13
                     iconBold: true
-                    tooltipText: "Nuova scheda terminale nella root del repository (Ctrl+Shift+T)"
+                    tooltipText: qsTr("New terminal tab in the repository root (Ctrl+Shift+T)")
                     onClicked: {
                         if (tabScroll.terminalVm) {
                             tabScroll.terminalVm.createTab("");
@@ -230,7 +230,7 @@ ScrollView {
                     baseColor: shellPickerMenu.opened ? tabScroll.theme.cardHover : "transparent"
                     iconColor: shellPickerMenu.opened ? tabScroll.theme.borderFocus : tabScroll.theme.textSecondary
                     hoverIconColor: iconColor
-                    tooltipText: "Apri nuova scheda con shell specifica"
+                    tooltipText: qsTr("Open a new tab with a specific shell")
                     onClicked: shellPickerMenu.open()
 
                     FluxMenu {
@@ -241,7 +241,7 @@ ScrollView {
                             model: tabScroll.terminalVm ? tabScroll.terminalVm.availableShells : []
                             FluxMenuItem {
                                 required property var modelData
-                                text: ">_ Nuova tab " + (modelData ? modelData.displayName : "")
+                                text: qsTr(">_ New tab %1").arg((modelData ? modelData.displayName : ""))
                                 font.pixelSize: 11
                                 onClicked: {
                                     if (tabScroll.terminalVm && modelData) {

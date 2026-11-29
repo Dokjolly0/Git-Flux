@@ -73,7 +73,7 @@ Popup {
             }
 
             Text {
-                text: "Aggiungi server Git personalizzato"
+                text: qsTr("Add custom Git server")
                 color: customServerPopup.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 14
@@ -84,7 +84,7 @@ Popup {
             Layout.leftMargin: 16
             Layout.rightMargin: 16
             Layout.fillWidth: true
-            text: "Gitea, Forgejo, Codeberg o qualsiasi istanza compatibile con l'API /api/v1. Il token è opzionale: senza token vengono elencati solo i repository pubblici."
+            text: qsTr("Gitea, Forgejo, Codeberg or any instance compatible with the /api/v1 API. The token is optional: without a token only public repositories are listed.")
             color: customServerPopup.theme.textMuted
             font.pixelSize: 11
             wrapMode: Text.Wrap
@@ -113,12 +113,12 @@ Popup {
                 }
             }
 
-            Text { text: "Nome"; color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
+            Text { text: qsTr("Name"); color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
             FluxTextField {
                 id: customNameField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                placeholderText: "Es. Gitea di casa (default: host)"
+                placeholderText: qsTr("E.g. Home Gitea (default: host)")
                 onAccepted: customApiField.forceActiveFocus()
             }
 
@@ -136,7 +136,7 @@ Popup {
                 id: customUserField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                placeholderText: "Opzionale"
+                placeholderText: qsTr("Optional")
                 onAccepted: customTokenField.forceActiveFocus()
             }
 
@@ -148,7 +148,7 @@ Popup {
                     id: customTokenField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
-                    placeholderText: "Access Token (opzionale)"
+                    placeholderText: qsTr("Access token (optional)")
                     echoMode: customServerPopup.showToken ? TextInput.Normal : TextInput.Password
                     onAccepted: customServerPopup.submit()
                 }
@@ -172,13 +172,13 @@ Popup {
             Item { Layout.fillWidth: true }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 32
                 onClicked: customServerPopup.close()
             }
 
             FluxActionButton {
-                text: "＋ Aggiungi server"
+                text: qsTr("＋ Add server")
                 variant: "primary"
                 Layout.preferredHeight: 32
                 enabled: customHostField.text.trim().length > 0

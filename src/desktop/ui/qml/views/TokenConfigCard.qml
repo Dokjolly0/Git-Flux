@@ -36,7 +36,7 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: "🔒 Configura Personal Access Token (PAT) per " + (tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileDisplayName : "")
+                text: qsTr("🔒 Configure Personal Access Token (PAT) for %1").arg((tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileDisplayName : ""))
                 color: tokenRoot.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 12
@@ -44,8 +44,8 @@ ColumnLayout {
 
             Text {
                 text: tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileId === "bitbucket"
-                    ? "Bitbucket ha deprecato le App Password a Luglio 2026. Crea un 'API token with scopes' su id.atlassian.com selezionando l'app Bitbucket e lo scope 'read:repository:bitbucket'."
-                    : "Il token viene crittografato sul database locale con Argon2id (KDF) e AES-256-GCM. Sblocca tutti i repository privati e delle organizzazioni."
+                    ? qsTr("Bitbucket deprecated App Passwords in July 2026. Create an 'API token with scopes' at id.atlassian.com, selecting the Bitbucket app and the 'read:repository:bitbucket' scope.")
+                    : qsTr("The token is encrypted in the local database with Argon2id (KDF) and AES-256-GCM. It unlocks all private and organization repositories.")
                 color: tokenRoot.theme.textMuted
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
@@ -61,8 +61,8 @@ ColumnLayout {
                     Layout.preferredWidth: 160
                     Layout.preferredHeight: 32
                     placeholderText: tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileId === "bitbucket"
-                        ? "Email Atlassian"
-                        : "Username (es. Dokjolly0)"
+                        ? qsTr("Atlassian email")
+                        : qsTr("Username (e.g. Dokjolly0)")
                     text: tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileUsername : ""
                     Keys.onReturnPressed: tokenSecretInput.forceActiveFocus()
                     onAccepted: tokenSecretInput.forceActiveFocus()
@@ -74,7 +74,7 @@ ColumnLayout {
                     Layout.preferredHeight: 32
                     placeholderText: tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileId === "bitbucket"
                         ? "Atlassian Scoped API Token (ATATT...)"
-                        : "Personal Access Token (ghp_... o API token)"
+                        : qsTr("Personal Access Token (ghp_... or API token)")
                     echoMode: tokenRoot.showTokenText ? TextInput.Normal : TextInput.Password
                     Keys.onReturnPressed: saveTokenBtn.clicked()
                     onAccepted: saveTokenBtn.clicked()
@@ -89,7 +89,7 @@ ColumnLayout {
 
                 FluxActionButton {
                     id: saveTokenBtn
-                    text: "💾 Salva e Carica"
+                    text: qsTr("💾 Save and load")
                     variant: "primary"
                     Layout.preferredHeight: 32
                     enabled: tokenSecretInput.text.trim().length > 0 || tokenUsernameInput.text.trim().length > 0
@@ -108,7 +108,7 @@ ColumnLayout {
 
                 FluxActionButton {
                     visible: Boolean(tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileHasToken)
-                    text: "🗑 Rimuovi"
+                    text: qsTr("🗑 Remove")
                     variant: "danger"
                     Layout.preferredHeight: 32
                     onClicked: {
@@ -142,13 +142,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
                 Text {
-                    text: "Consultazione pubblica: visualizzazione limitata ai soli repository pubblici"
+                    text: qsTr("Public browsing: view limited to public repositories only")
                     color: tokenRoot.theme.accentCyan
                     font.bold: true
                     font.pixelSize: 11
                 }
                 Text {
-                    text: "Git Flux è collegato al tuo account, ma senza un Personal Access Token (PAT) GitHub restituisce solo le repo pubbliche. Per mostrare anche i repository privati e aziendali, inserisci un token."
+                    text: qsTr("Git Flux is connected to your account, but without a GitHub Personal Access Token (PAT) it only returns public repos. To also show private and company repositories, enter a token.")
                     color: tokenRoot.theme.infoText
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -156,7 +156,7 @@ ColumnLayout {
                 }
             }
             FluxActionButton {
-                text: "🔑 Inserisci Token"
+                text: qsTr("🔑 Enter token")
                 variant: "primary"
                 Layout.preferredHeight: 28
                 onClicked: tokenRoot.requestShowTokenConfig()
@@ -181,14 +181,14 @@ ColumnLayout {
             spacing: 8
             Text { text: "🔒"; font.pixelSize: 14 }
             Text {
-                text: "Token PAT attivo (Argon2id + AES-256): accesso a tutti i repository pubblici e privati abilitato."
+                text: qsTr("PAT token active (Argon2id + AES-256): access to all public and private repositories enabled.")
                 color: tokenRoot.theme.successText
                 font.bold: true
                 font.pixelSize: 11
                 Layout.fillWidth: true
             }
             FluxActionButton {
-                text: "Modifica"
+                text: qsTr("Edit")
                 variant: "success"
                 Layout.preferredHeight: 24
                 onClicked: tokenRoot.requestShowTokenConfig()

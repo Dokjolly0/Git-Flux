@@ -59,7 +59,7 @@ Rectangle {
         }
 
         Text {
-            text: "Riga " + pagerFooter.topVisibleLine + " / " + (pagerFooter.terminalVm ? pagerFooter.terminalVm.pagerLineCount : 0)
+            text: qsTr("Line %1 / %2").arg(pagerFooter.topVisibleLine).arg((pagerFooter.terminalVm ? pagerFooter.terminalVm.pagerLineCount : 0))
             color: pagerFooter.theme.borderFocus
             font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
             font.pixelSize: 11
@@ -67,7 +67,7 @@ Rectangle {
         }
 
         Text {
-            text: "Seleziona + Ctrl+C copia  •  ↑↓/Spazio scorri  •  g/G inizio/fine  •  q chiudi"
+            text: qsTr("Select + Ctrl+C copy  •  ↑↓/Space scroll  •  g/G start/end  •  q close")
             color: pagerFooter.theme.textMuted
             font.pixelSize: 10
             Layout.fillWidth: true
@@ -75,7 +75,7 @@ Rectangle {
         }
 
         FluxActionButton {
-            text: "↑ Inizio"
+            text: qsTr("↑ Start")
             Layout.preferredHeight: 24
             leftPadding: 8
             rightPadding: 8
@@ -86,7 +86,7 @@ Rectangle {
         }
 
         FluxActionButton {
-            text: "↓ Fine"
+            text: qsTr("↓ End")
             Layout.preferredHeight: 24
             leftPadding: 8
             rightPadding: 8
@@ -109,12 +109,12 @@ Rectangle {
             textColor: isCopied ? pagerFooter.theme.successText : pagerFooter.theme.textSecondary
             fontPixelSize: 10
             fontBold: true
-            text: isCopied ? "✓ Copiato" : "⧉ Copia"
+            text: isCopied ? qsTr("✓ Copied") : qsTr("⧉ Copy")
             onClicked: pagerFooter.copyPagerOutputRequested()
         }
 
         FluxActionButton {
-            text: "✕ Chiudi (q)"
+            text: qsTr("✕ Close (q)")
             Layout.preferredHeight: 24
             leftPadding: 10
             rightPadding: 10

@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Crea Pull Request"
+    title: qsTr("Create pull request")
     modal: true
     width: 550
     height: 470
@@ -43,7 +43,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "🚀 Crea Pull Request"
+        titleText: qsTr("🚀 Create pull request")
         onCloseRequested: root.close()
     }
 
@@ -111,7 +111,7 @@ Dialog {
                 }
 
                 Text {
-                    text: (root.branchManager && root.branchManager.remoteUrl) ? "Remote: origin" : "Nessun remote"
+                    text: (root.branchManager && root.branchManager.remoteUrl) ? "Remote: origin" : qsTr("No remote")
                     color: root.theme.textMuted
                     font.pixelSize: 10
                 }
@@ -124,7 +124,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Titolo della Pull Request:"
+                text: qsTr("Pull request title:")
                 color: root.theme.textSecondary
                 font.pixelSize: 11
                 font.bold: true
@@ -133,7 +133,7 @@ Dialog {
             FluxTextField {
                 id: titleField
                 Layout.fillWidth: true
-                placeholderText: "Inserisci titolo della Pull Request..."
+                placeholderText: qsTr("Enter the pull request title...")
             }
         }
 
@@ -144,7 +144,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Descrizione / Note (opzionale):"
+                text: qsTr("Description / Notes (optional):")
                 color: root.theme.textSecondary
                 font.pixelSize: 11
                 font.bold: true
@@ -160,7 +160,7 @@ Dialog {
                     id: descField
                     color: root.theme.textPrimary
                     font.pixelSize: 12
-                    placeholderText: "Descrivi le modifiche incluse in questa Pull Request..."
+                    placeholderText: qsTr("Describe the changes included in this pull request...")
                     placeholderTextColor: root.theme.textMuted
                     selectionColor: root.theme.selectionBg
                     selectedTextColor: root.theme.selectionText
@@ -236,14 +236,14 @@ Dialog {
         }
 
         FluxActionButton {
-            text: "Annulla"
+            text: qsTr("Cancel")
             Layout.preferredHeight: 34
             fontPixelSize: 12
             onClicked: root.close()
         }
 
         FluxActionButton {
-            text: "🌐 Apri nel Browser"
+            text: qsTr("🌐 Open in browser")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 160
             enabled: root.calculatedPrUrl.length > 0
@@ -259,7 +259,7 @@ Dialog {
                     Qt.openUrlExternally(url);
                     root.close();
                 } else {
-                    errorText.text = "Impossibile calcolare l'URL del remote repository";
+                    errorText.text = qsTr("Unable to compute the remote repository URL");
                 }
             }
         }

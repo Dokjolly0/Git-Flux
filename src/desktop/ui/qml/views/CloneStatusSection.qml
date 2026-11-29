@@ -54,7 +54,7 @@ ColumnLayout {
                 spacing: 8
 
                 Text {
-                    text: "⬇ Clonazione repository in corso..."
+                    text: qsTr("⬇ Cloning repository...")
                     color: statusPane.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true
@@ -166,7 +166,7 @@ ColumnLayout {
                     Layout.preferredHeight: 24
                     visible: errorBanner.issue.length === 0
                     Layout.alignment: Qt.AlignTop
-                    text: "Copia"
+                    text: qsTr("Copy")
                     baseBorderColor: statusPane.theme.dangerText
                     textColor: statusPane.theme.dangerText
                     onClicked: statusPane.clipboard.copy(

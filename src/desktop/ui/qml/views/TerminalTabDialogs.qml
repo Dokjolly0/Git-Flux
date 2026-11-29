@@ -84,14 +84,14 @@ Item {
                     spacing: 3
 
                     Text {
-                        text: "Comando in esecuzione"
+                        text: qsTr("Command running")
                         color: dialogsRoot.fluxTheme.textPrimary
                         font.pixelSize: 14
                         font.bold: true
                     }
 
                     Text {
-                        text: "Nella scheda \"" + closeRunningTabDialog.pendingTabTitle + "\" c'è ancora un processo attivo.\nVuoi terminarlo e chiudere la scheda?"
+                        text: qsTr("The tab \"%1\" still has an active process.\nDo you want to terminate it and close the tab?").arg(closeRunningTabDialog.pendingTabTitle)
                         color: dialogsRoot.fluxTheme.textSecondary
                         font.pixelSize: 12
                         wrapMode: Text.WordWrap
@@ -109,7 +109,7 @@ Item {
                 FluxActionButton {
                     id: cancelCloseTabBtn
                     objectName: "cancelCloseTabBtn"
-                    text: "Annulla"
+                    text: qsTr("Cancel")
                     Layout.preferredHeight: 30
                     onClicked: closeRunningTabDialog.close()
                 }
@@ -117,7 +117,7 @@ Item {
                 FluxActionButton {
                     id: confirmCloseTabBtn
                     objectName: "confirmCloseTabBtn"
-                    text: "Termina e chiudi"
+                    text: qsTr("Terminate and close")
                     Layout.preferredHeight: 30
                     baseColor: dialogsRoot.fluxTheme.dangerBg
                     hoverColor: dialogsRoot.fluxTheme.danger
@@ -185,7 +185,7 @@ Item {
             spacing: 12
 
             Text {
-                text: "✏ Rinomina e personalizza scheda"
+                text: qsTr("✏ Rename and customize tab")
                 color: dialogsRoot.fluxTheme.textPrimary
                 font.pixelSize: 13
                 font.bold: true
@@ -224,7 +224,7 @@ Item {
                 spacing: 6
 
                 Text {
-                    text: "Colore scheda"
+                    text: qsTr("Tab color")
                     color: dialogsRoot.fluxTheme.textSecondary
                     font.pixelSize: 11
                 }
@@ -250,7 +250,7 @@ Item {
                 FluxActionButton {
                     id: cancelRenameTabBtn
                     objectName: "cancelRenameTabBtn"
-                    text: "Annulla"
+                    text: qsTr("Cancel")
                     Layout.preferredHeight: 30
                     onClicked: renameTabDialog.close()
                 }
@@ -258,7 +258,7 @@ Item {
                 FluxActionButton {
                     id: confirmRenameTabBtn
                     objectName: "confirmRenameTabBtn"
-                    text: "Salva"
+                    text: qsTr("Save")
                     enabled: renameTabInput.text.trim().length > 0
                     Layout.preferredHeight: 30
                     baseColor: dialogsRoot.fluxTheme.infoBg
@@ -300,7 +300,7 @@ Item {
             spacing: 12
 
             Text {
-                text: "🎨 Colore scheda: " + tabColorDialog.targetTabTitle
+                text: qsTr("🎨 Tab color: %1").arg(tabColorDialog.targetTabTitle)
                 color: dialogsRoot.fluxTheme.textPrimary
                 font.pixelSize: 13
                 font.bold: true
@@ -331,7 +331,7 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 FluxActionButton {
-                    text: "Chiudi"
+                    text: qsTr("Close")
                     Layout.preferredHeight: 28
                     onClicked: tabColorDialog.close()
                 }

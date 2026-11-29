@@ -128,11 +128,11 @@ ColumnLayout {
                         FluxActionButton {
                             variant: "guide"
                             Layout.preferredHeight: 24
-                            text: "Copia"
+                            text: qsTr("Copy")
                             Layout.alignment: Qt.AlignTop
                             onClicked: {
                                 guideRoot.clipboard.copy(modelData.command);
-                                guideRoot.showFeedback("Comando copiato negli appunti");
+                                guideRoot.showFeedback(qsTr("Command copied to the clipboard"));
                             }
                         }
                     }
@@ -156,7 +156,7 @@ ColumnLayout {
                         variant: "guide"
                         Layout.preferredHeight: 24
                         visible: (modelData.url || "").length > 0
-                        text: (modelData.urlLabel || "Apri") + " ↗"
+                        text: (modelData.urlLabel || qsTr("Open")) + " ↗"
                         onClicked: Qt.openUrlExternally(modelData.url)
                     }
                 }
@@ -172,7 +172,7 @@ ColumnLayout {
         FluxActionButton {
             variant: "guide"
             Layout.preferredHeight: 24
-            text: guideRoot.showLog ? "Nascondi log" : "Mostra log"
+            text: guideRoot.showLog ? qsTr("Hide log") : qsTr("Show log")
             baseBorderColor: guideRoot.theme.textMuted
             textColor: guideRoot.theme.textMuted
             onClicked: guideRoot.showLog = !guideRoot.showLog
@@ -181,12 +181,12 @@ ColumnLayout {
         FluxActionButton {
             variant: "guide"
             Layout.preferredHeight: 24
-            text: "Copia log"
+            text: qsTr("Copy log")
             baseBorderColor: guideRoot.theme.textMuted
             textColor: guideRoot.theme.textMuted
             onClicked: {
                 guideRoot.clipboard.copy(guideRoot.logText);
-                guideRoot.showFeedback("Log copiato negli appunti");
+                guideRoot.showFeedback(qsTr("Log copied to the clipboard"));
             }
         }
 

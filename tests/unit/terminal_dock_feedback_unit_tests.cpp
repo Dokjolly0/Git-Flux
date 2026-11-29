@@ -1,6 +1,6 @@
 #include "support/terminal_test_prelude.hpp"
 
-TEST_CASE("TerminalDockPanel: Copy buttons, CWD path pill and Ctrl+C selection show brief 'Copiato' visual feedback", "[qml][ui][terminal]")
+TEST_CASE("TerminalDockPanel: Copy buttons, CWD path pill and Ctrl+C selection show brief 'Copied' visual feedback", "[qml][ui][terminal]")
 {
     TerminalDockPanelFixture fx;
     auto& vm = fx.vm;
@@ -21,17 +21,17 @@ TEST_CASE("TerminalDockPanel: Copy buttons, CWD path pill and Ctrl+C selection s
     CHECK(panelObj->property("copiedFeedbackTarget").toString().isEmpty());
     CHECK_FALSE(copyToastBadge->isVisible());
 
-    // Click CWD path pill -> copies working dir and displays "✓ Copiato" + toast
+    // Click CWD path pill -> copies working dir and displays "✓ Copied" + toast
     QGuiApplication::clipboard()->setText(QStringLiteral("stale"));
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(cwdPill));
     QCoreApplication::processEvents();
     CHECK(QGuiApplication::clipboard()->text() == vm.activeWorkingDir());
     CHECK(panelObj->property("copiedFeedbackTarget").toString() == QStringLiteral("cwd"));
     CHECK(cwdPill->property("isCopied").toBool());
-    CHECK(cwdLabel->property("text").toString() == QStringLiteral("✓ Copiato"));
+    CHECK(cwdLabel->property("text").toString() == QStringLiteral("✓ Copied"));
     CHECK(cwdPill->width() >= cwdLabel->property("implicitWidth").toReal() + 13.0);
     CHECK(copyToastBadge->isVisible());
-    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Percorso copiato negli appunti"));
+    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Path copied to the clipboard"));
 
     // Click header Copy Output button -> copies output and shows feedback
     QGuiApplication::clipboard()->setText(QStringLiteral("stale"));
@@ -42,7 +42,7 @@ TEST_CASE("TerminalDockPanel: Copy buttons, CWD path pill and Ctrl+C selection s
     CHECK(copyOutputBtn->property("isCopied").toBool());
     CHECK_FALSE(cwdPill->property("isCopied").toBool());
     CHECK(copyToastBadge->isVisible());
-    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Output copiato negli appunti"));
+    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Output copied to the clipboard"));
 
     // Ctrl+C on selected output text -> copies selection and shows floating toast
     outputEdit->forceActiveFocus();
@@ -53,7 +53,7 @@ TEST_CASE("TerminalDockPanel: Copy buttons, CWD path pill and Ctrl+C selection s
     QCoreApplication::processEvents();
     CHECK(panelObj->property("copiedFeedbackTarget").toString() == QStringLiteral("selection"));
     CHECK(copyToastBadge->isVisible());
-    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Selezione copiata negli appunti"));
+    CHECK(copyToastText->property("text").toString() == QStringLiteral("✓ Selection copied to the clipboard"));
 
     // Pager Copy button also shows feedback when pager is open
     const QString workspaceRepo = QString::fromStdString(std::filesystem::current_path().string());
@@ -184,17 +184,17 @@ TEST_CASE("TerminalDockPanel: Completion popup footer adapts when row 0 execute 
     REQUIRE(vm.hasCompletions());
     REQUIRE(vm.completionModel()->isExecuteAction(0));
     CHECK(footerHint->property("text").toString()
-          == QStringLiteral("Invio esegui  •  ↓ / Tab scegli parametro  •  Esc chiudi"));
+          == QStringLiteral("Enter run  •  ↓ / Tab pick parameter  •  Esc close"));
 
     // Moving to a parameter row switches footer back to completion hint
     QTest::keyClick(&window, Qt::Key_Down);
     QCoreApplication::processEvents();
-    CHECK(footerHint->property("text").toString().contains(QStringLiteral("completa")));
+    CHECK(footerHint->property("text").toString().contains(QStringLiteral("complete")));
 
     // Moving back to row 0 restores execute hint
     QTest::keyClick(&window, Qt::Key_Up);
     QCoreApplication::processEvents();
     CHECK(footerHint->property("text").toString()
-          == QStringLiteral("Invio esegui  •  ↓ / Tab scegli parametro  •  Esc chiudi"));
+          == QStringLiteral("Enter run  •  ↓ / Tab pick parameter  •  Esc close"));
 }
 

@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Conferma Force Push"
+    title: qsTr("Confirm force push")
     modal: true
     width: 520
     padding: 18
@@ -40,8 +40,8 @@ Dialog {
 
     header: FluxModalHeader {
         titleText: root.requiresUnconditionalForce
-            ? "⚠ Force Push Richiesto (--force)"
-            : "⚠ Force Push Richiesto"
+            ? qsTr("⚠ Force push required (--force)")
+            : qsTr("⚠ Force push required")
         titleColor: root.requiresUnconditionalForce ? root.theme.dangerText : root.theme.warning
         onCloseRequested: root.close()
     }
@@ -65,7 +65,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Destinazione:"
+                    text: qsTr("Destination:")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                 }
@@ -124,8 +124,8 @@ Dialog {
                 anchors.fill: parent
                 anchors.margins: 8
                 text: root.requiresUnconditionalForce
-                    ? "Vuoi forzare comunque il push con --force? Questa operazione può sovrascrivere commit o tag sul remote non presenti in locale."
-                    : "Vuoi procedere con il force push sicuro (--force-with-lease)? La cronologia remota verrà aggiornata alla tua versione locale solo se il remote non è cambiato nel frattempo."
+                    ? qsTr("Do you want to force the push with --force anyway? This operation may overwrite commits or tags on the remote that are not present locally.")
+                    : qsTr("Do you want to proceed with the safe force push (--force-with-lease)? The remote history will be updated to your local version only if the remote has not changed in the meantime.")
                 color: root.requiresUnconditionalForce ? root.theme.dangerText : root.theme.warningText
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
@@ -173,7 +173,7 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 fontBold: true
                 onClicked: root.close()
@@ -181,8 +181,8 @@ Dialog {
 
             FluxActionButton {
                 text: root.requiresUnconditionalForce
-                    ? "⚠ Force Push (--force)"
-                    : "⬆ Push con Force-With-Lease"
+                    ? qsTr("⚠ Force push (--force)")
+                    : qsTr("⬆ Push with force-with-lease")
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16

@@ -157,7 +157,7 @@ Rectangle {
                 id: searchField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
-                placeholderText: "Cerca branch..."
+                placeholderText: qsTr("Search branches...")
                 showClearButton: true
             }
 
@@ -279,7 +279,7 @@ Rectangle {
             FluxActionButton {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
-                text: "+  Nuovo Branch..."
+                text: qsTr("+  New branch...")
                 fontPixelSize: 12
                 fontBold: true
                 baseColor: root.theme.accentBlue

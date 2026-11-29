@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Crea Nuovo Branch"
+    title: qsTr("Create new branch")
     modal: true
     width: 480
     height: 300
@@ -40,7 +40,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "🌿 Crea Nuovo Branch"
+        titleText: qsTr("🌿 Create new branch")
         onCloseRequested: root.close()
     }
 
@@ -63,13 +63,13 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Punto di partenza:"
+                    text: qsTr("Starting point:")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                 }
 
                 Text {
-                    text: root.startPoint.length > 0 ? root.startPoint : "HEAD (Branch attuale: " + (root.branchManager ? root.branchManager.currentBranch : "main") + ")"
+                    text: root.startPoint.length > 0 ? root.startPoint : qsTr("HEAD (Current branch: %1)").arg((root.branchManager ? root.branchManager.currentBranch : "main"))
                     color: root.theme.borderFocus
                     font.bold: true
                     font.pixelSize: 11
@@ -86,7 +86,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Nome del branch:"
+                text: qsTr("Branch name:")
                 color: root.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 11
@@ -95,7 +95,7 @@ Dialog {
             FluxTextField {
                 id: branchNameField
                 Layout.fillWidth: true
-                placeholderText: "es. feature/mia-funzionalita"
+                placeholderText: qsTr("e.g. feature/my-feature")
                 onAccepted: createBtn.clicked()
             }
         }
@@ -103,7 +103,7 @@ Dialog {
         // Checkout checkbox
         FluxCheckBox {
             id: checkoutCheckbox
-            text: "Passa al nuovo branch dopo la creazione (checkout)"
+            text: qsTr("Switch to the new branch after creating it (checkout)")
             checked: true
         }
 
@@ -132,14 +132,14 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 onClicked: root.close()
             }
 
             FluxActionButton {
                 id: createBtn
-                text: "✓ Crea branch"
+                text: qsTr("✓ Create branch")
                 enabled: branchNameField.text.trim().length > 0
                 Layout.preferredHeight: 34
                 leftPadding: 16

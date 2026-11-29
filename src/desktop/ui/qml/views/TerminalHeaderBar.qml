@@ -103,7 +103,7 @@ Rectangle {
                 anchors.leftMargin: 7
                 anchors.rightMargin: 7
                 text: cwdPill.isCopied
-                    ? "✓ Copiato"
+                    ? qsTr("✓ Copied")
                     : (headerBar.terminalVm ? headerBar.terminalVm.activeWorkingDir : "")
                 color: cwdPill.isCopied ? headerBar.theme.successText : headerBar.theme.textMuted
                 font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
@@ -119,8 +119,8 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
                 ToolTip.text: cwdPill.isCopied
-                    ? "✓ Percorso copiato negli appunti"
-                    : ("Clicca per copiare il percorso: " + (headerBar.terminalVm ? headerBar.terminalVm.activeWorkingDir : ""))
+                    ? qsTr("✓ Path copied to the clipboard")
+                    : (qsTr("Click to copy the path: %1").arg((headerBar.terminalVm ? headerBar.terminalVm.activeWorkingDir : "")))
                 onClicked: {
                     if (headerBar.terminalVm) {
                         headerBar.copyWithFeedbackRequested(headerBar.terminalVm.activeWorkingDir, "cwd");
@@ -140,7 +140,7 @@ Rectangle {
             fontPixelSize: 10
             fontBold: true
             text: "⏹ Stop"
-            tooltipText: "Interrompi il comando in esecuzione (Ctrl+C)"
+            tooltipText: qsTr("Stop the running command (Ctrl+C)")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.interruptRunningCommand();
@@ -160,8 +160,8 @@ Rectangle {
             textColor: headerBar.theme.infoText
             fontPixelSize: 10
             fontBold: true
-            text: "📄 Riapri pager"
-            tooltipText: "Riapri l'ultimo output paginato (" + (headerBar.terminalVm ? headerBar.terminalVm.pagerCommand : "") + ")"
+            text: qsTr("📄 Reopen pager")
+            tooltipText: qsTr("Reopen the last paged output (%1)").arg((headerBar.terminalVm ? headerBar.terminalVm.pagerCommand : ""))
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.reopenLastPager();
@@ -186,8 +186,8 @@ Rectangle {
             hoverTextColor: isCopied ? headerBar.theme.successText : headerBar.theme.textPrimary
             fontPixelSize: isCopied ? 10 : 12
             fontBold: isCopied
-            text: isCopied ? "✓ Copiato" : "⧉"
-            tooltipText: isCopied ? "✓ Output copiato negli appunti" : "Copia tutto l'output del terminale"
+            text: isCopied ? qsTr("✓ Copied") : "⧉"
+            tooltipText: isCopied ? qsTr("✓ Output copied to the clipboard") : qsTr("Copy all terminal output")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.copyWithFeedbackRequested(headerBar.terminalVm.copyActiveOutput(), "output");
@@ -201,7 +201,7 @@ Rectangle {
             Layout.preferredHeight: 24
             iconText: "⌫"
             iconPixelSize: 12
-            tooltipText: "Pulisci terminale (Ctrl+L)"
+            tooltipText: qsTr("Clear terminal (Ctrl+L)")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.clearActiveOutput();
@@ -217,7 +217,7 @@ Rectangle {
             iconText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "⤡" : "⤢"
             iconPixelSize: 12
             hoverIconColor: headerBar.theme.borderFocus
-            tooltipText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "Ripristina altezza terminale" : "Espandi pannello terminale"
+            tooltipText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? qsTr("Restore terminal height") : qsTr("Expand terminal panel")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isMaximized = !headerBar.terminalVm.isMaximized;
@@ -234,7 +234,7 @@ Rectangle {
             iconBold: true
             hoverColor: headerBar.theme.dangerBg
             hoverIconColor: headerBar.theme.dangerText
-            tooltipText: "Nascondi terminale (Ctrl+T)"
+            tooltipText: qsTr("Hide terminal (Ctrl+T)")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isVisible = false;

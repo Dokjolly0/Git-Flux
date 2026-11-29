@@ -8,7 +8,7 @@ Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
     readonly property FluxClipboard clipboard: FluxClipboard {}
-    title: "Clona Repository"
+    title: qsTr("Clone repository")
     modal: true
     width: 820
     header: null
@@ -44,11 +44,11 @@ Dialog {
     function runGuideAction(action, host) {
         if (!root.profilesVm) return "";
         if (action === "copyPublicKey") {
-            return root.profilesVm.copyPublicKey(host) ? "Chiave copiata negli appunti" : "Nessuna chiave pubblica trovata";
+            return root.profilesVm.copyPublicKey(host) ? qsTr("Key copied to the clipboard") : qsTr("No public key found");
         }
         if (action === "recheckSsh") {
             root.profilesVm.recheckSsh();
-            return "Verifica in corso…";
+            return qsTr("Checking…");
         }
         if (action === "useHttps") {
             root.profilesVm.setSelectedProtocol("https");
@@ -56,7 +56,7 @@ Dialog {
             if (root.effectiveHubVm && root.effectiveHubVm.cloneIssue.length > 0) {
                 root.effectiveHubVm.resetCloneState();
             }
-            return "Protocollo impostato su HTTPS";
+            return qsTr("Protocol set to HTTPS");
         }
         if (action === "openTokenConfig") {
             root.showTokenConfig = true;
@@ -183,7 +183,7 @@ Dialog {
 
     FolderDialog {
         id: cloneParentFolderDialog
-        title: "Seleziona cartella di destinazione locale"
+        title: qsTr("Select the local destination folder")
         currentFolder: destFolderField.text.length > 0
             ? ("file://" + destFolderField.text)
             : (root.effectiveHubVm && root.effectiveHubVm.lastCloneDestinationPath && root.effectiveHubVm.lastCloneDestinationPath.length > 0
@@ -235,7 +235,7 @@ Dialog {
         FluxModalHeader {
             Layout.fillWidth: true
             Layout.preferredHeight: 48
-            titleText: "⬇ Clona Repository"
+            titleText: qsTr("⬇ Clone repository")
             enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
             onCloseRequested: {
                 root.resetFormAndCache();
@@ -352,7 +352,7 @@ Dialog {
                         visible: root.profilesVm ? (root.profilesVm.activeProfileId === "url") : false
 
                         Text {
-                            text: "URL Repository Remoto (HTTPS o SSH):"
+                            text: qsTr("Remote repository URL (HTTPS or SSH):")
                             color: root.theme.textMuted
                             font.pixelSize: 12
                             font.bold: true
@@ -363,7 +363,7 @@ Dialog {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
                             enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
-                            placeholderText: "es. https://github.com/utente/progetto.git o git@github.com:..."
+                            placeholderText: qsTr("e.g. https://github.com/user/project.git or git@github.com:...")
                             font.pixelSize: 13
                             backgroundColor: (root.urlMissing && urlField.text.trim().length === 0) ? root.theme.dangerBg : root.theme.inputBg
                             borderColor: (root.urlMissing && urlField.text.trim().length === 0) ? root.theme.danger : root.theme.border
@@ -398,7 +398,7 @@ Dialog {
                                 spacing: 8
 
                                 Text {
-                                    text: "⚠️ Inserisci l'URL del repository remoto da clonare."
+                                    text: qsTr("⚠️ Enter the URL of the remote repository to clone.")
                                     color: root.theme.dangerText
                                     font.pixelSize: 11
                                     font.bold: true
@@ -416,7 +416,7 @@ Dialog {
                         spacing: 4
 
                         Text {
-                            text: "Cartella Locale di Destinazione:"
+                            text: qsTr("Local destination folder:")
                             color: root.theme.textMuted
                             font.pixelSize: 12
                             font.bold: true
@@ -431,7 +431,7 @@ Dialog {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34
                                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
-                                placeholderText: "Seleziona cartella in cui scaricare il progetto..."
+                                placeholderText: qsTr("Select the folder to download the project into...")
                                 font.pixelSize: 13
                                 backgroundColor: (root.destFolderMissing && destFolderField.text.trim().length === 0) ? root.theme.dangerBg : root.theme.inputBg
                                 borderColor: (root.destFolderMissing && destFolderField.text.trim().length === 0) ? root.theme.danger : root.theme.border
@@ -444,7 +444,7 @@ Dialog {
                             }
 
                             FluxActionButton {
-                                text: "Sfoglia..."
+                                text: qsTr("Browse...")
                                 Layout.preferredHeight: 34
                                 Layout.preferredWidth: 84
                                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
@@ -470,7 +470,7 @@ Dialog {
                                 spacing: 8
 
                                 Text {
-                                    text: "⚠️ Cartella di destinazione mancante! Seleziona dove scaricare il repository:"
+                                    text: qsTr("⚠️ Destination folder missing! Select where to download the repository:")
                                     color: root.theme.dangerText
                                     font.pixelSize: 11
                                     font.bold: true
@@ -478,7 +478,7 @@ Dialog {
                                 }
 
                                 FluxActionButton {
-                                    text: "📁 Sfoglia..."
+                                    text: qsTr("📁 Browse...")
                                     variant: "danger"
                                     Layout.preferredHeight: 26
                                     onClicked: {
@@ -502,7 +502,7 @@ Dialog {
                             spacing: 4
 
                             Text {
-                                text: "Nome Cartella:"
+                                text: qsTr("Folder name:")
                                 color: root.theme.textMuted
                                 font.pixelSize: 12
                                 font.bold: true
@@ -514,7 +514,7 @@ Dialog {
                                 Layout.preferredHeight: 34
                                 property bool propertyModified: false
                                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
-                                placeholderText: "nome-cartella"
+                                placeholderText: qsTr("folder-name")
                                 font.pixelSize: 13
                                 onTextEdited: propertyModified = true
                                 onAccepted: {
@@ -528,7 +528,7 @@ Dialog {
                             spacing: 4
 
                             Text {
-                                text: "Nome nel Catalogo (opzionale):"
+                                text: qsTr("Catalog name (optional):")
                                 color: root.theme.textMuted
                                 font.pixelSize: 12
                             }
@@ -538,7 +538,7 @@ Dialog {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34
                                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
-                                placeholderText: "Come mostrare in Git Flux"
+                                placeholderText: qsTr("How to show it in Git Flux")
                                 font.pixelSize: 13
                                 onAccepted: {
                                     if (cloneButton.enabled) cloneButton.clicked();
@@ -564,7 +564,7 @@ Dialog {
                             spacing: 8
 
                             Text {
-                                text: "📍 Cartella finale:"
+                                text: qsTr("📍 Final folder:")
                                 color: root.theme.textMuted
                                 font.pixelSize: 11
                                 font.bold: true
@@ -580,7 +580,7 @@ Dialog {
                             }
 
                             Text {
-                                text: "(Premi 'Avvia Clonazione' per iniziare)"
+                                text: qsTr("(Press 'Start cloning' to begin)")
                                 color: root.theme.textMuted
                                 font.pixelSize: 10
                                 font.italic: true
@@ -616,7 +616,7 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 36
                 leftPadding: 16
                 rightPadding: 16
@@ -646,11 +646,11 @@ Dialog {
                     : root.theme.border
                 text: (root.effectiveHubVm && root.effectiveHubVm.isCloning)
                     ? (root.effectiveHubVm.cloneProgressPercent > 0
-                        ? ("⏳ " + root.effectiveHubVm.cloneProgressPercent + "% In corso...")
-                        : "⏳ Clonazione in corso...")
+                        ? (qsTr("⏳ %1% In progress...").arg(root.effectiveHubVm.cloneProgressPercent))
+                        : qsTr("⏳ Cloning in progress..."))
                     : (root.selectedRepoFullName.length > 0
-                        ? "⬇ Avvia Clonazione (" + (dirNameField.text.length > 0 ? dirNameField.text : root.selectedRepoFullName) + ")"
-                        : "⬇ Avvia Clonazione")
+                        ? qsTr("⬇ Start cloning (%1)").arg((dirNameField.text.length > 0 ? dirNameField.text : root.selectedRepoFullName))
+                        : qsTr("⬇ Start cloning"))
                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
                 onClicked: {
                     if (urlField.text.trim().length === 0) {

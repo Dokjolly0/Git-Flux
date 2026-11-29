@@ -38,21 +38,21 @@ Item {
 
         FluxMenuItem {
             objectName: "tabMenuRenameItem"
-            text: "✏ Rinomina scheda..."
+            text: qsTr("✏ Rename tab...")
             font.pixelSize: 11
             onClicked: menusRoot.renameTabRequested(tabContextMenu.targetTabIndex)
         }
 
         FluxMenuItem {
             objectName: "tabMenuColorItem"
-            text: "🎨 Colore scheda..."
+            text: qsTr("🎨 Tab color...")
             font.pixelSize: 11
             onClicked: menusRoot.colorTabRequested(tabContextMenu.targetTabIndex)
         }
 
         FluxMenuItem {
             objectName: "tabMenuNewTabItem"
-            text: "＋ Nuova scheda"
+            text: qsTr("＋ New tab")
             font.pixelSize: 11
             onClicked: menusRoot.newTabRequested()
         }
@@ -85,7 +85,7 @@ Item {
 
         FluxMenuItem {
             objectName: "tabMenuCloseItem"
-            text: "✕ Chiudi scheda"
+            text: qsTr("✕ Close tab")
             font.pixelSize: 11
             onClicked: menusRoot.closeTabRequested(tabContextMenu.targetTabIndex)
         }

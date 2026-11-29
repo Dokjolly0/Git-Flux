@@ -7,7 +7,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Crea Git Worktree"
+    title: qsTr("Create Git worktree")
     modal: true
     width: 500
     height: 335
@@ -40,7 +40,7 @@ Dialog {
 
     FolderDialog {
         id: folderDialog
-        title: "Seleziona cartella per il nuovo worktree"
+        title: qsTr("Select the folder for the new worktree")
         onAccepted: {
             let selected = folderDialog.selectedFolder.toString();
             if (selected.startsWith("file://")) {
@@ -53,7 +53,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "📁 Crea Git Worktree"
+        titleText: qsTr("📁 Create Git worktree")
         onCloseRequested: root.close()
     }
 
@@ -76,7 +76,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Punto di partenza:"
+                    text: qsTr("Starting point:")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                 }
@@ -99,7 +99,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Percorso cartella del Worktree:"
+                text: qsTr("Worktree folder path:")
                 color: root.theme.textSecondary
                 font.pixelSize: 11
                 font.bold: true
@@ -112,12 +112,12 @@ Dialog {
                 FluxTextField {
                     id: pathField
                     Layout.fillWidth: true
-                    placeholderText: "/percorso/nuovo-worktree..."
+                    placeholderText: qsTr("/path/to/new-worktree...")
                     onAccepted: createBtn.clicked()
                 }
 
                 FluxActionButton {
-                    text: "📂 Sfoglia"
+                    text: qsTr("📂 Browse")
                     Layout.preferredHeight: 36
                     Layout.preferredWidth: 96
                     fontBold: true
@@ -127,7 +127,7 @@ Dialog {
         }
 
         Text {
-            text: "Un worktree permette di lavorare contemporaneamente su più branch o commit in directory separate."
+            text: qsTr("A worktree lets you work on several branches or commits at the same time in separate directories.")
             color: root.theme.textMuted
             font.pixelSize: 10
             wrapMode: Text.WordWrap
@@ -154,7 +154,7 @@ Dialog {
         }
 
         FluxActionButton {
-            text: "Annulla"
+            text: qsTr("Cancel")
             Layout.preferredHeight: 34
             fontPixelSize: 12
             onClicked: root.close()
@@ -162,7 +162,7 @@ Dialog {
 
         FluxActionButton {
             id: createBtn
-            text: "📁 Crea Worktree"
+            text: qsTr("📁 Create worktree")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 146
             enabled: pathField.text.trim().length > 0
@@ -175,7 +175,7 @@ Dialog {
             onClicked: {
                 const path = pathField.text.trim();
                 if (!path) {
-                    errorText.text = "Specificare un percorso valido per il worktree";
+                    errorText.text = qsTr("Specify a valid path for the worktree");
                     return;
                 }
                 if (root.branchManager && root.pendingOperationId === 0) {

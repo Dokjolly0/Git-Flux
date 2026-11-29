@@ -10,7 +10,7 @@ RowLayout {
     property var paletteColors: theme.accentPalette
     property string selectedColor: ""
     property bool showDefaultOption: false
-    property string defaultLabel: "Predefinito"
+    property string defaultLabel: qsTr("Default")
     property color defaultAccentColor: theme.defaultTabAccent
     property int swatchSize: 24
     property string objectNamePrefix: ""

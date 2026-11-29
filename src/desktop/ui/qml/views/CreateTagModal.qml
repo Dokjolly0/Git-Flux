@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Crea Nuovo Tag"
+    title: qsTr("Create new tag")
     modal: true
     width: 460
     height: 325
@@ -41,7 +41,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "🏷 Crea Nuovo Tag"
+        titleText: qsTr("🏷 Create new tag")
         onCloseRequested: root.close()
     }
 
@@ -87,7 +87,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Nome del Tag (es. v1.0.0):"
+                text: qsTr("Tag name (e.g. v1.0.0):")
                 color: root.theme.textSecondary
                 font.pixelSize: 11
                 font.bold: true
@@ -96,7 +96,7 @@ Dialog {
             FluxTextField {
                 id: tagNameField
                 Layout.fillWidth: true
-                placeholderText: "Inserisci il nome del tag..."
+                placeholderText: qsTr("Enter the tag name...")
                 onAccepted: createBtn.clicked()
             }
         }
@@ -107,7 +107,7 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Messaggio (opzionale, crea tag annotato):"
+                text: qsTr("Message (optional, creates an annotated tag):")
                 color: root.theme.textSecondary
                 font.pixelSize: 11
             }
@@ -115,7 +115,7 @@ Dialog {
             FluxTextField {
                 id: tagMessageField
                 Layout.fillWidth: true
-                placeholderText: "Messaggio descrittivo del tag..."
+                placeholderText: qsTr("Descriptive tag message...")
                 onAccepted: createBtn.clicked()
             }
         }
@@ -140,7 +140,7 @@ Dialog {
         }
 
         FluxActionButton {
-            text: "Annulla"
+            text: qsTr("Cancel")
             Layout.preferredHeight: 34
             fontPixelSize: 12
             onClicked: root.close()
@@ -148,7 +148,7 @@ Dialog {
 
         FluxActionButton {
             id: createBtn
-            text: "🏷 Crea Tag"
+            text: qsTr("🏷 Create tag")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 124
             enabled: tagNameField.text.trim().length > 0
@@ -161,7 +161,7 @@ Dialog {
             onClicked: {
                 const name = tagNameField.text.trim();
                 if (!name) {
-                    errorText.text = "Inserisci un nome per il tag";
+                    errorText.text = qsTr("Enter a name for the tag");
                     return;
                 }
                 if (root.branchManager && root.pendingOperationId === 0) {

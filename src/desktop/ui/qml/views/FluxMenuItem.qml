@@ -11,8 +11,8 @@ MenuItem {
     property bool selected: false
     readonly property bool isDestructive: text.indexOf("🗑") !== -1
         || text.indexOf("🔴") !== -1
-        || text.indexOf("Scarta") !== -1
-        || text.indexOf("Elimina") !== -1
+        || text.indexOf(qsTr("Discard")) !== -1
+        || text.indexOf(qsTr("Delete")) !== -1
 
     readonly property bool isActive: control.highlighted || control.hovered
 

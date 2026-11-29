@@ -41,7 +41,7 @@ ColumnLayout {
     spacing: 6
 
     Text {
-        text: "Repository da Clonare:"
+        text: qsTr("Repository to clone:")
         color: pickerRoot.theme.textMuted
         font.pixelSize: 12
         font.bold: true
@@ -76,7 +76,7 @@ ColumnLayout {
                 Text {
                     text: pickerRoot.selectedRepoFullName.length > 0
                         ? pickerRoot.selectedRepoFullName
-                        : "Clicca per selezionare un repository da " + (pickerRoot.profilesVm ? pickerRoot.profilesVm.activeProfileDisplayName : "server") + "..."
+                        : qsTr("Click to select a repository from %1...").arg((pickerRoot.profilesVm ? pickerRoot.profilesVm.activeProfileDisplayName : "server"))
                     color: pickerRoot.selectedRepoFullName.length > 0 ? pickerRoot.theme.textPrimary : pickerRoot.theme.textMuted
                     font.pixelSize: 12
                     font.bold: pickerRoot.selectedRepoFullName.length > 0
@@ -104,8 +104,8 @@ ColumnLayout {
                     id: actionBtnText
                     anchors.centerIn: parent
                     text: pickerRoot.showRepoPicker
-                        ? "Chiudi ▲"
-                        : (pickerRoot.selectedRepoFullName.length > 0 ? "Cambia ▼" : "Scegli ▼")
+                        ? qsTr("Close ▲")
+                        : (pickerRoot.selectedRepoFullName.length > 0 ? qsTr("Change ▼") : qsTr("Choose ▼"))
                     color: pickerRoot.showRepoPicker ? pickerRoot.theme.textPrimary : pickerRoot.theme.textMuted
                     font.pixelSize: 11
                     font.bold: true
@@ -142,7 +142,7 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: "⚠️ Nessun repository selezionato. Clicca sul riquadro sopra per sceglierne uno."
+                text: qsTr("⚠️ No repository selected. Click the box above to choose one.")
                 color: pickerRoot.theme.warningText
                 font.pixelSize: 11
                 font.bold: true
@@ -152,7 +152,7 @@ ColumnLayout {
             FluxActionButton {
                 Layout.preferredHeight: 22
                 theme: pickerRoot.theme
-                text: "Scegli ▼"
+                text: qsTr("Choose ▼")
                 textColor: pickerRoot.theme.warningText
                 fontPixelSize: 10
                 cornerRadius: 4
@@ -196,7 +196,7 @@ ColumnLayout {
                     id: searchField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
-                    placeholderText: "🔍 Cerca tra i tuoi repository (es. FinancialManager, FileHub)..."
+                    placeholderText: qsTr("🔍 Search your repositories (e.g. FinancialManager, FileHub)...")
                     showClearButton: true
                     onTextChanged: {
                         if (pickerRoot.profilesVm && pickerRoot.profilesVm.remoteReposModel) {
@@ -215,10 +215,10 @@ ColumnLayout {
                         id: countText
                         anchors.centerIn: parent
                         text: {
-                            if (!pickerRoot.profilesVm || !pickerRoot.profilesVm.remoteReposModel) return "0 repo";
+                            if (!pickerRoot.profilesVm || !pickerRoot.profilesVm.remoteReposModel) return qsTr("0 repos");
                             const filtered = pickerRoot.profilesVm.remoteReposModel.filteredCount;
                             const total = pickerRoot.profilesVm.remoteReposModel.totalCount;
-                            return filtered + " di " + total + " repo";
+                            return qsTr("%1 of %2 repos").arg(filtered).arg(total);
                         }
                         color: pickerRoot.theme.accentCyan
                         font.pixelSize: 11
@@ -238,7 +238,7 @@ ColumnLayout {
                     spacing: 8
                     ProgressBar { indeterminate: true; Layout.preferredWidth: 100 }
                     Text {
-                        text: "Caricamento repository in corso..."
+                        text: qsTr("Loading repositories...")
                         color: pickerRoot.theme.accentCyan
                         font.pixelSize: 12
                     }
@@ -266,7 +266,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                     }
                     FluxActionButton {
-                        text: "Inserisci Token"
+                        text: qsTr("Enter token")
                         variant: "danger"
                         Layout.preferredHeight: 24
                         onClicked: pickerRoot.insertTokenRequested()
@@ -381,8 +381,8 @@ ColumnLayout {
                         anchors.centerIn: parent
                         visible: repoListView.count === 0 && (!pickerRoot.profilesVm || !pickerRoot.profilesVm.isFetching)
                         text: searchField.text.length > 0
-                            ? "Nessun repository trovato per '" + searchField.text + "'"
-                            : "Nessun repository disponibile per questo account."
+                            ? qsTr("No repository found for '%1'").arg(searchField.text)
+                            : qsTr("No repositories available for this account.")
                         color: pickerRoot.theme.textMuted
                         font.pixelSize: 12
                     }

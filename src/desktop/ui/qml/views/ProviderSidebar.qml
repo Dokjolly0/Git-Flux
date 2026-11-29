@@ -26,7 +26,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: "SERVIZI & PROVIDER"
+                text: qsTr("SERVICES & PROVIDERS")
                 color: sidebarRoot.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -128,7 +128,7 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                text: "＋ Server personalizzato"
+                text: qsTr("＋ Custom server")
                 color: addServerMouse.containsMouse ? sidebarRoot.theme.accentCyan : sidebarRoot.theme.textMuted
                 font.pixelSize: 11
                 font.bold: true

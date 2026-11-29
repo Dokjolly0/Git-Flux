@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
     readonly property FluxTheme theme: FluxTheme {}
-    title: "Gestione Stash"
+    title: qsTr("Stash management")
     modal: true
     width: 680
     height: 540
@@ -28,7 +28,7 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "📦 Gestione Stash"
+        titleText: qsTr("📦 Stash management")
         onCloseRequested: root.close()
     }
 
@@ -58,11 +58,11 @@ Dialog {
                     FluxTextField {
                         id: stashMsgInput
                         Layout.fillWidth: true
-                        placeholderText: "Messaggio dello stash (opzionale)..."
+                        placeholderText: qsTr("Stash message (optional)...")
                     }
 
                     FluxActionButton {
-                        text: "📦 Salva Stash"
+                        text: qsTr("📦 Save stash")
                         Layout.preferredHeight: 36
                         leftPadding: 14
                         rightPadding: 14
@@ -86,13 +86,13 @@ Dialog {
 
                     FluxCheckBox {
                         id: untrackedCheck
-                        text: "Includi non tracciati (-u)"
+                        text: qsTr("Include untracked (-u)")
                         checked: true
                     }
 
                     FluxCheckBox {
                         id: keepIndexCheck
-                        text: "Mantieni modifiche in stage (--keep-index)"
+                        text: qsTr("Keep staged changes (--keep-index)")
                         checked: false
                     }
                 }
@@ -146,7 +146,7 @@ Dialog {
                         }
 
                         FluxActionButton {
-                            text: "Svuota Tutto (Clear)"
+                            text: qsTr("Clear all")
                             visible: root.stashManager && root.stashManager.stashesModel && root.stashManager.stashesModel.count > 0
                             Layout.preferredHeight: 24
                             leftPadding: 10
@@ -231,7 +231,7 @@ Dialog {
                                 spacing: 2
 
                                 Text {
-                                    text: model.message.length > 0 ? model.message : "(nessun messaggio)"
+                                    text: model.message.length > 0 ? model.message : qsTr("(no message)")
                                     color: root.theme.textPrimary
                                     font.pixelSize: 12
                                     font.bold: true
@@ -336,7 +336,7 @@ Dialog {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Nessuno stash salvato per questo repository"
+                        text: qsTr("No stashes saved for this repository")
                         color: root.theme.textMuted
                         font.pixelSize: 12
                     }
@@ -360,7 +360,7 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Chiudi"
+                text: qsTr("Close")
                 Layout.preferredHeight: 32
                 leftPadding: 16
                 rightPadding: 16

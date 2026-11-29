@@ -38,7 +38,7 @@ Rectangle {
             header += "  (" + tabData.branch + ")";
         }
         if (tabData.isDirty) {
-            header += "  • Modifiche locali";
+            header += qsTr("  • Local changes");
         }
         lines.push(header);
         if (tabData.groups && tabData.groups.length > 0) {
@@ -46,7 +46,7 @@ Rectangle {
             for (let i = 0; i < tabData.groups.length; ++i) {
                 names.push("● " + tabData.groups[i].name);
             }
-            lines.push((tabData.groups.length > 1 ? "Gruppi condivisi: " : "Gruppo: ") + names.join("   "));
+            lines.push((tabData.groups.length > 1 ? qsTr("Shared groups: ") : qsTr("Group: ")) + names.join("   "));
         }
         if (tabData.path && tabData.path.length > 0) {
             lines.push(tabData.path);
@@ -170,7 +170,7 @@ Rectangle {
                         font.bold: true
                     }
                     ToolTip.visible: closeWsBtn.containsMouse
-                    ToolTip.text: "Chiudi workspace e torna alla Home"
+                    ToolTip.text: qsTr("Close workspace and return to Home")
                     onClicked: {
                         if (tabBarRoot.sessionVm) {
                             tabBarRoot.sessionVm.closeAllTabs();
@@ -317,8 +317,8 @@ Rectangle {
                                     onClicked: tabBarRoot.toggleGroupCollapsed(clusterBox.clusterGroupId)
                                     ToolTip.visible: containsMouse
                                     ToolTip.text: clusterBox.isCollapsed
-                                        ? ("Espandi gruppo \"" + clusterBox.clusterGroupName + "\" (" + clusterBox.clusterTabs.length + " tab)")
-                                        : ("Comprimi gruppo \"" + clusterBox.clusterGroupName + "\" • Hover per evidenziare tutte le tab del gruppo")
+                                        ? (qsTr("Expand group \"%1\" (%2 tabs)").arg(clusterBox.clusterGroupName).arg(clusterBox.clusterTabs.length))
+                                        : (qsTr("Collapse group \"%1\" • Hover to highlight all tabs in the group").arg(clusterBox.clusterGroupName))
                                 }
                             }
 
@@ -503,7 +503,7 @@ Rectangle {
                     textColor: tabBarRoot.theme.textSecondary
                     hoverTextColor: tabBarRoot.theme.textPrimary
                     ToolTip.visible: hovered
-                    ToolTip.text: "Apri un altro repository in una nuova scheda"
+                    ToolTip.text: qsTr("Open another repository in a new tab")
                     onClicked: tabBarRoot.quickOpenRequested()
                 }
             }
