@@ -28,13 +28,13 @@ HubCardShell {
     hoverBorderColor: repoCardRect.isMissing ? fluxTheme.danger : fluxTheme.accentCyan
 
     showDragGrip: !repoCardRect.isMissing
-    dragGripTooltip: "Trascina su un gruppo o workspace per associarlo"
+    dragGripTooltip: qsTr("Drag onto a group or workspace to associate it")
     suppressGripTooltip: repoCardRect.isDraggingRepo
     leadingIcon: repoCardRect.isMissing ? "⚠️" : "📁"
     leadingIconSize: 15
     titleText: repoCardRect.displayName
 
-    badgeText: repoCardRect.isMissing ? "Mancante" : (repoCardRect.branch || "")
+    badgeText: repoCardRect.isMissing ? qsTr("Missing") : (repoCardRect.branch || "")
     badgeIcon: repoCardRect.isMissing ? "" : ""
     badgeIconColor: fluxTheme.accentCyan
     badgeBgColor: repoCardRect.isMissing ? fluxTheme.dangerBg : fluxTheme.infoBg
@@ -45,13 +45,13 @@ HubCardShell {
     primaryActionVisible: true
     primaryActionIcon: repoCardRect.isMissing ? "" : "▶"
     primaryActionIconColor: fluxTheme.selectionText
-    primaryActionText: repoCardRect.isMissing ? "Ricollega" : "Apri"
+    primaryActionText: repoCardRect.isMissing ? qsTr("Reconnect") : qsTr("Open")
     primaryActionTextColor: repoCardRect.isMissing ? fluxTheme.accentCyan : fluxTheme.selectionText
     primaryActionBgColor: repoCardRect.isMissing ? fluxTheme.surfaceElevated : fluxTheme.accentBlue
     primaryActionHoverColor: repoCardRect.isMissing ? fluxTheme.cardHover : fluxTheme.accentBlueHover
     primaryActionBorderColor: fluxTheme.accentCyan
     primaryActionHoverBorderColor: fluxTheme.accentCyan
-    primaryActionTooltip: repoCardRect.isMissing ? "" : "Apri progetto in una scheda della sessione"
+    primaryActionTooltip: repoCardRect.isMissing ? "" : qsTr("Open the project in a session tab")
     onPrimaryActionClicked: {
         if (repoCardRect.isMissing) {
             repoCardRect.reconnectRequested(repoCardRect.id);
@@ -81,33 +81,33 @@ HubCardShell {
         HubCardIconButton {
             visible: !repoCardRect.isMissing
             iconText: "📂"
-            tooltipText: "Apri nel gestore file"
+            tooltipText: qsTr("Open in file manager")
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.openInFileManager(repoCardRect.localPath)
         }
 
         HubCardIconButton {
             visible: !repoCardRect.isMissing
             iconText: "💻"
-            tooltipText: "Apri nel terminale"
+            tooltipText: qsTr("Open in terminal")
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.openInTerminal(repoCardRect.localPath)
         }
 
         HubCardIconButton {
             iconText: "📋"
-            tooltipText: "Copia percorso negli appunti"
+            tooltipText: qsTr("Copy path to clipboard")
             onClicked: repoCardRect.clipboard.copy(repoCardRect.localPath)
         }
 
         HubCardIconButton {
             iconText: "✏️"
-            tooltipText: "Rinomina nome visualizzato"
+            tooltipText: qsTr("Rename display name")
             onClicked: repoCardRect.renameRequested(repoCardRect.id, repoCardRect.displayName)
         }
 
         HubCardIconButton {
             visible: !repoCardRect.isMissing
             iconText: "🗂️"
-            tooltipText: "Aggiungi a un gruppo"
+            tooltipText: qsTr("Add to a group")
             onClicked: repoCardRect.addToGroupRequested(repoCardRect.id, repoCardRect.displayName)
         }
 
@@ -117,7 +117,7 @@ HubCardShell {
             iconColor: repoCardRect.fluxTheme.textMuted
             hoverIconColor: repoCardRect.fluxTheme.danger
             hoverColor: repoCardRect.fluxTheme.dangerBg
-            tooltipText: "Rimuovi dal catalogo"
+            tooltipText: qsTr("Remove from catalog")
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.removeRepository(repoCardRect.id)
         }
     }

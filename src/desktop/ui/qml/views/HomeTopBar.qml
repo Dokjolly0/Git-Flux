@@ -132,7 +132,7 @@ Rectangle {
                     onTextChanged: if (topBarRoot.hubVm) topBarRoot.hubVm.searchFilter = text
 
                     Text {
-                        text: "Filtra repository, gruppi o workspace..."
+                        text: qsTr("Filter repositories, groups or workspaces...")
                         color: topBarRoot.fluxTheme.textMuted
                         font.pixelSize: 13
                         visible: !searchInput.text && !searchInput.activeFocus
@@ -180,20 +180,20 @@ Rectangle {
                         activeBgColor: topBarRoot.fluxTheme.infoBg
                         activeBorderColor: topBarRoot.fluxTheme.info
                         activeTextColor: topBarRoot.fluxTheme.accentCyan
-                        hideTooltip: "Nascondi sezione Repository"
-                        showTooltip: "Mostra sezione Repository"
+                        hideTooltip: qsTr("Hide Repositories section")
+                        showTooltip: qsTr("Show Repositories section")
                         onToggled: if (topBarRoot.hubVm) topBarRoot.hubVm.toggleShowRepositories()
                     }
 
                     SectionTogglePill {
                         active: Boolean(topBarRoot.hubVm && topBarRoot.hubVm.showGroups)
                         iconChar: "🗂️"
-                        label: "Gruppi"
+                        label: qsTr("Groups")
                         activeBgColor: Qt.alpha(topBarRoot.fluxTheme.accentPurple, 0.22)
                         activeBorderColor: topBarRoot.fluxTheme.accentPurple
                         activeTextColor: topBarRoot.fluxTheme.textPrimary
-                        hideTooltip: "Nascondi sezione Gruppi"
-                        showTooltip: "Mostra sezione Gruppi"
+                        hideTooltip: qsTr("Hide Groups section")
+                        showTooltip: qsTr("Show Groups section")
                         onToggled: if (topBarRoot.hubVm) topBarRoot.hubVm.toggleShowGroups()
                     }
 
@@ -204,8 +204,8 @@ Rectangle {
                         activeBgColor: topBarRoot.fluxTheme.successBg
                         activeBorderColor: topBarRoot.fluxTheme.accentTeal
                         activeTextColor: topBarRoot.fluxTheme.accentTeal
-                        hideTooltip: "Nascondi sezione Workspace"
-                        showTooltip: "Mostra sezione Workspace"
+                        hideTooltip: qsTr("Hide Workspaces section")
+                        showTooltip: qsTr("Show Workspaces section")
                         onToggled: if (topBarRoot.hubVm) topBarRoot.hubVm.toggleShowWorkspaces()
                     }
                 }
@@ -218,7 +218,7 @@ Rectangle {
                 iconText: "⬇"
                 iconPixelSize: 12
                 iconColor: topBarRoot.fluxTheme.accentCyan
-                text: "Clona"
+                text: qsTr("Clone")
                 fontPixelSize: 12
                 contentSpacing: 6
                 horizontalPadding: 14

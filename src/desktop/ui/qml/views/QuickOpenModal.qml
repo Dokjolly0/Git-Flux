@@ -101,7 +101,7 @@ Item {
                             }
                         }
                         Text {
-                            text: "Apertura Rapida Multi-Gruppo"
+                            text: qsTr("Multi-group quick open")
                             color: root.theme.textPrimary
                             font.pixelSize: 17
                             font.bold: true
@@ -109,7 +109,7 @@ Item {
                     }
 
                     Text {
-                        text: "Seleziona uno o più gruppi: i repository condivisi vengono uniti senza duplicati in una sessione volatile."
+                        text: qsTr("Select one or more groups: shared repositories are merged without duplicates into a volatile session.")
                         color: root.theme.textSecondary
                         font.pixelSize: 12
                     }
@@ -161,7 +161,7 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
-                                text: "Gruppi Catalogo"
+                                text: qsTr("Catalog groups")
                                 color: root.theme.textPrimary
                                 font.pixelSize: 13
                                 font.bold: true
@@ -169,7 +169,7 @@ Item {
                             }
 
                             FluxActionButton {
-                                text: "Tutti"
+                                text: qsTr("All")
                                 Layout.preferredHeight: 24
                                 leftPadding: 8
                                 rightPadding: 8
@@ -183,7 +183,7 @@ Item {
                             }
 
                             FluxActionButton {
-                                text: "Nessuno"
+                                text: qsTr("None")
                                 Layout.preferredHeight: 24
                                 leftPadding: 8
                                 rightPadding: 8
@@ -297,7 +297,7 @@ Item {
                                         Text {
                                             id: countText
                                             anchors.centerIn: parent
-                                            text: model.repositoryCount + " repo"
+                                            text: qsTr("%1 repos").arg(model.repositoryCount)
                                             color: root.theme.textPrimary
                                             font.pixelSize: 10
                                             font.bold: true
@@ -328,7 +328,7 @@ Item {
                             spacing: 8
 
                             Text {
-                                text: "Repository Risultanti"
+                                text: qsTr("Resulting repositories")
                                 color: root.theme.textPrimary
                                 font.pixelSize: 13
                                 font.bold: true
@@ -345,7 +345,7 @@ Item {
                                 Text {
                                     id: uniqueCountLabel
                                     anchors.centerIn: parent
-                                    text: quickOpenVm.resolvedRepositoriesCount + " unici"
+                                    text: qsTr("%1 unique").arg(quickOpenVm.resolvedRepositoriesCount)
                                     color: root.theme.borderFocus
                                     font.pixelSize: 11
                                     font.bold: true
@@ -365,7 +365,7 @@ Item {
                                 Text {
                                     id: dedupLabel
                                     anchors.centerIn: parent
-                                    text: "⚡ " + quickOpenVm.deduplicatedCount + " duplicati uniti"
+                                    text: qsTr("⚡ %1 duplicates merged").arg(quickOpenVm.deduplicatedCount)
                                     color: root.theme.textPrimary
                                     font.pixelSize: 11
                                     font.bold: true
@@ -443,7 +443,7 @@ Item {
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "Mancante"
+                                            text: qsTr("Missing")
                                             color: root.theme.dangerText
                                             font.pixelSize: 10
                                             font.bold: true
@@ -464,7 +464,7 @@ Item {
                                     spacing: 4
 
                                     Text {
-                                        text: "Nessun gruppo selezionato"
+                                        text: qsTr("No group selected")
                                         color: root.theme.textSecondary
                                         font.pixelSize: 13
                                         font.bold: true
@@ -472,7 +472,7 @@ Item {
                                     }
 
                                     Text {
-                                        text: "Seleziona uno o più gruppi a sinistra per generare il contesto multi-repo volatile."
+                                        text: qsTr("Select one or more groups on the left to generate the volatile multi-repo context.")
                                         color: root.theme.textMuted
                                         font.pixelSize: 11
                                         wrapMode: Text.WordWrap
@@ -492,14 +492,14 @@ Item {
                 spacing: 12
 
                 Text {
-                    text: "Le sessioni rapide non modificano i file di configurazione del workspace."
+                    text: qsTr("Quick sessions do not modify the workspace configuration files.")
                     color: root.theme.textMuted
                     font.pixelSize: 11
                     Layout.fillWidth: true
                 }
 
                 FluxActionButton {
-                    text: "Annulla"
+                    text: qsTr("Cancel")
                     Layout.preferredHeight: 36
                     leftPadding: 16
                     rightPadding: 16
@@ -510,7 +510,7 @@ Item {
 
                 FluxActionButton {
                     enabled: quickOpenVm.resolvedRepositoriesCount > 0
-                    text: "⚡ Apri Sessione Rapida (" + quickOpenVm.resolvedRepositoriesCount + " Repo)"
+                    text: qsTr("⚡ Open quick session (%1 repos)").arg(quickOpenVm.resolvedRepositoriesCount)
                     Layout.preferredHeight: 36
                     leftPadding: 18
                     rightPadding: 18

@@ -75,33 +75,33 @@ Item {
     function dropRepoOnGroup(groupId, groupName, repoId, repoName) {
         if (!homeHubVmRef) return;
         if (homeHubVmRef.isRepositoryInGroup(groupId, repoId)) {
-            feedbackBanner.showError("Il repository '" + repoName + "' fa già parte del gruppo '" + groupName + "'.");
+            feedbackBanner.showError(qsTr("The repository '%1' is already part of the group '%2'.").arg(repoName).arg(groupName));
             return;
         }
         if (homeHubVmRef.addRepositoryToGroup(groupId, repoId)) {
-            feedbackBanner.showSuccess("Repository '" + repoName + "' aggiunto al gruppo '" + groupName + "'!");
+            feedbackBanner.showSuccess(qsTr("Repository '%1' added to group '%2'!").arg(repoName).arg(groupName));
         }
     }
 
     function dropRepoOnWorkspace(workspaceId, workspaceName, repoId, repoName) {
         if (!homeHubVmRef) return;
         if (homeHubVmRef.isRepositoryInWorkspace(workspaceId, repoId)) {
-            feedbackBanner.showError("Il repository '" + repoName + "' fa già parte del workspace '" + workspaceName + "'.");
+            feedbackBanner.showError(qsTr("The repository '%1' is already part of the workspace '%2'.").arg(repoName).arg(workspaceName));
             return;
         }
         if (homeHubVmRef.addRepositoryToWorkspace(workspaceId, repoId)) {
-            feedbackBanner.showSuccess("Repository '" + repoName + "' aggiunto al workspace '" + workspaceName + "'!");
+            feedbackBanner.showSuccess(qsTr("Repository '%1' added to workspace '%2'!").arg(repoName).arg(workspaceName));
         }
     }
 
     function dropGroupOnWorkspace(workspaceId, workspaceName, groupId, groupName) {
         if (!homeHubVmRef) return;
         if (homeHubVmRef.isGroupInWorkspace(workspaceId, groupId)) {
-            feedbackBanner.showError("Il gruppo '" + groupName + "' fa già parte del workspace '" + workspaceName + "'.");
+            feedbackBanner.showError(qsTr("The group '%1' is already part of the workspace '%2'.").arg(groupName).arg(workspaceName));
             return;
         }
         if (homeHubVmRef.addGroupToWorkspace(workspaceId, groupId)) {
-            feedbackBanner.showSuccess("Gruppo '" + groupName + "' aggiunto al workspace '" + workspaceName + "'!");
+            feedbackBanner.showSuccess(qsTr("Group '%1' added to workspace '%2'!").arg(groupName).arg(workspaceName));
         }
     }
 
@@ -132,7 +132,7 @@ Item {
         }
 
         function onRepositoryAdded(repoName) {
-            feedbackBanner.showSuccess("Repository '" + repoName + "' aggiunto con successo!");
+            feedbackBanner.showSuccess(qsTr("Repository '%1' added successfully!").arg(repoName));
         }
 
         function onStatusMessageChanged(message) {
@@ -379,7 +379,7 @@ Item {
                                 spacing: 10
 
                                 Text {
-                                    text: "Nessun repository registrato."
+                                    text: qsTr("No repositories registered.")
                                     color: fluxTheme.textMuted
                                     font.pixelSize: 13
                                     horizontalAlignment: Text.AlignHCenter
@@ -388,7 +388,7 @@ Item {
 
                                 FluxActionButton {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: "📁 Sfoglia cartella..."
+                                    text: qsTr("📁 Browse folder...")
                                     textColor: fluxTheme.accentCyan
                                     fontBold: true
                                     fontPixelSize: 12
@@ -408,7 +408,7 @@ Item {
                     SplitView.minimumWidth: 340
                     SplitView.fillWidth: (root.visibleColumnCount === 1) || Boolean(homeHubVm && !homeHubVm.showWorkspaces)
                     theme: fluxTheme
-                    titleText: "Gruppi"
+                    titleText: qsTr("Groups")
                     count: homeHubVm.groupsCount
                     countBgColor: Qt.alpha(fluxTheme.accentPurple, 0.22)
                     countBorderColor: fluxTheme.accentPurple
@@ -476,7 +476,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             visible: homeHubVm.groupsCount === 0
-                            text: "Nessun gruppo creato.\nOrganizza i repo in gruppi con '+ Gruppo'."
+                            text: qsTr("No groups created.\nOrganize repos into groups with '+ Group'.")
                             color: fluxTheme.textPlaceholder
                             font.pixelSize: 12
                             horizontalAlignment: Text.AlignHCenter
@@ -540,7 +540,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             visible: homeHubVm.workspacesCount === 0
-                            text: "Nessun workspace configurato.\nCrea un ambiente persistente con '+ Workspace'."
+                            text: qsTr("No workspace configured.\nCreate a persistent environment with '+ Workspace'.")
                             color: fluxTheme.textPlaceholder
                             font.pixelSize: 12
                             horizontalAlignment: Text.AlignHCenter
@@ -566,7 +566,7 @@ Item {
                 spacing: 12
 
                 Text {
-                    text: homeHubVm.statusMessage.length > 0 ? homeHubVm.statusMessage : "Pronto"
+                    text: homeHubVm.statusMessage.length > 0 ? homeHubVm.statusMessage : qsTr("Ready")
                     color: fluxTheme.textMuted
                     font.pixelSize: 11
                     Layout.fillWidth: true
@@ -574,7 +574,7 @@ Item {
                 }
 
                 Text {
-                    text: "Git Flux v0.1.0 • Architettura C++23 Local-First"
+                    text: qsTr("Git Flux v0.1.0 • C++23 Local-First architecture")
                     color: fluxTheme.textPlaceholder
                     font.pixelSize: 11
                 }

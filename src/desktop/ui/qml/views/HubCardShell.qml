@@ -39,7 +39,7 @@ Rectangle {
     property bool primaryActionVisible: true
     property string primaryActionIcon: "▶"
     property color primaryActionIconColor: accentColor
-    property string primaryActionText: "Apri"
+    property string primaryActionText: qsTr("Open")
     property color primaryActionTextColor: fluxTheme.textPrimary
     property color primaryActionBgColor: Qt.alpha(accentColor, 0.20)
     property color primaryActionHoverColor: Qt.alpha(accentColor, 0.34)

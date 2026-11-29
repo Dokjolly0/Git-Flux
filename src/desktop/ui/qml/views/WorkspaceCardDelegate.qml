@@ -46,20 +46,20 @@ HubCardShell {
     leadingIcon: "💼"
     leadingIconSize: 14
     showColorDot: true
-    colorDotTooltip: "Cambia colore o rinomina workspace"
+    colorDotTooltip: qsTr("Change color or rename workspace")
     onColorDotClicked: wsCardRect.editRequested(wsCardRect.id, wsCardRect.name, wsCardRect.workspaceColor)
 
     titleText: wsCardRect.name
     badgeText: wsCardRect.summary
 
-    primaryActionText: "Apri"
-    primaryActionTooltip: "Apri tutti i progetti di questo workspace"
+    primaryActionText: qsTr("Open")
+    primaryActionTooltip: qsTr("Open all projects in this workspace")
     onPrimaryActionClicked: if (wsCardRect.hubVm) wsCardRect.hubVm.openWorkspace(wsCardRect.id)
 
     dropBannerVisible: wsCardRect.isDropTarget
     dropBannerText: wsCardRect.isDraggingGroup
-        ? ("📥 Rilascia per aggiungere il gruppo '" + wsCardRect.draggedGroupName + "' al workspace")
-        : ("📥 Rilascia per aggiungere il repository '" + wsCardRect.draggedRepoName + "' al workspace")
+        ? (qsTr("📥 Release to add the group '%1' to the workspace").arg(wsCardRect.draggedGroupName))
+        : (qsTr("📥 Release to add the repository '%1' to the workspace").arg(wsCardRect.draggedRepoName))
     dropBannerBgColor: wsCardRect.isDraggingGroup ? Qt.alpha(wsCardRect.draggedGroupColor, 0.22) : wsCardRect.fluxTheme.successBg
     dropBannerBorderColor: wsCardRect.isDraggingGroup ? wsCardRect.draggedGroupColor : wsCardRect.fluxTheme.success
     dropBannerTextColor: wsCardRect.isDraggingGroup ? wsCardRect.fluxTheme.textPrimary : wsCardRect.fluxTheme.successText
@@ -71,23 +71,23 @@ HubCardShell {
     headerActions: [
         HubCardIconButton {
             iconText: "➕"
-            tooltipText: "Associa un repository a questo workspace"
+            tooltipText: qsTr("Associate a repository with this workspace")
             onClicked: wsCardRect.addRepoRequested(wsCardRect.id, wsCardRect.name)
         },
         HubCardIconButton {
             iconText: "🗂️"
-            tooltipText: "Associa un gruppo a questo workspace"
+            tooltipText: qsTr("Associate a group with this workspace")
             onClicked: wsCardRect.addGroupRequested(wsCardRect.id, wsCardRect.name)
         },
         HubCardIconButton {
             iconText: "✏️"
-            tooltipText: "Modifica nome e colore workspace"
+            tooltipText: qsTr("Edit workspace name and color")
             onClicked: wsCardRect.editRequested(wsCardRect.id, wsCardRect.name, wsCardRect.workspaceColor)
         },
         HubCardIconButton {
             iconText: "⬇"
             iconColor: wsCardRect.fluxTheme.accentTeal
-            tooltipText: "Esegui Fetch per tutti i repo del workspace"
+            tooltipText: qsTr("Run fetch for all repos in the workspace")
             onClicked: wsCardRect.fetchRequested(wsCardRect.id)
         },
         HubCardIconButton {
@@ -96,7 +96,7 @@ HubCardShell {
             iconColor: wsCardRect.fluxTheme.textMuted
             hoverIconColor: wsCardRect.fluxTheme.danger
             hoverColor: wsCardRect.fluxTheme.dangerBg
-            tooltipText: "Elimina workspace"
+            tooltipText: qsTr("Delete workspace")
             onClicked: if (wsCardRect.hubVm) wsCardRect.hubVm.removeWorkspace(wsCardRect.id)
         }
     ]
@@ -145,7 +145,7 @@ HubCardShell {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         ToolTip.visible: containsMouse
-                        ToolTip.text: "Rimuovi gruppo dal workspace"
+                        ToolTip.text: qsTr("Remove group from workspace")
                         Text {
                             anchors.centerIn: parent
                             text: "×"
@@ -221,8 +221,8 @@ HubCardShell {
                         cursorShape: Qt.PointingHandCursor
                         ToolTip.visible: containsMouse
                         ToolTip.text: wsRepoChip.hasGroupColor
-                            ? ("Gruppo: " + wsRepoChip.repoGroupNames.join(", ") + " • Rimuovi dal workspace")
-                            : "Rimuovi dal workspace"
+                            ? (qsTr("Group: %1 • Remove from workspace").arg(wsRepoChip.repoGroupNames.join(", ")))
+                            : qsTr("Remove from workspace")
                         Text {
                             anchors.centerIn: parent
                             text: "×"
@@ -244,7 +244,7 @@ HubCardShell {
     }
 
     Text {
-        text: "Ultimo accesso: " + wsCardRect.lastOpenedAt
+        text: qsTr("Last access: %1").arg(wsCardRect.lastOpenedAt)
         color: wsCardRect.fluxTheme.textMuted
         font.pixelSize: 11
     }

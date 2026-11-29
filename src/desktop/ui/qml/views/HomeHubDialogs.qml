@@ -121,7 +121,7 @@ Item {
 
     FolderDialog {
         id: repoFolderDialog
-        title: "Seleziona cartella del progetto o cartella .git"
+        title: qsTr("Select the project folder or the .git folder")
         currentFolder: ""
         onAccepted: {
             if (selectedFolder && dialogsRoot.hubVm) {
@@ -133,7 +133,7 @@ Item {
     FolderDialog {
         id: reconnectFolderDialog
         property string targetRepoId: ""
-        title: "Seleziona nuova cartella per ricollegare il repository"
+        title: qsTr("Select the new folder to reconnect the repository")
         currentFolder: ""
         onAccepted: {
             if (selectedFolder && targetRepoId.length > 0 && dialogsRoot.hubVm) {
@@ -167,22 +167,22 @@ Item {
         readonly property color effectiveAccent: selectedColor.length > 0 ? selectedColor : fallbackAccent
 
         title: {
-            if (formMode === "renameRepo") return "Rinomina Repository";
-            if (formMode === "createGroup") return "Crea Nuovo Gruppo";
-            if (formMode === "editGroup") return "Modifica Gruppo";
-            if (formMode === "createWorkspace") return "Crea Nuovo Workspace";
-            return "Modifica Workspace";
+            if (formMode === "renameRepo") return qsTr("Rename repository");
+            if (formMode === "createGroup") return qsTr("Create new group");
+            if (formMode === "editGroup") return qsTr("Edit group");
+            if (formMode === "createWorkspace") return qsTr("Create new workspace");
+            return qsTr("Edit workspace");
         }
 
         background: FluxModalBackground {}
 
         header: FluxModalHeader {
             titleText: {
-                if (entityFormDialog.formMode === "renameRepo") return "✏️ Rinomina Repository";
-                if (entityFormDialog.formMode === "createGroup") return "🗂️ Crea Nuovo Gruppo";
-                if (entityFormDialog.formMode === "editGroup") return "✏️ Modifica Gruppo";
-                if (entityFormDialog.formMode === "createWorkspace") return "💼 Crea Nuovo Workspace";
-                return "✏️ Modifica Workspace";
+                if (entityFormDialog.formMode === "renameRepo") return qsTr("✏️ Rename repository");
+                if (entityFormDialog.formMode === "createGroup") return qsTr("🗂️ Create new group");
+                if (entityFormDialog.formMode === "editGroup") return qsTr("✏️ Edit group");
+                if (entityFormDialog.formMode === "createWorkspace") return qsTr("💼 Create new workspace");
+                return qsTr("✏️ Edit workspace");
             }
             onCloseRequested: entityFormDialog.reject()
         }
@@ -192,9 +192,9 @@ Item {
 
             Text {
                 text: {
-                    if (entityFormDialog.formMode === "renameRepo") return "Nuovo nome visualizzato:";
-                    if (entityFormDialog.isWorkspaceMode) return "Nome del workspace:";
-                    return "Nome del gruppo:";
+                    if (entityFormDialog.formMode === "renameRepo") return qsTr("New display name:");
+                    if (entityFormDialog.isWorkspaceMode) return qsTr("Workspace name:");
+                    return qsTr("Group name:");
                 }
                 color: dialogsRoot.fluxTheme.textSecondary
                 font.bold: true
@@ -212,7 +212,7 @@ Item {
 
             Text {
                 visible: entityFormDialog.showsColorPicker
-                text: entityFormDialog.isWorkspaceMode ? "Colore del workspace:" : "Colore del gruppo:"
+                text: entityFormDialog.isWorkspaceMode ? qsTr("Workspace color:") : qsTr("Group color:")
                 color: dialogsRoot.fluxTheme.textSecondary
                 font.bold: true
                 font.pixelSize: 12
@@ -230,7 +230,7 @@ Item {
 
             Text {
                 visible: entityFormDialog.showsRepoChecklist && Boolean(dialogsRoot.hubVm && dialogsRoot.hubVm.repositoriesCount > 0)
-                text: "Seleziona i progetti da includere nel gruppo:"
+                text: qsTr("Select the projects to include in the group:")
                 color: dialogsRoot.fluxTheme.textMuted
                 font.pixelSize: 11
             }
@@ -297,15 +297,15 @@ Item {
             buttonSpacing: 10
             Item { Layout.fillWidth: true }
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 32
                 onClicked: entityFormDialog.reject()
             }
             FluxActionButton {
                 text: {
-                    if (entityFormDialog.formMode === "createGroup") return "✓ Crea Gruppo";
-                    if (entityFormDialog.formMode === "createWorkspace") return "✓ Crea Workspace";
-                    return "✓ Salva";
+                    if (entityFormDialog.formMode === "createGroup") return qsTr("✓ Create group");
+                    if (entityFormDialog.formMode === "createWorkspace") return qsTr("✓ Create workspace");
+                    return qsTr("✓ Save");
                 }
                 Layout.preferredHeight: 32
                 leftPadding: 16
@@ -394,10 +394,10 @@ Item {
         }
 
         title: {
-            if (assocMode === "repoToGroup") return "Aggiungi a Gruppo";
-            if (assocMode === "groupAddRepo") return "Aggiungi Progetto al Gruppo";
-            if (assocMode === "wsAddRepo") return "Aggiungi Progetto al Workspace";
-            return "Aggiungi Gruppo al Workspace";
+            if (assocMode === "repoToGroup") return qsTr("Add to group");
+            if (assocMode === "groupAddRepo") return qsTr("Add project to group");
+            if (assocMode === "wsAddRepo") return qsTr("Add project to workspace");
+            return qsTr("Add group to workspace");
         }
 
         onAboutToShow: {
@@ -409,10 +409,10 @@ Item {
 
         header: FluxModalHeader {
             titleText: {
-                if (associateDialog.assocMode === "repoToGroup") return "🗂️ Aggiungi a Gruppo";
-                if (associateDialog.assocMode === "groupAddRepo") return "📁 Aggiungi Progetto al Gruppo";
-                if (associateDialog.assocMode === "wsAddRepo") return "💼 Aggiungi Progetto al Workspace";
-                return "🗂️ Aggiungi Gruppo al Workspace";
+                if (associateDialog.assocMode === "repoToGroup") return qsTr("🗂️ Add to group");
+                if (associateDialog.assocMode === "groupAddRepo") return qsTr("📁 Add project to group");
+                if (associateDialog.assocMode === "wsAddRepo") return qsTr("💼 Add project to workspace");
+                return qsTr("🗂️ Add group to workspace");
             }
             onCloseRequested: associateDialog.reject()
         }
@@ -422,10 +422,10 @@ Item {
 
             Text {
                 text: {
-                    if (associateDialog.assocMode === "repoToGroup") return "Seleziona il gruppo a cui aggiungere '" + associateDialog.targetName + "':";
-                    if (associateDialog.assocMode === "groupAddRepo") return "Aggiungi un repository a '" + associateDialog.targetName + "':";
-                    if (associateDialog.assocMode === "wsAddRepo") return "Aggiungi un repository a '" + associateDialog.targetName + "':";
-                    return "Aggiungi un gruppo a '" + associateDialog.targetName + "':";
+                    if (associateDialog.assocMode === "repoToGroup") return qsTr("Select the group to add '%1' to:").arg(associateDialog.targetName);
+                    if (associateDialog.assocMode === "groupAddRepo") return qsTr("Add a repository to '%1':").arg(associateDialog.targetName);
+                    if (associateDialog.assocMode === "wsAddRepo") return qsTr("Add a repository to '%1':").arg(associateDialog.targetName);
+                    return qsTr("Add a group to '%1':").arg(associateDialog.targetName);
                 }
                 color: dialogsRoot.fluxTheme.textSecondary
                 font.pixelSize: 12
@@ -499,8 +499,8 @@ Item {
                         Text {
                             visible: associateDialog.picksGroup
                             text: associateDialog.assocMode === "repoToGroup"
-                                ? (modelData.repositoryCount + " repo")
-                                : (modelData.repositoryCount + (modelData.repositoryCount === 1 ? " progetto" : " progetti"))
+                                ? (qsTr("%1 repos").arg(modelData.repositoryCount))
+                                : (modelData.repositoryCount + (modelData.repositoryCount === 1 ? qsTr(" project") : qsTr(" projects")))
                             color: dialogsRoot.fluxTheme.textMuted
                             font.pixelSize: 11
                         }
@@ -523,17 +523,17 @@ Item {
                     if (associateDialog.picksGroup) {
                         const noGroups = !dialogsRoot.hubVm || dialogsRoot.hubVm.groupsCount === 0;
                         return noGroups
-                            ? "Nessun gruppo disponibile. Crea prima un gruppo."
+                            ? qsTr("No groups available. Create a group first.")
                             : (associateDialog.assocMode === "repoToGroup"
-                                ? "Questo repository fa già parte di tutti i gruppi esistenti."
-                                : "Tutti i gruppi esistenti fanno già parte di questo workspace.");
+                                ? qsTr("This repository is already part of all existing groups.")
+                                : qsTr("All existing groups are already part of this workspace."));
                     }
                     const noRepos = !dialogsRoot.hubVm || dialogsRoot.hubVm.repositoriesCount === 0;
                     return noRepos
-                        ? "Nessun repository registrato."
+                        ? qsTr("No repositories registered.")
                         : (associateDialog.assocMode === "groupAddRepo"
-                            ? "Tutti i repository registrati fanno già parte di questo gruppo."
-                            : "Tutti i repository registrati fanno già parte di questo workspace.");
+                            ? qsTr("All registered repositories are already part of this group.")
+                            : qsTr("All registered repositories are already part of this workspace."));
                 }
                 color: dialogsRoot.fluxTheme.textMuted
                 font.pixelSize: 12
@@ -544,12 +544,12 @@ Item {
             buttonSpacing: 10
             Item { Layout.fillWidth: true }
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 32
                 onClicked: associateDialog.reject()
             }
             FluxActionButton {
-                text: "✓ Aggiungi"
+                text: qsTr("✓ Add")
                 enabled: associateDialog.selectedItemId.length > 0
                 Layout.preferredHeight: 32
                 leftPadding: 16
@@ -582,7 +582,7 @@ Item {
         padding: 18
         topPadding: 14
         bottomPadding: 14
-        title: "Attenzione — Errore Operazione"
+        title: qsTr("Warning — Operation error")
         property string errorMessage: ""
 
         background: FluxModalBackground {
@@ -591,7 +591,7 @@ Item {
 
         header: FluxModalHeader {
             color: dialogsRoot.fluxTheme.dangerBg
-            titleText: "⚠️ Impossibile completare l'operazione"
+            titleText: qsTr("⚠️ Unable to complete the operation")
             titleColor: dialogsRoot.fluxTheme.dangerText
             onCloseRequested: errorFeedbackDialog.close()
         }
@@ -627,7 +627,7 @@ Item {
 
             Text {
                 visible: /cartell|repository git|\.git|not a git repository/i.test(errorFeedbackDialog.errorMessage)
-                text: "Suggerimento: Seleziona la cartella radice del progetto Git oppure la cartella '.git' al suo interno tramite il selettore cartelle."
+                text: qsTr("Tip: select the root folder of the Git project or the '.git' folder inside it using the folder picker.")
                 color: dialogsRoot.fluxTheme.textMuted
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
@@ -639,7 +639,7 @@ Item {
             FluxActionButton {
                 id: copyErrorBtn
                 property bool copied: false
-                text: copied ? "✔ Copiato" : "Copia errore"
+                text: copied ? qsTr("✔ Copied") : qsTr("Copy error")
                 Layout.preferredHeight: 32
                 fontBold: true
                 fontPixelSize: 12
@@ -652,7 +652,7 @@ Item {
             }
             Item { Layout.fillWidth: true }
             FluxActionButton {
-                text: "Chiudi"
+                text: qsTr("Close")
                 variant: "danger"
                 fontBold: true
                 fontPixelSize: 12

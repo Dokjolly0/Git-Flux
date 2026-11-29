@@ -30,21 +30,21 @@ HubCardShell {
     isDropTarget: isDraggingRepo && (hoveredGroupId === grpCardRect.id)
 
     showDragGrip: true
-    dragGripTooltip: "Trascina su un workspace per associarlo"
+    dragGripTooltip: qsTr("Drag onto a workspace to associate it")
     suppressGripTooltip: grpCardRect.isDraggingGroup
     showColorDot: true
-    colorDotTooltip: "Cambia colore o rinomina gruppo"
+    colorDotTooltip: qsTr("Change color or rename group")
     onColorDotClicked: grpCardRect.editRequested(grpCardRect.id, grpCardRect.name, grpCardRect.groupColor)
 
     titleText: grpCardRect.name
-    badgeText: grpCardRect.repositoryCount + (grpCardRect.repositoryCount === 1 ? " progetto" : " progetti")
+    badgeText: grpCardRect.repositoryCount + (grpCardRect.repositoryCount === 1 ? qsTr(" project") : qsTr(" projects"))
 
-    primaryActionText: "Apri Gruppo"
-    primaryActionTooltip: "Apri tutti i progetti del gruppo (un progetto per scheda)"
+    primaryActionText: qsTr("Open group")
+    primaryActionTooltip: qsTr("Open all projects in the group (one project per tab)")
     onPrimaryActionClicked: if (grpCardRect.hubVm) grpCardRect.hubVm.openGroup(grpCardRect.id)
 
     dropBannerVisible: grpCardRect.isDropTarget
-    dropBannerText: "📥 Rilascia per aggiungere al gruppo '" + grpCardRect.name + "'"
+    dropBannerText: qsTr("📥 Release to add to the group '%1'").arg(grpCardRect.name)
 
     dragEnabled: !grpCardRect.isDraggingRepo
     isDragging: grpCardRect.isDraggingGroup
@@ -54,19 +54,19 @@ HubCardShell {
     headerActions: [
         HubCardIconButton {
             iconText: "➕"
-            tooltipText: "Associa un repository a questo gruppo"
+            tooltipText: qsTr("Associate a repository with this group")
             onClicked: grpCardRect.addRepoRequested(grpCardRect.id, grpCardRect.name)
         },
         HubCardIconButton {
             iconText: "✏️"
-            tooltipText: "Modifica nome e colore gruppo"
+            tooltipText: qsTr("Edit group name and color")
             onClicked: grpCardRect.editRequested(grpCardRect.id, grpCardRect.name, grpCardRect.groupColor)
         },
         HubCardIconButton {
             visible: grpCardRect.repositoryCount > 0
             iconText: "⬇"
             iconColor: grpCardRect.fluxTheme.accentCyan
-            tooltipText: "Esegui Fetch per tutti i repository del gruppo"
+            tooltipText: qsTr("Run fetch for all repositories in the group")
             onClicked: grpCardRect.fetchRequested(grpCardRect.id)
         },
         HubCardIconButton {
@@ -75,7 +75,7 @@ HubCardShell {
             iconColor: grpCardRect.fluxTheme.textMuted
             hoverIconColor: grpCardRect.fluxTheme.danger
             hoverColor: grpCardRect.fluxTheme.dangerBg
-            tooltipText: "Elimina gruppo"
+            tooltipText: qsTr("Delete group")
             onClicked: if (grpCardRect.hubVm) grpCardRect.hubVm.removeGroup(grpCardRect.id)
         }
     ]
@@ -119,7 +119,7 @@ HubCardShell {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         ToolTip.visible: containsMouse
-                        ToolTip.text: "Rimuovi dal gruppo"
+                        ToolTip.text: qsTr("Remove from group")
                         Text {
                             anchors.centerIn: parent
                             text: "×"
@@ -140,7 +140,7 @@ HubCardShell {
 
     Text {
         visible: grpCardRect.repositoryCount === 0
-        text: "Nessun progetto associato. Clicca ➕ per associare repository."
+        text: qsTr("No projects associated. Click ➕ to associate repositories.")
         color: grpCardRect.fluxTheme.textPlaceholder
         font.pixelSize: 11
     }
