@@ -221,6 +221,10 @@ Rectangle {
 
             RowLayout {
                 id: headerActionsRow
+                // Nested layouts default to fillWidth: true; an empty one would steal
+                // half of the free space from the spacer and detach the primary action
+                // from the right edge.
+                Layout.fillWidth: false
                 spacing: 5
             }
         }
