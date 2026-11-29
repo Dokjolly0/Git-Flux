@@ -173,6 +173,7 @@ add_library(gf_persistence_sqlite STATIC
         src/infrastructure/persistence/sqlite/migrations/schema_migrator.cpp
         src/infrastructure/persistence/repositories/sqlite_repository_store.cpp
         src/infrastructure/persistence/groups/sqlite_group_store.cpp
+        src/infrastructure/persistence/settings/sqlite_settings_store.cpp
         src/infrastructure/persistence/workspaces/sqlite_workspace_store.cpp
         src/infrastructure/persistence/profiles/sqlite_profile_store.cpp
         src/infrastructure/security/crypto_vault.cpp
@@ -593,6 +594,7 @@ if (GF_BUILD_TESTING)
     add_executable(gf_integration_tests
             tests/integration/suite_a_git_integration_tests.cpp
             tests/integration/sqlite_stores_integration_tests.cpp
+            tests/integration/sqlite_settings_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp

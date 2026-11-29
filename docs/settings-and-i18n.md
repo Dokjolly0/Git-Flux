@@ -46,3 +46,29 @@ Invalid or unknown persisted values fall back to the default.
     the last visible column (rule previously enforced in `HomeHubViewModel`).
   - `isLegacyImportDone` / `markLegacyImportDone` back the one-shot `QSettings` import.
 - Tests use `tests/unit/support/fake_settings_store.hpp` (in-memory store with a failure switch).
+
+## Persistence
+
+`gf::infra::persistence::settings::SqliteSettingsStore` implements `ISettingsStore` on top of
+`SqliteConnection` (reusing `SqliteStatement`, `makeStorageError<>` and `deleteRowById<>`).
+
+### Schema (migration V5)
+
+```sql
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+);
+```
+
+- Key/value storage: adding a setting does not require a schema migration.
+- `set` is an upsert and refreshes `updated_at_ms`.
+- `SchemaMigrator` now iterates an ordered `kMigrations` table; append a `{version, sql}` entry to
+  add a migration.
+
+### Tests
+
+`tests/integration/sqlite_settings_store_integration_tests.cpp` covers CRUD, ordering, UTF-8
+values, the service round-trip and the V4 -> V5 upgrade preserving existing data. Shared helper:
+`tests/integration/support/migrated_in_memory_db.hpp`.
