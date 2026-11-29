@@ -229,8 +229,8 @@ TEST_CASE (
         REQUIRE(branchVm.waitForIdle());
         REQUIRE(finishedSpy.count() == 1);
         CHECK_FALSE(finishedSpy.at(0).at(1).toBool());
-        CHECK(finishedSpy.at(0).at(2).toString().contains("Autenticazione SSH fallita"));
-        CHECK(branchVm.statusMessage().contains("Autenticazione SSH fallita"));
+        CHECK(finishedSpy.at(0).at(2).toString().contains("SSH authentication failed"));
+        CHECK(branchVm.statusMessage().contains("SSH authentication failed"));
     }
 
     SECTION("an empty repository path is rejected synchronously") {

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <optional>
 #include <vector>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -42,7 +43,7 @@ namespace gf::desktop
     {
         if (name.trimmed().isEmpty())
         {
-            emit errorOccurred(QStringLiteral("Il nome del gruppo non può essere vuoto"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "The group name cannot be empty"));
             return false;
         }
 
@@ -58,17 +59,17 @@ namespace gf::desktop
         {
             if (result.error().kind == gf::groups::bl::GroupServiceError::Kind::DuplicateName)
             {
-                emit errorOccurred(QStringLiteral("Esiste già un gruppo con questo nome"));
+                emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "A group with this name already exists"));
             }
             else
             {
-                emit errorOccurred(QStringLiteral("Errore durante la creazione del gruppo: ") +
+                emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Error while creating the group: ") +
                     QString::fromStdString(result.error().message));
             }
             return false;
         }
 
-        setStatus(QStringLiteral("Gruppo '%1' creato").arg(name));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Group '%1' created").arg(name));
         refreshAll();
         return true;
     }
@@ -78,11 +79,11 @@ namespace gf::desktop
         auto result = m_groupService.deleteGroup(gf::groups::bo::GroupId{groupId.toStdString()});
         if (!result)
         {
-            emit errorOccurred(QStringLiteral("Impossibile eliminare il gruppo"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Unable to delete the group"));
             return false;
         }
 
-        setStatus(QStringLiteral("Gruppo eliminato"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Group deleted"));
         refreshAll();
         return true;
     }
@@ -94,7 +95,7 @@ namespace gf::desktop
     {
         if (name.trimmed().isEmpty())
         {
-            emit errorOccurred(QStringLiteral("Il nome del workspace non può essere vuoto"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "The workspace name cannot be empty"));
             return false;
         }
 
@@ -120,11 +121,11 @@ namespace gf::desktop
         {
             if (result.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::DuplicateName)
             {
-                emit errorOccurred(QStringLiteral("Esiste già un workspace con questo nome"));
+                emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "A workspace with this name already exists"));
             }
             else
             {
-                emit errorOccurred(QStringLiteral("Errore durante la creazione del workspace: ") +
+                emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Error while creating the workspace: ") +
                     QString::fromStdString(result.error().message));
             }
             return false;
@@ -139,7 +140,7 @@ namespace gf::desktop
     {
         if (workspaceId.trimmed().isEmpty() || newName.trimmed().isEmpty())
         {
-            const QString err = QStringLiteral("Il nome del workspace non può essere vuoto");
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "The workspace name cannot be empty");
             setLastError(err);
             emit errorOccurred(err);
             return false;
@@ -154,18 +155,18 @@ namespace gf::desktop
             QString err;
             if (res.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::DuplicateName)
             {
-                err = QStringLiteral("Esiste già un workspace con questo nome");
+                err = QCoreApplication::translate("HomeHubViewModel", "A workspace with this name already exists");
             }
             else
             {
-                err = QStringLiteral("Errore rinomina workspace: ") + QString::fromStdString(res.error().message);
+                err = QCoreApplication::translate("HomeHubViewModel", "Workspace rename error: ") + QString::fromStdString(res.error().message);
             }
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        const QString successMsg = QStringLiteral("Workspace rinominato in: %1").arg(QString::fromStdString(res->name));
+        const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Workspace renamed to: %1").arg(QString::fromStdString(res->name));
         setStatus(successMsg);
         refreshAll();
         return true;
@@ -184,14 +185,14 @@ namespace gf::desktop
         );
         if (!res)
         {
-            const QString err = QStringLiteral("Errore aggiornamento colore workspace: ") +
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Workspace color update error: ") +
                 QString::fromStdString(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        setStatus(QStringLiteral("Colore del workspace '%1' aggiornato").arg(QString::fromStdString(res->name)));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Color of workspace '%1' updated").arg(QString::fromStdString(res->name)));
         refreshAll();
         return true;
     }
@@ -201,7 +202,7 @@ namespace gf::desktop
         auto result = m_workspaceService.deleteWorkspace(gf::workspaces::bo::WorkspaceId{workspaceId.toStdString()});
         if (!result)
         {
-            emit errorOccurred(QStringLiteral("Impossibile eliminare il workspace"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Unable to delete the workspace"));
             return false;
         }
 
@@ -214,7 +215,7 @@ namespace gf::desktop
     {
         if (groupId.trimmed().isEmpty() || newName.trimmed().isEmpty())
         {
-            const QString err = QStringLiteral("Il nome del gruppo non può essere vuoto");
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "The group name cannot be empty");
             setLastError(err);
             emit errorOccurred(err);
             return false;
@@ -229,18 +230,18 @@ namespace gf::desktop
             QString err;
             if (res.error().kind == gf::groups::bl::GroupServiceError::Kind::DuplicateName)
             {
-                err = QStringLiteral("Esiste già un gruppo con questo nome");
+                err = QCoreApplication::translate("HomeHubViewModel", "A group with this name already exists");
             }
             else
             {
-                err = QStringLiteral("Errore rinomina gruppo: ") + QString::fromStdString(res.error().message);
+                err = QCoreApplication::translate("HomeHubViewModel", "Group rename error: ") + QString::fromStdString(res.error().message);
             }
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        const QString successMsg = QStringLiteral("Gruppo rinominato in: %1").arg(QString::fromStdString(res->name));
+        const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Group renamed to: %1").arg(QString::fromStdString(res->name));
         setStatus(successMsg);
         refreshAll();
         return true;
@@ -259,14 +260,14 @@ namespace gf::desktop
         );
         if (!res)
         {
-            const QString err = QStringLiteral("Errore aggiornamento colore gruppo: ") +
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Group color update error: ") +
                 QString::fromStdString(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        setStatus(QStringLiteral("Colore del gruppo '%1' aggiornato").arg(QString::fromStdString(res->name)));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Color of group '%1' updated").arg(QString::fromStdString(res->name)));
         refreshAll();
         return true;
     }
@@ -284,14 +285,14 @@ namespace gf::desktop
         );
         if (!res)
         {
-            const QString err = QStringLiteral("Errore associazione repository al gruppo: ") +
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Error associating the repository with the group: ") +
                 QString::fromStdString(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        setStatus(QStringLiteral("Repository aggiunto al gruppo"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Repository added to the group"));
         refreshAll();
         return true;
     }
@@ -309,14 +310,14 @@ namespace gf::desktop
         );
         if (!res)
         {
-            const QString err = QStringLiteral("Errore rimozione repository dal gruppo: ") +
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Error removing the repository from the group: ") +
                 QString::fromStdString(res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        setStatus(QStringLiteral("Repository rimosso dal gruppo"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Repository removed from the group"));
         refreshAll();
         return true;
     }
@@ -326,7 +327,7 @@ namespace gf::desktop
         auto grpResult = m_groupService.getGroup(gf::groups::bo::GroupId{groupId.toStdString()});
         if (!grpResult || !grpResult->has_value())
         {
-            emit errorOccurred(QStringLiteral("Gruppo non trovato"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Group not found"));
             return;
         }
         const auto& grp = **grpResult;
@@ -345,7 +346,7 @@ namespace gf::desktop
         auto wsResult = m_workspaceService.getWorkspace(gf::workspaces::bo::WorkspaceId{workspaceId.toStdString()});
         if (!wsResult || !wsResult->has_value())
         {
-            emit errorOccurred(QStringLiteral("Workspace non trovato"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Workspace not found"));
             return;
         }
         emit workspaceOpened(workspaceId);
@@ -446,7 +447,7 @@ namespace gf::desktop
         auto wsOptExp = m_workspaceService.getWorkspace(gf::workspaces::bo::WorkspaceId{wsIdStr});
         if (!wsOptExp || !wsOptExp->has_value())
         {
-            return failWith(QStringLiteral("Workspace non trovato."));
+            return failWith(QCoreApplication::translate("HomeHubViewModel", "Workspace not found."));
         }
 
         auto ws = **wsOptExp;
@@ -461,7 +462,7 @@ namespace gf::desktop
         if (auto updateRes = m_workspaceService.updateWorkspaceComposition(ws.id, ws.groupIds, ws.directRepositoryIds);
             !updateRes)
         {
-            return failWith(QStringLiteral("Impossibile aggiornare la composizione del workspace."));
+            return failWith(QCoreApplication::translate("HomeHubViewModel", "Unable to update the workspace composition."));
         }
 
         setStatus(addedMsgTemplate.arg(QString::fromStdString(ws.name)));
@@ -527,9 +528,9 @@ namespace gf::desktop
         return addMemberToWorkspace<gf::repositories::bo::RepositoryId>(
             workspaceId, repoId,
             [](auto& ws) -> auto& { return ws.directRepositoryIds; },
-            QStringLiteral("Parametri non validi per l'aggiunta al workspace."),
-            QStringLiteral("Il repository fa già parte di questo workspace."),
-            QStringLiteral("Repository aggiunto al workspace '%1'"));
+            QCoreApplication::translate("HomeHubViewModel", "Invalid parameters for adding to the workspace."),
+            QCoreApplication::translate("HomeHubViewModel", "The repository is already part of this workspace."),
+            QCoreApplication::translate("HomeHubViewModel", "Repository added to workspace '%1'"));
     }
 
     bool HomeHubViewModel::removeRepositoryFromWorkspace(const QString& workspaceId, const QString& repoId)
@@ -550,7 +551,7 @@ namespace gf::desktop
         auto updateRes = m_workspaceService.updateWorkspaceComposition(ws.id, ws.groupIds, ws.directRepositoryIds);
         if (!updateRes) return false;
 
-        setStatus(QStringLiteral("Repository rimosso dal workspace"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Repository removed from the workspace"));
         refreshAll();
         emit workspacesChanged();
         return true;
@@ -561,9 +562,9 @@ namespace gf::desktop
         return addMemberToWorkspace<gf::groups::bo::GroupId>(
             workspaceId, groupId,
             [](auto& ws) -> auto& { return ws.groupIds; },
-            QStringLiteral("Parametri non validi per l'aggiunta del gruppo al workspace."),
-            QStringLiteral("Il gruppo fa già parte di questo workspace."),
-            QStringLiteral("Gruppo aggiunto al workspace '%1'"));
+            QCoreApplication::translate("HomeHubViewModel", "Invalid parameters for adding the group to the workspace."),
+            QCoreApplication::translate("HomeHubViewModel", "The group is already part of this workspace."),
+            QCoreApplication::translate("HomeHubViewModel", "Group added to workspace '%1'"));
     }
 
     bool HomeHubViewModel::removeGroupFromWorkspace(const QString& workspaceId, const QString& groupId)
@@ -584,7 +585,7 @@ namespace gf::desktop
         auto updateRes = m_workspaceService.updateWorkspaceComposition(ws.id, ws.groupIds, ws.directRepositoryIds);
         if (!updateRes) return false;
 
-        setStatus(QStringLiteral("Gruppo rimosso dal workspace"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Group removed from the workspace"));
         refreshAll();
         emit workspacesChanged();
         return true;

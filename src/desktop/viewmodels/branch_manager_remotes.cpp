@@ -9,6 +9,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -68,21 +69,13 @@ namespace gf::desktop
             switch (reason)
             {
             case ForcePushReason::NonFastForward:
-                return QStringLiteral(
-                    "Il push su '%1' è stato rifiutato perché la cronologia locale diverge da quella remota "
-                    "(ad esempio dopo un amend, rebase o reset).").arg(target);
+                return QCoreApplication::translate("BranchManagerViewModel", "The push to '%1' was rejected because the local history diverges from the remote one (for example after an amend, rebase or reset).").arg(target);
             case ForcePushReason::FetchFirst:
-                return QStringLiteral(
-                    "Il push su '%1' è stato rifiutato perché il repository remoto contiene commit che non "
-                    "sono ancora presenti in locale.").arg(target);
+                return QCoreApplication::translate("BranchManagerViewModel", "The push to '%1' was rejected because the remote repository contains commits that are not yet present locally.").arg(target);
             case ForcePushReason::StaleLease:
-                return QStringLiteral(
-                    "Il push con --force-with-lease su '%1' è stato rifiutato perché il branch remoto è "
-                    "cambiato rispetto all'ultimo fetch.").arg(target);
+                return QCoreApplication::translate("BranchManagerViewModel", "The push with --force-with-lease to '%1' was rejected because the remote branch changed since the last fetch.").arg(target);
             case ForcePushReason::TagAlreadyExists:
-                return QStringLiteral(
-                    "Il push su '%1' è stato rifiutato perché uno o più tag esistono già sul remote con un "
-                    "riferimento diverso.").arg(target);
+                return QCoreApplication::translate("BranchManagerViewModel", "The push to '%1' was rejected because one or more tags already exist on the remote with a different reference.").arg(target);
             case ForcePushReason::None:
                 break;
             }
@@ -95,28 +88,19 @@ namespace gf::desktop
             if (msg.contains("could not read Username", Qt::CaseInsensitive) ||
                 msg.contains("terminal prompts disabled", Qt::CaseInsensitive))
             {
-                return QStringLiteral(
-                    "Autenticazione HTTPS non riuscita: nessun token salvato per questo server. "
-                    "Aggiungi un token al profilo del provider (finestra Clona repository, sezione del provider) "
-                    "oppure passa all'URL SSH del repository (es. git remote set-url origin git@github.com:...). "
-                    "Dettagli: %1").arg(msg.trimmed());
+                return QCoreApplication::translate("BranchManagerViewModel", "HTTPS authentication failed: no token saved for this server. Add a token to the provider profile (Clone repository window, provider section) or switch to the repository's SSH URL (e.g. git remote set-url origin git@github.com:...). Details: %1").arg(msg.trimmed());
             }
             if (msg.contains("Invalid username or token", Qt::CaseInsensitive) ||
                 msg.contains("Invalid username or password", Qt::CaseInsensitive) ||
                 msg.contains("Authentication failed", Qt::CaseInsensitive) ||
                 msg.contains("returned error: 403", Qt::CaseInsensitive))
             {
-                return QStringLiteral(
-                    "Autenticazione HTTPS rifiutata dal server: il token salvato non è valido, è scaduto "
-                    "o non ha i permessi necessari (per il push serve l'accesso in scrittura ai contenuti del "
-                    "repository). Genera un nuovo token e aggiornalo nel profilo del provider. Dettagli: %1")
+                return QCoreApplication::translate("BranchManagerViewModel", "HTTPS authentication rejected by the server: the saved token is invalid, expired or lacks the required permissions (pushing requires write access to the repository contents). Generate a new token and update it in the provider profile. Details: %1")
                     .arg(msg.trimmed());
             }
             if (msg.contains("Permission denied (publickey)", Qt::CaseInsensitive))
             {
-                return QStringLiteral(
-                    "Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell'agente (ssh-add) "
-                    "e configurata su GitHub/GitLab. Dettagli: %1").arg(msg.trimmed());
+                return QCoreApplication::translate("BranchManagerViewModel", "SSH authentication failed. Check that the SSH key is loaded in the agent (ssh-add) and configured on GitHub/GitLab. Details: %1").arg(msg.trimmed());
             }
             return msg;
         }
@@ -166,8 +150,8 @@ namespace gf::desktop
                     refresh();
                 }
                 completeOperation(id, true, allRemotes
-                                                ? QStringLiteral("Fetch da tutti i remote completato")
-                                                : QStringLiteral("Fetch da %1 completato").arg(remoteName));
+                                                ? QCoreApplication::translate("BranchManagerViewModel", "Fetch from all remotes completed")
+                                                : QCoreApplication::translate("BranchManagerViewModel", "Fetch from %1 completed").arg(remoteName));
             });
         beginRemoteOperation(operationId, QStringLiteral("fetch"));
         return true;
@@ -181,7 +165,7 @@ namespace gf::desktop
         }
 
         const QString stratLabel = (strategy == "rebase")
-                                       ? QStringLiteral(" con rebase")
+                                       ? QCoreApplication::translate("BranchManagerViewModel", " with rebase")
                                        : ((strategy == "ff-only") ? QStringLiteral(" (solo fast-forward)") : QString());
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
@@ -210,7 +194,7 @@ namespace gf::desktop
                     refresh();
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("Pull da %1 completato con successo%2").arg(remoteName, stratLabel));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Pull from %1 completed successfully%2").arg(remoteName, stratLabel));
             });
         beginRemoteOperation(operationId, QStringLiteral("pull"));
         return true;
@@ -225,11 +209,11 @@ namespace gf::desktop
         }
 
         const QString optsDesc = forceUnconditional
-                                     ? (tags ? QStringLiteral(" (force, con tag)") : QStringLiteral(" (force)"))
+                                     ? (tags ? QCoreApplication::translate("BranchManagerViewModel", " (force, with tags)") : QStringLiteral(" (force)"))
                                      : (force
-                                            ? (tags ? QStringLiteral(" (force-with-lease, con tag)")
+                                            ? (tags ? QCoreApplication::translate("BranchManagerViewModel", " (force-with-lease, with tags)")
                                                     : QStringLiteral(" (force-with-lease)"))
-                                            : (tags ? QStringLiteral(" (con tag)")
+                                            : (tags ? QCoreApplication::translate("BranchManagerViewModel", " (with tags)")
                                                     : (setUpstream ? QStringLiteral(" (set-upstream)") : QString())));
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
@@ -291,7 +275,7 @@ namespace gf::desktop
                     refresh();
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("Push verso %1 completato con successo%2").arg(remoteName, optsDesc));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Push to %1 completed successfully%2").arg(remoteName, optsDesc));
             });
         beginRemoteOperation(operationId, QStringLiteral("push"));
         return true;
@@ -307,7 +291,7 @@ namespace gf::desktop
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Aggiornamento dell'URL del remote %1...").arg(remoteName),
+            QCoreApplication::translate("BranchManagerViewModel", "Updating the URL of remote %1...").arg(remoteName),
             [&service, repoPath, remote = remoteName.toStdString(), url = newUrl.toStdString()]()
             {
                 return service.setRemoteUrl(repoPath, remote, url);
@@ -325,8 +309,8 @@ namespace gf::desktop
                     emit remoteUrlChanged();
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("URL del remote %1 aggiornato con successo").arg(remoteName),
-                                  QStringLiteral("URL del remote %1 aggiornato").arg(remoteName));
+                                  QCoreApplication::translate("BranchManagerViewModel", "URL of remote %1 updated successfully").arg(remoteName),
+                                  QCoreApplication::translate("BranchManagerViewModel", "URL of remote %1 updated").arg(remoteName));
             });
         return true;
     }
@@ -335,7 +319,7 @@ namespace gf::desktop
     {
         if (m_remoteUrl.isEmpty())
         {
-            emit operationCompleted(false, QStringLiteral("Nessun URL remoto configurato"));
+            emit operationCompleted(false, QCoreApplication::translate("BranchManagerViewModel", "No remote URL configured"));
             return false;
         }
 
@@ -359,7 +343,7 @@ namespace gf::desktop
         }
 
         emit operationCompleted(
-            false, QStringLiteral("L'URL remoto non è in formato HTTP/HTTPS valido da convertire: %1").arg(url));
+            false, QCoreApplication::translate("BranchManagerViewModel", "The remote URL is not a valid HTTP/HTTPS URL to convert: %1").arg(url));
         return false;
     }
 

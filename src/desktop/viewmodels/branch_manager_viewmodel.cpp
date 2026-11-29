@@ -9,6 +9,7 @@
 #include <expected>
 #include <optional>
 #include <vector>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -363,7 +364,7 @@ namespace gf::desktop
 
         // Checkout + reload run on the worker thread so the UI never blocks on git.
         runOperation(
-            QStringLiteral("Checkout di %1 in corso...").arg(branchName),
+            QCoreApplication::translate("BranchManagerViewModel", "Checking out %1...").arg(branchName),
             [this, &branchService, repoPath, fileHistoryPath, opts]()
             {
                 Outcome outcome;
@@ -393,7 +394,7 @@ namespace gf::desktop
                 // Report what git actually did: a remote name may have been resolved to (or created as)
                 // a local branch, while tags and SHAs intentionally leave HEAD detached.
                 const QString message = (m_isDetached || m_currentBranch.isEmpty())
-                                            ? QStringLiteral("Checkout di %1 completato (HEAD detached)").arg(branchName)
+                                            ? QCoreApplication::translate("BranchManagerViewModel", "Checkout of %1 completed (HEAD detached)").arg(branchName)
                                             : QStringLiteral("Passato al branch %1").arg(m_currentBranch);
                 emit branchSwitched(m_currentBranch.isEmpty() ? branchName : m_currentBranch);
                 completeOperation(id, true, message);
@@ -418,7 +419,7 @@ namespace gf::desktop
         };
 
         runOperation(
-            QStringLiteral("Creazione del branch %1...").arg(branchName),
+            QCoreApplication::translate("BranchManagerViewModel", "Creating branch %1...").arg(branchName),
             [&service, repoPath, opts]() { return service.createBranch(repoPath, opts); },
             [this, branchName, checkoutAfterCreate](int id, bool sameRepo, auto res)
             {
@@ -437,7 +438,7 @@ namespace gf::desktop
                     }
                 }
                 completeOperation(id, true, QStringLiteral("Branch %1 creato").arg(branchName),
-                                  QStringLiteral("Branch %1 creato con successo").arg(branchName));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Branch %1 created successfully").arg(branchName));
             });
         return true;
     }
@@ -452,7 +453,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Eliminazione del branch %1...").arg(branchName),
+            QCoreApplication::translate("BranchManagerViewModel", "Deleting branch %1...").arg(branchName),
             [&service, repoPath, name = branchName.toStdString(), force]() { return service.deleteBranch(repoPath, name, force); },
             [this, branchName](int id, bool sameRepo, auto res)
             {
@@ -481,7 +482,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Ridenominazione di %1 in %2...").arg(oldName, newName),
+            QCoreApplication::translate("BranchManagerViewModel", "Renaming %1 to %2...").arg(oldName, newName),
             [&service, repoPath, from = oldName.toStdString(), to = newName.toStdString()]() { return service.renameBranch(repoPath, from, to); },
             [this, newName](int id, bool sameRepo, auto res)
             {
@@ -494,8 +495,8 @@ namespace gf::desktop
                 {
                     refresh();
                 }
-                completeOperation(id, true, QStringLiteral("Branch rinominato in %1").arg(newName),
-                                  QStringLiteral("Branch rinominato in %1").arg(newName));
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Branch renamed to %1").arg(newName),
+                                  QCoreApplication::translate("BranchManagerViewModel", "Branch renamed to %1").arg(newName));
             });
         return true;
     }
@@ -520,8 +521,8 @@ namespace gf::desktop
                 setHasConflicts(true);
                 refresh();
             }
-            completeOperation(id, false, QStringLiteral("Conflitti di merge rilevati"),
-                              QStringLiteral("Conflitti di merge rilevati in %1 file")
+            completeOperation(id, false, QCoreApplication::translate("BranchManagerViewModel", "Merge conflicts detected"),
+                              QCoreApplication::translate("BranchManagerViewModel", "Merge conflicts detected in %1 files")
                               .arg(conflictedFiles.size()));
             return;
         }
@@ -531,8 +532,8 @@ namespace gf::desktop
             m_followHeadPending = true; // select HEAD once the reload lands, even if it did not move
             refresh();
         }
-        completeOperation(id, true, QStringLiteral("Merge completato"),
-                          QStringLiteral("Merge di %1 completato con successo").arg(sourceBranch));
+        completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Merge completed"),
+                          QCoreApplication::translate("BranchManagerViewModel", "Merge of %1 completed successfully").arg(sourceBranch));
     }
 
     void BranchManagerViewModel::handleRebaseOutcome(int id,
@@ -555,7 +556,7 @@ namespace gf::desktop
                 setHasConflicts(true);
                 refresh();
             }
-            completeOperation(id, false, QStringLiteral("Conflitti rilevati durante il rebase"));
+            completeOperation(id, false, QCoreApplication::translate("BranchManagerViewModel", "Conflicts detected during the rebase"));
             return;
         }
         if (sameRepo)
@@ -581,7 +582,7 @@ namespace gf::desktop
             .noFastForward = noFf
         };
         runOperation(
-            QStringLiteral("Merge di %1 in corso...").arg(sourceBranch),
+            QCoreApplication::translate("BranchManagerViewModel", "Merging %1...").arg(sourceBranch),
             [&service, repoPath, opts]() { return service.mergeBranch(repoPath, opts); },
             [this, sourceBranch](int id, bool sameRepo, auto res)
             {
@@ -608,7 +609,7 @@ namespace gf::desktop
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Annullamento del merge in corso..."),
+            QCoreApplication::translate("BranchManagerViewModel", "Aborting the merge..."),
             [&service, repoPath]() { return service.abortMerge(repoPath); },
             [this](int id, bool sameRepo, auto res)
             {
@@ -624,7 +625,7 @@ namespace gf::desktop
                     refresh();
                 }
                 completeOperation(id, true, QStringLiteral("Merge annullato"),
-                                  QStringLiteral("Merge annullato con successo"));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Merge aborted successfully"));
             });
         return true;
     }

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -643,7 +644,7 @@ namespace gf::desktop
         if (truncated)
         {
             const std::string notice =
-                "... Diff troncato a 5000 righe per preservare la reattività dell'interfaccia ...";
+                QCoreApplication::translate("DiffViewModel", "... Diff truncated to 5000 lines to keep the interface responsive ...").toStdString();
             QVariantMap noticeRow;
             noticeRow[QStringLiteral("isHunkHeader")] = true;
             noticeRow[QStringLiteral("hunkHeader")] = QString::fromStdString(notice);

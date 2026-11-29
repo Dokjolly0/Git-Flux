@@ -6,6 +6,7 @@
 #include "desktop/services/serial_git_executor.hpp"
 
 #include <expected>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -114,7 +115,7 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty())
         {
-            setError("Nessun repository selezionato");
+            setError(QCoreApplication::translate("StashManagerViewModel", "No repository selected"));
             return false;
         }
 

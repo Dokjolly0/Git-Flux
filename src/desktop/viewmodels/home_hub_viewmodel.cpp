@@ -8,6 +8,7 @@
 #include "core/modules/workspaces/bo/workspace.hpp"
 
 #include <QUrl>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -210,7 +211,7 @@ namespace gf::desktop
         QString cleanPath = path.trimmed();
         if (cleanPath.isEmpty())
         {
-            const QString err = QStringLiteral("Il percorso del repository non può essere vuoto");
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "The repository path cannot be empty");
             setLastError(err);
             setStatus(err);
             emit errorOccurred(err);
@@ -264,19 +265,18 @@ namespace gf::desktop
             switch (result.error().kind)
             {
             case gf::repositories::bl::RepositoryServiceError::Kind::PathNotFound:
-                errStr = QStringLiteral("Percorso non trovato: %1\nVerifica che la cartella esista su disco.")
+                errStr = QCoreApplication::translate("HomeHubViewModel", "Path not found: %1\nCheck that the folder exists on disk.")
                     .arg(cleanPath);
                 break;
             case gf::repositories::bl::RepositoryServiceError::Kind::NotAGitRepository:
-                errStr = QStringLiteral(
-                        "La cartella specificata non contiene un repository Git valido: %1\nNessuna directory '.git' trovata.")
+                errStr = QCoreApplication::translate("HomeHubViewModel", "The specified folder does not contain a valid Git repository: %1\nNo '.git' directory found.")
                     .arg(cleanPath);
                 break;
             case gf::repositories::bl::RepositoryServiceError::Kind::AlreadyRegistered:
-                errStr = QStringLiteral("Questo repository è già registrato nel catalogo di Git Flux.");
+                errStr = QCoreApplication::translate("HomeHubViewModel", "This repository is already registered in the Git Flux catalog.");
                 break;
             default:
-                errStr = QStringLiteral("Errore durante la registrazione del repository: ") +
+                errStr = QCoreApplication::translate("HomeHubViewModel", "Error while registering the repository: ") +
                     QString::fromStdString(result.error().message);
                 break;
             }
@@ -288,7 +288,7 @@ namespace gf::desktop
 
         const QString repoName = QString::fromStdString(result->displayName);
         const QString repoSavedPath = QString::fromStdString(result->localPath.string());
-        const QString successMsg = QStringLiteral("Repository '%1' aggiunto con successo!").arg(repoName);
+        const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' added successfully!").arg(repoName);
 
         setStatus(successMsg);
         setLastError(QString());
@@ -302,7 +302,7 @@ namespace gf::desktop
     {
         if (repoId.trimmed().isEmpty() || newPath.trimmed().isEmpty())
         {
-            const QString err = QStringLiteral("Parametri non validi per la riconnessione");
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Invalid parameters for reconnection");
             setLastError(err);
             setStatus(err);
             emit errorOccurred(err);
@@ -336,13 +336,13 @@ namespace gf::desktop
             switch (result.error().kind)
             {
             case gf::repositories::bl::RepositoryServiceError::Kind::PathNotFound:
-                errStr = QStringLiteral("Nuovo percorso non trovato sul filesystem: %1").arg(cleanPath);
+                errStr = QCoreApplication::translate("HomeHubViewModel", "New path not found on the filesystem: %1").arg(cleanPath);
                 break;
             case gf::repositories::bl::RepositoryServiceError::Kind::NotAGitRepository:
-                errStr = QStringLiteral("Il nuovo percorso non contiene un repository Git valido: %1").arg(cleanPath);
+                errStr = QCoreApplication::translate("HomeHubViewModel", "The new path does not contain a valid Git repository: %1").arg(cleanPath);
                 break;
             default:
-                errStr = QStringLiteral("Impossibile ricollegare il repository: ") +
+                errStr = QCoreApplication::translate("HomeHubViewModel", "Unable to reconnect the repository: ") +
                     QString::fromStdString(result.error().message);
                 break;
             }
@@ -352,7 +352,7 @@ namespace gf::desktop
             return false;
         }
 
-        const QString successMsg = QStringLiteral("Repository '%1' ricollegato con successo!").arg(
+        const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' reconnected successfully!").arg(
             QString::fromStdString(result->displayName));
         setStatus(successMsg);
         setLastError(QString());
@@ -365,11 +365,11 @@ namespace gf::desktop
         auto result = m_repoService.unregisterRepository(gf::repositories::bo::RepositoryId{repoId.toStdString()});
         if (!result)
         {
-            emit errorOccurred(QStringLiteral("Impossibile rimuovere il repository dal catalogo"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Unable to remove the repository from the catalog"));
             return false;
         }
 
-        setStatus(QStringLiteral("Repository rimosso dal catalogo"));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Repository removed from the catalog"));
         refreshAll();
         return true;
     }
@@ -386,14 +386,14 @@ namespace gf::desktop
         );
         if (!res)
         {
-            const QString err = QStringLiteral("Errore rinomina repository: ") + QString::fromStdString(
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Repository rename error: ") + QString::fromStdString(
                 res.error().message);
             setLastError(err);
             emit errorOccurred(err);
             return false;
         }
 
-        const QString successMsg = QStringLiteral("Repository rinominato in: %1").arg(
+        const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository renamed to: %1").arg(
             QString::fromStdString(res->displayName));
         setStatus(successMsg);
         refreshAll();
@@ -405,7 +405,7 @@ namespace gf::desktop
         auto repoResult = m_repoService.getRepository(gf::repositories::bo::RepositoryId{repoId.toStdString()});
         if (!repoResult || !repoResult->has_value())
         {
-            emit errorOccurred(QStringLiteral("Repository non trovato"));
+            emit errorOccurred(QCoreApplication::translate("HomeHubViewModel", "Repository not found"));
             return;
         }
 

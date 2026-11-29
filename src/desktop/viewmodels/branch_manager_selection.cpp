@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <vector>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -306,9 +307,7 @@ namespace gf::desktop
         const auto resolved = m_commitHistoryModel.resolveRangeSelection(anchorIdx, targetIndex, branchOnly);
         if (resolved.blockedByBranchScope)
         {
-            setStatusMessage(QStringLiteral(
-                "Modalità solo branch: i due commit non appartengono alla stessa linea (--first-parent). "
-                "Attiva la modalità cross-branch per confrontare branch diversi."));
+            setStatusMessage(QCoreApplication::translate("BranchManagerViewModel", "Branch-only mode: the two commits do not belong to the same line (--first-parent). Turn on cross-branch mode to compare different branches."));
             return false;
         }
 
@@ -358,9 +357,7 @@ namespace gf::desktop
         {
             if (!m_commitHistoryModel.isOnFirstParentLine(m_multiSelectAnchorSha, sha))
             {
-                setStatusMessage(QStringLiteral(
-                    "Modalità solo branch: puoi aggiungere solo commit sulla stessa linea (--first-parent). "
-                    "Attiva la modalità cross-branch per selezionare altri branch."));
+                setStatusMessage(QCoreApplication::translate("BranchManagerViewModel", "Branch-only mode: you can only add commits on the same line (--first-parent). Turn on cross-branch mode to select other branches."));
                 return false;
             }
         }

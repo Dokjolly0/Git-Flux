@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <QCoreApplication>
 
 namespace gf::desktop::viewmodels
 {
@@ -526,7 +527,7 @@ namespace gf::desktop::viewmodels
                 }
                 if (!resolution.decryptError.isEmpty())
                 {
-                    m_fetchError = QStringLiteral("Errore decrittazione token Argon2id: %1").arg(resolution.decryptError);
+                    m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Argon2id token decryption error: %1").arg(resolution.decryptError);
                     emit fetchErrorChanged();
                 }
                 auto* profile = findProfileMut(profileId);
@@ -586,7 +587,7 @@ namespace gf::desktop::viewmodels
             auto saveRes = m_store.saveProfile(*profile);
             if (!saveRes)
             {
-                m_fetchError = QStringLiteral("Errore durante il salvataggio su SQLite: %1").arg(
+                m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Error while saving to SQLite: %1").arg(
                     QString::fromStdString(saveRes.error().message));
                 emit fetchErrorChanged();
                 return;
@@ -611,7 +612,7 @@ namespace gf::desktop::viewmodels
                   {
                       if (!encRes)
                       {
-                          m_fetchError = QStringLiteral("Errore durante la crittografia con Argon2id: %1").arg(
+                          m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Argon2id encryption error: %1").arg(
                               QString::fromStdString(encRes.error()));
                           emit fetchErrorChanged();
                           return;

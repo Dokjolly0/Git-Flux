@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <optional>
 #include <thread>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -53,19 +54,19 @@ namespace gf::desktop
                 switch (issue)
                 {
                 case RemoteAccessIssue::SshKeyRejected:
-                    return QStringLiteral("Clone non riuscito: la chiave SSH non è accettata da %1.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: the SSH key is not accepted by %1.").arg(host);
                 case RemoteAccessIssue::SshHostKeyUnknown:
-                    return QStringLiteral("Clone non riuscito: %1 non è tra gli host SSH conosciuti.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: %1 is not among the known SSH hosts.").arg(host);
                 case RemoteAccessIssue::SshHostKeyChanged:
-                    return QStringLiteral("Clone non riuscito: l'impronta SSH di %1 è cambiata.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: the SSH fingerprint of %1 has changed.").arg(host);
                 case RemoteAccessIssue::HostNotFound:
-                    return QStringLiteral("Clone non riuscito: server %1 non trovato.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: server %1 not found.").arg(host);
                 case RemoteAccessIssue::ConnectionFailed:
-                    return QStringLiteral("Clone non riuscito: impossibile connettersi a %1.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: unable to connect to %1.").arg(host);
                 case RemoteAccessIssue::HttpsAuthFailed:
-                    return QStringLiteral("Clone non riuscito: accesso HTTPS a %1 negato.").arg(host);
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: HTTPS access to %1 denied.").arg(host);
                 case RemoteAccessIssue::RepositoryNotFound:
-                    return QStringLiteral("Clone non riuscito: repository non trovato o non accessibile.");
+                    return QCoreApplication::translate("HomeHubViewModel", "Clone failed: repository not found or not accessible.");
                 default:
                     break;
                 }
@@ -74,16 +75,16 @@ namespace gf::desktop
             switch (error.kind)
             {
             case gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists:
-                return QStringLiteral("La cartella di destinazione esiste già e non è vuota: %1")
+                return QCoreApplication::translate("HomeHubViewModel", "The destination folder already exists and is not empty: %1")
                     .arg(QString::fromStdString(targetPath.string()));
             case gf::git::ports::GitOpsError::Kind::NetworkAuthenticationFailed:
-                return QStringLiteral("Autenticazione fallita o host non raggiungibile durante il clone:\n%1")
+                return QCoreApplication::translate("HomeHubViewModel", "Authentication failed or host unreachable during the clone:\n%1")
                     .arg(QString::fromStdString(error.message));
             case gf::git::ports::GitOpsError::Kind::RemoteNotFound:
-                return QStringLiteral("Repository remoto non trovato o URL non valido:\n%1")
+                return QCoreApplication::translate("HomeHubViewModel", "Remote repository not found or invalid URL:\n%1")
                     .arg(QString::fromStdString(error.message));
             default:
-                return QStringLiteral("Errore durante la clonazione del repository:\n%1")
+                return QCoreApplication::translate("HomeHubViewModel", "Error while cloning the repository:\n%1")
                     .arg(QString::fromStdString(error.message));
             }
         }
@@ -116,7 +117,7 @@ namespace gf::desktop
 
         if (!m_cloneService)
         {
-            const QString err = QStringLiteral("Servizio di clonazione non disponibile");
+            const QString err = QCoreApplication::translate("HomeHubViewModel", "Clone service not available");
             qWarning() << "[HomeHubViewModel] Error:" << err;
             failEarly(err);
             return;
@@ -125,14 +126,14 @@ namespace gf::desktop
         const QString cleanUrl = remoteUrl.trimmed();
         if (cleanUrl.isEmpty())
         {
-            failEarly(QStringLiteral("L'URL del repository remoto non può essere vuoto"));
+            failEarly(QCoreApplication::translate("HomeHubViewModel", "The remote repository URL cannot be empty"));
             return;
         }
 
         const QString cleanParent = normalizeCloneParentPath(destinationParentFolder);
         if (cleanParent.isEmpty())
         {
-            failEarly(QStringLiteral("Specificare una cartella di destinazione locale valida"));
+            failEarly(QCoreApplication::translate("HomeHubViewModel", "Specify a valid local destination folder"));
             return;
         }
 

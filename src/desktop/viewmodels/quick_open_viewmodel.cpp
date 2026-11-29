@@ -4,6 +4,7 @@
 #include "core/modules/repositories/bl/repository_service.hpp"
 
 #include <QVariantMap>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -132,7 +133,7 @@ namespace gf::desktop
         if (m_resolvedRepositories.isEmpty())
         {
             emit errorOccurred(
-                QStringLiteral("Seleziona almeno un gruppo con repository validi per aprire una sessione rapida"));
+                QCoreApplication::translate("QuickOpenViewModel", "Select at least one group with valid repositories to open a quick session"));
             return false;
         }
 

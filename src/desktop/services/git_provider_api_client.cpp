@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUrl>
+#include <QCoreApplication>
 
 namespace gf::desktop::services
 {
@@ -179,21 +180,19 @@ namespace gf::desktop::services
         {
             if (!apiMsg.isEmpty())
             {
-                return QStringLiteral(
-                           "Bitbucket (%1): %2. Crea un 'API token with scopes' su id.atlassian.com con lo scope 'read:repository:bitbucket'.")
+                return QCoreApplication::translate("GitProviderApiClient", "Bitbucket (%1): %2. Create an 'API token with scopes' at id.atlassian.com with the 'read:repository:bitbucket' scope.")
                        .arg(statusCode).arg(apiMsg);
             }
             if (statusCode == 401)
             {
-                return QStringLiteral(
-                    "Autenticazione fallita (HTTP 401). Verifica email e token: su id.atlassian.com genera un 'API token with scopes' selezionando Bitbucket e lo scope 'read:repository:bitbucket'.");
+                return QCoreApplication::translate("GitProviderApiClient", "Authentication failed (HTTP 401). Check your email and token: at id.atlassian.com create an 'API token with scopes' selecting Bitbucket and the 'read:repository:bitbucket' scope.");
             }
             if (statusCode == 403)
             {
                 return QStringLiteral(
                     "Accesso negato (HTTP 403). Assicurati che l'API token abbia lo scope 'read:repository:bitbucket'.");
             }
-            return QStringLiteral("Errore API Bitbucket (%1): %2").arg(statusCode).arg(networkErr);
+            return QCoreApplication::translate("GitProviderApiClient", "Bitbucket API error (%1): %2").arg(statusCode).arg(networkErr);
         }
     } // namespace
     GitProviderApiClient::GitProviderApiClient(QNetworkAccessManager* nam, QObject* parent)
@@ -243,7 +242,7 @@ namespace gf::desktop::services
         }
         else
         {
-            emit fetchFailed(profileId, QStringLiteral("Nessun token o username GitHub configurato."));
+            emit fetchFailed(profileId, QCoreApplication::translate("GitProviderApiClient", "No GitHub token or username configured."));
             return;
         }
 
@@ -260,7 +259,7 @@ namespace gf::desktop::services
             {
                 if (parseErr.error != QJsonParseError::NoError || !doc.isArray())
                 {
-                    emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitHub non valida"));
+                    emit fetchFailed(profileId, QCoreApplication::translate("GitProviderApiClient", "Invalid GitHub JSON response"));
                     return;
                 }
 
@@ -281,21 +280,19 @@ namespace gf::desktop::services
                 if (statusCode == 401)
                 {
                     emit fetchFailed(profileId, apiMsg.isEmpty()
-                                                    ? QStringLiteral(
-                                                        "Token non valido o scaduto (HTTP 401). Verifica il token inserito.")
+                                                    ? QCoreApplication::translate("GitProviderApiClient", "Invalid or expired token (HTTP 401). Check the token you entered.")
                                                     : QStringLiteral("GitHub: %1 (HTTP 401)").arg(apiMsg));
                 }
                 else if (statusCode == 403)
                 {
                     emit fetchFailed(profileId, apiMsg.isEmpty()
-                                                    ? QStringLiteral(
-                                                        "Permessi insufficienti (HTTP 403). Assicurati che il token abbia lo scope 'repo' per visualizzare i repository privati.")
+                                                    ? QCoreApplication::translate("GitProviderApiClient", "Insufficient permissions (HTTP 403). Make sure the token has the 'repo' scope to list private repositories.")
                                                     : QStringLiteral("GitHub: %1 (HTTP 403)").arg(apiMsg));
                 }
                 else
                 {
                     emit fetchFailed(
-                        profileId, QStringLiteral("Errore API GitHub (%1): %2").arg(statusCode).arg(
+                        profileId, QCoreApplication::translate("GitProviderApiClient", "GitHub API error (%1): %2").arg(statusCode).arg(
                             apiMsg.isEmpty() ? networkErr : apiMsg));
                 }
             });
@@ -324,7 +321,7 @@ namespace gf::desktop::services
             {
                 if (!doc.isArray())
                 {
-                    emit fetchFailed(profileId, QStringLiteral("Risposta JSON GitLab non valida"));
+                    emit fetchFailed(profileId, QCoreApplication::translate("GitProviderApiClient", "Invalid GitLab JSON response"));
                     return;
                 }
 
@@ -356,7 +353,7 @@ namespace gf::desktop::services
             },
             [this, profileId](const int, const QString&, const QString& networkErr)
             {
-                emit fetchFailed(profileId, QStringLiteral("Errore API GitLab: %1").arg(networkErr));
+                emit fetchFailed(profileId, QCoreApplication::translate("GitProviderApiClient", "GitLab API error: %1").arg(networkErr));
             });
     }
 
@@ -369,7 +366,7 @@ namespace gf::desktop::services
         if (token.isEmpty())
         {
             emit fetchFailed(
-                profileId, QStringLiteral("Inserisci un App Password o Token per caricare i repository Bitbucket."));
+                profileId, QCoreApplication::translate("GitProviderApiClient", "Enter an App Password or Token to load the Bitbucket repositories."));
             return;
         }
 
@@ -411,7 +408,7 @@ namespace gf::desktop::services
                     {
                         emit fetchFailed(
                             profileId,
-                            QStringLiteral("Errore caricamento repository Bitbucket: %1").arg(state->lastError));
+                            QCoreApplication::translate("GitProviderApiClient", "Error loading Bitbucket repositories: %1").arg(state->lastError));
                         return;
                     }
                     std::ranges::sort(state->allItems, [](const auto& a, const auto& b)
@@ -517,7 +514,7 @@ namespace gf::desktop::services
 
                 if (arr.isEmpty() && !doc.isArray() && (!doc.isObject() || !doc.object().contains(QStringLiteral("data"))))
                 {
-                    emit fetchFailed(profileId, QStringLiteral("Risposta non valida dal server personalizzato"));
+                    emit fetchFailed(profileId, QCoreApplication::translate("GitProviderApiClient", "Invalid response from the custom server"));
                     return;
                 }
 
@@ -537,7 +534,7 @@ namespace gf::desktop::services
             {
                 emit fetchFailed(
                     profileId,
-                    QStringLiteral("Errore connessione server personalizzato (%1): %2").arg(statusCode).arg(networkErr));
+                    QCoreApplication::translate("GitProviderApiClient", "Custom server connection error (%1): %2").arg(statusCode).arg(networkErr));
             });
     }
 } // namespace gf::desktop::services

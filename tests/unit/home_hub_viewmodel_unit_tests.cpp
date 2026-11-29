@@ -124,7 +124,7 @@ TEST_CASE (
     bool errGhost = vm.addRepository("/non_existent_folder_xyz/nowhere");
     CHECK_FALSE(errGhost);
     CHECK(errorSpy.count() == 2);
-    CHECK(vm.lastError().contains("Percorso non trovato"));
+    CHECK(vm.lastError().contains("Path not found"));
 
     // 5. Adding a regular folder without .git produces clear feedback
     const auto regularFolder = ctx.tempDir / "not_a_repo";
@@ -132,13 +132,13 @@ TEST_CASE (
     bool errNotGit = vm.addRepository(QString::fromStdString(regularFolder.string()));
     CHECK_FALSE(errNotGit);
     CHECK(errorSpy.count() == 3);
-    CHECK(vm.lastError().contains("non contiene un repository Git valido"));
+    CHECK(vm.lastError().contains("does not contain a valid Git repository"));
 
     // 6. Adding already registered repository produces duplicate feedback
     bool errDup = vm.addRepository(QString::fromStdString(ctx.repoAPath.string()));
     CHECK_FALSE(errDup);
     CHECK(errorSpy.count() == 4);
-    CHECK(vm.lastError().contains("già registrato"));
+    CHECK(vm.lastError().contains("already registered"));
 
     // 7. Clear feedback resets feedback properties
     vm.clearFeedback();

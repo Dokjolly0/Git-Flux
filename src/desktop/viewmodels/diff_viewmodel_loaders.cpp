@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -203,7 +204,7 @@ namespace gf::desktop
                                                 service, rPath, fPath, diff, diff.isDeletedFile ? ":0" : "",
                                                 diff.isDeletedFile ? "HEAD" : "");
                                             fetch.deletedNotice =
-                                                "File eliminato nella working tree — visualizzata l'ultima versione tracciata.";
+                                                QCoreApplication::translate("DiffViewModel", "File deleted in the working tree — showing the last tracked version.").toStdString();
                                         }
                                         if (!isCurrent())
                                         {
@@ -361,7 +362,7 @@ namespace gf::desktop
                                         fetch.markdownContent = readMarkdownContent(
                                             service, rPath, fPath, diff, diff.isDeletedFile ? (shaStr + "^") : shaStr, "");
                                         fetch.deletedNotice =
-                                            "File eliminato in questo commit — visualizzata la versione del commit precedente.";
+                                            QCoreApplication::translate("DiffViewModel", "File deleted in this commit — showing the version from the previous commit.").toStdString();
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
@@ -463,7 +464,7 @@ namespace gf::desktop
                                                 service, rPath, fPath, diff, mdRev, "");
                                         }
                                         fetch.deletedNotice =
-                                            "File eliminato nell'intervallo selezionato — visualizzata la versione precedente.";
+                                            QCoreApplication::translate("DiffViewModel", "File deleted in the selected range — showing the previous version.").toStdString();
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;

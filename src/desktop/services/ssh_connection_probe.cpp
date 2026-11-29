@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <QCoreApplication>
 
 namespace gf::desktop::services
 {
@@ -101,7 +102,7 @@ namespace gf::desktop::services
             if (status == QProcess::CrashExit && output.trimmed().isEmpty())
             {
                 finish(RemoteAccessIssue::ConnectionFailed,
-                       QStringLiteral("ssh: nessuna risposta dal server entro il tempo limite"));
+                       QCoreApplication::translate("SshConnectionProbe", "ssh: no response from the server within the time limit"));
                 return;
             }
             finish(gf::core::git::bl::classifyRemoteAccessOutput(output.toStdString()), output);
@@ -111,7 +112,7 @@ namespace gf::desktop::services
             if (error != QProcess::FailedToStart) return; // Crashed/Timedout also emit finished()
             watchdog->stop();
             finish(RemoteAccessIssue::Unknown,
-                   QStringLiteral("Impossibile avviare ssh: %1").arg(process->errorString()));
+                   QCoreApplication::translate("SshConnectionProbe", "Unable to start ssh: %1").arg(process->errorString()));
         });
 
         const int connectTimeoutSec = std::max(1, (m_timeoutMs - 2000) / 1000);

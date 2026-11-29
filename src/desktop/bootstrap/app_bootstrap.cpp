@@ -12,6 +12,7 @@
 #include <QSettings>
 #include <QtLogging>
 #include <stdexcept>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -55,7 +56,7 @@ namespace gf::desktop
             if (!connResult)
             {
                 throw std::runtime_error(
-                    "Impossibile aprire database SQLite in memoria: " + connResult.error().message);
+                    "Unable to open the in-memory SQLite database: " + connResult.error().message);
             }
             m_connection = std::make_unique<infra::persistence::sqlite::SqliteConnection>(std::move(*connResult));
         }
@@ -68,7 +69,7 @@ namespace gf::desktop
             auto connResult = infra::persistence::sqlite::SqliteConnection::open(m_dbPath);
             if (!connResult)
             {
-                throw std::runtime_error("Impossibile aprire database SQLite su disco: " + connResult.error().message);
+                throw std::runtime_error("Unable to open the SQLite database on disk: " + connResult.error().message);
             }
             m_connection = std::make_unique<infra::persistence::sqlite::SqliteConnection>(std::move(*connResult));
         }
@@ -77,7 +78,7 @@ namespace gf::desktop
         if (!migrationResult)
         {
             throw std::runtime_error(
-                "Impossibile eseguire le migrazioni del database: " + migrationResult.error().message);
+                "Unable to run the database migrations: " + migrationResult.error().message);
         }
 
         m_repoStore = std::make_unique<infra::persistence::repositories::SqliteRepositoryStore>(*m_connection);

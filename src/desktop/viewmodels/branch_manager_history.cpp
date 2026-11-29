@@ -8,6 +8,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -44,8 +45,8 @@ namespace gf::desktop
                     refresh();
                     emit branchSwitched(m_currentBranch);
                 }
-                completeOperation(id, true, QStringLiteral("Reset al commit %1 completato con successo").arg(commitSha.left(7)),
-                                  QStringLiteral("Reset al commit %1 (%2) completato").arg(commitSha.left(7), mode));
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Reset to commit %1 completed successfully").arg(commitSha.left(7)),
+                                  QCoreApplication::translate("BranchManagerViewModel", "Reset to commit %1 (%2) completed").arg(commitSha.left(7), mode));
             });
         return true;
     }
@@ -60,7 +61,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Revert del commit %1 in corso...").arg(commitSha.left(7)),
+            QCoreApplication::translate("BranchManagerViewModel", "Reverting commit %1...").arg(commitSha.left(7)),
             [&service, repoPath, sha = commitSha.toStdString()]() { return service.revertCommit(repoPath, sha); },
             [this, commitSha](int id, bool sameRepo, auto res)
             {
@@ -75,8 +76,8 @@ namespace gf::desktop
                     refresh();
                     emit branchSwitched(m_currentBranch);
                 }
-                completeOperation(id, true, QStringLiteral("Revert del commit %1 completato con successo").arg(commitSha.left(7)),
-                                  QStringLiteral("Revert del commit %1 completato").arg(commitSha.left(7)));
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Revert of commit %1 completed successfully").arg(commitSha.left(7)),
+                                  QCoreApplication::translate("BranchManagerViewModel", "Revert of commit %1 completed").arg(commitSha.left(7)));
             });
         return true;
     }
@@ -91,7 +92,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Modifica del messaggio del commit %1 in corso...").arg(commitSha.left(7)),
+            QCoreApplication::translate("BranchManagerViewModel", "Editing the message of commit %1...").arg(commitSha.left(7)),
             [&service, repoPath, sha = commitSha.toStdString(), message = newMessage.toStdString()]()
             {
                 return service.rewordCommit(repoPath, sha, message);
@@ -111,8 +112,8 @@ namespace gf::desktop
                     emit commitReworded(commitSha, newSha);
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("Messaggio del commit %1 aggiornato con successo").arg(commitSha.left(7)),
-                                  QStringLiteral("Messaggio del commit aggiornato (%1 → %2)")
+                                  QCoreApplication::translate("BranchManagerViewModel", "Message of commit %1 updated successfully").arg(commitSha.left(7)),
+                                  QCoreApplication::translate("BranchManagerViewModel", "Commit message updated (%1 → %2)")
                                   .arg(commitSha.left(7), newSha.left(7)));
             });
         return true;
@@ -127,7 +128,7 @@ namespace gf::desktop
 
         if (!m_rebaseService)
         {
-            emit operationCompleted(false, QStringLiteral("Servizio cherry-pick/rebase non disponibile"));
+            emit operationCompleted(false, QCoreApplication::translate("BranchManagerViewModel", "Cherry-pick/rebase service not available"));
             return false;
         }
 
@@ -135,7 +136,7 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         const git::bo::CherryPickOptions opts{.commitSha = commitSha.toStdString()};
         runOperation(
-            QStringLiteral("Cherry-pick del commit %1 in corso...").arg(commitSha.left(7)),
+            QCoreApplication::translate("BranchManagerViewModel", "Cherry-picking commit %1...").arg(commitSha.left(7)),
             [service, repoPath, opts]() { return service->cherryPick(repoPath, opts); },
             [this, commitSha](int id, bool sameRepo, auto res)
             {
@@ -152,7 +153,7 @@ namespace gf::desktop
                     emit branchSwitched(m_currentBranch);
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("Cherry-pick del commit %1 completato con successo").arg(commitSha.left(7)));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Cherry-pick of commit %1 completed successfully").arg(commitSha.left(7)));
             });
         return true;
     }
@@ -172,7 +173,7 @@ namespace gf::desktop
         auto& service = m_historyService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Creazione del tag %1 in corso...").arg(tagName),
+            QCoreApplication::translate("BranchManagerViewModel", "Creating tag %1...").arg(tagName),
             [&service, repoPath, opts]() { return service.createTag(repoPath, opts); },
             [this, tagName](int id, bool sameRepo, auto res)
             {
@@ -185,7 +186,7 @@ namespace gf::desktop
                 {
                     refresh();
                 }
-                completeOperation(id, true, QStringLiteral("Tag %1 creato con successo").arg(tagName));
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Tag %1 created successfully").arg(tagName));
             });
         return true;
     }
@@ -200,7 +201,7 @@ namespace gf::desktop
         auto& service = m_historyService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Eliminazione del tag %1 in corso...").arg(tagName),
+            QCoreApplication::translate("BranchManagerViewModel", "Deleting tag %1...").arg(tagName),
             [&service, repoPath, tag = tagName.trimmed().toStdString()]() { return service.deleteTag(repoPath, tag); },
             [this, tagName](int id, bool sameRepo, auto res)
             {
@@ -213,7 +214,7 @@ namespace gf::desktop
                 {
                     refresh();
                 }
-                completeOperation(id, true, QStringLiteral("Tag %1 eliminato con successo").arg(tagName),
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Tag %1 deleted successfully").arg(tagName),
                                   QStringLiteral("Tag %1 eliminato").arg(tagName));
             });
         return true;
@@ -229,7 +230,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Creazione del worktree in %1...").arg(targetPath),
+            QCoreApplication::translate("BranchManagerViewModel", "Creating the worktree in %1...").arg(targetPath),
             [&service, repoPath, path = targetPath.toStdString(), ref = commitOrBranch.trimmed().toStdString()]()
             {
                 return service.createWorktree(repoPath, path, ref);
@@ -241,7 +242,7 @@ namespace gf::desktop
                     completeOperation(id, false, QString::fromStdString(res.error().message));
                     return;
                 }
-                completeOperation(id, true, QStringLiteral("Worktree creato con successo in %1").arg(targetPath));
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Worktree created successfully in %1").arg(targetPath));
             });
         return true;
     }
@@ -255,7 +256,7 @@ namespace gf::desktop
 
         if (!m_rebaseService)
         {
-            emit operationCompleted(false, QStringLiteral("Servizio rebase non disponibile"));
+            emit operationCompleted(false, QCoreApplication::translate("BranchManagerViewModel", "Rebase service not available"));
             return false;
         }
 
@@ -270,7 +271,7 @@ namespace gf::desktop
 
         auto* service = m_rebaseService;
         const auto repoPath = m_repoPath;
-        const QString okMessage = QStringLiteral("Rebase su %1 completato con successo").arg(targetBranch);
+        const QString okMessage = QCoreApplication::translate("BranchManagerViewModel", "Rebase onto %1 completed successfully").arg(targetBranch);
         runOperation(
             QStringLiteral("Rebase su %1 in corso...").arg(targetBranch),
             [service, repoPath, opts]() { return service->startRebase(repoPath, opts); },
@@ -298,7 +299,7 @@ namespace gf::desktop
 
         if (!m_rebaseService)
         {
-            emit operationCompleted(false, QStringLiteral("Servizio rebase non disponibile"));
+            emit operationCompleted(false, QCoreApplication::translate("BranchManagerViewModel", "Rebase service not available"));
             return false;
         }
 
@@ -312,9 +313,9 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         const QString switchedTo = sourceBranch;
         const QString okMessage =
-            QStringLiteral("Rebase di %1 su %2 completato con successo").arg(sourceBranch, targetBranch);
+            QCoreApplication::translate("BranchManagerViewModel", "Rebase of %1 onto %2 completed successfully").arg(sourceBranch, targetBranch);
         runOperation(
-            QStringLiteral("Rebase di %1 su %2 in corso...").arg(sourceBranch, targetBranch),
+            QCoreApplication::translate("BranchManagerViewModel", "Rebasing %1 onto %2...").arg(sourceBranch, targetBranch),
             [service, repoPath, opts]() { return service->startRebase(repoPath, opts); },
             [this, switchedTo, okMessage](int id, bool sameRepo, auto res)
             {
@@ -354,7 +355,7 @@ namespace gf::desktop
             .noFastForward = noFf
         };
         runOperation(
-            QStringLiteral("Checkout di %1 e merge di %2 in corso...").arg(effectiveTarget, sourceBranch),
+            QCoreApplication::translate("BranchManagerViewModel", "Checking out %1 and merging %2...").arg(effectiveTarget, sourceBranch),
             [&branchService, &mergeService, repoPath, checkout, opts]() -> MergeOutcome
             {
                 if (auto res = branchService.checkoutBranch(repoPath, checkout); !res)
@@ -426,7 +427,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Fast-forward di '%1' a '%2' in corso...").arg(target, sourceBranch),
+            QCoreApplication::translate("BranchManagerViewModel", "Fast-forwarding '%1' to '%2'...").arg(target, sourceBranch),
             [&service, repoPath, t = target.toStdString(), src = sourceBranch.toStdString()]()
             {
                 return service.fastForwardBranch(repoPath, t, src);
@@ -452,7 +453,7 @@ namespace gf::desktop
                     }
                 }
                 completeOperation(id, true,
-                                  QStringLiteral("Fast-forward di '%1' a '%2' completato con successo")
+                                  QCoreApplication::translate("BranchManagerViewModel", "Fast-forward of '%1' to '%2' completed successfully")
                                   .arg(target, sourceBranch),
                                   QStringLiteral("'%1' aggiornato a '%2' (fast-forward)").arg(target, sourceBranch));
             });

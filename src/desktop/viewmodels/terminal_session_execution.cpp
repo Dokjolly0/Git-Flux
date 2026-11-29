@@ -10,6 +10,7 @@
 #include <cctype>
 #include <chrono>
 #include <string_view>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -131,7 +132,7 @@ namespace gf::desktop
         }
         else
         {
-            const QString errMsg = QStringLiteral("cd: directory non trovata: %1").arg(destination);
+            const QString errMsg = QCoreApplication::translate("TerminalSessionViewModel", "cd: directory not found: %1").arg(destination);
             tab.outputModel->appendLine(QStringLiteral("stderr"), errMsg.toHtmlEscaped(), errMsg);
             tab.outputModel->finishCommandHeader(headerId, 1, QStringLiteral("0ms"), false);
         }
@@ -172,7 +173,7 @@ namespace gf::desktop
 
         if (!m_processRunner)
         {
-            const QString err = QStringLiteral("Runner terminale non configurato.");
+            const QString err = QCoreApplication::translate("TerminalSessionViewModel", "Terminal runner not configured.");
             tab.outputModel->appendLine(QStringLiteral("stderr"), err.toHtmlEscaped(), err);
             tab.outputModel->finishCommandHeader(headerId, 1, QStringLiteral("0ms"), false);
             emit outputAppended();
@@ -239,7 +240,7 @@ namespace gf::desktop
                     {
                         t->pagerActive = true;
                     }
-                    const QString summary = QStringLiteral("📄 Output nel pager (%1 righe) — usa \"Riapri pager\" nella barra in alto per consultarlo di nuovo")
+                    const QString summary = QCoreApplication::translate("TerminalSessionViewModel", "📄 Output in the pager (%1 lines) — use \"Reopen pager\" in the top bar to view it again")
                                                 .arg(pagedCount);
                     t->outputModel->appendLine(QStringLiteral("system"), summary.toHtmlEscaped(), summary);
                     shouldEmitOutputAppended = !t->pagerActive;

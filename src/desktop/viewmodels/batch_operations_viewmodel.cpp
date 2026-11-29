@@ -6,6 +6,7 @@
 #include <QVariantMap>
 
 #include <mutex>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -79,7 +80,7 @@ namespace gf::desktop
             return;
         }
 
-        beginBatchOperation(QStringLiteral("Fetch Gruppo"), QStringLiteral("Avvio fetch su gruppo..."));
+        beginBatchOperation(QCoreApplication::translate("BatchOperationsViewModel", "Group fetch"), QCoreApplication::translate("BatchOperationsViewModel", "Starting fetch on group..."));
 
         m_currentOperationId = QString::fromStdString(m_coordinator.executeGroupFetchAsync(
             groupId.toStdString(),
@@ -159,7 +160,7 @@ namespace gf::desktop
 
             m_lastReportItems = itemsList;
 
-            QString summary = QString("%1 completato: %2 riusciti, %3 falliti")
+            QString summary = QCoreApplication::translate("BatchOperationsViewModel", "%1 completed: %2 succeeded, %3 failed")
                               .arg(m_currentOperationName)
                               .arg(m_succeededCount)
                               .arg(m_failedCount);

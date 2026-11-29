@@ -55,7 +55,7 @@ TEST_CASE (
     // 1. Fetch Group
     batchVm.fetchGroup(QString::fromStdString(gRes->id.value()), "origin");
     CHECK(batchVm.isRunning());
-    CHECK(batchVm.currentOperationName() == "Fetch Gruppo");
+    CHECK(batchVm.currentOperationName() == "Group fetch");
 
     // Wait for completion (with timeout)
     for (int i = 0; i < 50 && batchVm.isRunning(); ++i) {

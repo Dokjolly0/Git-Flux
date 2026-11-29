@@ -3,6 +3,7 @@
 #include "core/modules/git/bl/git_conflict_service.hpp"
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -110,13 +111,13 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty())
         {
-            setError("Nessun repository selezionato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "No repository selected"));
             return false;
         }
 
         if (relativeFilePath.isEmpty())
         {
-            setError("Percorso del file non specificato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "File path not specified"));
             return false;
         }
 
@@ -178,13 +179,13 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty() || m_currentFilePath.isEmpty())
         {
-            setError("Nessun file in conflitto caricato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "No conflicted file loaded"));
             return false;
         }
 
         if (!m_hunksModel.allResolved())
         {
-            setError("Non tutti i conflitti sono stati risolti");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "Not all conflicts have been resolved"));
             return false;
         }
 

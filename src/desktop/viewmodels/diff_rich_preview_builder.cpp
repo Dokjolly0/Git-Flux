@@ -16,6 +16,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <filesystem>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -426,7 +427,7 @@ namespace gf::desktop
         {
             buildMarkdownDocument(fallback, diff, out);
         }
-        out.markdownNotice = QStringLiteral("Impossibile caricare il file completo (%1) — anteprima parziale.")
+        out.markdownNotice = QCoreApplication::translate("DiffViewModel", "Unable to load the full file (%1) — partial preview.")
             .arg(QString::fromStdString(contentRes.error().message));
     }
 } // namespace gf::desktop

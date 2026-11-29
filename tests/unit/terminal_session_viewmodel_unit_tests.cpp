@@ -222,7 +222,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
         vm.executeCommand(QStringLiteral("cd src/ && ls"));
         REQUIRE(vm.waitForIdle(5000));
         REQUIRE(lastCommandExitCode() == 0);
-        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory non trovata")));
+        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory not found")));
         REQUIRE(collectStreamText(QStringLiteral("stdout")).contains(QStringLiteral("marker_from_src.txt")));
         REQUIRE(vm.activeRelativeDir() == QStringLiteral("/src"));
 
@@ -240,7 +240,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
         vm.executeCommand(QStringLiteral("cd src; ls"));
         REQUIRE(vm.waitForIdle(5000));
         REQUIRE(lastCommandExitCode() == 0);
-        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory non trovata")));
+        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory not found")));
         REQUIRE(collectStreamText(QStringLiteral("stdout")).contains(QStringLiteral("marker_from_src.txt")));
         REQUIRE(vm.activeRelativeDir() == QStringLiteral("/src"));
 
@@ -252,7 +252,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
         vm.executeCommand(QStringLiteral("cd missing_dir_xyz || echo fallback_ok"));
         REQUIRE(vm.waitForIdle(5000));
         REQUIRE(lastCommandExitCode() == 0);
-        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory non trovata")));
+        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory not found")));
         REQUIRE(collectStreamText(QStringLiteral("stdout")).contains(QStringLiteral("fallback_ok")));
         REQUIRE(vm.activeRelativeDir() == QStringLiteral("/"));
 
@@ -261,7 +261,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
         vm.executeCommand(QStringLiteral("cd missing_dir_xyz && echo should_not_run"));
         REQUIRE(vm.waitForIdle(5000));
         REQUIRE(lastCommandExitCode() != 0);
-        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory non trovata")));
+        REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory not found")));
         REQUIRE_FALSE(collectStreamText(QStringLiteral("stdout")).contains(QStringLiteral("should_not_run")));
         REQUIRE(vm.activeRelativeDir() == QStringLiteral("/"));
 
@@ -286,7 +286,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             vm.executeCommand(QStringLiteral("cd scripts/ && ls"));
             REQUIRE(vm.waitForIdle(5000));
             REQUIRE(lastCommandExitCode() == 0);
-            REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory non trovata")));
+            REQUIRE_FALSE(collectStreamText(QStringLiteral("stderr")).contains(QStringLiteral("cd: directory not found")));
             const QString outWorkspace = collectStreamText(QStringLiteral("stdout"));
             REQUIRE(outWorkspace.contains(QStringLiteral("windows")));
             REQUIRE(outWorkspace.contains(QStringLiteral("linux")));

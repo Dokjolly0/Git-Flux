@@ -336,8 +336,8 @@ TEST_CASE (
         CHECK(diffVm.hunks().size() == 50);
         CHECK(model->rowCount() == 5051); // + truncation notice
         const auto notice = model->data(model->index(5050, 0), DiffLineListModel::ContentRole).toString();
-        CHECK(notice.contains("troncato"));
-        CHECK(diffVm.splitLines().last().toMap().value("hunkHeader").toString().contains("troncato"));
+        CHECK(notice.contains("truncated"));
+        CHECK(diffVm.splitLines().last().toMap().value("hunkHeader").toString().contains("truncated"));
     }
 
     std::error_code ec;

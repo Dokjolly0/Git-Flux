@@ -12,6 +12,7 @@
 #include <map>
 #include <string_view>
 #include <vector>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -594,7 +595,7 @@ namespace gf::desktop
             if (ext == "docx")
                 return {QStringLiteral("archive"), QStringLiteral("DOCX"), QStringLiteral("Documento Word (OpenXML)"), true};
             if (ext == "xlsx")
-                return {QStringLiteral("archive"), QStringLiteral("XLSX"), QStringLiteral("Foglio di calcolo Excel (OpenXML)"), true};
+                return {QStringLiteral("archive"), QStringLiteral("XLSX"), QCoreApplication::translate("DiffFileInspector", "Excel spreadsheet (OpenXML)"), true};
             if (ext == "pptx")
                 return {QStringLiteral("archive"), QStringLiteral("PPTX"), QStringLiteral("Presentazione PowerPoint (OpenXML)"), true};
             if (ext == "odt" || ext == "ods" || ext == "odp")
@@ -917,12 +918,12 @@ namespace gf::desktop
             appendMetaRow(out.metadataRows, QStringLiteral("Risoluzione"),
                           out.oldImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.oldImageWidth).arg(out.oldImageHeight) : QString(),
                           out.newImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.newImageWidth).arg(out.newImageHeight) : QString());
-            appendMetaRow(out.metadataRows, QStringLiteral("Profondità / Alpha"),
+            appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Depth / Alpha"),
                           out.oldImageDepth > 0
-                              ? QStringLiteral("%1-bit%2").arg(out.oldImageDepth).arg(out.oldImageHasAlpha ? QStringLiteral(" (con trasparenza)") : QString())
+                              ? QStringLiteral("%1-bit%2").arg(out.oldImageDepth).arg(out.oldImageHasAlpha ? QCoreApplication::translate("DiffFileInspector", " (with transparency)") : QString())
                               : QString(),
                           out.newImageDepth > 0
-                              ? QStringLiteral("%1-bit%2").arg(out.newImageDepth).arg(out.newImageHasAlpha ? QStringLiteral(" (con trasparenza)") : QString())
+                              ? QStringLiteral("%1-bit%2").arg(out.newImageDepth).arg(out.newImageHasAlpha ? QCoreApplication::translate("DiffFileInspector", " (with transparency)") : QString())
                               : QString());
         }
 

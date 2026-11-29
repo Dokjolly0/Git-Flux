@@ -9,6 +9,7 @@
 #include <QTextDocument>
 
 #include <unordered_map>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -331,7 +332,7 @@ namespace gf::desktop
             if (static_cast<int>(m_entries.size()) >= m_maxLines)
             {
                 m_truncated = true;
-                const QString notice = QStringLiteral("… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).").arg(m_maxLines);
+                const QString notice = QCoreApplication::translate("TerminalOutputListModel", "… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).").arg(m_maxLines);
                 const int row = static_cast<int>(m_entries.size());
                 const bool isFirst = m_entries.empty();
                 TerminalOutputEntry noticeEntry{

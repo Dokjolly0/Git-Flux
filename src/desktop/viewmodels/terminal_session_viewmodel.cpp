@@ -9,6 +9,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -607,7 +608,7 @@ namespace gf::desktop
         tab->pagerModel = std::make_unique<TerminalOutputListModel>(
             nullptr, TerminalOutputListModel::kMaxPagerLines, false);
 
-        const QString welcome = QStringLiteral("GitFlux CLI • Root: %1  (digita `git ` per l'autocompletamento di tutti i comandi)")
+        const QString welcome = QCoreApplication::translate("TerminalSessionViewModel", "GitFlux CLI • Root: %1  (type `git ` for autocompletion of all commands)")
                                     .arg(QDir::toNativeSeparators(tab->repoRootPath));
         tab->outputModel->appendLine(QStringLiteral("system"), welcome.toHtmlEscaped(), welcome);
 
