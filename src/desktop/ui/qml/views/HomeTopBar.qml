@@ -11,6 +11,7 @@ Rectangle {
 
     signal cloneRequested()
     signal quickOpenRequested()
+    signal settingsRequested()
 
     implicitHeight: 58
     color: fluxTheme.surface
@@ -250,6 +251,22 @@ Rectangle {
                 textColor: topBarRoot.fluxTheme.selectionText
                 animDuration: topBarRoot.fluxTheme.animFast
                 onClicked: topBarRoot.quickOpenRequested()
+            }
+
+            // Settings
+            FluxIconButton {
+                Layout.preferredWidth: 36
+                Layout.preferredHeight: 36
+                theme: topBarRoot.fluxTheme
+                iconText: "⚙"
+                iconPixelSize: 16
+                cornerRadius: 9
+                baseColor: topBarRoot.fluxTheme.surfaceElevated
+                hoverColor: topBarRoot.fluxTheme.cardHover
+                borderColor: topBarRoot.fluxTheme.border
+                hoverBorderColor: topBarRoot.fluxTheme.accentCyan
+                tooltipText: qsTr("Settings")
+                onClicked: topBarRoot.settingsRequested()
             }
         }
     }

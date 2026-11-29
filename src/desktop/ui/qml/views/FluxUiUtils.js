@@ -1,5 +1,25 @@
 .pragma library
 
+// Converts a FolderDialog/FileDialog URL ("file:///D:/x", "file:///home/x") into a local path.
+function urlToLocalPath(url) {
+    let p = String(url);
+    if (p.startsWith("file:///")) {
+        p = p.substring(8);
+        // Windows drive paths ("D:/x") have no leading slash; POSIX absolute paths keep theirs.
+        if (!/^[A-Za-z]:/.test(p)) p = "/" + p;
+    } else if (p.startsWith("file://")) {
+        p = p.substring(7);
+    }
+    return decodeURIComponent(p);
+}
+
+// Converts a local path into a file URL usable as FolderDialog.currentFolder.
+function localPathToUrl(path) {
+    if (!path) return "";
+    const p = String(path).replace(/\\/g, "/");
+    return p.startsWith("/") ? ("file://" + p) : ("file:///" + p);
+}
+
 function getDirectory(path) {
     if (!path) return "";
     const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));

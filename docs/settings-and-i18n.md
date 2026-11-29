@@ -160,3 +160,41 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
   1. add the value to `AppLanguage` (`app_language.hpp`: enum, `kSupportedLanguages`, `toCode`),
   2. add its native name in `SettingsViewModel` and its locale in `LanguageManager::localeFor`,
   3. create `git_flux_<code>.ts` and list it in `TS_FILES` in `CMakeLists.txt`.
+
+## Settings UI
+
+The gear button in the Home top bar (`HomeTopBar.qml`, signal `settingsRequested`) opens `SettingsModal`
+through `HomeHubDialogs.openSettings()`; `HomeHubView` passes the `settingsVm` context property down.
+
+| File (`src/desktop/ui/qml/views`) | Role |
+|---|---|
+| `SettingsModal.qml` | Dialog: sidebar of areas + one page per area (`FluxModalBackground/Header/Footer`) |
+| `SettingsNavItem.qml` | Sidebar entry |
+| `SettingsSection.qml` | Titled card grouping rows |
+| `SettingsRow.qml` | Title + description on the left, the control on the right |
+| `SettingsGeneralPage.qml` | Language, default clone folder |
+| `SettingsAppearancePage.qml` | Home sections visibility |
+| `SettingsCommitsPage.qml` | Default multi-commit selection view |
+| `FluxSegmentedControl.qml` | New shared single-choice control (reusable outside settings) |
+| `FluxUiUtils.js` | New `urlToLocalPath` / `localPathToUrl` helpers (Windows-aware) for folder dialogs |
+
+Pages only talk to `settingsVm`; they use the shared `Flux*` controls and `FluxTheme` tokens.
+
+### Adding a setting or an area
+
+- New setting: add a key (`setting_key.hpp`), a field in `AppSettings`, load/validate it in
+  `SettingsService`, expose it in `SettingsViewModel`, then add a `SettingsRow` to a page.
+- New area: create `Settings<Name>Page.qml`, list it in `CMakeLists.txt`, append an entry to
+  `SettingsModal.areas` and the page to its `StackLayout` (same order).
+
+### Translations
+
+All new UI strings are English `qsTr()` calls; the Italian translations of the settings UI are in
+`git_flux_it.ts`. Note: the Home top bar still has Italian literals until the string-extraction tasks.
+
+### Tests
+
+`tests/unit/settings_qml_unit_tests.cpp` loads the modal and pages in an offscreen window and drives them
+with real mouse clicks (language switch end to end, Home columns incl. the "last visible" rule,
+multi-select default view). `tests/unit/support/qt_test_app.hpp` now also sets `QML2_IMPORT_PATH` when
+unset, so QML tests run without extra environment setup.

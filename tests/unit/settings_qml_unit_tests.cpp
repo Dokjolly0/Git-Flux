@@ -1,0 +1,172 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/i18n/language_manager.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "support/qt_test_app.hpp"
+
+#include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTest>
+
+#include <filesystem>
+#include <memory>
+
+using gf::desktop::AppBootstrap;
+using gf::desktop::SettingsViewModel;
+using gf::settings::bo::AppLanguage;
+
+namespace
+{
+    std::filesystem::path qmlViewsDir()
+    {
+        return std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui" /
+               "qml" / "views";
+    }
+
+    /// First item (pre-order) whose "text" property equals `text`: the control comes before its content.
+    QQuickItem* findItemByText(QQuickItem* root, const QString& text)
+    {
+        if (root->property("text").toString() == text)
+        {
+            return root;
+        }
+        for (QQuickItem* child : root->childItems())
+        {
+            if (auto* found = findItemByText(child, text))
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    struct SettingsUiFixture
+    {
+        AppBootstrap bootstrap{":memory:"};
+        std::unique_ptr<QQmlApplicationEngine> engine;
+        QQuickWindow window;
+
+        SettingsUiFixture()
+        {
+            gf::tests::ensureQtApp();
+            QQuickStyle::setStyle(QStringLiteral("Basic"));
+            bootstrap.initialize();
+            engine = std::make_unique<QQmlApplicationEngine>();
+            bootstrap.registerWithQml(*engine);
+            window.resize(760, 480);
+            window.show();
+        }
+
+        SettingsViewModel& vm() { return bootstrap.settingsViewModel(); }
+
+        /// Creates a page/component with `settingsVm` set and shows it inside the test window.
+        QQuickItem* createPage(const char* fileName)
+        {
+            const QString path = QString::fromStdString((qmlViewsDir() / fileName).string());
+            QQmlComponent component(engine.get(), QUrl::fromLocalFile(path));
+            INFO("QML errors for " << fileName << ": " << component.errorString().toStdString());
+            REQUIRE(component.isReady());
+
+            auto* object = component.createWithInitialProperties(
+                {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&vm()))}});
+            REQUIRE(object != nullptr);
+            auto* item = qobject_cast<QQuickItem*>(object);
+            REQUIRE(item != nullptr);
+            item->setParentItem(window.contentItem());
+            item->setWidth(700);
+            item->setHeight(420);
+            return item;
+        }
+
+        static void click(QQuickWindow& window, QQuickItem* item)
+        {
+            REQUIRE(item != nullptr);
+            const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        }
+    };
+} // namespace
+
+TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))}}));
+    REQUIRE(modal != nullptr);
+    CHECK(modal->property("currentArea").toInt() == 0);
+    CHECK(modal->property("areas").toList().size() == 3);
+}
+
+TEST_CASE("Settings General page changes and persists the language", "[unit][settings][qml][i18n]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    REQUIRE(fx.bootstrap.languageManager() != nullptr);
+
+    auto* italian = findItemByText(page, QStringLiteral("Italiano"));
+    REQUIRE(italian != nullptr);
+    CHECK(findItemByText(page, QStringLiteral("English")) != nullptr);
+
+    SettingsUiFixture::click(fx.window, italian);
+
+    CHECK(fx.vm().language() == QStringLiteral("it"));
+    CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::Italian);
+    CHECK(fx.bootstrap.settingsService().loadAll()->language == AppLanguage::Italian);
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("English")));
+    CHECK(fx.vm().language() == QStringLiteral("en"));
+    CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::English);
+}
+
+TEST_CASE("Settings Appearance page toggles Home columns and keeps one visible", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsAppearancePage.qml");
+
+    auto* groups = findItemByText(page, QStringLiteral("Groups"));
+    auto* repositories = findItemByText(page, QStringLiteral("Repositories"));
+    auto* workspaces = findItemByText(page, QStringLiteral("Workspaces"));
+    REQUIRE(groups != nullptr);
+    REQUIRE(repositories != nullptr);
+    REQUIRE(workspaces != nullptr);
+    CHECK(groups->property("checked").toBool());
+
+    SettingsUiFixture::click(fx.window, groups);
+    CHECK_FALSE(fx.vm().showGroups());
+    CHECK_FALSE(groups->property("checked").toBool());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->showGroups);
+
+    SettingsUiFixture::click(fx.window, repositories);
+    CHECK_FALSE(fx.vm().showRepositories());
+
+    // The last visible column cannot be hidden: the checkbox snaps back.
+    SettingsUiFixture::click(fx.window, workspaces);
+    CHECK(fx.vm().showWorkspaces());
+    CHECK(workspaces->property("checked").toBool());
+    CHECK_FALSE(fx.vm().lastError().isEmpty());
+
+    // Changes made elsewhere (e.g. from the Home top bar) are reflected in the page.
+    fx.vm().setShowGroups(true);
+    CHECK(groups->property("checked").toBool());
+}
+
+TEST_CASE("Settings Commits page selects the default multi-select view", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("By commit")));
+    CHECK(fx.vm().multiSelectViewMode() == QStringLiteral("by_commit"));
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("Total")));
+    CHECK(fx.vm().multiSelectViewMode() == QStringLiteral("total"));
+}

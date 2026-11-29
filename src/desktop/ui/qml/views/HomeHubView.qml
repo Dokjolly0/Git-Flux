@@ -166,6 +166,7 @@ Item {
             hubVm: root.homeHubVmRef
             onCloneRequested: hubDialogs.openClone("")
             onQuickOpenRequested: root.quickOpenRequested()
+            onSettingsRequested: hubDialogs.openSettings()
         }
 
         // =====================================================================
@@ -585,6 +586,7 @@ Item {
         id: hubDialogs
         hubVm: root.homeHubVmRef
         profilesVm: (typeof gitProfilesVm !== "undefined") ? gitProfilesVm : null
+        settingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
     }
 
     // =========================================================================

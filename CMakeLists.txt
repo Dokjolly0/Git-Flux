@@ -430,6 +430,14 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffHorizontalWheelHandler.qml
             src/desktop/ui/qml/views/FluxActionButton.qml
             src/desktop/ui/qml/views/FluxIconButton.qml
+            src/desktop/ui/qml/views/FluxSegmentedControl.qml
+            src/desktop/ui/qml/views/SettingsModal.qml
+            src/desktop/ui/qml/views/SettingsNavItem.qml
+            src/desktop/ui/qml/views/SettingsSection.qml
+            src/desktop/ui/qml/views/SettingsRow.qml
+            src/desktop/ui/qml/views/SettingsGeneralPage.qml
+            src/desktop/ui/qml/views/SettingsAppearancePage.qml
+            src/desktop/ui/qml/views/SettingsCommitsPage.qml
             src/desktop/ui/qml/views/FluxBranchOpWatcher.qml
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
             src/desktop/ui/qml/views/SmoothScrollRegistry.js
@@ -637,6 +645,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
+                tests/unit/settings_qml_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels

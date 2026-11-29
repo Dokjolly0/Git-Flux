@@ -24,6 +24,10 @@ namespace gf::tests
         {
             qputenv("QT_PLUGIN_PATH", "C:/Qt/6.6.2/msvc2019_64/plugins");
         }
+        if (qEnvironmentVariableIsEmpty("QML2_IMPORT_PATH") && std::filesystem::exists("C:/Qt/6.6.2/msvc2019_64/qml"))
+        {
+            qputenv("QML2_IMPORT_PATH", "C:/Qt/6.6.2/msvc2019_64/qml");
+        }
         qputenv("QT_QPA_PLATFORM", "offscreen");
         new QGuiApplication(argc, argv);
     }
