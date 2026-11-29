@@ -575,6 +575,7 @@ if (GF_BUILD_TESTING)
             tests/unit/syntax_highlighter_unit_tests.cpp
             tests/unit/crypto_and_profiles_unit_tests.cpp
             tests/unit/terminal_unit_tests.cpp
+            tests/unit/settings_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native
