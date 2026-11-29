@@ -62,6 +62,11 @@
         - Live banner indicator for ongoing rebase operations with Continue, Skip, and Abort controls.
         - Hunk-by-hunk conflict resolution modal allowing developers to accept *Ours* (Current), *Theirs* (Incoming),
           *Base*, or *Combined* content.
+- **⚙️ Settings & Localization:**
+    - **Settings modal** (gear button in the Home top bar) persisted in the local SQLite database: language, default
+      clone folder, visible Home sections and the default multi-commit selection view.
+    - **English and Italian UI**, switchable at runtime without a restart (the system language is used on first run).
+      See [docs/settings-and-i18n.md](docs/settings-and-i18n.md).
 
 ---
 

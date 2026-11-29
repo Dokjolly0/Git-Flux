@@ -198,3 +198,49 @@ All new UI strings are English `qsTr()` calls; the Italian translations of the s
 with real mouse clicks (language switch end to end, Home columns incl. the "last visible" rule,
 multi-select default view). `tests/unit/support/qt_test_app.hpp` now also sets `QML2_IMPORT_PATH` when
 unset, so QML tests run without extra environment setup.
+
+## String extraction status and the message layers
+
+All user-visible text is English in the source and translated through the Italian catalog
+(`git_flux_it.ts`, currently 1065 entries, none unfinished):
+
+| Layer | How it is translated |
+|---|---|
+| QML (`src/desktop/ui/qml`) | `qsTr("... %1 ...").arg(value)`; never concatenate translated fragments |
+| Desktop C++ (`viewmodels`, `services`) | `QCoreApplication::translate("<Class>", "...")` (works in lambdas and worker threads) |
+| Core / infrastructure (Qt-free) | English text only; translated by the desktop through `translateCoreMessage()` |
+
+`lupdate` scans the QML files, `main.cpp` and the `gf_desktop_viewmodels` sources (`qt_add_translations SOURCES`
+in `CMakeLists.txt`), so a string added in any of them is picked up by the `update_translations` target.
+
+### Core messages (`src/desktop/i18n/core_message_*`)
+
+The core cannot depend on Qt, so its messages (validation errors, persistence errors, terminal completion texts)
+are English. `core_message_catalog.cpp` lists them with `QT_TRANSLATE_NOOP("CoreMessages", ...)` so `lupdate`
+extracts them, and `translateCoreMessage()` applies them at display time:
+
+1. exact match of the whole message;
+2. otherwise the longest registered *prefix* followed by a dynamic part (`"Group not found: " + id`);
+3. `"Unable to <action>: <details>"` translates the action phrase separately;
+4. anything else (for example raw git output) is returned unchanged.
+
+When you add or change a message in `src/core` or `src/infrastructure` that can reach the UI, add it to the
+catalog (as exact or prefix) and translate it in the `.ts` file. `tests/unit/core_message_translator_unit_tests.cpp`
+covers the mechanism.
+
+### Strings that must stay Italian
+
+`src/infrastructure/git/native/*_ops.cpp` match the **localized output of git** (for example `"esiste già"`,
+`"non trovato"`) next to the English patterns. Those literals are data, not UI text: do not translate them.
+
+### Tests
+
+- `tests/unit/translations_catalog_unit_tests.cpp` guards the catalog: no unfinished/vanished entries, identical
+  `%n` placeholders in source and translation, no duplicates.
+- UI tests that look at visible text use the English source strings.
+
+## Build notes
+
+`gf_deploy_runtime_dlls` (CMake) copies the runtime DLLs next to each executable on Windows. OpenSSL DLLs are
+deduplicated by real path and file name (a compiler-found OpenSSL such as an Anaconda one is reachable through
+several equivalent paths), and targets without shared-library dependencies skip the copy step.
