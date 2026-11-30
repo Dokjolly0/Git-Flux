@@ -88,6 +88,7 @@ TEST_CASE (
         QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     }
     CHECK(icon->property("status").toInt() == 1 /* Image.Ready */);
+    INFO("FluxIcon.source = " << icon->property("source").toString().toStdString());
     CHECK(icon->property("source").toUrl().toString().endsWith(QStringLiteral("icons/git-branch.svg")));
 }
 

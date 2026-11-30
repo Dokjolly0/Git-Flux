@@ -1,4 +1,6 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+
+#include "desktop/theme/flux_icon_provider.hpp"
 #include "desktop/services/diff_image_provider.hpp"
 #include "desktop/services/legacy_settings_importer.hpp"
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
@@ -185,6 +187,9 @@ namespace gf::desktop
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
     {
+        // Two-color icons (FluxIcon.accentColor); single-color icons do not need it
+        FluxIconProvider::install(engine);
+
         qmlRegisterUncreatableType<RepositoryListModel>("GitFlux.Desktop", 1, 0, "RepositoryListModel",
                                                         "Model provided by HomeHubViewModel");
         qmlRegisterUncreatableType<GroupListModel>("GitFlux.Desktop", 1, 0, "GroupListModel",

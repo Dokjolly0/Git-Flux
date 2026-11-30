@@ -18,6 +18,18 @@ The catalog `src/desktop/ui/qml/views/FluxIcons.js` maps each name to its SVG.
 | Dialog header | `FluxModalHeader { iconName: "tag"; titleText: qsTr("Create new tag") }` |
 | Split / pill buttons | `FluxSplitButton { iconName: "pull" }`, `RichPreviewPillButton { iconName: "zoom-in" }` |
 
+### Two colors
+
+`FluxIcon { name: "file-added"; color: theme.textSecondary; accentColor: theme.success }` paints the elements
+marked `data-layer="accent"` in the SVG with `accentColor` and the rest with `color`. Without `accentColor`
+(the default), with an accent equal to `color` or on a disabled icon, the icon stays single-color.
+
+- Single-color icons are tinted by `IconImage` (cheapest path). Two-color icons are rendered by the C++ image
+  provider `FluxIconProvider` (`image://fluxicon/...`), registered by `AppBootstrap::registerWithQml`
+  (`FluxIconProvider::install(engine)` for other engines, e.g. tests).
+- Icons with an accent layer today: `branch-create`, `file-added`, `file-deleted`, `success`, `error`, `warning`.
+- To add one, mark the elements in the bundled SVG: `<path d="..." data-layer="accent" />`.
+
 Guidelines:
 
 - Keep icons neutral (`textSecondary` / `textMuted`) and use color only when it carries meaning:

@@ -266,7 +266,7 @@ if (GF_BUILD_DESKTOP)
         endif ()
     endif ()
 
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network LinguistTools)
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
     if (GF_BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Test)
     endif ()
@@ -330,6 +330,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_session_viewmodel.cpp
             src/desktop/viewmodels/terminal_session_execution.cpp
             src/desktop/theme/theme_palette.cpp
+            src/desktop/theme/flux_icon_provider.cpp
             src/desktop/bootstrap/app_bootstrap.cpp
     )
     target_include_directories(gf_desktop_viewmodels PUBLIC
@@ -348,6 +349,7 @@ if (GF_BUILD_DESKTOP)
             Qt6::QuickControls2
             Qt6::QuickTemplates2
             Qt6::Network
+            Qt6::Svg
     )
     gf_apply_compiler_warnings(gf_desktop_viewmodels)
 
@@ -801,6 +803,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/qml_viewmodel_api_unit_tests.cpp
                 tests/unit/diff_split_single_side_unit_tests.cpp
                 tests/unit/flux_icons_unit_tests.cpp
+                tests/unit/flux_icon_provider_unit_tests.cpp
                 tests/unit/branch_manager_operations_unit_tests.cpp
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
