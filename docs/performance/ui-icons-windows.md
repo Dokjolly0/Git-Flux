@@ -12,7 +12,13 @@ del progetto.
 
 **Esito in breve:** la prima versione (`FluxIcon` su SVG colorati con `IconImage`) usava **+22,8 MB** sulla finestra
 principale rispetto alle emoji. Dopo il passaggio al **font a icone di Lucide** la finestra principale usa
-**121,1 MB contro 124,7 MB delle emoji (−3,6 MB)** e si crea in **3,0 s contro 8,2 s**. Dettagli nella sezione 7.
+**121,1 MB contro 125,6 MB delle emoji (−4,5 MB)** con un tempo di creazione equivalente (3,1 s in entrambi i casi).
+Dettagli nella sezione 7.
+
+> **Correzione.** Una versione precedente di questo documento riportava un avvio di 8,2 s con le emoji contro 3,0 s con
+> Lucide. Era un errore di misura: l'albero QML delle emoji si trovava in `%TEMP%`, dove il caricamento dei file è
+> ~5 s più lento (verificato alternando gli stessi alberi tra le due posizioni). Rimisurati dalla stessa cartella, i
+> tempi di creazione sono uguali. Le misure di memoria non erano influenzate.
 
 ---
 
@@ -27,6 +33,8 @@ principale rispetto alle emoji. Dopo il passaggio al **font a icone di Lucide** 
 - **Memoria** = *private bytes* del processo (`GetProcessMemoryInfo`), differenza prima/dopo la creazione della griglia.
 - **Finestra principale**: `main.qml` con `AppBootstrap(":memory:")`, caricata con **lo stesso binario C++** da due
   alberi QML: quello attuale e quello del commit `04f1b0d` (ultimo prima delle icone Lucide, con le emoji).
+  **Tutti gli alberi confrontati devono stare nella stessa cartella** (es. `build/bench_trees/`, non `%TEMP%`), con
+  un'esecuzione di riscaldamento scartata per albero: la posizione da sola sposta la creazione di diversi secondi.
 
 Scenari:
 
@@ -62,10 +70,11 @@ Provider (solo C++, senza QML): **133 µs** per icona 32 px (ricolorazione SVG *
 
 | Albero QML | Creazione | Primo frame | Memoria privata | Working set |
 |---|---:|---:|---:|---:|
-| Prima (emoji, `04f1b0d`) | 7.955 ms | 284 ms | 125,7 MB | 147,4 MB |
-| Ora (Lucide, `FluxIcon`) | **3.155 ms** | 265 ms | **148,5 MB** | **162,8 MB** |
+| Prima (emoji, `04f1b0d`) | ~~7.955 ms~~ (vedi correzione) | 284 ms | 125,7 MB | 147,4 MB |
+| Ora (Lucide, `FluxIcon`) | 3.155 ms | 265 ms | **148,5 MB** | **162,8 MB** |
 
-La creazione include anche `AppBootstrap::initialize()`, identico nei due casi.
+La creazione include anche `AppBootstrap::initialize()`, identico nei due casi. Il tempo delle emoji di questa
+tabella è falsato dalla posizione dell'albero (`%TEMP%`); la memoria è valida.
 
 ---
 
@@ -82,10 +91,8 @@ La creazione include anche `AppBootstrap::initialize()`, identico nei due casi.
    icone con lo stesso nome, colore e dimensione.
 4. **Il font a icone** (`font`) torna esattamente al costo delle emoji (8,2 KB per icona) e ha anche il **costo fisso
    più basso** (3,9 MB, niente modulo SVG da caricare per le icone a un colore).
-5. **L'avvio è più veloce con le icone Lucide** (3,2 s contro 8,0 s di creazione, mediana di 5 esecuzioni). La causa
-   probabile, *non ancora verificata*, è la risoluzione del font di fallback per i glifi emoji (Segoe UI Emoji, font a
-   colori) quando il testo con le emoji viene preparato. Con un font a icone caricato esplicitamente questo costo non
-   dovrebbe ripresentarsi: da confermare con la misura della finestra principale.
+5. ~~L'avvio è più veloce con le icone Lucide~~: **errato**, era un effetto della posizione dell'albero QML (vedi la
+   correzione in testa). Dalla stessa cartella la creazione della finestra principale è uguale (~3,1 s).
 6. Le icone a due colori via provider costano ~130 µs la prima volta per combinazione nome/colori/dimensione, poi sono
    servite dalla cache: adatte a un uso mirato, non come percorso predefinito.
 
@@ -114,12 +121,16 @@ del font completo), rendering in scala di grigi (`Text.QtRendering`). Le icone a
 
 | Albero QML | Creazione | Primo frame | Memoria privata | Working set |
 |---|---:|---:|---:|---:|
-| Emoji (`04f1b0d`) | 8.171 ms | 322 ms | 124,7 MB | 146,4 MB |
-| Lucide, prima versione (SVG) | 3.155 ms | 265 ms | 148,5 MB | 162,8 MB |
-| **Lucide, font (finale)** | **3.046 ms** | **270 ms** | **121,1 MB** | **143,3 MB** |
+Rimisurata con tutti gli alberi in `build/bench_trees/` (1 esecuzione di riscaldamento + 5, mediana):
 
-Obiettivo raggiunto: memoria **sotto** la versione con le emoji (−3,6 MB privata, −3,1 MB working set) e **−27,4 MB**
-rispetto alla prima versione Lucide; la creazione resta ~2,7× più veloce che con le emoji.
+| Albero QML | Creazione | Primo frame | Memoria privata | Working set |
+|---|---:|---:|---:|---:|
+| Emoji (`04f1b0d`) | 3.139 ms | 296 ms | 125,6 MB | 148,3 MB |
+| Lucide, font, catalogo in JS (`4073140`) | 3.311 ms | 279 ms | 121,9 MB | 145,7 MB |
+| **Lucide, font, catalogo e utilità in C++ (attuale)** | **3.091 ms** | **261 ms** | **121,1 MB** | **144,7 MB** |
+
+Obiettivo raggiunto: memoria **sotto** la versione con le emoji (−4,5 MB privata, −3,6 MB working set) e −27,4 MB
+rispetto alla prima versione Lucide (148,5 MB); creazione **uguale** alle emoji, entro il rumore di misura.
 
 ### Griglia di icone
 
@@ -145,7 +156,30 @@ Osservazioni:
   colori del tema e non colori liberi.
 - Le icone a due colori costano ~50 KB l'una: da usare in modo mirato, come previsto.
 
-## 8. Come rieseguire
+## 8. Librerie JavaScript portate in C++
+
+Misure dalla stessa cartella, 1 riscaldamento + 5 esecuzioni, mediana. "Prima" = `4073140` (librerie in JS).
+
+| Cosa | Prima (JS) | Dopo (C++) | Esito |
+|---|---:|---:|---|
+| Catalogo icone, 16 lookup `glyph()` | 12,9 µs | 15,6 µs | ≈ uguale (~0,2 µs per chiamata, irrilevante) |
+| Griglia 500 icone: creazione / frame / memoria | 125 ms / 29 ms / 11,3 MB | 123 ms / 20 ms / 11,3 MB | uguale |
+| Finestra principale: creazione / memoria | 3.311 ms / 121,9 MB | 3.091 ms / 121,1 MB | uguale (entro il rumore) |
+| **Filtro + albero file, commit di 2000 file** | **9,4 ms** | **18,9 ms** | **2× più lento → non adottato** |
+
+Filtro e albero dei file restano in `FluxUiUtils.js`. L'algoritmo in C++ puro (senza QML) impiega 11,2 ms, quanto
+il JS compilato dal JIT di V4; il resto è la conversione di migliaia di mappe tra JS e `QVariant` all'andata e al
+ritorno (solo il filtro: 0,95 ms in JS contro 6,4 ms passando dal C++). Per guadagnare davvero servirebbe un modello
+C++ (`QAbstractListModel`) alimentato direttamente dal ViewModel, senza passare dagli array JS.
+
+**Compilazione AOT dei QML** (`qmlcachegen --verbose`, 117 file): 4.190 binding e funzioni compilati in C++ su
+~9.750 (~43%). Solo 270 fallimenti sono "funzioni senza annotazioni di tipo", per lo più gestori di segnali i cui
+parametri Qt 6.6 non permette di annotare. Una prova su `CommitGraphRowDelegate` lascia invariato il numero di
+funzioni compilate (80 → 80), perché il compilatore si ferma subito dopo su tipi che non risolve (`[unresolved-type]`:
+6.124 avvisi, oggetti per id, dati `var`). Le annotazioni da sole non portano benefici: la leva è far risolvere i
+tipi del modulo QML a `qmlcachegen`.
+
+## 9. Come rieseguire
 
 ```bash
 # Build: target gf_bench_ui_icons (GF_BUILD_BENCHMARKS=ON, GF_BUILD_DESKTOP=ON)
