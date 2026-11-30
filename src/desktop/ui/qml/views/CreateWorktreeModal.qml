@@ -53,7 +53,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("📁 Create Git worktree")
+        iconName: "worktree"
+        titleText: qsTr("Create Git worktree")
         onCloseRequested: root.close()
     }
 
@@ -117,7 +118,8 @@ Dialog {
                 }
 
                 FluxActionButton {
-                    text: qsTr("📂 Browse")
+                    iconName: "folder-open"
+                    text: qsTr("Browse")
                     Layout.preferredHeight: 36
                     Layout.preferredWidth: 96
                     fontBold: true
@@ -162,7 +164,7 @@ Dialog {
 
         FluxActionButton {
             id: createBtn
-            text: qsTr("📁 Create worktree")
+            text: qsTr("Create worktree")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 146
             enabled: pathField.text.trim().length > 0

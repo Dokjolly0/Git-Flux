@@ -42,7 +42,8 @@ namespace gf::core::syntax
     {
         Language language = Language::Unknown;
         std::string name = "Plain Text";
-        std::string icon = "📄";
+        // App icon name for the language family (resolved by the desktop icon catalog, FluxIcons.js)
+        std::string icon = "file";
     };
 
     class LanguageDetector

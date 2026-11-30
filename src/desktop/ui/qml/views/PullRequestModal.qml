@@ -43,7 +43,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("🚀 Create pull request")
+        iconName: "pull-request"
+        titleText: qsTr("Create pull request")
         onCloseRequested: root.close()
     }
 
@@ -73,7 +74,7 @@ Dialog {
                     Text {
                         id: srcText
                         anchors.centerIn: parent
-                        text: "🌿 " + root.sourceBranch
+                        text: root.sourceBranch
                         color: root.theme.selectionText
                         font.pixelSize: 11
                         font.bold: true
@@ -81,11 +82,11 @@ Dialog {
                     }
                 }
 
-                Text {
-                    text: "➔"
+                FluxIcon {
+                    theme: root.theme
+                    name: "forward"
+                    size: 16
                     color: root.theme.textSecondary
-                    font.pixelSize: 14
-                    font.bold: true
                 }
 
                 Rectangle {
@@ -98,7 +99,7 @@ Dialog {
                     Text {
                         id: tgtText
                         anchors.centerIn: parent
-                        text: "🎯 " + root.targetBranch
+                        text: root.targetBranch
                         color: root.theme.infoText
                         font.pixelSize: 11
                         font.bold: true
@@ -200,7 +201,7 @@ Dialog {
                 spacing: 6
 
                 Text {
-                    text: "🔗 URL:"
+                    text: "URL:"
                     color: root.theme.textMuted
                     font.pixelSize: 10
                 }
@@ -243,7 +244,8 @@ Dialog {
         }
 
         FluxActionButton {
-            text: qsTr("🌐 Open in browser")
+            iconName: "globe"
+            text: qsTr("Open in browser")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 160
             enabled: root.calculatedPrUrl.length > 0

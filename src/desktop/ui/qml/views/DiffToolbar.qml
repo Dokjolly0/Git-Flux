@@ -29,8 +29,10 @@ Rectangle {
 
     component SegmentedPreviewToggle: Rectangle {
         id: segRoot
-        property string codeLabel: "<> Diff"
-        property string previewLabel: qsTr("👁 Preview")
+        property string codeLabel: qsTr("Diff")
+        property string codeIconName: "file-code"
+        property string previewLabel: qsTr("Preview")
+        property string previewIconName: "eye"
         property bool previewActive: false
         signal codeClicked()
         signal previewClicked()
@@ -59,6 +61,8 @@ Rectangle {
                 textColor: active ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
                 fontBold: active
                 animDuration: 110
+                iconName: segRoot.codeIconName
+                iconColor: textColor
                 text: segRoot.codeLabel
                 onClicked: segRoot.codeClicked()
             }
@@ -75,6 +79,8 @@ Rectangle {
                 textColor: active ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
                 fontBold: active
                 animDuration: 110
+                iconName: segRoot.previewIconName
+                iconColor: textColor
                 text: segRoot.previewLabel
                 onClicked: segRoot.previewClicked()
             }
@@ -84,7 +90,7 @@ Rectangle {
     component ViewModeTabButton: FluxActionButton {
         id: vmBtn
         property string modeId: ""
-        property string modeIcon: ""
+        property string modeIconName: ""
         property string modeLabel: ""
         readonly property bool isCurrent: toolbarRoot.diffViewer
             ? (modeId === "split"
@@ -102,8 +108,9 @@ Rectangle {
         textColor: vmBtn.isCurrent ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
         fontBold: vmBtn.isCurrent
         animDuration: 110
-        iconText: vmBtn.modeIcon
-        iconPixelSize: 10
+        iconName: vmBtn.modeIconName
+        iconSize: 13
+        iconColor: vmBtn.textColor
         text: vmBtn.modeLabel
         onClicked: {
             if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setViewMode(vmBtn.modeId);
@@ -126,9 +133,9 @@ Rectangle {
             hoverColor: toolbarRoot.theme.cardHover
             baseBorderColor: toolbarRoot.theme.borderHighlight
             hoverBorderColor: toolbarRoot.theme.borderFocus
-            iconText: "←"
+            iconName: "back"
             iconColor: toolbarRoot.theme.borderFocus
-            iconPixelSize: 13
+            iconSize: 15
             text: qsTr("Back to graph")
             fontBold: true
             onClicked: toolbarRoot.backRequested()
@@ -154,18 +161,31 @@ Rectangle {
         Rectangle {
             visible: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isLoading)
             Layout.preferredHeight: 22
-            implicitWidth: loadingBadgeTxt.implicitWidth + 14
+            implicitWidth: loadingBadgeRow.implicitWidth + 14
             radius: toolbarRoot.theme.radiusXs
             color: toolbarRoot.theme.infoBg
             border.color: toolbarRoot.theme.borderFocus
             border.width: 1
-            Text {
-                id: loadingBadgeTxt
+            Row {
+                id: loadingBadgeRow
                 anchors.centerIn: parent
-                text: qsTr("⏳ Loading...")
-                color: toolbarRoot.theme.infoText
-                font.pixelSize: 10
-                font.bold: true
+                spacing: 5
+
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: toolbarRoot.theme
+                    name: "loading"
+                    size: 12
+                    color: toolbarRoot.theme.infoText
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Loading...")
+                    color: toolbarRoot.theme.infoText
+                    font.pixelSize: 10
+                    font.bold: true
+                }
             }
         }
 
@@ -235,7 +255,12 @@ Rectangle {
                 id: langRow
                 anchors.centerIn: parent
                 spacing: 4
-                Text { text: toolbarRoot.diffViewer ? toolbarRoot.diffViewer.languageIcon : "📄"; font.pixelSize: 10 }
+                FluxIcon {
+                    theme: toolbarRoot.theme
+                    name: (toolbarRoot.diffViewer && toolbarRoot.diffViewer.languageIcon) ? toolbarRoot.diffViewer.languageIcon : "file"
+                    size: 12
+                    color: toolbarRoot.theme.borderFocus
+                }
                 Text { text: toolbarRoot.diffViewer ? toolbarRoot.diffViewer.languageName : ""; color: toolbarRoot.theme.borderFocus; font.pixelSize: 10; font.bold: true }
             }
         }
@@ -243,8 +268,8 @@ Rectangle {
         // Markdown Segmented Switch
         SegmentedPreviewToggle {
             visible: Boolean(toolbarRoot.isMarkdown && toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
-            codeLabel: "<> Diff"
-            previewLabel: qsTr("👁 Preview")
+            codeLabel: qsTr("Diff")
+            previewLabel: qsTr("Preview")
             previewActive: toolbarRoot.showingMarkdownPreview
             onCodeClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setMarkdownRendered(false)
             onPreviewClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setMarkdownRendered(true)
@@ -253,8 +278,9 @@ Rectangle {
         // SVG Segmented Switch
         SegmentedPreviewToggle {
             visible: Boolean(toolbarRoot.isSvgPreviewable && toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
-            codeLabel: qsTr("<> Code")
-            previewLabel: qsTr("🖼 Preview")
+            codeLabel: qsTr("Code")
+            previewLabel: qsTr("Preview")
+            previewIconName: "file-image"
             previewActive: toolbarRoot.showingRichPreview
             onCodeClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setRichPreviewRendered(false)
             onPreviewClicked: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setRichPreviewRendered(true)
@@ -274,11 +300,11 @@ Rectangle {
             baseColor: isFull ? toolbarRoot.theme.infoBg : toolbarRoot.theme.surface
             hoverColor: isFull ? toolbarRoot.theme.infoBg : toolbarRoot.theme.cardHover
             baseBorderColor: isFull ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
-            iconText: "↕"
+            iconName: "expand-vertical"
             iconColor: toolbarRoot.theme.borderFocus
             textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
             fontBold: isFull
-            text: (!toolbarRoot.diffViewer ? qsTr("Context: 10") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines))) + " ▾"
+            text: (!toolbarRoot.diffViewer ? qsTr("Context: 10") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
             onClicked: contextMenu.open()
 
             FluxMenu {
@@ -333,7 +359,9 @@ Rectangle {
             baseBorderColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.borderHighlight
             textColor: toolbarRoot.effectiveWrap ? toolbarRoot.theme.borderFocus : toolbarRoot.theme.textSecondary
             fontBold: toolbarRoot.effectiveWrap
-            text: qsTr("↩ Wrap")
+            iconName: "wrap"
+            iconColor: textColor
+            text: qsTr("Wrap")
             onClicked: toolbarRoot.toggleWrapRequested()
         }
 
@@ -352,10 +380,10 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 2
 
-                ViewModeTabButton { modeId: "inline"; modeIcon: "📄"; modeLabel: "Inline" }
-                ViewModeTabButton { modeId: "split"; modeIcon: "📑"; modeLabel: "Split" }
-                ViewModeTabButton { modeId: "hunk"; modeIcon: "🔍"; modeLabel: "Hunk" }
-                ViewModeTabButton { modeId: "blame"; modeIcon: "👤"; modeLabel: "Blame" }
+                ViewModeTabButton { modeId: "inline"; modeIconName: "view-inline"; modeLabel: "Inline" }
+                ViewModeTabButton { modeId: "split"; modeIconName: "view-split"; modeLabel: "Split" }
+                ViewModeTabButton { modeId: "hunk"; modeIconName: "view-hunk"; modeLabel: "Hunk" }
+                ViewModeTabButton { modeId: "blame"; modeIconName: "blame"; modeLabel: "Blame" }
             }
         }
 

@@ -76,7 +76,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("📄 File history • Ctrl+H")
+        iconName: "history"
+        titleText: qsTr("File history • Ctrl+H")
         onCloseRequested: fileHistoryModal.close()
     }
 
@@ -113,9 +114,10 @@ Dialog {
                 anchors.rightMargin: 10
                 spacing: 8
 
-                Text {
-                    text: "🔍"
-                    font.pixelSize: 12
+                FluxIcon {
+                    theme: fileHistoryModal.theme
+                    name: "search"
+                    size: 14
                     color: fileHistoryModal.theme.textMuted
                 }
 
@@ -169,9 +171,9 @@ Dialog {
                     visible: fileHistorySearchField.text.length > 0
                     Layout.preferredWidth: 20
                     Layout.preferredHeight: 20
-                    iconText: "✕"
+                    iconName: "close"
                     iconColor: fileHistoryModal.theme.textMuted
-                    iconPixelSize: 11
+                    iconSize: 13
                     onClicked: fileHistorySearchField.text = ""
                 }
             }
@@ -216,9 +218,11 @@ Dialog {
                         anchors.rightMargin: 8
                         spacing: 8
 
-                        Text {
-                            text: "📄"
-                            font.pixelSize: 12
+                        FluxIcon {
+                            theme: fileHistoryModal.theme
+                            name: "file"
+                            size: 14
+                            color: fileHistoryModal.theme.textSecondary
                         }
 
                         // Directory prefix (dimmed)
@@ -286,7 +290,8 @@ Dialog {
         }
 
         FluxActionButton {
-            text: qsTr("📄 Show history")
+            iconName: "history"
+            text: qsTr("Show history")
             variant: "primary"
             fontBold: true
             Layout.preferredHeight: 32

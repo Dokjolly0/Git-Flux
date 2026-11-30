@@ -88,7 +88,8 @@ Rectangle {
 
                 // 1. PULL CAPSULE SPLIT BUTTON
                 FluxSplitButton {
-                    text: root.remoteOperation === "pull" ? "⏳ Pull..." : (root.remoteOperation === "fetch" ? "⏳ Fetch..." : "⬇ Pull")
+                    iconName: (root.remoteOperation === "pull" || root.remoteOperation === "fetch") ? "loading" : "pull"
+                    text: root.remoteOperation === "pull" ? "Pull..." : (root.remoteOperation === "fetch" ? "Fetch..." : "Pull")
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.branchManager) {
@@ -97,7 +98,8 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: "⬇ Pull (Default: Fast-Forward)"
+                        iconName: "pull"
+                        text: "Pull (Default: Fast-Forward)"
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -106,7 +108,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("⬇ Pull with rebase (--rebase)")
+                        iconName: "rebase"
+                        text: qsTr("Pull with rebase (--rebase)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -115,7 +118,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("⬇ Pull fast-forward only (--ff-only)")
+                        iconName: "fast-forward"
+                        text: qsTr("Pull fast-forward only (--ff-only)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -125,7 +129,8 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: qsTr("⬇ Fetch from all remotes (--all)")
+                        iconName: "fetch"
+                        text: qsTr("Fetch from all remotes (--all)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -137,7 +142,8 @@ Rectangle {
 
                 // 2. PUSH CAPSULE SPLIT BUTTON
                 FluxSplitButton {
-                    text: root.remoteOperation === "push" ? "⏳ Push..." : "⬆ Push"
+                    iconName: root.remoteOperation === "push" ? "loading" : "push"
+                    text: root.remoteOperation === "push" ? "Push..." : "Push"
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.branchManager) {
@@ -146,7 +152,8 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: "⬆ Push (Default)"
+                        iconName: "push"
+                        text: "Push (Default)"
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -155,7 +162,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("⬆ Push & set upstream (-u)")
+                        iconName: "upload"
+                        text: qsTr("Push & set upstream (-u)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -164,7 +172,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("⬆ Safe push with force-with-lease")
+                        iconName: "warning"
+                        text: qsTr("Safe push with force-with-lease")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -173,7 +182,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("⬆ Push with all tags (--tags)")
+                        iconName: "tag"
+                        text: qsTr("Push with all tags (--tags)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -185,7 +195,8 @@ Rectangle {
 
                 // 3. BRANCH BUTTON (Creates branch at HEAD)
                 TopBarCapsuleButton {
-                    text: "🌿 Branch"
+                    iconName: "branch-create"
+                    text: "Branch"
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Create a new branch from the current branch (HEAD)")
                     onClicked: {
@@ -197,7 +208,8 @@ Rectangle {
                 FluxSplitButton {
                     objectName: "topbarStashButton"
                     visible: root.hasWipChanges
-                    text: "📦 Stash"
+                    iconName: "stash"
+                    text: "Stash"
                     textColor: root.theme.textPrimary
                     tooltipText: qsTr("Save local changes (WIP) to the stash")
                     onMainClicked: {
@@ -208,7 +220,8 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: qsTr("📦 Save current changes ( including untracked )")
+                        iconName: "stash"
+                        text: qsTr("Save current changes ( including untracked )")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -217,7 +230,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("📦 New stash with custom message...")
+                        iconName: "edit"
+                        text: qsTr("New stash with custom message...")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -228,7 +242,8 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: qsTr("⚙ Full stash management...")
+                        iconName: "settings"
+                        text: qsTr("Full stash management...")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -243,7 +258,8 @@ Rectangle {
                 FluxSplitButton {
                     objectName: "topbarPopButton"
                     visible: root.hasStashes
-                    text: root.stashCount > 1 ? ("↩ Pop (" + root.stashCount + ")") : "↩ Pop"
+                    iconName: "stash-pop"
+                    text: root.stashCount > 1 ? ("Pop (" + root.stashCount + ")") : "Pop"
                     textColor: root.theme.textPrimary
                     tooltipText: qsTr("Apply and remove the most recent stash commit (pop stash@{0})")
                     onMainClicked: {
@@ -253,7 +269,8 @@ Rectangle {
                     }
 
                     FluxMenuItem {
-                        text: qsTr("↩ Pop latest stash (stash@{0})")
+                        iconName: "stash-pop"
+                        text: qsTr("Pop latest stash (stash@{0})")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -262,7 +279,8 @@ Rectangle {
                         }
                     }
                     FluxMenuItem {
-                        text: qsTr("📋 Apply latest stash without removing it (Apply)")
+                        iconName: "stash-apply"
+                        text: qsTr("Apply latest stash without removing it (Apply)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -272,7 +290,8 @@ Rectangle {
                     }
                     FluxMenuSeparator {}
                     FluxMenuItem {
-                        text: qsTr("⚙ Full stash management (%1)...").arg(root.stashCount)
+                        iconName: "settings"
+                        text: qsTr("Full stash management (%1)...").arg(root.stashCount)
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.stashManager) {
@@ -345,7 +364,8 @@ Rectangle {
                 }
 
                 TopBarCapsuleButton {
-                    text: "⚙ Branch & Sync..."
+                    iconName: "settings"
+                    text: "Branch & Sync..."
                     textColor: root.theme.textSecondary
                     onClicked: {
                         branchModal.open();
@@ -367,9 +387,11 @@ Rectangle {
                         anchors.centerIn: parent
                         spacing: 6
 
-                        Text {
-                            text: "⚡"
-                            font.pixelSize: 12
+                        FluxIcon {
+                            theme: root.theme
+                            name: "quick-open"
+                            size: 14
+                            color: root.theme.borderFocus
                         }
 
                         Text {
@@ -414,9 +436,11 @@ Rectangle {
                 anchors.rightMargin: 10
                 spacing: 8
 
-                Text {
-                    text: notificationBanner.bannerIsError ? "⚠" : "✓"
-                    font.pixelSize: 13
+                FluxIcon {
+                    theme: root.theme
+                    name: notificationBanner.bannerIsError ? "warning" : "success"
+                    size: 15
+                    color: notificationBanner.bannerIsError ? root.theme.danger : root.theme.success
                 }
 
                 Text {
@@ -432,9 +456,8 @@ Rectangle {
                 FluxIconButton {
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24
-                    iconText: "✕"
-                    iconBold: true
-                    iconPixelSize: 11
+                    iconName: "close"
+                    iconSize: 13
                     cornerRadius: root.theme.radiusXs
                     hoverColor: Qt.alpha(root.theme.selectionText, 0.15)
                     iconColor: root.theme.selectionText
@@ -489,7 +512,7 @@ Rectangle {
                 spacing: 12
 
                 Text {
-                    text: qsTr("⚠ REBASE OPERATION IN PROGRESS")
+                    text: qsTr("REBASE OPERATION IN PROGRESS")
                     color: root.theme.warningText
                     font.bold: true
                     font.pixelSize: 12
@@ -503,7 +526,8 @@ Rectangle {
                 }
 
                 FluxActionButton {
-                    text: qsTr("✓ Continue rebase")
+                    iconName: "check"
+                    text: qsTr("Continue rebase")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10
@@ -520,7 +544,8 @@ Rectangle {
                 }
 
                 FluxActionButton {
-                    text: qsTr("⏭ Skip commit")
+                    iconName: "skip"
+                    text: qsTr("Skip commit")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10
@@ -532,7 +557,8 @@ Rectangle {
                 }
 
                 FluxActionButton {
-                    text: qsTr("✕ Cancel (Abort)")
+                    iconName: "close"
+                    text: qsTr("Cancel (Abort)")
                     Layout.preferredHeight: 28
                     leftPadding: 10
                     rightPadding: 10

@@ -40,7 +40,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("🌿 Create new branch")
+        iconName: "branch-create"
+        titleText: qsTr("Create new branch")
         onCloseRequested: root.close()
     }
 
@@ -139,7 +140,7 @@ Dialog {
 
             FluxActionButton {
                 id: createBtn
-                text: qsTr("✓ Create branch")
+                text: qsTr("Create branch")
                 enabled: branchNameField.text.trim().length > 0
                 Layout.preferredHeight: 34
                 leftPadding: 16

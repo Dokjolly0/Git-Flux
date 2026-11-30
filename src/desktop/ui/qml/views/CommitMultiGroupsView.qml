@@ -61,10 +61,11 @@ ListView {
                     anchors.rightMargin: 8
                     spacing: 6
 
-                    Text {
-                        text: groupCard.isCollapsed ? "▸" : "▾"
+                    FluxIcon {
+                        theme: groupsList.theme
+                        name: groupCard.isCollapsed ? "chevron-right" : "chevron-down"
+                        size: 13
                         color: groupsList.theme.textMuted
-                        font.pixelSize: 10
                     }
                     Rectangle {
                         Layout.preferredHeight: 18

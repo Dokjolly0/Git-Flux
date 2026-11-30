@@ -7,6 +7,7 @@ Button {
     readonly property FluxTheme theme: FluxTheme {}
 
     property bool active: false
+    property string iconName: "" // FluxIcons.js
     property color activeBg: theme.infoBg
     property color activeBorder: theme.accentCyan
     property color activeText: theme.infoText
@@ -24,12 +25,28 @@ Button {
         border.color: pillRoot.active ? pillRoot.activeBorder : (pillRoot.hovered ? pillRoot.theme.borderHighlight : "transparent")
         border.width: 1
     }
-    contentItem: Text {
-        text: pillRoot.text
-        color: pillRoot.active ? pillRoot.activeText : (pillRoot.hovered ? pillRoot.theme.textPrimary : pillRoot.theme.textMuted)
-        font.pixelSize: 11
-        font.bold: pillRoot.active
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+    readonly property color contentColor: pillRoot.active ? pillRoot.activeText
+        : (pillRoot.hovered ? pillRoot.theme.textPrimary : pillRoot.theme.textMuted)
+
+    contentItem: Row {
+        spacing: 5
+
+        FluxIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: pillRoot.iconName.length > 0
+            theme: pillRoot.theme
+            name: pillRoot.iconName
+            size: 13
+            color: pillRoot.contentColor
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: pillRoot.text.length > 0
+            text: pillRoot.text
+            color: pillRoot.contentColor
+            font.pixelSize: 11
+            font.bold: pillRoot.active
+        }
     }
 }

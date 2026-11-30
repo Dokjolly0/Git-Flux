@@ -39,9 +39,11 @@ Dialog {
     }
 
     header: FluxModalHeader {
+        iconName: "warning"
+        iconColor: root.requiresUnconditionalForce ? root.theme.dangerText : root.theme.warning
         titleText: root.requiresUnconditionalForce
-            ? qsTr("⚠ Force push required (--force)")
-            : qsTr("⚠ Force push required")
+            ? qsTr("Force push required (--force)")
+            : qsTr("Force push required")
         titleColor: root.requiresUnconditionalForce ? root.theme.dangerText : root.theme.warning
         onCloseRequested: root.close()
     }
@@ -180,9 +182,10 @@ Dialog {
             }
 
             FluxActionButton {
+                iconName: root.requiresUnconditionalForce ? "warning" : "push"
                 text: root.requiresUnconditionalForce
-                    ? qsTr("⚠ Force push (--force)")
-                    : qsTr("⬆ Push with force-with-lease")
+                    ? qsTr("Force push (--force)")
+                    : qsTr("Push with force-with-lease")
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16

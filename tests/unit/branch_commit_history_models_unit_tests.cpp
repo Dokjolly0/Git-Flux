@@ -329,7 +329,7 @@ TEST_CASE (
         REQUIRE(decs.size() == 1);
         auto badge = decs[0].toMap();
         CHECK(badge["isOrphan"].toBool() == true);
-        CHECK(badge["label"].toString().contains("📄"));
+        CHECK(badge["iconName"].toString() == "file-text"); // gh-pages badge
         CHECK(badge["label"].toString().contains("gh-pages"));
         CHECK(badge["bgColor"].toString() == "#2E1065");
         CHECK(badge["borderColor"].toString() == "#A855F7");
@@ -448,7 +448,8 @@ TEST_CASE (
         const auto decs = model.data(idxStash, CommitHistoryListModel::StructuredDecorationsRole).toList();
         REQUIRE(decs.size() == 1);
         CHECK(decs[0].toMap()["type"].toString() == "stash");
-        CHECK(decs[0].toMap()["label"].toString() == "📦 stash@{0}");
+        CHECK(decs[0].toMap()["label"].toString() == "stash@{0}");
+        CHECK(decs[0].toMap()["iconName"].toString() == "stash");
 
         // Adding WIP attaches WIP to HEAD (base_sha), not to the stash commit
         model.setWip(true, 2);

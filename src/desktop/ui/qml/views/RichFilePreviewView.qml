@@ -52,18 +52,18 @@ Rectangle {
         }
     }
 
-    function kindIcon(kind) {
+    function kindIconName(kind) {
         switch (kind) {
-        case "image": return "🖼";
-        case "pdf": return "📄";
-        case "archive": return "📦";
-        case "font": return "🔤";
-        case "audio": return "🎵";
-        case "video": return "🎬";
-        case "database": return "🗄️";
-        case "executable": return "⚙️";
-        case "document": return "📑";
-        default: return "📦";
+        case "image": return "file-image";
+        case "pdf": return "file-text";
+        case "archive": return "file-archive";
+        case "font": return "file-font";
+        case "audio": return "file-audio";
+        case "video": return "file-video";
+        case "database": return "file-database";
+        case "executable": return "file-binary";
+        case "document": return "file-text";
+        default: return "file-binary";
         }
     }
 
@@ -253,9 +253,10 @@ Rectangle {
                     spacing: 3
 
                     RichPreviewPillButton {
-                        text: root.backdropMode === "checker-dark" ? qsTr("▦ Dark")
-                            : (root.backdropMode === "checker-light" ? qsTr("▦ Light")
-                               : (root.backdropMode === "solid-dark" ? qsTr("■ Black") : qsTr("□ White")))
+                        iconName: "grid"
+                        text: root.backdropMode === "checker-dark" ? qsTr("Dark")
+                            : (root.backdropMode === "checker-light" ? qsTr("Light")
+                               : (root.backdropMode === "solid-dark" ? qsTr("Black") : qsTr("White")))
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("Change transparency background")
                         onClicked: {
@@ -267,7 +268,7 @@ Rectangle {
                     }
 
                     RichPreviewPillButton {
-                        text: "−"
+                        text: "-"
                         onClicked: root.stepZoom(0.8)
                     }
                     RichPreviewPillButton {
@@ -312,7 +313,8 @@ Rectangle {
                 // Open externally & reveal in folder
                 RichPreviewPillButton {
                     visible: root.hasViewer && (root.diffViewer.hasNewBlob || root.diffViewer.hasOldBlob)
-                    text: qsTr("↗ Open")
+                    iconName: "open-external"
+                    text: qsTr("Open")
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Open with the system default application")
                     onClicked: {
@@ -323,7 +325,7 @@ Rectangle {
 
                 RichPreviewPillButton {
                     visible: root.hasViewer && root.diffViewer.canRevealInFileManager
-                    text: "📂"
+                    iconName: "folder-open"
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Open containing folder")
                     onClicked: if (root.diffViewer) root.diffViewer.revealInFileManager()
@@ -340,13 +342,23 @@ Rectangle {
             border.color: theme.warning
             border.width: 1
 
+            FluxIcon {
+                id: noticeIcon
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                name: "info"
+                size: 14
+                color: theme.warningText
+            }
+
             Text {
                 id: noticeText
                 anchors.fill: parent
-                anchors.leftMargin: 12
+                anchors.leftMargin: 34
                 anchors.rightMargin: 12
                 verticalAlignment: Text.AlignVCenter
-                text: "ℹ️ " + (root.hasViewer ? root.diffViewer.previewNotice : "")
+                text: root.hasViewer ? root.diffViewer.previewNotice : ""
                 color: theme.warningText
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
@@ -429,7 +441,7 @@ Rectangle {
                 visible: root.activeTab === "preview" && !root.hasVisual && !root.hasArchive && !root.hasFont
                 diffViewer: root.diffViewer
                 monoFont: root.monoFont
-                fileKindIcon: root.kindIcon(root.fileKind)
+                fileKindIconName: root.kindIconName(root.fileKind)
                 hasHex: root.hasHex
                 onSwitchToHexRequested: root.activeTab = "hex"
             }

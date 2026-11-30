@@ -68,11 +68,11 @@ Rectangle {
                 anchors.rightMargin: 8
                 spacing: 7
 
-                Text {
-                    text: wipCard.isExpanded ? "▾" : "▸"
+                FluxIcon {
+                    theme: wipCard.theme
+                    name: wipCard.isExpanded ? "chevron-down" : "chevron-right"
+                    size: 13
                     color: wipCard.theme.textMuted
-                    font.pixelSize: 11
-                    font.bold: true
                 }
 
                 Rectangle {

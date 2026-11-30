@@ -91,7 +91,8 @@ Dialog {
 
     header: FluxModalHeader {
         implicitHeight: 46
-        titleText: qsTr("✏️ Edit commit message")
+        iconName: "edit"
+        titleText: qsTr("Edit commit message")
         onCloseRequested: root.close()
     }
 
@@ -314,9 +315,11 @@ Dialog {
                 anchors.margins: 10
                 spacing: 8
 
-                Text {
-                    text: root.isHead ? "ℹ️" : "⚠️"
-                    font.pixelSize: 13
+                FluxIcon {
+                    theme: root.theme
+                    name: root.isHead ? "info" : "warning"
+                    size: 15
+                    color: root.isHead ? root.theme.accentCyan : root.theme.warning
                     Layout.alignment: Qt.AlignTop
                 }
 
@@ -367,7 +370,7 @@ Dialog {
         FluxActionButton {
             text: root.isSaving
                 ? qsTr("Saving...")
-                : (root.isHead ? qsTr("✓ Save changes") : qsTr("✓ Save and rewrite"))
+                : (root.isHead ? qsTr("Save changes") : qsTr("Save and rewrite"))
             Layout.preferredHeight: 34
             enabled: root.canSubmit
             baseColor: root.theme.accentPurple

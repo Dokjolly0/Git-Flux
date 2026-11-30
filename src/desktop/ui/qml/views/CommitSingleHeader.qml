@@ -24,7 +24,7 @@ ColumnLayout {
 
         Text {
             text: header.isStashSelected
-                ? ("📦 " + (header.selectedCommit.stashSelector || "stash@{0}") + ":")
+                ? ((header.selectedCommit.stashSelector || "stash@{0}") + ":")
                 : "commit: "
             color: header.isStashSelected ? header.theme.warning : header.theme.textMuted
             font.pixelSize: 12
@@ -55,7 +55,7 @@ ColumnLayout {
             Text {
                 id: popStashQuickText
                 anchors.centerIn: parent
-                text: "↩ Pop"
+                text: "Pop"
                 color: header.theme.successText
                 font.pixelSize: 11
                 font.bold: true
@@ -88,7 +88,7 @@ ColumnLayout {
             Text {
                 id: applyStashQuickText
                 anchors.centerIn: parent
-                text: "📋 Apply"
+                text: "Apply"
                 color: header.theme.infoText
                 font.pixelSize: 11
                 font.bold: true
@@ -121,7 +121,7 @@ ColumnLayout {
             Text {
                 id: dropStashQuickText
                 anchors.centerIn: parent
-                text: "🗑 Drop"
+                text: "Drop"
                 color: header.theme.dangerText
                 font.pixelSize: 11
                 font.bold: true
@@ -154,7 +154,7 @@ ColumnLayout {
             Text {
                 id: editMsgText
                 anchors.centerIn: parent
-                text: qsTr("✏ Edit")
+                text: qsTr("Edit")
                 color: header.theme.accentPurple
                 font.pixelSize: 11
                 font.bold: true
@@ -184,9 +184,12 @@ ColumnLayout {
             RowLayout {
                 anchors.centerIn: parent
                 spacing: 4
-                Text {
-                    text: "🌿"
-                    font.pixelSize: 11
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: header.theme
+                    name: "branch"
+                    size: 12
+                    color: header.theme.textSecondary
                 }
                 Text {
                     id: createBranchHereText

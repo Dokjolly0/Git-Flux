@@ -12,6 +12,54 @@ Item {
         property bool badgeIsHead: false
     }
 
+    // Badge content: optional leading/trailing icons (FluxIcons.js names) around an elided label
+    component BadgeLabel: Row {
+        id: badgeLabel
+        property string leadingIconName: ""
+        property string trailingIconName: ""
+        property string text: ""
+        property color textColor: refCell.theme.selectionText
+        property int fontWeight: Font.Bold
+        property real maxWidth: 1000
+
+        readonly property real iconsWidth: (leadingIconName.length > 0 ? 12 + spacing : 0)
+            + (trailingIconName.length > 0 ? 12 + spacing : 0)
+        // Width needed to show everything without eliding
+        readonly property real naturalWidth: badgeLabelText.implicitWidth + iconsWidth
+        readonly property bool truncated: badgeLabelText.truncated
+
+        spacing: 4
+
+        FluxIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: badgeLabel.leadingIconName.length > 0
+            theme: refCell.theme
+            name: badgeLabel.leadingIconName
+            size: 12
+            color: badgeLabel.textColor
+        }
+
+        Text {
+            id: badgeLabelText
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, Math.min(implicitWidth, badgeLabel.maxWidth - badgeLabel.iconsWidth))
+            text: badgeLabel.text
+            color: badgeLabel.textColor
+            font.pixelSize: 11
+            font.weight: badgeLabel.fontWeight
+            elide: Text.ElideMiddle
+        }
+
+        FluxIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: badgeLabel.trailingIconName.length > 0
+            theme: refCell.theme
+            name: badgeLabel.trailingIconName
+            size: 12
+            color: badgeLabel.textColor
+        }
+    }
+
     required property FluxTheme theme
     property string sha: ""
     property string subject: ""
@@ -102,7 +150,7 @@ Item {
                     refCell.width - 6 - refCell.minConnectorWidth
                         - (moreChip.visible ? moreChip.width + badgeRow.spacing : 0)
                         - (commitCountBadge.visible ? commitCountBadge.width + countRightConnector.width + 6 : 0),
-                    decText.implicitWidth + 14))
+                    decText.naturalWidth + 14))
 
                 ToolTip.visible: badgeMouse.containsMouse && decText.truncated && refCell.draggingBranchName === ""
                 ToolTip.delay: 400
@@ -128,16 +176,14 @@ Item {
                 badgeType: modelData.type || "local"
                 badgeIsHead: modelData.isHead || false
 
-                Text {
+                BadgeLabel {
                     id: decText
                     anchors.centerIn: parent
-                    width: parent.width - 8
-                    text: branchBadge.isHoveredTarget ? ("🔀 " + (branchBadge.modelData.name || "")) : (branchBadge.modelData.label || branchBadge.modelData.name || "")
-                    color: branchBadge.isHoveredTarget ? refCell.theme.selectionText : (branchBadge.modelData.fgColor || refCell.theme.selectionText)
-                    font.pixelSize: 11
-                    font.bold: true
-                    elide: Text.ElideMiddle
-                    horizontalAlignment: Text.AlignHCenter
+                    maxWidth: parent.width - 8
+                    leadingIconName: branchBadge.isHoveredTarget ? "merge" : (branchBadge.modelData.iconName || "")
+                    trailingIconName: branchBadge.isHoveredTarget ? "" : (branchBadge.modelData.trailingIconName || "")
+                    text: branchBadge.isHoveredTarget ? (branchBadge.modelData.name || "") : (branchBadge.modelData.label || branchBadge.modelData.name || "")
+                    textColor: branchBadge.isHoveredTarget ? refCell.theme.selectionText : (branchBadge.modelData.fgColor || refCell.theme.selectionText)
                 }
 
                 MouseArea {
@@ -254,23 +300,22 @@ Item {
                             required property int index
                             readonly property bool isPrimary: index === refCell.primaryIndex
                             height: 22
-                            width: Math.min(360, extraText.implicitWidth + 14)
+                            width: Math.min(360, extraText.naturalWidth + 14)
                             radius: 4
                             color: modelData.bgColor || refCell.theme.accentBlue
                             border.color: (extraMouse.containsMouse || isPrimary) ? refCell.theme.selectionText : (modelData.borderColor || refCell.theme.accentCyan)
                             border.width: isPrimary ? 2 : 1
 
-                            Text {
+                            BadgeLabel {
                                 id: extraText
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.leftMargin: 7
-                                width: parent.width - 14
+                                maxWidth: parent.width - 14
+                                leadingIconName: extraRefBadge.modelData.iconName || ""
+                                trailingIconName: extraRefBadge.modelData.trailingIconName || ""
                                 text: extraRefBadge.modelData.label || extraRefBadge.modelData.name || ""
-                                color: extraRefBadge.modelData.fgColor || refCell.theme.selectionText
-                                font.pixelSize: 11
-                                font.bold: true
-                                elide: Text.ElideMiddle
+                                textColor: extraRefBadge.modelData.fgColor || refCell.theme.selectionText
                             }
 
                             MouseArea {
@@ -319,7 +364,7 @@ Item {
                 + (commitCountBadge.visible ? commitCountBadge.width + countRightConnector.width + 6 : 0)
             readonly property int desiredWidth: Math.min(
                 Math.max(0, refCell.width - 6 - refCell.minConnectorWidth - usedWidth),
-                hoverBranchText.implicitWidth + 14)
+                hoverBranchText.naturalWidth + 14)
 
             visible: refCell.showHoverBranchBadge && desiredWidth >= 28
             height: 22
@@ -331,16 +376,14 @@ Item {
             opacity: 0.88
             clip: true
 
-            Text {
+            BadgeLabel {
                 id: hoverBranchText
                 anchors.centerIn: parent
-                width: Math.max(0, parent.width - 8)
-                text: "🌿 " + refCell.inferredBranch
-                color: refCell.theme.textSecondary
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                elide: Text.ElideMiddle
-                horizontalAlignment: Text.AlignHCenter
+                maxWidth: Math.max(0, parent.width - 8)
+                leadingIconName: "branch"
+                text: refCell.inferredBranch
+                textColor: refCell.theme.textSecondary
+                fontWeight: Font.DemiBold
             }
         }
     }

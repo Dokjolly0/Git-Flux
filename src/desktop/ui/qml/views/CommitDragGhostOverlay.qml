@@ -38,15 +38,17 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: 8
 
-        Text {
-            text: (dragGhostBadge.hoveredTargetBranch !== "") ? "🔀" : "🌿"
-            font.pixelSize: 13
+        FluxIcon {
+            theme: dragGhostBadge.theme
+            name: (dragGhostBadge.hoveredTargetBranch !== "") ? "merge" : "branch"
+            size: 14
+            color: dragGhostBadge.theme.selectionText
         }
 
         Text {
             id: dragGhostLabel
             text: (dragGhostBadge.hoveredTargetBranch !== "")
-                ? (qsTr("%1 ➔ %2 (Release to merge)").arg(dragGhostBadge.draggingBranchName).arg(dragGhostBadge.hoveredTargetBranch))
+                ? (qsTr("%1 → %2 (Release to merge)").arg(dragGhostBadge.draggingBranchName).arg(dragGhostBadge.hoveredTargetBranch))
                 : (qsTr("%1 (Drag onto another branch)").arg(dragGhostBadge.draggingBranchName))
             color: dragGhostBadge.theme.selectionText
             font.pixelSize: 11

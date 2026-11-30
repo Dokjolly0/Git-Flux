@@ -28,7 +28,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("📦 Stash management")
+        iconName: "stash"
+        titleText: qsTr("Stash management")
         onCloseRequested: root.close()
     }
 
@@ -62,7 +63,8 @@ Dialog {
                     }
 
                     FluxActionButton {
-                        text: qsTr("📦 Save stash")
+                        iconName: "stash"
+                        text: qsTr("Save stash")
                         Layout.preferredHeight: 36
                         leftPadding: 14
                         rightPadding: 14
@@ -243,7 +245,7 @@ Dialog {
                                     spacing: 8
                                     Text {
                                         visible: model.branchName.length > 0
-                                        text: "🌿 " + model.branchName
+                                        text: model.branchName
                                         color: root.theme.infoText
                                         font.pixelSize: 10
                                     }
@@ -300,7 +302,7 @@ Dialog {
                             }
 
                             FluxActionButton {
-                                text: "🗑"
+                                iconName: "delete"
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: 28
                                 leftPadding: 0
@@ -353,7 +355,7 @@ Dialog {
 
             Text {
                 Layout.fillWidth: true
-                text: (root.stashManager && root.stashManager.hasError) ? ("⚠ " + root.stashManager.errorMessage) : ""
+                text: (root.stashManager && root.stashManager.hasError) ? root.stashManager.errorMessage : ""
                 color: root.theme.danger
                 font.pixelSize: 11
                 elide: Text.ElideRight

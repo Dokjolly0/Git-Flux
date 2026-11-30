@@ -740,20 +740,19 @@ namespace gf::desktop
             badge[QStringLiteral("type")] = QStringLiteral("local");
             badge[QStringLiteral("isHead")] = lb.isHead;
             badge[QStringLiteral("isOrphan")] = isPages;
+            // Icons are app icon names (desktop FluxIcons.js): the label stays plain text
+            badge[QStringLiteral("label")] = lb.name;
+            badge[QStringLiteral("iconName")] = lb.isHead ? QStringLiteral("check")
+                : (isPages ? QStringLiteral("file-text") : QString());
+            badge[QStringLiteral("trailingIconName")] = QStringLiteral("monitor");
             if (isPages)
             {
-                badge[QStringLiteral("label")] = lb.isHead
-                    ? QStringLiteral("✓ 📄 %1 💻").arg(lb.name)
-                    : QStringLiteral("📄 %1 💻").arg(lb.name);
                 badge[QStringLiteral("bgColor")] = QStringLiteral("#2E1065");
                 badge[QStringLiteral("borderColor")] = QStringLiteral("#A855F7");
                 badge[QStringLiteral("fgColor")] = QStringLiteral("#E9D5FF");
             }
             else
             {
-                badge[QStringLiteral("label")] = lb.isHead
-                    ? QStringLiteral("✓ %1 💻").arg(lb.name)
-                    : QStringLiteral("%1 💻").arg(lb.name);
                 badge[QStringLiteral("bgColor")] = lb.isHead ? QStringLiteral("#0E7490") : QStringLiteral("#064E3B");
                 badge[QStringLiteral("borderColor")] = lb.isHead ? QStringLiteral("#06B6D4") : QStringLiteral("#10B981");
                 badge[QStringLiteral("fgColor")] = QStringLiteral("#FFFFFF");
@@ -770,16 +769,17 @@ namespace gf::desktop
             badge[QStringLiteral("type")] = QStringLiteral("remote");
             badge[QStringLiteral("isHead")] = rb.isHead;
             badge[QStringLiteral("isOrphan")] = isPages;
+            badge[QStringLiteral("label")] = cleanName;
+            badge[QStringLiteral("iconName")] = isPages ? QStringLiteral("file-text") : QString();
+            badge[QStringLiteral("trailingIconName")] = QStringLiteral("cloud");
             if (isPages)
             {
-                badge[QStringLiteral("label")] = QStringLiteral("📄 %1 ☁").arg(cleanName);
                 badge[QStringLiteral("bgColor")] = QStringLiteral("#2E1065");
                 badge[QStringLiteral("borderColor")] = QStringLiteral("#A855F7");
                 badge[QStringLiteral("fgColor")] = QStringLiteral("#E9D5FF");
             }
             else
             {
-                badge[QStringLiteral("label")] = QStringLiteral("%1 ☁").arg(cleanName);
                 badge[QStringLiteral("bgColor")] = QStringLiteral("#1E293B");
                 badge[QStringLiteral("borderColor")] = QStringLiteral("#3B82F6");
                 badge[QStringLiteral("fgColor")] = QStringLiteral("#93C5FD");
@@ -794,7 +794,8 @@ namespace gf::desktop
             badge[QStringLiteral("type")] = QStringLiteral("stash");
             badge[QStringLiteral("isHead")] = false;
             badge[QStringLiteral("isOrphan")] = false;
-            badge[QStringLiteral("label")] = QStringLiteral("📦 %1").arg(selector);
+            badge[QStringLiteral("label")] = selector;
+            badge[QStringLiteral("iconName")] = QStringLiteral("stash");
             badge[QStringLiteral("bgColor")] = QStringLiteral("#451A03");
             badge[QStringLiteral("borderColor")] = QStringLiteral("#F59E0B");
             badge[QStringLiteral("fgColor")] = QStringLiteral("#FDE68A");
@@ -807,7 +808,8 @@ namespace gf::desktop
             badge[QStringLiteral("name")] = tb.name;
             badge[QStringLiteral("type")] = QStringLiteral("tag");
             badge[QStringLiteral("isHead")] = false;
-            badge[QStringLiteral("label")] = QStringLiteral("🏷 %1").arg(tb.name);
+            badge[QStringLiteral("label")] = tb.name;
+            badge[QStringLiteral("iconName")] = QStringLiteral("tag");
             badge[QStringLiteral("bgColor")] = QStringLiteral("#78350F");
             badge[QStringLiteral("borderColor")] = QStringLiteral("#F59E0B");
             badge[QStringLiteral("fgColor")] = QStringLiteral("#FEF3C7");

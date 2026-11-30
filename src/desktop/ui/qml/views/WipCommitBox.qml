@@ -75,8 +75,8 @@ Rectangle {
             variant: "success"
             cornerRadius: 8
             fontPixelSize: 11
-            iconText: "✓"
-            iconPixelSize: 12
+            iconName: "commit"
+            iconSize: 14
             iconColor: enabled ? commitBox.theme.selectionText : commitBox.theme.textMuted
             baseColor: commitBox.theme.success
             hoverColor: commitBox.theme.accentTeal

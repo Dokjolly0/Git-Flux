@@ -9,6 +9,7 @@ Rectangle {
     FluxTheme { id: theme }
 
     property string text: ""
+    property string iconName: "" // FluxIcons.js, shown before the main label
     property bool mainEnabled: true
     property color textColor: theme.textPrimary
     property string tooltipText: ""
@@ -50,13 +51,24 @@ Rectangle {
                 radius: theme.radiusSm
                 Behavior on color { ColorAnimation { duration: theme.animFast } }
             }
-            contentItem: Text {
-                text: mainBtn.text
-                color: mainBtn.enabled ? root.textColor : theme.textMuted
-                font.pixelSize: 11
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Row {
+                spacing: 6
+
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.iconName.length > 0
+                    name: root.iconName
+                    size: 14
+                    color: mainBtn.enabled ? root.textColor : theme.textMuted
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: mainBtn.text
+                    color: mainBtn.enabled ? root.textColor : theme.textMuted
+                    font.pixelSize: 11
+                    font.bold: true
+                }
             }
             onClicked: root.mainClicked()
         }

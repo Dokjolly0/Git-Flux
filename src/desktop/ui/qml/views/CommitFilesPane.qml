@@ -26,20 +26,29 @@ Item {
         ? (!pathFiles || pathFiles.length === 0)
         : (!treeModel || treeModel.length === 0)
 
-    component FileStatusIcon: Text {
+    component FileStatusIcon: FluxIcon {
         property bool isConflicted: false
         property string status: "M"
         property bool rowHovered: false
 
-        text: {
-            if (isConflicted) return "⚔";
-            if (status === "A") return "➕";
-            if (status === "D") return "🗑️";
-            if (status === "R" || status === "C") return "⇄";
-            return "✏️";
+        function statusIconName() {
+            if (isConflicted) return "conflict";
+            if (status === "A") return "file-added";
+            if (status === "D") return "file-deleted";
+            if (status === "R" || status === "C") return "renamed";
+            return "file-modified";
         }
-        color: pane.theme.danger
-        font.pixelSize: 11
+
+        theme: pane.theme
+        name: statusIconName()
+        size: 14
+        color: {
+            if (isConflicted) return pane.theme.danger;
+            if (status === "A") return pane.theme.success;
+            if (status === "D") return pane.theme.danger;
+            if (status === "R" || status === "C") return pane.theme.accentCyan;
+            return pane.theme.warning;
+        }
         ToolTip.visible: isConflicted && rowHovered
         ToolTip.text: qsTr("In conflict: click to resolve")
     }
@@ -217,10 +226,12 @@ Item {
                 height: 20
                 radius: 3
                 color: discardBtnMouse.containsMouse ? pane.theme.dangerBg : "transparent"
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: "🗑️"
-                    font.pixelSize: 10
+                    theme: pane.theme
+                    name: "eraser"
+                    size: 12
+                    color: pane.theme.danger
                 }
                 MouseArea {
                     id: discardBtnMouse
@@ -399,18 +410,21 @@ Item {
                     spacing: 6
 
                     // FOLDER ROW CONTENT
-                    Text {
+                    FluxIcon {
                         visible: treeDelegate.isFolder
-                        text: modelData.isCollapsed ? "▸" : "▾"
+                        theme: pane.theme
+                        name: modelData.isCollapsed ? "chevron-right" : "chevron-down"
+                        size: 13
                         color: pane.theme.textMuted
-                        font.pixelSize: 11
                         Layout.preferredWidth: 12
                     }
 
-                    Text {
+                    FluxIcon {
                         visible: treeDelegate.isFolder
-                        text: "📁"
-                        font.pixelSize: 11
+                        theme: pane.theme
+                        name: modelData.isCollapsed ? "folder" : "folder-open"
+                        size: 14
+                        color: pane.theme.textSecondary
                     }
 
                     Text {

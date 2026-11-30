@@ -103,7 +103,7 @@ ColumnLayout {
                         Layout.preferredWidth: 16
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.status === "added" ? "+"
-                            : (modelData.status === "removed" ? "−"
+                            : (modelData.status === "removed" ? "-"
                                : (modelData.status === "modified" ? "~" : "•"))
                         color: modelData.status === "added" ? archiveRoot.theme.success
                              : (modelData.status === "removed" ? archiveRoot.theme.danger

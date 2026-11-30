@@ -20,7 +20,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("⚙ Branch management & remote sync")
+        iconName: "branch"
+        titleText: qsTr("Branch management & remote sync")
         onCloseRequested: root.close()
     }
 
@@ -53,7 +54,8 @@ Dialog {
 
                 FluxActionButton {
                     visible: root.branchManager && root.branchManager.remoteUrl && root.branchManager.remoteUrl.startsWith("http")
-                    text: qsTr("🔑 Switch to SSH")
+                    iconName: "key"
+                    text: qsTr("Switch to SSH")
                     Layout.preferredHeight: 30
                     leftPadding: 10
                     rightPadding: 10
@@ -68,7 +70,8 @@ Dialog {
                 }
 
                 FluxActionButton {
-                    text: "⬇ Fetch"
+                    iconName: "fetch"
+                    text: "Fetch"
                     Layout.preferredHeight: 30
                     leftPadding: 12
                     rightPadding: 12
@@ -79,7 +82,8 @@ Dialog {
                 }
 
                 FluxActionButton {
-                    text: "⬇ Pull"
+                    iconName: "pull"
+                    text: "Pull"
                     Layout.preferredHeight: 30
                     leftPadding: 12
                     rightPadding: 12
@@ -90,7 +94,8 @@ Dialog {
                 }
 
                 FluxActionButton {
-                    text: "⬆ Push"
+                    iconName: "push"
+                    text: "Push"
                     Layout.preferredHeight: 30
                     leftPadding: 12
                     rightPadding: 12
@@ -111,7 +116,8 @@ Dialog {
                 // If merge conflicts are present, show Abort button
                 FluxActionButton {
                     visible: root.branchManager && root.branchManager.hasConflicts
-                    text: qsTr("⚠ Cancel merge (Abort)")
+                    iconName: "warning"
+                    text: qsTr("Cancel merge (Abort)")
                     Layout.preferredHeight: 30
                     leftPadding: 12
                     rightPadding: 12
@@ -181,12 +187,12 @@ Dialog {
                             radius: 7
                             color: model.isCurrent ? root.theme.successBg : root.theme.card
 
-                            Text {
+                            FluxIcon {
                                 anchors.centerIn: parent
-                                text: model.isCurrent ? "✓" : "⎇"
+                                theme: root.theme
+                                name: model.isCurrent ? "check" : "branch"
+                                size: 13
                                 color: model.isCurrent ? root.theme.successText : root.theme.textSecondary
-                                font.bold: true
-                                font.pixelSize: 12
                             }
                         }
 
@@ -257,7 +263,7 @@ Dialog {
                         // Delete button
                         FluxActionButton {
                             visible: !model.isCurrent
-                            text: "🗑"
+                            iconName: "delete"
                             Layout.preferredHeight: 26
                             Layout.preferredWidth: 28
                             leftPadding: 0

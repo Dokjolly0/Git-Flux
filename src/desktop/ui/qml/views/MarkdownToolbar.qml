@@ -40,8 +40,9 @@ Rectangle {
             cornerRadius: 7
             enabled: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc && toolbarRoot.diffViewer.markdownToc.length > 0)
             opacity: enabled ? 1.0 : 0.45
-            iconText: "📑"
-            iconPixelSize: 10
+            iconName: "list"
+            iconSize: 13
+            iconColor: textColor
             text: {
                 const tocCount = (toolbarRoot.diffViewer && toolbarRoot.diffViewer.markdownToc) ? toolbarRoot.diffViewer.markdownToc.length : 0;
                 return qsTr("Contents%1").arg((tocCount > 0 ? (" (" + tocCount + ")") : ""));
@@ -62,8 +63,8 @@ Rectangle {
             horizontalPadding: 9
             contentSpacing: 5
             cornerRadius: 7
-            iconText: "●"
-            iconPixelSize: 8
+            iconName: "dot"
+            iconSize: 12
             iconColor: isActive ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.textMuted
             text: "Rich Diff" + (toolbarRoot.changedBlocksCount > 0 ? (" (" + toolbarRoot.changedBlocksCount + ")") : "")
             baseColor: isActive ? toolbarRoot.theme.successBg : toolbarRoot.theme.surface
@@ -89,7 +90,8 @@ Rectangle {
             baseBorderColor: toolbarRoot.theme.border
             textColor: toolbarRoot.theme.accentCyan
             fontBold: true
-            text: qsTr("↓ Next change")
+            iconName: "arrow-down"
+            text: qsTr("Next change")
             onClicked: toolbarRoot.jumpToNextChangeRequested()
         }
 
@@ -107,7 +109,9 @@ Rectangle {
             hoverColor: toolbarRoot.theme.cardHover
             baseBorderColor: toolbarRoot.theme.border
             textColor: toolbarRoot.theme.textSecondary
-            text: toolbarRoot.fullWidth ? qsTr("↔ Reader width") : qsTr("↔ Expand page")
+            iconName: "expand-horizontal"
+            iconColor: textColor
+            text: toolbarRoot.fullWidth ? qsTr("Reader width") : qsTr("Expand page")
             onClicked: toolbarRoot.toggleFullWidthRequested()
         }
 
@@ -169,7 +173,9 @@ Rectangle {
             baseBorderColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.accentTeal : toolbarRoot.theme.borderHighlight
             textColor: toolbarRoot.copiedWholeFile ? toolbarRoot.theme.successText : toolbarRoot.theme.textSecondary
             fontBold: toolbarRoot.copiedWholeFile
-            text: toolbarRoot.copiedWholeFile ? qsTr("✓ Copied!") : qsTr("📋 Copy .md")
+            iconName: toolbarRoot.copiedWholeFile ? "check" : "copy"
+            iconColor: textColor
+            text: toolbarRoot.copiedWholeFile ? qsTr("Copied!") : qsTr("Copy .md")
             onClicked: toolbarRoot.copyWholeRequested()
         }
     }

@@ -259,9 +259,11 @@ Item {
                             anchors.rightMargin: 8
                             spacing: 6
 
-                            Text {
-                                text: modelData.isDiagram ? "🔀" : "📄"
-                                font.pixelSize: 10
+                            FluxIcon {
+                                theme: blockDelegate.theme
+                                name: modelData.isDiagram ? "diagram" : "file-code"
+                                size: 12
+                                color: blockDelegate.theme.textMuted
                             }
 
                             Text {
@@ -292,7 +294,7 @@ Item {
                                 horizontalPadding: 8
                                 cornerRadius: 4
                                 fontPixelSize: 10
-                                text: codeCard.copiedBlock ? qsTr("✓ Copied") : qsTr("Copy")
+                                text: codeCard.copiedBlock ? qsTr("Copied") : qsTr("Copy")
                                 baseColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.border
                                 hoverColor: codeCard.copiedBlock ? blockDelegate.theme.successBg : blockDelegate.theme.borderHighlight
                                 baseBorderColor: codeCard.copiedBlock ? blockDelegate.theme.accentTeal : blockDelegate.theme.borderHighlight
@@ -373,20 +375,40 @@ Item {
                     anchors.topMargin: 7
                     spacing: 4
 
-                    Text {
+                    RowLayout {
                         visible: (modelData.alertType || "none") !== "none"
-                        text: {
-                            const a = modelData.alertType;
-                            if (a === "note") return qsTr("ℹ Note");
-                            if (a === "tip") return qsTr("💡 Tip");
-                            if (a === "important") return qsTr("❗ Important");
-                            if (a === "warning") return qsTr("⚠ Warning");
-                            if (a === "caution") return qsTr("🔥 Caution");
-                            return "";
+                        spacing: 6
+
+                        FluxIcon {
+                            function alertIconName(a) {
+                                if (a === "note") return "info";
+                                if (a === "tip") return "lightbulb";
+                                if (a === "important") return "important";
+                                if (a === "warning") return "warning";
+                                if (a === "caution") return "caution";
+                                return "";
+                            }
+
+                            theme: blockDelegate.theme
+                            name: alertIconName(modelData.alertType)
+                            size: Math.round(14 * blockDelegate.zoomScale)
+                            color: quoteRect.accentColor
                         }
-                        color: quoteRect.accentColor
-                        font.bold: true
-                        font.pixelSize: Math.round(12 * blockDelegate.zoomScale)
+
+                        Text {
+                            text: {
+                                const a = modelData.alertType;
+                                if (a === "note") return qsTr("Note");
+                                if (a === "tip") return qsTr("Tip");
+                                if (a === "important") return qsTr("Important");
+                                if (a === "warning") return qsTr("Warning");
+                                if (a === "caution") return qsTr("Caution");
+                                return "";
+                            }
+                            color: quoteRect.accentColor
+                            font.bold: true
+                            font.pixelSize: Math.round(12 * blockDelegate.zoomScale)
+                        }
                     }
 
                     Text {
@@ -424,13 +446,13 @@ Item {
                         border.color: modelData.taskChecked ? blockDelegate.theme.success : blockDelegate.theme.textPlaceholder
                         border.width: 1
 
-                        Text {
+                        FluxIcon {
                             visible: modelData.taskChecked === true
                             anchors.centerIn: parent
-                            text: "✓"
+                            theme: blockDelegate.theme
+                            name: "check"
+                            size: 11
                             color: blockDelegate.theme.textPrimary
-                            font.pixelSize: 10
-                            font.bold: true
                         }
                     }
 

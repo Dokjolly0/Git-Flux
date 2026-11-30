@@ -47,7 +47,7 @@ Dialog {
                 spacing: 10
 
                 Text {
-                    text: qsTr("⚔ Resolving conflicts:")
+                    text: qsTr("Resolving conflicts:")
                     color: root.theme.textPrimary
                     font.bold: true
                     font.pixelSize: 13
@@ -55,7 +55,7 @@ Dialog {
 
                 Text {
                     text: !root.conflictResolver ? ""
-                        : (root.conflictResolver.isLoading ? qsTr("⏳ Loading file...") : root.conflictResolver.currentFilePath)
+                        : (root.conflictResolver.isLoading ? qsTr("Loading file...") : root.conflictResolver.currentFilePath)
                     color: root.theme.borderFocus
                     font.bold: true
                     font.pixelSize: 13
@@ -86,7 +86,7 @@ Dialog {
                 }
 
                 FluxActionButton {
-                    text: "✕"
+                    iconName: "close"
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
                     leftPadding: 0
@@ -168,7 +168,7 @@ Dialog {
                                 Text {
                                     id: statusHunkText
                                     anchors.centerIn: parent
-                                    text: model.isResolved ? qsTr("✓ Resolved") : qsTr("⚠ To resolve")
+                                    text: model.isResolved ? qsTr("Resolved") : qsTr("To resolve")
                                     color: model.isResolved ? root.theme.successText : root.theme.dangerText
                                     font.bold: true
                                     font.pixelSize: 10
@@ -213,7 +213,7 @@ Dialog {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: qsTr("◀ Ours (Local / HEAD)")
+                                            text: qsTr("Ours (Local / HEAD)")
                                             color: root.theme.successText
                                             font.bold: true
                                             font.pixelSize: 11
@@ -276,7 +276,7 @@ Dialog {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: qsTr("Theirs (Incoming / Remote) ▶")
+                                            text: qsTr("Theirs (Incoming / Remote)")
                                             color: root.theme.accentPurple
                                             font.bold: true
                                             font.pixelSize: 11
@@ -413,7 +413,7 @@ Dialog {
 
             Text {
                 Layout.fillWidth: true
-                text: (root.conflictResolver && root.conflictResolver.hasError) ? ("⚠ " + root.conflictResolver.errorMessage) : ""
+                text: (root.conflictResolver && root.conflictResolver.hasError) ? root.conflictResolver.errorMessage : ""
                 color: root.theme.danger
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -427,7 +427,7 @@ Dialog {
 
             FluxActionButton {
                 id: applyBtn
-                text: qsTr("✓ Apply resolution and save")
+                text: qsTr("Apply resolution and save")
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16

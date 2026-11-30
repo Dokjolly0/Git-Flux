@@ -64,10 +64,12 @@ ColumnLayout {
             }
         }
 
-        Text {
+        FluxIcon {
             visible: Boolean(banner.branchManager && banner.branchManager.isLoadingMultiCommitFiles)
-            text: "⏳"
-            font.pixelSize: 11
+            theme: banner.theme
+            name: "loading"
+            size: 13
+            color: banner.theme.textMuted
         }
 
         Item { Layout.fillWidth: true }
@@ -80,12 +82,12 @@ ColumnLayout {
             border.color: clearMultiMa.containsMouse ? banner.theme.borderHighlight : "transparent"
             border.width: 1
 
-            Text {
+            FluxIcon {
                 anchors.centerIn: parent
-                text: "✕"
+                theme: banner.theme
+                name: "close"
+                size: 13
                 color: banner.theme.textMuted
-                font.pixelSize: 11
-                font.bold: true
             }
 
             MouseArea {
@@ -127,7 +129,7 @@ ColumnLayout {
                     color: banner.multiSelectViewMode === "total" ? banner.theme.accentBlue : (msTotalMa.containsMouse ? banner.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: qsTr("∑ Total")
+                        text: qsTr("Total")
                         color: banner.multiSelectViewMode === "total" ? banner.theme.selectionText : banner.theme.textMuted
                         font.pixelSize: 11
                         font.bold: banner.multiSelectViewMode === "total"
@@ -187,11 +189,12 @@ ColumnLayout {
                 id: branchFilterRow
                 anchors.centerIn: parent
                 spacing: 5
-                Text {
-                    text: branchFilterPill.isFilterOn ? "✓" : "○"
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: banner.theme
+                    name: branchFilterPill.isFilterOn ? "check" : "circle"
+                    size: 12
                     color: branchFilterPill.isFilterOn ? banner.theme.accentTeal : banner.theme.textMuted
-                    font.pixelSize: 10
-                    font.bold: true
                 }
                 Text {
                     text: qsTr("Only %1").arg(branchFilterPill.branchLabel)
@@ -233,10 +236,12 @@ ColumnLayout {
                 id: crossBranchRow
                 anchors.centerIn: parent
                 spacing: 5
-                Text {
-                    text: "⎇"
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: banner.theme
+                    name: "branch"
+                    size: 12
                     color: crossBranchPill.isCrossOn ? banner.theme.accentPurple : banner.theme.textMuted
-                    font.pixelSize: 11
                 }
                 Text {
                     text: "Cross-branch"
@@ -280,7 +285,7 @@ ColumnLayout {
         }
 
         Text {
-            text: banner.multiCommitsListExpanded ? qsTr("Hide commits ▴") : qsTr("Show commits ▾")
+            text: banner.multiCommitsListExpanded ? qsTr("Hide commits") : qsTr("Show commits")
             color: expandCommitsMa.containsMouse ? banner.theme.infoText : banner.theme.accentCyan
             font.pixelSize: 10
             font.bold: true

@@ -41,7 +41,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: qsTr("🏷 Create new tag")
+        iconName: "tag"
+        titleText: qsTr("Create new tag")
         onCloseRequested: root.close()
     }
 
@@ -148,7 +149,7 @@ Dialog {
 
         FluxActionButton {
             id: createBtn
-            text: qsTr("🏷 Create tag")
+            text: qsTr("Create tag")
             Layout.preferredHeight: 34
             Layout.preferredWidth: 124
             enabled: tagNameField.text.trim().length > 0

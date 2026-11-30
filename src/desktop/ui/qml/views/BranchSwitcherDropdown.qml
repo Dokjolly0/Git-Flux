@@ -55,14 +55,14 @@ Rectangle {
                     ? root.theme.dangerBg
                     : (root.isDetached ? root.theme.warningBg : root.theme.infoBg)
 
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: root.isDetached ? "⚠" : "⎇"
+                    theme: root.theme
+                    name: root.isDetached ? "warning" : "branch"
+                    size: 14
                     color: root.branchManager && root.branchManager.hasConflicts
                         ? root.theme.danger
                         : (root.isDetached ? root.theme.warning : root.theme.borderFocus)
-                    font.bold: true
-                    font.pixelSize: 12
                 }
             }
 
@@ -75,10 +75,11 @@ Rectangle {
                 Layout.maximumWidth: 170
             }
 
-            Text {
-                text: "▾"
+            FluxIcon {
+                theme: root.theme
+                name: "chevron-down"
+                size: 13
                 color: branchPopup.opened ? root.theme.borderFocus : root.theme.textSecondary
-                font.pixelSize: 10
                 rotation: branchPopup.opened ? 180 : 0
 
                 Behavior on rotation {
@@ -210,14 +211,14 @@ Rectangle {
                             radius: root.theme.radiusXs
                             color: model.isCurrent ? root.theme.successBg : "transparent"
 
-                            Text {
+                            FluxIcon {
                                 anchors.centerIn: parent
-                                text: model.isCurrent ? "✓" : "⎇"
+                                theme: root.theme
+                                name: model.isCurrent ? "check" : "branch"
+                                size: 13
                                 color: model.isCurrent
                                     ? root.theme.successText
                                     : (model.isRemote ? root.theme.textMuted : root.theme.textSecondary)
-                                font.bold: true
-                                font.pixelSize: 11
                             }
                         }
 

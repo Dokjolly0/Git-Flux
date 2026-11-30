@@ -212,7 +212,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         RichPreviewPillButton {
-                            text: "↗"
+                            iconName: "open-external"
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Open previous version")
                             onClicked: if (imgPreviewRoot.diffViewer) imgPreviewRoot.diffViewer.openPreviewExternally("old")
@@ -282,7 +282,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         RichPreviewPillButton {
-                            text: "↗"
+                            iconName: "open-external"
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Open current version")
                             onClicked: if (imgPreviewRoot.diffViewer) imgPreviewRoot.diffViewer.openPreviewExternally("new")
@@ -367,12 +367,12 @@ Item {
                         color: imgPreviewRoot.theme.surfaceElevated
                         border.color: imgPreviewRoot.theme.accentCyan
                         border.width: 2
-                        Text {
+                        FluxIcon {
                             anchors.centerIn: parent
-                            text: "↔"
+                            theme: imgPreviewRoot.theme
+                            name: "expand-horizontal"
+                            size: 15
                             color: imgPreviewRoot.theme.accentCyan
-                            font.pixelSize: 13
-                            font.bold: true
                         }
                     }
                 }
@@ -399,7 +399,7 @@ Item {
                 implicitWidth: swLbl1.implicitWidth + 12
                 radius: 5
                 color: Qt.alpha(imgPreviewRoot.theme.dangerBg, 0.85)
-                Text { id: swLbl1; anchors.centerIn: parent; text: qsTr("◀ BEFORE"); color: imgPreviewRoot.theme.dangerText; font.pixelSize: 10; font.bold: true }
+                Text { id: swLbl1; anchors.centerIn: parent; text: qsTr("BEFORE"); color: imgPreviewRoot.theme.dangerText; font.pixelSize: 10; font.bold: true }
             }
             Rectangle {
                 anchors.right: parent.right
@@ -409,7 +409,7 @@ Item {
                 implicitWidth: swLbl2.implicitWidth + 12
                 radius: 5
                 color: Qt.alpha(imgPreviewRoot.theme.successBg, 0.85)
-                Text { id: swLbl2; anchors.centerIn: parent; text: qsTr("AFTER ▶"); color: imgPreviewRoot.theme.successText; font.pixelSize: 10; font.bold: true }
+                Text { id: swLbl2; anchors.centerIn: parent; text: qsTr("AFTER"); color: imgPreviewRoot.theme.successText; font.pixelSize: 10; font.bold: true }
             }
         }
     }

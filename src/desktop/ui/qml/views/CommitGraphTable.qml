@@ -288,8 +288,12 @@ ColumnLayout {
                 ColumnLayout {
                     anchors.centerIn: parent
                     spacing: 10
-                    Text {
-                        text: "📜"; font.pixelSize: 32; Layout.alignment: Qt.AlignHCenter
+                    FluxIcon {
+                        theme: graphCol.theme
+                        name: "history"
+                        size: 34
+                        color: graphCol.theme.textMuted
+                        Layout.alignment: Qt.AlignHCenter
                     }
                     Text {
                         text: qsTr("No commits found for this repository.")
@@ -301,7 +305,8 @@ ColumnLayout {
                     }
                     FluxActionButton {
                         Layout.alignment: Qt.AlignHCenter
-                        text: qsTr("🔄 Reload history")
+                        iconName: "refresh"
+                        text: qsTr("Reload history")
                         baseColor: graphCol.theme.surface
                         hoverColor: graphCol.theme.cardHover
                         baseBorderColor: graphCol.theme.info

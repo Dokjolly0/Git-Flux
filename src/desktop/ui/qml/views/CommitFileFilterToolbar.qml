@@ -34,7 +34,7 @@ ColumnLayout {
 
     component FileCategoryChip: Rectangle {
         property string categoryCode: "M"
-        property string iconText: "✏️"
+        property string iconName: "file-modified" // FluxIcons.js
         property string suffixText: ""
         property int count: 0
         property color activeBgColor: toolbar.theme.warningBg
@@ -54,9 +54,11 @@ ColumnLayout {
             id: chipRow
             anchors.centerIn: parent
             spacing: 4
-            Text {
-                text: iconText
-                font.pixelSize: 10
+            FluxIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: iconName
+                size: 13
+                color: labelColor
             }
             Text {
                 text: count + " " + suffixText
@@ -90,8 +92,12 @@ ColumnLayout {
                 id: totalChipRow
                 anchors.centerIn: parent
                 spacing: 5
-                Text {
-                    text: "📁"; font.pixelSize: 11
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: toolbar.theme
+                    name: "folder"
+                    size: 13
+                    color: toolbar.theme.textSecondary
                 }
                 Text {
                     text: qsTr("%1 files").arg(toolbar.totalFilesCount)
@@ -110,7 +116,7 @@ ColumnLayout {
 
         FileCategoryChip {
             categoryCode: "M"
-            iconText: "✏️"
+            iconName: "file-modified"
             suffixText: "mod"
             count: toolbar.modifiedFilesCount
             activeBgColor: toolbar.theme.warningBg
@@ -121,7 +127,7 @@ ColumnLayout {
 
         FileCategoryChip {
             categoryCode: "A"
-            iconText: "➕"
+            iconName: "file-added"
             suffixText: qsTr("new")
             count: toolbar.addedFilesCount
             activeBgColor: toolbar.theme.successBg
@@ -132,7 +138,7 @@ ColumnLayout {
 
         FileCategoryChip {
             categoryCode: "D"
-            iconText: "🗑️"
+            iconName: "file-deleted"
             suffixText: "del"
             count: toolbar.deletedFilesCount
             activeBgColor: toolbar.theme.dangerBg
@@ -143,7 +149,7 @@ ColumnLayout {
 
         FileCategoryChip {
             categoryCode: "R"
-            iconText: "⇄"
+            iconName: "renamed"
             suffixText: qsTr("renamed")
             count: toolbar.renamedFilesCount
             activeBgColor: toolbar.theme.infoBg
@@ -177,7 +183,7 @@ ColumnLayout {
                     color: toolbar.fileViewMode === "path" ? toolbar.theme.accentBlue : (pathTabMouse.containsMouse ? toolbar.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "☰ Path"
+                        text: "Path"
                         color: toolbar.fileViewMode === "path" ? toolbar.theme.selectionText : toolbar.theme.textMuted
                         font.pixelSize: 11
                         font.bold: toolbar.fileViewMode === "path"
@@ -198,7 +204,7 @@ ColumnLayout {
                     color: toolbar.fileViewMode === "tree" ? toolbar.theme.accentBlue : (treeTabMouse.containsMouse ? toolbar.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "🌲 Tree"
+                        text: "Tree"
                         color: toolbar.fileViewMode === "tree" ? toolbar.theme.selectionText : toolbar.theme.textMuted
                         font.pixelSize: 11
                         font.bold: toolbar.fileViewMode === "tree"
@@ -231,7 +237,7 @@ ColumnLayout {
             Text {
                 id: discardAllText
                 anchors.centerIn: parent
-                text: "🗑️ Discard All"
+                text: "Discard All"
                 color: toolbar.theme.selectionText
                 font.pixelSize: 10
                 font.bold: true
@@ -265,7 +271,7 @@ ColumnLayout {
             Text {
                 id: expText
                 anchors.centerIn: parent
-                text: toolbar.hasCollapsedFolders ? qsTr("⊞ Expand") : qsTr("⊟ Collapse")
+                text: toolbar.hasCollapsedFolders ? qsTr("Expand") : qsTr("Collapse")
                 color: toolbar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -299,9 +305,9 @@ ColumnLayout {
                 id: sortText
                 anchors.centerIn: parent
                 text: {
-                    if (toolbar.fileSortOrder === "name_asc") return "⇅ A-Z";
-                    if (toolbar.fileSortOrder === "name_desc") return "⇅ Z-A";
-                    return "⇅ Git";
+                    if (toolbar.fileSortOrder === "name_asc") return "A-Z";
+                    if (toolbar.fileSortOrder === "name_desc") return "Z-A";
+                    return "Git";
                 }
                 color: toolbar.fileSortOrder !== "git" ? toolbar.theme.accentCyan : toolbar.theme.textMuted
                 font.pixelSize: 10
@@ -333,9 +339,10 @@ ColumnLayout {
             anchors.rightMargin: 8
             spacing: 6
 
-            Text {
-                text: "🔍"
-                font.pixelSize: 11
+            FluxIcon {
+                theme: toolbar.theme
+                name: "search"
+                size: 13
                 color: toolbar.theme.textMuted
             }
 
@@ -372,12 +379,12 @@ ColumnLayout {
                 color: clearSearchMouse.containsMouse ? toolbar.theme.borderHighlight : "transparent"
                 visible: fileSearchInput.text !== ""
 
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: "✕"
+                    theme: toolbar.theme
+                    name: "close"
+                    size: 12
                     color: toolbar.theme.textMuted
-                    font.pixelSize: 10
-                    font.bold: true
                 }
 
                 MouseArea {

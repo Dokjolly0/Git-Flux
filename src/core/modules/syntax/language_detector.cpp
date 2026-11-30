@@ -84,34 +84,34 @@ namespace gf::core::syntax
         };
 
         constexpr auto kLanguageMetaTable = std::to_array<LangMeta>({
-            {Language::Cpp, "C++", "⚡"},
-            {Language::C, "C", "🅲"},
-            {Language::CSharp, "C#", "♯"},
-            {Language::Java, "Java", "☕"},
-            {Language::Kotlin, "Kotlin", "🅺"},
-            {Language::Swift, "Swift", "🦅"},
-            {Language::Python, "Python", "🐍"},
-            {Language::TypeScript, "TypeScript", "🟦"},
-            {Language::JavaScript, "JavaScript", "🟨"},
-            {Language::Rust, "Rust", "🦀"},
-            {Language::Go, "Go", "🐹"},
-            {Language::Ruby, "Ruby", "💎"},
-            {Language::Php, "PHP", "🐘"},
-            {Language::Html, "HTML", "🌐"},
-            {Language::Css, "CSS", "🎨"},
-            {Language::Json, "JSON", "📋"},
-            {Language::Yaml, "YAML", "📜"},
-            {Language::Xml, "XML", "📑"},
-            {Language::Xaml, "XAML", "📐"},
-            {Language::Sql, "SQL", "🗄️"},
-            {Language::Shell, "Bash", "🐚"},
-            {Language::PowerShell, "PowerShell", "💻"},
-            {Language::Qml, "QML", "🔮"},
-            {Language::Markdown, "Markdown", "📝"},
-            {Language::CMake, "CMake", "🛠️"},
-            {Language::Makefile, "Makefile", "⚙️"},
-            {Language::Docker, "Docker", "🐳"},
-            {Language::Git, "Git", "🌿"}
+            {Language::Cpp, "C++", "lang-code"},
+            {Language::C, "C", "lang-code"},
+            {Language::CSharp, "C#", "lang-code"},
+            {Language::Java, "Java", "lang-code"},
+            {Language::Kotlin, "Kotlin", "lang-code"},
+            {Language::Swift, "Swift", "lang-code"},
+            {Language::Python, "Python", "lang-code"},
+            {Language::TypeScript, "TypeScript", "lang-code"},
+            {Language::JavaScript, "JavaScript", "lang-code"},
+            {Language::Rust, "Rust", "lang-code"},
+            {Language::Go, "Go", "lang-code"},
+            {Language::Ruby, "Ruby", "lang-code"},
+            {Language::Php, "PHP", "lang-code"},
+            {Language::Html, "HTML", "lang-markup"},
+            {Language::Css, "CSS", "lang-style"},
+            {Language::Json, "JSON", "lang-data"},
+            {Language::Yaml, "YAML", "lang-data"},
+            {Language::Xml, "XML", "lang-markup"},
+            {Language::Xaml, "XAML", "lang-markup"},
+            {Language::Sql, "SQL", "lang-database"},
+            {Language::Shell, "Bash", "lang-shell"},
+            {Language::PowerShell, "PowerShell", "lang-shell"},
+            {Language::Qml, "QML", "lang-code"},
+            {Language::Markdown, "Markdown", "lang-markdown"},
+            {Language::CMake, "CMake", "lang-config"},
+            {Language::Makefile, "Makefile", "lang-config"},
+            {Language::Docker, "Docker", "lang-container"},
+            {Language::Git, "Git", "lang-git"}
         });
 
         template <std::size_t N>
@@ -205,7 +205,7 @@ namespace gf::core::syntax
     {
         if (filePath.empty())
         {
-            return {.language = Language::Unknown, .name = "Plain Text", .icon = "📄"};
+            return {.language = Language::Unknown, .name = "Plain Text", .icon = "file"};
         }
 
         const std::string_view fileName = extractFileName(filePath);
@@ -222,6 +222,6 @@ namespace gf::core::syntax
                 return {.language = meta.lang, .name = std::string(meta.name), .icon = std::string(meta.icon)};
             }
         }
-        return {.language = Language::Unknown, .name = "Plain Text", .icon = "📄"};
+        return {.language = Language::Unknown, .name = "Plain Text", .icon = "file"};
     }
 } // namespace gf::core::syntax

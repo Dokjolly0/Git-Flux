@@ -272,12 +272,12 @@ Rectangle {
                         radius: 4
                         color: resetColsBtn.containsMouse ? headerBar.theme.cardHover : "transparent"
                     }
-                    Text {
+                    FluxIcon {
                         anchors.centerIn: parent
-                        text: "↺"
+                        theme: headerBar.theme
+                        name: "reset"
+                        size: 13
                         color: resetColsBtn.containsMouse ? headerBar.theme.accentCyan : headerBar.theme.textMuted
-                        font.pixelSize: 12
-                        font.bold: true
                     }
                 }
             }

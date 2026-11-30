@@ -9,7 +9,7 @@ Flickable {
 
     property var diffViewer: null
     property string monoFont: "monospace"
-    property string fileKindIcon: "📦"
+    property string fileKindIconName: "file-binary" // FluxIcons.js
     property bool hasHex: false
 
     readonly property bool hasViewer: diffViewer !== null
@@ -49,10 +49,12 @@ Flickable {
                     radius: 10
                     color: metaRoot.theme.surfaceElevated
                     border.color: metaRoot.theme.border
-                    Text {
+                    FluxIcon {
                         anchors.centerIn: parent
-                        text: metaRoot.fileKindIcon
-                        font.pixelSize: 22
+                        theme: metaRoot.theme
+                        name: metaRoot.fileKindIconName
+                        size: 24
+                        color: metaRoot.theme.accentCyan
                     }
                 }
 
@@ -79,12 +81,14 @@ Flickable {
                     spacing: 6
                     RichPreviewPillButton {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
-                        text: qsTr("↗ Before")
+                        iconName: "open-external"
+                        text: qsTr("Before")
                         onClicked: if (metaRoot.diffViewer) metaRoot.diffViewer.openPreviewExternally("old")
                     }
                     RichPreviewPillButton {
                         visible: metaRoot.hasViewer && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
-                        text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? qsTr("↗ After") : qsTr("↗ Open in system")
+                        iconName: "open-external"
+                        text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? qsTr("After") : qsTr("Open in system")
                         active: true
                         onClicked: {
                             if (!metaRoot.diffViewer) return;
@@ -183,7 +187,8 @@ Flickable {
             spacing: 8
             Item { Layout.fillWidth: true }
             RichPreviewPillButton {
-                text: qsTr("🔍 Inspect bytes in hexadecimal (Hex)")
+                iconName: "file-binary"
+                text: qsTr("Inspect bytes in hexadecimal (Hex)")
                 onClicked: metaRoot.switchToHexRequested()
             }
             Item { Layout.fillWidth: true }

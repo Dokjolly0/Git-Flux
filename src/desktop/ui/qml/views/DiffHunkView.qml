@@ -80,7 +80,11 @@ Item {
                             anchors.leftMargin: 8
                             anchors.rightMargin: 8
                             spacing: 8
-                            Text { text: "🔍"; font.pixelSize: 10 }
+                            FluxIcon {
+                                name: "view-hunk"
+                                size: 12
+                                color: theme.borderFocus
+                            }
                             Text {
                                 text: modelData.header || ""
                                 color: hunkRoot.theme.borderFocus

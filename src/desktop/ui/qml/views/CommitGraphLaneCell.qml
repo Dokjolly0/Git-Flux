@@ -108,12 +108,12 @@ Item {
         color: laneCell.theme.warningBg
         border.color: laneCell.theme.warning
         border.width: 2
-        Text {
+        FluxIcon {
             anchors.centerIn: parent
-            text: "✎"
+            theme: laneCell.theme
+            name: "edit"
+            size: 11
             color: laneCell.theme.warningText
-            font.pixelSize: 10
-            font.bold: true
         }
     }
 
@@ -128,10 +128,12 @@ Item {
         color: laneCell.theme.warningBg
         border.color: laneCell.isSelected ? laneCell.theme.selectionText : laneCell.theme.warning
         border.width: laneCell.isSelected ? 2 : 1.5
-        Text {
+        FluxIcon {
             anchors.centerIn: parent
-            text: "📦"
-            font.pixelSize: 10
+            theme: laneCell.theme
+            name: "stash"
+            size: 11
+            color: laneCell.theme.warningText
         }
     }
 

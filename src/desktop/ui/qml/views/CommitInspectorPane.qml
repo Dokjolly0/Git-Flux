@@ -187,8 +187,11 @@ Rectangle {
         ColumnLayout {
             anchors.centerIn: parent
             spacing: 8
-            Text {
-                text: "👆"; font.pixelSize: 28; Layout.alignment: Qt.AlignHCenter
+            FluxIcon {
+                name: "pointer"
+                size: 30
+                color: theme.textMuted
+                Layout.alignment: Qt.AlignHCenter
             }
             Text {
                 text: qsTr("Select a commit to see its details and changed files.")

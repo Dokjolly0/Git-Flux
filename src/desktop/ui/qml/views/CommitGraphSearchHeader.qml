@@ -56,9 +56,10 @@ ColumnLayout {
             spacing: 8
             z: 1
 
-            Text {
-                text: "🔍"
-                font.pixelSize: 12
+            FluxIcon {
+                theme: searchHeader.theme
+                name: "search"
+                size: 14
                 color: commitFilterInput.activeFocus ? searchHeader.theme.accentCyan : searchHeader.theme.textMuted
             }
 
@@ -113,9 +114,9 @@ ColumnLayout {
                 visible: commitFilterInput.text.length > 0
                 Layout.preferredWidth: 20
                 Layout.preferredHeight: 20
-                iconText: "✕"
+                iconName: "close"
                 iconColor: searchHeader.theme.textMuted
-                iconPixelSize: 11
+                iconSize: 13
                 onClicked: commitFilterInput.text = ""
             }
 
@@ -150,8 +151,8 @@ ColumnLayout {
                 cornerRadius: 4
                 fontPixelSize: 10
                 fontBold: isHistoryActive
-                iconText: "📄"
-                iconPixelSize: 10
+                iconName: "history"
+                iconSize: 13
                 text: isHistoryActive ? qsTr("History active") : qsTr("File history (Ctrl+H)")
                 baseColor: isHistoryActive ? searchHeader.theme.infoBg : searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
@@ -177,8 +178,11 @@ ColumnLayout {
             anchors.rightMargin: 12
             spacing: 8
 
-            Text {
-                text: "📄"; font.pixelSize: 12
+            FluxIcon {
+                theme: searchHeader.theme
+                name: "file-text"
+                size: 14
+                color: searchHeader.theme.accentCyan
             }
             Text {
                 text: qsTr("File history:")
@@ -207,9 +211,9 @@ ColumnLayout {
                 contentSpacing: 4
                 cornerRadius: 3
                 fontPixelSize: 10
-                iconText: "✕"
+                iconName: "close"
                 iconColor: searchHeader.theme.danger
-                iconPixelSize: 10
+                iconSize: 12
                 text: qsTr("Close file history")
                 baseColor: searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
@@ -235,11 +239,11 @@ ColumnLayout {
             anchors.rightMargin: 12
             spacing: 10
 
-            Text {
-                text: "⚠"
+            FluxIcon {
+                theme: searchHeader.theme
+                name: "warning"
+                size: 18
                 color: searchHeader.theme.warning
-                font.pixelSize: 16
-                font.bold: true
             }
 
             ColumnLayout {
@@ -275,7 +279,7 @@ ColumnLayout {
                 Text {
                     id: detachedCreateText
                     anchors.centerIn: parent
-                    text: qsTr("🌿 Create branch here")
+                    text: qsTr("Create branch here")
                     color: searchHeader.theme.warningText
                     font.pixelSize: 11
                     font.bold: true
