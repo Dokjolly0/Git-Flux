@@ -178,13 +178,15 @@ namespace gf::desktop
         [[nodiscard]] QString previewNotice() const noexcept { return m_previewNotice; }
         [[nodiscard]] bool canRevealInFileManager() const noexcept { return m_canRevealInFileManager; }
 
-        void setViewMode(const QString& mode);
-        void setContextLines(int lines);
+        // Property setters also called as functions from QML (DiffToolbar, MarkdownToolbar,
+        // MarkdownPreviewView): they must stay invokable.
+    Q_INVOKABLE void setViewMode(const QString& mode);
+    Q_INVOKABLE void setContextLines(int lines);
     Q_INVOKABLE void expandContext(int delta = 15);
     Q_INVOKABLE void toggleFullContext();
-        void setMarkdownRendered(bool rendered);
-        void setShowMarkdownRichDiff(bool show);
-        void setRichPreviewRendered(bool rendered);
+    Q_INVOKABLE void setMarkdownRendered(bool rendered);
+    Q_INVOKABLE void setShowMarkdownRichDiff(bool show);
+    Q_INVOKABLE void setRichPreviewRendered(bool rendered);
     Q_INVOKABLE void openPreviewExternally(const QString& side = QStringLiteral("new"));
     Q_INVOKABLE void revealInFileManager() const;
     Q_INVOKABLE QString extractSelectedText(const QString& target,

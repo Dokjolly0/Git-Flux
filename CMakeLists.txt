@@ -669,6 +669,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/workspace_session_viewmodel_unit_tests.cpp
                 tests/unit/branch_manager_async_unit_tests.cpp
                 tests/unit/edit_commit_message_modal_unit_tests.cpp
+                tests/unit/qml_viewmodel_api_unit_tests.cpp
                 tests/unit/branch_manager_operations_unit_tests.cpp
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
