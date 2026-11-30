@@ -130,9 +130,14 @@ Item {
         color: root.theme.shadowBase
         opacity: 0.68
 
+        // The modal is a plain Item over the window (not a Popup): it must swallow hover and wheel,
+        // otherwise the views underneath keep showing hover states and tooltips and keep scrolling.
         MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
             onClicked: root.close()
+            onWheel: wheel => wheel.accepted = true
         }
     }
 
@@ -165,8 +170,11 @@ Item {
         }
 
         MouseArea {
-            // Prevent inside clicks from closing the modal
+            // Prevent inside clicks from closing the modal; swallow hover and wheel (see the backdrop)
             anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => wheel.accepted = true
         }
 
         ColumnLayout {

@@ -353,3 +353,88 @@ TEST_CASE (
     CHECK(sessionSpy.takeFirst().at(0).toStringList() == QStringList{QString::fromStdString(api.id.value())});
     CHECK_FALSE(modal->isVisible());
 }
+
+TEST_CASE (
+"QuickOpenModal blocks hover and wheel for the views underneath"
+,
+"[qml][ui][quickopen]"
+)
+ {
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    TestContext ctx;
+    QuickOpenViewModel vm(*ctx.groupService, *ctx.repoService);
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("quickOpenVm"), &vm);
+
+    // Stand-in for the Home: hover-enabled buttons (tooltips follow `hovered`) and a flickable
+    QQmlComponent underComponent(&engine);
+    underComponent.setData(R"(
+        import QtQuick
+        import QtQuick.Controls
+        Item {
+            width: 900; height: 640
+            property alias backdropButton: backdropButton
+            property alias centerButton: centerButton
+            property alias list: list
+            Button { id: backdropButton; x: 2; y: 2; width: 24; height: 24; hoverEnabled: true }
+            ListView {
+                id: list
+                x: 300; y: 40; width: 300; height: 400
+                model: 100
+                delegate: Button { width: 300; height: 30; hoverEnabled: true }
+            }
+            Button { id: centerButton; x: 430; y: 590; width: 40; height: 24; hoverEnabled: true }
+        }
+    )", QUrl());
+    INFO("QML errors: " << underComponent.errorString().toStdString());
+    std::unique_ptr<QObject> underObject(underComponent.create());
+    auto* under = qobject_cast<QQuickItem*>(underObject.get());
+    REQUIRE(under != nullptr);
+
+    const auto qmlPath = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views" / "QuickOpenModal.qml";
+    QQmlComponent component(&engine, QUrl::fromLocalFile(QString::fromStdString(qmlPath.string())));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> object(component.create());
+    auto* modal = qobject_cast<QQuickItem*>(object.get());
+    REQUIRE(modal != nullptr);
+
+    QQuickWindow window;
+    window.resize(900, 640);
+    under->setParentItem(window.contentItem());
+    modal->setParentItem(window.contentItem());
+    modal->setWidth(900);
+    modal->setHeight(640);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    QMetaObject::invokeMethod(modal, "open");
+
+    auto* backdropButton = under->property("backdropButton").value<QQuickItem*>();
+    auto* centerButton = under->property("centerButton").value<QQuickItem*>();
+    auto* list = under->property("list").value<QQuickItem*>();
+    REQUIRE(backdropButton != nullptr);
+    REQUIRE(centerButton != nullptr);
+    REQUIRE(list != nullptr);
+
+    // Over the darkened backdrop
+    QTest::mouseMove(&window, QPoint(14, 14));
+    QTest::qWait(20);
+    CHECK_FALSE(backdropButton->property("hovered").toBool());
+
+    // Over the modal container (footer area)
+    QTest::mouseMove(&window, QPoint(450, 602));
+    QTest::qWait(20);
+    CHECK_FALSE(centerButton->property("hovered").toBool());
+
+    // The wheel must not scroll what is underneath
+    // Header area of the modal: nothing there consumes the wheel on its own
+    const QPointF wheelPos(450, 70);
+    QWheelEvent wheel(wheelPos, window.mapToGlobal(wheelPos.toPoint()), QPoint(), QPoint(0, -360),
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(&window, &wheel);
+    QTest::qWait(50);
+    CHECK(list->property("contentY").toReal() == 0.0);
+}
