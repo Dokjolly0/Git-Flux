@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../themes"
-import "FluxUiUtils.js" as UiUtils
+import GitFlux.Native
 
 // General area: interface language and the default clone folder.
 ColumnLayout {

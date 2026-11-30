@@ -1,5 +1,5 @@
 import QtQuick
-import "SmoothScrollRegistry.js" as Registry
+import GitFlux.Native
 
 // Smooth, kinetic touchpad scrolling for a Flickable / ListView / ScrollView.
 //
@@ -73,16 +73,16 @@ WheelHandler {
     onFlickableChanged: _register()
     Component.onDestruction: {
         stop();
-        Registry.unregister(_registeredFlickable, scroller);
+        SmoothScrollRegistry.unregisterOwner(_registeredFlickable, scroller);
     }
 
     function _register() {
         if (_registeredFlickable === flickable) {
             return;
         }
-        Registry.unregister(_registeredFlickable, scroller);
+        SmoothScrollRegistry.unregisterOwner(_registeredFlickable, scroller);
         _registeredFlickable = flickable;
-        Registry.register(flickable, scroller);
+        SmoothScrollRegistry.registerOwner(flickable, scroller);
     }
 
     function _isFlickable(item) {
@@ -215,7 +215,7 @@ WheelHandler {
             event.accepted = false;
             return;
         }
-        const active = Registry.activeScroller();
+        const active = SmoothScrollRegistry.activeScroller();
         if (event.phase === Qt.ScrollEnd) {
             if (active) {
                 active._endGesture();
@@ -229,7 +229,7 @@ WheelHandler {
                 active._gestureActive = false;
                 active.stop();
             }
-            Registry.setActiveScroller(null);
+            SmoothScrollRegistry.setActiveScroller(null);
             event.accepted = false;
             return;
         }
@@ -262,12 +262,12 @@ WheelHandler {
                 event.accepted = false;
                 return;
             }
-            owner = Registry.ownerOf(target) || scroller;
+            owner = SmoothScrollRegistry.ownerOf(target) || scroller;
             if (active && active !== owner) {
                 active.stop();
             }
             owner._startGesture(target, vertical);
-            Registry.setActiveScroller(owner);
+            SmoothScrollRegistry.setActiveScroller(owner);
         }
         owner._feed(dx, dy, event.phase === Qt.ScrollMomentum);
         event.accepted = true;

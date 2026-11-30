@@ -333,6 +333,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/theme/flux_icon_provider.cpp
             src/desktop/qml/flux_icon_catalog.cpp
             src/desktop/qml/native_qml_types.cpp
+            src/desktop/qml/ui_utils.cpp
+            src/desktop/qml/smooth_scroll_registry.cpp
             src/desktop/bootstrap/app_bootstrap.cpp
     )
     target_include_directories(gf_desktop_viewmodels PUBLIC
@@ -462,7 +464,6 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
             src/desktop/ui/qml/views/FluxBranchOpWatcher.qml
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
-            src/desktop/ui/qml/views/SmoothScrollRegistry.js
             src/desktop/ui/qml/views/FluxUiUtils.js
             src/desktop/ui/qml/views/FluxIcon.qml
             src/desktop/ui/qml/views/FluxIconDuoImage.qml
@@ -807,6 +808,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/diff_split_single_side_unit_tests.cpp
                 tests/unit/flux_icons_unit_tests.cpp
                 tests/unit/flux_icon_provider_unit_tests.cpp
+                tests/unit/ui_utils_unit_tests.cpp
                 tests/unit/branch_manager_operations_unit_tests.cpp
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp

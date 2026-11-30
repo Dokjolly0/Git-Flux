@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../themes"
-import "FluxUiUtils.js" as UiUtils
+import GitFlux.Native
 
 Rectangle {
     id: commitRow

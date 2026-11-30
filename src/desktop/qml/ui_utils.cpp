@@ -1,0 +1,104 @@
+#include "desktop/qml/ui_utils.hpp"
+
+#include <QRegularExpression>
+#include <QUrl>
+
+#include <algorithm>
+
+namespace gf::desktop
+{
+    namespace ui_utils
+    {
+        namespace
+        {
+            [[nodiscard]] qsizetype lastSeparator(const QString& path)
+            {
+                return std::max(path.lastIndexOf(QLatin1Char('/')), path.lastIndexOf(QLatin1Char('\\')));
+            }
+        } // namespace
+
+        QString urlToLocalPath(const QString& url)
+        {
+            QString p = url;
+            if (p.startsWith(QLatin1String("file:///")))
+            {
+                p = p.mid(8);
+                // Windows drive paths ("D:/x") have no leading slash; POSIX absolute paths keep theirs
+                static const QRegularExpression drive(QStringLiteral("^[A-Za-z]:"));
+                if (!drive.match(p).hasMatch())
+                {
+                    p.prepend(QLatin1Char('/'));
+                }
+            }
+            else if (p.startsWith(QLatin1String("file://")))
+            {
+                p = p.mid(7);
+            }
+            return QUrl::fromPercentEncoding(p.toUtf8());
+        }
+
+        QString localPathToUrl(const QString& path)
+        {
+            if (path.isEmpty())
+            {
+                return {};
+            }
+            QString p = path;
+            p.replace(QLatin1Char('\\'), QLatin1Char('/'));
+            return p.startsWith(QLatin1Char('/')) ? (QStringLiteral("file://") + p) : (QStringLiteral("file:///") + p);
+        }
+
+        QString getDirectory(const QString& path)
+        {
+            const qsizetype slash = lastSeparator(path);
+            return slash < 0 ? QString() : path.left(slash + 1);
+        }
+
+        QString getFilename(const QString& path)
+        {
+            const qsizetype slash = lastSeparator(path);
+            return slash < 0 ? path : path.mid(slash + 1);
+        }
+
+        int resolveStashIndex(const QString& selector)
+        {
+            static const QRegularExpression stash(QStringLiteral(R"(^stash@\{(\d+)\}$)"));
+            const auto m = stash.match(selector);
+            return m.hasMatch() ? m.captured(1).toInt() : 0;
+        }
+
+        bool isSameBranchRef(const QString& a, const QString& b)
+        {
+            if (a.isEmpty() || b.isEmpty())
+            {
+                return false;
+            }
+            if (a == b)
+            {
+                return true;
+            }
+            const auto clean = [](const QString& s)
+            {
+                return s.startsWith(QLatin1String("origin/")) ? s.mid(7) : s;
+            };
+            return clean(a) == clean(b);
+        }
+
+    } // namespace ui_utils
+
+    QmlUiUtils::QmlUiUtils(QObject* parent)
+        : QObject(parent)
+    {
+    }
+
+    QString QmlUiUtils::urlToLocalPath(const QVariant& url) const
+    {
+        return ui_utils::urlToLocalPath(url.typeId() == QMetaType::QUrl ? url.toUrl().toString() : url.toString());
+    }
+
+    QString QmlUiUtils::localPathToUrl(const QString& path) const { return ui_utils::localPathToUrl(path); }
+    QString QmlUiUtils::getDirectory(const QString& path) const { return ui_utils::getDirectory(path); }
+    QString QmlUiUtils::getFilename(const QString& path) const { return ui_utils::getFilename(path); }
+    int QmlUiUtils::resolveStashIndex(const QString& selector) const { return ui_utils::resolveStashIndex(selector); }
+    bool QmlUiUtils::isSameBranchRef(const QString& a, const QString& b) const { return ui_utils::isSameBranchRef(a, b); }
+} // namespace gf::desktop

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../themes"
-import "FluxUiUtils.js" as UiUtils
+import GitFlux.Native
 
 Item {
     id: refCell
