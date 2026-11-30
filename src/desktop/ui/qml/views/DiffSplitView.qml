@@ -10,6 +10,10 @@ ColumnLayout {
     readonly property var diffViewer: panel ? panel.diffViewer : null
     readonly property alias listView: splitListView
     readonly property alias overviewWidth: splitOverviewBar.width
+    // "right" (new file) / "left" (deleted file): only that column is shown, at full width
+    readonly property string singleSide: panel ? panel.splitSingleSide : ""
+    readonly property bool showLeft: singleSide !== "right"
+    readonly property bool showRight: singleSide !== "left"
 
     spacing: 0
 
@@ -26,12 +30,13 @@ ColumnLayout {
             spacing: 0
 
             Rectangle {
+                visible: splitRoot.showLeft
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: qsTr("Original (Base)")
+                    text: splitRoot.singleSide === "left" ? qsTr("Deleted file") : qsTr("Original (Base)")
                     color: splitRoot.theme.danger
                     font.pixelSize: 11
                     font.bold: true
@@ -39,18 +44,20 @@ ColumnLayout {
             }
 
             Rectangle {
+                visible: splitRoot.singleSide === ""
                 width: 1
                 Layout.fillHeight: true
                 color: splitRoot.theme.borderHighlight
             }
 
             Rectangle {
+                visible: splitRoot.showRight
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: qsTr("Modified (Head)")
+                    text: splitRoot.singleSide === "right" ? qsTr("New file") : qsTr("Modified (Head)")
                     color: splitRoot.theme.success
                     font.pixelSize: 11
                     font.bold: true
@@ -142,15 +149,19 @@ ColumnLayout {
                 id: splitRow
                 width: splitListView.width
                 isHeaderRow: modelData.isHunkHeader === true
-                readonly property real leftTextAreaWidth: Math.max(40, Math.floor(splitRow.width / 2) - 40)
-                readonly property real rightTextAreaWidth: Math.max(40, splitRow.width - Math.floor(splitRow.width / 2) - 41)
+                readonly property real leftTextAreaWidth: Math.max(40, (splitRoot.singleSide === "left"
+                    ? splitRow.width : Math.floor(splitRow.width / 2)) - 40)
+                readonly property real rightTextAreaWidth: Math.max(40, (splitRoot.singleSide === "right"
+                    ? splitRow.width : splitRow.width - Math.floor(splitRow.width / 2) - 1) - 40)
                 leftCodeEdit: leftCodeText
                 rightCodeEdit: rightCodeText
                 readonly property bool wrapEnabled: Boolean(splitRoot.panel && splitRoot.panel.effectiveWrap)
                 height: isHeaderRow
                     ? 28
                     : (wrapEnabled
-                        ? Math.max(20, leftCodeText.implicitHeight + 6, rightCodeText.implicitHeight + 6)
+                        ? Math.max(20,
+                                   splitRoot.showLeft ? leftCodeText.implicitHeight + 6 : 0,
+                                   splitRoot.showRight ? rightCodeText.implicitHeight + 6 : 0)
                         : 20)
                 color: splitRoot.theme.canvas
 
@@ -192,7 +203,10 @@ ColumnLayout {
                     // LEFT COLUMN
                     Rectangle {
                         id: leftColumn
-                        Layout.preferredWidth: Math.floor(splitRow.width / 2)
+                        objectName: "splitLeftColumn"
+                        visible: splitRoot.showLeft
+                        Layout.preferredWidth: splitRoot.singleSide === "left" ? splitRow.width : Math.floor(splitRow.width / 2)
+                        Layout.fillWidth: splitRoot.singleSide === "left"
                         Layout.fillHeight: true
                         color: modelData.leftBgColor || "transparent"
                         readonly property bool isEmptySide: modelData.leftKind === "empty"
@@ -263,6 +277,7 @@ ColumnLayout {
                     }
 
                     Rectangle {
+                        visible: splitRoot.singleSide === ""
                         width: 1
                         Layout.fillHeight: true
                         color: splitRoot.theme.borderSubtle
@@ -271,6 +286,8 @@ ColumnLayout {
                     // RIGHT COLUMN
                     Rectangle {
                         id: rightColumn
+                        objectName: "splitRightColumn"
+                        visible: splitRoot.showRight
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         color: modelData.rightBgColor || "transparent"
@@ -357,6 +374,7 @@ ColumnLayout {
             panel: splitRoot.panel
             listView: splitListView
             viewType: "split"
+            splitSingleSide: splitRoot.singleSide
             z: 5
         }
 

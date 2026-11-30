@@ -2695,14 +2695,24 @@ Autore: %1</translation>
 <context>
     <name>DiffSplitView</name>
     <message>
-        <location filename="../ui/qml/views/DiffSplitView.qml" line="+34"/>
+        <location filename="../ui/qml/views/DiffSplitView.qml" line="+39"/>
         <source>Original (Base)</source>
         <translation>Originale (Base)</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+0"/>
+        <source>Deleted file</source>
+        <translation>File eliminato</translation>
+    </message>
+    <message>
+        <location line="+21"/>
         <source>Modified (Head)</source>
         <translation>Modificato (Head)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>New file</source>
+        <translation>Nuovo file</translation>
     </message>
 </context>
 <context>
@@ -2826,7 +2836,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+277"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+286"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -2894,7 +2904,7 @@ Autore: %1</translation>
         <translation>%1 / 72 caratteri</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>E.g. feat(ui): improve commit dialog layout</source>
         <translation>Es. feat(ui): migliora layout modale commit</translation>
     </message>
@@ -4421,7 +4431,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenModal</name>
     <message>
-        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+202"/>
+        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+210"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
     </message>
@@ -4506,7 +4516,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Mancante</translation>
     </message>
     <message>
-        <location line="-508"/>
+        <location line="-516"/>
         <source>GROUPS</source>
         <translation>GRUPPI</translation>
     </message>
@@ -4516,7 +4526,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>REPOSITORY</translation>
     </message>
     <message>
-        <location line="+230"/>
+        <location line="+238"/>
         <source>Search groups and repositories...</source>
         <translation>Cerca gruppi e repository...</translation>
     </message>

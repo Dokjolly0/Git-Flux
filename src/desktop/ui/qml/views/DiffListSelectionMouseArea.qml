@@ -5,6 +5,8 @@ MouseArea {
     property var panel: null
     property ListView listView: null
     property string viewType: "inline" // "inline", "split", "blame"
+    // Split view showing one column only (added / deleted file): "left", "right" or "" for both
+    property string splitSingleSide: ""
 
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     hoverEnabled: true
@@ -19,6 +21,9 @@ MouseArea {
 
     function resolveTargetAt(mouseX) {
         if (viewType === "split") {
+            if (splitSingleSide !== "") {
+                return (mouseX < 40) ? "" : ("split-" + splitSingleSide);
+            }
             const mid = Math.floor(width / 2);
             if (mouseX < 40) return "";
             if (mouseX >= mid && mouseX < mid + 41) return "";

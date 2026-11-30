@@ -40,7 +40,14 @@ Rectangle {
     readonly property real inlineAvailWidth: Math.max(100, root.width - 108 - (inlineView ? inlineView.overviewWidth : 18))
     readonly property real inlineMaxScroll: root.effectiveWrap ? 0 : Math.max(0, maxCodeWidth - inlineAvailWidth)
 
-    readonly property real splitAvailWidth: Math.max(100, Math.floor((root.width - (splitView ? splitView.overviewWidth : 18)) / 2) - 44)
+    // Added / deleted files have content on one side only: the split view then shows that side
+    // at full width ("right" = new file, "left" = deleted file, "" = regular two-column split).
+    readonly property string splitSingleSide: (!root.diffViewer || root.diffViewer.isEmpty) ? ""
+        : (root.diffViewer.isNewFile ? "right" : (root.diffViewer.isDeletedFile ? "left" : ""))
+    readonly property real splitAvailWidth: {
+        const contentWidth = root.width - (splitView ? splitView.overviewWidth : 18);
+        return Math.max(100, (splitSingleSide !== "" ? contentWidth : Math.floor(contentWidth / 2)) - 44);
+    }
     readonly property real splitMaxScroll: root.effectiveWrap ? 0 : Math.max(0, maxCodeWidth - splitAvailWidth)
 
     readonly property real blameAvailWidth: Math.max(100, root.width - 320)
@@ -144,7 +151,9 @@ Rectangle {
             selFocusRow = blameView.listView.count - 1;
             selFocusCol = 1000000;
         } else if ((mode === "split" || mode === "") && splitView && splitView.listView.count > 0) {
-            if (selTarget !== "split-left" && selTarget !== "split-right") {
+            if (root.splitSingleSide !== "") {
+                selTarget = "split-" + root.splitSingleSide; // the only column shown
+            } else if (selTarget !== "split-left" && selTarget !== "split-right") {
                 selTarget = "split-right";
             }
             selHunkIndex = -1;
