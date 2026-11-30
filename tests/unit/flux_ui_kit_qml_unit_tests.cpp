@@ -31,7 +31,12 @@ TEST_CASE("Flux UI Kit QML components load and instantiate cleanly", "[qml][ui]"
 
     auto menuItemObj = requireValidComponent(qmlBaseDir / "views" / "FluxMenuItem.qml");
     CHECK_FALSE(menuItemObj->property("isDestructive").toBool());
-    menuItemObj->setProperty("text", QStringLiteral("🗑 Elimina branch..."));
+    // Explicit flag (icons are no longer part of the label)
+    menuItemObj->setProperty("destructive", true);
+    CHECK(menuItemObj->property("isDestructive").toBool());
+    menuItemObj->setProperty("destructive", false);
+    // Labels naming a destructive action are still recognised
+    menuItemObj->setProperty("text", QStringLiteral("Delete branch..."));
     CHECK(menuItemObj->property("isDestructive").toBool());
 
     auto separatorObj = requireValidComponent(qmlBaseDir / "views" / "FluxMenuSeparator.qml");

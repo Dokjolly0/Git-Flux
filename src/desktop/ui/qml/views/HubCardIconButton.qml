@@ -7,5 +7,6 @@ FluxIconButton {
     implicitHeight: 26
     iconColor: theme.textPrimary
     iconPixelSize: 11
+    iconSize: 14
     cornerRadius: 7
 }

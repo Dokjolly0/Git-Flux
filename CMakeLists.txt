@@ -460,6 +460,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
             src/desktop/ui/qml/views/SmoothScrollRegistry.js
             src/desktop/ui/qml/views/FluxUiUtils.js
+            src/desktop/ui/qml/views/FluxIcons.js
+            src/desktop/ui/qml/views/FluxIcon.qml
             src/desktop/ui/qml/views/FluxClipboard.qml
             src/desktop/ui/qml/views/CloneRepositoryModal.qml
             src/desktop/ui/qml/views/CloneProviderHeaderCard.qml
@@ -495,6 +497,128 @@ if (GF_BUILD_DESKTOP)
             assets/icons/providers/codeberg.png
             assets/icons/providers/server.png
             assets/icons/providers/url.png
+            # UI icons: Lucide v0.460.0 (ISC, see src/desktop/ui/qml/icons/LICENSE-lucide.txt)
+            src/desktop/ui/qml/icons/a-arrow-down.svg
+            src/desktop/ui/qml/icons/a-arrow-up.svg
+            src/desktop/ui/qml/icons/archive-restore.svg
+            src/desktop/ui/qml/icons/arrow-down-to-line.svg
+            src/desktop/ui/qml/icons/arrow-down.svg
+            src/desktop/ui/qml/icons/arrow-left-right.svg
+            src/desktop/ui/qml/icons/arrow-left.svg
+            src/desktop/ui/qml/icons/arrow-right-left.svg
+            src/desktop/ui/qml/icons/arrow-right.svg
+            src/desktop/ui/qml/icons/arrow-up-down.svg
+            src/desktop/ui/qml/icons/arrow-up-from-line.svg
+            src/desktop/ui/qml/icons/arrow-up-to-line.svg
+            src/desktop/ui/qml/icons/arrow-up.svg
+            src/desktop/ui/qml/icons/binary.svg
+            src/desktop/ui/qml/icons/braces.svg
+            src/desktop/ui/qml/icons/briefcase.svg
+            src/desktop/ui/qml/icons/check.svg
+            src/desktop/ui/qml/icons/cherry.svg
+            src/desktop/ui/qml/icons/chevron-down.svg
+            src/desktop/ui/qml/icons/chevron-left.svg
+            src/desktop/ui/qml/icons/chevron-right.svg
+            src/desktop/ui/qml/icons/chevron-up.svg
+            src/desktop/ui/qml/icons/circle-alert.svg
+            src/desktop/ui/qml/icons/circle-check.svg
+            src/desktop/ui/qml/icons/circle-dot.svg
+            src/desktop/ui/qml/icons/circle-x.svg
+            src/desktop/ui/qml/icons/circle.svg
+            src/desktop/ui/qml/icons/clipboard-paste.svg
+            src/desktop/ui/qml/icons/cloud-download.svg
+            src/desktop/ui/qml/icons/cloud.svg
+            src/desktop/ui/qml/icons/code-xml.svg
+            src/desktop/ui/qml/icons/columns-2.svg
+            src/desktop/ui/qml/icons/container.svg
+            src/desktop/ui/qml/icons/copy.svg
+            src/desktop/ui/qml/icons/database.svg
+            src/desktop/ui/qml/icons/delete.svg
+            src/desktop/ui/qml/icons/download.svg
+            src/desktop/ui/qml/icons/eraser.svg
+            src/desktop/ui/qml/icons/external-link.svg
+            src/desktop/ui/qml/icons/eye-off.svg
+            src/desktop/ui/qml/icons/eye.svg
+            src/desktop/ui/qml/icons/fast-forward.svg
+            src/desktop/ui/qml/icons/file-archive.svg
+            src/desktop/ui/qml/icons/file-audio.svg
+            src/desktop/ui/qml/icons/file-code-2.svg
+            src/desktop/ui/qml/icons/file-code.svg
+            src/desktop/ui/qml/icons/file-cog.svg
+            src/desktop/ui/qml/icons/file-image.svg
+            src/desktop/ui/qml/icons/file-json.svg
+            src/desktop/ui/qml/icons/file-minus.svg
+            src/desktop/ui/qml/icons/file-pen.svg
+            src/desktop/ui/qml/icons/file-plus.svg
+            src/desktop/ui/qml/icons/file-terminal.svg
+            src/desktop/ui/qml/icons/file-text.svg
+            src/desktop/ui/qml/icons/file-type.svg
+            src/desktop/ui/qml/icons/file-video.svg
+            src/desktop/ui/qml/icons/file.svg
+            src/desktop/ui/qml/icons/flame.svg
+            src/desktop/ui/qml/icons/folder-git-2.svg
+            src/desktop/ui/qml/icons/folder-open.svg
+            src/desktop/ui/qml/icons/folder-search.svg
+            src/desktop/ui/qml/icons/folder-tree.svg
+            src/desktop/ui/qml/icons/folder-x.svg
+            src/desktop/ui/qml/icons/folder.svg
+            src/desktop/ui/qml/icons/folders.svg
+            src/desktop/ui/qml/icons/git-branch-plus.svg
+            src/desktop/ui/qml/icons/git-branch.svg
+            src/desktop/ui/qml/icons/git-commit-horizontal.svg
+            src/desktop/ui/qml/icons/git-compare-arrows.svg
+            src/desktop/ui/qml/icons/git-merge.svg
+            src/desktop/ui/qml/icons/git-pull-request.svg
+            src/desktop/ui/qml/icons/globe.svg
+            src/desktop/ui/qml/icons/grid-2x2.svg
+            src/desktop/ui/qml/icons/grip-vertical.svg
+            src/desktop/ui/qml/icons/history.svg
+            src/desktop/ui/qml/icons/inbox.svg
+            src/desktop/ui/qml/icons/info.svg
+            src/desktop/ui/qml/icons/key-round.svg
+            src/desktop/ui/qml/icons/lightbulb.svg
+            src/desktop/ui/qml/icons/link.svg
+            src/desktop/ui/qml/icons/list-tree.svg
+            src/desktop/ui/qml/icons/list.svg
+            src/desktop/ui/qml/icons/loader-circle.svg
+            src/desktop/ui/qml/icons/lock.svg
+            src/desktop/ui/qml/icons/log-in.svg
+            src/desktop/ui/qml/icons/map-pin.svg
+            src/desktop/ui/qml/icons/monitor.svg
+            src/desktop/ui/qml/icons/mouse-pointer-click.svg
+            src/desktop/ui/qml/icons/move-horizontal.svg
+            src/desktop/ui/qml/icons/package-open.svg
+            src/desktop/ui/qml/icons/package.svg
+            src/desktop/ui/qml/icons/palette.svg
+            src/desktop/ui/qml/icons/pencil.svg
+            src/desktop/ui/qml/icons/play.svg
+            src/desktop/ui/qml/icons/plus.svg
+            src/desktop/ui/qml/icons/refresh-cw.svg
+            src/desktop/ui/qml/icons/rotate-ccw.svg
+            src/desktop/ui/qml/icons/rows-3.svg
+            src/desktop/ui/qml/icons/save.svg
+            src/desktop/ui/qml/icons/search.svg
+            src/desktop/ui/qml/icons/settings.svg
+            src/desktop/ui/qml/icons/skip-forward.svg
+            src/desktop/ui/qml/icons/square-check-big.svg
+            src/desktop/ui/qml/icons/square-split-vertical.svg
+            src/desktop/ui/qml/icons/square-terminal.svg
+            src/desktop/ui/qml/icons/square.svg
+            src/desktop/ui/qml/icons/star.svg
+            src/desktop/ui/qml/icons/swords.svg
+            src/desktop/ui/qml/icons/tag.svg
+            src/desktop/ui/qml/icons/target.svg
+            src/desktop/ui/qml/icons/terminal.svg
+            src/desktop/ui/qml/icons/trash-2.svg
+            src/desktop/ui/qml/icons/triangle-alert.svg
+            src/desktop/ui/qml/icons/undo-2.svg
+            src/desktop/ui/qml/icons/unfold-vertical.svg
+            src/desktop/ui/qml/icons/upload.svg
+            src/desktop/ui/qml/icons/user-round.svg
+            src/desktop/ui/qml/icons/workflow.svg
+            src/desktop/ui/qml/icons/wrap-text.svg
+            src/desktop/ui/qml/icons/x.svg
+            src/desktop/ui/qml/icons/zap.svg
     )
     if (QT_SKIP_AUTO_QML_PLUGIN_INCLUSION)
         set_target_properties(git_flux PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN ON)
@@ -671,6 +795,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/edit_commit_message_modal_unit_tests.cpp
                 tests/unit/qml_viewmodel_api_unit_tests.cpp
                 tests/unit/diff_split_single_side_unit_tests.cpp
+                tests/unit/flux_icons_unit_tests.cpp
                 tests/unit/branch_manager_operations_unit_tests.cpp
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp

@@ -15,9 +15,9 @@ Dialog {
     property int currentArea: 0
 
     readonly property var areas: [
-        { icon: "⚙", title: qsTr("General") },
-        { icon: "🎨", title: qsTr("Appearance") },
-        { icon: "🌿", title: qsTr("Commits") }
+        { iconName: "settings", title: qsTr("General") },
+        { iconName: "palette", title: qsTr("Appearance") },
+        { iconName: "commit", title: qsTr("Commits") }
     ]
 
     title: qsTr("Settings")
@@ -30,7 +30,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "⚙ " + qsTr("Settings")
+        iconName: "settings"
+        titleText: qsTr("Settings")
         onCloseRequested: root.close()
     }
 
@@ -55,7 +56,7 @@ Dialog {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        iconText: modelData.icon
+                        iconName: modelData.iconName
                         label: modelData.title
                         selected: root.currentArea === index
                         onClicked: root.currentArea = index

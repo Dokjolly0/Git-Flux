@@ -43,7 +43,7 @@ HubCardShell {
     dropBorderColor: isDraggingGroup ? draggedGroupColor : accentColor
 
     showDragGrip: false
-    leadingIcon: "💼"
+    leadingIconName: "workspace"
     leadingIconSize: 14
     showColorDot: true
     colorDotTooltip: qsTr("Change color or rename workspace")
@@ -58,8 +58,8 @@ HubCardShell {
 
     dropBannerVisible: wsCardRect.isDropTarget
     dropBannerText: wsCardRect.isDraggingGroup
-        ? (qsTr("📥 Release to add the group '%1' to the workspace").arg(wsCardRect.draggedGroupName))
-        : (qsTr("📥 Release to add the repository '%1' to the workspace").arg(wsCardRect.draggedRepoName))
+        ? (qsTr("Release to add the group '%1' to the workspace").arg(wsCardRect.draggedGroupName))
+        : (qsTr("Release to add the repository '%1' to the workspace").arg(wsCardRect.draggedRepoName))
     dropBannerBgColor: wsCardRect.isDraggingGroup ? Qt.alpha(wsCardRect.draggedGroupColor, 0.22) : wsCardRect.fluxTheme.successBg
     dropBannerBorderColor: wsCardRect.isDraggingGroup ? wsCardRect.draggedGroupColor : wsCardRect.fluxTheme.success
     dropBannerTextColor: wsCardRect.isDraggingGroup ? wsCardRect.fluxTheme.textPrimary : wsCardRect.fluxTheme.successText
@@ -70,29 +70,28 @@ HubCardShell {
 
     headerActions: [
         HubCardIconButton {
-            iconText: "➕"
+            iconName: "add"
             tooltipText: qsTr("Associate a repository with this workspace")
             onClicked: wsCardRect.addRepoRequested(wsCardRect.id, wsCardRect.name)
         },
         HubCardIconButton {
-            iconText: "🗂️"
+            iconName: "group"
             tooltipText: qsTr("Associate a group with this workspace")
             onClicked: wsCardRect.addGroupRequested(wsCardRect.id, wsCardRect.name)
         },
         HubCardIconButton {
-            iconText: "✏️"
+            iconName: "edit"
             tooltipText: qsTr("Edit workspace name and color")
             onClicked: wsCardRect.editRequested(wsCardRect.id, wsCardRect.name, wsCardRect.workspaceColor)
         },
         HubCardIconButton {
-            iconText: "⬇"
+            iconName: "fetch"
             iconColor: wsCardRect.fluxTheme.accentTeal
             tooltipText: qsTr("Run fetch for all repos in the workspace")
             onClicked: wsCardRect.fetchRequested(wsCardRect.id)
         },
         HubCardIconButton {
-            iconText: "✕"
-            iconPixelSize: 12
+            iconName: "close"
             iconColor: wsCardRect.fluxTheme.textMuted
             hoverIconColor: wsCardRect.fluxTheme.danger
             hoverColor: wsCardRect.fluxTheme.dangerBg
@@ -146,12 +145,12 @@ HubCardShell {
                         cursorShape: Qt.PointingHandCursor
                         ToolTip.visible: containsMouse
                         ToolTip.text: qsTr("Remove group from workspace")
-                        Text {
+                        FluxIcon {
                             anchors.centerIn: parent
-                            text: "×"
+                            theme: wsCardRect.fluxTheme
+                            name: "close"
+                            size: 11
                             color: removeGrpFromWsMa.containsMouse ? wsCardRect.fluxTheme.danger : Qt.alpha(wsGrpChip.chipColor, 0.85)
-                            font.pixelSize: 11
-                            font.bold: true
                         }
                         onClicked: {
                             if (wsCardRect.hubVm && wsCardRect.groupIds) {
@@ -223,14 +222,14 @@ HubCardShell {
                         ToolTip.text: wsRepoChip.hasGroupColor
                             ? (qsTr("Group: %1 • Remove from workspace").arg(wsRepoChip.repoGroupNames.join(", ")))
                             : qsTr("Remove from workspace")
-                        Text {
+                        FluxIcon {
                             anchors.centerIn: parent
-                            text: "×"
+                            theme: wsCardRect.fluxTheme
+                            name: "close"
+                            size: 11
                             color: removeRepoFromWsMa.containsMouse
                                 ? wsCardRect.fluxTheme.danger
                                 : (wsRepoChip.hasGroupColor ? Qt.alpha(wsRepoChip.primaryGroupColor, 0.85) : wsCardRect.fluxTheme.textMuted)
-                            font.pixelSize: 11
-                            font.bold: true
                         }
                         onClicked: {
                             if (wsCardRect.hubVm && wsCardRect.repositoryIds) {

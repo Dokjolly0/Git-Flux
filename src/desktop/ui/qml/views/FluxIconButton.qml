@@ -7,6 +7,9 @@ Button {
 
     property FluxTheme theme: FluxTheme {}
 
+    // App icon name (FluxIcons.js). Preferred over iconText, which only remains for text labels such as "A+".
+    property string iconName: ""
+    property int iconSize: 14
     property string iconText: ""
     property string tooltipText: ""
     property color baseColor: "transparent"
@@ -44,14 +47,32 @@ Button {
         }
     }
 
-    contentItem: Text {
-        text: control.iconText.length > 0 ? control.iconText : control.text
-        color: !control.enabled
-            ? control.disabledIconColor
-            : (control.hovered ? control.hoverIconColor : control.iconColor)
-        font.pixelSize: control.iconPixelSize
-        font.bold: control.iconBold
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+    readonly property color effectiveIconColor: !control.enabled
+        ? control.disabledIconColor
+        : (control.hovered ? control.hoverIconColor : control.iconColor)
+
+    contentItem: Item {
+        implicitWidth: control.iconName.length > 0 ? control.iconSize : glyph.implicitWidth
+        implicitHeight: control.iconName.length > 0 ? control.iconSize : glyph.implicitHeight
+
+        FluxIcon {
+            anchors.centerIn: parent
+            theme: control.theme
+            name: control.iconName
+            size: control.iconSize
+            color: control.effectiveIconColor
+        }
+
+        Text {
+            id: glyph
+            anchors.fill: parent
+            visible: control.iconName.length === 0
+            text: control.iconText.length > 0 ? control.iconText : control.text
+            color: control.effectiveIconColor
+            font.pixelSize: control.iconPixelSize
+            font.bold: control.iconBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
     }
 }

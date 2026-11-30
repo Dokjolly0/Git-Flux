@@ -21,7 +21,7 @@ Rectangle {
     component SectionTogglePill: Rectangle {
         id: pillRoot
         property bool active: false
-        property string iconChar: ""
+        property string iconName: ""
         property string label: ""
         property color activeBgColor: topBarRoot.fluxTheme.infoBg
         property color activeBorderColor: topBarRoot.fluxTheme.info
@@ -44,9 +44,11 @@ Rectangle {
             id: pillInnerRow
             anchors.centerIn: parent
             spacing: 4
-            Text {
-                text: (pillRoot.active ? "✔ " : "") + pillRoot.iconChar
-                font.pixelSize: 11
+            FluxIcon {
+                theme: topBarRoot.fluxTheme
+                name: pillRoot.iconName
+                size: 13
+                color: pillRoot.active ? pillRoot.activeTextColor : topBarRoot.fluxTheme.textMuted
             }
             Text {
                 text: pillRoot.label
@@ -116,9 +118,10 @@ Rectangle {
                 anchors.rightMargin: 8
                 spacing: 8
 
-                Text {
-                    text: "🔍"
-                    font.pixelSize: 12
+                FluxIcon {
+                    theme: topBarRoot.fluxTheme
+                    name: "search"
+                    size: 14
                     color: searchInput.activeFocus ? topBarRoot.fluxTheme.accentCyan : topBarRoot.fluxTheme.textMuted
                 }
 
@@ -143,8 +146,8 @@ Rectangle {
                     visible: searchInput.text.length > 0
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 22
-                    iconText: "✕"
-                    iconPixelSize: 11
+                    iconName: "close"
+                    iconSize: 13
                     cornerRadius: 6
                     hoverColor: topBarRoot.fluxTheme.cardHover
                     iconColor: topBarRoot.fluxTheme.textMuted
@@ -175,7 +178,7 @@ Rectangle {
 
                     SectionTogglePill {
                         active: Boolean(topBarRoot.hubVm && topBarRoot.hubVm.showRepositories)
-                        iconChar: "📁"
+                        iconName: "repository"
                         label: "Repository"
                         activeBgColor: topBarRoot.fluxTheme.infoBg
                         activeBorderColor: topBarRoot.fluxTheme.info
@@ -187,7 +190,7 @@ Rectangle {
 
                     SectionTogglePill {
                         active: Boolean(topBarRoot.hubVm && topBarRoot.hubVm.showGroups)
-                        iconChar: "🗂️"
+                        iconName: "group"
                         label: qsTr("Groups")
                         activeBgColor: Qt.alpha(topBarRoot.fluxTheme.accentPurple, 0.22)
                         activeBorderColor: topBarRoot.fluxTheme.accentPurple
@@ -199,7 +202,7 @@ Rectangle {
 
                     SectionTogglePill {
                         active: Boolean(topBarRoot.hubVm && topBarRoot.hubVm.showWorkspaces)
-                        iconChar: "💼"
+                        iconName: "workspace"
                         label: "Workspace"
                         activeBgColor: topBarRoot.fluxTheme.successBg
                         activeBorderColor: topBarRoot.fluxTheme.accentTeal
@@ -215,8 +218,8 @@ Rectangle {
             FluxActionButton {
                 Layout.preferredHeight: 36
                 theme: topBarRoot.fluxTheme
-                iconText: "⬇"
-                iconPixelSize: 12
+                iconName: "clone"
+                iconSize: 15
                 iconColor: topBarRoot.fluxTheme.accentCyan
                 text: qsTr("Clone")
                 fontPixelSize: 12
@@ -236,8 +239,8 @@ Rectangle {
             FluxActionButton {
                 Layout.preferredHeight: 36
                 theme: topBarRoot.fluxTheme
-                iconText: "⚡"
-                iconPixelSize: 12
+                iconName: "quick-open"
+                iconSize: 15
                 iconColor: topBarRoot.fluxTheme.selectionText
                 text: "Quick Open"
                 fontPixelSize: 12
@@ -258,8 +261,8 @@ Rectangle {
                 Layout.preferredWidth: 36
                 Layout.preferredHeight: 36
                 theme: topBarRoot.fluxTheme
-                iconText: "⚙"
-                iconPixelSize: 16
+                iconName: "settings"
+                iconSize: 18
                 cornerRadius: 9
                 baseColor: topBarRoot.fluxTheme.surfaceElevated
                 hoverColor: topBarRoot.fluxTheme.cardHover

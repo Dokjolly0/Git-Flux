@@ -22,7 +22,9 @@ Rectangle {
     property bool showDragGrip: true
     property string dragGripTooltip: ""
     property bool suppressGripTooltip: false
-    property string leadingIcon: ""
+    // App icon names (FluxIcons.js)
+    property string leadingIconName: ""
+    property color leadingIconColor: accentColor
     property int leadingIconSize: 14
     property bool showColorDot: false
     property string colorDotTooltip: ""
@@ -37,7 +39,7 @@ Rectangle {
 
     // Primary action button on header right
     property bool primaryActionVisible: true
-    property string primaryActionIcon: "▶"
+    property string primaryActionIconName: "forward"
     property color primaryActionIconColor: accentColor
     property string primaryActionText: qsTr("Open")
     property color primaryActionTextColor: fluxTheme.textPrimary
@@ -50,6 +52,7 @@ Rectangle {
     // Optional drop-target banner
     property bool dropBannerVisible: false
     property string dropBannerText: ""
+    property string dropBannerIconName: "inbox" // FluxIcons.js
     property color dropBannerBgColor: Qt.alpha(accentColor, 0.20)
     property color dropBannerBorderColor: accentColor
     property color dropBannerTextColor: fluxTheme.textPrimary
@@ -111,19 +114,22 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 5
 
-            Text {
+            FluxIcon {
                 visible: cardShell.showDragGrip
-                text: "⋮⋮"
+                theme: cardShell.fluxTheme
+                name: "grip"
+                size: 14
                 color: cardMouse.containsMouse ? cardShell.accentColor : cardShell.fluxTheme.textPlaceholder
-                font.pixelSize: 13
                 ToolTip.visible: cardMouse.containsMouse && !cardShell.suppressGripTooltip && cardShell.dragGripTooltip.length > 0
                 ToolTip.text: cardShell.dragGripTooltip
             }
 
-            Text {
-                visible: cardShell.leadingIcon.length > 0
-                text: cardShell.leadingIcon
-                font.pixelSize: cardShell.leadingIconSize
+            FluxIcon {
+                visible: cardShell.leadingIconName.length > 0
+                theme: cardShell.fluxTheme
+                name: cardShell.leadingIconName
+                size: cardShell.leadingIconSize
+                color: cardShell.leadingIconColor
             }
 
             Rectangle {
@@ -204,8 +210,8 @@ Rectangle {
                 horizontalPadding: 10
                 contentSpacing: 5
                 cornerRadius: 7
-                iconText: cardShell.primaryActionIcon
-                iconPixelSize: 9
+                iconName: cardShell.primaryActionIconName
+                iconSize: 13
                 iconColor: cardShell.primaryActionIconColor
                 text: cardShell.primaryActionText
                 fontPixelSize: 11
@@ -237,12 +243,25 @@ Rectangle {
             color: cardShell.dropBannerBgColor
             border.color: cardShell.dropBannerBorderColor
 
-            Text {
+            Row {
                 anchors.centerIn: parent
-                text: cardShell.dropBannerText
-                color: cardShell.dropBannerTextColor
-                font.pixelSize: 10
-                font.bold: true
+                spacing: 6
+
+                FluxIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    theme: cardShell.fluxTheme
+                    name: cardShell.dropBannerIconName
+                    size: 13
+                    color: cardShell.dropBannerTextColor
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: cardShell.dropBannerText
+                    color: cardShell.dropBannerTextColor
+                    font.pixelSize: 10
+                    font.bold: true
+                }
             }
         }
 

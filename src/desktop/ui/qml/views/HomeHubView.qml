@@ -233,9 +233,10 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 10
 
-                Text {
-                    text: feedbackBanner.isError ? "⚠️" : "✔"
-                    font.pixelSize: 16
+                FluxIcon {
+                    name: feedbackBanner.isError ? "warning" : "success"
+                    size: 18
+                    color: feedbackBanner.isError ? fluxTheme.danger : fluxTheme.success
                 }
 
                 Text {
@@ -250,8 +251,8 @@ Item {
                 FluxIconButton {
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24
-                    iconText: "✕"
-                    iconPixelSize: 13
+                    iconName: "close"
+                    iconSize: 15
                     iconColor: fluxTheme.textMuted
                     hoverIconColor: fluxTheme.textPrimary
                     hoverColor: "transparent"
@@ -390,7 +391,9 @@ Item {
 
                                 FluxActionButton {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: qsTr("📁 Browse folder...")
+                                    iconName: "folder-open"
+                                    iconColor: fluxTheme.accentCyan
+                                    text: qsTr("Browse folder...")
                                     textColor: fluxTheme.accentCyan
                                     fontBold: true
                                     fontPixelSize: 12
@@ -611,8 +614,10 @@ Item {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 8
-            Text {
-                text: "📁"; font.pixelSize: 15
+            FluxIcon {
+                name: "repository"
+                size: 16
+                color: fluxTheme.accentCyan
             }
             Text {
                 text: root.draggedRepoName

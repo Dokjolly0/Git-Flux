@@ -167,12 +167,17 @@ Item {
         background: FluxModalBackground {}
 
         header: FluxModalHeader {
+            iconName: {
+                if (entityFormDialog.formMode === "createGroup") return "group";
+                if (entityFormDialog.formMode === "createWorkspace") return "workspace";
+                return "edit";
+            }
             titleText: {
-                if (entityFormDialog.formMode === "renameRepo") return qsTr("✏️ Rename repository");
-                if (entityFormDialog.formMode === "createGroup") return qsTr("🗂️ Create new group");
-                if (entityFormDialog.formMode === "editGroup") return qsTr("✏️ Edit group");
-                if (entityFormDialog.formMode === "createWorkspace") return qsTr("💼 Create new workspace");
-                return qsTr("✏️ Edit workspace");
+                if (entityFormDialog.formMode === "renameRepo") return qsTr("Rename repository");
+                if (entityFormDialog.formMode === "createGroup") return qsTr("Create new group");
+                if (entityFormDialog.formMode === "editGroup") return qsTr("Edit group");
+                if (entityFormDialog.formMode === "createWorkspace") return qsTr("Create new workspace");
+                return qsTr("Edit workspace");
             }
             onCloseRequested: entityFormDialog.reject()
         }
@@ -293,9 +298,9 @@ Item {
             }
             FluxActionButton {
                 text: {
-                    if (entityFormDialog.formMode === "createGroup") return qsTr("✓ Create group");
-                    if (entityFormDialog.formMode === "createWorkspace") return qsTr("✓ Create workspace");
-                    return qsTr("✓ Save");
+                    if (entityFormDialog.formMode === "createGroup") return qsTr("Create group");
+                    if (entityFormDialog.formMode === "createWorkspace") return qsTr("Create workspace");
+                    return qsTr("Save");
                 }
                 Layout.preferredHeight: 32
                 leftPadding: 16
@@ -398,11 +403,16 @@ Item {
         background: FluxModalBackground {}
 
         header: FluxModalHeader {
+            iconName: {
+                if (associateDialog.assocMode === "groupAddRepo") return "repository";
+                if (associateDialog.assocMode === "wsAddRepo") return "workspace";
+                return "group";
+            }
             titleText: {
-                if (associateDialog.assocMode === "repoToGroup") return qsTr("🗂️ Add to group");
-                if (associateDialog.assocMode === "groupAddRepo") return qsTr("📁 Add project to group");
-                if (associateDialog.assocMode === "wsAddRepo") return qsTr("💼 Add project to workspace");
-                return qsTr("🗂️ Add group to workspace");
+                if (associateDialog.assocMode === "repoToGroup") return qsTr("Add to group");
+                if (associateDialog.assocMode === "groupAddRepo") return qsTr("Add project to group");
+                if (associateDialog.assocMode === "wsAddRepo") return qsTr("Add project to workspace");
+                return qsTr("Add group to workspace");
             }
             onCloseRequested: associateDialog.reject()
         }
@@ -471,10 +481,12 @@ Item {
                             color: assocRowDelegate.grpAccent
                         }
 
-                        Text {
+                        FluxIcon {
                             visible: !associateDialog.picksGroup
-                            text: "📁"
-                            font.pixelSize: 12
+                            theme: dialogsRoot.fluxTheme
+                            name: "repository"
+                            size: 14
+                            color: dialogsRoot.fluxTheme.textSecondary
                         }
 
                         Text {
@@ -539,7 +551,7 @@ Item {
                 onClicked: associateDialog.reject()
             }
             FluxActionButton {
-                text: qsTr("✓ Add")
+                text: qsTr("Add")
                 enabled: associateDialog.selectedItemId.length > 0
                 Layout.preferredHeight: 32
                 leftPadding: 16
@@ -581,7 +593,9 @@ Item {
 
         header: FluxModalHeader {
             color: dialogsRoot.fluxTheme.dangerBg
-            titleText: qsTr("⚠️ Unable to complete the operation")
+            iconName: "warning"
+            iconColor: dialogsRoot.fluxTheme.dangerText
+            titleText: qsTr("Unable to complete the operation")
             titleColor: dialogsRoot.fluxTheme.dangerText
             onCloseRequested: errorFeedbackDialog.close()
         }
@@ -629,7 +643,8 @@ Item {
             FluxActionButton {
                 id: copyErrorBtn
                 property bool copied: false
-                text: copied ? qsTr("✔ Copied") : qsTr("Copy error")
+                iconName: copied ? "check" : "copy"
+                text: copied ? qsTr("Copied") : qsTr("Copy error")
                 Layout.preferredHeight: 32
                 fontBold: true
                 fontPixelSize: 12

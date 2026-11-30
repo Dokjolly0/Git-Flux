@@ -42,8 +42,8 @@ TextField {
         anchors.verticalCenter: parent.verticalCenter
         width: 20
         height: 20
-        iconText: "✕"
-        iconPixelSize: 10
+        iconName: "close"
+        iconSize: 12
         cornerRadius: 10
         onClicked: {
             control.text = "";

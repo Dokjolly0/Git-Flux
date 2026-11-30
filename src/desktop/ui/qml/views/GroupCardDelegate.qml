@@ -44,7 +44,7 @@ HubCardShell {
     onPrimaryActionClicked: if (grpCardRect.hubVm) grpCardRect.hubVm.openGroup(grpCardRect.id)
 
     dropBannerVisible: grpCardRect.isDropTarget
-    dropBannerText: qsTr("📥 Release to add to the group '%1'").arg(grpCardRect.name)
+    dropBannerText: qsTr("Release to add to the group '%1'").arg(grpCardRect.name)
 
     dragEnabled: !grpCardRect.isDraggingRepo
     isDragging: grpCardRect.isDraggingGroup
@@ -53,25 +53,24 @@ HubCardShell {
 
     headerActions: [
         HubCardIconButton {
-            iconText: "➕"
+            iconName: "add"
             tooltipText: qsTr("Associate a repository with this group")
             onClicked: grpCardRect.addRepoRequested(grpCardRect.id, grpCardRect.name)
         },
         HubCardIconButton {
-            iconText: "✏️"
+            iconName: "edit"
             tooltipText: qsTr("Edit group name and color")
             onClicked: grpCardRect.editRequested(grpCardRect.id, grpCardRect.name, grpCardRect.groupColor)
         },
         HubCardIconButton {
             visible: grpCardRect.repositoryCount > 0
-            iconText: "⬇"
+            iconName: "fetch"
             iconColor: grpCardRect.fluxTheme.accentCyan
             tooltipText: qsTr("Run fetch for all repositories in the group")
             onClicked: grpCardRect.fetchRequested(grpCardRect.id)
         },
         HubCardIconButton {
-            iconText: "✕"
-            iconPixelSize: 12
+            iconName: "close"
             iconColor: grpCardRect.fluxTheme.textMuted
             hoverIconColor: grpCardRect.fluxTheme.danger
             hoverColor: grpCardRect.fluxTheme.dangerBg
@@ -120,12 +119,12 @@ HubCardShell {
                         cursorShape: Qt.PointingHandCursor
                         ToolTip.visible: containsMouse
                         ToolTip.text: qsTr("Remove from group")
-                        Text {
+                        FluxIcon {
                             anchors.centerIn: parent
-                            text: "×"
+                            theme: grpCardRect.fluxTheme
+                            name: "close"
+                            size: 11
                             color: removeRepoFromGrpMa.containsMouse ? grpCardRect.fluxTheme.danger : Qt.alpha(grpCardRect.accentColor, 0.85)
-                            font.pixelSize: 11
-                            font.bold: true
                         }
                         onClicked: {
                             if (grpCardRect.hubVm && grpCardRect.repositoryIds) {
@@ -140,7 +139,7 @@ HubCardShell {
 
     Text {
         visible: grpCardRect.repositoryCount === 0
-        text: qsTr("No projects associated. Click ➕ to associate repositories.")
+        text: qsTr("No projects associated. Click + to associate repositories.")
         color: grpCardRect.fluxTheme.textPlaceholder
         font.pixelSize: 11
     }

@@ -9,14 +9,18 @@ MenuItem {
     readonly property FluxTheme theme: FluxTheme {}
 
     property bool selected: false
-    readonly property bool isDestructive: text.indexOf("🗑") !== -1
-        || text.indexOf("🔴") !== -1
+    // App icon name (FluxIcons.js) shown before the label
+    property string iconName: ""
+    // Destructive actions are tinted red; labels containing Discard/Delete are recognised too
+    property bool destructive: false
+    readonly property bool isDestructive: destructive
         || text.indexOf(qsTr("Discard")) !== -1
         || text.indexOf(qsTr("Delete")) !== -1
 
     readonly property bool isActive: control.highlighted || control.hovered
 
-    implicitWidth: Math.max(220, itemLabel.implicitWidth + (control.subMenu ? 48 : 30))
+    implicitWidth: Math.max(220, itemLabel.implicitWidth + (control.subMenu ? 48 : 30)
+        + (control.iconName.length > 0 ? 22 : 0))
     implicitHeight: visible ? 32 : 0
     width: ListView.view ? ListView.view.width : implicitWidth
     height: visible ? 32 : 0
@@ -82,6 +86,15 @@ MenuItem {
         anchors.leftMargin: 12
         anchors.rightMargin: 12
 
+        FluxIcon {
+            visible: control.iconName.length > 0
+            theme: control.theme
+            name: control.iconName
+            size: 14
+            color: itemLabel.color
+            Layout.alignment: Qt.AlignVCenter
+        }
+
         Text {
             id: itemLabel
             text: control.text
@@ -107,13 +120,13 @@ MenuItem {
             }
         }
 
-        Text {
+        FluxIcon {
             visible: control.subMenu !== null
-            text: "▸"
+            theme: control.theme
+            name: "chevron-right"
+            size: 14
             color: control.isActive ? control.theme.borderFocus : control.theme.textMuted
-            font.pixelSize: 12
-            font.bold: true
-            verticalAlignment: Text.AlignVCenter
+            Layout.alignment: Qt.AlignVCenter
         }
     }
 }

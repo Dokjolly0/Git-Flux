@@ -66,12 +66,12 @@ Rectangle {
             border.color: row.isChecked ? row.rowAccent : Qt.alpha(row.rowAccent, 0.55)
             border.width: 1.5
 
-            Text {
+            FluxIcon {
                 anchors.centerIn: parent
-                text: "✓"
+                theme: row.theme
+                name: "check"
+                size: 12
                 color: row.theme.inputBg
-                font.pixelSize: 11
-                font.bold: true
                 visible: row.isChecked
             }
         }

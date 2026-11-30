@@ -79,12 +79,13 @@ Rectangle {
                 radius: theme.radiusSm
                 Behavior on color { ColorAnimation { duration: theme.animFast } }
             }
-            contentItem: Text {
-                text: "▾"
-                color: splitMenu.opened ? theme.borderFocus : theme.textSecondary
-                font.pixelSize: 9
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Item {
+                FluxIcon {
+                    anchors.centerIn: parent
+                    name: "chevron-down"
+                    size: 12
+                    color: splitMenu.opened ? theme.borderFocus : theme.textSecondary
+                }
             }
             onClicked: splitMenu.open()
 

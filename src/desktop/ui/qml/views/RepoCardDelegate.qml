@@ -30,8 +30,9 @@ HubCardShell {
     showDragGrip: !repoCardRect.isMissing
     dragGripTooltip: qsTr("Drag onto a group or workspace to associate it")
     suppressGripTooltip: repoCardRect.isDraggingRepo
-    leadingIcon: repoCardRect.isMissing ? "⚠️" : "📁"
-    leadingIconSize: 15
+    leadingIconName: repoCardRect.isMissing ? "repository-missing" : "repository"
+    leadingIconColor: repoCardRect.isMissing ? fluxTheme.danger : fluxTheme.accentCyan
+    leadingIconSize: 16
     titleText: repoCardRect.displayName
 
     badgeText: repoCardRect.isMissing ? qsTr("Missing") : (repoCardRect.branch || "")
@@ -43,7 +44,7 @@ HubCardShell {
     badgeRadius: repoCardRect.isMissing ? 4 : 9
 
     primaryActionVisible: true
-    primaryActionIcon: repoCardRect.isMissing ? "" : "▶"
+    primaryActionIconName: repoCardRect.isMissing ? "" : "forward"
     primaryActionIconColor: fluxTheme.selectionText
     primaryActionText: repoCardRect.isMissing ? qsTr("Reconnect") : qsTr("Open")
     primaryActionTextColor: repoCardRect.isMissing ? fluxTheme.accentCyan : fluxTheme.selectionText
@@ -80,40 +81,39 @@ HubCardShell {
 
         HubCardIconButton {
             visible: !repoCardRect.isMissing
-            iconText: "📂"
+            iconName: "folder-open"
             tooltipText: qsTr("Open in file manager")
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.openInFileManager(repoCardRect.localPath)
         }
 
         HubCardIconButton {
             visible: !repoCardRect.isMissing
-            iconText: "💻"
+            iconName: "terminal"
             tooltipText: qsTr("Open in terminal")
             onClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.openInTerminal(repoCardRect.localPath)
         }
 
         HubCardIconButton {
-            iconText: "📋"
+            iconName: "copy"
             tooltipText: qsTr("Copy path to clipboard")
             onClicked: repoCardRect.clipboard.copy(repoCardRect.localPath)
         }
 
         HubCardIconButton {
-            iconText: "✏️"
+            iconName: "edit"
             tooltipText: qsTr("Rename display name")
             onClicked: repoCardRect.renameRequested(repoCardRect.id, repoCardRect.displayName)
         }
 
         HubCardIconButton {
             visible: !repoCardRect.isMissing
-            iconText: "🗂️"
+            iconName: "group"
             tooltipText: qsTr("Add to a group")
             onClicked: repoCardRect.addToGroupRequested(repoCardRect.id, repoCardRect.displayName)
         }
 
         HubCardIconButton {
-            iconText: "✕"
-            iconPixelSize: 12
+            iconName: "close"
             iconColor: repoCardRect.fluxTheme.textMuted
             hoverIconColor: repoCardRect.fluxTheme.danger
             hoverColor: repoCardRect.fluxTheme.dangerBg

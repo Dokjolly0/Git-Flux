@@ -42,12 +42,12 @@ CheckBox {
             }
         }
 
-        Text {
+        FluxIcon {
             anchors.centerIn: parent
-            text: "✓"
+            theme: control.theme
+            name: "check"
+            size: 12
             color: control.theme.selectionText
-            font.pixelSize: control.theme.fontCaption
-            font.bold: true
             opacity: control.checked ? 1.0 : 0.0
             scale: control.checked ? 1.0 : 0.6
 

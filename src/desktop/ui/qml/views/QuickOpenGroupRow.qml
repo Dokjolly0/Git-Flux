@@ -64,12 +64,12 @@ Rectangle {
                 }
             }
 
-            Text {
+            FluxIcon {
                 anchors.centerIn: parent
-                text: "✓"
+                theme: row.theme
+                name: "check"
+                size: 12
                 color: row.theme.inputBg
-                font.pixelSize: 11
-                font.bold: true
                 visible: row.isSelected
             }
         }

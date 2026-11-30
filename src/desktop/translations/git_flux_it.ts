@@ -60,12 +60,12 @@
         <translation>Operazione Batch</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+47"/>
         <source>Multi-repository operation</source>
         <translation>Operazione Multi-Repository</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+43"/>
         <source>Progress (%1 of %2 repositories)</source>
         <translation>Avanzamento (%1 di %2 repository)</translation>
     </message>
@@ -75,7 +75,7 @@
         <translation>Completato: %1 riusciti, %2 falliti</translation>
     </message>
     <message>
-        <location line="+120"/>
+        <location line="+123"/>
         <source>Processing...</source>
         <translation>Elaborazione in corso...</translation>
     </message>
@@ -3018,7 +3018,7 @@ Autore: %1</translation>
 <context>
     <name>FluxConfirmDialog</name>
     <message>
-        <location filename="../ui/qml/views/FluxConfirmDialog.qml" line="+15"/>
+        <location filename="../ui/qml/views/FluxConfirmDialog.qml" line="+16"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -3031,7 +3031,7 @@ Autore: %1</translation>
 <context>
     <name>FluxMenuItem</name>
     <message>
-        <location filename="../ui/qml/views/FluxMenuItem.qml" line="+14"/>
+        <location filename="../ui/qml/views/FluxMenuItem.qml" line="+17"/>
         <source>Discard</source>
         <translation>Scarta</translation>
     </message>
@@ -3420,11 +3420,16 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+4"/>
-        <source>📥 Release to add to the group &apos;%1&apos;</source>
-        <translation>📥 Rilascia per aggiungere al gruppo &apos;%1&apos;</translation>
+        <source>Release to add to the group &apos;%1&apos;</source>
+        <translation>Rilascia per aggiungere al gruppo &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+95"/>
+        <source>No projects associated. Click + to associate repositories.</source>
+        <translation>Nessun progetto associato. Clicca + per associare repository.</translation>
+    </message>
+    <message>
+        <location line="-85"/>
         <source>Associate a repository with this group</source>
         <translation>Associa un repository a questo gruppo</translation>
     </message>
@@ -3439,7 +3444,7 @@ Autore: %1</translation>
         <translation>Esegui Fetch per tutti i repository del gruppo</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+8"/>
         <source>Delete group</source>
         <translation>Elimina gruppo</translation>
     </message>
@@ -3447,11 +3452,6 @@ Autore: %1</translation>
         <location line="+44"/>
         <source>Remove from group</source>
         <translation>Rimuovi dal gruppo</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>No projects associated. Click ➕ to associate repositories.</source>
-        <translation>Nessun progetto associato. Clicca ➕ per associare repository.</translation>
     </message>
 </context>
 <context>
@@ -3491,53 +3491,33 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+34"/>
+        <location line="+16"/>
         <source>Rename repository</source>
         <translation>Rinomina Repository</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Create new group</source>
         <translation>Crea Nuovo Gruppo</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Edit group</source>
         <translation>Modifica Gruppo</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Create new workspace</source>
         <translation>Crea Nuovo Workspace</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Edit workspace</source>
         <translation>Modifica Workspace</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>✏️ Rename repository</source>
-        <translation>✏️ Rinomina Repository</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>🗂️ Create new group</source>
-        <translation>🗂️ Crea Nuovo Gruppo</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>✏️ Edit group</source>
-        <translation>✏️ Modifica Gruppo</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>💼 Create new workspace</source>
-        <translation>💼 Crea Nuovo Workspace</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>✏️ Edit workspace</source>
-        <translation>✏️ Modifica Workspace</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -3571,67 +3551,51 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+67"/>
-        <location line="+247"/>
+        <location line="+254"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="-241"/>
-        <source>✓ Create group</source>
-        <translation>✓ Crea Gruppo</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>✓ Create workspace</source>
-        <translation>✓ Crea Workspace</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>✓ Save</source>
-        <translation>✓ Salva</translation>
-    </message>
-    <message>
-        <location line="+89"/>
+        <location line="-157"/>
+        <location line="+20"/>
         <source>Add to group</source>
         <translation>Aggiungi a Gruppo</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-19"/>
+        <location line="+20"/>
         <source>Add project to group</source>
         <translation>Aggiungi Progetto al Gruppo</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-19"/>
+        <location line="+20"/>
         <source>Add project to workspace</source>
         <translation>Aggiungi Progetto al Workspace</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-19"/>
+        <location line="+20"/>
         <source>Add group to workspace</source>
         <translation>Aggiungi Gruppo al Workspace</translation>
     </message>
     <message>
-        <location line="+12"/>
-        <source>🗂️ Add to group</source>
-        <translation>🗂️ Aggiungi a Gruppo</translation>
+        <location line="-114"/>
+        <source>Create group</source>
+        <translation>Crea Gruppo</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>📁 Add project to group</source>
-        <translation>📁 Aggiungi Progetto al Gruppo</translation>
+        <source>Create workspace</source>
+        <translation>Crea Workspace</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>💼 Add project to workspace</source>
-        <translation>💼 Aggiungi Progetto al Workspace</translation>
+        <source>Save</source>
+        <translation>Salva</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>🗂️ Add group to workspace</source>
-        <translation>🗂️ Aggiungi Gruppo al Workspace</translation>
-    </message>
-    <message>
-        <location line="+10"/>
+        <location line="+122"/>
         <source>Select the group to add &apos;%1&apos; to:</source>
         <translation>Seleziona il gruppo a cui aggiungere &apos;%1&apos;:</translation>
     </message>
@@ -3647,7 +3611,7 @@ Autore: %1</translation>
         <translation>Aggiungi un gruppo a &apos;%1&apos;:</translation>
     </message>
     <message>
-        <location line="+74"/>
+        <location line="+76"/>
         <source>%1 repos</source>
         <translation>%1 repo</translation>
     </message>
@@ -3693,33 +3657,33 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+16"/>
-        <source>✓ Add</source>
-        <translation>✓ Aggiungi</translation>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+44"/>
+        <source>Unable to complete the operation</source>
+        <translation>Impossibile completare l&apos;operazione</translation>
+    </message>
+    <message>
+        <location line="-11"/>
         <source>Warning — Operation error</source>
         <translation>Attenzione — Errore Operazione</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>⚠️ Unable to complete the operation</source>
-        <translation>⚠️ Impossibile completare l&apos;operazione</translation>
-    </message>
-    <message>
-        <location line="+36"/>
+        <location line="+47"/>
         <source>Tip: select the root folder of the Git project or the &apos;.git&apos; folder inside it using the folder picker.</source>
         <translation>Suggerimento: Seleziona la cartella radice del progetto Git oppure la cartella &apos;.git&apos; al suo interno tramite il selettore cartelle.</translation>
     </message>
     <message>
-        <location line="+12"/>
-        <source>✔ Copied</source>
-        <translation>✔ Copiato</translation>
+        <location line="+13"/>
+        <source>Copy error</source>
+        <translation>Copia errore</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Copy error</source>
-        <translation>Copia errore</translation>
+        <source>Copied</source>
+        <translation>Copiato</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -3765,14 +3729,14 @@ Autore: %1</translation>
         <translation>Repository &apos;%1&apos; aggiunto con successo!</translation>
     </message>
     <message>
-        <location line="+247"/>
+        <location line="+248"/>
         <source>No repositories registered.</source>
         <translation>Nessun repository registrato.</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>📁 Browse folder...</source>
-        <translation>📁 Sfoglia cartella...</translation>
+        <location line="+11"/>
+        <source>Browse folder...</source>
+        <translation>Sfoglia cartella...</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -4164,7 +4128,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>HomeTopBar</name>
     <message>
-        <location filename="../ui/qml/views/HomeTopBar.qml" line="+135"/>
+        <location filename="../ui/qml/views/HomeTopBar.qml" line="+138"/>
         <source>Filter repositories, groups or workspaces...</source>
         <translation>Filtra repository, gruppi o workspace...</translation>
     </message>
@@ -4217,7 +4181,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>HubCardShell</name>
     <message>
-        <location filename="../ui/qml/views/HubCardShell.qml" line="+42"/>
+        <location filename="../ui/qml/views/HubCardShell.qml" line="+44"/>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
@@ -4431,7 +4395,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenModal</name>
     <message>
-        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+210"/>
+        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+212"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
     </message>
@@ -4441,7 +4405,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Combina gruppi e singoli repository: i repository condivisi vengono uniti senza duplicati in una sessione volatile.</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+58"/>
         <source>Search results</source>
         <translation>Risultati della ricerca</translation>
     </message>
@@ -4491,17 +4455,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>%1 unici</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>⚡ %1 duplicates merged</source>
-        <translation>⚡ %1 duplicati uniti</translation>
+        <location line="+212"/>
+        <source>Open quick session (%1 repos)</source>
+        <translation>Apri Sessione Rapida (%1 Repo)</translation>
     </message>
     <message>
-        <location line="+70"/>
+        <location line="-120"/>
         <source>individual</source>
         <translation>singolo</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+70"/>
         <source>Nothing selected</source>
         <translation>Nessuna selezione</translation>
     </message>
@@ -4511,12 +4475,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Seleziona gruppi o singoli repository a sinistra per generare il contesto multi-repo volatile.</translation>
     </message>
     <message>
-        <location line="-47"/>
+        <location line="-48"/>
         <source>Missing</source>
         <translation>Mancante</translation>
     </message>
     <message>
-        <location line="-516"/>
+        <location line="-521"/>
         <source>GROUPS</source>
         <translation>GRUPPI</translation>
     </message>
@@ -4526,12 +4490,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>REPOSITORY</translation>
     </message>
     <message>
-        <location line="+238"/>
+        <location line="+241"/>
         <source>Search groups and repositories...</source>
         <translation>Cerca gruppi e repository...</translation>
     </message>
     <message>
-        <location line="+346"/>
+        <location line="+178"/>
+        <source>%1 duplicates merged</source>
+        <translation>%1 duplicati uniti</translation>
+    </message>
+    <message>
+        <location line="+171"/>
         <source>↑↓ move · Enter select · Ctrl+Enter open</source>
         <translation>↑↓ sposta · Invio seleziona · Ctrl+Invio apri</translation>
     </message>
@@ -4544,11 +4513,6 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+7"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>⚡ Open quick session (%1 repos)</source>
-        <translation>⚡ Apri Sessione Rapida (%1 Repo)</translation>
     </message>
 </context>
 <context>
@@ -4687,7 +4651,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Trascina su un gruppo o workspace per associarlo</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+7"/>
         <source>Missing</source>
         <translation>Mancante</translation>
     </message>
@@ -4732,7 +4696,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Aggiungi a un gruppo</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+9"/>
         <source>Remove from catalog</source>
         <translation>Rimuovi dal catalogo</translation>
     </message>
@@ -5041,7 +5005,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
@@ -5584,13 +5548,13 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>📥 Release to add the group &apos;%1&apos; to the workspace</source>
-        <translation>📥 Rilascia per aggiungere il gruppo &apos;%1&apos; al workspace</translation>
+        <source>Release to add the group &apos;%1&apos; to the workspace</source>
+        <translation>Rilascia per aggiungere il gruppo &apos;%1&apos; al workspace</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>📥 Release to add the repository &apos;%1&apos; to the workspace</source>
-        <translation>📥 Rilascia per aggiungere il repository &apos;%1&apos; al workspace</translation>
+        <source>Release to add the repository &apos;%1&apos; to the workspace</source>
+        <translation>Rilascia per aggiungere il repository &apos;%1&apos; al workspace</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -5613,7 +5577,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Esegui Fetch per tutti i repo del workspace</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+8"/>
         <source>Delete workspace</source>
         <translation>Elimina workspace</translation>
     </message>

@@ -84,13 +84,12 @@ RowLayout {
             Behavior on scale { NumberAnimation { duration: 100 } }
             Behavior on border.color { ColorAnimation { duration: 100 } }
 
-            Text {
+            FluxIcon {
                 anchors.centerIn: parent
                 visible: swatchRect.isSelected
-                text: "✓"
+                name: "check"
+                size: Math.max(10, Math.round(root.swatchSize * 0.6))
                 color: theme.inputBg
-                font.pixelSize: Math.max(10, Math.round(root.swatchSize * 0.5))
-                font.bold: true
             }
 
             MouseArea {

@@ -37,10 +37,14 @@ Dialog {
                     ? root.theme.borderFocus
                     : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? root.theme.danger : root.theme.success)
 
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: batchOperationsVm && batchOperationsVm.isRunning ? "⚡" : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? "⚠️" : "✅")
-                    font.pixelSize: 18
+                    theme: root.theme
+                    name: batchOperationsVm && batchOperationsVm.isRunning ? "loading"
+                        : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? "warning" : "success")
+                    size: 20
+                    color: batchOperationsVm && batchOperationsVm.isRunning ? root.theme.borderFocus
+                        : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? root.theme.danger : root.theme.success)
                 }
             }
 
@@ -65,7 +69,8 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "✕"
+                iconName: "close"
+                iconSize: 15
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
                 leftPadding: 0
@@ -179,9 +184,12 @@ Dialog {
                         anchors.rightMargin: 12
                         spacing: 10
 
-                        Text {
-                            text: modelData.isSuccess ? "✅" : (modelData.isFailed ? "❌" : "⏳")
-                            font.pixelSize: 13
+                        FluxIcon {
+                            theme: root.theme
+                            name: modelData.isSuccess ? "success" : (modelData.isFailed ? "error" : "loading")
+                            size: 15
+                            color: modelData.isSuccess ? root.theme.success
+                                : (modelData.isFailed ? root.theme.danger : root.theme.textMuted)
                         }
 
                         Text {

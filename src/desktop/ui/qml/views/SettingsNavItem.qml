@@ -8,7 +8,7 @@ Rectangle {
 
     readonly property FluxTheme theme: FluxTheme {}
 
-    property string iconText: ""
+    property string iconName: "" // FluxIcons.js
     property string label: ""
     property bool selected: false
 
@@ -30,9 +30,11 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: 8
 
-        Text {
-            text: root.iconText
-            font.pixelSize: 13
+        FluxIcon {
+            theme: root.theme
+            name: root.iconName
+            size: 15
+            color: root.selected ? root.theme.accentCyan : root.theme.textSecondary
         }
 
         Text {

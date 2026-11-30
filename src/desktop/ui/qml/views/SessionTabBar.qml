@@ -45,7 +45,7 @@ Rectangle {
         if (tabData.groups && tabData.groups.length > 0) {
             const names = [];
             for (let i = 0; i < tabData.groups.length; ++i) {
-                names.push("● " + tabData.groups[i].name);
+                names.push("• " + tabData.groups[i].name);
             }
             lines.push((tabData.groups.length > 1 ? qsTr("Shared groups: ") : qsTr("Group: ")) + names.join("   "));
         }
@@ -163,12 +163,12 @@ Rectangle {
                         radius: 9
                         color: closeWsBtn.containsMouse ? tabBarRoot.theme.dangerBg : "transparent"
                     }
-                    Text {
+                    FluxIcon {
                         anchors.centerIn: parent
-                        text: "×"
+                        theme: tabBarRoot.theme
+                        name: "close"
+                        size: 12
                         color: closeWsBtn.containsMouse ? tabBarRoot.theme.danger : Qt.alpha(workspaceBadge.wsAccent, 0.90)
-                        font.pixelSize: 12
-                        font.bold: true
                     }
                     ToolTip.visible: closeWsBtn.containsMouse
                     ToolTip.text: qsTr("Close workspace and return to Home")
@@ -292,12 +292,12 @@ Rectangle {
                                         }
                                     }
 
-                                    Text {
+                                    FluxIcon {
                                         visible: clusterBox.isCollapsed || groupChipMa.containsMouse
-                                        text: clusterBox.isCollapsed ? "▸" : "▾"
+                                        theme: tabBarRoot.theme
+                                        name: clusterBox.isCollapsed ? "chevron-right" : "chevron-down"
+                                        size: 12
                                         color: Qt.alpha(clusterBox.clusterColor, 0.95)
-                                        font.pixelSize: 9
-                                        font.bold: true
                                     }
                                 }
 
@@ -461,12 +461,12 @@ Rectangle {
                                                 Behavior on color { ColorAnimation { duration: 100 } }
                                             }
 
-                                            Text {
+                                            FluxIcon {
                                                 anchors.centerIn: parent
-                                                text: "×"
+                                                theme: tabBarRoot.theme
+                                                name: "close"
+                                                size: 12
                                                 color: closeTabBtn.containsMouse ? tabBarRoot.theme.dangerText : tabBarRoot.theme.textMuted
-                                                font.pixelSize: 13
-                                                font.bold: true
                                             }
 
                                             onClicked: {
@@ -517,8 +517,8 @@ Rectangle {
             Layout.preferredHeight: 30
             Layout.alignment: Qt.AlignVCenter
             theme: tabBarRoot.theme
-            iconText: "⚙"
-            iconPixelSize: 14
+            iconName: "settings"
+            iconSize: 16
             cornerRadius: tabBarRoot.theme.radiusSm
             baseColor: tabBarRoot.theme.surface
             hoverColor: tabBarRoot.theme.cardHover

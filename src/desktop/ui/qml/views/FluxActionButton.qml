@@ -9,6 +9,9 @@ Button {
     property FluxTheme theme: FluxTheme {}
 
     property string variant: "" // "", "primary", "danger", "success", "guide"
+    // App icon name (FluxIcons.js) shown before the text
+    property string iconName: ""
+    property int iconSize: Math.max(12, fontPixelSize + 2)
     property string iconText: ""
     property int iconPixelSize: fontPixelSize
     property color iconColor: textColor
@@ -68,8 +71,19 @@ Button {
     contentItem: RowLayout {
         spacing: control.contentSpacing
 
+        FluxIcon {
+            visible: control.iconName.length > 0
+            theme: control.theme
+            name: control.iconName
+            size: control.iconSize
+            color: control.enabled
+                ? (control.hovered ? control.hoverIconColor : control.iconColor)
+                : control.disabledTextColor
+            Layout.alignment: Qt.AlignVCenter
+        }
+
         Text {
-            visible: control.iconText.length > 0
+            visible: control.iconText.length > 0 && control.iconName.length === 0
             text: control.iconText
             color: control.enabled
                 ? (control.hovered ? control.hoverIconColor : control.iconColor)

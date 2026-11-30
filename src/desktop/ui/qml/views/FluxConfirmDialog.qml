@@ -9,6 +9,7 @@ Dialog {
     FluxTheme { id: theme }
 
     property string headerText: ""
+    property string headerIconName: destructive ? "warning" : "" // FluxIcons.js
     property color headerColor: theme.dangerText
     property string messageText: ""
     property string detailText: ""
@@ -30,6 +31,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
+        iconName: root.headerIconName
+        iconColor: root.headerColor
         titleText: root.headerText
         titleColor: root.headerColor
         onCloseRequested: {

@@ -9,6 +9,9 @@ Rectangle {
     readonly property FluxTheme theme: FluxTheme {}
 
     property string titleText: ""
+    // App icon name (FluxIcons.js) shown before the title
+    property string iconName: ""
+    property color iconColor: theme.textSecondary
     property color titleColor: theme.textPrimary
 
     signal closeRequested()
@@ -36,6 +39,16 @@ Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 16
         anchors.rightMargin: 14
+        spacing: 8
+
+        FluxIcon {
+            visible: root.iconName.length > 0
+            theme: root.theme
+            name: root.iconName
+            size: 16
+            color: root.iconColor
+            Layout.alignment: Qt.AlignVCenter
+        }
 
         Text {
             text: root.titleText
@@ -52,9 +65,8 @@ Rectangle {
             id: closeBtn
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
-            iconText: "✕"
-            iconBold: true
-            iconPixelSize: 12
+            iconName: "close"
+            iconSize: 14
             cornerRadius: 7
             hoverColor: root.theme.cardHover
             iconColor: root.theme.textSecondary

@@ -200,10 +200,12 @@ Item {
                             border.color: root.theme.borderHighlight
                             border.width: 1
 
-                            Text {
+                            FluxIcon {
                                 anchors.centerIn: parent
-                                text: "⚡"
-                                font.pixelSize: 16
+                                theme: root.theme
+                                name: "quick-open"
+                                size: 16
+                                color: root.theme.borderFocus
                             }
                         }
                         Text {
@@ -224,7 +226,8 @@ Item {
                 }
 
                 FluxActionButton {
-                    text: "✕"
+                    iconName: "close"
+                    iconSize: 16
                     Layout.preferredWidth: 30
                     Layout.preferredHeight: 30
                     leftPadding: 0
@@ -510,7 +513,7 @@ Item {
                                 Text {
                                     id: dedupLabel
                                     anchors.centerIn: parent
-                                    text: qsTr("⚡ %1 duplicates merged").arg(quickOpenVm.deduplicatedCount)
+                                    text: qsTr("%1 duplicates merged").arg(quickOpenVm.deduplicatedCount)
                                     color: root.theme.textPrimary
                                     font.pixelSize: 11
                                     font.bold: true
@@ -554,9 +557,11 @@ Item {
                                     anchors.rightMargin: 8
                                     spacing: 10
 
-                                    Text {
-                                        text: "📁"
-                                        font.pixelSize: 14
+                                    FluxIcon {
+                                        theme: root.theme
+                                        name: "repository"
+                                        size: 16
+                                        color: root.theme.textSecondary
                                     }
 
                                     ColumnLayout {
@@ -620,7 +625,8 @@ Item {
                                     // Only individual picks can be removed from here; group members follow the group
                                     FluxActionButton {
                                         visible: modelData.isExplicit && !previewRow.fromGroups
-                                        text: "✕"
+                                        iconName: "close"
+                                        iconSize: 13
                                         Layout.preferredWidth: 24
                                         Layout.preferredHeight: 24
                                         leftPadding: 0
@@ -697,7 +703,9 @@ Item {
 
                 FluxActionButton {
                     enabled: quickOpenVm.resolvedRepositoriesCount > 0
-                    text: qsTr("⚡ Open quick session (%1 repos)").arg(quickOpenVm.resolvedRepositoriesCount)
+                    iconName: "quick-open"
+                    iconColor: root.theme.selectionText
+                    text: qsTr("Open quick session (%1 repos)").arg(quickOpenVm.resolvedRepositoriesCount)
                     Layout.preferredHeight: 36
                     leftPadding: 18
                     rightPadding: 18
