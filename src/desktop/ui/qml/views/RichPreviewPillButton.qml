@@ -7,7 +7,7 @@ Button {
     readonly property FluxTheme theme: FluxTheme {}
 
     property bool active: false
-    property string iconName: "" // FluxIcons.js
+    property string iconName: "" // the FluxIcons catalog
     property color activeBg: theme.infoBg
     property color activeBorder: theme.accentCyan
     property color activeText: theme.infoText

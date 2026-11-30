@@ -1,8 +1,8 @@
 import QtQuick
-import "FluxIcons.js" as FluxIcons
+import GitFlux.Native
 
 // Lucide icon tinted with theme colors: FluxIcon { name: "branch"; color: theme.success }.
-// `name` is an app icon name from FluxIcons.js, never a file name.
+// `name` is an app icon name from the FluxIcons catalog, never a file name.
 //
 // Single-color icons are glyphs of the Lucide icon font (family "lucide", registered once per process by
 // FluxIconProvider::install): the icon is a plain Text, as cheap as a text label, with glyphs shared through

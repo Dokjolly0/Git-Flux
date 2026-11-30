@@ -7,7 +7,7 @@ Button {
 
     property FluxTheme theme: FluxTheme {}
 
-    // App icon name (FluxIcons.js). Preferred over iconText, which only remains for text labels such as "A+".
+    // App icon name (FluxIcons catalog). Preferred over iconText, which only remains for text labels such as "A+".
     property string iconName: ""
     property int iconSize: 14
     property string iconText: ""

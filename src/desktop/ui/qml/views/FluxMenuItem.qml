@@ -9,7 +9,7 @@ MenuItem {
     readonly property FluxTheme theme: FluxTheme {}
 
     property bool selected: false
-    // App icon name (FluxIcons.js) shown before the label
+    // App icon name (FluxIcons catalog) shown before the label
     property string iconName: ""
     // Destructive actions are tinted red; labels containing Discard/Delete are recognised too
     property bool destructive: false

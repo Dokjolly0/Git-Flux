@@ -22,7 +22,7 @@ Rectangle {
     property bool showDragGrip: true
     property string dragGripTooltip: ""
     property bool suppressGripTooltip: false
-    // App icon names (FluxIcons.js)
+    // App icon names (FluxIcons catalog)
     property string leadingIconName: ""
     property color leadingIconColor: accentColor
     property int leadingIconSize: 14
@@ -52,7 +52,7 @@ Rectangle {
     // Optional drop-target banner
     property bool dropBannerVisible: false
     property string dropBannerText: ""
-    property string dropBannerIconName: "inbox" // FluxIcons.js
+    property string dropBannerIconName: "inbox" // the FluxIcons catalog
     property color dropBannerBgColor: Qt.alpha(accentColor, 0.20)
     property color dropBannerBorderColor: accentColor
     property color dropBannerTextColor: fluxTheme.textPrimary

@@ -9,7 +9,7 @@ Button {
     property FluxTheme theme: FluxTheme {}
 
     property string variant: "" // "", "primary", "danger", "success", "guide"
-    // App icon name (FluxIcons.js) shown before the text
+    // App icon name (FluxIcons catalog) shown before the text
     property string iconName: ""
     property int iconSize: Math.max(12, fontPixelSize + 2)
     property string iconText: ""

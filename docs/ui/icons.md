@@ -15,7 +15,8 @@ How icons are drawn (chosen with `gf_bench_ui_icons`, see `docs/performance/ui-i
 ## Using an icon
 
 Views refer to icons by **app icon names** (`close`, `branch`, `stash`, `file-added`, ...), never by file name.
-The catalog `src/desktop/ui/qml/views/FluxIcons.js` maps each name to its SVG.
+The catalog `FluxIcons` (C++ singleton `FluxIconCatalog`, `src/desktop/qml/flux_icon_catalog.cpp`, available in QML with
+`import GitFlux.Native`) maps each name to its glyph and to its SVG.
 
 | Where | How |
 |---|---|
@@ -54,10 +55,11 @@ Guidelines:
 
 1. Pick the Lucide icon (https://lucide.dev, same version as above) and copy its SVG into
    `src/desktop/ui/qml/icons/`.
-2. Add an app-level name to `FluxIcons.js` (describe the meaning, not the drawing: `stash-pop`, not `archive-restore`).
+2. Add an app-level name to the table in `src/desktop/qml/flux_icon_catalog.cpp` (describe the meaning, not the drawing: `stash-pop`, not `archive-restore`).
 3. List the SVG in the `RESOURCES` of `qt_add_qml_module` in `CMakeLists.txt`.
 4. Regenerate the font subset and the glyph table (`pip install fonttools`, Lucide package of the same version):
-   `python tools/icons/update_icon_font.py <lucide-static>/package` → `icons/lucide-icons.ttf`, `FluxIconGlyphs.js`.
+   `python tools/icons/update_icon_font.py <lucide-static>/package` → `icons/lucide-icons.ttf`,
+   `src/desktop/qml/flux_icon_glyphs_generated.hpp`.
 
 ## Tests
 

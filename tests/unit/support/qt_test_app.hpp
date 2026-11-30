@@ -1,7 +1,12 @@
 #pragma once
 
+#include "desktop/qml/flux_icon_catalog.hpp"
+#include "desktop/qml/native_qml_types.hpp"
+#include "desktop/theme/flux_icon_provider.hpp"
+
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QUrl>
 
 #include <filesystem>
 
@@ -30,5 +35,13 @@ namespace gf::tests
         }
         qputenv("QT_QPA_PLATFORM", "offscreen");
         new QGuiApplication(argc, argv);
+
+        // C++ helpers of the views (import GitFlux.Native); the tests load the QML from the source tree, so the
+        // icons and the icon font come from there instead of the app resources
+        gf::desktop::registerNativeQmlTypes();
+        const auto icons = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path()
+            / "src" / "desktop" / "ui" / "qml" / "icons";
+        gf::desktop::FluxIconCatalog::setIconBaseUrl(QUrl::fromLocalFile(QString::fromStdString(icons.string()) + '/'));
+        gf::desktop::FluxIconProvider::registerIconFont(QString::fromStdString((icons / "lucide-icons.ttf").string()));
     }
 } // namespace gf::tests

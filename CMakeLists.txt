@@ -331,6 +331,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_session_execution.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/theme/flux_icon_provider.cpp
+            src/desktop/qml/flux_icon_catalog.cpp
+            src/desktop/qml/native_qml_types.cpp
             src/desktop/bootstrap/app_bootstrap.cpp
     )
     target_include_directories(gf_desktop_viewmodels PUBLIC
@@ -462,8 +464,6 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
             src/desktop/ui/qml/views/SmoothScrollRegistry.js
             src/desktop/ui/qml/views/FluxUiUtils.js
-            src/desktop/ui/qml/views/FluxIcons.js
-            src/desktop/ui/qml/views/FluxIconGlyphs.js
             src/desktop/ui/qml/views/FluxIcon.qml
             src/desktop/ui/qml/views/FluxIconDuoImage.qml
             src/desktop/ui/qml/views/FluxClipboard.qml

@@ -13,8 +13,14 @@
 //   duo-colors   N two-color FluxIcon, each with its own color pair (provider cache misses)
 //   provider     recolor + render of the 6 two-color SVGs, N rounds (no QML)
 //   app          main.qml with AppBootstrap(":memory:") from `qmlRoot` (to compare QML trees)
+//   glyph        N rounds of icon glyph lookups (FluxIcons.glyph) as called by FluxIcon
+//   filetree     N rounds of file filter + tree building for a 2000-file commit (UiUtils)
+// The micro scenarios run the helpers of `qmlRoot`: its JS libraries when the tree still has them
+// (views/FluxIcons.js, views/FluxUiUtils.js), the C++ singletons of GitFlux.Native otherwise.
 
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/qml/flux_icon_catalog.hpp"
+#include "desktop/qml/native_qml_types.hpp"
 #include "desktop/theme/flux_icon_provider.hpp"
 
 #include <QCoreApplication>
@@ -256,6 +262,81 @@ namespace
         return 0;
     }
 
+    /// Calls a QML helper the way the views do, from the JS library of `qmlRoot` or the C++ singleton.
+    int runMicro(const QString& scenario, int rounds, const QString& qmlRoot)
+    {
+        const QString views = qmlRoot + QStringLiteral("/views");
+        const bool glyph = scenario == QLatin1String("glyph");
+        const QString jsFile = views + (glyph ? QStringLiteral("/FluxIcons.js") : QStringLiteral("/FluxUiUtils.js"));
+        const bool useJs = QFile::exists(jsFile);
+        const QString alias = glyph ? QStringLiteral("FluxIcons") : QStringLiteral("UiUtils");
+        const QString importLine = useJs
+            ? QStringLiteral("import \"%1\" as %2").arg(QUrl::fromLocalFile(jsFile).toString(), alias)
+            : QStringLiteral("import GitFlux.Native");
+
+        const QString body = glyph
+            ? QStringLiteral(R"(
+                readonly property var names: ["repository","group","workspace","edit","delete","copy","fetch",
+                    "quick-open","settings","branch","stash","search","close","add","check","warning"]
+                function run(rounds) {
+                    let total = 0;
+                    for (let r = 0; r < rounds; ++r)
+                        for (let i = 0; i < names.length; ++i)
+                            total += FluxIcons.glyph(names[i]).length;
+                    return total;
+                })")
+            : QStringLiteral(R"(
+                function makeFiles(n) {
+                    const statuses = ["M", "A", "D", "R"];
+                    const files = [];
+                    for (let i = 0; i < n; ++i) {
+                        const dir = "src/module" + (i % 17) + "/sub" + (i % 5) + (i % 3 === 0 ? "/deep" + (i % 4) : "");
+                        files.push({ path: dir + "/file_" + i + ".cpp", status: statuses[i % 4],
+                                     isStaged: i % 2 === 0, additions: i % 50, deletions: i % 7 });
+                    }
+                    return files;
+                }
+                function run(rounds) {
+                    const files = makeFiles(2000);
+                    const orders = ["git", "name_asc", "name_desc"];
+                    const queries = ["", "sub2", "file_1"];
+                    let total = 0;
+                    for (let r = 0; r < rounds; ++r) {
+                        const filtered = UiUtils.filterFiles(files, r % 5 === 0 ? "M" : "all", queries[r % 3]);
+                        const collapsed = r % 4 === 0 ? { "commit:src/module3": true } : {};
+                        total += UiUtils.buildTreeItemsForFiles(filtered, "commit:", orders[r % 3], collapsed, queries[r % 3]).length;
+                    }
+                    return total;
+                })");
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData((QStringLiteral("import QtQuick\n") + importLine + QStringLiteral("\nQtObject {") + body
+                           + QStringLiteral("\n}\n")).toUtf8(),
+                          QUrl::fromLocalFile(views + QStringLiteral("/BenchMicro.qml")));
+        if (!component.isReady())
+        {
+            std::fprintf(stderr, "%s\n", component.errorString().toUtf8().constData());
+            return 11;
+        }
+        std::unique_ptr<QObject> object(component.create());
+        QVariant warm;
+        QMetaObject::invokeMethod(object.get(), "run", Q_RETURN_ARG(QVariant, warm), Q_ARG(QVariant, 2)); // warm-up
+
+        const Memory before = processMemory();
+        QElapsedTimer timer;
+        timer.start();
+        QVariant total;
+        QMetaObject::invokeMethod(object.get(), "run", Q_RETURN_ARG(QVariant, total), Q_ARG(QVariant, rounds));
+        const double ms = static_cast<double>(timer.nsecsElapsed()) / 1e6;
+        printResult(scenario, rounds, ms, 0.0, before, processMemory(),
+                    QStringLiteral(",\"impl\":\"%1\",\"usPerRound\":%2,\"checksum\":%3")
+                        .arg(useJs ? QStringLiteral("js") : QStringLiteral("cpp"))
+                        .arg(ms * 1000.0 / rounds, 0, 'f', 2)
+                        .arg(total.toLongLong()));
+        return 0;
+    }
+
     int runApp(const QString& qmlRoot)
     {
         const Memory before = processMemory();
@@ -301,7 +382,11 @@ int main(int argc, char** argv)
         : QString::fromStdString((std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
                                   / "src" / "desktop" / "ui" / "qml").string());
 
+    gf::desktop::registerNativeQmlTypes();
+    gf::desktop::FluxIconCatalog::setIconBaseUrl(QUrl::fromLocalFile(qmlRoot + QStringLiteral("/icons/")));
+
     if (scenario == QLatin1String("provider")) return runProvider(count, qmlRoot + QStringLiteral("/icons"));
     if (scenario == QLatin1String("app")) return runApp(qmlRoot);
+    if (scenario == QLatin1String("glyph") || scenario == QLatin1String("filetree")) return runMicro(scenario, count, qmlRoot);
     return runGrid(scenario, count, qmlRoot + QStringLiteral("/views"));
 }

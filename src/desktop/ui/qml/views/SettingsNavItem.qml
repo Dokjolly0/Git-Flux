@@ -8,7 +8,7 @@ Rectangle {
 
     readonly property FluxTheme theme: FluxTheme {}
 
-    property string iconName: "" // FluxIcons.js
+    property string iconName: "" // the FluxIcons catalog
     property string label: ""
     property bool selected: false
 

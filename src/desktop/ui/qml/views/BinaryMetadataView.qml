@@ -9,7 +9,7 @@ Flickable {
 
     property var diffViewer: null
     property string monoFont: "monospace"
-    property string fileKindIconName: "file-binary" // FluxIcons.js
+    property string fileKindIconName: "file-binary" // the FluxIcons catalog
     property bool hasHex: false
 
     readonly property bool hasViewer: diffViewer !== null

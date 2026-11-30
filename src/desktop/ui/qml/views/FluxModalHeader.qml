@@ -9,7 +9,7 @@ Rectangle {
     readonly property FluxTheme theme: FluxTheme {}
 
     property string titleText: ""
-    // App icon name (FluxIcons.js) shown before the title
+    // App icon name (FluxIcons catalog) shown before the title
     property string iconName: ""
     property color iconColor: theme.textSecondary
     property color titleColor: theme.textPrimary

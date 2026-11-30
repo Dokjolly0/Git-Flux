@@ -9,7 +9,7 @@ Dialog {
     FluxTheme { id: theme }
 
     property string headerText: ""
-    property string headerIconName: destructive ? "warning" : "" // FluxIcons.js
+    property string headerIconName: destructive ? "warning" : "" // the FluxIcons catalog
     property color headerColor: theme.dangerText
     property string messageText: ""
     property string detailText: ""

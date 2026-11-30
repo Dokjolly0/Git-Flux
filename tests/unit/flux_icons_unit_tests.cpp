@@ -1,6 +1,7 @@
 #include "support/viewmodel_test_prelude.hpp"
 
 #include "core/modules/syntax/language_detector.hpp"
+#include "desktop/qml/flux_icon_catalog.hpp"
 #include "desktop/theme/flux_icon_provider.hpp"
 
 #include <QFontDatabase>
@@ -38,7 +39,7 @@ namespace
         QQmlComponent component(&engine);
         component.setData(R"(
             import QtQuick
-            import "FluxIcons.js" as FluxIcons
+            import GitFlux.Native
             QtObject {
                 function names() { return FluxIcons.names(); }
                 function fileFor(n) { return FluxIcons.fileFor(n); }
@@ -226,7 +227,7 @@ TEST_CASE (
 "[qml][ui][icons]"
 )
  {
-    // Icons go through FluxIcon / iconName (FluxIcons.js). Pictographs, dingbats, technical and
+    // Icons go through FluxIcon / iconName (FluxIcons catalog). Pictographs, dingbats, technical and
     // geometric symbols, arrows used as glyphs, variation selectors... are rejected.
     // Typographic characters stay allowed: plain arrows in sentences ("A → B", "↑↓ navigate"),
     // the minus sign and ≤ / ≥.
@@ -300,4 +301,32 @@ TEST_CASE (
         INFO(file << " -> icon '" << info.icon << "'");
         CHECK(catalog.names.contains(QString::fromStdString(info.icon)));
     }
+}
+
+TEST_CASE (
+"FluxIconCatalog resolves names in plain C++"
+,
+"[icons]"
+)
+ {
+    ensureQtApp();
+    const gf::desktop::FluxIconCatalog catalog;
+
+    CHECK(catalog.has(QStringLiteral("branch")));
+    CHECK_FALSE(catalog.has(QStringLiteral("no-such-icon")));
+    CHECK(catalog.fileFor(QStringLiteral("branch")) == QStringLiteral("git-branch"));
+
+    // One private-use glyph per icon name; unknown names give nothing
+    const QString branch = catalog.glyph(QStringLiteral("branch"));
+    REQUIRE(branch.size() == 1);
+    CHECK(branch.at(0).unicode() >= 0xE000);
+    CHECK(catalog.glyph(QStringLiteral("no-such-icon")).isEmpty());
+    CHECK(catalog.glyph(QString()).isEmpty());
+
+    // SVG URL under the configured base directory (the tests point it to the source tree)
+    CHECK(catalog.url(QStringLiteral("branch")).toString().endsWith(QStringLiteral("/icons/git-branch.svg")));
+    CHECK(catalog.url(QStringLiteral("no-such-icon")).isEmpty());
+
+    CHECK(catalog.names().size() > 100);
+    CHECK(catalog.names().contains(QStringLiteral("stash-pop")));
 }

@@ -740,7 +740,7 @@ namespace gf::desktop
             badge[QStringLiteral("type")] = QStringLiteral("local");
             badge[QStringLiteral("isHead")] = lb.isHead;
             badge[QStringLiteral("isOrphan")] = isPages;
-            // Icons are app icon names (desktop FluxIcons.js): the label stays plain text
+            // Icons are app icon names (desktop FluxIcons catalog, flux_icon_catalog.cpp): the label stays plain text
             badge[QStringLiteral("label")] = lb.name;
             badge[QStringLiteral("iconName")] = lb.isHead ? QStringLiteral("check")
                 : (isPages ? QStringLiteral("file-text") : QString());

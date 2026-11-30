@@ -34,7 +34,7 @@ ColumnLayout {
 
     component FileCategoryChip: Rectangle {
         property string categoryCode: "M"
-        property string iconName: "file-modified" // FluxIcons.js
+        property string iconName: "file-modified" // the FluxIcons catalog
         property string suffixText: ""
         property int count: 0
         property color activeBgColor: toolbar.theme.warningBg

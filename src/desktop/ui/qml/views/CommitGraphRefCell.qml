@@ -12,7 +12,7 @@ Item {
         property bool badgeIsHead: false
     }
 
-    // Badge content: optional leading/trailing icons (FluxIcons.js names) around an elided label
+    // Badge content: optional leading/trailing icons (the FluxIcons catalog names) around an elided label
     component BadgeLabel: Row {
         id: badgeLabel
         property string leadingIconName: ""

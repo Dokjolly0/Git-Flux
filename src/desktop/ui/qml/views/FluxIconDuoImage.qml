@@ -1,5 +1,5 @@
 import QtQuick
-import "FluxIcons.js" as FluxIcons
+import GitFlux.Native
 
 // Two-color layer of a FluxIcon, created by FluxIcon only while it needs two colors (never for single-color
 // icons, so they do not pay for an extra object). Rendered by the C++ "fluxicon" image provider.

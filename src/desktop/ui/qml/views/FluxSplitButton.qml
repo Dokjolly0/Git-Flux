@@ -9,7 +9,7 @@ Rectangle {
     FluxTheme { id: theme }
 
     property string text: ""
-    property string iconName: "" // FluxIcons.js, shown before the main label
+    property string iconName: "" // the FluxIcons catalog, shown before the main label
     property bool mainEnabled: true
     property color textColor: theme.textPrimary
     property string tooltipText: ""
