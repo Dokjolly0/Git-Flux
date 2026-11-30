@@ -852,6 +852,18 @@ if (GF_BUILD_BENCHMARKS)
         gf_deploy_runtime_dlls(gf_bench_suite_a)
     endif ()
     gf_apply_compiler_warnings(gf_bench_suite_a)
+
+    if (GF_BUILD_DESKTOP)
+        # UI icon benchmark (one scenario per process, see tests/performance/ui_icon_bench.cpp)
+        add_executable(gf_bench_ui_icons
+                tests/performance/ui_icon_bench.cpp
+        )
+        target_link_libraries(gf_bench_ui_icons PRIVATE
+                gf_desktop_viewmodels
+        )
+        gf_deploy_runtime_dlls(gf_bench_ui_icons)
+        gf_apply_compiler_warnings(gf_bench_ui_icons)
+    endif ()
 endif ()
 
 # ==============================================================================
