@@ -242,6 +242,16 @@ public:
         return {};
     }
 
+    std::string rewordedSha = "reworded0000";
+    std::atomic<int> rewordCalls{0};
+
+    std::expected<std::string, gf::git::ports::GitOpsError>
+    rewordCommit(const std::filesystem::path&, const std::string&, const std::string&) override
+    {
+        ++rewordCalls;
+        return rewordedSha;
+    }
+
     std::expected<void, gf::git::ports::GitOpsError>
     deleteTag(const std::filesystem::path&, const std::string&) override
     {

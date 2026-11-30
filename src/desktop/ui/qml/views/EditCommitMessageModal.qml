@@ -214,6 +214,7 @@ Dialog {
 
             FluxTextField {
                 id: subjectField
+                objectName: "editCommitSubjectField"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
                 implicitHeight: 38
