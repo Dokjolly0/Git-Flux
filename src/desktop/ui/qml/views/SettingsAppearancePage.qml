@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../themes"
 
-// Appearance area: which sections the Home hub shows.
+// Appearance area: colour theme and which sections the Home hub shows.
 ColumnLayout {
     id: page
 
@@ -11,6 +11,30 @@ ColumnLayout {
     property var settingsVm: null
 
     spacing: 20
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Theme")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Color theme")
+            description: qsTr("Applied immediately to the whole application.")
+            controlWidth: 200
+
+            FluxSegmentedControl {
+                objectName: "themeSelector"
+                options: [
+                    { value: "dark", label: qsTr("Dark") },
+                    { value: "light", label: qsTr("Light") }
+                ]
+                currentValue: page.settingsVm ? page.settingsVm.theme : "dark"
+                onActivated: value => {
+                    if (page.settingsVm) page.settingsVm.theme = value;
+                }
+            }
+        }
+    }
 
     SettingsSection {
         Layout.fillWidth: true

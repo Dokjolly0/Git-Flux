@@ -14,6 +14,7 @@ Rectangle {
 
     signal returnToHomeRequested()
     signal quickOpenRequested()
+    signal settingsRequested()
 
     function isGroupCollapsed(groupId) {
         return Boolean(groupId && collapsedGroupIds && collapsedGroupIds[groupId] === true);
@@ -507,6 +508,24 @@ Rectangle {
                     onClicked: tabBarRoot.quickOpenRequested()
                 }
             }
+        }
+
+        // Settings
+        FluxIconButton {
+            objectName: "sessionSettingsButton"
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            Layout.alignment: Qt.AlignVCenter
+            theme: tabBarRoot.theme
+            iconText: "⚙"
+            iconPixelSize: 14
+            cornerRadius: tabBarRoot.theme.radiusSm
+            baseColor: tabBarRoot.theme.surface
+            hoverColor: tabBarRoot.theme.cardHover
+            borderColor: tabBarRoot.theme.border
+            hoverBorderColor: tabBarRoot.theme.borderHighlight
+            tooltipText: qsTr("Settings")
+            onClicked: tabBarRoot.settingsRequested()
         }
     }
 }

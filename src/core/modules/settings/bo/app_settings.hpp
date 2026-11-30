@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/settings/bo/app_language.hpp"
+#include "core/modules/settings/bo/app_theme.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 
 #include <string>
@@ -13,7 +14,9 @@ namespace gf::settings::bo
         AppLanguage language = kDefaultLanguage;
         std::string cloneDefaultParentFolder{}; // empty = derive from existing repositories
 
-        // Appearance (Home columns visibility)
+        // Appearance
+        AppTheme theme = kDefaultTheme;
+        // Home columns visibility
         bool showRepositories = true;
         bool showGroups = true;
         bool showWorkspaces = true;

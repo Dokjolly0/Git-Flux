@@ -21,6 +21,7 @@ Rectangle {
     signal returnToHomeRequested()
 
     signal quickOpenRequested()
+    signal settingsRequested()
 
     component TopBarCapsuleButton: FluxActionButton {
         theme: root.theme
@@ -49,6 +50,7 @@ Rectangle {
             sessionVm: root.sessionVm
             onReturnToHomeRequested: root.returnToHomeRequested()
             onQuickOpenRequested: root.quickOpenRequested()
+            onSettingsRequested: root.settingsRequested()
         }
 
         // ==========================================

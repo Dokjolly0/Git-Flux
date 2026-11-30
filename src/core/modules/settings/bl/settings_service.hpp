@@ -2,6 +2,7 @@
 
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
+#include "core/modules/settings/bo/app_theme.hpp"
 #include "core/modules/settings/bo/home_column.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/ports/settings_store.hpp"
@@ -39,6 +40,8 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setCloneDefaultParentFolder(std::string_view folder) const;
+
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTheme(bo::AppTheme theme) const;
 
         /// Rejects hiding the last visible column (LastVisibleHomeColumn).
         [[nodiscard]] std::expected<void, SettingsServiceError>

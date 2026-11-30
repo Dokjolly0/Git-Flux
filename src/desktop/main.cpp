@@ -277,6 +277,8 @@ int main(int argc, char* argv[])
                          {
                              QGuiApplication::setPalette(bootstrap.themeManager().currentQPalette());
                          });
+        // initialize() already applied the persisted theme: sync the palette set above with it.
+        QGuiApplication::setPalette(bootstrap.themeManager().currentQPalette());
 
         QQmlApplicationEngine engine;
         engine.setNetworkAccessManagerFactory(new RedirectNetworkAccessManagerFactory());

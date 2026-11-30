@@ -179,6 +179,7 @@ namespace gf::desktop
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
         linkMultiSelectScope();
         m_themeManager = std::make_unique<ThemeManager>();
+        linkTheme();
         m_clipboardBridge = std::make_unique<ClipboardBridge>();
     }
 
@@ -307,6 +308,15 @@ namespace gf::desktop
         {
             qWarning().noquote() << "Legacy settings import failed:" << QString::fromStdString(res.error().message);
         }
+    }
+
+    void AppBootstrap::linkTheme()
+    {
+        // The persisted theme is applied before any QML is loaded, then followed at runtime.
+        auto* manager = m_themeManager.get();
+        manager->setActiveThemeId(m_settingsVm->theme());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::themeChanged, manager,
+                         [manager](const QString& themeId) { manager->setActiveThemeId(themeId); });
     }
 
     void AppBootstrap::linkMultiSelectScope()

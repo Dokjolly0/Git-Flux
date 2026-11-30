@@ -20,7 +20,8 @@ namespace gf::desktop
         Q_PROPERTY(QString cloneDefaultParentFolder READ cloneDefaultParentFolder
                        WRITE setCloneDefaultParentFolder NOTIFY cloneDefaultParentFolderChanged)
 
-        // Appearance
+        // Appearance: theme is "dark" | "light"
+        Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
         Q_PROPERTY(bool showRepositories READ showRepositories WRITE setShowRepositories
                        NOTIFY showRepositoriesChanged)
         Q_PROPERTY(bool showGroups READ showGroups WRITE setShowGroups NOTIFY showGroupsChanged)
@@ -39,6 +40,7 @@ namespace gf::desktop
         [[nodiscard]] QString language() const;
         [[nodiscard]] QVariantList availableLanguages() const;
         [[nodiscard]] QString cloneDefaultParentFolder() const;
+        [[nodiscard]] QString theme() const;
         [[nodiscard]] bool showRepositories() const noexcept { return m_settings.showRepositories; }
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
@@ -49,6 +51,8 @@ namespace gf::desktop
         /// Unknown language codes are ignored.
         void setLanguage(const QString& code);
         void setCloneDefaultParentFolder(const QString& folder);
+        /// Unknown theme ids are ignored.
+        void setTheme(const QString& themeId);
         void setShowRepositories(bool show);
         void setShowGroups(bool show);
         void setShowWorkspaces(bool show);
@@ -58,6 +62,7 @@ namespace gf::desktop
     signals:
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
+        void themeChanged(const QString& themeId);
         void showRepositoriesChanged(bool show);
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);

@@ -134,3 +134,28 @@ TEST_CASE("SettingsViewModel keeps the previous value on storage failure", "[uni
     CHECK(languageSpy.isEmpty());
     CHECK(vm.lastError() == QStringLiteral("boom"));
 }
+
+TEST_CASE("SettingsViewModel persists the color theme", "[unit][settings][viewmodel][appearance]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    CHECK(vm.theme() == QStringLiteral("dark"));
+
+    QSignalSpy themeSpy(&vm, &SettingsViewModel::themeChanged);
+    vm.setTheme(QStringLiteral("light"));
+    CHECK(vm.theme() == QStringLiteral("light"));
+    REQUIRE(themeSpy.count() == 1);
+    CHECK(themeSpy.takeFirst().at(0).toString() == QStringLiteral("light"));
+    CHECK(store.data.at("appearance.theme") == "light");
+
+    // Unchanged or unknown ids are ignored.
+    vm.setTheme(QStringLiteral("light"));
+    vm.setTheme(QStringLiteral("neon"));
+    CHECK(themeSpy.count() == 0);
+    CHECK(vm.theme() == QStringLiteral("light"));
+
+    // A new instance reads the persisted value.
+    SettingsViewModel reloaded(service);
+    CHECK(reloaded.theme() == QStringLiteral("light"));
+}

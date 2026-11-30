@@ -26,6 +26,7 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 |---|---|---|---|
 | `general.language` | `en` / `it` | `en` | General |
 | `general.clone_default_parent_folder` | path | empty | General |
+| `appearance.theme` | `dark` / `light` | `dark` | Appearance |
 | `appearance.home.show_repositories` | bool | `true` | Appearance |
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
@@ -124,6 +125,8 @@ exposed to QML as the `settingsVm` context property and registered as `GitFlux.D
 - `BranchManagerViewModel::allowCrossBranchMultiSelect` starts from `commits.multi_select_scope` and follows
   later changes of that setting (wired in `AppBootstrap::linkMultiSelectScope`). The selection banner can
   still switch the mode for the current session.
+- `ThemeManager` starts from `appearance.theme` and follows later changes (wired in
+  `AppBootstrap::linkTheme`); `main.cpp` keeps the `QGuiApplication` palette in sync with the active theme.
 - `AppBootstrap::importLegacySettings` runs the legacy import before the ViewModels are created; it is
   skipped for the in-memory database used by tests so the real user `QSettings` are never modified.
 
@@ -163,8 +166,10 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
 
 ## Settings UI
 
-The gear button in the Home top bar (`HomeTopBar.qml`, signal `settingsRequested`) opens `SettingsModal`
-through `HomeHubDialogs.openSettings()`; `HomeHubView` passes the `settingsVm` context property down.
+`SettingsModal` is instantiated once in `main.qml` (bound to the `settingsVm` context property) and can be
+opened from anywhere: the gear button in the Home top bar (`HomeTopBar` → `HomeHubView.settingsRequested`),
+the gear button in the session tab bar (`SessionTabBar` → `WorkspaceSessionView.settingsRequested`) and the
+`Ctrl+,` shortcut.
 
 | File (`src/desktop/ui/qml/views`) | Role |
 |---|---|
@@ -173,7 +178,7 @@ through `HomeHubDialogs.openSettings()`; `HomeHubView` passes the `settingsVm` c
 | `SettingsSection.qml` | Titled card grouping rows |
 | `SettingsRow.qml` | Title + description on the left, the control on the right |
 | `SettingsGeneralPage.qml` | Language, default clone folder |
-| `SettingsAppearancePage.qml` | Home sections visibility |
+| `SettingsAppearancePage.qml` | Color theme (dark / light), Home sections visibility |
 | `SettingsCommitsPage.qml` | Multi-commit selection scope (single branch / cross-branch) |
 | `FluxSegmentedControl.qml` | New shared single-choice control (reusable outside settings) |
 | `FluxUiUtils.js` | New `urlToLocalPath` / `localPathToUrl` helpers (Windows-aware) for folder dialogs |

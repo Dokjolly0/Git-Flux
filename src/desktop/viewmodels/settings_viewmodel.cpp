@@ -62,6 +62,11 @@ namespace gf::desktop
         return QString::fromStdString(m_settings.cloneDefaultParentFolder);
     }
 
+    QString SettingsViewModel::theme() const
+    {
+        return fromCode(bo::toCode(m_settings.theme));
+    }
+
     QString SettingsViewModel::multiSelectScope() const
     {
         return fromCode(bo::toCode(m_settings.multiSelectScope));
@@ -94,6 +99,15 @@ namespace gf::desktop
         if (!report(m_service.setCloneDefaultParentFolder(value))) return;
         m_settings.cloneDefaultParentFolder = value;
         emit cloneDefaultParentFolderChanged(cloneDefaultParentFolder());
+    }
+
+    void SettingsViewModel::setTheme(const QString& themeId)
+    {
+        const auto parsed = bo::parseTheme(themeId.trimmed().toLower().toStdString());
+        if (!parsed || *parsed == m_settings.theme) return;
+        if (!report(m_service.setTheme(*parsed))) return;
+        m_settings.theme = *parsed;
+        emit themeChanged(theme());
     }
 
     void SettingsViewModel::setMultiSelectScope(const QString& mode)

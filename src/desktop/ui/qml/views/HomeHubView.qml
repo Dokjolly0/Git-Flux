@@ -8,8 +8,6 @@ Item {
     FluxTheme { id: fluxTheme }
 
     readonly property var homeHubVmRef: (typeof homeHubVm !== "undefined") ? homeHubVm : null
-    // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
-    readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
 
     property bool isDraggingRepo: false
     property string draggedRepoId: ""
@@ -109,6 +107,8 @@ Item {
 
     signal quickOpenRequested()
 
+    signal settingsRequested()
+
     signal repositoryOpened(string repoId, string name, string path)
 
     signal groupOpened(string groupId, string groupName, var repoIds)
@@ -168,7 +168,7 @@ Item {
             hubVm: root.homeHubVmRef
             onCloneRequested: hubDialogs.openClone("")
             onQuickOpenRequested: root.quickOpenRequested()
-            onSettingsRequested: hubDialogs.openSettings()
+            onSettingsRequested: root.settingsRequested()
         }
 
         // =====================================================================
@@ -589,7 +589,6 @@ Item {
         objectName: "hubDialogs"
         hubVm: root.homeHubVmRef
         profilesVm: (typeof gitProfilesVm !== "undefined") ? gitProfilesVm : null
-        settingsVm: root.settingsVmRef
     }
 
     // =========================================================================

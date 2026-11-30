@@ -3470,7 +3470,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubDialogs</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+125"/>
+        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+114"/>
         <source>Select the project folder or the .git folder</source>
         <translation>Seleziona cartella del progetto o cartella .git</translation>
     </message>
@@ -3720,7 +3720,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubView</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubView.qml" line="+80"/>
+        <location filename="../ui/qml/views/HomeHubView.qml" line="+78"/>
         <source>The repository &apos;%1&apos; is already part of the group &apos;%2&apos;.</source>
         <translation>Il repository &apos;%1&apos; fa già parte del gruppo &apos;%2&apos;.</translation>
     </message>
@@ -3750,7 +3750,7 @@ Autore: %1</translation>
         <translation>Gruppo &apos;%1&apos; aggiunto al workspace &apos;%2&apos;!</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+33"/>
         <source>Repository &apos;%1&apos; added successfully!</source>
         <translation>Repository &apos;%1&apos; aggiunto con successo!</translation>
     </message>
@@ -4408,18 +4408,6 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenModal</name>
     <message>
-        <source>Multi-group quick open</source>
-        <translation type="vanished">Apertura Rapida Multi-Gruppo</translation>
-    </message>
-    <message>
-        <source>Select one or more groups: shared repositories are merged without duplicates into a volatile session.</source>
-        <translation type="vanished">Seleziona uno o più gruppi: i repository condivisi vengono uniti senza duplicati in una sessione volatile.</translation>
-    </message>
-    <message>
-        <source>Catalog groups</source>
-        <translation type="vanished">Gruppi Catalogo</translation>
-    </message>
-    <message>
         <location filename="../ui/qml/views/QuickOpenModal.qml" line="+109"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
@@ -4521,14 +4509,6 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Mancante</translation>
     </message>
     <message>
-        <source>No group selected</source>
-        <translation type="vanished">Nessun gruppo selezionato</translation>
-    </message>
-    <message>
-        <source>Select one or more groups on the left to generate the volatile multi-repo context.</source>
-        <translation type="vanished">Seleziona uno o più gruppi a sinistra per generare il contesto multi-repo volatile.</translation>
-    </message>
-    <message>
         <location line="+67"/>
         <source>Quick sessions do not modify the workspace configuration files.</source>
         <translation>Le sessioni rapide non modificano i file di configurazione del workspace.</translation>
@@ -4546,10 +4526,6 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 </context>
 <context>
     <name>QuickOpenViewModel</name>
-    <message>
-        <source>Select at least one group with valid repositories to open a quick session</source>
-        <translation type="vanished">Seleziona almeno un gruppo con repository validi per aprire una sessione rapida</translation>
-    </message>
     <message>
         <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+327"/>
         <source>Select at least one group or repository to open a quick session</source>
@@ -4832,7 +4808,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SessionTabBar</name>
     <message>
-        <location filename="../ui/qml/views/SessionTabBar.qml" line="+41"/>
+        <location filename="../ui/qml/views/SessionTabBar.qml" line="+42"/>
         <source>  • Local changes</source>
         <translation>  • Modifiche locali</translation>
     </message>
@@ -4866,11 +4842,41 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <source>Open another repository in a new tab</source>
         <translation>Apri un altro repository in una nuova scheda</translation>
     </message>
+    <message>
+        <location line="+20"/>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
 </context>
 <context>
     <name>SettingsAppearancePage</name>
     <message>
         <location filename="../ui/qml/views/SettingsAppearancePage.qml" line="+17"/>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Color theme</source>
+        <translation>Tema colori</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Applied immediately to the whole application.</source>
+        <translation>Applicato subito a tutta l&apos;applicazione.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Light</source>
+        <translation>Chiaro</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Home</source>
         <translation>Home</translation>
     </message>
@@ -5595,7 +5601,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+107"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+109"/>
         <source>⬇ Pull with rebase (--rebase)</source>
         <translation>⬇ Pull con Rebase (--rebase)</translation>
     </message>

@@ -2,6 +2,7 @@
 
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
+#include "desktop/theme/theme_palette.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
@@ -186,23 +187,55 @@ TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[un
     CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
 }
 
-TEST_CASE("The Home hub passes the real SettingsViewModel down to the settings modal", "[unit][settings][qml]")
+TEST_CASE("Settings Appearance page switches the color theme", "[unit][settings][qml][appearance]")
 {
     SettingsUiFixture fx;
-    fx.vm().setMultiSelectScope(QStringLiteral("cross_branch"));
+    auto& themeManager = fx.bootstrap.themeManager();
+    REQUIRE(themeManager.activeThemeId() == QStringLiteral("dark"));
 
-    const QString path = QString::fromStdString((qmlViewsDir() / "HomeHubView.qml").string());
+    auto* page = fx.createPage("SettingsAppearancePage.qml");
+    auto* dark = findItemByText(page, QStringLiteral("Dark"));
+    auto* light = findItemByText(page, QStringLiteral("Light"));
+    REQUIRE(dark != nullptr);
+    REQUIRE(light != nullptr);
+    CHECK(dark->property("selected").toBool());
+
+    SettingsUiFixture::click(fx.window, light);
+    CHECK(fx.vm().theme() == QStringLiteral("light"));
+    CHECK(light->property("selected").toBool());
+    CHECK_FALSE(dark->property("selected").toBool());
+    CHECK(themeManager.activeThemeId() == QStringLiteral("light"));
+    CHECK_FALSE(themeManager.isDark());
+    CHECK(fx.bootstrap.settingsService().loadAll()->theme == gf::settings::bo::AppTheme::Light);
+
+    SettingsUiFixture::click(fx.window, dark);
+    CHECK(themeManager.activeThemeId() == QStringLiteral("dark"));
+}
+
+TEST_CASE("The settings modal is global and bound to the real SettingsViewModel", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+
+    const QString path = QString::fromStdString((qmlViewsDir().parent_path() / "main.qml").string());
     QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
     INFO("QML errors: " << component.errorString().toStdString());
     REQUIRE(component.isReady());
-    std::unique_ptr<QObject> hub(component.create());
-    REQUIRE(hub != nullptr);
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
 
-    auto* dialogs = hub->findChild<QObject*>(QStringLiteral("hubDialogs"));
-    REQUIRE(dialogs != nullptr);
-    CHECK(dialogs->property("settingsVm").value<QObject*>() == &fx.vm());
-
-    auto* modal = dialogs->findChild<QObject*>(QStringLiteral("settingsModal"));
+    auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("settingsVm").value<QObject*>() == &fx.vm());
+    CHECK_FALSE(modal->property("visible").toBool());
+
+    // The Home hub no longer owns a modal of its own.
+    auto* dialogs = window->findChild<QObject*>(QStringLiteral("hubDialogs"));
+    REQUIRE(dialogs != nullptr);
+    CHECK(dialogs->findChild<QObject*>(QStringLiteral("settingsModal")) == nullptr);
+
+    // The session tab bar exposes a settings button that opens the same modal.
+    auto* sessionButton = window->findChild<QObject*>(QStringLiteral("sessionSettingsButton"));
+    REQUIRE(sessionButton != nullptr);
+    QMetaObject::invokeMethod(sessionButton, "clicked");
+    CHECK(modal->property("visible").toBool());
 }

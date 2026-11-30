@@ -93,6 +93,10 @@ namespace gf::settings::bl
         {
             settings.cloneDefaultParentFolder = *v;
         }
+        if (const auto* v = find(values, keys::kTheme))
+        {
+            settings.theme = bo::parseTheme(*v).value_or(settings.theme);
+        }
         if (const auto* v = find(values, keys::kMultiSelectScope))
         {
             settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
@@ -135,6 +139,11 @@ namespace gf::settings::bl
     SettingsService::setCloneDefaultParentFolder(const std::string_view folder) const
     {
         return put(keys::kCloneDefaultParentFolder, folder);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setTheme(const bo::AppTheme theme) const
+    {
+        return put(keys::kTheme, bo::toCode(theme));
     }
 
     std::expected<void, SettingsServiceError>

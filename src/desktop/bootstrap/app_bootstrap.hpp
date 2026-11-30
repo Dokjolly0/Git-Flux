@@ -81,6 +81,7 @@ namespace gf::desktop
         void importLegacySettings();
         void ensureLanguageConfigured();
         void linkMultiSelectScope();
+        void linkTheme();
 
         std::filesystem::path m_dbPath;
         std::unique_ptr<infra::persistence::sqlite::SqliteConnection> m_connection;

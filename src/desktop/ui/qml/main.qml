@@ -43,6 +43,9 @@ ApplicationWindow {
 
     property string currentView: "home" // "home" or "session"
 
+    // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
+    readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
+
     // Main View: 3-Column Home Hub
     HomeHubView {
         id: homeHubView
@@ -52,6 +55,8 @@ ApplicationWindow {
         onQuickOpenRequested: {
             quickOpenModal.open();
         }
+
+        onSettingsRequested: settingsModal.open()
 
         onRepositoryOpened: function (repoId, name, path) {
             if (typeof workspaceSessionVm !== "undefined") {
@@ -88,6 +93,15 @@ ApplicationWindow {
         onQuickOpenRequested: {
             quickOpenModal.open();
         }
+
+        onSettingsRequested: settingsModal.open()
+    }
+
+    // Application settings, reachable from both the Home and the session view
+    SettingsModal {
+        id: settingsModal
+        objectName: "settingsModal"
+        settingsVm: appWindow.settingsVmRef
     }
 
     // Modal Overlay: Multi-Group Quick Open
@@ -115,6 +129,12 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+Shift+P"
         onActivated: quickOpenModal.open()
+    }
+
+    // Settings (Ctrl+,)
+    Shortcut {
+        sequence: "Ctrl+,"
+        onActivated: settingsModal.open()
     }
 
     // Add Local Repository (Ctrl+O)

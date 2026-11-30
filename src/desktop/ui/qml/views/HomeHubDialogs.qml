@@ -11,7 +11,6 @@ Item {
 
     property var hubVm: null
     property var profilesVm: null
-    property var settingsVm: null
     readonly property bool isCloneVisible: cloneRepoModal.visible
 
     function openAddRepoFolder() {
@@ -20,10 +19,6 @@ Item {
 
     function openClone(defaultFolder) {
         cloneRepoModal.openWithDefaultFolder(defaultFolder || "");
-    }
-
-    function openSettings() {
-        settingsModal.open();
     }
 
     function openReconnectFolder(repoId) {
@@ -106,12 +101,6 @@ Item {
         associateDialog.targetId = wsId;
         associateDialog.targetName = wsName;
         associateDialog.open();
-    }
-
-    SettingsModal {
-        id: settingsModal
-        objectName: "settingsModal"
-        settingsVm: dialogsRoot.settingsVm
     }
 
     CloneRepositoryModal {

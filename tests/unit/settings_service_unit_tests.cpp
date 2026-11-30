@@ -27,6 +27,7 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(service.setCloneDefaultParentFolder("D:/Projects"));
     REQUIRE(service.setMultiSelectScope(MultiSelectScope::CrossBranch));
     REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
+    REQUIRE(service.setTheme(AppTheme::Light));
 
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
@@ -36,7 +37,9 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(loaded->showRepositories);
     REQUIRE_FALSE(loaded->showGroups);
     REQUIRE(loaded->showWorkspaces);
+    REQUIRE(loaded->theme == AppTheme::Light);
     REQUIRE(store.data.at("general.language") == "it");
+    REQUIRE(store.data.at("appearance.theme") == "light");
 }
 
 TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][service]")
@@ -45,6 +48,7 @@ TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][
     store.data["general.language"] = "klingon";
     store.data["commits.multi_select_scope"] = "nope";
     store.data["appearance.home.show_groups"] = "maybe";
+    store.data["appearance.theme"] = "neon";
     const SettingsService service(store);
 
     const auto loaded = service.loadAll();
