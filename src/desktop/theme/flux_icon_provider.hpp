@@ -11,10 +11,11 @@ class QQmlEngine;
 
 namespace gf::desktop
 {
-    /// Renders the bundled Lucide SVG icons with more than one color (`image://fluxicon/...`).
+    /// Icon support for QML: the Lucide icon font and the two-color renderer (`image://fluxicon/...`).
     ///
-    /// Single-color icons do not go through here: FluxIcon tints them with IconImage, which is cheaper.
-    /// This provider is only used when an icon gets an accent color different from its main color:
+    /// Single-color icons are glyphs of the bundled Lucide font subset (family "lucide"): FluxIcon is a Text, so an
+    /// icon costs like plain text. The font is registered once per process by install().
+    /// The image provider is only used when an icon gets an accent color different from its main color:
     ///  - `currentColor` (the stroke inherited by every element) becomes the primary color;
     ///  - elements marked `data-layer="accent"` in the SVG get the accent color.
     ///
@@ -30,8 +31,16 @@ namespace gf::desktop
 
         QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;
 
-        /// Registers a provider on `engine` (no-op if one is already installed).
-        static void install(QQmlEngine& engine);
+        static constexpr const char* kIconFontFamily = "lucide";
+        static constexpr const char* kIconFontResource = ":/qt/qml/GitFlux/Desktop/src/desktop/ui/qml/icons/lucide-icons.ttf";
+
+        /// Registers the image provider on `engine` (once) and the icon font in the process (once).
+        /// `iconFontPath` overrides the font location (tests and benchmarks load the QML from the source tree).
+        static void install(QQmlEngine& engine, const QString& iconFontPath = {});
+
+        /// Registers the icon font from `path` if no font of family "lucide" is registered yet.
+        /// Returns true when the family is available.
+        static bool registerIconFont(const QString& path);
 
         /// SVG source with the colors applied (exposed for tests and benchmarks).
         [[nodiscard]] static QByteArray recolor(const QByteArray& svg, const QColor& primary, const QColor& accent);

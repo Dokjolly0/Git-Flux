@@ -463,7 +463,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SmoothScrollRegistry.js
             src/desktop/ui/qml/views/FluxUiUtils.js
             src/desktop/ui/qml/views/FluxIcons.js
+            src/desktop/ui/qml/views/FluxIconGlyphs.js
             src/desktop/ui/qml/views/FluxIcon.qml
+            src/desktop/ui/qml/views/FluxIconDuoImage.qml
             src/desktop/ui/qml/views/FluxClipboard.qml
             src/desktop/ui/qml/views/CloneRepositoryModal.qml
             src/desktop/ui/qml/views/CloneProviderHeaderCard.qml
@@ -500,6 +502,7 @@ if (GF_BUILD_DESKTOP)
             assets/icons/providers/server.png
             assets/icons/providers/url.png
             # UI icons: Lucide v0.460.0 (ISC, see src/desktop/ui/qml/icons/LICENSE-lucide.txt)
+            src/desktop/ui/qml/icons/lucide-icons.ttf
             src/desktop/ui/qml/icons/a-arrow-down.svg
             src/desktop/ui/qml/icons/a-arrow-up.svg
             src/desktop/ui/qml/icons/archive-restore.svg

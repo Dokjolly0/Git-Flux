@@ -6,9 +6,8 @@
 //
 // Scenarios
 //   emoji        N Text items showing emoji (the pre-Lucide approach)
-//   mono         N single-color FluxIcon (IconImage path), 12 icon names, one theme color
-//   iconimage    diagnostic: N bare IconImage (no FluxIcon wrapper)
-//   mono-shared-theme  diagnostic: N FluxIcon sharing one FluxTheme
+//   mono         N single-color FluxIcon (icon font glyphs), 12 icon names, one theme color
+//   iconimage    reference: N bare IconImage (the tinted-SVG path used before the icon font)
 //   mono-colors  N single-color FluxIcon, each with its own color
 //   duo          N two-color FluxIcon (image provider), 6 icon names, one color pair
 //   duo-colors   N two-color FluxIcon, each with its own color pair (provider cache misses)
@@ -120,38 +119,6 @@ namespace
                     source: Qt.resolvedUrl("../icons/" + files[index % files.length] + ".svg")
                     sourceSize: Qt.size(16, 16); width: 16; height: 16; color: "#94A3B8" })");
             }
-            if (scenario == QLatin1String("mono-shared-theme"))
-            {
-                // Diagnostic: FluxIcon receiving one shared theme instead of creating its own
-                return QStringLiteral(R"(FluxIcon {
-                    readonly property var names: ["repository","group","workspace","edit","delete","copy","fetch","quick-open","settings","branch","stash","search"]
-                    theme: root.sharedTheme
-                    name: names[index % names.length]; size: 16; color: "#94A3B8" })");
-            }
-            if (scenario == QLatin1String("provider-mono"))
-            {
-                // Prototype: single-color icon pre-tinted by the C++ provider, shared by the pixmap cache
-                return QStringLiteral(R"(Image {
-                    readonly property var files: ["folder-git-2","folders","briefcase","pencil","trash-2","copy","cloud-download","zap","settings","git-branch","package","search"]
-                    source: "image://fluxicon/" + encodeURIComponent(Qt.resolvedUrl("../icons/" + files[index % files.length] + ".svg")) + "?p=%2394A3B8"
-                    sourceSize: Qt.size(16, 16); width: 16; height: 16 })");
-            }
-            if (scenario == QLatin1String("lean"))
-            {
-                // Prototype: lightweight wrapper (no FluxTheme per icon, one Image, provider for every icon)
-                return QStringLiteral(R"(LeanIcon {
-                    readonly property var names: ["repository","group","workspace","edit","delete","copy","fetch","quick-open","settings","branch","stash","search"]
-                    name: names[index % names.length]; size: 16; color: "#94A3B8" })");
-            }
-            if (scenario == QLatin1String("font"))
-            {
-                // Prototype: Lucide icon font (one Text per icon, glyphs shared through the font cache)
-                return QStringLiteral(R"(Text {
-                    readonly property var codes: [58383,58179,57446,57849,57742,57506,57485,57780,57688,57573,57645,57685]
-                    text: String.fromCharCode(codes[index % codes.length])
-                    font.family: lucideFont.name; font.pixelSize: 16; color: "#94A3B8"
-                    width: 16; height: 16 })");
-            }
             if (scenario == QLatin1String("mono-colors"))
             {
                 return QStringLiteral(R"(FluxIcon {
@@ -174,26 +141,9 @@ namespace
         return QStringLiteral(R"(
             import QtQuick
             import QtQuick.Controls.impl
-            import "../themes"
-            import "FluxIcons.js" as FluxIcons
             Item {
                 id: root
                 width: 1200; height: 800
-                readonly property FluxTheme sharedTheme: FluxTheme {}
-                // Only used by the "font" prototype (GF_BENCH_FONT = path of lucide.ttf)
-                FontLoader { id: lucideFont; source: "%3" }
-                readonly property bool fontReady: lucideFont.status === FontLoader.Ready && lucideFont.name.length > 0
-                component LeanIcon: Image {
-                    property string name: ""
-                    property int size: 16
-                    property color color: "#94A3B8"
-                    property color accentColor: "transparent"
-                    width: size; height: size
-                    sourceSize: Qt.size(size, size)
-                    source: name.length === 0 ? "" : ("image://fluxicon/" + encodeURIComponent(FluxIcons.url(name).toString())
-                        + "?p=" + encodeURIComponent(color.toString())
-                        + (accentColor.a > 0 ? "&a=" + encodeURIComponent(accentColor.toString()) : ""))
-                }
                 readonly property int total: %1
                 // Count of icons whose image is loaded (Text items count as loaded)
                 function readyCount() {
@@ -214,8 +164,7 @@ namespace
                     }
                 }
             }
-        )").arg(count).arg(item).arg(qEnvironmentVariableIsSet("GF_BENCH_FONT")
-            ? QUrl::fromLocalFile(qEnvironmentVariable("GF_BENCH_FONT")).toString() : QString());
+        )").arg(count).arg(item);
     }
 
     void printResult(const QString& scenario, int count, double createMs, double frameMs, const Memory& before,
@@ -232,7 +181,7 @@ namespace
     int runGrid(const QString& scenario, int count, const QString& viewsDir)
     {
         QQmlEngine engine;
-        gf::desktop::FluxIconProvider::install(engine);
+        gf::desktop::FluxIconProvider::install(engine, viewsDir + QStringLiteral("/../icons/lucide-icons.ttf"));
         QQuickWindow window;
         window.resize(1200, 800);
         window.show();
@@ -265,13 +214,7 @@ namespace
 
         if (!waitFrame(window)) return 6;
         const double frameMs = static_cast<double>(timer.nsecsElapsed()) / 1e6 - createMs;
-        QString extra;
-        if (scenario == QLatin1String("font"))
-        {
-            // Proof that the glyphs come from the Lucide font and not from a fallback font
-            extra = QStringLiteral(",\"fontReady\":%1").arg(item->property("fontReady").toBool() ? "true" : "false");
-        }
-        printResult(scenario, count, createMs, frameMs, before, processMemory(), extra);
+        printResult(scenario, count, createMs, frameMs, before, processMemory());
         return 0;
     }
 
@@ -318,6 +261,14 @@ namespace
         const Memory before = processMemory();
         QElapsedTimer timer;
         timer.start();
+
+        // The benchmark does not embed the app resources: register the icon font of the QML tree under test
+        // (the pre-icon tree has none, which is fine)
+        const QString iconFont = qmlRoot + QStringLiteral("/icons/lucide-icons.ttf");
+        if (QFile::exists(iconFont))
+        {
+            gf::desktop::FluxIconProvider::registerIconFont(iconFont);
+        }
 
         gf::desktop::AppBootstrap bootstrap(":memory:");
         bootstrap.initialize();

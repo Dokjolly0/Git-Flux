@@ -130,8 +130,9 @@ TEST_CASE("FluxIcon switches to the provider only for real two-color icons", "[q
     CHECK_FALSE(disabledTwo->property("multiColor").toBool());
     REQUIRE(twoColors->property("multiColor").toBool());
 
-    CHECK(single->property("source").toUrl().scheme() != QStringLiteral("image"));
-    CHECK(twoColors->property("source").toUrl().toString().startsWith(QStringLiteral("image://fluxicon/")));
+    // Single color: a glyph of the icon font, no image; two colors: the glyph is replaced by the provider image
+    CHECK_FALSE(single->property("text").toString().isEmpty());
+    CHECK(twoColors->property("text").toString().isEmpty());
+    REQUIRE(waitReady(twoColors));
     CHECK(waitReady(single));
-    CHECK(waitReady(twoColors));
 }

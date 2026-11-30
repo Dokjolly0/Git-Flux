@@ -10,6 +10,10 @@ Obiettivo: misurare il costo delle icone dell'interfaccia (tempo e memoria) dopo
 Lucide, e confrontare le alternative di rendering, perché prestazioni e consumo di risorse sono l'obiettivo principale
 del progetto.
 
+**Esito in breve:** la prima versione (`FluxIcon` su SVG colorati con `IconImage`) usava **+22,8 MB** sulla finestra
+principale rispetto alle emoji. Dopo il passaggio al **font a icone di Lucide** la finestra principale usa
+**121,1 MB contro 124,7 MB delle emoji (−3,6 MB)** e si crea in **3,0 s contro 8,2 s**. Dettagli nella sezione 7.
+
 ---
 
 ## 1. Metodo
@@ -38,7 +42,7 @@ Scenari:
 
 ---
 
-## 2. Risultati — griglia di icone
+## 2. Risultati — griglia di icone (prima versione, `FluxIcon` su SVG)
 
 | Scenario | Costo fisso | Memoria per icona | Creazione per icona | Frame per icona | 500 icone: creazione / frame / memoria |
 |---|---:|---:|---:|---:|---|
@@ -54,7 +58,7 @@ Scenari:
 
 Provider (solo C++, senza QML): **133 µs** per icona 32 px (ricolorazione SVG **13 µs** + rendering `QSvgRenderer`).
 
-## 3. Risultati — finestra principale
+## 3. Risultati — finestra principale (prima versione)
 
 | Albero QML | Creazione | Primo frame | Memoria privata | Working set |
 |---|---:|---:|---:|---:|
@@ -85,7 +89,7 @@ La creazione include anche `AppBootstrap::initialize()`, identico nei due casi.
 6. Le icone a due colori via provider costano ~130 µs la prima volta per combinazione nome/colori/dimensione, poi sono
    servite dalla cache: adatte a un uso mirato, non come percorso predefinito.
 
-## 5. Raccomandazione
+## 5. Raccomandazione (adottata, vedi sezione 7)
 
 - **Icone a un colore → font a icone di Lucide**, ridotto ai soli glifi usati (subset con `fontTools`): stesso costo
   delle emoji, avvio veloce, colore dal tema tramite `Text.color`.
@@ -94,7 +98,54 @@ La creazione include anche `AppBootstrap::initialize()`, identico nei due casi.
 - Obiettivo di verifica: finestra principale **≤ memoria della versione con le emoji** e creazione non peggiore di
   quella attuale.
 
-## 6. Come rieseguire
+## 6. Prototipi usati per l'analisi
+
+Gli scenari `provider-mono`, `lean`, `font` e `mono-shared-theme` della tabella 2 erano prototipi per scegliere la
+soluzione; sono stati rimossi dal benchmark dopo la decisione (restano nel commit `b28fc07`). `iconimage` resta come
+riferimento del vecchio percorso SVG.
+
+## 7. Risultati dopo il passaggio al font a icone
+
+`FluxIcon` è ora un `Text` con un glifo di `icons/lucide-icons.ttf` (subset di **126 glifi, 44,6 KB**, contro 676 KB
+del font completo), rendering in scala di grigi (`Text.QtRendering`). Le icone a due colori creano un
+`FluxIconDuoImage` (provider C++) **solo quando servono**: le icone a un colore non hanno oggetti in più.
+
+### Finestra principale
+
+| Albero QML | Creazione | Primo frame | Memoria privata | Working set |
+|---|---:|---:|---:|---:|
+| Emoji (`04f1b0d`) | 8.171 ms | 322 ms | 124,7 MB | 146,4 MB |
+| Lucide, prima versione (SVG) | 3.155 ms | 265 ms | 148,5 MB | 162,8 MB |
+| **Lucide, font (finale)** | **3.046 ms** | **270 ms** | **121,1 MB** | **143,3 MB** |
+
+Obiettivo raggiunto: memoria **sotto** la versione con le emoji (−3,6 MB privata, −3,1 MB working set) e **−27,4 MB**
+rispetto alla prima versione Lucide; la creazione resta ~2,7× più veloce che con le emoji.
+
+### Griglia di icone
+
+| Scenario | Costo fisso | Memoria per icona | Creazione per icona | Frame per icona | 500 icone: creazione / frame / memoria |
+|---|---:|---:|---:|---:|---|
+| `emoji` | 4,2 MB | 7,5 KB | 0,066 ms | 0,010 ms | 320 ms / 9 ms / 7,7 MB |
+| **`mono` (font)** | **3,9 MB** | **15,2 KB** | 0,117 ms | 0,008 ms | **119 ms** / 22 ms / **11,3 MB** |
+| `mono-colors` (font) | 4,2 MB | 15,1 KB | 0,068 ms | 0,006 ms | 152 ms / 99 ms / 29,4 MB |
+| `duo` (provider) | 12,3 MB | 49,6 KB | 0,260 ms | 0,010 ms | 208 ms / 25 ms / 35,6 MB |
+| `duo-colors` (provider) | 11,6 MB | 50,9 KB | 0,232 ms | 0,024 ms | 291 ms / 35 ms / 43,8 MB |
+| `iconimage` (vecchio SVG) | 11,3 MB | 41,7 KB | 0,062 ms | 0,066 ms | 100 ms / 93 ms / 33,1 MB |
+
+Provider: **122 µs** per icona 32 px (ricolorazione 11,7 µs).
+
+Osservazioni:
+
+- Un'icona a un colore costa **15 KB invece di 76 KB** della prima versione. È il doppio di un `Text` con emoji
+  (7,5 KB): la differenza è il costo del componente `FluxIcon` (proprietà e binding propri), non del glifo. Il costo
+  fisso è il più basso di tutti (3,9 MB).
+- **Molti colori diversi hanno un costo a blocco**: con 500 icone in ~360 colori diversi (`mono-colors`) la memoria
+  sale di ~18 MB e il frame passa a 99 ms, mentre il costo per icona aggiuntiva resta lo stesso. Nell'app i colori
+  sono i pochi token del tema, quindi non incide; per la futura personalizzazione conviene far scegliere tra i
+  colori del tema e non colori liberi.
+- Le icone a due colori costano ~50 KB l'una: da usare in modo mirato, come previsto.
+
+## 8. Come rieseguire
 
 ```bash
 # Build: target gf_bench_ui_icons (GF_BUILD_BENCHMARKS=ON, GF_BUILD_DESKTOP=ON)

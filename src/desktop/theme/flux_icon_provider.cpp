@@ -1,6 +1,7 @@
 #include "desktop/theme/flux_icon_provider.hpp"
 
 #include <QFile>
+#include <QFontDatabase>
 #include <QMutexLocker>
 #include <QPainter>
 #include <QQmlEngine>
@@ -42,12 +43,29 @@ namespace gf::desktop
     {
     }
 
-    void FluxIconProvider::install(QQmlEngine& engine)
+    void FluxIconProvider::install(QQmlEngine& engine, const QString& iconFontPath)
     {
         if (engine.imageProvider(QString::fromLatin1(kProviderId)) == nullptr)
         {
             engine.addImageProvider(QString::fromLatin1(kProviderId), new FluxIconProvider());
         }
+        registerIconFont(iconFontPath.isEmpty() ? QString::fromLatin1(kIconFontResource) : iconFontPath);
+    }
+
+    bool FluxIconProvider::registerIconFont(const QString& path)
+    {
+        static bool registered = false; // process-wide: QFontDatabase is shared by every engine
+        if (!registered)
+        {
+            const int id = QFontDatabase::addApplicationFont(path);
+            registered = id >= 0
+                && QFontDatabase::applicationFontFamilies(id).contains(QString::fromLatin1(kIconFontFamily));
+            if (!registered)
+            {
+                qWarning("FluxIconProvider: icon font not available at %s", qUtf8Printable(path));
+            }
+        }
+        return registered;
     }
 
     QByteArray FluxIconProvider::recolor(const QByteArray& svg, const QColor& primary, const QColor& accent)

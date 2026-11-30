@@ -1,6 +1,10 @@
 #include "support/viewmodel_test_prelude.hpp"
 
 #include "core/modules/syntax/language_detector.hpp"
+#include "desktop/theme/flux_icon_provider.hpp"
+
+#include <QFontDatabase>
+#include <QFontMetrics>
 
 #include <QDirIterator>
 #include <QFile>
@@ -21,7 +25,13 @@ namespace
     {
         std::set<QString> names;
         std::map<QString, QString> files; // name -> svg file name (without extension)
+        std::map<QString, int> glyphs;    // name -> code point in the icon font (0 = missing)
     };
+
+    QString iconFontPath()
+    {
+        return QString::fromStdString((qmlRootDir() / "icons" / "lucide-icons.ttf").string());
+    }
 
     Catalog loadCatalog(QQmlEngine& engine)
     {
@@ -32,6 +42,7 @@ namespace
             QtObject {
                 function names() { return FluxIcons.names(); }
                 function fileFor(n) { return FluxIcons.fileFor(n); }
+                function glyphFor(n) { const g = FluxIcons.glyph(n); return g.length > 0 ? g.charCodeAt(0) : 0; }
             }
         )", QUrl::fromLocalFile(QString::fromStdString((qmlRootDir() / "views" / "CatalogProbe.qml").string())));
         INFO("QML errors: " << component.errorString().toStdString());
@@ -47,15 +58,18 @@ namespace
             const QString name = n.toString();
             QVariant fileVar;
             QMetaObject::invokeMethod(probe.get(), "fileFor", Q_RETURN_ARG(QVariant, fileVar), Q_ARG(QVariant, name));
+            QVariant glyphVar;
+            QMetaObject::invokeMethod(probe.get(), "glyphFor", Q_RETURN_ARG(QVariant, glyphVar), Q_ARG(QVariant, name));
             catalog.names.insert(name);
             catalog.files[name] = fileVar.toString();
+            catalog.glyphs[name] = glyphVar.toInt();
         }
         return catalog;
     }
 } // namespace
 
 TEST_CASE (
-"Icon catalog: every icon name maps to a bundled SVG and renders"
+"Icon catalog: every icon name maps to a bundled SVG and a glyph of the icon font"
 ,
 "[qml][ui][icons]"
 )
@@ -71,7 +85,18 @@ TEST_CASE (
         CHECK(std::filesystem::exists(qmlRootDir() / "icons" / (file.toStdString() + ".svg")));
     }
 
-    // FluxIcon loads the SVG (the image is Ready) and can be tinted
+    // Single-color icons are glyphs of the icon font: every catalog entry has one, and the font contains it
+    REQUIRE(gf::desktop::FluxIconProvider::registerIconFont(iconFontPath()));
+    CHECK(QFontDatabase::families().contains(QStringLiteral("lucide")));
+    const QFontMetrics metrics(QFont(QStringLiteral("lucide"), 16));
+    for (const auto& [name, code] : catalog.glyphs)
+    {
+        INFO("icon name '" << name.toStdString() << "' -> glyph U+" << QString::number(code, 16).toStdString());
+        CHECK(code != 0);
+        CHECK(metrics.inFontUcs4(static_cast<uint>(code)));
+    }
+
+    // FluxIcon shows that glyph with the "lucide" family and is immediately ready
     QQmlComponent component(&engine);
     component.setData(R"(
         import QtQuick
@@ -81,15 +106,10 @@ TEST_CASE (
     REQUIRE(component.isReady());
     std::unique_ptr<QObject> icon(component.create());
     REQUIRE(icon != nullptr);
-    QElapsedTimer timer;
-    timer.start();
-    while (icon->property("status").toInt() == 2 /* Loading */ && timer.elapsed() < 2000)
-    {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-    }
-    CHECK(icon->property("status").toInt() == 1 /* Image.Ready */);
-    INFO("FluxIcon.source = " << icon->property("source").toString().toStdString());
-    CHECK(icon->property("source").toUrl().toString().endsWith(QStringLiteral("icons/git-branch.svg")));
+    CHECK(icon->property("status").toInt() == 1);
+    CHECK(icon->property("text").toString() == QString(QChar(catalog.glyphs.at(QStringLiteral("branch")))));
+    CHECK(icon->property("font").value<QFont>().family() == QStringLiteral("lucide"));
+    CHECK(icon->property("color").value<QColor>() == QColor(QStringLiteral("#ff0000")));
 }
 
 TEST_CASE (
