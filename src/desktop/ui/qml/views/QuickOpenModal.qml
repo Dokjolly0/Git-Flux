@@ -10,9 +10,14 @@ Item {
 
     signal sessionStarted(var repoIds)
 
+    // "groups" | "repositories"
+    property string selectionMode: "groups"
+
     function open() {
         visible = true;
-        quickOpenVm.recalculateContext();
+        quickOpenVm.filterText = "";
+        quickOpenVm.refreshCatalog();
+        filterField.forceActiveFocus();
     }
 
     function close() {
@@ -101,7 +106,7 @@ Item {
                             }
                         }
                         Text {
-                            text: qsTr("Multi-group quick open")
+                            text: qsTr("Quick open")
                             color: root.theme.textPrimary
                             font.pixelSize: 17
                             font.bold: true
@@ -109,9 +114,11 @@ Item {
                     }
 
                     Text {
-                        text: qsTr("Select one or more groups: shared repositories are merged without duplicates into a volatile session.")
+                        text: qsTr("Combine groups and individual repositories: shared repositories are merged without duplicates into a volatile session.")
                         color: root.theme.textSecondary
                         font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
                     }
                 }
 
@@ -138,16 +145,16 @@ Item {
                 color: root.theme.border
             }
 
-            // Two-column body: Left Groups, Right Deduplicated Preview
+            // Two-column body: Left selection (groups / repositories), Right Deduplicated Preview
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 16
 
-                // LEFT COLUMN: Group Selection
+                // LEFT COLUMN: Selection
                 Rectangle {
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 325
+                    Layout.preferredWidth: 345
                     color: root.theme.inputBg
                     radius: 12
                     border.color: root.theme.border
@@ -160,15 +167,23 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text {
-                                text: qsTr("Catalog groups")
-                                color: root.theme.textPrimary
-                                font.pixelSize: 13
-                                font.bold: true
+                            spacing: 6
+
+                            FluxSegmentedControl {
+                                options: [
+                                    { value: "groups", label: qsTr("Groups (%1)").arg(quickOpenVm.totalGroupsCount) },
+                                    { value: "repositories", label: qsTr("Repositories (%1)").arg(quickOpenVm.totalRepositoriesCount) }
+                                ]
+                                currentValue: root.selectionMode
+                                onActivated: value => root.selectionMode = value
+                            }
+
+                            Item {
                                 Layout.fillWidth: true
                             }
 
                             FluxActionButton {
+                                visible: root.selectionMode === "groups"
                                 text: qsTr("All")
                                 Layout.preferredHeight: 24
                                 leftPadding: 8
@@ -184,6 +199,7 @@ Item {
 
                             FluxActionButton {
                                 text: qsTr("None")
+                                enabled: quickOpenVm.hasSelection
                                 Layout.preferredHeight: 24
                                 leftPadding: 8
                                 rightPadding: 8
@@ -196,9 +212,27 @@ Item {
                             }
                         }
 
+                        FluxTextField {
+                            id: filterField
+                            theme: root.theme
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            showClearButton: true
+                            placeholderText: root.selectionMode === "groups"
+                                ? qsTr("Filter groups...")
+                                : qsTr("Filter repositories by name or path...")
+                            text: quickOpenVm.filterText
+                            onTextChanged: {
+                                if (quickOpenVm.filterText !== text)
+                                    quickOpenVm.filterText = text;
+                            }
+                        }
+
+                        // Groups list
                         ListView {
                             id: groupSelectListView
                             SmoothWheelScroller {}
+                            visible: root.selectionMode === "groups"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
@@ -207,7 +241,7 @@ Item {
                             flickDeceleration: 1000
                             ScrollBar.vertical: FluxScrollBar {
                             }
-                            model: homeHubVm.groups
+                            model: quickOpenVm.availableGroups
                             spacing: 6
 
                             delegate: Rectangle {
@@ -215,8 +249,8 @@ Item {
                                 width: groupSelectListView.width
                                 height: 44
                                 radius: 9
-                                readonly property color grpAccent: (model.groupColor && model.groupColor.length > 0) ? model.groupColor : root.theme.borderFocus
-                                readonly property bool isSelected: quickOpenVm.selectedGroupIds.indexOf(model.id) !== -1
+                                readonly property color grpAccent: (modelData.groupColor && modelData.groupColor.length > 0) ? modelData.groupColor : root.theme.borderFocus
+                                readonly property bool isSelected: quickOpenVm.selectedGroupIds.indexOf(modelData.id) !== -1
                                 color: isSelected ? Qt.alpha(grpAccent, 0.16) : (mouseArea.containsMouse ? root.theme.cardHover : root.theme.surface)
                                 border.color: isSelected ? grpAccent : (mouseArea.containsMouse ? Qt.alpha(grpAccent, 0.50) : root.theme.borderSubtle)
                                 border.width: 1
@@ -237,7 +271,7 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: quickOpenVm.toggleGroup(model.id)
+                                    onClicked: quickOpenVm.toggleGroup(modelData.id)
                                 }
 
                                 RowLayout {
@@ -278,7 +312,7 @@ Item {
                                     }
 
                                     Text {
-                                        text: model.name
+                                        text: modelData.name
                                         color: root.theme.textPrimary
                                         font.pixelSize: 13
                                         font.bold: qoGrpRow.isSelected
@@ -297,7 +331,7 @@ Item {
                                         Text {
                                             id: countText
                                             anchors.centerIn: parent
-                                            text: qsTr("%1 repos").arg(model.repositoryCount)
+                                            text: qsTr("%1 repos").arg(modelData.repositoryCount)
                                             color: root.theme.textPrimary
                                             font.pixelSize: 10
                                             font.bold: true
@@ -305,6 +339,130 @@ Item {
                                     }
                                 }
                             }
+                        }
+
+                        // Individual repositories list
+                        ListView {
+                            id: repoSelectListView
+                            SmoothWheelScroller {}
+                            visible: root.selectionMode === "repositories"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            maximumFlickVelocity: 6000
+                            flickDeceleration: 1000
+                            ScrollBar.vertical: FluxScrollBar {
+                            }
+                            model: quickOpenVm.availableRepositories
+                            spacing: 6
+
+                            delegate: Rectangle {
+                                id: qoRepoRow
+                                width: repoSelectListView.width
+                                height: 48
+                                radius: 9
+                                readonly property var coveringGroups: quickOpenVm.groupCoverage[modelData.id] || []
+                                readonly property bool isCovered: coveringGroups.length > 0
+                                readonly property bool isSelected: quickOpenVm.selectedRepositoryIds.indexOf(modelData.id) !== -1
+                                readonly property bool isChecked: isSelected || isCovered
+                                // Covered and not picked individually: shown as included, but not toggleable
+                                readonly property bool isLocked: isCovered && !isSelected
+                                readonly property color rowAccent: root.theme.borderFocus
+                                opacity: isLocked ? 0.62 : 1.0
+                                color: isSelected ? Qt.alpha(rowAccent, 0.16) : (repoMouseArea.containsMouse && !isLocked ? root.theme.cardHover : root.theme.surface)
+                                border.color: isSelected ? rowAccent : (repoMouseArea.containsMouse && !isLocked ? Qt.alpha(rowAccent, 0.50) : root.theme.borderSubtle)
+                                border.width: 1
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: 110
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: repoMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !qoRepoRow.isLocked
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: quickOpenVm.toggleRepository(modelData.id)
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 10
+
+                                    Rectangle {
+                                        width: 18
+                                        height: 18
+                                        radius: root.theme.radiusXs
+                                        color: qoRepoRow.isChecked ? qoRepoRow.rowAccent : root.theme.inputBg
+                                        border.color: qoRepoRow.isChecked ? qoRepoRow.rowAccent : Qt.alpha(qoRepoRow.rowAccent, 0.55)
+                                        border.width: 1.5
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "✓"
+                                            color: root.theme.inputBg
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            visible: qoRepoRow.isChecked
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+
+                                        Text {
+                                            text: modelData.displayName
+                                            color: root.theme.textPrimary
+                                            font.pixelSize: 13
+                                            font.bold: qoRepoRow.isSelected
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Text {
+                                            text: qoRepoRow.isCovered
+                                                ? qsTr("Included by %1").arg(qoRepoRow.coveringGroups.join(", "))
+                                                : modelData.localPath
+                                            color: qoRepoRow.isCovered ? root.theme.borderFocus : root.theme.textSecondary
+                                            font.pixelSize: 11
+                                            elide: qoRepoRow.isCovered ? Text.ElideRight : Text.ElideMiddle
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: modelData.isMissing
+                                        text: qsTr("Missing")
+                                        color: root.theme.dangerText
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
+
+                        // Empty state for the active list
+                        Text {
+                            visible: (root.selectionMode === "groups" ? groupSelectListView.count : repoSelectListView.count) === 0
+                            text: quickOpenVm.filterText.length > 0
+                                ? qsTr("No results for \"%1\"").arg(quickOpenVm.filterText)
+                                : (root.selectionMode === "groups"
+                                    ? qsTr("No groups in the catalog")
+                                    : qsTr("No repositories in the catalog"))
+                            color: root.theme.textMuted
+                            font.pixelSize: 12
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
@@ -393,6 +551,7 @@ Item {
                             spacing: 6
 
                             delegate: Rectangle {
+                                id: previewRow
                                 width: previewListView.width
                                 height: 48
                                 radius: 9
@@ -400,10 +559,12 @@ Item {
                                 border.color: root.theme.border
                                 border.width: 1
 
+                                readonly property bool fromGroups: modelData.sourceGroups.length > 0
+
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
+                                    anchors.rightMargin: 8
                                     spacing: 10
 
                                     Text {
@@ -415,12 +576,29 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 1
 
-                                        Text {
-                                            text: modelData.displayName
-                                            color: root.theme.textPrimary
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                            elide: Text.ElideRight
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            Text {
+                                                text: modelData.displayName
+                                                color: root.theme.textPrimary
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.maximumWidth: previewRow.width * 0.5
+                                            }
+
+                                            // Provenance: the groups that include it, or "individual"
+                                            Text {
+                                                text: previewRow.fromGroups
+                                                    ? "· " + modelData.sourceGroups.join(", ")
+                                                    : "· " + qsTr("individual")
+                                                color: previewRow.fromGroups ? root.theme.textSecondary : root.theme.borderFocus
+                                                font.pixelSize: 11
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
                                         }
 
                                         Text {
@@ -449,10 +627,28 @@ Item {
                                             font.bold: true
                                         }
                                     }
+
+                                    // Only individual picks can be removed from here; group members follow the group
+                                    FluxActionButton {
+                                        visible: modelData.isExplicit && !previewRow.fromGroups
+                                        text: "✕"
+                                        Layout.preferredWidth: 24
+                                        Layout.preferredHeight: 24
+                                        leftPadding: 0
+                                        rightPadding: 0
+                                        cornerRadius: root.theme.radiusXs
+                                        baseColor: "transparent"
+                                        hoverColor: root.theme.cardHover
+                                        baseBorderColor: "transparent"
+                                        textColor: root.theme.textSecondary
+                                        hoverTextColor: root.theme.textPrimary
+                                        fontPixelSize: 11
+                                        onClicked: quickOpenVm.toggleRepository(modelData.id)
+                                    }
                                 }
                             }
 
-                            // Placeholder when no group is selected
+                            // Placeholder when nothing is selected
                             Item {
                                 anchors.centerIn: parent
                                 visible: quickOpenVm.resolvedRepositoriesCount === 0
@@ -464,7 +660,7 @@ Item {
                                     spacing: 4
 
                                     Text {
-                                        text: qsTr("No group selected")
+                                        text: qsTr("Nothing selected")
                                         color: root.theme.textSecondary
                                         font.pixelSize: 13
                                         font.bold: true
@@ -472,7 +668,7 @@ Item {
                                     }
 
                                     Text {
-                                        text: qsTr("Select one or more groups on the left to generate the volatile multi-repo context.")
+                                        text: qsTr("Select groups or individual repositories on the left to generate the volatile multi-repo context.")
                                         color: root.theme.textMuted
                                         font.pixelSize: 11
                                         wrapMode: Text.WordWrap

@@ -247,6 +247,27 @@ TEST_CASE (
     REQUIRE(quickOpenCtx->repositories[0].id == r1.id);
     REQUIRE(quickOpenCtx->repositories[1].id == r2.id);
     REQUIRE(quickOpenCtx->repositories[2].id == r3.id);
+    REQUIRE(quickOpenCtx->repositorySourceGroupIds[1].size() == 2); // r2 comes from both groups
+
+    // 5. Groups mixed with individual repositories: r3 is already covered by g2, r1 is an extra pick
+    auto mixedCtx = groupService.resolveQuickOpenContext({g2->id}, {r3.id, r1.id});
+    REQUIRE(mixedCtx.has_value());
+    REQUIRE(mixedCtx->totalRepositoryReferences == 4);
+    REQUIRE(mixedCtx->repositories.size() == 3);
+    REQUIRE(mixedCtx->repositories[0].id == r2.id);
+    REQUIRE(mixedCtx->repositories[1].id == r3.id);
+    REQUIRE(mixedCtx->repositories[2].id == r1.id);
+    REQUIRE_FALSE(mixedCtx->repositoryExplicitlySelected[0]);
+    REQUIRE(mixedCtx->repositoryExplicitlySelected[1]);
+    REQUIRE(mixedCtx->repositoryExplicitlySelected[2]);
+    REQUIRE(mixedCtx->repositorySourceGroupIds[1] == std::vector{g2->id});
+    REQUIRE(mixedCtx->repositorySourceGroupIds[2].empty());
+
+    // 6. Individual repositories only, unknown ids are skipped
+    auto reposOnlyCtx = groupService.resolveQuickOpenContext({}, {r3.id, RepositoryId{"missing-repo"}});
+    REQUIRE(reposOnlyCtx.has_value());
+    REQUIRE(reposOnlyCtx->repositories.size() == 1);
+    REQUIRE(reposOnlyCtx->repositories[0].id == r3.id);
 }
 
 TEST_CASE (

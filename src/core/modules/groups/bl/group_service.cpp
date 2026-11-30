@@ -3,7 +3,7 @@
 #include "core/shared/time_utils.hpp"
 
 #include <algorithm>
-#include <unordered_set>
+#include <unordered_map>
 
 namespace gf::groups::bl
 {
@@ -279,12 +279,36 @@ namespace gf::groups::bl
     }
 
     std::expected<QuickOpenContext, GroupServiceError>
-    GroupService::resolveQuickOpenContext(const std::vector<GroupId>& selectedGroupIds) const
+    GroupService::resolveQuickOpenContext(const std::vector<GroupId>& selectedGroupIds,
+                                          const std::vector<RepositoryId>& selectedRepositoryIds) const
     {
         QuickOpenContext ctx;
         ctx.selectedGroupIds = selectedGroupIds;
+        ctx.selectedRepositoryIds = selectedRepositoryIds;
 
-        std::unordered_set<RepositoryId> seenRepoIds;
+        // Repository id -> index in ctx.repositories (also acts as the "seen" set).
+        // Ids that could not be loaded map to npos so they are not looked up twice.
+        constexpr auto kUnresolved = static_cast<std::size_t>(-1);
+        std::unordered_map<RepositoryId, std::size_t> indexById;
+
+        const auto resolve = [&](const RepositoryId& rId) -> std::size_t
+        {
+            if (const auto it = indexById.find(rId); it != indexById.end())
+            {
+                return it->second;
+            }
+
+            std::size_t index = kUnresolved;
+            if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+            {
+                index = ctx.repositories.size();
+                ctx.repositories.push_back(std::move(**repoRes));
+                ctx.repositorySourceGroupIds.emplace_back();
+                ctx.repositoryExplicitlySelected.push_back(false);
+            }
+            indexById.emplace(rId, index);
+            return index;
+        };
 
         for (const auto& gId : selectedGroupIds)
         {
@@ -299,14 +323,23 @@ namespace gf::groups::bl
 
             for (const auto& rId : grp.repositoryIds)
             {
-                if (seenRepoIds.insert(rId).second)
+                if (const auto index = resolve(rId); index != kUnresolved)
                 {
-                    // First encounter of this repository: load complete entity
-                    if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+                    auto& sources = ctx.repositorySourceGroupIds[index];
+                    if (std::ranges::find(sources, gId) == sources.end())
                     {
-                        ctx.repositories.push_back(std::move(**repoRes));
+                        sources.push_back(gId);
                     }
                 }
+            }
+        }
+
+        for (const auto& rId : selectedRepositoryIds)
+        {
+            ++ctx.totalRepositoryReferences;
+            if (const auto index = resolve(rId); index != kUnresolved)
+            {
+                ctx.repositoryExplicitlySelected[index] = true;
             }
         }
 
