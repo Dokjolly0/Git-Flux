@@ -75,7 +75,8 @@ Rectangle {
         }
 
         FluxActionButton {
-            text: qsTr("↑ Start")
+            iconName: "to-top"
+            text: qsTr("Start")
             Layout.preferredHeight: 24
             leftPadding: 8
             rightPadding: 8
@@ -86,7 +87,8 @@ Rectangle {
         }
 
         FluxActionButton {
-            text: qsTr("↓ End")
+            iconName: "to-bottom"
+            text: qsTr("End")
             Layout.preferredHeight: 24
             leftPadding: 8
             rightPadding: 8
@@ -109,12 +111,15 @@ Rectangle {
             textColor: isCopied ? pagerFooter.theme.successText : pagerFooter.theme.textSecondary
             fontPixelSize: 10
             fontBold: true
-            text: isCopied ? qsTr("✓ Copied") : qsTr("⧉ Copy")
+            iconName: isCopied ? "check" : "copy"
+            iconColor: textColor
+            text: isCopied ? qsTr("Copied") : qsTr("Copy")
             onClicked: pagerFooter.copyPagerOutputRequested()
         }
 
         FluxActionButton {
-            text: qsTr("✕ Close (q)")
+            iconName: "close"
+            text: qsTr("Close (q)")
             Layout.preferredHeight: 24
             leftPadding: 10
             rightPadding: 10

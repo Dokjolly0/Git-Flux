@@ -38,14 +38,16 @@ Item {
 
         FluxMenuItem {
             objectName: "tabMenuRenameItem"
-            text: qsTr("✏ Rename tab...")
+            iconName: "edit"
+            text: qsTr("Rename tab...")
             font.pixelSize: 11
             onClicked: menusRoot.renameTabRequested(tabContextMenu.targetTabIndex)
         }
 
         FluxMenuItem {
             objectName: "tabMenuColorItem"
-            text: qsTr("🎨 Tab color...")
+            iconName: "palette"
+            text: qsTr("Tab color...")
             font.pixelSize: 11
             onClicked: menusRoot.colorTabRequested(tabContextMenu.targetTabIndex)
         }
@@ -70,7 +72,8 @@ Item {
                 required property var modelData
                 readonly property bool isCurrentShell: Boolean(modelData && modelData.id === tabContextMenu.targetTabShellId)
                 objectName: modelData ? ("tabMenuShell_" + modelData.id) : ""
-                text: (isCurrentShell ? "✓ " : "   ") + "Shell: " + (modelData ? modelData.displayName : "")
+                iconName: isCurrentShell ? "check" : "terminal"
+                text: "Shell: " + (modelData ? modelData.displayName : "")
                 font.pixelSize: 11
                 font.bold: isCurrentShell
                 onClicked: {
@@ -85,7 +88,8 @@ Item {
 
         FluxMenuItem {
             objectName: "tabMenuCloseItem"
-            text: qsTr("✕ Close tab")
+            iconName: "close"
+            text: qsTr("Close tab")
             font.pixelSize: 11
             onClicked: menusRoot.closeTabRequested(tabContextMenu.targetTabIndex)
         }
@@ -109,7 +113,8 @@ Item {
                     menusRoot.terminalVm && modelData && modelData.id === menusRoot.terminalVm.activeShellId
                 )
                 objectName: modelData ? ("shellBadgeMenuItem_" + modelData.id) : ""
-                text: (isCurrentShell ? "✓ " : "   ") + (modelData ? modelData.displayName : "")
+                iconName: isCurrentShell ? "check" : "terminal"
+                text: modelData ? modelData.displayName : ""
                 font.pixelSize: 11
                 font.bold: isCurrentShell
                 onClicked: {

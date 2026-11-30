@@ -49,12 +49,11 @@ Rectangle {
                 id: cliBadgeRow
                 anchors.centerIn: parent
                 spacing: 5
-                Text {
-                    text: ">_"
+                FluxIcon {
+                    theme: headerBar.theme
+                    name: "terminal"
+                    size: 14
                     color: headerBar.theme.accentCyan
-                    font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-                    font.pixelSize: 11
-                    font.bold: true
                 }
                 Text {
                     text: "CLI"
@@ -103,7 +102,7 @@ Rectangle {
                 anchors.leftMargin: 7
                 anchors.rightMargin: 7
                 text: cwdPill.isCopied
-                    ? qsTr("✓ Copied")
+                    ? qsTr("Copied")
                     : (headerBar.terminalVm ? headerBar.terminalVm.activeWorkingDir : "")
                 color: cwdPill.isCopied ? headerBar.theme.successText : headerBar.theme.textMuted
                 font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
@@ -119,7 +118,7 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 ToolTip.visible: containsMouse
                 ToolTip.text: cwdPill.isCopied
-                    ? qsTr("✓ Path copied to the clipboard")
+                    ? qsTr("Path copied to the clipboard")
                     : (qsTr("Click to copy the path: %1").arg((headerBar.terminalVm ? headerBar.terminalVm.activeWorkingDir : "")))
                 onClicked: {
                     if (headerBar.terminalVm) {
@@ -139,7 +138,9 @@ Rectangle {
             hoverTextColor: headerBar.theme.selectionText
             fontPixelSize: 10
             fontBold: true
-            text: "⏹ Stop"
+            iconName: "stop"
+            iconColor: textColor
+            text: "Stop"
             tooltipText: qsTr("Stop the running command (Ctrl+C)")
             onClicked: {
                 if (headerBar.terminalVm) {
@@ -160,7 +161,8 @@ Rectangle {
             textColor: headerBar.theme.infoText
             fontPixelSize: 10
             fontBold: true
-            text: qsTr("📄 Reopen pager")
+            iconName: "file-text"
+            text: qsTr("Reopen pager")
             tooltipText: qsTr("Reopen the last paged output (%1)").arg((headerBar.terminalVm ? headerBar.terminalVm.pagerCommand : ""))
             onClicked: {
                 if (headerBar.terminalVm) {
@@ -186,8 +188,11 @@ Rectangle {
             hoverTextColor: isCopied ? headerBar.theme.successText : headerBar.theme.textPrimary
             fontPixelSize: isCopied ? 10 : 12
             fontBold: isCopied
-            text: isCopied ? qsTr("✓ Copied") : "⧉"
-            tooltipText: isCopied ? qsTr("✓ Output copied to the clipboard") : qsTr("Copy all terminal output")
+            iconName: isCopied ? "check" : "copy"
+            iconSize: 14
+            iconColor: textColor
+            text: isCopied ? qsTr("Copied") : ""
+            tooltipText: isCopied ? qsTr("Output copied to the clipboard") : qsTr("Copy all terminal output")
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.copyWithFeedbackRequested(headerBar.terminalVm.copyActiveOutput(), "output");
@@ -199,8 +204,8 @@ Rectangle {
         FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            iconText: "⌫"
-            iconPixelSize: 12
+            iconName: "clear"
+            iconSize: 14
             tooltipText: qsTr("Clear terminal (Ctrl+L)")
             onClicked: {
                 if (headerBar.terminalVm) {
@@ -214,8 +219,8 @@ Rectangle {
         FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            iconText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "⤡" : "⤢"
-            iconPixelSize: 12
+            iconName: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "restore" : "maximize"
+            iconSize: 14
             hoverIconColor: headerBar.theme.borderFocus
             tooltipText: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? qsTr("Restore terminal height") : qsTr("Expand terminal panel")
             onClicked: {
@@ -229,9 +234,8 @@ Rectangle {
         FluxIconButton {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
-            iconText: "✕"
-            iconPixelSize: 11
-            iconBold: true
+            iconName: "close"
+            iconSize: 14
             hoverColor: headerBar.theme.dangerBg
             hoverIconColor: headerBar.theme.dangerText
             tooltipText: qsTr("Hide terminal (Ctrl+T)")

@@ -235,7 +235,8 @@ Dialog {
         FluxModalHeader {
             Layout.fillWidth: true
             Layout.preferredHeight: 48
-            titleText: qsTr("⬇ Clone repository")
+            iconName: "clone"
+            titleText: qsTr("Clone repository")
             enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
             onCloseRequested: {
                 root.resetFormAndCache();
@@ -398,7 +399,7 @@ Dialog {
                                 spacing: 8
 
                                 Text {
-                                    text: qsTr("⚠️ Enter the URL of the remote repository to clone.")
+                                    text: qsTr("Enter the URL of the remote repository to clone.")
                                     color: root.theme.dangerText
                                     font.pixelSize: 11
                                     font.bold: true
@@ -470,7 +471,7 @@ Dialog {
                                 spacing: 8
 
                                 Text {
-                                    text: qsTr("⚠️ Destination folder missing! Select where to download the repository:")
+                                    text: qsTr("Destination folder missing! Select where to download the repository:")
                                     color: root.theme.dangerText
                                     font.pixelSize: 11
                                     font.bold: true
@@ -478,7 +479,8 @@ Dialog {
                                 }
 
                                 FluxActionButton {
-                                    text: qsTr("📁 Browse...")
+                                    iconName: "folder-open"
+                                    text: qsTr("Browse...")
                                     variant: "danger"
                                     Layout.preferredHeight: 26
                                     onClicked: {
@@ -564,7 +566,7 @@ Dialog {
                             spacing: 8
 
                             Text {
-                                text: qsTr("📍 Final folder:")
+                                text: qsTr("Final folder:")
                                 color: root.theme.textMuted
                                 font.pixelSize: 11
                                 font.bold: true
@@ -646,11 +648,11 @@ Dialog {
                     : root.theme.border
                 text: (root.effectiveHubVm && root.effectiveHubVm.isCloning)
                     ? (root.effectiveHubVm.cloneProgressPercent > 0
-                        ? (qsTr("⏳ %1% In progress...").arg(root.effectiveHubVm.cloneProgressPercent))
-                        : qsTr("⏳ Cloning in progress..."))
+                        ? (qsTr("%1% In progress...").arg(root.effectiveHubVm.cloneProgressPercent))
+                        : qsTr("Cloning in progress..."))
                     : (root.selectedRepoFullName.length > 0
-                        ? qsTr("⬇ Start cloning (%1)").arg((dirNameField.text.length > 0 ? dirNameField.text : root.selectedRepoFullName))
-                        : qsTr("⬇ Start cloning"))
+                        ? qsTr("Start cloning (%1)").arg((dirNameField.text.length > 0 ? dirNameField.text : root.selectedRepoFullName))
+                        : qsTr("Start cloning"))
                 enabled: !(root.effectiveHubVm && root.effectiveHubVm.isCloning)
                 onClicked: {
                     if (urlField.text.trim().length === 0) {

@@ -100,13 +100,11 @@ Rectangle {
         }
 
         // Prompt Arrow (changes to high-visibility stdin pill while a process is running)
-        Text {
+        FluxIcon {
             visible: !promptBar.isStdinMode
-            text: "❯"
+            name: "prompt"
+            size: 15
             color: promptBar.effectiveActiveAccent
-            font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-            font.pixelSize: 13
-            font.bold: true
         }
 
         Rectangle {

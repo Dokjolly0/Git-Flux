@@ -122,7 +122,7 @@ namespace gf::terminal::bl::detail
             {
                 out.push_back(bo::CompletionItem{
                     .insertText = "",
-                    .displayText = hasExistingArgs ? "▶ Run script" : "▶ Run without parameters",
+                    .displayText = hasExistingArgs ? "Run script" : "Run without parameters",
                     .detail = hasExistingArgs
                                   ? "Press Enter to run with the selected parameters"
                                   : "Press Enter to start with the default values",
@@ -623,7 +623,7 @@ namespace gf::terminal::bl::detail
                 {
                     result.items.push_back(bo::CompletionItem{
                         .insertText = "",
-                        .displayText = "▶ Run command",
+                        .displayText = "Run command",
                         .detail = (cmd0 == "cd")
                             ? ("Press Enter to open \"" + seg.activePrefix + "\"")
                             : ("Press Enter to run with \"" + seg.activePrefix + "\""),

@@ -433,14 +433,14 @@ TEST_CASE("GitCompletionEngine progressively filters all Git commands, flags and
             const auto r4 = GitCompletionEngine::complete("cd scripts", 10, cwd, catalog, snap);
             REQUIRE(r4.items.size() >= 2);
             REQUIRE(r4.items[0].kind == CompletionItemKind::ExecuteAction);
-            REQUIRE(r4.items[0].displayText == "▶ Run command");
+            REQUIRE(r4.items[0].displayText == "Run command");
             REQUIRE(containsItem(r4, "scripts/"));
 
             // `cd scripts/` (existing dir with subfolders) puts ExecuteAction at row 0 ahead of subfolders
             const auto r5 = GitCompletionEngine::complete("cd scripts/", 11, cwd, catalog, snap);
             REQUIRE(r5.items.size() >= 2);
             REQUIRE(r5.items[0].kind == CompletionItemKind::ExecuteAction);
-            REQUIRE(r5.items[0].displayText == "▶ Run command");
+            REQUIRE(r5.items[0].displayText == "Run command");
             REQUIRE(containsItem(r5, "scripts/windows/"));
             REQUIRE(containsItem(r5, "scripts/linux/"));
 
@@ -585,24 +585,24 @@ p.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logg
 
         if (std::filesystem::exists(cwd / "scripts/windows/build.ps1"))
         {
-            // Right after script name: row 0 is "▶ Run without parameters", no unrelated root files
+            // Right after script name: row 0 is "Run without parameters", no unrelated root files
             const std::string cmd0 = ".\\scripts\\windows\\build.ps1 ";
             const auto res0 = GitCompletionEngine::complete(cmd0, cmd0.size(), cwd, catalog, snap, false, TargetOs::Windows);
             REQUIRE_FALSE(res0.items.empty());
             REQUIRE(res0.items[0].kind == CompletionItemKind::ExecuteAction);
-            REQUIRE(res0.items[0].displayText == "▶ Run without parameters");
+            REQUIRE(res0.items[0].displayText == "Run without parameters");
             REQUIRE(containsItem(res0, "-Qt"));
             REQUIRE(containsItem(res0, "-Clean"));
             REQUIRE_FALSE(containsItem(res0, "CMakeLists.txt"));
             REQUIRE_FALSE(containsItem(res0, "assets/"));
 
-            // After inserting a switch parameter `-Clean `: row 0 becomes "▶ Run script",
+            // After inserting a switch parameter `-Clean `: row 0 becomes "Run script",
             // `-Clean` is excluded, and even with explicitTrigger (Tab) root files are NOT mixed in
             const std::string cmd1 = ".\\scripts\\windows\\build.ps1 -Clean ";
             const auto res1 = GitCompletionEngine::complete(cmd1, cmd1.size(), cwd, catalog, snap, true, TargetOs::Windows);
             REQUIRE_FALSE(res1.items.empty());
             REQUIRE(res1.items[0].kind == CompletionItemKind::ExecuteAction);
-            REQUIRE(res1.items[0].displayText == "▶ Run script");
+            REQUIRE(res1.items[0].displayText == "Run script");
             REQUIRE_FALSE(containsItem(res1, "-Clean"));
             REQUIRE(containsItem(res1, "-Qt"));
             REQUIRE_FALSE(containsItem(res1, "CMakeLists.txt"));
@@ -613,12 +613,12 @@ p.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logg
             const auto resVal = GitCompletionEngine::complete(cmdVal, cmdVal.size(), cwd, catalog, snap, false, TargetOs::Windows);
             REQUIRE(resVal.items.empty());
 
-            // Once the value is provided + space, "▶ Run script" + remaining params reappear
+            // Once the value is provided + space, "Run script" + remaining params reappear
             const std::string cmdAfterVal = ".\\scripts\\windows\\build.ps1 -Target git_flux ";
             const auto resAfterVal = GitCompletionEngine::complete(cmdAfterVal, cmdAfterVal.size(), cwd, catalog, snap, false, TargetOs::Windows);
             REQUIRE_FALSE(resAfterVal.items.empty());
             REQUIRE(resAfterVal.items[0].kind == CompletionItemKind::ExecuteAction);
-            REQUIRE(resAfterVal.items[0].displayText == "▶ Run script");
+            REQUIRE(resAfterVal.items[0].displayText == "Run script");
             REQUIRE_FALSE(containsItem(resAfterVal, "-Target"));
 
             // Prefix filtering `-t` matches `-Target` and alias `-t`

@@ -1,5 +1,7 @@
 #include "support/viewmodel_test_prelude.hpp"
 
+#include "core/modules/syntax/language_detector.hpp"
+
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -195,4 +197,86 @@ TEST_CASE (
     }
 
     CHECK(checked > 0);
+}
+
+TEST_CASE (
+"No emoji or Unicode symbol is used as an icon in the QML"
+,
+"[qml][ui][icons]"
+)
+ {
+    // Icons go through FluxIcon / iconName (FluxIcons.js). Pictographs, dingbats, technical and
+    // geometric symbols, arrows used as glyphs, variation selectors... are rejected.
+    // Typographic characters stay allowed: plain arrows in sentences ("A → B", "↑↓ navigate"),
+    // the minus sign and ≤ / ≥.
+    const auto isForbidden = [](const char32_t c)
+    {
+        static const std::set<char32_t> allowed{0x2190, 0x2191, 0x2192, 0x2193, 0x2212, 0x2264, 0x2265};
+        if (allowed.contains(c)) return false;
+        return (c >= 0x1F000 && c <= 0x1FAFF)  // emoji & pictographs
+            || (c >= 0x2100 && c <= 0x214F)    // letterlike symbols (ℹ ...)
+            || (c >= 0x2190 && c <= 0x21FF)    // arrows
+            || (c >= 0x2200 && c <= 0x22FF)    // math operators (∑ ⊞ ⋮ ...)
+            || (c >= 0x2300 && c <= 0x23FF)    // misc technical (⌫ ⎇ ⏳ ...)
+            || (c >= 0x2460 && c <= 0x24FF)    // enclosed alphanumerics
+            || (c >= 0x2500 && c <= 0x27BF)    // box drawing, shapes, misc symbols, dingbats (▾ ● ⚠ ✓ ✕ ...)
+            || (c >= 0x2900 && c <= 0x2BFF)    // supplemental arrows & symbols (⤢ ⧉ ⬇ ⭐ ...)
+            || c == 0xFE0F;                    // emoji presentation selector
+    };
+
+    // Icons drawn as text ("+", "A+", ">_" ...) through the legacy `iconText` are not allowed either:
+    // FluxIconButton / FluxActionButton take an `iconName`.
+    const QRegularExpression iconTextAssignment(QStringLiteral(R"(^\s*iconText\s*:)"));
+
+    int scanned = 0;
+    QDirIterator it(QString::fromStdString(qmlRootDir().string()), {QStringLiteral("*.qml")}, QDir::Files,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+        ++scanned;
+        for (int i = 0; i < lines.size(); ++i)
+        {
+            if (iconTextAssignment.match(lines.at(i)).hasMatch())
+            {
+                FAIL_CHECK(QFileInfo(path).fileName().toStdString() << ":" << (i + 1)
+                           << " draws an icon as text (iconText), use iconName: " << lines.at(i).trimmed().toStdString());
+            }
+            for (const char32_t c : lines.at(i).toUcs4())
+            {
+                if (isForbidden(c))
+                {
+                    FAIL_CHECK(QFileInfo(path).fileName().toStdString() << ":" << (i + 1) << " uses U+"
+                               << QString::number(static_cast<uint>(c), 16).toUpper().toStdString()
+                               << " as an icon: " << lines.at(i).trimmed().toStdString());
+                }
+            }
+        }
+    }
+    CHECK(scanned > 50);
+}
+
+TEST_CASE (
+"Icon catalog: language icons provided by the core exist in the catalog"
+,
+"[qml][ui][icons]"
+)
+ {
+    ensureQtApp();
+    QQmlEngine engine;
+    const Catalog catalog = loadCatalog(engine);
+
+    using gf::core::syntax::LanguageDetector;
+    for (const char* file : {"a.cpp", "a.c", "a.cs", "a.java", "a.kt", "a.swift", "a.py", "a.ts", "a.js", "a.rs", "a.go",
+                             "a.rb", "a.php", "a.html", "a.css", "a.json", "a.yaml", "a.xml", "a.xaml", "a.sql", "a.sh",
+                             "a.ps1", "a.qml", "a.md", "CMakeLists.txt", "Makefile", "Dockerfile", ".gitignore",
+                             "notes.unknownext"})
+    {
+        const auto info = LanguageDetector::detect(file);
+        INFO(file << " -> icon '" << info.icon << "'");
+        CHECK(catalog.names.contains(QString::fromStdString(info.icon)));
+    }
 }

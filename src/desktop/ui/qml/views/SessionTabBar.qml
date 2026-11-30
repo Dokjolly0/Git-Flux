@@ -494,9 +494,8 @@ Rectangle {
                     Layout.alignment: Qt.AlignVCenter
                     leftPadding: 0
                     rightPadding: 0
-                    text: "+"
-                    fontPixelSize: 14
-                    fontBold: true
+                    iconName: "add"
+                    iconSize: 16
                     baseColor: tabBarRoot.theme.surface
                     hoverColor: tabBarRoot.theme.cardHover
                     baseBorderColor: tabBarRoot.theme.border

@@ -64,9 +64,11 @@ ColumnLayout {
             anchors.rightMargin: 12
             spacing: 10
 
-            Text {
-                text: pickerRoot.selectedRepoFullName.length > 0 ? (pickerRoot.selectedRepoIsPrivate ? "🔒" : "🌐") : "📂"
-                font.pixelSize: 16
+            FluxIcon {
+                theme: pickerRoot.theme
+                name: pickerRoot.selectedRepoFullName.length > 0 ? (pickerRoot.selectedRepoIsPrivate ? "lock" : "globe") : "folder-open"
+                size: 18
+                color: pickerRoot.theme.textSecondary
             }
 
             ColumnLayout {
@@ -104,8 +106,8 @@ ColumnLayout {
                     id: actionBtnText
                     anchors.centerIn: parent
                     text: pickerRoot.showRepoPicker
-                        ? qsTr("Close ▲")
-                        : (pickerRoot.selectedRepoFullName.length > 0 ? qsTr("Change ▼") : qsTr("Choose ▼"))
+                        ? qsTr("Close")
+                        : (pickerRoot.selectedRepoFullName.length > 0 ? qsTr("Change") : qsTr("Choose"))
                     color: pickerRoot.showRepoPicker ? pickerRoot.theme.textPrimary : pickerRoot.theme.textMuted
                     font.pixelSize: 11
                     font.bold: true
@@ -142,7 +144,7 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: qsTr("⚠️ No repository selected. Click the box above to choose one.")
+                text: qsTr("No repository selected. Click the box above to choose one.")
                 color: pickerRoot.theme.warningText
                 font.pixelSize: 11
                 font.bold: true
@@ -152,7 +154,9 @@ ColumnLayout {
             FluxActionButton {
                 Layout.preferredHeight: 22
                 theme: pickerRoot.theme
-                text: qsTr("Choose ▼")
+                iconName: "chevron-down"
+                iconColor: textColor
+                text: qsTr("Choose")
                 textColor: pickerRoot.theme.warningText
                 fontPixelSize: 10
                 cornerRadius: 4
@@ -196,7 +200,7 @@ ColumnLayout {
                     id: searchField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
-                    placeholderText: qsTr("🔍 Search your repositories (e.g. FinancialManager, FileHub)...")
+                    placeholderText: qsTr("Search your repositories (e.g. FinancialManager, FileHub)...")
                     showClearButton: true
                     onTextChanged: {
                         if (pickerRoot.profilesVm && pickerRoot.profilesVm.remoteReposModel) {
@@ -313,9 +317,11 @@ ColumnLayout {
                             anchors.rightMargin: 10
                             spacing: 8
 
-                            Text {
-                                text: model.isPrivate ? "🔒" : "🌐"
-                                font.pixelSize: 13
+                            FluxIcon {
+                                theme: pickerRoot.theme
+                                name: model.isPrivate ? "lock" : "globe"
+                                size: 15
+                                color: pickerRoot.theme.textSecondary
                             }
 
                             ColumnLayout {
@@ -332,11 +338,24 @@ ColumnLayout {
                                         elide: Text.ElideRight
                                     }
 
-                                    Text {
+                                    Row {
                                         visible: model.starsCount > 0
-                                        text: "⭐ " + model.starsCount
-                                        color: pickerRoot.theme.warning
-                                        font.pixelSize: 10
+                                        spacing: 3
+
+                                        FluxIcon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            theme: pickerRoot.theme
+                                            name: "star"
+                                            size: 11
+                                            color: pickerRoot.theme.warning
+                                        }
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: model.starsCount
+                                            color: pickerRoot.theme.warning
+                                            font.pixelSize: 10
+                                        }
                                     }
                                 }
 
@@ -349,12 +368,12 @@ ColumnLayout {
                                 }
                             }
 
-                            Text {
+                            FluxIcon {
                                 visible: repoCard.isSelected
-                                text: "✔"
+                                theme: pickerRoot.theme
+                                name: "check"
+                                size: 16
                                 color: pickerRoot.theme.accentCyan
-                                font.pixelSize: 14
-                                font.bold: true
                             }
                         }
 

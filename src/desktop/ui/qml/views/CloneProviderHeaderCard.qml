@@ -72,7 +72,7 @@ ColumnLayout {
                 Text {
                     id: sshText
                     anchors.centerIn: parent
-                    text: "🔑 SSH"
+                    text: "SSH"
                     color: providerHeader.theme.successText
                     font.pixelSize: 10
                     font.bold: true
@@ -90,7 +90,7 @@ ColumnLayout {
                 Text {
                     id: tokenText
                     anchors.centerIn: parent
-                    text: "🔒 Token (Argon2id)"
+                    text: "Token (Argon2id)"
                     color: providerHeader.theme.infoText
                     font.pixelSize: 10
                     font.bold: true
@@ -162,7 +162,7 @@ ColumnLayout {
             }
 
             FluxActionButton {
-                text: "🔄"
+                iconName: "refresh"
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: 28
                 onClicked: if (providerHeader.profilesVm) providerHeader.profilesVm.refreshRepositories()
@@ -170,7 +170,7 @@ ColumnLayout {
 
             FluxActionButton {
                 visible: providerHeader.activeProfileRemovable
-                text: "🗑"
+                iconName: "delete"
                 variant: "danger"
                 Layout.preferredHeight: 26
                 Layout.preferredWidth: 28
@@ -231,13 +231,13 @@ ColumnLayout {
                     text: {
                         if (!providerHeader.profilesVm) return "";
                         const host = providerHeader.profilesVm.activeProfileHost;
-                        if (sshCheckCard.checkState === "checking") return qsTr("⏳ Checking the SSH key on %1…").arg(host);
+                        if (sshCheckCard.checkState === "checking") return qsTr("Checking the SSH key on %1…").arg(host);
                         if (sshCheckCard.checkState === "ok") {
                             const acc = providerHeader.profilesVm.sshCheckAccount;
-                            return qsTr("✔ SSH key accepted by %1%2").arg(host).arg((acc.length > 0 ? " (account @" + acc + ")" : ""));
+                            return qsTr("SSH key accepted by %1%2").arg(host).arg((acc.length > 0 ? " (account @" + acc + ")" : ""));
                         }
                         const g = providerHeader.profilesVm.troubleshootingGuide(sshCheckCard.checkState, "");
-                        return "⚠️ " + g.title + (providerHeader.profilesVm.sshAutoSwitchedToHttps ? qsTr(" — using HTTPS for now") : "");
+                        return g.title + (providerHeader.profilesVm.sshAutoSwitchedToHttps ? qsTr(" — using HTTPS for now") : "");
                     }
                 }
 
@@ -245,7 +245,7 @@ ColumnLayout {
                     variant: "guide"
                     Layout.preferredHeight: 24
                     visible: sshCheckCard.isIssue
-                    text: providerHeader.sshGuideExpanded ? qsTr("Hide ▴") : qsTr("How to fix ▾")
+                    text: providerHeader.sshGuideExpanded ? qsTr("Hide") : qsTr("How to fix")
                     baseBorderColor: providerHeader.theme.warning
                     textColor: providerHeader.theme.warning
                     onClicked: providerHeader.toggleSshGuideRequested()

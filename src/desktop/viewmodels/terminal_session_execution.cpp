@@ -240,7 +240,7 @@ namespace gf::desktop
                     {
                         t->pagerActive = true;
                     }
-                    const QString summary = QCoreApplication::translate("TerminalSessionViewModel", "📄 Output in the pager (%1 lines) — use \"Reopen pager\" in the top bar to view it again")
+                    const QString summary = QCoreApplication::translate("TerminalSessionViewModel", "Output in the pager (%1 lines) — use \"Reopen pager\" in the top bar to view it again")
                                                 .arg(pagedCount);
                     t->outputModel->appendLine(QStringLiteral("system"), summary.toHtmlEscaped(), summary);
                     shouldEmitOutputAppended = !t->pagerActive;

@@ -6,6 +6,7 @@
 const files = {
     // ---- Generic actions
     "add": "plus",
+    "remove": "minus",
     "close": "x",
     "edit": "pencil",
     "delete": "trash-2",
@@ -27,6 +28,8 @@ const files = {
     "skip": "skip-forward",
     "zoom-in-text": "a-arrow-up",
     "zoom-out-text": "a-arrow-down",
+    "zoom-in": "zoom-in",
+    "zoom-out": "zoom-out",
     "wrap": "wrap-text",
     "sort": "arrow-up-down",
     "list": "list",
@@ -66,6 +69,8 @@ const files = {
     "expand-vertical": "unfold-vertical",
     "expand-horizontal": "move-horizontal",
     "swap": "arrow-left-right",
+    "maximize": "maximize-2",
+    "restore": "minimize-2",
 
     // ---- Status / feedback
     "check": "check",

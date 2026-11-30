@@ -54,7 +54,7 @@ ColumnLayout {
                 spacing: 8
 
                 Text {
-                    text: qsTr("⬇ Cloning repository...")
+                    text: qsTr("Cloning repository...")
                     color: statusPane.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true

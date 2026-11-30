@@ -158,12 +158,12 @@ Item {
                 height: 20
                 radius: 3
                 color: unstageBtnMouse.containsMouse ? pane.theme.danger : pane.theme.borderHighlight
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: "-"
+                    theme: pane.theme
+                    name: "remove"
+                    size: 13
                     color: pane.theme.selectionText
-                    font.bold: true
-                    font.pixelSize: 13
                 }
                 MouseArea {
                     id: unstageBtnMouse
@@ -193,12 +193,12 @@ Item {
                 color: stageBtnMouse.containsMouse ? pane.theme.success : pane.theme.successBg
                 border.color: pane.theme.accentTeal
                 border.width: 1
-                Text {
+                FluxIcon {
                     anchors.centerIn: parent
-                    text: "+"
+                    theme: pane.theme
+                    name: "add"
+                    size: 13
                     color: pane.theme.selectionText
-                    font.bold: true
-                    font.pixelSize: 13
                 }
                 MouseArea {
                     id: stageBtnMouse

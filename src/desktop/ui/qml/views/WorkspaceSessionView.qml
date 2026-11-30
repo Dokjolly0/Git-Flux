@@ -331,12 +331,11 @@ Rectangle {
                     }
                     contentItem: RowLayout {
                         spacing: 6
-                        Text {
-                            text: ">_"
+                        FluxIcon {
+                            theme: root.theme
+                            name: "terminal"
+                            size: 14
                             color: root.isTerminalVisible ? root.theme.accentCyan : root.theme.borderFocus
-                            font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-                            font.pixelSize: 11
-                            font.bold: true
                         }
                         Text {
                             text: "Terminal"

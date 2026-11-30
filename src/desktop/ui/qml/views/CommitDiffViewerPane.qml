@@ -62,7 +62,7 @@ ColumnLayout {
                     Text {
                         id: totalDiffChipText
                         anchors.centerIn: parent
-                        text: qsTr("∑ Total diff (%1 commits)").arg((diffPane.branchManager ? diffPane.branchManager.effectiveSelectedCommitsCount : 0))
+                        text: qsTr("Total diff (%1 commits)").arg((diffPane.branchManager ? diffPane.branchManager.effectiveSelectedCommitsCount : 0))
                         color: diffPane.activeDiffCommitSha === "" ? diffPane.theme.infoText : diffPane.theme.textMuted
                         font.pixelSize: 11
                         font.bold: diffPane.activeDiffCommitSha === ""

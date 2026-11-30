@@ -156,7 +156,8 @@ ColumnLayout {
                         variant: "guide"
                         Layout.preferredHeight: 24
                         visible: (modelData.url || "").length > 0
-                        text: (modelData.urlLabel || qsTr("Open")) + " ↗"
+                        iconName: "open-external"
+                        text: modelData.urlLabel || qsTr("Open")
                         onClicked: Qt.openUrlExternally(modelData.url)
                     }
                 }
@@ -192,7 +193,7 @@ ColumnLayout {
 
         Text {
             visible: guideRoot.feedback.length > 0
-            text: "✔ " + guideRoot.feedback
+            text: guideRoot.feedback
             color: guideRoot.theme.successText
             font.pixelSize: 11
         }
@@ -200,7 +201,7 @@ ColumnLayout {
 
     Text {
         visible: guideRoot.logText.length === 0 && guideRoot.feedback.length > 0
-        text: "✔ " + guideRoot.feedback
+        text: guideRoot.feedback
         color: guideRoot.theme.successText
         font.pixelSize: 11
     }

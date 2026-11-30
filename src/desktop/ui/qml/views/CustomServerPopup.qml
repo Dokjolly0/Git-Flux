@@ -153,7 +153,7 @@ Popup {
                     onAccepted: customServerPopup.submit()
                 }
                 FluxActionButton {
-                    text: customServerPopup.showToken ? "🙈" : "👁️"
+                    iconName: customServerPopup.showToken ? "eye-off" : "eye"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     onClicked: customServerPopup.showToken = !customServerPopup.showToken

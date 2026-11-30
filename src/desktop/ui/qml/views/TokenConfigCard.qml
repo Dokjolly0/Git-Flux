@@ -36,7 +36,7 @@ ColumnLayout {
             spacing: 8
 
             Text {
-                text: qsTr("🔒 Configure Personal Access Token (PAT) for %1").arg((tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileDisplayName : ""))
+                text: qsTr("Configure Personal Access Token (PAT) for %1").arg((tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileDisplayName : ""))
                 color: tokenRoot.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 12
@@ -81,7 +81,7 @@ ColumnLayout {
                 }
 
                 FluxActionButton {
-                    text: tokenRoot.showTokenText ? "🙈" : "👁️"
+                    iconName: tokenRoot.showTokenText ? "eye-off" : "eye"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     onClicked: tokenRoot.showTokenText = !tokenRoot.showTokenText
@@ -89,7 +89,8 @@ ColumnLayout {
 
                 FluxActionButton {
                     id: saveTokenBtn
-                    text: qsTr("💾 Save and load")
+                    iconName: "save"
+                    text: qsTr("Save and load")
                     variant: "primary"
                     Layout.preferredHeight: 32
                     enabled: tokenSecretInput.text.trim().length > 0 || tokenUsernameInput.text.trim().length > 0
@@ -108,7 +109,8 @@ ColumnLayout {
 
                 FluxActionButton {
                     visible: Boolean(tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileHasToken)
-                    text: qsTr("🗑 Remove")
+                    iconName: "delete"
+                    text: qsTr("Remove")
                     variant: "danger"
                     Layout.preferredHeight: 32
                     onClicked: {
@@ -137,7 +139,12 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 10
-            Text { text: "💡"; font.pixelSize: 15 }
+            FluxIcon {
+                theme: tokenRoot.theme
+                name: "lightbulb"
+                size: 16
+                color: tokenRoot.theme.warning
+            }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
@@ -156,7 +163,8 @@ ColumnLayout {
                 }
             }
             FluxActionButton {
-                text: qsTr("🔑 Enter token")
+                iconName: "key"
+                text: qsTr("Enter token")
                 variant: "primary"
                 Layout.preferredHeight: 28
                 onClicked: tokenRoot.requestShowTokenConfig()
@@ -179,7 +187,12 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 8
-            Text { text: "🔒"; font.pixelSize: 14 }
+            FluxIcon {
+                theme: tokenRoot.theme
+                name: "lock"
+                size: 15
+                color: tokenRoot.theme.successText
+            }
             Text {
                 text: qsTr("PAT token active (Argon2id + AES-256): access to all public and private repositories enabled.")
                 color: tokenRoot.theme.successText

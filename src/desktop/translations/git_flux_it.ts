@@ -509,11 +509,12 @@
     </message>
     <message>
         <location line="+11"/>
+        <location line="+59"/>
         <source>Hide</source>
         <translation>Nascondi</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-58"/>
         <source>Edit token</source>
         <translation>Modifica Token</translation>
     </message>
@@ -524,31 +525,26 @@
     </message>
     <message>
         <location line="+44"/>
-        <source>⏳ Checking the SSH key on %1…</source>
-        <translation>⏳ Verifica della chiave SSH su %1…</translation>
+        <source>Checking the SSH key on %1…</source>
+        <translation>Verifica della chiave SSH su %1…</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>✔ SSH key accepted by %1%2</source>
-        <translation>✔ Chiave SSH accettata da %1%2</translation>
+        <source>SSH key accepted by %1%2</source>
+        <translation>Chiave SSH accettata da %1%2</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+11"/>
+        <source>How to fix</source>
+        <translation>Come risolvere</translation>
+    </message>
+    <message>
+        <location line="-8"/>
         <source> — using HTTPS for now</source>
         <translation> — per ora uso HTTPS</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Hide ▴</source>
-        <translation>Nascondi ▴</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>How to fix ▾</source>
-        <translation>Come risolvere ▾</translation>
-    </message>
-    <message>
-        <location line="+10"/>
+        <location line="+18"/>
         <source>Check again</source>
         <translation>Verifica di nuovo</translation>
     </message>
@@ -557,11 +553,12 @@
     <name>CloneRepositoryModal</name>
     <message>
         <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+11"/>
+        <location line="+228"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="-192"/>
         <source>Key copied to the clipboard</source>
         <translation>Chiave copiata negli appunti</translation>
     </message>
@@ -586,12 +583,42 @@
         <translation>Seleziona cartella di destinazione locale</translation>
     </message>
     <message>
-        <location line="+52"/>
-        <source>⬇ Clone repository</source>
-        <translation>⬇ Clona Repository</translation>
+        <location line="+216"/>
+        <source>Enter the URL of the remote repository to clone.</source>
+        <translation>Inserisci l&apos;URL del repository remoto da clonare.</translation>
     </message>
     <message>
-        <location line="+117"/>
+        <location line="+72"/>
+        <source>Destination folder missing! Select where to download the repository:</source>
+        <translation>Cartella di destinazione mancante! Seleziona dove scaricare il repository:</translation>
+    </message>
+    <message>
+        <location line="+95"/>
+        <source>Final folder:</source>
+        <translation>Cartella finale:</translation>
+    </message>
+    <message>
+        <location line="+82"/>
+        <source>%1% In progress...</source>
+        <translation>%1% In corso...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cloning in progress...</source>
+        <translation>Clonazione in corso...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Start cloning (%1)</source>
+        <translation>Avvia Clonazione (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start cloning</source>
+        <translation>Avvia Clonazione</translation>
+    </message>
+    <message>
+        <location line="-299"/>
         <source>Remote repository URL (HTTPS or SSH):</source>
         <translation>URL Repository Remoto (HTTPS o SSH):</translation>
     </message>
@@ -601,12 +628,7 @@
         <translation>es. https://github.com/utente/progetto.git o git@github.com:...</translation>
     </message>
     <message>
-        <location line="+35"/>
-        <source>⚠️ Enter the URL of the remote repository to clone.</source>
-        <translation>⚠️ Inserisci l&apos;URL del repository remoto da clonare.</translation>
-    </message>
-    <message>
-        <location line="+18"/>
+        <location line="+53"/>
         <source>Local destination folder:</source>
         <translation>Cartella Locale di Destinazione:</translation>
     </message>
@@ -617,18 +639,9 @@
     </message>
     <message>
         <location line="+13"/>
+        <location line="+35"/>
         <source>Browse...</source>
         <translation>Sfoglia...</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>⚠️ Destination folder missing! Select where to download the repository:</source>
-        <translation>⚠️ Cartella di destinazione mancante! Seleziona dove scaricare il repository:</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>📁 Browse...</source>
-        <translation>📁 Sfoglia...</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -651,12 +664,7 @@
         <translation>Come mostrare in Git Flux</translation>
     </message>
     <message>
-        <location line="+26"/>
-        <source>📍 Final folder:</source>
-        <translation>📍 Cartella finale:</translation>
-    </message>
-    <message>
-        <location line="+16"/>
+        <location line="+42"/>
         <source>(Press &apos;Start cloning&apos; to begin)</source>
         <translation>(Premi &apos;Avvia Clonazione&apos; per iniziare)</translation>
     </message>
@@ -665,33 +673,13 @@
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
-    <message>
-        <location line="+30"/>
-        <source>⏳ %1% In progress...</source>
-        <translation>⏳ %1% In corso...</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>⏳ Cloning in progress...</source>
-        <translation>⏳ Clonazione in corso...</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>⬇ Start cloning (%1)</source>
-        <translation>⬇ Avvia Clonazione (%1)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>⬇ Start cloning</source>
-        <translation>⬇ Avvia Clonazione</translation>
-    </message>
 </context>
 <context>
     <name>CloneStatusSection</name>
     <message>
         <location filename="../ui/qml/views/CloneStatusSection.qml" line="+57"/>
-        <source>⬇ Cloning repository...</source>
-        <translation>⬇ Clonazione repository in corso...</translation>
+        <source>Cloning repository...</source>
+        <translation>Clonazione repository in corso...</translation>
     </message>
     <message>
         <location line="+112"/>
@@ -708,8 +696,8 @@
     </message>
     <message>
         <location line="+18"/>
-        <source>∑ Total diff (%1 commits)</source>
-        <translation>∑ Diff totale (%1 commit)</translation>
+        <source>Total diff (%1 commits)</source>
+        <translation>Diff totale (%1 commit)</translation>
     </message>
     <message>
         <location line="+61"/>
@@ -2192,18 +2180,18 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>▶ Run command</source>
-        <translation>▶ Esegui comando</translation>
+        <source>Run command</source>
+        <translation>Esegui comando</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>▶ Run script</source>
-        <translation>▶ Esegui script</translation>
+        <source>Run script</source>
+        <translation>Esegui script</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>▶ Run without parameters</source>
-        <translation>▶ Esegui senza parametri</translation>
+        <source>Run without parameters</source>
+        <translation>Esegui senza parametri</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -3074,7 +3062,7 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+531"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+517"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
@@ -4257,7 +4245,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>MarkdownPreviewView</name>
     <message>
-        <location filename="../ui/qml/views/MarkdownPreviewView.qml" line="+194"/>
+        <location filename="../ui/qml/views/MarkdownPreviewView.qml" line="+196"/>
         <source>No Markdown content to display</source>
         <translation>Nessun contenuto Markdown da visualizzare</translation>
     </message>
@@ -4285,7 +4273,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Espandi pagina</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+62"/>
         <source>Copied!</source>
         <translation>Copiato!</translation>
     </message>
@@ -4527,7 +4515,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Comando copiato negli appunti</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+25"/>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
@@ -4560,35 +4548,35 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository da Clonare:</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+37"/>
         <source>Click to select a repository from %1...</source>
         <translation>Clicca per selezionare un repository da %1...</translation>
     </message>
     <message>
         <location line="+28"/>
-        <source>Close ▲</source>
-        <translation>Chiudi ▲</translation>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Change ▼</source>
-        <translation>Cambia ▼</translation>
+        <source>Change</source>
+        <translation>Cambia</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+47"/>
-        <source>Choose ▼</source>
-        <translation>Scegli ▼</translation>
+        <location line="+49"/>
+        <source>Choose</source>
+        <translation>Scegli</translation>
     </message>
     <message>
-        <location line="-10"/>
-        <source>⚠️ No repository selected. Click the box above to choose one.</source>
-        <translation>⚠️ Nessun repository selezionato. Clicca sul riquadro sopra per sceglierne uno.</translation>
+        <location line="-12"/>
+        <source>No repository selected. Click the box above to choose one.</source>
+        <translation>Nessun repository selezionato. Clicca sul riquadro sopra per sceglierne uno.</translation>
     </message>
     <message>
-        <location line="+54"/>
-        <source>🔍 Search your repositories (e.g. FinancialManager, FileHub)...</source>
-        <translation>🔍 Cerca tra i tuoi repository (es. FinancialManager, FileHub)...</translation>
+        <location line="+56"/>
+        <source>Search your repositories (e.g. FinancialManager, FileHub)...</source>
+        <translation>Cerca tra i tuoi repository (es. FinancialManager, FileHub)...</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -4611,7 +4599,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Inserisci Token</translation>
     </message>
     <message>
-        <location line="+115"/>
+        <location line="+130"/>
         <source>No repository found for &apos;%1&apos;</source>
         <translation>Nessun repository trovato per &apos;%1&apos;</translation>
     </message>
@@ -4820,7 +4808,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Comprimi gruppo &quot;%1&quot; • Hover per evidenziare tutte le tab del gruppo</translation>
     </message>
     <message>
-        <location line="+185"/>
+        <location line="+184"/>
         <source>Open another repository in a new tab</source>
         <translation>Apri un altro repository in una nuova scheda</translation>
     </message>
@@ -5066,7 +5054,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalCompletionPopup</name>
     <message>
-        <location filename="../ui/qml/views/TerminalCompletionPopup.qml" line="+263"/>
+        <location filename="../ui/qml/views/TerminalCompletionPopup.qml" line="+270"/>
         <source>Enter run  •  ↓ / Tab pick parameter  •  Esc close</source>
         <translation>Invio esegui  •  ↓ / Tab scegli parametro  •  Esc chiudi</translation>
     </message>
@@ -5101,78 +5089,78 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+206"/>
         <location line="+11"/>
-        <location line="+220"/>
-        <source>✓ Copied to the clipboard</source>
-        <translation>✓ Copiato negli appunti</translation>
+        <location line="+231"/>
+        <source>Copied to the clipboard</source>
+        <translation>Copiato negli appunti</translation>
     </message>
     <message>
-        <location line="-223"/>
-        <source>✓ Path copied to the clipboard</source>
-        <translation>✓ Percorso copiato negli appunti</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>✓ Output copied to the clipboard</source>
-        <translation>✓ Output copiato negli appunti</translation>
+        <location line="-234"/>
+        <source>Path copied to the clipboard</source>
+        <translation>Percorso copiato negli appunti</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>✓ Pager output copied to the clipboard</source>
-        <translation>✓ Output pager copiato negli appunti</translation>
+        <source>Output copied to the clipboard</source>
+        <translation>Output copiato negli appunti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pager output copied to the clipboard</source>
+        <translation>Output pager copiato negli appunti</translation>
     </message>
     <message>
         <location line="+9"/>
-        <source>✓ Selection copied to the clipboard</source>
-        <translation>✓ Selezione copiata negli appunti</translation>
+        <source>Selection copied to the clipboard</source>
+        <translation>Selezione copiata negli appunti</translation>
     </message>
     <message>
-        <location line="+156"/>
-        <source>↓ Back to bottom</source>
-        <translation>↓ Torna in fondo</translation>
+        <location line="+157"/>
+        <source>Back to bottom</source>
+        <translation>Torna in fondo</translation>
     </message>
 </context>
 <context>
     <name>TerminalHeaderBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+106"/>
-        <location line="+83"/>
-        <source>✓ Copied</source>
-        <translation>✓ Copiato</translation>
-    </message>
-    <message>
-        <location line="-67"/>
-        <source>✓ Path copied to the clipboard</source>
-        <translation>✓ Percorso copiato negli appunti</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+122"/>
         <source>Click to copy the path: %1</source>
         <translation>Clicca per copiare il percorso: %1</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+22"/>
         <source>Stop the running command (Ctrl+C)</source>
         <translation>Interrompi il comando in esecuzione (Ctrl+C)</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>📄 Reopen pager</source>
-        <translation>📄 Riapri pager</translation>
-    </message>
-    <message>
-        <location line="+1"/>
+        <location line="+22"/>
         <source>Reopen the last paged output (%1)</source>
         <translation>Riapri l&apos;ultimo output paginato (%1)</translation>
     </message>
     <message>
-        <location line="+26"/>
-        <source>✓ Output copied to the clipboard</source>
-        <translation>✓ Output copiato negli appunti</translation>
+        <location line="-61"/>
+        <location line="+89"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="-73"/>
+        <source>Path copied to the clipboard</source>
+        <translation>Percorso copiato negli appunti</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Reopen pager</source>
+        <translation>Riapri pager</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Copy all terminal output</source>
+        <translation>Copia tutto l&apos;output del terminale</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Copy all terminal output</source>
-        <translation>Copia tutto l&apos;output del terminale</translation>
+        <source>Output copied to the clipboard</source>
+        <translation>Output copiato negli appunti</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -5190,7 +5178,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Espandi pannello terminale</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+16"/>
         <source>Hide terminal (Ctrl+T)</source>
         <translation>Nascondi terminale (Ctrl+T)</translation>
     </message>
@@ -5216,35 +5204,35 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Seleziona + Ctrl+C copia  •  ↑↓/Spazio scorri  •  g/G inizio/fine  •  q chiudi</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>↑ Start</source>
-        <translation>↑ Inizio</translation>
+        <location line="+9"/>
+        <source>Start</source>
+        <translation>Inizio</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>↓ End</source>
-        <translation>↓ Fine</translation>
+        <location line="+12"/>
+        <source>End</source>
+        <translation>Fine</translation>
     </message>
     <message>
-        <location line="+23"/>
-        <source>✓ Copied</source>
-        <translation>✓ Copiato</translation>
+        <location line="+25"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>⧉ Copy</source>
-        <translation>⧉ Copia</translation>
+        <source>Copy</source>
+        <translation>Copia</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>✕ Close (q)</source>
-        <translation>✕ Chiudi (q)</translation>
+        <location line="+6"/>
+        <source>Close (q)</source>
+        <translation>Chiudi (q)</translation>
     </message>
 </context>
 <context>
     <name>TerminalPromptBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+159"/>
+        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+157"/>
         <source>stdin mode: type input for the active process (Ctrl+C to interrupt)...</source>
         <translation>Modalità stdin: scrivi input per il processo attivo (Ctrl+C per interrompere)...</translation>
     </message>
@@ -5273,8 +5261,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+67"/>
-        <source>📄 Output in the pager (%1 lines) — use &quot;Reopen pager&quot; in the top bar to view it again</source>
-        <translation>📄 Output nel pager (%1 righe) — usa &quot;Riapri pager&quot; nella barra in alto per consultarlo di nuovo</translation>
+        <source>Output in the pager (%1 lines) — use &quot;Reopen pager&quot; in the top bar to view it again</source>
+        <translation>Output nel pager (%1 righe) — usa &quot;Riapri pager&quot; nella barra in alto per consultarlo di nuovo</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -5290,7 +5278,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Cambia shell per questa scheda (attuale: %1)</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+56"/>
         <source>New terminal tab in the repository root (Ctrl+Shift+T)</source>
         <translation>Nuova scheda terminale nella root del repository (Ctrl+Shift+T)</translation>
     </message>
@@ -5308,7 +5296,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalTabDialogs</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+87"/>
+        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+88"/>
         <source>Command running</source>
         <translation>Comando in esecuzione</translation>
     </message>
@@ -5332,11 +5320,16 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+68"/>
-        <source>✏ Rename and customize tab</source>
-        <translation>✏ Rinomina e personalizza scheda</translation>
+        <source>Rename and customize tab</source>
+        <translation>Rinomina e personalizza scheda</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+115"/>
+        <source>Tab color: %1</source>
+        <translation>Colore scheda: %1</translation>
+    </message>
+    <message>
+        <location line="-76"/>
         <source>Tab color</source>
         <translation>Colore scheda</translation>
     </message>
@@ -5346,12 +5339,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Salva</translation>
     </message>
     <message>
-        <location line="+42"/>
-        <source>🎨 Tab color: %1</source>
-        <translation>🎨 Colore scheda: %1</translation>
-    </message>
-    <message>
-        <location line="+31"/>
+        <location line="+73"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -5359,14 +5347,14 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>TerminalTabMenus</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabMenus.qml" line="+41"/>
-        <source>✏ Rename tab...</source>
-        <translation>✏ Rinomina scheda...</translation>
+        <location filename="../ui/qml/views/TerminalTabMenus.qml" line="+42"/>
+        <source>Rename tab...</source>
+        <translation>Rinomina scheda...</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>🎨 Tab color...</source>
-        <translation>🎨 Colore scheda...</translation>
+        <location line="+8"/>
+        <source>Tab color...</source>
+        <translation>Colore scheda...</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -5374,50 +5362,50 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>＋ Nuova scheda</translation>
     </message>
     <message>
-        <location line="+33"/>
-        <source>✕ Close tab</source>
-        <translation>✕ Chiudi scheda</translation>
+        <location line="+35"/>
+        <source>Close tab</source>
+        <translation>Chiudi scheda</translation>
     </message>
 </context>
 <context>
     <name>TerminalTextPane</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTextPane.qml" line="+215"/>
-        <source>📋 Copy selection (Ctrl+C)</source>
-        <translation>📋 Copia selezione (Ctrl+C)</translation>
+        <location filename="../ui/qml/views/TerminalTextPane.qml" line="+216"/>
+        <source>Copy selection (Ctrl+C)</source>
+        <translation>Copia selezione (Ctrl+C)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Copy entire pager</source>
+        <translation>Copia tutto il pager</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Copy all output</source>
+        <translation>Copia tutto l&apos;output</translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>⧉ Copy entire pager</source>
-        <translation>⧉ Copia tutto il pager</translation>
+        <source>Select all (Ctrl+A)</source>
+        <translation>Seleziona tutto (Ctrl+A)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Close pager (q)</source>
+        <translation>Chiudi pager (q)</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>⧉ Copy all output</source>
-        <translation>⧉ Copia tutto l&apos;output</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>☑ Select all (Ctrl+A)</source>
-        <translation>☑ Seleziona tutto (Ctrl+A)</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>✕ Close pager (q)</source>
-        <translation>✕ Chiudi pager (q)</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>⌫ Clear terminal (Ctrl+L)</source>
-        <translation>⌫ Pulisci terminale (Ctrl+L)</translation>
+        <source>Clear terminal (Ctrl+L)</source>
+        <translation>Pulisci terminale (Ctrl+L)</translation>
     </message>
 </context>
 <context>
     <name>TokenConfigCard</name>
     <message>
         <location filename="../ui/qml/views/TokenConfigCard.qml" line="+39"/>
-        <source>🔒 Configure Personal Access Token (PAT) for %1</source>
-        <translation>🔒 Configura Personal Access Token (PAT) per %1</translation>
+        <source>Configure Personal Access Token (PAT) for %1</source>
+        <translation>Configura Personal Access Token (PAT) per %1</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -5445,17 +5433,22 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Personal Access Token (ghp_... o API token)</translation>
     </message>
     <message>
-        <location line="+15"/>
-        <source>💾 Save and load</source>
-        <translation>💾 Salva e Carica</translation>
+        <location line="+16"/>
+        <source>Save and load</source>
+        <translation>Salva e Carica</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>🗑 Remove</source>
-        <translation>🗑 Rimuovi</translation>
+        <location line="+20"/>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+54"/>
+        <source>Enter token</source>
+        <translation>Inserisci token</translation>
+    </message>
+    <message>
+        <location line="-15"/>
         <source>Public browsing: view limited to public repositories only</source>
         <translation>Consultazione pubblica: visualizzazione limitata ai soli repository pubblici</translation>
     </message>
@@ -5465,12 +5458,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git Flux è collegato al tuo account, ma senza un Personal Access Token (PAT) GitHub restituisce solo le repo pubbliche. Per mostrare anche i repository privati e aziendali, inserisci un token.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>🔑 Enter token</source>
-        <translation>🔑 Inserisci Token</translation>
-    </message>
-    <message>
-        <location line="+25"/>
+        <location line="+39"/>
         <source>PAT token active (Argon2id + AES-256): access to all public and private repositories enabled.</source>
         <translation>Token PAT attivo (Argon2id + AES-256): accesso a tutti i repository pubblici e privati abilitato.</translation>
     </message>
@@ -5649,7 +5637,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Gestione completa Stash (%1)...</translation>
     </message>
     <message>
-        <location line="+221"/>
+        <location line="+220"/>
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -5669,12 +5657,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-297"/>
+        <location line="-296"/>
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+93"/>
+        <location line="+92"/>
         <source>Hide integrated terminal (Ctrl+T)</source>
         <translation>Nascondi terminale integrato (Ctrl+T)</translation>
     </message>

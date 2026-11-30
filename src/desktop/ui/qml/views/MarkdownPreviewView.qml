@@ -150,8 +150,10 @@ Rectangle {
                 anchors.rightMargin: 14
                 spacing: 8
 
-                Text {
-                    text: "ℹ"; color: theme.warning; font.bold: true; font.pixelSize: 12
+                FluxIcon {
+                    name: "info"
+                    size: 14
+                    color: theme.warning
                 }
                 Text {
                     text: root.diffViewer ? root.diffViewer.markdownNotice : ""

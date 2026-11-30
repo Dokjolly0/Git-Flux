@@ -268,7 +268,7 @@ Rectangle {
                     }
 
                     RichPreviewPillButton {
-                        text: "-"
+                        iconName: "zoom-out"
                         onClicked: root.stepZoom(0.8)
                     }
                     RichPreviewPillButton {
@@ -277,7 +277,7 @@ Rectangle {
                         onClicked: root.zoomFactor = (root.zoomFactor <= 0 ? 1.0 : 0)
                     }
                     RichPreviewPillButton {
-                        text: "+"
+                        iconName: "zoom-in"
                         onClicked: root.stepZoom(1.25)
                     }
                 }

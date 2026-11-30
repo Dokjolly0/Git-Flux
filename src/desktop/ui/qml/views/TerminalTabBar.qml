@@ -133,7 +133,7 @@ ScrollView {
                         Text {
                             id: shellBadgeText
                             anchors.centerIn: parent
-                            text: shellBadge.canSwitchShell ? (shellBadge.shellId + " ▾") : shellBadge.shellId
+                            text: shellBadge.shellId
                             color: shellBadge.canSwitchShell && shellBadgeMa.containsMouse ? tabScroll.theme.infoText : tabScroll.theme.textSecondary
                             font.pixelSize: 9
                             font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
@@ -169,12 +169,12 @@ ScrollView {
                             radius: 4
                             color: closeTermTabBtn.containsMouse ? tabScroll.theme.dangerBg : "transparent"
                         }
-                        Text {
+                        FluxIcon {
                             anchors.centerIn: parent
-                            text: "×"
+                            theme: tabScroll.theme
+                            name: "close"
+                            size: 12
                             color: closeTermTabBtn.containsMouse ? tabScroll.theme.dangerText : tabScroll.theme.textMuted
-                            font.pixelSize: 12
-                            font.bold: true
                         }
                         onClicked: tabScroll.closeTabRequested(termTabRect.tabIdx)
                     }
@@ -201,9 +201,8 @@ ScrollView {
                     id: addTabBtn
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 22
-                    iconText: "+"
-                    iconPixelSize: 13
-                    iconBold: true
+                    iconName: "add"
+                    iconSize: 14
                     tooltipText: qsTr("New terminal tab in the repository root (Ctrl+Shift+T)")
                     onClicked: {
                         if (tabScroll.terminalVm) {
@@ -225,8 +224,8 @@ ScrollView {
                     visible: tabScroll.terminalVm && tabScroll.terminalVm.availableShells.length > 1
                     Layout.preferredWidth: 18
                     Layout.preferredHeight: 22
-                    iconText: "▾"
-                    iconPixelSize: 9
+                    iconName: "chevron-down"
+                    iconSize: 12
                     baseColor: shellPickerMenu.opened ? tabScroll.theme.cardHover : "transparent"
                     iconColor: shellPickerMenu.opened ? tabScroll.theme.borderFocus : tabScroll.theme.textSecondary
                     hoverIconColor: iconColor

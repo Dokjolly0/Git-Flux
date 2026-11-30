@@ -71,11 +71,12 @@ Item {
                     border.color: dialogsRoot.fluxTheme.warning
                     border.width: 1
 
-                    Text {
+                    FluxIcon {
                         anchors.centerIn: parent
-                        text: "⚠"
+                        theme: dialogsRoot.fluxTheme
+                        name: "warning"
+                        size: 18
                         color: dialogsRoot.fluxTheme.warningText
-                        font.pixelSize: 16
                     }
                 }
 
@@ -185,7 +186,7 @@ Item {
             spacing: 12
 
             Text {
-                text: qsTr("✏ Rename and customize tab")
+                text: qsTr("Rename and customize tab")
                 color: dialogsRoot.fluxTheme.textPrimary
                 font.pixelSize: 13
                 font.bold: true
@@ -300,7 +301,7 @@ Item {
             spacing: 12
 
             Text {
-                text: qsTr("🎨 Tab color: %1").arg(tabColorDialog.targetTabTitle)
+                text: qsTr("Tab color: %1").arg(tabColorDialog.targetTabTitle)
                 color: dialogsRoot.fluxTheme.textPrimary
                 font.pixelSize: 13
                 font.bold: true

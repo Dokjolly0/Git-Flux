@@ -133,9 +133,8 @@ Rectangle {
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 20
                     cornerRadius: 3
-                    iconText: "A-"
-                    iconPixelSize: 10
-                    iconBold: true
+                    iconName: "zoom-out-text"
+                    iconSize: 14
                     hoverIconColor: toolbarRoot.theme.textSecondary
                     onClicked: toolbarRoot.zoomDeltaRequested(-0.1)
                 }
@@ -152,9 +151,8 @@ Rectangle {
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 20
                     cornerRadius: 3
-                    iconText: "A+"
-                    iconPixelSize: 10
-                    iconBold: true
+                    iconName: "zoom-in-text"
+                    iconSize: 14
                     hoverIconColor: toolbarRoot.theme.textSecondary
                     onClicked: toolbarRoot.zoomDeltaRequested(0.1)
                 }

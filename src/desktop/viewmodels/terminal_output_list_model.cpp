@@ -135,7 +135,7 @@ namespace gf::desktop
             QString statusHtml;
             if (entry.exitCode == -1)
             {
-                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#38BDF8;font-size:10px;\">[⏳ in esecuzione]</span>");
+                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#38BDF8;font-size:10px;\">[running…]</span>");
             }
             else if (entry.wasCancelled)
             {
@@ -144,12 +144,12 @@ namespace gf::desktop
             }
             else if (entry.exitCode == 0)
             {
-                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#34D399;font-size:10px;\">[✓ %1]</span>")
+                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#34D399;font-size:10px;\">[ok · %1]</span>")
                                  .arg(entry.durationText.toHtmlEscaped());
             }
             else
             {
-                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#F87171;font-size:10px;\">[✕ %1 · %2]</span>")
+                statusHtml = QStringLiteral("&nbsp;&nbsp;<span style=\"color:#F87171;font-size:10px;\">[exit %1 · %2]</span>")
                                  .arg(entry.exitCode)
                                  .arg(entry.durationText.toHtmlEscaped());
             }

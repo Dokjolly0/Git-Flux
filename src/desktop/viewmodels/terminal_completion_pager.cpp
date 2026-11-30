@@ -496,7 +496,7 @@ namespace gf::desktop
             return false;
         }
 
-        // Explicit execute action row ("▶ Esegui senza parametri" / "▶ Esegui script"):
+        // Explicit execute action row ("Run without parameters" / "Run script"):
         // pressing Enter executes the command immediately!
         if (const auto* selectedItem = m_completionModel.itemAt(selectedIndex);
             selectedItem && selectedItem->kind == gf::terminal::bo::CompletionItemKind::ExecuteAction)
@@ -578,8 +578,8 @@ namespace gf::desktop
                               ((shouldAddSpace && alreadyHasTrailingSpace) ? 1 : 0);
 
         // Determine if we should immediately chain completions for the next stage
-        // (e.g. accepted "git" -> all git commands; accepted script -> "▶ Esegui" + script params;
-        //  accepted script param/value -> "▶ Esegui script" + remaining unused params!)
+        // (e.g. accepted "git" -> all git commands; accepted script -> "Run script" + script params;
+        //  accepted script param/value -> "Run script" + remaining unused params!)
         const bool isScriptFile =
             (item->kind == gf::terminal::bo::CompletionItemKind::FilePath) &&
             (item->categoryLabel == "ps1" || item->categoryLabel == "sh" ||

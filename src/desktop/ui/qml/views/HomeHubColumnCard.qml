@@ -61,9 +61,8 @@ Rectangle {
             FluxIconButton {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
-                iconText: "+"
-                iconPixelSize: 15
-                iconBold: true
+                iconName: "add"
+                iconSize: 16
                 cornerRadius: 8
                 baseColor: panelCard.theme.surfaceElevated
                 hoverColor: panelCard.theme.cardHover

@@ -167,6 +167,13 @@ Rectangle {
                     anchors.rightMargin: 9
                     spacing: 8
 
+                    FluxIcon {
+                        visible: rowItem.kind === "execute"
+                        name: "play"
+                        size: 12
+                        color: fluxTheme.successText
+                    }
+
                     // Command / flag / ref name with highlighted matching prefix
                     Text {
                         text: popupRoot.formatHighlightedText(rowItem.displayText, rowItem.matchStart, rowItem.matchLength)

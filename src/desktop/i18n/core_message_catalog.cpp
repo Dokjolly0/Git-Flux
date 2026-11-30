@@ -142,9 +142,9 @@ namespace gf::desktop
             QT_TRANSLATE_NOOP("CoreMessages", "stage the resolved file"),
             QT_TRANSLATE_NOOP("CoreMessages", "start the rebase"),
             QT_TRANSLATE_NOOP("CoreMessages", "update the remote URL"),
-            QT_TRANSLATE_NOOP("CoreMessages", "▶ Run command"),
-            QT_TRANSLATE_NOOP("CoreMessages", "▶ Run script"),
-            QT_TRANSLATE_NOOP("CoreMessages", "▶ Run without parameters"),
+            QT_TRANSLATE_NOOP("CoreMessages", "Run command"),
+            QT_TRANSLATE_NOOP("CoreMessages", "Run script"),
+            QT_TRANSLATE_NOOP("CoreMessages", "Run without parameters"),
         };
 
         // Messages followed by a dynamic part (a name, a path, an error text...).

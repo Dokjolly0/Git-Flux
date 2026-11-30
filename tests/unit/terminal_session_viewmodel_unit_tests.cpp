@@ -465,7 +465,7 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             REQUIRE_FALSE(vm.shouldEnterAcceptCompletion(0, false, input0, static_cast<int>(input0.size())));
             REQUIRE_FALSE(vm.shouldEnterAcceptCompletion(0, true, input0, static_cast<int>(input0.size())));
 
-            // Accept parameter at index 1 (e.g. -Qt): popup must stay open with "▶ Run script" at row 0
+            // Accept parameter at index 1 (e.g. -Qt): popup must stay open with "Run script" at row 0
             const QVariantMap acc = vm.acceptCompletion(1, input0, static_cast<int>(input0.size()));
             REQUIRE(acc.value(QStringLiteral("accepted")).toBool());
             REQUIRE_FALSE(acc.value(QStringLiteral("executeNow")).toBool());
@@ -473,9 +473,9 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             REQUIRE(vm.completionModel()->isExecuteAction(0));
             const QString row0Label = vm.completionModel()->data(
                 vm.completionModel()->index(0, 0), TerminalCompletionListModel::DisplayTextRole).toString();
-            REQUIRE(row0Label == QStringLiteral("▶ Run script"));
+            REQUIRE(row0Label == QStringLiteral("Run script"));
 
-            // Clicking row 0 ("▶ Run script") returns executeNow = true
+            // Clicking row 0 ("Run script") returns executeNow = true
             const QString afterText = acc.value(QStringLiteral("text")).toString();
             const QVariantMap execRes = vm.acceptCompletion(0, afterText, static_cast<int>(afterText.size()));
             REQUIRE(execRes.value(QStringLiteral("accepted")).toBool());

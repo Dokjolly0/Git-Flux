@@ -324,7 +324,6 @@ namespace gf::desktop::viewmodels
             urlMap[QStringLiteral("id")] = QStringLiteral("url");
             urlMap[QStringLiteral("displayName")] = QStringLiteral("URL Diretto");
             urlMap[QStringLiteral("host")] = QStringLiteral("");
-            urlMap[QStringLiteral("icon")] = QStringLiteral("🔗");
             urlMap[QStringLiteral("iconSource")] = providerIconUrl(QStringLiteral("url"));
             urlMap[QStringLiteral("hasSsh")] = false;
             urlMap[QStringLiteral("hasToken")] = false;
@@ -343,19 +342,6 @@ namespace gf::desktop::viewmodels
             map[QStringLiteral("hasToken")] = p.hasToken;
             map[QStringLiteral("removable")] = isManualProfileId(p.id);
 
-            QString icon = QStringLiteral("🖥️");
-            switch (p.providerType)
-            {
-            case core::git::bo::GitProviderType::GitHub: icon = QStringLiteral("🐙");
-                break;
-            case core::git::bo::GitProviderType::Bitbucket: icon = QStringLiteral("🪣");
-                break;
-            case core::git::bo::GitProviderType::GitLab: icon = QStringLiteral("🦊");
-                break;
-            case core::git::bo::GitProviderType::Custom: icon = QStringLiteral("🖥️");
-                break;
-            }
-            map[QStringLiteral("icon")] = icon;
             map[QStringLiteral("iconSource")] = resolveProviderIconSource(p);
             list.push_back(map);
         }

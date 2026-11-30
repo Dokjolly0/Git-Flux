@@ -584,6 +584,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/icons/lock.svg
             src/desktop/ui/qml/icons/log-in.svg
             src/desktop/ui/qml/icons/map-pin.svg
+            src/desktop/ui/qml/icons/maximize-2.svg
+            src/desktop/ui/qml/icons/minimize-2.svg
+            src/desktop/ui/qml/icons/minus.svg
             src/desktop/ui/qml/icons/monitor.svg
             src/desktop/ui/qml/icons/mouse-pointer-click.svg
             src/desktop/ui/qml/icons/move-horizontal.svg
@@ -619,6 +622,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/icons/wrap-text.svg
             src/desktop/ui/qml/icons/x.svg
             src/desktop/ui/qml/icons/zap.svg
+            src/desktop/ui/qml/icons/zoom-in.svg
+            src/desktop/ui/qml/icons/zoom-out.svg
     )
     if (QT_SKIP_AUTO_QML_PLUGIN_INCLUSION)
         set_target_properties(git_flux PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN ON)

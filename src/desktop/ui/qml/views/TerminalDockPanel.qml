@@ -203,7 +203,7 @@ Rectangle {
 
     function triggerCopiedFeedback(targetId, message) {
         copiedFeedbackTarget = targetId || "toast";
-        copiedFeedbackMessage = message || qsTr("✓ Copied to the clipboard");
+        copiedFeedbackMessage = message || qsTr("Copied to the clipboard");
         copiedFeedbackTimer.restart();
     }
 
@@ -211,10 +211,10 @@ Rectangle {
         if (!copyTextToClipboard(text)) return;
         let msg = message;
         if (!msg) {
-            if (targetId === "cwd") msg = qsTr("✓ Path copied to the clipboard");
-            else if (targetId === "output") msg = qsTr("✓ Output copied to the clipboard");
-            else if (targetId === "pager") msg = qsTr("✓ Pager output copied to the clipboard");
-            else msg = qsTr("✓ Copied to the clipboard");
+            if (targetId === "cwd") msg = qsTr("Path copied to the clipboard");
+            else if (targetId === "output") msg = qsTr("Output copied to the clipboard");
+            else if (targetId === "pager") msg = qsTr("Pager output copied to the clipboard");
+            else msg = qsTr("Copied to the clipboard");
         }
         triggerCopiedFeedback(targetId, msg);
     }
@@ -222,7 +222,7 @@ Rectangle {
     function copySelectionWithFeedback(textEdit, targetId) {
         if (!textEdit || textEdit.selectedText.length === 0) return;
         textEdit.copy();
-        triggerCopiedFeedback(targetId || "selection", qsTr("✓ Selection copied to the clipboard"));
+        triggerCopiedFeedback(targetId || "selection", qsTr("Selection copied to the clipboard"));
     }
 
     Timer {
@@ -378,7 +378,8 @@ Rectangle {
                     textColor: fluxTheme.textPrimary
                     fontPixelSize: 10
                     fontBold: true
-                    text: qsTr("↓ Back to bottom")
+                    iconName: "to-bottom"
+                    text: qsTr("Back to bottom")
                     onClicked: {
                         panelRoot.autoScroll = true;
                         panelRoot.scrollOutputToBottom();
@@ -422,19 +423,29 @@ Rectangle {
                     anchors.topMargin: 8
                     anchors.rightMargin: 16
                     height: 24
-                    width: copyToastText.implicitWidth + 18
+                    width: copyToastText.implicitWidth + 36
                     radius: 12
                     color: fluxTheme.successBg
                     border.color: fluxTheme.success
                     border.width: 1
 
+                    FluxIcon {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "check"
+                        size: 12
+                        color: fluxTheme.successText
+                    }
+
                     Text {
                         id: copyToastText
                         objectName: "copyToastText"
                         anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: 8
                         text: panelRoot.copiedFeedbackMessage.length > 0
                             ? panelRoot.copiedFeedbackMessage
-                            : qsTr("✓ Copied to the clipboard")
+                            : qsTr("Copied to the clipboard")
                         color: fluxTheme.successText
                         font.pixelSize: 10
                         font.bold: true

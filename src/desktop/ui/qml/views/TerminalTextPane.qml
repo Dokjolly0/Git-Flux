@@ -212,18 +212,21 @@ Flickable {
             id: contextMenu
 
             FluxMenuItem {
-                text: qsTr("📋 Copy selection (Ctrl+C)")
+                iconName: "copy"
+                text: qsTr("Copy selection (Ctrl+C)")
                 enabled: innerTextEdit.selectedText.length > 0
                 font.pixelSize: 11
                 onClicked: flickRoot.copySelectionRequested(innerTextEdit)
             }
             FluxMenuItem {
-                text: flickRoot.pagerMode ? qsTr("⧉ Copy entire pager") : qsTr("⧉ Copy all output")
+                iconName: "copy"
+                text: flickRoot.pagerMode ? qsTr("Copy entire pager") : qsTr("Copy all output")
                 font.pixelSize: 11
                 onClicked: flickRoot.copyAllRequested()
             }
             FluxMenuItem {
-                text: qsTr("☑ Select all (Ctrl+A)")
+                iconName: "select-all"
+                text: qsTr("Select all (Ctrl+A)")
                 font.pixelSize: 11
                 onClicked: {
                     innerTextEdit.forceActiveFocus();
@@ -232,7 +235,8 @@ Flickable {
             }
             FluxMenuSeparator {}
             FluxMenuItem {
-                text: flickRoot.pagerMode ? qsTr("✕ Close pager (q)") : qsTr("⌫ Clear terminal (Ctrl+L)")
+                iconName: flickRoot.pagerMode ? "close" : "clear"
+                text: flickRoot.pagerMode ? qsTr("Close pager (q)") : qsTr("Clear terminal (Ctrl+L)")
                 font.pixelSize: 11
                 onClicked: flickRoot.clearOrCloseRequested()
             }
