@@ -24,10 +24,103 @@ Item {
         visible = false;
     }
 
+    // ---- Keyboard cursor over the unified search results (headers are skipped) ----
+    function firstResultIndex() {
+        const items = quickOpenVm.searchResults;
+        for (let i = 0; i < items.length; ++i) {
+            if (items[i].kind !== "header")
+                return i;
+        }
+        return -1;
+    }
+
+    function moveCursor(step) {
+        const items = quickOpenVm.searchResults;
+        let i = searchResultsView.currentIndex;
+        while (true) {
+            i += step;
+            if (i < 0 || i >= items.length)
+                return;
+            if (items[i].kind !== "header") {
+                searchResultsView.currentIndex = i;
+                searchResultsView.positionViewAtIndex(i, ListView.Contain);
+                return;
+            }
+        }
+    }
+
+    function activateCursor() {
+        const items = quickOpenVm.searchResults;
+        const i = searchResultsView.currentIndex;
+        if (i < 0 || i >= items.length)
+            return;
+        const entry = items[i];
+        if (entry.kind === "group") {
+            quickOpenVm.toggleGroup(entry.id);
+        } else if (entry.kind === "repository") {
+            const covered = (quickOpenVm.groupCoverage[entry.id] || []).length > 0;
+            const selected = quickOpenVm.selectedRepositoryIds.indexOf(entry.id) !== -1;
+            if (!covered || selected)
+                quickOpenVm.toggleRepository(entry.id);
+        }
+    }
+
+    function openSession() {
+        if (quickOpenVm.openQuickSession())
+            root.close();
+    }
+
     Connections {
         target: quickOpenVm
         function onQuickSessionStarted(repoIds) {
             root.sessionStarted(repoIds);
+        }
+        // New results: put the cursor back on the first one
+        function onCatalogChanged() {
+            searchResultsView.currentIndex = root.firstResultIndex();
+        }
+    }
+
+    Component {
+        id: resultHeaderComponent
+
+        Item {
+            id: resultHeader
+            readonly property var entry: parent ? parent.entry : ({})
+            implicitHeight: 26
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+                text: (resultHeader.entry.section === "groups" ? qsTr("GROUPS") : qsTr("REPOSITORIES"))
+                    + " · " + (resultHeader.entry.count || 0)
+                color: root.theme.textMuted
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 0.6
+            }
+        }
+    }
+
+    Component {
+        id: resultGroupComponent
+
+        QuickOpenGroupRow {
+            theme: root.theme
+            entry: parent ? parent.entry : ({})
+            highlighted: Boolean(parent && parent.isCurrent)
+        }
+    }
+
+    Component {
+        id: resultRepoComponent
+
+        QuickOpenRepoRow {
+            theme: root.theme
+            entry: parent ? parent.entry : ({})
+            highlighted: Boolean(parent && parent.isCurrent)
         }
     }
 
@@ -169,7 +262,19 @@ Item {
                             Layout.fillWidth: true
                             spacing: 6
 
+                            Text {
+                                visible: quickOpenVm.isSearching
+                                text: qsTr("Search results")
+                                color: root.theme.textPrimary
+                                font.pixelSize: 13
+                                font.bold: true
+                                Layout.preferredHeight: 34
+                                verticalAlignment: Text.AlignVCenter
+                            }
+
                             FluxSegmentedControl {
+                                objectName: "quickOpenModeTabs"
+                                visible: !quickOpenVm.isSearching
                                 options: [
                                     { value: "groups", label: qsTr("Groups (%1)").arg(quickOpenVm.totalGroupsCount) },
                                     { value: "repositories", label: qsTr("Repositories (%1)").arg(quickOpenVm.totalRepositoriesCount) }
@@ -183,7 +288,7 @@ Item {
                             }
 
                             FluxActionButton {
-                                visible: root.selectionMode === "groups"
+                                visible: root.selectionMode === "groups" && !quickOpenVm.isSearching
                                 text: qsTr("All")
                                 Layout.preferredHeight: 24
                                 leftPadding: 8
@@ -214,25 +319,44 @@ Item {
 
                         FluxTextField {
                             id: filterField
+                            objectName: "quickOpenFilterField"
                             theme: root.theme
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
                             showClearButton: true
-                            placeholderText: root.selectionMode === "groups"
-                                ? qsTr("Filter groups...")
-                                : qsTr("Filter repositories by name or path...")
+                            placeholderText: qsTr("Search groups and repositories...")
                             text: quickOpenVm.filterText
                             onTextChanged: {
                                 if (quickOpenVm.filterText !== text)
                                     quickOpenVm.filterText = text;
                             }
+
+                            // Up/Down move over the search results, Enter toggles, Ctrl+Enter opens the session
+                            Keys.onPressed: event => {
+                                const isEnter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                                if (isEnter && (event.modifiers & Qt.ControlModifier)) {
+                                    root.openSession();
+                                    event.accepted = true;
+                                } else if (!quickOpenVm.isSearching) {
+                                    return;
+                                } else if (isEnter) {
+                                    root.activateCursor();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Down) {
+                                    root.moveCursor(1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Up) {
+                                    root.moveCursor(-1);
+                                    event.accepted = true;
+                                }
+                            }
                         }
 
-                        // Groups list
+                        // Groups list (tab)
                         ListView {
                             id: groupSelectListView
                             SmoothWheelScroller {}
-                            visible: root.selectionMode === "groups"
+                            visible: !quickOpenVm.isSearching && root.selectionMode === "groups"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
@@ -244,108 +368,18 @@ Item {
                             model: quickOpenVm.availableGroups
                             spacing: 6
 
-                            delegate: Rectangle {
-                                id: qoGrpRow
+                            delegate: QuickOpenGroupRow {
                                 width: groupSelectListView.width
-                                height: 44
-                                radius: 9
-                                readonly property color grpAccent: (modelData.groupColor && modelData.groupColor.length > 0) ? modelData.groupColor : root.theme.borderFocus
-                                readonly property bool isSelected: quickOpenVm.selectedGroupIds.indexOf(modelData.id) !== -1
-                                color: isSelected ? Qt.alpha(grpAccent, 0.16) : (mouseArea.containsMouse ? root.theme.cardHover : root.theme.surface)
-                                border.color: isSelected ? grpAccent : (mouseArea.containsMouse ? Qt.alpha(grpAccent, 0.50) : root.theme.borderSubtle)
-                                border.width: 1
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: 110
-                                    }
-                                }
-                                Behavior on border.color {
-                                    ColorAnimation {
-                                        duration: 110
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: mouseArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: quickOpenVm.toggleGroup(modelData.id)
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 10
-
-                                    Rectangle {
-                                        width: 18
-                                        height: 18
-                                        radius: root.theme.radiusXs
-                                        color: qoGrpRow.isSelected ? qoGrpRow.grpAccent : root.theme.inputBg
-                                        border.color: qoGrpRow.isSelected ? qoGrpRow.grpAccent : Qt.alpha(qoGrpRow.grpAccent, 0.55)
-                                        border.width: 1.5
-
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 110
-                                            }
-                                        }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "✓"
-                                            color: root.theme.inputBg
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            visible: qoGrpRow.isSelected
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        width: 8
-                                        height: 8
-                                        radius: 4
-                                        color: qoGrpRow.grpAccent
-                                    }
-
-                                    Text {
-                                        text: modelData.name
-                                        color: root.theme.textPrimary
-                                        font.pixelSize: 13
-                                        font.bold: qoGrpRow.isSelected
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Rectangle {
-                                        height: 20
-                                        width: countText.implicitWidth + 14
-                                        radius: 10
-                                        color: Qt.alpha(qoGrpRow.grpAccent, 0.14)
-                                        border.color: Qt.alpha(qoGrpRow.grpAccent, 0.45)
-                                        border.width: 1
-
-                                        Text {
-                                            id: countText
-                                            anchors.centerIn: parent
-                                            text: qsTr("%1 repos").arg(modelData.repositoryCount)
-                                            color: root.theme.textPrimary
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                        }
-                                    }
-                                }
+                                theme: root.theme
+                                entry: modelData
                             }
                         }
 
-                        // Individual repositories list
+                        // Individual repositories list (tab)
                         ListView {
                             id: repoSelectListView
                             SmoothWheelScroller {}
-                            visible: root.selectionMode === "repositories"
+                            visible: !quickOpenVm.isSearching && root.selectionMode === "repositories"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
@@ -357,100 +391,45 @@ Item {
                             model: quickOpenVm.availableRepositories
                             spacing: 6
 
-                            delegate: Rectangle {
-                                id: qoRepoRow
+                            delegate: QuickOpenRepoRow {
                                 width: repoSelectListView.width
-                                height: 48
-                                radius: 9
-                                readonly property var coveringGroups: quickOpenVm.groupCoverage[modelData.id] || []
-                                readonly property bool isCovered: coveringGroups.length > 0
-                                readonly property bool isSelected: quickOpenVm.selectedRepositoryIds.indexOf(modelData.id) !== -1
-                                readonly property bool isChecked: isSelected || isCovered
-                                // Covered and not picked individually: shown as included, but not toggleable
-                                readonly property bool isLocked: isCovered && !isSelected
-                                readonly property color rowAccent: root.theme.borderFocus
-                                opacity: isLocked ? 0.62 : 1.0
-                                color: isSelected ? Qt.alpha(rowAccent, 0.16) : (repoMouseArea.containsMouse && !isLocked ? root.theme.cardHover : root.theme.surface)
-                                border.color: isSelected ? rowAccent : (repoMouseArea.containsMouse && !isLocked ? Qt.alpha(rowAccent, 0.50) : root.theme.borderSubtle)
-                                border.width: 1
+                                theme: root.theme
+                                entry: modelData
+                            }
+                        }
 
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: 110
-                                    }
-                                }
+                        // Unified search results: groups and repositories, one section each
+                        ListView {
+                            id: searchResultsView
+                            objectName: "quickOpenSearchResults"
+                            SmoothWheelScroller {}
+                            visible: quickOpenVm.isSearching
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            maximumFlickVelocity: 6000
+                            flickDeceleration: 1000
+                            highlightFollowsCurrentItem: false
+                            ScrollBar.vertical: FluxScrollBar {
+                            }
+                            model: quickOpenVm.searchResults
+                            spacing: 6
 
-                                MouseArea {
-                                    id: repoMouseArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: !qoRepoRow.isLocked
-                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: quickOpenVm.toggleRepository(modelData.id)
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 10
-
-                                    Rectangle {
-                                        width: 18
-                                        height: 18
-                                        radius: root.theme.radiusXs
-                                        color: qoRepoRow.isChecked ? qoRepoRow.rowAccent : root.theme.inputBg
-                                        border.color: qoRepoRow.isChecked ? qoRepoRow.rowAccent : Qt.alpha(qoRepoRow.rowAccent, 0.55)
-                                        border.width: 1.5
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "✓"
-                                            color: root.theme.inputBg
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            visible: qoRepoRow.isChecked
-                                        }
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 1
-
-                                        Text {
-                                            text: modelData.displayName
-                                            color: root.theme.textPrimary
-                                            font.pixelSize: 13
-                                            font.bold: qoRepoRow.isSelected
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-
-                                        Text {
-                                            text: qoRepoRow.isCovered
-                                                ? qsTr("Included by %1").arg(qoRepoRow.coveringGroups.join(", "))
-                                                : modelData.localPath
-                                            color: qoRepoRow.isCovered ? root.theme.borderFocus : root.theme.textSecondary
-                                            font.pixelSize: 11
-                                            elide: qoRepoRow.isCovered ? Text.ElideRight : Text.ElideMiddle
-                                            Layout.fillWidth: true
-                                        }
-                                    }
-
-                                    Text {
-                                        visible: modelData.isMissing
-                                        text: qsTr("Missing")
-                                        color: root.theme.dangerText
-                                        font.pixelSize: 10
-                                        font.bold: true
-                                    }
-                                }
+                            delegate: Loader {
+                                required property var modelData
+                                readonly property var entry: modelData
+                                readonly property bool isCurrent: ListView.isCurrentItem
+                                width: searchResultsView.width
+                                sourceComponent: entry.kind === "header" ? resultHeaderComponent
+                                    : (entry.kind === "group" ? resultGroupComponent : resultRepoComponent)
                             }
                         }
 
                         // Empty state for the active list
                         Text {
-                            visible: (root.selectionMode === "groups" ? groupSelectListView.count : repoSelectListView.count) === 0
+                            visible: (quickOpenVm.isSearching ? searchResultsView.count
+                                : (root.selectionMode === "groups" ? groupSelectListView.count : repoSelectListView.count)) === 0
                             text: quickOpenVm.filterText.length > 0
                                 ? qsTr("No results for \"%1\"").arg(quickOpenVm.filterText)
                                 : (root.selectionMode === "groups"
@@ -594,7 +573,9 @@ Item {
                                                 text: previewRow.fromGroups
                                                     ? "· " + modelData.sourceGroups.join(", ")
                                                     : "· " + qsTr("individual")
-                                                color: previewRow.fromGroups ? root.theme.textSecondary : root.theme.borderFocus
+                                                color: previewRow.fromGroups && modelData.sourceGroupColor
+                                                    ? modelData.sourceGroupColor
+                                                    : root.theme.borderFocus
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
                                                 Layout.fillWidth: true
@@ -688,7 +669,9 @@ Item {
                 spacing: 12
 
                 Text {
-                    text: qsTr("Quick sessions do not modify the workspace configuration files.")
+                    text: quickOpenVm.isSearching
+                        ? qsTr("↑↓ move · Enter select · Ctrl+Enter open")
+                        : qsTr("Quick sessions do not modify the workspace configuration files.")
                     color: root.theme.textMuted
                     font.pixelSize: 11
                     Layout.fillWidth: true
@@ -716,11 +699,7 @@ Item {
                     textColor: root.theme.selectionText
                     fontPixelSize: 12
                     fontBold: true
-                    onClicked: {
-                        if (quickOpenVm.openQuickSession()) {
-                            root.close();
-                        }
-                    }
+                    onClicked: root.openSession()
                 }
             }
         }

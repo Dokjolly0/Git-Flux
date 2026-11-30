@@ -381,6 +381,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/HubCardShell.qml
             src/desktop/ui/qml/views/HomeHubDialogs.qml
             src/desktop/ui/qml/views/QuickOpenModal.qml
+            src/desktop/ui/qml/views/QuickOpenGroupRow.qml
+            src/desktop/ui/qml/views/QuickOpenRepoRow.qml
             src/desktop/ui/qml/views/WorkspaceSessionView.qml
             src/desktop/ui/qml/views/SessionTabBar.qml
             src/desktop/ui/qml/views/DiffViewerPanel.qml

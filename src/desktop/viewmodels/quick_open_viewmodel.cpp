@@ -67,6 +67,16 @@ namespace gf::desktop
         return m_availableRepositories;
     }
 
+    bool QuickOpenViewModel::isSearching() const
+    {
+        return !m_filterText.trimmed().isEmpty();
+    }
+
+    QVariantList QuickOpenViewModel::searchResults() const
+    {
+        return m_searchResults;
+    }
+
     int QuickOpenViewModel::totalGroupsCount() const noexcept
     {
         return static_cast<int>(m_allGroups.size());
@@ -95,6 +105,11 @@ namespace gf::desktop
     QVariantMap QuickOpenViewModel::groupCoverage() const
     {
         return m_groupCoverage;
+    }
+
+    QVariantMap QuickOpenViewModel::groupCoverageColors() const
+    {
+        return m_groupCoverageColors;
     }
 
     void QuickOpenViewModel::refreshCatalog()
@@ -140,23 +155,51 @@ namespace gf::desktop
     {
         m_availableGroups.clear();
         m_availableRepositories.clear();
+        m_searchResults.clear();
 
         const QString filter = m_filterText.trimmed();
+        const bool searching = !filter.isEmpty();
+        const auto matches = [&filter](const QString& text) { return text.contains(filter, Qt::CaseInsensitive); };
+
+        QHash<QString, QString> repoNames;
+        for (const auto& repo : m_allRepositories)
+        {
+            repoNames.insert(toQString(repo.id.value()), toQString(repo.displayName));
+        }
 
         for (const auto& grp : m_allGroups)
         {
             const QString name = toQString(grp.name);
-            if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive))
+            const bool matchedByName = !searching || matches(name);
+
+            // A group also matches through the names of its repositories (not their paths:
+            // a path fragment such as "src" would match almost every group).
+            QStringList matchedRepositories;
+            if (searching)
+            {
+                for (const auto& rId : grp.repositoryIds)
+                {
+                    const QString repoName = repoNames.value(toQString(rId.value()));
+                    if (!repoName.isEmpty() && matches(repoName))
+                    {
+                        matchedRepositories.append(repoName);
+                    }
+                }
+            }
+            if (!matchedByName && matchedRepositories.isEmpty())
             {
                 continue;
             }
 
             QVariantMap map;
+            map[QStringLiteral("kind")] = QStringLiteral("group");
             map[QStringLiteral("id")] = toQString(grp.id.value());
             map[QStringLiteral("name")] = name;
             map[QStringLiteral("groupColor")] = QString::fromUtf8(grp.resolvedColor().data(),
                                                                   static_cast<qsizetype>(grp.resolvedColor().size()));
             map[QStringLiteral("repositoryCount")] = static_cast<int>(grp.repositoryIds.size());
+            map[QStringLiteral("matchedByName")] = matchedByName;
+            map[QStringLiteral("matchedRepositories")] = matchedRepositories;
             m_availableGroups.append(map);
         }
 
@@ -164,13 +207,13 @@ namespace gf::desktop
         {
             const QString name = toQString(repo.displayName);
             const QString path = QString::fromStdString(repo.localPath.string());
-            if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive) &&
-                !path.contains(filter, Qt::CaseInsensitive))
+            if (searching && !matches(name) && !matches(path))
             {
                 continue;
             }
 
             QVariantMap map;
+            map[QStringLiteral("kind")] = QStringLiteral("repository");
             map[QStringLiteral("id")] = toQString(repo.id.value());
             map[QStringLiteral("displayName")] = name;
             map[QStringLiteral("localPath")] = path;
@@ -179,14 +222,38 @@ namespace gf::desktop
             m_availableRepositories.append(map);
         }
 
+        // Unified results while searching: a header entry per non-empty section, then its items.
+        if (searching)
+        {
+            const auto appendSection = [this](const QString& section, const QVariantList& items)
+            {
+                if (items.isEmpty())
+                {
+                    return;
+                }
+                m_searchResults.append(QVariantMap{
+                    {QStringLiteral("kind"), QStringLiteral("header")},
+                    {QStringLiteral("section"), section},
+                    {QStringLiteral("count"), static_cast<int>(items.size())},
+                });
+                m_searchResults.append(items);
+            };
+            appendSection(QStringLiteral("groups"), m_availableGroups);
+            appendSection(QStringLiteral("repositories"), m_availableRepositories);
+        }
+
         emit catalogChanged();
     }
 
-    QString QuickOpenViewModel::groupNameFor(const gf::groups::bo::GroupId& groupId) const
+    QuickOpenViewModel::GroupLabel QuickOpenViewModel::groupLabelFor(const gf::groups::bo::GroupId& groupId) const
     {
         if (auto grp = m_groupService.getGroup(groupId); grp && grp->has_value())
         {
-            return toQString((*grp)->name);
+            const auto color = (*grp)->resolvedColor();
+            return GroupLabel{
+                .name = toQString((*grp)->name),
+                .color = QString::fromUtf8(color.data(), static_cast<qsizetype>(color.size())),
+            };
         }
         return {};
     }
@@ -251,6 +318,7 @@ namespace gf::desktop
     {
         m_resolvedRepositories.clear();
         m_groupCoverage.clear();
+        m_groupCoverageColors.clear();
         m_deduplicatedCount = 0;
 
         if (!hasSelection())
@@ -276,10 +344,10 @@ namespace gf::desktop
         auto resolved = m_groupService.resolveQuickOpenContext(groupIds, repoIds);
         if (resolved)
         {
-            QHash<QString, QString> groupNames;
+            QHash<QString, GroupLabel> groupLabels;
             for (const auto& gid : groupIds)
             {
-                groupNames.insert(toQString(gid.value()), groupNameFor(gid));
+                groupLabels.insert(toQString(gid.value()), groupLabelFor(gid));
             }
 
             for (std::size_t i = 0; i < resolved->repositories.size(); ++i)
@@ -288,9 +356,15 @@ namespace gf::desktop
                 const QString repoId = toQString(repo.id.value());
 
                 QStringList sourceGroups;
+                QString sourceGroupColor; // color of the first selected group that includes the repository
                 for (const auto& gid : resolved->repositorySourceGroupIds[i])
                 {
-                    sourceGroups.append(groupNames.value(toQString(gid.value())));
+                    const GroupLabel label = groupLabels.value(toQString(gid.value()));
+                    sourceGroups.append(label.name);
+                    if (sourceGroupColor.isEmpty())
+                    {
+                        sourceGroupColor = label.color;
+                    }
                 }
 
                 QVariantMap map;
@@ -300,12 +374,14 @@ namespace gf::desktop
                 map[QStringLiteral("isMissing")] = (repo.pathStatus ==
                     gf::repositories::bo::RepositoryPathStatus::Missing);
                 map[QStringLiteral("sourceGroups")] = sourceGroups;
+                map[QStringLiteral("sourceGroupColor")] = sourceGroupColor;
                 map[QStringLiteral("isExplicit")] = static_cast<bool>(resolved->repositoryExplicitlySelected[i]);
                 m_resolvedRepositories.append(map);
 
                 if (!sourceGroups.isEmpty())
                 {
                     m_groupCoverage.insert(repoId, sourceGroups);
+                    m_groupCoverageColors.insert(repoId, sourceGroupColor);
                 }
             }
 

@@ -4406,9 +4406,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>QuickOpenGroupRow</name>
+    <message>
+        <location filename="../ui/qml/views/QuickOpenGroupRow.qml" line="+99"/>
+        <source>Contains %1</source>
+        <translation>Contiene %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>%1 repos</source>
+        <translation>%1 repo</translation>
+    </message>
+</context>
+<context>
     <name>QuickOpenModal</name>
     <message>
-        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+109"/>
+        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+202"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
     </message>
@@ -4419,6 +4432,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+57"/>
+        <source>Search results</source>
+        <translation>Risultati della ricerca</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Groups (%1)</source>
         <translation>Gruppi (%1)</translation>
     </message>
@@ -4438,27 +4456,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessuno</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <source>Filter groups...</source>
-        <translation>Filtra gruppi...</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Filter repositories by name or path...</source>
-        <translation>Filtra repository per nome o percorso...</translation>
-    </message>
-    <message>
-        <location line="+111"/>
-        <source>%1 repos</source>
-        <translation>%1 repo</translation>
-    </message>
-    <message>
-        <location line="+97"/>
-        <source>Included by %1</source>
-        <translation>Incluso da %1</translation>
-    </message>
-    <message>
-        <location line="+24"/>
+        <location line="+128"/>
         <source>No results for &quot;%1&quot;</source>
         <translation>Nessun risultato per &quot;%1&quot;</translation>
     </message>
@@ -4493,7 +4491,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>singolo</translation>
     </message>
     <message>
-        <location line="+67"/>
+        <location line="+69"/>
         <source>Nothing selected</source>
         <translation>Nessuna selezione</translation>
     </message>
@@ -4503,13 +4501,32 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Seleziona gruppi o singoli repository a sinistra per generare il contesto multi-repo volatile.</translation>
     </message>
     <message>
-        <location line="-229"/>
-        <location line="+182"/>
+        <location line="-47"/>
         <source>Missing</source>
         <translation>Mancante</translation>
     </message>
     <message>
-        <location line="+67"/>
+        <location line="-508"/>
+        <source>GROUPS</source>
+        <translation>GRUPPI</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>REPOSITORIES</source>
+        <translation>REPOSITORY</translation>
+    </message>
+    <message>
+        <location line="+230"/>
+        <source>Search groups and repositories...</source>
+        <translation>Cerca gruppi e repository...</translation>
+    </message>
+    <message>
+        <location line="+346"/>
+        <source>↑↓ move · Enter select · Ctrl+Enter open</source>
+        <translation>↑↓ sposta · Invio seleziona · Ctrl+Invio apri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Quick sessions do not modify the workspace configuration files.</source>
         <translation>Le sessioni rapide non modificano i file di configurazione del workspace.</translation>
     </message>
@@ -4525,9 +4542,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>QuickOpenRepoRow</name>
+    <message>
+        <location filename="../ui/qml/views/QuickOpenRepoRow.qml" line="+94"/>
+        <source>Included by %1</source>
+        <translation>Incluso da %1</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Missing</source>
+        <translation>Mancante</translation>
+    </message>
+</context>
+<context>
     <name>QuickOpenViewModel</name>
     <message>
-        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+327"/>
+        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+403"/>
         <source>Select at least one group or repository to open a quick session</source>
         <translation>Seleziona almeno un gruppo o un repository per aprire una sessione rapida</translation>
     </message>
