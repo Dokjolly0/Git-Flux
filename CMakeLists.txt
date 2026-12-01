@@ -810,6 +810,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/flux_icons_unit_tests.cpp
                 tests/unit/flux_shortcuts_unit_tests.cpp
                 tests/unit/remote_access_guide_qml_unit_tests.cpp
+                tests/unit/i18n_sources_unit_tests.cpp
                 tests/unit/flux_icon_provider_unit_tests.cpp
                 tests/unit/ui_utils_unit_tests.cpp
                 tests/unit/branch_manager_operations_unit_tests.cpp

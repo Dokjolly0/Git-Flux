@@ -97,7 +97,7 @@ namespace gf::desktop
             return;
         }
 
-        beginBatchOperation(QStringLiteral("Fetch Workspace"), QStringLiteral("Avvio fetch su workspace..."));
+        beginBatchOperation(QCoreApplication::translate("BatchOperationsViewModel", "Workspace fetch"), QCoreApplication::translate("BatchOperationsViewModel", "Starting fetch on workspace..."));
 
         m_currentOperationId = QString::fromStdString(m_coordinator.executeWorkspaceFetchAsync(
             workspaceId.toStdString(),

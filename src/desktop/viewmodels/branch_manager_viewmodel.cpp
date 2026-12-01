@@ -396,7 +396,7 @@ namespace gf::desktop
                 // a local branch, while tags and SHAs intentionally leave HEAD detached.
                 const QString message = (m_isDetached || m_currentBranch.isEmpty())
                                             ? QCoreApplication::translate("BranchManagerViewModel", "Checkout of %1 completed (HEAD detached)").arg(branchName)
-                                            : QStringLiteral("Passato al branch %1").arg(m_currentBranch);
+                                            : QCoreApplication::translate("BranchManagerViewModel", "Switched to branch %1").arg(m_currentBranch);
                 emit branchSwitched(m_currentBranch.isEmpty() ? branchName : m_currentBranch);
                 completeOperation(id, true, message);
             });
@@ -438,7 +438,7 @@ namespace gf::desktop
                         emit branchSwitched(branchName);
                     }
                 }
-                completeOperation(id, true, QStringLiteral("Branch %1 creato").arg(branchName),
+                completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel", "Branch %1 created").arg(branchName),
                                   QCoreApplication::translate("BranchManagerViewModel", "Branch %1 created successfully").arg(branchName));
             });
         return true;

@@ -136,7 +136,7 @@ namespace gf::desktop
         opts.httpsCredential = httpsCredentialFor(allRemotes ? QStringLiteral("origin") : remoteName, false);
 
         const int operationId = runOperation(
-            allRemotes ? QCoreApplication::translate("BranchManagerViewModel", "Fetching from all remotes...") : QStringLiteral("Fetch da %1...").arg(remoteName),
+            allRemotes ? QCoreApplication::translate("BranchManagerViewModel", "Fetching from all remotes...") : QCoreApplication::translate("BranchManagerViewModel", "Fetching from %1...").arg(remoteName),
             [&service, repoPath, opts]() { return service.fetchRemote(repoPath, opts); },
             [this, remoteName, allRemotes](int id, bool sameRepo, auto res)
             {
@@ -179,7 +179,7 @@ namespace gf::desktop
         opts.httpsCredential = httpsCredentialFor(remoteName, false);
 
         const int operationId = runOperation(
-            QStringLiteral("Pull da %1%2 in corso...").arg(remoteName, stratLabel),
+            QCoreApplication::translate("BranchManagerViewModel", "Pulling from %1%2...").arg(remoteName, stratLabel),
             [&service, repoPath, opts]() { return service.pullRemote(repoPath, opts); },
             [this, remoteName, stratLabel](int id, bool sameRepo, auto res)
             {
@@ -236,7 +236,7 @@ namespace gf::desktop
         };
 
         const int operationId = runOperation(
-            QStringLiteral("Push verso %1%2 in corso...").arg(remoteName, optsDesc),
+            QCoreApplication::translate("BranchManagerViewModel", "Pushing to %1%2...").arg(remoteName, optsDesc),
             [&service, repoPath, options = opts]() -> PushAttempt
             {
                 auto optsCopy = options;
@@ -262,7 +262,7 @@ namespace gf::desktop
                         const bool needsUnconditional = (reason != ForcePushReason::NonFastForward);
                         const QString summary = formatForcePushReasonSummary(reason, remoteName, branchName);
                         const QString details = QString::fromStdString(attempt.result.error().message).trimmed();
-                        setStatusMessage(QStringLiteral("Push rifiutato da %1: richiesto force push").arg(remoteName));
+                        setStatusMessage(QCoreApplication::translate("BranchManagerViewModel", "Push rejected by %1: force push required").arg(remoteName));
                         emit operationFinished(id, false, summary);
                         emit forcePushConfirmationRequested(remoteName, branchName, attempt.usedSetUpstream, tags,
                                                             needsUnconditional, summary, details);

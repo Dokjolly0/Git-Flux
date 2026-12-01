@@ -147,7 +147,7 @@ namespace gf::desktop
         m_cloneProgressPercent = 0;
         emit isCloningChanged(true);
         emit cloneProgressPercentChanged(0);
-        m_cloneStatusMessage = QStringLiteral("Avvio clonazione da %1...").arg(cleanUrl);
+        m_cloneStatusMessage = QCoreApplication::translate("HomeHubViewModel", "Starting clone from %1...").arg(cleanUrl);
         emit cloneStatusMessageChanged(m_cloneStatusMessage);
         setStatus(m_cloneStatusMessage);
         setLastError(QString());
@@ -342,7 +342,7 @@ namespace gf::desktop
                 }
                 if (started)
                 {
-                    setStatus(QStringLiteral("Terminale avviato in: %1").arg(path));
+                    setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
                     return;
                 }
             }

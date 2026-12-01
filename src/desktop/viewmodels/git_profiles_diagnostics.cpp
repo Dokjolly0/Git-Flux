@@ -82,8 +82,8 @@ namespace gf::desktop::viewmodels
 
         [[nodiscard]] QVariantMap makeUseHttpsStep(const QString& subtitle = QString())
         {
-            return makeStep(QStringLiteral("In alternativa usa HTTPS"), subtitle, {}, {}, {},
-                            QStringLiteral("useHttps"), QStringLiteral("Usa HTTPS"));
+            return makeStep(QCoreApplication::translate("GitProfilesViewModel", "Or use HTTPS"), subtitle, {}, {}, {},
+                            QStringLiteral("useHttps"), QCoreApplication::translate("GitProfilesViewModel", "Use HTTPS"));
         }
 
         [[nodiscard]] QVariantMap makeOpenTokenStep(const QString& title)
@@ -121,11 +121,11 @@ namespace gf::desktop::viewmodels
             else
             {
                 g.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Copy the public key"),
-                                    QStringLiteral("Chiave trovata: %1").arg(pubKey),
+                                    QCoreApplication::translate("GitProfilesViewModel", "Key found: %1").arg(pubKey),
                                     QStringLiteral("cat %1").arg(pubKey), {}, {},
                                     QStringLiteral("copyPublicKey"), QCoreApplication::translate("GitProfilesViewModel", "Copy public key"));
             }
-            g.steps << makeStep(QStringLiteral("Aggiungila al tuo account %1").arg(providerName),
+            g.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Add it to your %1 account").arg(providerName),
                                 QCoreApplication::translate("GitProfilesViewModel", "Open the SSH key settings, choose \"Add key\" and paste the public key."),
                                 {}, sshKeysUrl(p, serverHost), QCoreApplication::translate("GitProfilesViewModel", "Open SSH key settings"));
             g.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Check the connection"),
@@ -149,7 +149,7 @@ namespace gf::desktop::viewmodels
                 spec.summary = QCoreApplication::translate("GitProfilesViewModel", "This is the first SSH connection to this server from this computer: ssh must store its fingerprint. Git Flux does not accept it on your behalf, for safety.");
                 spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Connect once from the terminal"),
                                        QCoreApplication::translate("GitProfilesViewModel", "Check that the fingerprint shown matches the server's official one, then answer \"yes\"."),
-                                       testCommand, fpUrl, fpUrl.isEmpty() ? QString() : QStringLiteral("Impronte ufficiali"));
+                                       testCommand, fpUrl, fpUrl.isEmpty() ? QString() : QCoreApplication::translate("GitProfilesViewModel", "Official fingerprints"));
                 spec.steps << makeRecheckStep();
                 return spec;
             }
@@ -158,7 +158,7 @@ namespace gf::desktop::viewmodels
             spec.summary = QCoreApplication::translate("GitProfilesViewModel", "The server key does not match the stored one. This can happen after reinstalling the server, but it can also indicate an attack: proceed only if you know why it changed.");
             spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Verify the new fingerprint"),
                                    QCoreApplication::translate("GitProfilesViewModel", "Compare it with the official one or ask the server administrator."),
-                                   {}, fpUrl, fpUrl.isEmpty() ? QString() : QStringLiteral("Impronte ufficiali"));
+                                   {}, fpUrl, fpUrl.isEmpty() ? QString() : QCoreApplication::translate("GitProfilesViewModel", "Official fingerprints"));
             spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Remove the old fingerprint"), QString(),
                                    QStringLiteral("ssh-keygen -R %1").arg(knownHostsEntry));
             spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Connect again and accept the new fingerprint"), QString(),
@@ -194,10 +194,10 @@ namespace gf::desktop::viewmodels
 
             spec.title = QCoreApplication::translate("GitProfilesViewModel", "SSH connection to %1 failed").arg(serverHost);
             spec.summary = QCoreApplication::translate("GitProfilesViewModel", "The server does not respond on the SSH port. On Gitea/Forgejo servers in Docker, SSH is usually on a different port (for example 2222).");
-            spec.steps << makeStep(QStringLiteral("Diagnostica dettagliata"),
-                                   QCoreApplication::translate("git_profiles_diagnostics", "Shows where the connection stops."),
+            spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Detailed diagnostics"),
+                                   QCoreApplication::translate("GitProfilesViewModel", "Shows where the connection stops."),
                                    QStringLiteral("ssh -vT %1").arg(testCommand.mid(QStringLiteral("ssh -T ").size())));
-            spec.steps << makeStep(QStringLiteral("Se SSH usa un'altra porta, aggiungila a ~/.ssh/config"),
+            spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "If SSH uses another port, add it to ~/.ssh/config"),
                                    QCoreApplication::translate("GitProfilesViewModel", "Git Flux reads the block at the next startup and uses it for clones."),
                                    QStringLiteral("Host %1\n    HostName %1\n    Port 2222\n    User git").arg(serverHost));
             spec.steps << makeRecheckStep();
@@ -213,12 +213,12 @@ namespace gf::desktop::viewmodels
             TroubleshootingGuideSpec spec;
             if (authFailed)
             {
-                spec.title = QStringLiteral("Accesso HTTPS a %1 negato").arg(providerName);
+                spec.title = QCoreApplication::translate("GitProfilesViewModel", "HTTPS access to %1 denied").arg(providerName);
                 spec.summary = QCoreApplication::translate("GitProfilesViewModel", "The repository requires authentication: create a personal access token and enter it in Git Flux.");
                 spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Create an access token"),
                                        QCoreApplication::translate("GitProfilesViewModel", "Grant at least the permission to read repositories."),
                                        {}, tokenUrl(p, serverHost), QCoreApplication::translate("GitProfilesViewModel", "Open token page"));
-                spec.steps << makeOpenTokenStep(QStringLiteral("Inseriscilo in Git Flux"));
+                spec.steps << makeOpenTokenStep(QCoreApplication::translate("GitProfilesViewModel", "Enter it in Git Flux"));
                 return spec;
             }
 
@@ -234,7 +234,7 @@ namespace gf::desktop::viewmodels
             TroubleshootingGuideSpec spec;
             spec.title = QCoreApplication::translate("GitProfilesViewModel", "Server access error");
             spec.summary = QCoreApplication::translate("GitProfilesViewModel", "Copy the log below for details. You can try the connection from the terminal:");
-            spec.steps << makeStep(QStringLiteral("Prova la connessione SSH"), QString(), testCommand, {}, {},
+            spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Try the SSH connection"), QString(), testCommand, {}, {},
                                    QStringLiteral("recheckSsh"), QCoreApplication::translate("GitProfilesViewModel", "Check again"));
             return spec;
         }

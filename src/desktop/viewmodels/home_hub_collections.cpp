@@ -132,7 +132,7 @@ namespace gf::desktop
             return false;
         }
 
-        setStatus(QStringLiteral("Workspace '%1' creato").arg(name));
+        setStatus(QCoreApplication::translate("HomeHubViewModel", "Workspace '%1' created").arg(name));
         refreshAll();
         return true;
     }

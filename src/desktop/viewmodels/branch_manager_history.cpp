@@ -28,7 +28,7 @@ namespace gf::desktop
         auto& service = m_branchService;
         const auto repoPath = m_repoPath;
         runOperation(
-            QStringLiteral("Reset al commit %1 (%2) in corso...").arg(commitSha.left(7), mode),
+            QCoreApplication::translate("BranchManagerViewModel", "Resetting to commit %1 (%2)...").arg(commitSha.left(7), mode),
             [&service, repoPath, sha = commitSha.toStdString(), resetMode = mode.toStdString()]()
             {
                 return service.resetCommit(repoPath, sha, resetMode);
@@ -274,7 +274,7 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         const QString okMessage = QCoreApplication::translate("BranchManagerViewModel", "Rebase onto %1 completed successfully").arg(targetBranch);
         runOperation(
-            QStringLiteral("Rebase su %1 in corso...").arg(targetBranch),
+            QCoreApplication::translate("BranchManagerViewModel", "Rebasing onto %1...").arg(targetBranch),
             [service, repoPath, opts]() { return service->startRebase(repoPath, opts); },
             [this, okMessage](int id, bool sameRepo, auto res)
             {
@@ -456,7 +456,7 @@ namespace gf::desktop
                 completeOperation(id, true,
                                   QCoreApplication::translate("BranchManagerViewModel", "Fast-forward of '%1' to '%2' completed successfully")
                                   .arg(target, sourceBranch),
-                                  QStringLiteral("'%1' aggiornato a '%2' (fast-forward)").arg(target, sourceBranch));
+                                  QCoreApplication::translate("BranchManagerViewModel", "'%1' updated to '%2' (fast-forward)").arg(target, sourceBranch));
             });
         return true;
     }

@@ -47,7 +47,17 @@
         <translation>Avvio fetch su gruppo...</translation>
     </message>
     <message>
-        <location line="+80"/>
+        <location line="+17"/>
+        <source>Workspace fetch</source>
+        <translation>Fetch workspace</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Starting fetch on workspace...</source>
+        <translation>Avvio fetch su workspace...</translation>
+    </message>
+    <message>
+        <location line="+63"/>
         <source>%1 completed: %2 succeeded, %3 failed</source>
         <translation>%1 completato: %2 riusciti, %3 falliti</translation>
     </message>
@@ -210,6 +220,11 @@
         <translation>Fetch da tutti i remote...</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Fetching from %1...</source>
+        <translation>Fetch da %1...</translation>
+    </message>
+    <message>
         <location line="+15"/>
         <source>Fetch from all remotes completed</source>
         <translation>Fetch da tutti i remote completato</translation>
@@ -230,7 +245,12 @@
         <translation> (solo fast-forward)</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+12"/>
+        <source>Pulling from %1%2...</source>
+        <translation>Pull da %1%2 in corso...</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Pull from %1 completed successfully%2</source>
         <translation>Pull da %1 completato con successo%2</translation>
     </message>
@@ -250,7 +270,17 @@
         <translation> (con tag)</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+22"/>
+        <source>Pushing to %1%2...</source>
+        <translation>Push verso %1%2 in corso...</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Push rejected by %1: force push required</source>
+        <translation>Push rifiutato da %1: richiesto force push</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <source>Push to %1 completed successfully%2</source>
         <translation>Push verso %1 completato con successo%2</translation>
     </message>
@@ -280,7 +310,12 @@
         <translation>L&apos;URL remoto non è in formato HTTP/HTTPS valido da convertire: %1</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_history.cpp" line="+49"/>
+        <location filename="../viewmodels/branch_manager_history.cpp" line="+31"/>
+        <source>Resetting to commit %1 (%2)...</source>
+        <translation>Reset al commit %1 (%2) in corso...</translation>
+    </message>
+    <message>
+        <location line="+18"/>
         <source>Reset to commit %1 completed successfully</source>
         <translation>Reset al commit %1 completato con successo</translation>
     </message>
@@ -376,7 +411,12 @@
         <translation>Rebase su %1 completato con successo</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+2"/>
+        <source>Rebasing onto %1...</source>
+        <translation>Rebase su %1 in corso...</translation>
+    </message>
+    <message>
+        <location line="+40"/>
         <source>Rebase of %1 onto %2 completed successfully</source>
         <translation>Rebase di %1 su %2 completato con successo</translation>
     </message>
@@ -401,6 +441,11 @@
         <translation>Fast-forward di &apos;%1&apos; a &apos;%2&apos; completato con successo</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>&apos;%1&apos; updated to &apos;%2&apos; (fast-forward)</source>
+        <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
+    </message>
+    <message>
         <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+368"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
@@ -411,12 +456,22 @@
         <translation>Checkout di %1 completato (HEAD detached)</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+1"/>
+        <source>Switched to branch %1</source>
+        <translation>Passato al branch %1</translation>
+    </message>
+    <message>
+        <location line="+24"/>
         <source>Creating branch %1...</source>
         <translation>Creazione del branch %1...</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+18"/>
+        <source>Branch %1 created</source>
+        <translation>Branch %1 creato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Branch %1 created successfully</source>
         <translation>Branch %1 creato con successo</translation>
     </message>
@@ -553,7 +608,7 @@
     <name>CloneRepositoryModal</name>
     <message>
         <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+11"/>
-        <location line="+228"/>
+        <location line="+229"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
@@ -3145,7 +3200,7 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+517"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+530"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
@@ -3164,12 +3219,22 @@ Autore: %1</translation>
         <location line="+1"/>
         <location line="+53"/>
         <location line="+32"/>
-        <location line="+62"/>
+        <location line="+73"/>
         <source>Check again</source>
         <translation>Verifica di nuovo</translation>
     </message>
     <message>
-        <location line="-135"/>
+        <location line="-153"/>
+        <source>Or use HTTPS</source>
+        <translation>In alternativa usa HTTPS</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Use HTTPS</source>
+        <translation>Usa HTTPS</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Enter token</source>
         <translation>Inserisci token</translation>
     </message>
@@ -3211,7 +3276,17 @@ Autore: %1</translation>
         <translation>Copia chiave pubblica</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="-2"/>
+        <source>Key found: %1</source>
+        <translation>Chiave trovata: %1</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Add it to your %1 account</source>
+        <translation>Aggiungila al tuo account %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Open the SSH key settings, choose &quot;Add key&quot; and paste the public key.</source>
         <translation>Apri le impostazioni delle chiavi SSH, scegli &quot;Aggiungi chiave&quot; e incolla la chiave pubblica.</translation>
     </message>
@@ -3256,7 +3331,13 @@ Autore: %1</translation>
         <translation>Controlla che l&apos;impronta mostrata corrisponda a quella ufficiale del server, poi rispondi &quot;yes&quot;.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+1"/>
+        <location line="+9"/>
+        <source>Official fingerprints</source>
+        <translation>Impronte ufficiali</translation>
+    </message>
+    <message>
+        <location line="-4"/>
         <source>The SSH fingerprint of %1 has changed</source>
         <translation>L&apos;impronta SSH di %1 è cambiata</translation>
     </message>
@@ -3286,7 +3367,7 @@ Autore: %1</translation>
         <translation>Connettiti di nuovo e accetta la nuova impronta</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+23"/>
         <source>Unable to find the server %1</source>
         <translation>Impossibile trovare il server %1</translation>
     </message>
@@ -3311,12 +3392,32 @@ Autore: %1</translation>
         <translation>Il server non risponde sulla porta SSH. Sui server Gitea/Forgejo in Docker SSH di solito è su una porta diversa (ad esempio 2222).</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+1"/>
+        <source>Detailed diagnostics</source>
+        <translation>Diagnostica dettagliata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows where the connection stops.</source>
+        <translation>Mostra dove si ferma la connessione.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>If SSH uses another port, add it to ~/.ssh/config</source>
+        <translation>Se SSH usa un&apos;altra porta, aggiungila a ~/.ssh/config</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Git Flux reads the block at the next startup and uses it for clones.</source>
         <translation>Git Flux legge il blocco al prossimo avvio e lo usa per i clone.</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+15"/>
+        <source>HTTPS access to %1 denied</source>
+        <translation>Accesso HTTPS a %1 negato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>The repository requires authentication: create a personal access token and enter it in Git Flux.</source>
         <translation>Il repository richiede l&apos;autenticazione: crea un token di accesso personale e inseriscilo in Git Flux.</translation>
     </message>
@@ -3336,7 +3437,12 @@ Autore: %1</translation>
         <translation>Apri pagina token</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+1"/>
+        <source>Enter it in Git Flux</source>
+        <translation>Inseriscilo in Git Flux</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <source>Repository not found</source>
         <translation>Repository non trovato</translation>
     </message>
@@ -3364,6 +3470,11 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Copy the log below for details. You can try the connection from the terminal:</source>
         <translation>Copia il log qui sotto per i dettagli. Puoi provare la connessione dal terminale:</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Try the SSH connection</source>
+        <translation>Prova la connessione SSH</translation>
     </message>
 </context>
 <context>
@@ -3984,7 +4095,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Specificare una cartella di destinazione locale valida</translation>
     </message>
     <message>
-        <location line="+97"/>
+        <location line="+13"/>
+        <source>Starting clone from %1...</source>
+        <translation>Avvio clonazione da %1...</translation>
+    </message>
+    <message>
+        <location line="+84"/>
         <source>Repository &apos;%1&apos; cloned successfully!</source>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
@@ -3999,7 +4115,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impossibile aprire il gestore file per: %1</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+49"/>
+        <source>Terminal started in: %1</source>
+        <translation>Terminale avviato in: %1</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>No terminal emulator found on the system.</source>
         <translation>Nessun emulatore di terminale trovato nel sistema.</translation>
     </message>
@@ -4053,7 +4174,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Errore durante la creazione del workspace: </translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+6"/>
+        <source>Workspace &apos;%1&apos; created</source>
+        <translation>Workspace &apos;%1&apos; creato</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <source>Workspace rename error: </source>
         <translation>Errore rinomina workspace: </translation>
     </message>
@@ -4588,7 +4714,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>RemoteAccessGuide</name>
     <message>
-        <location filename="../ui/qml/views/RemoteAccessGuide.qml" line="+131"/>
+        <location filename="../ui/qml/views/RemoteAccessGuide.qml" line="+138"/>
         <source>Copy</source>
         <translation>Copia</translation>
     </message>
@@ -4626,7 +4752,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>RemoteRepoPicker</name>
     <message>
-        <location filename="../ui/qml/views/RemoteRepoPicker.qml" line="+44"/>
+        <location filename="../ui/qml/views/RemoteRepoPicker.qml" line="+33"/>
         <source>Repository to clone:</source>
         <translation>Repository da Clonare:</translation>
     </message>
@@ -5768,14 +5894,6 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+257"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
-    </message>
-</context>
-<context>
-    <name>git_profiles_diagnostics</name>
-    <message>
-        <location filename="../viewmodels/git_profiles_diagnostics.cpp" line="-38"/>
-        <source>Shows where the connection stops.</source>
-        <translation>Mostra dove si ferma la connessione.</translation>
     </message>
 </context>
 </TS>
