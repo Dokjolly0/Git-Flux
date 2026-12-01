@@ -45,6 +45,7 @@ TEST_CASE("SessionTabBar: the close button of an expanded group stays put under 
             property string closedGroupId: ""
             QtObject {
                 id: fakeSession
+                signal tabsChanged()
                 property int activeTabIndex: 0
                 property string sessionKind: "single"
                 property string currentGroupName: ""
@@ -131,8 +132,11 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
             property var openedMembers: []
             property string openedAllOf: ""
             property var missing: [ { repoId: "r3", name: "MifareWriter" }, { repoId: "r4", name: "FileHub" } ]
+            property bool barVisible: true
+            function notifyTabsChanged() { fakeSession.tabsChanged(); }
             QtObject {
                 id: fakeSession
+                signal tabsChanged()
                 property int activeTabIndex: 0
                 property string sessionKind: "single"
                 property string currentGroupName: ""
@@ -152,6 +156,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
             }
             SessionTabBar {
                 objectName: "tabBar"
+                visible: host.barVisible
                 y: 100
                 width: parent.width
                 height: 44
@@ -173,9 +178,11 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     REQUIRE(QTest::qWaitForWindowActive(&window));
     QTest::qWait(50);
 
-    // The chip shows "open/total" while members are missing
     auto* chip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
     REQUIRE(chip != nullptr);
+    const QPoint onChipLabel = chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint();
+
+    // The chip shows "open/total" while members are missing
     bool countShown = false;
     std::function<void(QQuickItem*)> findCount = [&](QQuickItem* it)
     {
@@ -188,62 +195,96 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     findCount(chip);
     CHECK(countShown);
 
-    // Several missing: the "+" opens a menu with "open all" and one entry per member
     auto* addButton = findByObjectName(rootItem, QStringLiteral("groupAddButton_g1"));
-    REQUIRE(addButton != nullptr);
-    CHECK_FALSE(addButton->isVisible());
-    QTest::mouseMove(&window, chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint());
-    QTest::qWait(30);
-    CHECK(addButton->isVisible());
-    QTest::mouseMove(&window, centerOf(addButton));
-    QTest::qWait(30);
-    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerOf(addButton));
     auto* menu = root->findChild<QObject*>(QStringLiteral("missingMembersMenu"));
+    REQUIRE(addButton != nullptr);
     REQUIRE(menu != nullptr);
+    CHECK_FALSE(addButton->isVisible());
+
+    const auto menuItem = [&](const QString& name) -> QQuickItem*
+    {
+        auto* content = menu->property("contentItem").value<QQuickItem*>();
+        auto* item = findByObjectName(content, name);
+        return (item && item->width() > 10) ? item : nullptr;
+    };
+    const auto hoverPlus = [&]
+    {
+        QTest::mouseMove(&window, onChipLabel);
+        QTest::qWait(30);
+        REQUIRE(addButton->isVisible());
+        QTest::mouseMove(&window, centerOf(addButton));
+    };
+    const auto waitMenuItem = [&](const QString& name)
+    {
+        QQuickItem* item = nullptr;
+        REQUIRE(QTest::qWaitFor([&] { return (item = menuItem(name)) != nullptr; }, 1000));
+        return item;
+    };
+
+    // Resting on the "+" opens the menu, no click needed
+    hoverPlus();
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
     CHECK(menu->property("count").toInt() == 4); // open all, separator, 2 members
 
-    auto* menuContent = menu->property("contentItem").value<QQuickItem*>();
-    QQuickItem* fileHubItem = nullptr;
-    REQUIRE(QTest::qWaitFor([&] {
-        fileHubItem = findByObjectName(menuContent, QStringLiteral("missingMember_FileHub"));
-        return fileHubItem != nullptr && fileHubItem->width() > 10;
-    }, 1000));
+    // Moving from the "+" into the menu keeps it open, also after the grace period
+    QTest::mouseMove(&window, centerOf(waitMenuItem(QStringLiteral("missingMember_FileHub"))));
+    QTest::qWait(600);
+    CHECK(menu->property("visible").toBool());
+
+    // Leaving the menu closes it
+    QTest::mouseMove(&window, QPoint(1100, 280));
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 1500));
+
+    // One member at a time
+    hoverPlus();
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
+    QQuickItem* fileHubItem = waitMenuItem(QStringLiteral("missingMember_FileHub"));
+    QTest::mouseMove(&window, centerOf(fileHubItem));
+    QTest::qWait(30);
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerOf(fileHubItem));
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 1000));
     CHECK(root->property("openedMembers").toStringList() == QStringList{QStringLiteral("r4")});
     CHECK(root->property("openedAllOf").toString().isEmpty());
 
-    // "Open all missing" (the mouse comes back over the chip first, which shows the "+")
-    QTest::mouseMove(&window, chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint());
-    QTest::qWait(30);
-    QTest::mouseMove(&window, centerOf(addButton));
-    QTest::qWait(30);
-    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerOf(addButton));
+    // "Open all missing"
+    hoverPlus();
     REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
-    QQuickItem* allItem = nullptr;
-    REQUIRE(QTest::qWaitFor([&] {
-        allItem = findByObjectName(menu->property("contentItem").value<QQuickItem*>(), QStringLiteral("openAllMissingMembersItem"));
-        return allItem != nullptr && allItem->width() > 10;
-    }, 1000));
+    QQuickItem* allItem = waitMenuItem(QStringLiteral("openAllMissingMembersItem"));
+    QTest::mouseMove(&window, centerOf(allItem));
+    QTest::qWait(30);
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerOf(allItem));
     REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 1000));
     CHECK(root->property("openedAllOf").toString() == QStringLiteral("g1"));
 
-    // A single missing member opens directly, without a menu
+    // The menu never outlives its tab bar (e.g. back to the Home)...
+    hoverPlus();
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
+    QTest::mouseMove(&window, centerOf(waitMenuItem(QStringLiteral("openAllMissingMembersItem"))));
+    QTest::qWait(30);
+    root->setProperty("barVisible", false);
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 1000));
+    root->setProperty("barVisible", true);
+    QTest::qWait(50);
+
+    // ...or the tabs it was built for
+    hoverPlus();
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
+    QTest::mouseMove(&window, centerOf(waitMenuItem(QStringLiteral("openAllMissingMembersItem"))));
+    QTest::qWait(30);
+    QMetaObject::invokeMethod(root.get(), "notifyTabsChanged");
+    REQUIRE(QTest::qWaitFor([&] { return !menu->property("visible").toBool(); }, 1000));
+
+    // A single missing member opens on click, without a menu
     root->setProperty("missing", QVariantList{QVariantMap{{QStringLiteral("repoId"), QStringLiteral("r3")},
                                                           {QStringLiteral("name"), QStringLiteral("MifareWriter")}}});
     QTest::qWait(50);
     addButton = findByObjectName(rootItem, QStringLiteral("groupAddButton_g1"));
-    chip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
     REQUIRE(addButton != nullptr);
-    QTest::mouseMove(&window, chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint());
-    QTest::qWait(30);
-    QTest::mouseMove(&window, centerOf(addButton));
-    QTest::qWait(30);
+    hoverPlus();
+    QTest::qWait(400);
+    CHECK_FALSE(menu->property("visible").toBool());
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerOf(addButton));
     QTest::qWait(50);
-    CHECK_FALSE(menu->property("visible").toBool());
     CHECK(root->property("openedMembers").toStringList() == QStringList({QStringLiteral("r4"), QStringLiteral("r3")}));
 
     rootItem->setParentItem(nullptr);

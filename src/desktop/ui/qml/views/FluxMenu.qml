@@ -20,6 +20,9 @@ T.Menu {
 
     property real calculatedContentWidth: 220
 
+    // True while the mouse is over the menu's items (for menus that open on hover and close when the mouse leaves)
+    readonly property bool pointerInside: menuHover.hovered
+
     function updateContentWidth() {
         calculatedContentWidth = computeMaxItemWidth();
     }
@@ -93,6 +96,8 @@ T.Menu {
         currentIndex: control.currentIndex
         spacing: 1
         boundsBehavior: Flickable.StopAtBounds
+
+        HoverHandler { id: menuHover }
     }
 
     background: Rectangle {

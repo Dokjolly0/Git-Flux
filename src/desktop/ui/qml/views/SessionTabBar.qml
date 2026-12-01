@@ -17,16 +17,57 @@ Rectangle {
     signal quickOpenRequested()
     signal settingsRequested()
 
-    // One missing member opens at once; several open a menu: all of them, or one by one
+    // Click on the "+" of a group chip: one missing member opens at once; several show the menu
     function openMissingMembers(groupId, members, anchorItem) {
         if (!sessionVm || !members || members.length === 0) return;
         if (members.length === 1) {
             sessionVm.openGroupMember(members[0].repoId);
             return;
         }
+        showMissingMembersMenu(groupId, members, anchorItem);
+    }
+
+    // The menu stays a child of the tab bar: the "+" it opens from hides and is rebuilt with the chips, and a
+    // popup parented to it would be orphaned (stuck open, even on the Home)
+    function showMissingMembersMenu(groupId, members, anchorItem) {
+        if (!members || members.length < 2) return;
+        menuCloseTimer.stop();
+        if (missingMembersMenu.opened && missingMembersMenu.groupId === groupId) return;
+        const pos = anchorItem.mapToItem(tabBarRoot, 0, anchorItem.height + 4);
         missingMembersMenu.groupId = groupId;
         missingMembersMenu.members = members;
-        missingMembersMenu.popup(anchorItem, 0, anchorItem.height + 4);
+        missingMembersMenu.x = pos.x;
+        missingMembersMenu.y = pos.y;
+        missingMembersMenu.open();
+    }
+
+    // Hover over the "+" (set by the chips) or over the menu keeps the menu open; leaving both closes it after a
+    // short grace period, enough to move from the "+" into the menu
+    property bool missingMembersAnchorHovered: false
+    onMissingMembersAnchorHoveredChanged: {
+        if (!missingMembersAnchorHovered) menuCloseTimer.restart();
+    }
+
+    Timer {
+        id: menuCloseTimer
+        interval: 350
+        onTriggered: {
+            if (!tabBarRoot.missingMembersAnchorHovered && !missingMembersMenu.pointerInside) {
+                missingMembersMenu.close();
+            }
+        }
+    }
+
+    onVisibleChanged: if (!visible) missingMembersMenu.close()
+
+    // Tabs changed (a member opened, a tab closed...): the chips are rebuilt, the "+" under the mouse with them,
+    // and the menu's list would be stale
+    Connections {
+        target: tabBarRoot.sessionVm
+        function onTabsChanged() {
+            tabBarRoot.missingMembersAnchorHovered = false;
+            missingMembersMenu.close();
+        }
     }
 
     function isGroupCollapsed(groupId) {
@@ -366,6 +407,24 @@ Rectangle {
                                             ? qsTr("Open %1, the only repository of group \"%2\" not open yet").arg(clusterBox.missingMembers[0].name).arg(clusterBox.clusterGroupName)
                                             : qsTr("Open the repositories of group \"%1\" that are not open (%2)").arg(clusterBox.clusterGroupName).arg(clusterBox.missingMembers.length)
                                         onClicked: tabBarRoot.openMissingMembers(clusterBox.clusterGroupId, clusterBox.missingMembers, addMembersMa)
+                                        onContainsMouseChanged: {
+                                            tabBarRoot.missingMembersAnchorHovered = containsMouse;
+                                            if (containsMouse) {
+                                                menuOpenTimer.restart();
+                                            } else {
+                                                menuOpenTimer.stop();
+                                            }
+                                        }
+                                        // Hidden because the chip lost the hover: not hovered anymore
+                                        onVisibleChanged: if (!visible) tabBarRoot.missingMembersAnchorHovered = false
+
+                                        // Several missing members: resting on the "+" opens the menu
+                                        Timer {
+                                            id: menuOpenTimer
+                                            interval: 150
+                                            onTriggered: tabBarRoot.showMissingMembersMenu(clusterBox.clusterGroupId,
+                                                                                           clusterBox.missingMembers, addMembersMa)
+                                        }
                                     }
 
                                     // Close every tab of the group
@@ -628,6 +687,8 @@ Rectangle {
         objectName: "missingMembersMenu"
         property string groupId: ""
         property var members: []
+
+        onPointerInsideChanged: if (!pointerInside) menuCloseTimer.restart()
 
         FluxMenuItem {
             objectName: "openAllMissingMembersItem"
