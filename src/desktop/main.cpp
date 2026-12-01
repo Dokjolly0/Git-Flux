@@ -2,6 +2,7 @@
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLibraryInfo>
@@ -245,6 +246,9 @@ namespace
 
 int main(int argc, char* argv[])
 {
+    QElapsedTimer startupTimer;
+    startupTimer.start();
+
 #ifdef _WIN32
     initWindowsConsoleFromArgs(argc, argv);
 #endif
@@ -322,7 +326,20 @@ int main(int argc, char* argv[])
             return 0;
         }
 
-        return app.exec();
+        // Proof of life for the debug console: from here on it only shows warnings, which may never come
+        if (cli.debug)
+        {
+            std::cout << "[DEBUG] Main window loaded in " << startupTimer.elapsed() << " ms"
+                << (cli.dbPath.empty() ? std::string() : " (database: " + cli.dbPath.string() + ")")
+                << ". Warnings and logs follow; close the window or press Ctrl+C to stop." << std::endl;
+        }
+
+        const int exitCode = app.exec();
+        if (cli.debug)
+        {
+            std::cout << "[DEBUG] Git Flux exited with code " << exitCode << "." << std::endl;
+        }
+        return exitCode;
     }
     catch (const std::exception& ex)
     {
