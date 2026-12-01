@@ -287,9 +287,24 @@ TEST_CASE (
     { std::ofstream(baseDir / "home" / ".ssh" / "id_ed25519") << "dummy"; }
 
     // Fake "ssh": answers like GitHub does for an unregistered key (or a greeting when told so).
-    const auto fakeSsh = baseDir / "fake-ssh.sh";
+    // A batch file on Windows (CreateProcess runs .cmd files, not shell scripts), a shell script elsewhere.
     const auto modeFile = baseDir / "mode";
     { std::ofstream(modeFile) << "reject"; }
+#ifdef _WIN32
+    const auto fakeSsh = baseDir / "fake-ssh.cmd";
+    {
+        std::ofstream script(fakeSsh);
+        script << "@echo off\n"
+                  "set /p mode=<\"" << modeFile.string() << "\"\n"
+                  "if \"%mode%\"==\"ok\" (\n"
+                  "  echo Hi octocat! You've successfully authenticated, but GitHub does not provide shell access.\n"
+                  "  exit /b 1\n"
+                  ")\n"
+                  "echo git@github.com: Permission denied (publickey). 1>&2\n"
+                  "exit /b 255\n";
+    }
+#else
+    const auto fakeSsh = baseDir / "fake-ssh.sh";
     {
         std::ofstream script(fakeSsh);
         script << "#!/bin/sh\n"
@@ -300,6 +315,7 @@ TEST_CASE (
                   "echo 'git@github.com: Permission denied (publickey).' >&2\n"
                   "exit 255\n";
     }
+#endif
     std::filesystem::permissions(fakeSsh, std::filesystem::perms::owner_all);
 
     auto connRes = gf::infra::persistence::sqlite::SqliteConnection::openInMemory();

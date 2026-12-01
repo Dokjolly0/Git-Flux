@@ -138,7 +138,10 @@ TEST_CASE("TerminalDockPanel: While a command is running, prompt highlights stdi
 
     // Start a command that waits for one line on stdin
 #ifdef _WIN32
-    vm.executeCommand(QStringLiteral("set /p line= && echo GOT:%line%"));
+    // The default Windows shell is PowerShell when installed: run this cmd syntax in cmd explicitly.
+    // cmd expands %line% when it reads the line, before set /p assigns it: `call` expands it again afterwards.
+    vm.setActiveTabShell(QStringLiteral("cmd"));
+    vm.executeCommand(QStringLiteral("set /p line= && call echo GOT:%line%"));
 #else
     vm.executeCommand(QStringLiteral("read line && echo \"GOT:$line\""));
 #endif

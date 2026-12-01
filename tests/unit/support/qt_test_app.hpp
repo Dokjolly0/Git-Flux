@@ -34,6 +34,20 @@ namespace gf::tests
             qputenv("QML2_IMPORT_PATH", "C:/Qt/6.6.2/msvc2019_64/qml");
         }
         qputenv("QT_QPA_PLATFORM", "offscreen");
+#ifdef _WIN32
+        // The offscreen platform looks for fonts in <Qt>/lib/fonts, which Qt no longer ships: without fonts every
+        // text measures zero, and layout-dependent tests (text selection by drag, content height) fail.
+        if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR"))
+        {
+            const QByteArray windowsDir = qgetenv("WINDIR");
+            const auto fontDir = std::filesystem::path(windowsDir.isEmpty() ? "C:/Windows" : windowsDir.toStdString())
+                / "Fonts";
+            if (std::filesystem::exists(fontDir))
+            {
+                qputenv("QT_QPA_FONTDIR", fontDir.generic_string().c_str());
+            }
+        }
+#endif
         new QGuiApplication(argc, argv);
 
         // C++ helpers of the views (import GitFlux.Native); the tests load the QML from the source tree, so the

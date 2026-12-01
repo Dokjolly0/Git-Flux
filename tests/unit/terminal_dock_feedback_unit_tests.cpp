@@ -109,7 +109,13 @@ TEST_CASE("TerminalDockPanel: Drag selection auto-scrolls outputFlickable when d
     auto* outputEdit = fx.outputEdit;
 
     // Populate many lines so outputFlickable becomes scrollable
+#ifdef _WIN32
+    // `seq` exists on Windows only when Git's usr/bin is on PATH: use a cmd loop instead
+    vm.setActiveTabShell(QStringLiteral("cmd"));
+    vm.executeCommand(QStringLiteral("for /l %i in (1,1,60) do @echo %i"));
+#else
     vm.executeCommand(QStringLiteral("seq 1 60"));
+#endif
     REQUIRE(vm.waitForIdle(5000));
     QCoreApplication::processEvents();
 

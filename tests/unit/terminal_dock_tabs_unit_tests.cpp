@@ -100,8 +100,11 @@ TEST_CASE("TerminalDockPanel: Tab rename via double-click or context menu and ac
     REQUIRE(tabMenu != nullptr);
     REQUIRE(tabMenuRename != nullptr);
 
-    // 1. Double-click on tab 0 opens rename dialog and updates tab title on Enter
-    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(tabMa0));
+    // 1. Double-click on the title of tab 0 opens rename dialog and updates tab title on Enter. Not on the tab
+    // center: the active tab's shell badge sits there and takes the clicks.
+    auto* tabTitle0 = findQuickItemByName(panelItem, QStringLiteral("termTabTitle_0"));
+    REQUIRE(tabTitle0 != nullptr);
+    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(tabTitle0));
     QCoreApplication::processEvents();
     REQUIRE(renameDialog->property("opened").toBool());
     CHECK(renameInput->hasActiveFocus());
@@ -218,7 +221,10 @@ TEST_CASE("TerminalDockPanel: Per-tab color customization via rename dialog, qui
     REQUIRE(renameDialog != nullptr);
     REQUIRE(renameInput != nullptr);
 
-    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(tabMa0));
+    // Double-click on the title: the tab center holds the active tab's shell badge
+    auto* tabTitle0 = findQuickItemByName(panelItem, QStringLiteral("termTabTitle_0"));
+    REQUIRE(tabTitle0 != nullptr);
+    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(tabTitle0));
     QCoreApplication::processEvents();
     REQUIRE(renameDialog->property("opened").toBool());
 
@@ -265,6 +271,9 @@ TEST_CASE("TerminalDockPanel: Per-tab color customization via rename dialog, qui
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centerInWindow(tabMenuColor));
     QCoreApplication::processEvents();
     REQUIRE(colorDialog->property("opened").toBool());
+    // Let the menu finish its exit transition, as a user would: while it is still closing it is in the popup
+    // stack, and closing the color dialog would give it the focus back instead of the prompt
+    REQUIRE(QTest::qWaitFor([&]() { return !tabMenu->property("visible").toBool(); }, 1000));
 
     auto* colorContent = colorDialog->property("contentItem").value<QQuickItem*>();
     auto* amberSwatch = findQuickItemByName(colorContent, QStringLiteral("quickTabSwatch_#FBBF24"));
