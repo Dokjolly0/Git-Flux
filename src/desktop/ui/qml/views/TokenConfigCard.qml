@@ -198,6 +198,7 @@ ColumnLayout {
                 color: tokenRoot.theme.successText
                 font.bold: true
                 font.pixelSize: 11
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
             FluxActionButton {

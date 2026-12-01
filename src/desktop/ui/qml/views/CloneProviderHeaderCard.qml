@@ -52,13 +52,24 @@ ColumnLayout {
                 mipmap: true
             }
 
+            // The only element of the row that can shrink: when the row is too narrow (long account name, token
+            // badge, translated labels) it elides instead of pushing the buttons out of the card
             Text {
+                id: accountText
                 text: (providerHeader.profilesVm ? providerHeader.profilesVm.activeProfileDisplayName : "") +
                     (providerHeader.profilesVm && providerHeader.profilesVm.activeProfileUsername.length > 0
                         ? " • @" + providerHeader.profilesVm.activeProfileUsername : "")
                 color: providerHeader.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 12
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.minimumWidth: 40
+                Layout.maximumWidth: implicitWidth
+
+                HoverHandler { id: accountHover }
+                ToolTip.visible: accountHover.hovered && truncated
+                ToolTip.text: text
             }
 
             Rectangle {
@@ -87,10 +98,13 @@ ColumnLayout {
                 radius: 4
                 border.color: providerHeader.theme.accentBlue
                 border.width: 1
+                HoverHandler { id: tokenBadgeHover }
+                ToolTip.visible: tokenBadgeHover.hovered
+                ToolTip.text: qsTr("Token saved encrypted (Argon2id + AES-256-GCM)")
                 Text {
                     id: tokenText
                     anchors.centerIn: parent
-                    text: "Token (Argon2id)"
+                    text: "Token"
                     color: providerHeader.theme.infoText
                     font.pixelSize: 10
                     font.bold: true

@@ -553,7 +553,7 @@
 <context>
     <name>CloneProviderHeaderCard</name>
     <message>
-        <location filename="../ui/qml/views/CloneProviderHeaderCard.qml" line="+106"/>
+        <location filename="../ui/qml/views/CloneProviderHeaderCard.qml" line="+120"/>
         <source>Protocol:</source>
         <translation>Protocollo:</translation>
     </message>
@@ -599,7 +599,12 @@
         <translation> — per ora uso HTTPS</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="-152"/>
+        <source>Token saved encrypted (Argon2id + AES-256-GCM)</source>
+        <translation>Token salvato cifrato (Argon2id + AES-256-GCM)</translation>
+    </message>
+    <message>
+        <location line="+170"/>
         <source>Check again</source>
         <translation>Verifica di nuovo</translation>
     </message>
@@ -5913,7 +5918,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Token PAT attivo (Argon2id + AES-256): accesso a tutti i repository pubblici e privati abilitato.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
