@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "../themes"
+import GitFlux.Native
 
 Flickable {
     id: flickRoot
@@ -236,16 +237,16 @@ Flickable {
             FluxMenuSeparator {}
             FluxMenuItem {
                 iconName: flickRoot.pagerMode ? "close" : "clear"
-                text: flickRoot.pagerMode ? qsTr("Close pager (q)") : qsTr("Clear terminal (Ctrl+L)")
+                text: flickRoot.pagerMode ? qsTr("Close pager (q)") : qsTr("Clear terminal (%1)").arg(FluxShortcuts.label("terminal.clear"))
                 font.pixelSize: 11
                 onClicked: flickRoot.clearOrCloseRequested()
             }
         }
 
+        // The terminal's own shortcuts win over the window ones while it has focus (e.g. terminal.closeTab and
+        // tabs.closeActive share a key)
         Keys.onShortcutOverride: function (event) {
-            // Ctrl+W belongs to the terminal while it has focus: keep the global "close repository tab" shortcut out
-            if ((event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) === Qt.ControlModifier
-                    && event.key === Qt.Key_W) {
+            if (FluxShortcuts.actionFor("terminal", event.key, event.modifiers) !== "") {
                 event.accepted = true;
             }
         }
@@ -313,25 +314,24 @@ Flickable {
                 return;
             }
 
-            // Output mode keybindings
-            if (ctrl && key === Qt.Key_C) {
-                if (innerTextEdit.selectedText.length > 0) {
-                    flickRoot.copySelectionRequested(innerTextEdit);
-                    event.accepted = true;
-                    return;
-                }
-                if (flickRoot.terminalVm && flickRoot.terminalVm.isRunning) {
-                    flickRoot.terminalVm.interruptRunningCommand();
-                    event.accepted = true;
-                    return;
-                }
+            // Output mode keybindings. With a selection the copy key copies, even when it is also the interrupt key
+            if ((event.matches(StandardKey.Copy) || (ctrl && key === Qt.Key_C)) && innerTextEdit.selectedText.length > 0) {
+                flickRoot.copySelectionRequested(innerTextEdit);
+                event.accepted = true;
+                return;
+            }
+            if (FluxShortcuts.matches("terminal.interrupt", key, event.modifiers)
+                    && flickRoot.terminalVm && flickRoot.terminalVm.isRunning) {
+                flickRoot.terminalVm.interruptRunningCommand();
+                event.accepted = true;
+                return;
             }
             if (ctrl && key === Qt.Key_A) {
                 innerTextEdit.selectAll();
                 event.accepted = true;
                 return;
             }
-            if (ctrl && key === Qt.Key_L) {
+            if (FluxShortcuts.matches("terminal.clear", key, event.modifiers)) {
                 flickRoot.clearOrCloseRequested();
                 event.accepted = true;
                 return;

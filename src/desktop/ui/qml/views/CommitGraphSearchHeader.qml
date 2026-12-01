@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 ColumnLayout {
     id: searchHeader
@@ -74,7 +75,7 @@ ColumnLayout {
                 borderColor: "transparent"
                 focusBorderColor: "transparent"
                 borderWidth: 0
-                placeholderText: qsTr("Filter by message, author or commit hash... (Ctrl+F)")
+                placeholderText: qsTr("Filter by message, author or commit hash... (%1)").arg(FluxShortcuts.label("history.search"))
                 placeholderTextColor: searchHeader.theme.textPlaceholder
                 onTextChanged: {
                     if (searchHeader.branchManager && searchHeader.branchManager.commitHistory) {
@@ -90,7 +91,7 @@ ColumnLayout {
                 }
             }
 
-            // Ctrl+F hint badge
+            // Filter shortcut hint badge
             Rectangle {
                 visible: commitFilterInput.text.length === 0 && !commitFilterInput.activeFocus
                 Layout.preferredHeight: 18
@@ -103,7 +104,7 @@ ColumnLayout {
                 Text {
                     id: ctrlFBadgeText
                     anchors.centerIn: parent
-                    text: "Ctrl+F"
+                    text: FluxShortcuts.label("history.search")
                     color: searchHeader.theme.textMuted
                     font.pixelSize: 9
                     font.bold: true
@@ -142,7 +143,7 @@ ColumnLayout {
                 }
             }
 
-            // File History (Ctrl+H) Button
+            // File History Button
             FluxActionButton {
                 readonly property bool isHistoryActive: Boolean(searchHeader.branchManager && searchHeader.branchManager.fileHistoryPath !== "")
                 Layout.preferredHeight: 24
@@ -153,7 +154,7 @@ ColumnLayout {
                 fontBold: isHistoryActive
                 iconName: "history"
                 iconSize: 13
-                text: isHistoryActive ? qsTr("History active") : qsTr("File history (Ctrl+H)")
+                text: isHistoryActive ? qsTr("History active") : qsTr("File history (%1)").arg(FluxShortcuts.label("history.fileHistory"))
                 baseColor: isHistoryActive ? searchHeader.theme.infoBg : searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
                 baseBorderColor: isHistoryActive ? searchHeader.theme.accentCyan : searchHeader.theme.borderHighlight

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 ScrollView {
     id: tabScroll
@@ -203,7 +204,7 @@ ScrollView {
                     Layout.preferredHeight: 22
                     iconName: "add"
                     iconSize: 14
-                    tooltipText: qsTr("New terminal tab in the repository root (Ctrl+Shift+T)")
+                    tooltipText: qsTr("New terminal tab in the repository root (%1)").arg(FluxShortcuts.label("terminal.newTab"))
                     onClicked: {
                         if (tabScroll.terminalVm) {
                             tabScroll.terminalVm.createTab("");

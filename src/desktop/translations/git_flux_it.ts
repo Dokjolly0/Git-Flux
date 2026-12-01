@@ -1010,8 +1010,8 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+27"/>
-        <source>File history (Ctrl+H)</source>
-        <translation>Cronologia file (Ctrl+H)</translation>
+        <source>File history (%1)</source>
+        <translation>Cronologia file (%1)</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -1103,19 +1103,19 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphSearchHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+77"/>
-        <source>Filter by message, author or commit hash... (Ctrl+F)</source>
-        <translation>Filtra per messaggio, autore o hash commit... (Ctrl+F)</translation>
-    </message>
-    <message>
-        <location line="+79"/>
+        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+157"/>
         <source>History active</source>
         <translation>Cronologia attiva</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>File history (Ctrl+H)</source>
-        <translation>Cronologia file (Ctrl+H)</translation>
+        <location line="-79"/>
+        <source>Filter by message, author or commit hash... (%1)</source>
+        <translation>Filtra per messaggio, autore o hash commit... (%1)</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>File history (%1)</source>
+        <translation>Cronologia file (%1)</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -2938,8 +2938,8 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+63"/>
-        <source>File history • Ctrl+H</source>
-        <translation>Cronologia File (File History) • Ctrl+H</translation>
+        <source>File history • %1</source>
+        <translation>Cronologia file • %1</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -3009,6 +3009,89 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Delete</source>
         <translation>Elimina</translation>
+    </message>
+</context>
+<context>
+    <name>FluxShortcuts</name>
+    <message>
+        <location filename="../qml/flux_shortcut_catalog.cpp" line="+33"/>
+        <source>Quick open repositories and groups</source>
+        <translation>Apertura rapida di repository e gruppi</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Open settings</source>
+        <translation>Apri le impostazioni</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Add a local repository</source>
+        <translation>Aggiungi un repository locale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Clone a remote repository</source>
+        <translation>Clona un repository remoto</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Close the active tab</source>
+        <translation>Chiudi la scheda attiva</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Close all tabs</source>
+        <translation>Chiudi tutte le schede</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Close the tabs of the active tab&apos;s group</source>
+        <translation>Chiudi le schede del gruppo della scheda attiva</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Filter commits</source>
+        <translation>Filtra i commit</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>File history</source>
+        <translation>Cronologia file</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Show or hide the terminal</source>
+        <translation>Mostra o nascondi il terminale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>New terminal tab</source>
+        <translation>Nuova scheda terminale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Close the terminal tab</source>
+        <translation>Chiudi la scheda del terminale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Clear the terminal</source>
+        <translation>Pulisci il terminale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Show completion suggestions</source>
+        <translation>Mostra i suggerimenti di completamento</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Interrupt the running command</source>
+        <translation>Interrompi il comando in esecuzione</translation>
     </message>
 </context>
 <context>
@@ -4670,12 +4753,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>RichFilePreviewView</name>
     <message>
-        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+161"/>
+        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+172"/>
         <source>Binary file</source>
         <translation>File binario</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+38"/>
         <source>%1% modified pixels</source>
         <translation>%1% pixel modificati</translation>
     </message>
@@ -4778,7 +4861,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SessionTabBar</name>
     <message>
-        <location filename="../ui/qml/views/SessionTabBar.qml" line="+42"/>
+        <location filename="../ui/qml/views/SessionTabBar.qml" line="+43"/>
         <source>  • Local changes</source>
         <translation>  • Modifiche locali</translation>
     </message>
@@ -4794,11 +4877,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+124"/>
-        <source>Close workspace and return to Home</source>
-        <translation>Chiudi workspace e torna alla Home</translation>
+        <source>Close workspace and return to Home (%1)</source>
+        <translation>Chiudi workspace e torna alla Home (%1)</translation>
     </message>
     <message>
-        <location line="+147"/>
+        <location line="+153"/>
+        <source>Close all tabs of group &quot;%1&quot; (%2 on the active group)</source>
+        <translation>Chiudi tutte le schede del gruppo &quot;%1&quot; (%2 sul gruppo attivo)</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Expand group &quot;%1&quot; (%2 tabs)</source>
         <translation>Espandi gruppo &quot;%1&quot; (%2 tab)</translation>
     </message>
@@ -4808,7 +4896,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Comprimi gruppo &quot;%1&quot; • Hover per evidenziare tutte le tab del gruppo</translation>
     </message>
     <message>
-        <location line="+184"/>
+        <location line="+152"/>
+        <source>Close tab (%1)</source>
+        <translation>Chiudi scheda (%1)</translation>
+    </message>
+    <message>
+        <location line="+32"/>
         <source>Open another repository in a new tab</source>
         <translation>Apri un altro repository in una nuova scheda</translation>
     </message>
@@ -5087,7 +5180,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalDockPanel</name>
     <message>
-        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+206"/>
+        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+202"/>
         <location line="+11"/>
         <location line="+231"/>
         <source>Copied to the clipboard</source>
@@ -5122,17 +5215,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalHeaderBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+122"/>
+        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+123"/>
         <source>Click to copy the path: %1</source>
         <translation>Clicca per copiare il percorso: %1</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>Stop the running command (Ctrl+C)</source>
-        <translation>Interrompi il comando in esecuzione (Ctrl+C)</translation>
-    </message>
-    <message>
-        <location line="+22"/>
+        <location line="+44"/>
         <source>Reopen the last paged output (%1)</source>
         <translation>Riapri l&apos;ultimo output paginato (%1)</translation>
     </message>
@@ -5148,7 +5236,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Percorso copiato negli appunti</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+23"/>
+        <source>Stop the running command (%1)</source>
+        <translation>Interrompi il comando in esecuzione (%1)</translation>
+    </message>
+    <message>
+        <location line="+21"/>
         <source>Reopen pager</source>
         <translation>Riapri pager</translation>
     </message>
@@ -5164,11 +5257,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+14"/>
-        <source>Clear terminal (Ctrl+L)</source>
-        <translation>Pulisci terminale (Ctrl+L)</translation>
+        <source>Clear terminal (%1)</source>
+        <translation>Pulisci terminale (%1)</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+32"/>
+        <source>Hide terminal (%1)</source>
+        <translation>Nascondi terminale (%1)</translation>
+    </message>
+    <message>
+        <location line="-16"/>
         <source>Restore terminal height</source>
         <translation>Ripristina altezza terminale</translation>
     </message>
@@ -5176,11 +5274,6 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+0"/>
         <source>Expand terminal panel</source>
         <translation>Espandi pannello terminale</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Hide terminal (Ctrl+T)</source>
-        <translation>Nascondi terminale (Ctrl+T)</translation>
     </message>
 </context>
 <context>
@@ -5232,14 +5325,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalPromptBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+157"/>
-        <source>stdin mode: type input for the active process (Ctrl+C to interrupt)...</source>
-        <translation>Modalità stdin: scrivi input per il processo attivo (Ctrl+C per interrompere)...</translation>
+        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+158"/>
+        <source>stdin mode: type input for the active process (%1 to interrupt)...</source>
+        <translation>Modalità stdin: scrivi input per il processo attivo (%1 per interrompere)...</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Type a Git command (e.g. git c...) or shell — Tab completes, Ctrl+Space suggests</source>
-        <translation>Scrivi un comando Git (es. git c...) o shell — Tab completa, Ctrl+Spazio suggerimenti</translation>
+        <source>Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests</source>
+        <translation>Scrivi un comando Git (es. git c...) o shell — Tab completa, %1 suggerimenti</translation>
     </message>
 </context>
 <context>
@@ -5273,14 +5366,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalTabBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabBar.qml" line="+150"/>
+        <location filename="../ui/qml/views/TerminalTabBar.qml" line="+151"/>
         <source>Change shell for this tab (current: %1)</source>
         <translation>Cambia shell per questa scheda (attuale: %1)</translation>
     </message>
     <message>
         <location line="+56"/>
-        <source>New terminal tab in the repository root (Ctrl+Shift+T)</source>
-        <translation>Nuova scheda terminale nella root del repository (Ctrl+Shift+T)</translation>
+        <source>New terminal tab in the repository root (%1)</source>
+        <translation>Nuova scheda terminale nella root del repository (%1)</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -5370,7 +5463,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>TerminalTextPane</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTextPane.qml" line="+216"/>
+        <location filename="../ui/qml/views/TerminalTextPane.qml" line="+217"/>
         <source>Copy selection (Ctrl+C)</source>
         <translation>Copia selezione (Ctrl+C)</translation>
     </message>
@@ -5396,8 +5489,8 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Clear terminal (Ctrl+L)</source>
-        <translation>Pulisci terminale (Ctrl+L)</translation>
+        <source>Clear terminal (%1)</source>
+        <translation>Pulisci terminale (%1)</translation>
     </message>
 </context>
 <context>
@@ -5567,7 +5660,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+112"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+113"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -5637,7 +5730,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Gestione completa Stash (%1)...</translation>
     </message>
     <message>
-        <location line="+220"/>
+        <location line="+62"/>
+        <source>Hide integrated terminal (%1)</source>
+        <translation>Nascondi terminale integrato (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open the integrated terminal in the repository root (%1)</source>
+        <translation>Apri terminale integrato nella root del repository (%1)</translation>
+    </message>
+    <message>
+        <location line="+157"/>
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -5662,17 +5765,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+92"/>
-        <source>Hide integrated terminal (Ctrl+T)</source>
-        <translation>Nascondi terminale integrato (Ctrl+T)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Open the integrated terminal in the repository root (Ctrl+T)</source>
-        <translation>Apri terminale integrato nella root del repository (Ctrl+T)</translation>
-    </message>
-    <message>
-        <location line="+164"/>
+        <location line="+257"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
     </message>

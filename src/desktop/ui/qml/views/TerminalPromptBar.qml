@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: promptBar
@@ -154,8 +155,8 @@ Rectangle {
                 anchors.left: parent.left
                 visible: cmdInput.text.length === 0
                 text: promptBar.isStdinMode
-                    ? qsTr("stdin mode: type input for the active process (Ctrl+C to interrupt)...")
-                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, Ctrl+Space suggests")
+                    ? qsTr("stdin mode: type input for the active process (%1 to interrupt)...").arg(FluxShortcuts.label("terminal.interrupt"))
+                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.label("terminal.suggest"))
                 color: promptBar.isStdinMode ? promptBar.theme.warningText : promptBar.theme.textPlaceholder
                 font.family: cmdInput.font.family
                 font.pixelSize: 12
@@ -288,10 +289,10 @@ Rectangle {
                     }
                 }
 
+                // The terminal's own shortcuts win over the window ones while it has focus (e.g. terminal.closeTab
+                // and tabs.closeActive share a key)
                 Keys.onShortcutOverride: function (event) {
-                    // Ctrl+W belongs to the terminal while it has focus: keep the global "close repository tab" shortcut out
-                    if ((event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) === Qt.ControlModifier
-                            && event.key === Qt.Key_W) {
+                    if (FluxShortcuts.actionFor("terminal", event.key, event.modifiers) !== "") {
                         event.accepted = true;
                     }
                 }
@@ -301,23 +302,23 @@ Rectangle {
                     if (event.accepted) return;
                     if (!promptBar.terminalVm) return;
 
-                    // Ctrl+Space: force open autocomplete popup
-                    if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) {
+                    // Force open the autocomplete popup
+                    if (FluxShortcuts.matches("terminal.suggest", event.key, event.modifiers)) {
                         event.accepted = true;
                         promptBar.terminalVm.updateCompletions(text, cursorPosition, true);
                         promptBar.resetCompletionSelectionRequested();
                         return;
                     }
 
-                    // Ctrl+L: clear terminal output
-                    if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_L) {
+                    // Clear terminal output
+                    if (FluxShortcuts.matches("terminal.clear", event.key, event.modifiers)) {
                         event.accepted = true;
                         promptBar.terminalVm.clearActiveOutput();
                         return;
                     }
 
-                    // Ctrl+C: interrupt running process or clear input (when no text is selected)
-                    if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText.length === 0) {
+                    // Interrupt the running process or clear the input (when no text is selected: else it copies)
+                    if (FluxShortcuts.matches("terminal.interrupt", event.key, event.modifiers) && selectedText.length === 0) {
                         event.accepted = true;
                         if (promptBar.terminalVm.isRunning) {
                             promptBar.terminalVm.interruptRunningCommand();

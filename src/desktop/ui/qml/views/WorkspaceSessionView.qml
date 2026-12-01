@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: root
@@ -353,8 +354,8 @@ Rectangle {
                     }
                     ToolTip.visible: hovered
                     ToolTip.text: root.isTerminalVisible
-                        ? qsTr("Hide integrated terminal (Ctrl+T)")
-                        : qsTr("Open the integrated terminal in the repository root (Ctrl+T)")
+                        ? qsTr("Hide integrated terminal (%1)").arg(FluxShortcuts.label("terminal.toggle"))
+                        : qsTr("Open the integrated terminal in the repository root (%1)").arg(FluxShortcuts.label("terminal.toggle"))
                     onClicked: {
                         if (root.terminalVm) {
                             root.terminalVm.toggleVisible();

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import GitFlux.Native
 
 import "themes"
 import "views"
@@ -130,27 +131,21 @@ ApplicationWindow {
 
     // =========================================================================
     // GLOBAL KEYBOARD SHORTCUTS
+    // Keys come from the FluxShortcuts catalog (src/desktop/qml/flux_shortcut_catalog.cpp), by command id.
     // =========================================================================
 
-    // Quick Open (Ctrl+P / Cmd+P)
     Shortcut {
-        sequence: "Ctrl+P"
-        onActivated: quickOpenModal.open()
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+P"
+        sequences: FluxShortcuts.sequences("app.quickOpen")
         onActivated: quickOpenModal.open()
     }
 
-    // Settings (Ctrl+,)
     Shortcut {
-        sequence: "Ctrl+,"
+        sequences: FluxShortcuts.sequences("app.settings")
         onActivated: settingsModal.open()
     }
 
-    // Add Local Repository (Ctrl+O)
     Shortcut {
-        sequences: [StandardKey.Open]
+        sequences: FluxShortcuts.sequences("app.addRepository")
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -159,18 +154,8 @@ ApplicationWindow {
         }
     }
 
-    // Clone Remote Repository (Ctrl+Shift+O / Ctrl+N)
     Shortcut {
-        sequence: "Ctrl+Shift+O"
-        onActivated: {
-            if (appWindow.currentView !== "home") {
-                appWindow.currentView = "home";
-            }
-            homeHubView.openCloneModal();
-        }
-    }
-    Shortcut {
-        sequences: [StandardKey.New]
+        sequences: FluxShortcuts.sequences("app.cloneRepository")
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -179,9 +164,8 @@ ApplicationWindow {
         }
     }
 
-    // Global Refresh (F5 / Ctrl+R)
     Shortcut {
-        sequences: [StandardKey.Refresh]
+        sequences: FluxShortcuts.sequences("app.refresh")
         onActivated: {
             if (appWindow.currentView === "home") {
                 if (typeof homeHubVm !== "undefined") homeHubVm.refreshAll();
@@ -191,9 +175,9 @@ ApplicationWindow {
         }
     }
 
-    // Toggle Integrated Bottom Terminal (Ctrl+T)
+    // Integrated bottom terminal
     Shortcut {
-        sequence: "Ctrl+T"
+        sequences: FluxShortcuts.sequences("terminal.toggle")
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof terminalSessionVm !== "undefined" && terminalSessionVm) {
@@ -202,35 +186,34 @@ ApplicationWindow {
         }
     }
 
-    // Close the active repository tab (Ctrl+W). The terminal keeps Ctrl+W for its own tabs while it has focus
-    // (it accepts the ShortcutOverride, so this shortcut does not fire there).
+    // Close the active repository tab. The terminal keeps the same key (terminal.closeTab) for its own tabs while
+    // it has focus: it accepts the ShortcutOverride, so this shortcut does not fire there.
     Shortcut {
-        sequence: "Ctrl+W"
+        sequences: FluxShortcuts.sequences("tabs.closeActive")
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeTab(workspaceSessionVm.activeTabIndex);
         }
     }
 
-    // Close all tabs (Ctrl+Shift+W)
     Shortcut {
-        sequence: "Ctrl+Shift+W"
+        sequences: FluxShortcuts.sequences("tabs.closeAll")
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeAllTabs();
         }
     }
 
-    // Close the tabs of the active tab's group (Ctrl+Alt+W); no-op when the active tab is ungrouped
+    // No-op when the active tab is ungrouped
     Shortcut {
-        sequence: "Ctrl+Alt+W"
+        sequences: FluxShortcuts.sequences("tabs.closeGroup")
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeActiveGroupTabs();
         }
     }
 
-    // Global Escape
+    // Global Escape: a convention, not an app command, so it stays out of the catalog
     Shortcut {
         sequence: "Escape"
         onActivated: {

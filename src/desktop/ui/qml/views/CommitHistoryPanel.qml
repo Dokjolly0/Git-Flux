@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: root
@@ -565,11 +566,11 @@ Rectangle {
     }
 
     Shortcut {
-        sequence: "Ctrl+F"
+        sequences: FluxShortcuts.sequences("history.search")
         onActivated: root.focusCommitSearch()
     }
     Shortcut {
-        sequence: "Ctrl+H"
+        sequences: FluxShortcuts.sequences("history.fileHistory")
         onActivated: root.openFileHistoryPicker()
     }
 

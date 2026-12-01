@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: tabBarRoot
@@ -171,7 +172,7 @@ Rectangle {
                         color: closeWsBtn.containsMouse ? tabBarRoot.theme.danger : Qt.alpha(workspaceBadge.wsAccent, 0.90)
                     }
                     ToolTip.visible: closeWsBtn.containsMouse
-                    ToolTip.text: qsTr("Close workspace and return to Home (Ctrl+Shift+W)")
+                    ToolTip.text: qsTr("Close workspace and return to Home (%1)").arg(FluxShortcuts.label("tabs.closeAll"))
                     onClicked: {
                         if (tabBarRoot.sessionVm) {
                             tabBarRoot.sessionVm.closeAllTabs();
@@ -324,7 +325,7 @@ Rectangle {
                                         }
 
                                         ToolTip.visible: containsMouse
-                                        ToolTip.text: qsTr("Close all tabs of group \"%1\" (Ctrl+Alt+W on the active group)").arg(clusterBox.clusterGroupName)
+                                        ToolTip.text: qsTr("Close all tabs of group \"%1\" (%2 on the active group)").arg(clusterBox.clusterGroupName).arg(FluxShortcuts.label("tabs.closeGroup"))
                                         // Closing destroys this delegate: nothing may run after the call
                                         onClicked: {
                                             if (tabBarRoot.sessionVm) {
@@ -504,7 +505,7 @@ Rectangle {
 
                                             ToolTip.visible: containsMouse
                                             ToolTip.delay: 350
-                                            ToolTip.text: qsTr("Close tab (Ctrl+W)")
+                                            ToolTip.text: qsTr("Close tab (%1)").arg(FluxShortcuts.label("tabs.closeActive"))
                                             // Closing destroys this delegate: nothing may run after closeTab. Returning to the
                                             // Home when the last tab closes is handled by main.qml.
                                             onClicked: {

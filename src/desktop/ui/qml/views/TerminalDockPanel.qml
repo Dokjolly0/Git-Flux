@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: panelRoot
@@ -128,21 +129,16 @@ Rectangle {
 
     function handleTerminalTabShortcut(event) {
         if (!terminalVm) return false;
-        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
-        const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
-        const alt = (event.modifiers & Qt.AltModifier) !== 0;
-        const meta = (event.modifiers & Qt.MetaModifier) !== 0;
 
-        // Ctrl+Shift+T: open a new terminal tab
-        if (ctrl && shift && !alt && !meta && event.key === Qt.Key_T) {
+        if (FluxShortcuts.matches("terminal.newTab", event.key, event.modifiers)) {
             event.accepted = true;
             terminalVm.createTab("");
             focusInput();
             return true;
         }
 
-        // Ctrl+W: close the active terminal tab (asks confirmation if a command is running)
-        if (ctrl && !shift && !alt && !meta && event.key === Qt.Key_W) {
+        // Close the active terminal tab (asks confirmation if a command is running)
+        if (FluxShortcuts.matches("terminal.closeTab", event.key, event.modifiers)) {
             event.accepted = true;
             requestCloseTab(terminalVm.activeTabIndex);
             return true;

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: headerBar
@@ -141,7 +142,7 @@ Rectangle {
             iconName: "stop"
             iconColor: textColor
             text: "Stop"
-            tooltipText: qsTr("Stop the running command (Ctrl+C)")
+            tooltipText: qsTr("Stop the running command (%1)").arg(FluxShortcuts.label("terminal.interrupt"))
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.interruptRunningCommand();
@@ -206,7 +207,7 @@ Rectangle {
             Layout.preferredHeight: 24
             iconName: "clear"
             iconSize: 14
-            tooltipText: qsTr("Clear terminal (Ctrl+L)")
+            tooltipText: qsTr("Clear terminal (%1)").arg(FluxShortcuts.label("terminal.clear"))
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.clearActiveOutput();
@@ -238,7 +239,7 @@ Rectangle {
             iconSize: 14
             hoverColor: headerBar.theme.dangerBg
             hoverIconColor: headerBar.theme.dangerText
-            tooltipText: qsTr("Hide terminal (Ctrl+T)")
+            tooltipText: qsTr("Hide terminal (%1)").arg(FluxShortcuts.label("terminal.toggle"))
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isVisible = false;

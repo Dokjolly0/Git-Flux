@@ -1,6 +1,7 @@
 #include "desktop/qml/native_qml_types.hpp"
 
 #include "desktop/qml/flux_icon_catalog.hpp"
+#include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/smooth_scroll_registry.hpp"
 #include "desktop/qml/ui_utils.hpp"
 
@@ -24,6 +25,7 @@ namespace gf::desktop
         static const bool registered = []
         {
             registerSingleton<FluxIconCatalog>("FluxIcons");
+            registerSingleton<FluxShortcutCatalog>("FluxShortcuts");
             registerSingleton<QmlUiUtils>("UiUtils");
             registerSingleton<SmoothScrollRegistry>("SmoothScrollRegistry");
             qmlRegisterModule(kUri, 1, 0);
