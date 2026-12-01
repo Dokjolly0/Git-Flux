@@ -391,10 +391,15 @@ namespace gf::desktop::viewmodels
     void GitProfilesViewModel::setSelectedProtocol(const QString& proto)
     {
         if (m_selectedProtocol == proto) return;
+        const bool wasRelevant = sshCheckRelevant();
         m_selectedProtocol = proto;
         // The repository model first: handlers of selectedProtocolChanged read its clone URLs
         m_repoModel->setSelectedProtocol(proto);
         emit selectedProtocolChanged();
+        if (sshCheckRelevant() != wasRelevant)
+        {
+            emit sshCheckChanged();
+        }
     }
 
     void GitProfilesViewModel::chooseProtocol(const QString& proto)

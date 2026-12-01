@@ -47,6 +47,9 @@ namespace gf::desktop::viewmodels
         Q_PROPERTY(QString sshCheckOutput READ sshCheckOutput NOTIFY sshCheckChanged)
         // True when the failed check switched the protocol from SSH to HTTPS on its own.
         Q_PROPERTY(bool sshAutoSwitchedToHttps READ sshAutoSwitchedToHttps NOTIFY sshCheckChanged)
+        // The SSH check matters while cloning over SSH, or when the app fell back to HTTPS because of it (the card
+        // explains why); not when the user picked HTTPS.
+        Q_PROPERTY(bool sshCheckRelevant READ sshCheckRelevant NOTIFY sshCheckChanged)
 
     public:
         explicit GitProfilesViewModel(
@@ -85,6 +88,10 @@ namespace gf::desktop::viewmodels
         [[nodiscard]] QString sshCheckAccount() const noexcept { return m_sshCheckAccount; }
         [[nodiscard]] QString sshCheckOutput() const noexcept { return m_sshCheckOutput; }
         [[nodiscard]] bool sshAutoSwitchedToHttps() const noexcept { return m_sshAutoSwitched; }
+        [[nodiscard]] bool sshCheckRelevant() const noexcept
+        {
+            return m_selectedProtocol == QStringLiteral("ssh") || m_sshAutoSwitched;
+        }
 
         /// For an HTTP(S) remote URL, returns a loader of the saved provider token for that host
         /// (or the provider's environment token, e.g. GITHUB_TOKEN), to be called off the GUI

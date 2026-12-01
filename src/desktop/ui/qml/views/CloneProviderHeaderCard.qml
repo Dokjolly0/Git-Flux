@@ -205,6 +205,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
         visible: providerHeader.profilesVm !== null && providerHeader.profilesVm.activeProfileId !== "url" &&
+                 providerHeader.profilesVm.sshCheckRelevant &&
                  checkState.length > 0 && !(isIssue && cloneGuideShown)
         implicitHeight: sshCheckCol.implicitHeight + 14
         radius: 6

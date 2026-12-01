@@ -346,6 +346,8 @@ TEST_CASE (
     CHECK(vm.selectedProtocol() == "https"); // switched away from the failing protocol
     CHECK(vm.sshAutoSwitchedToHttps());
     CHECK(modelProtocolAtSignal == QStringList{QStringLiteral("https")});
+    // On HTTPS because of the SSH problem: the SSH card stays, it explains why
+    CHECK(vm.sshCheckRelevant());
 
     // "Host not found": the lookup command suggested must exist on this platform
     const auto dnsSteps = vm.troubleshootingGuide("hostNotFound").value("steps").toList();
@@ -411,6 +413,18 @@ TEST_CASE (
     vm.recheckSsh();
     REQUIRE(waitUntil([&] { return vm.sshCheckState() == "ok"; }));
     CHECK(vm.selectedProtocol() == "https");
+
+    // HTTPS picked by the user: the SSH card ("key accepted" included) is not relevant, and the UI is told when
+    // that changes
+    CHECK_FALSE(vm.sshCheckRelevant());
+    int sshCheckSignals = 0;
+    QObject::connect(&vm, &GitProfilesViewModel::sshCheckChanged, &vm, [&] { ++sshCheckSignals; });
+    vm.chooseProtocol("ssh");
+    CHECK(vm.sshCheckRelevant());
+    CHECK(sshCheckSignals == 1);
+    vm.chooseProtocol("https");
+    CHECK_FALSE(vm.sshCheckRelevant());
+    CHECK(sshCheckSignals == 2);
 
     std::error_code ec;
     std::filesystem::remove_all(baseDir, ec);

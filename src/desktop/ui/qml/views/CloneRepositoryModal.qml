@@ -83,6 +83,7 @@ Dialog {
     // While an SSH problem is shown, check again in the background: the user is likely fixing it
     // in the browser (adding the key) and shouldn't have to restart the app or press a button.
     readonly property bool sshIssueShown: Boolean(root.profilesVm && root.profilesVm.activeProfileId !== "url" &&
+        root.profilesVm.sshCheckRelevant &&
         root.profilesVm.sshCheckState.length > 0 && root.profilesVm.sshCheckState !== "checking" &&
         root.profilesVm.sshCheckState !== "ok")
 
