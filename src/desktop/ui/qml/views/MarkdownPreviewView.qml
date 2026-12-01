@@ -153,7 +153,7 @@ Rectangle {
                 FluxIcon {
                     name: "info"
                     size: 14
-                    color: theme.warning
+                    color: root.theme.warning
                 }
                 Text {
                     text: root.diffViewer ? root.diffViewer.markdownNotice : ""

@@ -6,7 +6,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: FluxTheme {}
 
     property string text: ""
     property string iconName: "" // the FluxIcons catalog, shown before the main label
@@ -59,7 +59,7 @@ Rectangle {
                     visible: root.iconName.length > 0
                     name: root.iconName
                     size: 14
-                    color: mainBtn.enabled ? root.textColor : theme.textMuted
+                    color: mainBtn.enabled ? root.textColor : root.theme.textMuted
                 }
 
                 Text {
@@ -96,7 +96,7 @@ Rectangle {
                     anchors.centerIn: parent
                     name: "chevron-down"
                     size: 12
-                    color: splitMenu.opened ? theme.borderFocus : theme.textSecondary
+                    color: splitMenu.opened ? root.theme.borderFocus : root.theme.textSecondary
                 }
             }
             onClicked: splitMenu.open()

@@ -83,7 +83,7 @@ Item {
                             FluxIcon {
                                 name: "view-hunk"
                                 size: 12
-                                color: theme.borderFocus
+                                color: hunkRoot.theme.borderFocus
                             }
                             Text {
                                 text: modelData.header || ""

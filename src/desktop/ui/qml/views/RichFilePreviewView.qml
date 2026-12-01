@@ -150,18 +150,30 @@ Rectangle {
                 // Format pill
                 Rectangle {
                     implicitHeight: 22
-                    implicitWidth: fmtLabel.implicitWidth + 14
+                    implicitWidth: fmtRow.implicitWidth + 14
                     radius: 5
                     color: theme.surfaceElevated
                     border.color: theme.border
                     border.width: 1
-                    Text {
-                        id: fmtLabel
+                    Row {
+                        id: fmtRow
                         anchors.centerIn: parent
-                        text: root.kindIcon(root.fileKind) + "  " + (root.hasViewer ? (root.diffViewer.formatDescription || qsTr("Binary file")) : "")
-                        color: theme.textSecondary
-                        font.pixelSize: 11
-                        font.bold: true
+                        spacing: 6
+                        FluxIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            theme: root.theme
+                            name: root.kindIconName(root.fileKind)
+                            size: 12
+                            color: root.theme.textSecondary
+                        }
+                        Text {
+                            id: fmtLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.hasViewer ? (root.diffViewer.formatDescription || qsTr("Binary file")) : ""
+                            color: theme.textSecondary
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
                     }
                 }
 
@@ -349,7 +361,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "info"
                 size: 14
-                color: theme.warningText
+                color: root.theme.warningText
             }
 
             Text {

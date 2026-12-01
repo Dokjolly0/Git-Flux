@@ -55,7 +55,7 @@ ColumnLayout {
             anchors.centerIn: parent
             spacing: 4
             FluxIcon {
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
                 name: iconName
                 size: 13
                 color: labelColor
@@ -93,7 +93,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 5
                 FluxIcon {
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.alignment: Qt.AlignVCenter
                     theme: toolbar.theme
                     name: "folder"
                     size: 13

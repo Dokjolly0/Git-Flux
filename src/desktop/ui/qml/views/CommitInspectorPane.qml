@@ -190,7 +190,7 @@ Rectangle {
             FluxIcon {
                 name: "pointer"
                 size: 30
-                color: theme.textMuted
+                color: inspector.theme.textMuted
                 Layout.alignment: Qt.AlignHCenter
             }
             Text {

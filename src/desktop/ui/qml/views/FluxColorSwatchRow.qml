@@ -5,7 +5,7 @@ import "../themes"
 RowLayout {
     id: root
 
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: FluxTheme {}
 
     property var paletteColors: theme.accentPalette
     property string selectedColor: ""
@@ -89,7 +89,7 @@ RowLayout {
                 visible: swatchRect.isSelected
                 name: "check"
                 size: Math.max(10, Math.round(root.swatchSize * 0.6))
-                color: theme.inputBg
+                color: root.theme.inputBg
             }
 
             MouseArea {

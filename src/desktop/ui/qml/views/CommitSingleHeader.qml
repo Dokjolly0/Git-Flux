@@ -185,7 +185,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 4
                 FluxIcon {
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.alignment: Qt.AlignVCenter
                     theme: header.theme
                     name: "branch"
                     size: 12
