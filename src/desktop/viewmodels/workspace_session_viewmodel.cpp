@@ -716,6 +716,50 @@ namespace gf::desktop
         return false;
     }
 
+    std::vector<int> WorkspaceSessionViewModel::visualTabOrder() const
+    {
+        std::vector<int> order;
+        order.reserve(m_tabs.size());
+        for (const auto& cluster : tabClusters())
+        {
+            for (const auto& tab : cluster.toMap().value(QStringLiteral("tabs")).toList())
+            {
+                order.push_back(tab.toMap().value(QStringLiteral("tabIndex")).toInt());
+            }
+        }
+        return order;
+    }
+
+    void WorkspaceSessionViewModel::activateAdjacentTab(const int step)
+    {
+        const auto order = visualTabOrder();
+        if (order.size() < 2 || step == 0)
+        {
+            return;
+        }
+        const auto it = std::ranges::find(order, m_activeTabIndex);
+        const int current = it != order.end() ? static_cast<int>(std::distance(order.begin(), it)) : 0;
+        const int count = static_cast<int>(order.size());
+        const int next = ((current + step) % count + count) % count;
+        setActiveTabIndex(order[static_cast<std::size_t>(next)]);
+    }
+
+    bool WorkspaceSessionViewModel::activateTabAtPosition(const int position)
+    {
+        const auto order = visualTabOrder();
+        if (order.empty())
+        {
+            return false;
+        }
+        const int index = position < 0 ? static_cast<int>(order.size()) - 1 : position;
+        if (index >= static_cast<int>(order.size()))
+        {
+            return false;
+        }
+        setActiveTabIndex(order[static_cast<std::size_t>(index)]);
+        return true;
+    }
+
     void WorkspaceSessionViewModel::openMissingGroupMembers(const QString& groupId)
     {
         if (!m_groupService || groupId.isEmpty())

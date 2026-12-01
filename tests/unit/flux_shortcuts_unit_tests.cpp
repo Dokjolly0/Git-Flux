@@ -116,7 +116,7 @@ TEST_CASE("Shortcut catalog: QML views use catalog ids only, never literal key s
     ensureQtApp();
     const gf::desktop::FluxShortcutCatalog catalog;
     const QRegularExpression catalogCall(
-        QStringLiteral(R"re(FluxShortcuts\.(?:sequences|label|matches|title|category|context)\(\s*"([^"]+)")re"));
+        QStringLiteral(R"re(FluxShortcuts\.(?:sequences|label|matches|title|category|context)\(\s*"([^"]+)"\s*[,)])re"));
     const QRegularExpression literalSequence(QStringLiteral(R"re(^\s*sequences?\s*:\s*(?:"|\[))re"),
                                              QRegularExpression::MultilineOption);
 
@@ -145,4 +145,10 @@ TEST_CASE("Shortcut catalog: QML views use catalog ids only, never literal key s
         }
     }
     CHECK(calls > 20);
+
+    // Ids built at runtime in main.qml ("tabs.goTo" + n)
+    for (int n = 1; n <= 8; ++n)
+    {
+        CHECK(catalog.has(QStringLiteral("tabs.goTo%1").arg(n)));
+    }
 }

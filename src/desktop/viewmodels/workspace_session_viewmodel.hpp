@@ -160,6 +160,13 @@ namespace gf::desktop
         /// Reopens what the user closed last: a tab, a whole group, or all tabs. Several calls go back in time.
         /// False when there is nothing to reopen.
         Q_INVOKABLE bool reopenClosedTabs();
+        /// Activates the tab `step` places after the active one (-1: previous), in the order shown by the tab bar
+        /// (grouped by cluster), wrapping around.
+        Q_INVOKABLE void activateAdjacentTab(int step);
+        /// Activates the tab at `position` (0-based) in the tab bar's order; -1 is the last one. False if out of range.
+        Q_INVOKABLE bool activateTabAtPosition(int position);
+        /// Tab indexes in the order the tab bar shows them.
+        [[nodiscard]] std::vector<int> visualTabOrder() const;
     Q_INVOKABLE void refreshActiveTab();
         void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();

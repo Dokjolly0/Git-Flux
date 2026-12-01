@@ -115,6 +115,14 @@ TEST_CASE("SessionTabBar: the close button of an expanded group stays put under 
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, closeCenter);
     QTest::qWait(10);
     CHECK(root->property("closedGroupId").toString() == QStringLiteral("g1"));
+
+    // The tab tooltip tells the key that jumps to it (position in the bar)
+    auto* tabBar = findByObjectName(rootItem, QStringLiteral("tabBar"));
+    REQUIRE(tabBar != nullptr);
+    QVariant tooltip;
+    const QVariant secondTab = QVariantMap{{QStringLiteral("tabIndex"), 1}, {QStringLiteral("name"), QStringLiteral("butterfly-pos")}};
+    QMetaObject::invokeMethod(tabBar, "buildTabTooltipText", Q_RETURN_ARG(QVariant, tooltip), Q_ARG(QVariant, secondTab));
+    CHECK(tooltip.toString().contains(QKeySequence(QStringLiteral("Ctrl+2")).toString(QKeySequence::NativeText)));
     rootItem->setParentItem(nullptr);
 }
 

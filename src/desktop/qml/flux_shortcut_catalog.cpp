@@ -22,7 +22,7 @@ namespace gf::desktop
             std::string_view context;
             const char* title; // translated in the "FluxShortcuts" context
             // Default keys: portable text first (empty = unused), then the platform bindings of a standard key
-            std::array<std::string_view, 2> keys;
+            std::array<std::string_view, 3> keys;
             QKeySequence::StandardKey standardKey = QKeySequence::UnknownKey;
         };
 
@@ -49,6 +49,20 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Close the tabs of the active tab's group"), {{"Ctrl+Alt+W"}}},
             {"tabs.reopenClosed", "tabs", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Reopen the last closed tabs"), {{"Ctrl+Shift+T"}}},
+            // Shift+Tab arrives as Backtab on Windows and X11: "previous" lists both spellings
+            {"tabs.next", "tabs", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Next tab"), {{"Ctrl+Tab", "Ctrl+PgDown"}}},
+            {"tabs.previous", "tabs", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Previous tab"), {{"Ctrl+Shift+Tab", "Ctrl+Shift+Backtab", "Ctrl+PgUp"}}},
+            {"tabs.goTo1", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 1"), {{"Ctrl+1"}}},
+            {"tabs.goTo2", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 2"), {{"Ctrl+2"}}},
+            {"tabs.goTo3", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 3"), {{"Ctrl+3"}}},
+            {"tabs.goTo4", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 4"), {{"Ctrl+4"}}},
+            {"tabs.goTo5", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 5"), {{"Ctrl+5"}}},
+            {"tabs.goTo6", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 6"), {{"Ctrl+6"}}},
+            {"tabs.goTo7", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 7"), {{"Ctrl+7"}}},
+            {"tabs.goTo8", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 8"), {{"Ctrl+8"}}},
+            {"tabs.goToLast", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to the last tab"), {{"Ctrl+9"}}},
 
             // ---- Commit history
             {"history.search", "history", "window",

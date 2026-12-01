@@ -106,7 +106,38 @@ Rectangle {
         if (tabData.path && tabData.path.length > 0) {
             lines.push(tabData.path);
         }
+        const shortcut = tabShortcutLabel(tabData.tabIndex);
+        if (shortcut.length > 0) {
+            lines.push(qsTr("Shortcut: %1").arg(shortcut));
+        }
         return lines.join("\n");
+    }
+
+    // Position of a tab in the order the bar shows it (clusters), -1 if not found
+    function tabPosition(tabIndex) {
+        const clusters = sessionVm ? sessionVm.tabClusters : [];
+        let position = 0;
+        for (let c = 0; c < clusters.length; ++c) {
+            const tabs = clusters[c].tabs || [];
+            for (let t = 0; t < tabs.length; ++t) {
+                if (tabs[t].tabIndex === tabIndex) return position;
+                ++position;
+            }
+        }
+        return -1;
+    }
+
+    function tabCount() {
+        return sessionVm && sessionVm.tabs ? sessionVm.tabs.length : 0;
+    }
+
+    // Key that jumps to this tab: Ctrl+1 ... Ctrl+8 by position, Ctrl+9 for the last one
+    function tabShortcutLabel(tabIndex) {
+        const position = tabPosition(tabIndex);
+        if (position < 0) return "";
+        if (position < 8) return FluxShortcuts.label("tabs.goTo" + (position + 1));
+        if (position === tabCount() - 1) return FluxShortcuts.label("tabs.goToLast");
+        return "";
     }
 
     implicitHeight: 44

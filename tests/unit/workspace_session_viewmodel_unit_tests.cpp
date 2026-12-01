@@ -618,3 +618,51 @@ TEST_CASE("WorkspaceSessionViewModel restores missing group members and reopens 
     sessionVm.closeAllTabs();
     std::filesystem::remove_all(baseDir, ec);
 }
+
+TEST_CASE("WorkspaceSessionViewModel navigates tabs in the tab bar's order", "[viewmodel][tabs]")
+{
+    ensureQtApp();
+
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-tab-nav-vm-test";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    for (const char* name : {"alpha", "beta", "solo"})
+    {
+        std::filesystem::create_directories(baseDir / name / ".git");
+    }
+    auto& repoService = bootstrap.repositoryService();
+    auto& sessionVm = bootstrap.workspaceSessionViewModel();
+    const auto rAlpha = repoService.registerRepository({.localPath = baseDir / "alpha", .displayName = "alpha"}).value();
+    const auto rBeta = repoService.registerRepository({.localPath = baseDir / "beta", .displayName = "beta"}).value();
+    const auto rSolo = repoService.registerRepository({.localPath = baseDir / "solo", .displayName = "solo"}).value();
+    const auto id = [](const auto& repo) { return QString::fromStdString(repo.id.value()); };
+    REQUIRE(bootstrap.homeHubViewModel().createGroup(QStringLiteral("Team"), {id(rAlpha), id(rBeta)}, QStringLiteral("#38BDF8")));
+
+    // Opened solo, alpha, beta; shown as [Team: alpha, beta] [solo]: navigation follows what is shown
+    sessionVm.openRepository(id(rSolo), {}, {});
+    sessionVm.openRepositories({id(rAlpha), id(rBeta)});
+    sessionVm.activateTabAtPosition(-1);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo"));
+
+    sessionVm.activateAdjacentTab(1); // wraps from the last to the first
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("alpha"));
+    sessionVm.activateAdjacentTab(1);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("beta"));
+    sessionVm.activateAdjacentTab(-1);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("alpha"));
+    sessionVm.activateAdjacentTab(-1); // wraps from the first to the last
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo"));
+
+    CHECK(sessionVm.activateTabAtPosition(1));
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("beta"));
+    CHECK(sessionVm.activateTabAtPosition(0));
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("alpha"));
+    CHECK_FALSE(sessionVm.activateTabAtPosition(5)); // no 6th tab: nothing changes
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("alpha"));
+
+    sessionVm.closeAllTabs();
+    std::filesystem::remove_all(baseDir, ec);
+}

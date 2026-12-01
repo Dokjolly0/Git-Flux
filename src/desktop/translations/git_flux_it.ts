@@ -3350,6 +3350,61 @@ Autore: %1</translation>
         <translation>Riapri le ultime schede chiuse</translation>
     </message>
     <message>
+        <location line="+3"/>
+        <source>Next tab</source>
+        <translation>Scheda successiva</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Previous tab</source>
+        <translation>Scheda precedente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 1</source>
+        <translation>Vai alla scheda 1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 2</source>
+        <translation>Vai alla scheda 2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 3</source>
+        <translation>Vai alla scheda 3</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 4</source>
+        <translation>Vai alla scheda 4</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 5</source>
+        <translation>Vai alla scheda 5</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 6</source>
+        <translation>Vai alla scheda 6</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 7</source>
+        <translation>Vai alla scheda 7</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to tab 8</source>
+        <translation>Vai alla scheda 8</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go to the last tab</source>
+        <translation>Vai all&apos;ultima scheda</translation>
+    </message>
+    <message>
         <location line="+4"/>
         <source>Filter commits</source>
         <translation>Filtra i commit</translation>
@@ -5233,7 +5288,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SessionTabBar</name>
     <message>
-        <location filename="../ui/qml/views/SessionTabBar.qml" line="+55"/>
+        <location filename="../ui/qml/views/SessionTabBar.qml" line="+96"/>
         <source>  • Local changes</source>
         <translation>  • Modifiche locali</translation>
     </message>
@@ -5248,12 +5303,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Gruppo: </translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+7"/>
+        <source>Shortcut: %1</source>
+        <translation>Scorciatoia: %1</translation>
+    </message>
+    <message>
+        <location line="+148"/>
         <source>Close workspace and return to Home (%1)</source>
         <translation>Chiudi workspace e torna alla Home (%1)</translation>
     </message>
     <message>
-        <location line="+182"/>
+        <location line="+179"/>
         <source>Open %1, the only repository of group &quot;%2&quot; not open yet</source>
         <translation>Apri %1, l&apos;unico repository del gruppo &quot;%2&quot; non ancora aperto</translation>
     </message>
@@ -5263,7 +5323,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri i repository del gruppo &quot;%1&quot; non ancora aperti (%2)</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+47"/>
         <source>Close all tabs of group &quot;%1&quot; (%2 on the active group)</source>
         <translation>Chiudi tutte le schede del gruppo &quot;%1&quot; (%2 sul gruppo attivo)</translation>
     </message>
@@ -5293,7 +5353,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+17"/>
         <source>Open all missing (%1)</source>
         <translation>Apri tutti i mancanti (%1)</translation>
     </message>

@@ -216,6 +216,33 @@ ApplicationWindow {
         }
     }
 
+    // Tab navigation, in the order shown by the tab bar (wrapping around)
+    Shortcut {
+        sequences: FluxShortcuts.sequences("tabs.next")
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.activateAdjacentTab(1)
+    }
+    Shortcut {
+        sequences: FluxShortcuts.sequences("tabs.previous")
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.activateAdjacentTab(-1)
+    }
+    // Ctrl+1 ... Ctrl+8: tab at that position; Ctrl+9: last tab
+    Instantiator {
+        model: 8
+        delegate: Shortcut {
+            required property int index
+            sequences: FluxShortcuts.sequences("tabs.goTo" + (index + 1))
+            enabled: appWindow.currentView === "session"
+            onActivated: workspaceSessionVm.activateTabAtPosition(index)
+        }
+    }
+    Shortcut {
+        sequences: FluxShortcuts.sequences("tabs.goToLast")
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.activateTabAtPosition(-1)
+    }
+
     // No-op when the active tab is ungrouped
     Shortcut {
         sequences: FluxShortcuts.sequences("tabs.closeGroup")
