@@ -246,6 +246,14 @@ TEST_CASE (
     auto fluxRepo = model.getRepoAt(0);
     CHECK(fluxRepo["name"].toString() == "Git-Flux");
 
+    // cloneUrlFor looks through every repository, also the ones hidden by the search filter, for the protocol
+    CHECK(model.cloneUrlFor("Dokjolly0/agentic-seek") == "https://github.com/Dokjolly0/agentic-seek.git");
+    model.setSelectedProtocol("ssh");
+    CHECK(model.cloneUrlFor("Dokjolly0/agentic-seek") == "git@github.com:Dokjolly0/agentic-seek.git");
+    model.setSelectedProtocol("https");
+    CHECK(model.cloneUrlFor("Dokjolly0/unknown").isEmpty());
+    CHECK(model.cloneUrlFor("").isEmpty());
+
     // Clear filter
     model.setSearchFilter("");
     CHECK(model.rowCount() == 3);

@@ -392,13 +392,26 @@ namespace gf::desktop::viewmodels
     {
         if (m_selectedProtocol == proto) return;
         m_selectedProtocol = proto;
-        emit selectedProtocolChanged();
+        // The repository model first: handlers of selectedProtocolChanged read its clone URLs
         m_repoModel->setSelectedProtocol(proto);
+        emit selectedProtocolChanged();
+    }
+
+    void GitProfilesViewModel::chooseProtocol(const QString& proto)
+    {
+        m_protocolChosenByUser = true;
+        if (m_sshAutoSwitched)
+        {
+            m_sshAutoSwitched = false;
+            emit sshCheckChanged();
+        }
+        setSelectedProtocol(proto);
     }
 
     void GitProfilesViewModel::selectProfile(const QString& profileId)
     {
         m_activeProfileId = profileId;
+        m_protocolChosenByUser = false;
         m_fetchError.clear();
         emit activeProfileChanged();
         emit fetchErrorChanged();

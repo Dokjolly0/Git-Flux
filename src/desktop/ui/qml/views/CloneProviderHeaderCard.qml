@@ -127,7 +127,7 @@ ColumnLayout {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (providerHeader.profilesVm) {
-                                providerHeader.profilesVm.setSelectedProtocol("ssh");
+                                providerHeader.profilesVm.chooseProtocol("ssh");
                                 providerHeader.refreshSelectedRepoUrlRequested();
                             }
                         }
@@ -153,7 +153,7 @@ ColumnLayout {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (providerHeader.profilesVm) {
-                                providerHeader.profilesVm.setSelectedProtocol("https");
+                                providerHeader.profilesVm.chooseProtocol("https");
                                 providerHeader.refreshSelectedRepoUrlRequested();
                             }
                         }

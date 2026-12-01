@@ -334,11 +334,18 @@ TEST_CASE (
     REQUIRE(vm.waitForIdle());
     REQUIRE(vm.activeProfileHasSsh());
 
+    // Whoever reacts to a protocol change (the clone dialog re-reads the clone URL) sees the repository model
+    // already on the new protocol
+    QStringList modelProtocolAtSignal;
+    QObject::connect(&vm, &GitProfilesViewModel::selectedProtocolChanged, &vm,
+                     [&] { modelProtocolAtSignal << vm.remoteReposModel()->selectedProtocol(); });
+
     REQUIRE(waitUntil([&] { return vm.sshCheckState() != "checking" && !vm.sshCheckState().isEmpty(); }));
     CHECK(vm.sshCheckState() == "sshKeyRejected");
     CHECK(vm.sshCheckOutput().contains("Permission denied"));
     CHECK(vm.selectedProtocol() == "https"); // switched away from the failing protocol
     CHECK(vm.sshAutoSwitchedToHttps());
+    CHECK(modelProtocolAtSignal == QStringList{QStringLiteral("https")});
 
     const auto guide = vm.troubleshootingGuide("sshKeyRejected");
     CHECK(guide.value("title").toString().contains("GitHub"));
@@ -378,6 +385,21 @@ TEST_CASE (
     vm.selectProfile("url");
     vm.selectProfile("github");
     CHECK(vm.sshCheckState() == "ok");
+
+    // A protocol picked by the user sticks: a failing check no longer moves SSH to HTTPS...
+    { std::ofstream(modeFile) << "reject"; }
+    vm.chooseProtocol("ssh");
+    vm.recheckSsh();
+    REQUIRE(waitUntil([&] { return vm.sshCheckState() == "sshKeyRejected"; }));
+    CHECK(vm.selectedProtocol() == "ssh");
+    CHECK_FALSE(vm.sshAutoSwitchedToHttps());
+
+    // ...and a passing one doesn't move HTTPS back to SSH
+    vm.chooseProtocol("https");
+    { std::ofstream(modeFile) << "ok"; }
+    vm.recheckSsh();
+    REQUIRE(waitUntil([&] { return vm.sshCheckState() == "ok"; }));
+    CHECK(vm.selectedProtocol() == "https");
 
     std::error_code ec;
     std::filesystem::remove_all(baseDir, ec);

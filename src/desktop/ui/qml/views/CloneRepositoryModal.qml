@@ -34,7 +34,8 @@ Dialog {
 
     // Re-points the URL field at the selected repository after a protocol change (SSH <-> HTTPS).
     function refreshSelectedRepoUrl() {
-        const nextUrl = repoPicker ? repoPicker.activeUrlForRepo(root.selectedRepoFullName) : "";
+        const nextUrl = (root.profilesVm && root.profilesVm.remoteReposModel)
+            ? root.profilesVm.remoteReposModel.cloneUrlFor(root.selectedRepoFullName) : "";
         if (nextUrl.length > 0) {
             urlField.text = nextUrl;
         }
@@ -51,7 +52,7 @@ Dialog {
             return qsTr("Checking…");
         }
         if (action === "useHttps") {
-            root.profilesVm.setSelectedProtocol("https");
+            root.profilesVm.chooseProtocol("https");
             root.refreshSelectedRepoUrl();
             if (root.effectiveHubVm && root.effectiveHubVm.cloneIssue.length > 0) {
                 root.effectiveHubVm.resetCloneState();

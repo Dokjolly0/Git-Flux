@@ -72,6 +72,9 @@ namespace gf::desktop::viewmodels
 
         [[nodiscard]] QString selectedProtocol() const noexcept { return m_selectedProtocol; }
     Q_INVOKABLE void setSelectedProtocol(const QString& proto);
+        /// Protocol picked by the user: unlike setSelectedProtocol (also used by the automatic SSH -> HTTPS
+        /// fallback), it sticks until another provider is selected, and the SSH check no longer switches it.
+        Q_INVOKABLE void chooseProtocol(const QString& proto);
 
         [[nodiscard]] bool isFetching() const noexcept { return m_isFetching; }
         [[nodiscard]] QString fetchError() const noexcept { return m_fetchError; }
@@ -154,6 +157,7 @@ namespace gf::desktop::viewmodels
         QString m_sshCheckAccount;
         QString m_sshCheckOutput;
         bool m_sshAutoSwitched{false};
+        bool m_protocolChosenByUser{false};
 
         [[nodiscard]] const core::git::bo::GitProviderProfile* findProfile(const QString& id) const;
         [[nodiscard]] core::git::bo::GitProviderProfile* findProfileMut(const QString& id);

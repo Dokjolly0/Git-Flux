@@ -293,8 +293,9 @@ namespace gf::desktop::viewmodels
         m_sshCheckAccount = account;
         m_sshCheckOutput = output;
 
+        // The fallback only moves a protocol the app picked: an explicit user choice stays as it is
         bool switched = m_sshAutoSwitched;
-        if (isFinal && !isOk && m_selectedProtocol == QStringLiteral("ssh"))
+        if (isFinal && !isOk && m_selectedProtocol == QStringLiteral("ssh") && !m_protocolChosenByUser)
         {
             setSelectedProtocol(QStringLiteral("https"));
             switched = true;

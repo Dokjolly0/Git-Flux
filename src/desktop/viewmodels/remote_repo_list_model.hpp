@@ -52,6 +52,9 @@ namespace gf::desktop::viewmodels
         void clear();
 
     Q_INVOKABLE QVariantMap getRepoAt(int index) const;
+        /// Clone URL of `fullName` for the selected protocol, searched among all repositories (not only the rows
+        /// left by the search filter); "" when unknown.
+        Q_INVOKABLE [[nodiscard]] QString cloneUrlFor(const QString& fullName) const;
 
         signals :
 

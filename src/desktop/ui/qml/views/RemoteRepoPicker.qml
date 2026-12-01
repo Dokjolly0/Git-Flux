@@ -27,17 +27,6 @@ ColumnLayout {
         searchField.forceActiveFocus();
     }
 
-    function activeUrlForRepo(fullName) {
-        if (!profilesVm || !fullName || fullName.length === 0) return "";
-        for (let i = 0; i < repoListView.count; ++i) {
-            const r = profilesVm.remoteReposModel.getRepoAt(i);
-            if (r.fullName === fullName) {
-                return r.activeCloneUrl;
-            }
-        }
-        return "";
-    }
-
     spacing: 6
 
     Text {

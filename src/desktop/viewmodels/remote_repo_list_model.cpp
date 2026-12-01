@@ -91,6 +91,24 @@ namespace gf::desktop::viewmodels
         }
     }
 
+    QString RemoteRepoListModel::cloneUrlFor(const QString& fullName) const
+    {
+        if (fullName.isEmpty())
+        {
+            return {};
+        }
+        const std::string key = fullName.toStdString();
+        for (const auto& item : m_allRepos)
+        {
+            if (item.fullName == key)
+            {
+                const bool useSsh = m_selectedProtocol == QStringLiteral("ssh") && !item.sshUrl.empty();
+                return QString::fromStdString(useSsh ? item.sshUrl : item.httpsUrl);
+            }
+        }
+        return {};
+    }
+
     void RemoteRepoListModel::setRepositories(std::vector<core::git::bo::RemoteRepositoryItem> repos)
     {
         m_allRepos = std::move(repos);
