@@ -47,8 +47,12 @@ Button {
     property bool fontBold: variant === "guide"
     property int animDuration: theme.animFast
 
+    // Icon-only button: callers give it a small fixed width (24-32 px), which the text paddings would eat up
+    // entirely, leaving the icon off-center. No padding then, and the icon is centered.
+    readonly property bool iconOnly: iconName.length > 0 && text.length === 0 && iconText.length === 0
+
     hoverEnabled: true
-    horizontalPadding: variant === "guide" ? 10 : 14
+    horizontalPadding: iconOnly ? 0 : (variant === "guide" ? 10 : 14)
 
     ToolTip.visible: control.hovered && control.tooltipText.length > 0
     ToolTip.text: control.tooltipText
@@ -79,7 +83,7 @@ Button {
             color: control.enabled
                 ? (control.hovered ? control.hoverIconColor : control.iconColor)
                 : control.disabledTextColor
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: control.iconOnly ? Qt.AlignCenter : Qt.AlignVCenter
         }
 
         Text {
