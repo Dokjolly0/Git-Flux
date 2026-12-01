@@ -245,14 +245,31 @@ Rectangle {
                             spacing: 5
 
                             Rectangle {
+                                objectName: "groupChip_" + clusterBox.clusterGroupId
                                 visible: !clusterBox.isUngrouped
                                 Layout.preferredHeight: 26
                                 Layout.alignment: Qt.AlignVCenter
                                 implicitWidth: groupChipRow.implicitWidth + 14
                                 radius: 7
-                                color: Qt.alpha(clusterBox.clusterColor, groupChipMa.containsMouse ? 0.28 : 0.14)
-                                border.color: Qt.alpha(clusterBox.clusterColor, groupChipMa.containsMouse ? 0.90 : 0.48)
+                                color: Qt.alpha(clusterBox.clusterColor, chipHover.hovered ? 0.28 : 0.14)
+                                border.color: Qt.alpha(clusterBox.clusterColor, chipHover.hovered ? 0.90 : 0.48)
                                 border.width: 1
+
+                                // Hover of the whole chip, close button included (a MouseArea would lose it over the
+                                // button and hide it). The chip's content never changes width with the hover: the
+                                // chevron and the close button keep their room and only fade in, so nothing moves
+                                // under the cursor.
+                                HoverHandler {
+                                    id: chipHover
+                                    onHoveredChanged: {
+                                        if (hovered) {
+                                            tabBarRoot.hoveredGroupId = clusterBox.clusterGroupId;
+                                            tabBarRoot.hoveredGroupColor = clusterBox.clusterColor;
+                                        } else if (tabBarRoot.hoveredGroupId === clusterBox.clusterGroupId) {
+                                            tabBarRoot.hoveredGroupId = "";
+                                        }
+                                    }
+                                }
 
                                 Behavior on color { ColorAnimation { duration: 110 } }
                                 Behavior on border.color { ColorAnimation { duration: 110 } }
@@ -294,7 +311,7 @@ Rectangle {
                                     }
 
                                     FluxIcon {
-                                        visible: clusterBox.isCollapsed || groupChipMa.containsMouse
+                                        opacity: (clusterBox.isCollapsed || chipHover.hovered) ? 1 : 0
                                         theme: tabBarRoot.theme
                                         name: clusterBox.isCollapsed ? "chevron-right" : "chevron-down"
                                         size: 12
@@ -304,7 +321,10 @@ Rectangle {
                                     // Close every tab of the group
                                     MouseArea {
                                         id: closeGroupMa
-                                        visible: groupChipMa.containsMouse || containsMouse
+                                        objectName: "groupCloseButton_" + clusterBox.clusterGroupId
+                                        // Clickable only while shown: a click on the empty slot must not close the group
+                                        opacity: chipHover.hovered ? 1 : 0
+                                        enabled: chipHover.hovered
                                         Layout.preferredWidth: 16
                                         Layout.preferredHeight: 16
                                         Layout.alignment: Qt.AlignVCenter
@@ -340,15 +360,6 @@ Rectangle {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: {
-                                        tabBarRoot.hoveredGroupId = clusterBox.clusterGroupId;
-                                        tabBarRoot.hoveredGroupColor = clusterBox.clusterColor;
-                                    }
-                                    onExited: {
-                                        if (tabBarRoot.hoveredGroupId === clusterBox.clusterGroupId) {
-                                            tabBarRoot.hoveredGroupId = "";
-                                        }
-                                    }
                                     onClicked: tabBarRoot.toggleGroupCollapsed(clusterBox.clusterGroupId)
                                     ToolTip.visible: containsMouse
                                     ToolTip.text: clusterBox.isCollapsed
