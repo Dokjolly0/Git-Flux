@@ -100,6 +100,13 @@ TEST_CASE("Shortcut catalog: key presses match their command and the context loo
     CHECK_FALSE(catalog.matches(QStringLiteral("tabs.closeActive"), Qt::Key_W, ctrlShift));
     CHECK(catalog.matches(QStringLiteral("tabs.closeAll"), Qt::Key_W, ctrlShift));
     CHECK(catalog.matches(QStringLiteral("terminal.newTab"), Qt::Key_T, ctrlShift));
+    // Tab navigation also with Alt+arrows (compact keyboards have no PgUp/PgDown)
+    const int alt = Qt::AltModifier;
+    CHECK(catalog.matches(QStringLiteral("tabs.next"), Qt::Key_Right, alt));
+    CHECK(catalog.matches(QStringLiteral("tabs.previous"), Qt::Key_Left, alt));
+    CHECK(catalog.matches(QStringLiteral("tabs.next"), Qt::Key_PageDown, ctrl));
+    CHECK(catalog.matches(QStringLiteral("tabs.previous"), Qt::Key_Tab, ctrlShift));
+    CHECK(catalog.sequences(QStringLiteral("tabs.previous")).size() == 4);
     CHECK(catalog.matches(QStringLiteral("terminal.suggest"), Qt::Key_Space, ctrl));
     // The keypad flag is not a command modifier
     CHECK(catalog.matches(QStringLiteral("terminal.clear"), Qt::Key_L, ctrl | Qt::KeypadModifier));

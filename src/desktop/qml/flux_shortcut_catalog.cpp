@@ -22,7 +22,7 @@ namespace gf::desktop
             std::string_view context;
             const char* title; // translated in the "FluxShortcuts" context
             // Default keys: portable text first (empty = unused), then the platform bindings of a standard key
-            std::array<std::string_view, 3> keys;
+            std::array<std::string_view, 4> keys;
             QKeySequence::StandardKey standardKey = QKeySequence::UnknownKey;
         };
 
@@ -49,11 +49,13 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Close the tabs of the active tab's group"), {{"Ctrl+Alt+W"}}},
             {"tabs.reopenClosed", "tabs", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Reopen the last closed tabs"), {{"Ctrl+Shift+T"}}},
-            // Shift+Tab arrives as Backtab on Windows and X11: "previous" lists both spellings
+            // Shift+Tab arrives as Backtab on Windows and X11: "previous" lists both spellings. Alt+arrows also
+            // work on compact keyboards without PgUp/PgDown (and are the JetBrains IDEs' tab keys)
             {"tabs.next", "tabs", "window",
-             QT_TRANSLATE_NOOP("FluxShortcuts", "Next tab"), {{"Ctrl+Tab", "Ctrl+PgDown"}}},
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Next tab"), {{"Ctrl+Tab", "Alt+Right", "Ctrl+PgDown"}}},
             {"tabs.previous", "tabs", "window",
-             QT_TRANSLATE_NOOP("FluxShortcuts", "Previous tab"), {{"Ctrl+Shift+Tab", "Ctrl+Shift+Backtab", "Ctrl+PgUp"}}},
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Previous tab"),
+             {{"Ctrl+Shift+Tab", "Ctrl+Shift+Backtab", "Alt+Left", "Ctrl+PgUp"}}},
             {"tabs.goTo1", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 1"), {{"Ctrl+1"}}},
             {"tabs.goTo2", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 2"), {{"Ctrl+2"}}},
             {"tabs.goTo3", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 3"), {{"Ctrl+3"}}},
