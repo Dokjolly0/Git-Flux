@@ -10,6 +10,7 @@ import GitFlux.Native
 // Click a key to record it again, "+" to add an alternative key, the cross of a key to remove it. A recording
 // ends by itself at the first key that is not a modifier (Esc cancels). Keys used by another command of the
 // same context ask before being moved. Import / export use a JSON file of the customizations.
+// The "Repository tabs" category also holds the tab number mode, which changes what the digit keys do.
 ColumnLayout {
     id: page
 
@@ -40,8 +41,25 @@ ColumnLayout {
                     return FluxShortcuts.category(id) === category && page.matchesFilter(id);
                 })
             };
-        }).filter(function (group) { return group.ids.length > 0; });
+        }).filter(function (group) {
+            return group.ids.length > 0 || (group.category === "tabs" && page.tabNumbersMatchFilter);
+        });
     }
+
+    // ---- Tab number mode (setting tabs.multi_digit_numbers), shown with the tab commands
+
+    function keyOf(id) {
+        const label = FluxShortcuts.labels[id];
+        return label && label.length > 0 ? label : "—";
+    }
+
+    readonly property string tabNumbersTitle: qsTr("Multi-digit tab numbers")
+    readonly property string tabNumbersDescription:
+        qsTr("Off: %1 to %2 open the tab at that position and %3 the last one. On: the same keys type the tab number, also beyond 9 (%1, %4 = tab 12).")
+            .arg(page.keyOf("tabs.goTo1")).arg(page.keyOf("tabs.goTo8")).arg(page.keyOf("tabs.goToLast")).arg(page.keyOf("tabs.goTo2"))
+    readonly property bool tabNumbersMatchFilter: page.filterText.length === 0
+        || page.tabNumbersTitle.toLowerCase().indexOf(page.filterText) >= 0
+        || page.tabNumbersDescription.toLowerCase().indexOf(page.filterText) >= 0
 
     function matchesFilter(id) {
         if (page.filterText.length === 0) return true;
@@ -215,6 +233,14 @@ ColumnLayout {
 
                     Layout.fillWidth: true
                     title: section.modelData.title
+
+                    // Whenever the tab commands are listed: the mode decides what their digit keys do
+                    Loader {
+                        Layout.fillWidth: true
+                        active: section.modelData.category === "tabs"
+                        visible: active
+                        sourceComponent: tabNumbersComponent
+                    }
 
                     Repeater {
                         model: section.modelData.ids
@@ -413,6 +439,68 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Component {
+        id: tabNumbersComponent
+
+        ColumnLayout {
+            spacing: 12
+
+            SettingsRow {
+                Layout.fillWidth: true
+                title: page.tabNumbersTitle
+                description: page.tabNumbersDescription
+
+                FluxCheckBox {
+                    objectName: "multiDigitTabNumbersCheck"
+                    text: qsTr("Enabled")
+                    checked: page.settingsVm ? page.settingsVm.multiDigitTabNumbers : false
+                    onToggled: if (page.settingsVm) page.settingsVm.multiDigitTabNumbers = checked
+                }
+            }
+
+            // Stacked: the five options leave no room for the text beside them
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: page.settingsVm ? page.settingsVm.multiDigitTabNumbers : false
+                spacing: 2
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Wait for the second digit")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Only when a digit can start a valid number (e.g. tab 1 with 12 tabs open); otherwise the tab opens at once.")
+                    color: page.theme.textMuted
+                    font.pixelSize: page.theme.fontCaption
+                    wrapMode: Text.WordWrap
+                }
+
+                FluxSegmentedControl {
+                    objectName: "tabNumberDelaySelector"
+                    Layout.topMargin: 6
+                    options: [250, 400, 600, 800, 1000].map(function (ms) { return { value: String(ms), label: qsTr("%1 ms").arg(ms) }; })
+                    currentValue: page.settingsVm ? String(page.settingsVm.tabNumberDelayMs) : "400"
+                    onActivated: function (value) {
+                        if (page.settingsVm) page.settingsVm.tabNumberDelayMs = Number(value);
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                visible: page.groups.some(function (g) { return g.category === "tabs" && g.ids.length > 0; })
+                color: page.theme.borderSubtle
             }
         }
     }

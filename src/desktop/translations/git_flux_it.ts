@@ -5485,7 +5485,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsGeneralPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsGeneralPage.qml" line="+20"/>
+        <location filename="../ui/qml/views/SettingsGeneralPage.qml" line="+21"/>
         <source>Language</source>
         <translation>Lingua</translation>
     </message>
@@ -5525,42 +5525,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sfoglia...</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Tabs</source>
-        <translation>Schede</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Multi-digit tab numbers</source>
-        <translation>Numeri di scheda a più cifre</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Off: Ctrl+1 to Ctrl+8 open the tab at that position and Ctrl+9 the last one. On: Ctrl+digits type the tab number, also beyond 9 (Ctrl+1, Ctrl+2 = tab 12).</source>
-        <translation>Disattivato: da Ctrl+1 a Ctrl+8 aprono la scheda in quella posizione e Ctrl+9 l&apos;ultima. Attivato: Ctrl+cifre digitano il numero della scheda, anche oltre 9 (Ctrl+1, Ctrl+2 = scheda 12).</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Enabled</source>
-        <translation>Attivo</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Wait for the second digit</source>
-        <translation>Attesa per la seconda cifra</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Only when a digit can start a valid number (e.g. Ctrl+1 with 12 tabs open); otherwise the tab opens at once.</source>
-        <translation>Solo quando una cifra può iniziare un numero valido (es. Ctrl+1 con 12 schede aperte); altrimenti la scheda si apre subito.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>%1 ms</source>
-        <translation>%1 ms</translation>
-    </message>
-    <message>
-        <location line="+13"/>
+        <location line="+12"/>
         <source>Select the default clone folder</source>
         <translation>Seleziona la cartella di clonazione predefinita</translation>
     </message>
@@ -5602,7 +5567,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsShortcutsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+104"/>
+        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+56"/>
+        <source>Multi-digit tab numbers</source>
+        <translation>Numeri di scheda a più cifre</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Off: %1 to %2 open the tab at that position and %3 the last one. On: the same keys type the tab number, also beyond 9 (%1, %4 = tab 12).</source>
+        <translation>Disattivato: da %1 a %2 aprono la scheda in quella posizione e %3 l&apos;ultima. Attivato: gli stessi tasti digitano il numero della scheda, anche oltre 9 (%1, %4 = scheda 12).</translation>
+    </message>
+    <message>
+        <location line="+64"/>
         <source>%1 is also used by %2: while the terminal has focus, the terminal command runs.</source>
         <translation>%1 è usato anche da %2: quando il terminale ha il focus, vale il comando del terminale.</translation>
     </message>
@@ -5633,17 +5608,37 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+301"/>
+        <location line="+344"/>
         <source>Reset all</source>
         <translation>Ripristina tutto</translation>
     </message>
     <message>
-        <location line="-251"/>
+        <location line="-294"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+28"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Wait for the second digit</source>
+        <translation>Attesa per la seconda cifra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only when a digit can start a valid number (e.g. tab 1 with 12 tabs open); otherwise the tab opens at once.</source>
+        <translation>Solo quando una cifra può iniziare un numero valido (es. scheda 1 con 12 schede aperte); altrimenti la scheda si apre subito.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location line="+51"/>
         <source>While the terminal has focus</source>
         <translation>Quando il terminale ha il focus</translation>
     </message>

@@ -256,12 +256,17 @@ TEST_CASE("The settings modal is global and bound to the real SettingsViewModel"
     CHECK(modal->property("visible").toBool());
 }
 
-TEST_CASE("Settings General page turns on multi-digit tab numbers and sets the wait", "[unit][settings][qml]")
+TEST_CASE("Settings Shortcuts page turns on multi-digit tab numbers and sets the wait", "[unit][settings][qml]")
 {
     SettingsUiFixture fx;
-    fx.window.resize(760, 900);
-    auto* page = fx.createPage("SettingsGeneralPage.qml");
-    page->setHeight(880);
+    // The mode sits with the tab shortcuts, no longer in General
+    auto* general = fx.createPage("SettingsGeneralPage.qml");
+    CHECK(findItemByObjectName(general, QStringLiteral("multiDigitTabNumbersCheck")) == nullptr);
+    delete general;
+
+    fx.window.resize(760, 1600);
+    auto* page = fx.createPage("SettingsShortcutsPage.qml");
+    page->setHeight(1580);
     QTest::qWait(30);
 
     auto* check = findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck"));
@@ -282,6 +287,27 @@ TEST_CASE("Settings General page turns on multi-digit tab numbers and sets the w
     SettingsUiFixture::click(fx.window, ms800);
     CHECK(fx.vm().tabNumberDelayMs() == 800);
     CHECK(fx.bootstrap.settingsService().loadAll()->tabNumberDelayMs == 800);
+
+    // The description names the current keys, customizations included
+    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    REQUIRE(catalog != nullptr);
+    const QString ctrl1 = QKeySequence(QStringLiteral("Ctrl+1")).toString(QKeySequence::NativeText);
+    CHECK(page->property("tabNumbersDescription").toString().contains(ctrl1));
+    QString error;
+    QMetaObject::invokeMethod(catalog, "setKeys", Q_RETURN_ARG(QString, error), Q_ARG(QString, "tabs.goTo1"),
+                              Q_ARG(QStringList, QStringList{QStringLiteral("Alt+1")}));
+    REQUIRE(error.isEmpty());
+    const QString description = page->property("tabNumbersDescription").toString();
+    CHECK(description.contains(QKeySequence(QStringLiteral("Alt+1")).toString(QKeySequence::NativeText)));
+    CHECK_FALSE(description.contains(ctrl1));
+
+    // The search keeps the mode visible when it matches it
+    auto* search = findItemByObjectName(page, QStringLiteral("shortcutSearchField"));
+    REQUIRE(search != nullptr);
+    search->setProperty("text", QStringLiteral("multi-digit"));
+    QTest::qWait(30);
+    CHECK(findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck")) != nullptr);
+    CHECK(page->property("groups").toList().size() == 1);
 }
 
 namespace

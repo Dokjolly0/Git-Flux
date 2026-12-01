@@ -31,8 +31,8 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
 | `commits.multi_select_scope` | `single_branch` / `cross_branch` | `single_branch` | Commits |
-| `tabs.multi_digit_numbers` | bool | `false` | General |
-| `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | General |
+| `tabs.multi_digit_numbers` | bool | `false` | Shortcuts (Repository tabs) |
+| `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | Shortcuts (Repository tabs) |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
