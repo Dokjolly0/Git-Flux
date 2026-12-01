@@ -50,6 +50,10 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setMultiSelectScope(bo::MultiSelectScope mode) const;
 
+        [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
+        /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;
+
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;
         [[nodiscard]] std::expected<void, SettingsServiceError> markLegacyImportDone() const;

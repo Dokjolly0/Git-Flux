@@ -227,20 +227,26 @@ ApplicationWindow {
         enabled: appWindow.currentView === "session"
         onActivated: workspaceSessionVm.activateAdjacentTab(-1)
     }
-    // Ctrl+1 ... Ctrl+8: tab at that position; Ctrl+9: last tab
+    // Ctrl+1 ... Ctrl+8: tab at that position; Ctrl+9: last tab. With multi-digit tab numbers (Settings) the digits
+    // are positions with any number of tabs (Ctrl+1, Ctrl+2 = tab 12; Ctrl+9 = tab 9): the view model decides.
     Instantiator {
         model: 8
         delegate: Shortcut {
             required property int index
             sequences: FluxShortcuts.sequences("tabs.goTo" + (index + 1))
             enabled: appWindow.currentView === "session"
-            onActivated: workspaceSessionVm.activateTabAtPosition(index)
+            onActivated: workspaceSessionVm.typeTabNumberDigit(index + 1)
         }
     }
     Shortcut {
         sequences: FluxShortcuts.sequences("tabs.goToLast")
         enabled: appWindow.currentView === "session"
-        onActivated: workspaceSessionVm.activateTabAtPosition(-1)
+        onActivated: workspaceSessionVm.typeTabNumberDigit(9)
+    }
+    Shortcut {
+        sequences: FluxShortcuts.sequences("tabs.digit0")
+        enabled: appWindow.currentView === "session" && workspaceSessionVm.multiDigitTabNumbers
+        onActivated: workspaceSessionVm.typeTabNumberDigit(0)
     }
 
     // No-op when the active tab is ungrouped

@@ -3405,6 +3405,11 @@ Autore: %1</translation>
         <translation>Vai all&apos;ultima scheda</translation>
     </message>
     <message>
+        <location line="+3"/>
+        <source>Tab number digit 0 (multi-digit tab numbers)</source>
+        <translation>Cifra 0 del numero di scheda (numeri a più cifre)</translation>
+    </message>
+    <message>
         <location line="+4"/>
         <source>Filter commits</source>
         <translation>Filtra i commit</translation>
@@ -5308,7 +5313,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Scorciatoia: %1</translation>
     </message>
     <message>
-        <location line="+148"/>
+        <location line="+161"/>
         <source>Close workspace and return to Home (%1)</source>
         <translation>Chiudi workspace e torna alla Home (%1)</translation>
     </message>
@@ -5487,7 +5492,42 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sfoglia...</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+10"/>
+        <source>Tabs</source>
+        <translation>Schede</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Multi-digit tab numbers</source>
+        <translation>Numeri di scheda a più cifre</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Off: Ctrl+1 to Ctrl+8 open the tab at that position and Ctrl+9 the last one. On: Ctrl+digits type the tab number, also beyond 9 (Ctrl+1, Ctrl+2 = tab 12).</source>
+        <translation>Disattivato: da Ctrl+1 a Ctrl+8 aprono la scheda in quella posizione e Ctrl+9 l&apos;ultima. Attivato: Ctrl+cifre digitano il numero della scheda, anche oltre 9 (Ctrl+1, Ctrl+2 = scheda 12).</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Wait for the second digit</source>
+        <translation>Attesa per la seconda cifra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only when a digit can start a valid number (e.g. Ctrl+1 with 12 tabs open); otherwise the tab opens at once.</source>
+        <translation>Solo quando una cifra può iniziare un numero valido (es. Ctrl+1 con 12 schede aperte); altrimenti la scheda si apre subito.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location line="+13"/>
         <source>Select the default clone folder</source>
         <translation>Seleziona la cartella di clonazione predefinita</translation>
     </message>

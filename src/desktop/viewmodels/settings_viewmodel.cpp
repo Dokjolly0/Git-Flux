@@ -119,6 +119,23 @@ namespace gf::desktop
         emit multiSelectScopeChanged(multiSelectScope());
     }
 
+    void SettingsViewModel::setMultiDigitTabNumbers(const bool enabled)
+    {
+        if (enabled == m_settings.multiDigitTabNumbers) return;
+        if (!report(m_service.setMultiDigitTabNumbers(enabled))) return;
+        m_settings.multiDigitTabNumbers = enabled;
+        emit multiDigitTabNumbersChanged(enabled);
+    }
+
+    void SettingsViewModel::setTabNumberDelayMs(const int ms)
+    {
+        const int clamped = bo::clampTabNumberDelayMs(ms);
+        if (clamped == m_settings.tabNumberDelayMs) return;
+        if (!report(m_service.setTabNumberDelayMs(clamped))) return;
+        m_settings.tabNumberDelayMs = clamped;
+        emit tabNumberDelayMsChanged(clamped);
+    }
+
     void SettingsViewModel::setShowRepositories(const bool show)
     {
         setHomeColumnVisible(bo::HomeColumn::Repositories, show);

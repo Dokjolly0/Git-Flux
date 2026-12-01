@@ -63,6 +63,9 @@ namespace gf::desktop
             {"tabs.goTo7", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 7"), {{"Ctrl+7"}}},
             {"tabs.goTo8", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to tab 8"), {{"Ctrl+8"}}},
             {"tabs.goToLast", "tabs", "window", QT_TRANSLATE_NOOP("FluxShortcuts", "Go to the last tab"), {{"Ctrl+9"}}},
+            // Only with multi-digit tab numbers (Settings): second digit of tab 10, 20...
+            {"tabs.digit0", "tabs", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Tab number digit 0 (multi-digit tab numbers)"), {{"Ctrl+0"}}},
 
             // ---- Commit history
             {"history.search", "history", "window",

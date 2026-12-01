@@ -666,3 +666,82 @@ TEST_CASE("WorkspaceSessionViewModel navigates tabs in the tab bar's order", "[v
     sessionVm.closeAllTabs();
     std::filesystem::remove_all(baseDir, ec);
 }
+
+TEST_CASE("WorkspaceSessionViewModel reads Ctrl+digit tab numbers in both modes", "[viewmodel][tabs]")
+{
+    ensureQtApp();
+
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-tab-number-vm-test";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    auto& repoService = bootstrap.repositoryService();
+    auto& sessionVm = bootstrap.workspaceSessionViewModel();
+    auto& settingsVm = bootstrap.settingsViewModel();
+    QStringList ids;
+    for (int i = 1; i <= 12; ++i)
+    {
+        const std::string name = "repo" + std::string(i < 10 ? "0" : "") + std::to_string(i);
+        std::filesystem::create_directories(baseDir / name / ".git");
+        ids << QString::fromStdString(
+            repoService.registerRepository({.localPath = baseDir / name, .displayName = name}).value().id.value());
+    }
+    sessionVm.openRepositories(ids);
+    REQUIRE(sessionVm.tabs().size() == 12);
+    const auto active = [&] { return sessionVm.activeRepoName(); };
+
+    // Default mode: 1-8 by position, 9 = last, 0 = nothing
+    REQUIRE_FALSE(sessionVm.multiDigitTabNumbers());
+    sessionVm.typeTabNumberDigit(3);
+    CHECK(active() == QStringLiteral("repo03"));
+    sessionVm.typeTabNumberDigit(9);
+    CHECK(active() == QStringLiteral("repo12"));
+    sessionVm.typeTabNumberDigit(0);
+    CHECK(active() == QStringLiteral("repo12"));
+
+    // Multi-digit mode, 12 tabs
+    settingsVm.setMultiDigitTabNumbers(true);
+    settingsVm.setTabNumberDelayMs(200);
+    REQUIRE(sessionVm.multiDigitTabNumbers());
+
+    // 3 cannot start a valid number (30 > 12): immediate
+    sessionVm.typeTabNumberDigit(3);
+    CHECK(active() == QStringLiteral("repo03"));
+    // 9 is the ninth tab now, not the last one
+    sessionVm.typeTabNumberDigit(9);
+    CHECK(active() == QStringLiteral("repo09"));
+
+    // 1 can start 10-12: it waits; 1 then 2 is tab 12
+    sessionVm.typeTabNumberDigit(1);
+    CHECK(active() == QStringLiteral("repo09"));
+    sessionVm.typeTabNumberDigit(2);
+    CHECK(active() == QStringLiteral("repo12"));
+
+    // 1 then 0 is tab 10
+    sessionVm.typeTabNumberDigit(1);
+    sessionVm.typeTabNumberDigit(0);
+    CHECK(active() == QStringLiteral("repo10"));
+
+    // 1 alone, after the wait, is tab 1
+    sessionVm.typeTabNumberDigit(1);
+    CHECK(active() == QStringLiteral("repo10"));
+    REQUIRE(QTest::qWaitFor([&] { return active() == QStringLiteral("repo01"); }, 1000));
+
+    // A number beyond the open tabs changes nothing
+    sessionVm.typeTabNumberDigit(1);
+    sessionVm.typeTabNumberDigit(9); // tab 19 of 12
+    CHECK(active() == QStringLiteral("repo01"));
+    QTest::qWait(300);
+    CHECK(active() == QStringLiteral("repo01"));
+
+    // Turning the mode off drops a pending digit
+    sessionVm.typeTabNumberDigit(1);
+    settingsVm.setMultiDigitTabNumbers(false);
+    QTest::qWait(300);
+    CHECK(active() == QStringLiteral("repo01"));
+
+    sessionVm.closeAllTabs();
+    std::filesystem::remove_all(baseDir, ec);
+}

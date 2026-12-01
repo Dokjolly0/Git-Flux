@@ -1,6 +1,8 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
+#include <charconv>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -101,6 +103,19 @@ namespace gf::settings::bl
         {
             settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
         }
+        if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
+        {
+            settings.multiDigitTabNumbers = parseBool(*v, settings.multiDigitTabNumbers);
+        }
+        if (const auto* v = find(values, keys::kTabNumberDelayMs))
+        {
+            int ms = 0;
+            const auto [end, ec] = std::from_chars(v->data(), v->data() + v->size(), ms);
+            if (ec == std::errc{} && end == v->data() + v->size())
+            {
+                settings.tabNumberDelayMs = bo::clampTabNumberDelayMs(ms);
+            }
+        }
         for (const auto column : {bo::HomeColumn::Repositories, bo::HomeColumn::Groups, bo::HomeColumn::Workspaces})
         {
             if (const auto* v = find(values, keyForColumn(column)))
@@ -173,6 +188,16 @@ namespace gf::settings::bl
     SettingsService::setMultiSelectScope(const bo::MultiSelectScope mode) const
     {
         return put(keys::kMultiSelectScope, bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setMultiDigitTabNumbers(const bool enabled) const
+    {
+        return put(keys::kMultiDigitTabNumbers, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setTabNumberDelayMs(const int ms) const
+    {
+        return put(keys::kTabNumberDelayMs, std::to_string(bo::clampTabNumberDelayMs(ms)));
     }
 
     std::expected<bool, SettingsServiceError> SettingsService::isLegacyImportDone() const

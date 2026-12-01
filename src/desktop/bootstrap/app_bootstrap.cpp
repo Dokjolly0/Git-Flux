@@ -174,6 +174,7 @@ namespace gf::desktop
         );
         m_gitProfilesVm->initialize();
         m_homeHubVm->setSettingsViewModel(m_settingsVm.get());
+        m_workspaceSessionVm->setSettingsViewModel(m_settingsVm.get());
         m_homeHubVm->setHttpsCredentialResolver([vm = m_gitProfilesVm.get()](const QString& url)
         {
             return vm->httpsCredentialLoader(url);

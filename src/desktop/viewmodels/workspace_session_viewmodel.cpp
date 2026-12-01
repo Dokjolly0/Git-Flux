@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
 
 #include "core/modules/git/bl/git_conflict_service.hpp"
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
@@ -46,6 +47,15 @@ namespace gf::desktop
           , m_stashManager(stashService, m_gitExecutor, this)
           , m_conflictResolver(conflictService, m_gitExecutor, this)
     {
+        // Multi-digit tab numbers: no second digit in time, the first one alone is the position
+        m_tabNumberTimer.setSingleShot(true);
+        connect(&m_tabNumberTimer, &QTimer::timeout, this, [this]
+        {
+            const int position = m_pendingTabDigit - 1;
+            m_pendingTabDigit = 0;
+            activateTabAtPosition(position);
+        });
+
         connect(&m_commitBox, &CommitBoxViewModel::commitSucceeded,
                 this, &WorkspaceSessionViewModel::onCommitSucceeded);
 
@@ -758,6 +768,74 @@ namespace gf::desktop
         }
         setActiveTabIndex(order[static_cast<std::size_t>(index)]);
         return true;
+    }
+
+    void WorkspaceSessionViewModel::setSettingsViewModel(SettingsViewModel* settings)
+    {
+        if (m_settings == settings) return;
+        if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
+        m_settings = settings;
+        if (m_settings)
+        {
+            connect(m_settings, &SettingsViewModel::multiDigitTabNumbersChanged, this, [this](bool)
+            {
+                m_tabNumberTimer.stop();
+                m_pendingTabDigit = 0;
+                emit tabNumberModeChanged();
+            });
+        }
+        emit tabNumberModeChanged();
+    }
+
+    bool WorkspaceSessionViewModel::multiDigitTabNumbers() const
+    {
+        return m_settings && m_settings->multiDigitTabNumbers();
+    }
+
+    void WorkspaceSessionViewModel::typeTabNumberDigit(const int digit)
+    {
+        if (digit < 0 || digit > 9)
+        {
+            return;
+        }
+        if (!multiDigitTabNumbers())
+        {
+            if (digit == 9)
+            {
+                activateTabAtPosition(-1);
+            }
+            else if (digit > 0)
+            {
+                activateTabAtPosition(digit - 1);
+            }
+            return;
+        }
+
+        const int tabCount = static_cast<int>(m_tabs.size());
+        if (m_pendingTabDigit > 0)
+        {
+            // Second digit: the two-digit position
+            const int number = m_pendingTabDigit * 10 + digit;
+            m_tabNumberTimer.stop();
+            m_pendingTabDigit = 0;
+            if (number <= tabCount)
+            {
+                activateTabAtPosition(number - 1);
+            }
+            return;
+        }
+        if (digit == 0)
+        {
+            return; // no tab 0
+        }
+        if (digit * 10 <= tabCount)
+        {
+            // Could be the first digit of a two-digit number (e.g. 1 with 12 tabs): wait for the second one
+            m_pendingTabDigit = digit;
+            m_tabNumberTimer.start(m_settings->tabNumberDelayMs());
+            return;
+        }
+        activateTabAtPosition(digit - 1);
     }
 
     void WorkspaceSessionViewModel::openMissingGroupMembers(const QString& groupId)

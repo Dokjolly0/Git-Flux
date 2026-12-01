@@ -8,6 +8,16 @@
 
 namespace gf::settings::bo
 {
+    // Wait for the second digit of a tab number (multi-digit mode), in milliseconds
+    inline constexpr int kMinTabNumberDelayMs = 200;
+    inline constexpr int kMaxTabNumberDelayMs = 1000;
+    inline constexpr int kDefaultTabNumberDelayMs = 400;
+
+    [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
+    {
+        return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
+    }
+
     struct AppSettings
     {
         // General
@@ -23,6 +33,10 @@ namespace gf::settings::bo
 
         // Commits
         MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
+
+        // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
+        bool multiDigitTabNumbers = false;
+        int tabNumberDelayMs = kDefaultTabNumberDelayMs;
 
         /// At least one Home column must stay visible.
         [[nodiscard]] constexpr bool hasVisibleHomeColumn() const noexcept

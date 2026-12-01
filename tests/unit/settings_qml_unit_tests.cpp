@@ -47,6 +47,22 @@ namespace
         return nullptr;
     }
 
+    QQuickItem* findItemByObjectName(QQuickItem* root, const QString& name)
+    {
+        if (root->objectName() == name)
+        {
+            return root;
+        }
+        for (QQuickItem* child : root->childItems())
+        {
+            if (auto* found = findItemByObjectName(child, name))
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
     struct SettingsUiFixture
     {
         AppBootstrap bootstrap{":memory:"};
@@ -238,4 +254,32 @@ TEST_CASE("The settings modal is global and bound to the real SettingsViewModel"
     REQUIRE(sessionButton != nullptr);
     QMetaObject::invokeMethod(sessionButton, "clicked");
     CHECK(modal->property("visible").toBool());
+}
+
+TEST_CASE("Settings General page turns on multi-digit tab numbers and sets the wait", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 900);
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    page->setHeight(880);
+    QTest::qWait(30);
+
+    auto* check = findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck"));
+    auto* delay = findItemByObjectName(page, QStringLiteral("tabNumberDelaySelector"));
+    REQUIRE(check != nullptr);
+    REQUIRE(delay != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+    CHECK_FALSE(delay->isVisible()); // the wait only matters once the mode is on
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().multiDigitTabNumbers());
+    CHECK(fx.bootstrap.workspaceSessionViewModel().multiDigitTabNumbers());
+    QTest::qWait(30);
+    REQUIRE(delay->isVisible());
+
+    auto* ms800 = findItemByText(delay, QStringLiteral("800 ms"));
+    REQUIRE(ms800 != nullptr);
+    SettingsUiFixture::click(fx.window, ms800);
+    CHECK(fx.vm().tabNumberDelayMs() == 800);
+    CHECK(fx.bootstrap.settingsService().loadAll()->tabNumberDelayMs == 800);
 }

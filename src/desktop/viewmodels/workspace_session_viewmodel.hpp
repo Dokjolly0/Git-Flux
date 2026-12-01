@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
+#include <QTimer>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -53,6 +55,8 @@ namespace gf::git::bl
 
 namespace gf::desktop
 {
+    class SettingsViewModel;
+
     class WorkspaceSessionViewModel final : public QObject
     {
         Q_OBJECT
@@ -64,6 +68,8 @@ namespace gf::desktop
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
         Q_PROPERTY(bool hasOpenTabs READ hasOpenTabs NOTIFY tabsChanged)
         Q_PROPERTY(bool canReopenClosedTabs READ canReopenClosedTabs NOTIFY closedTabsChanged)
+        // Settings > General > Tabs: Ctrl+digits read multi-digit tab numbers
+        Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers NOTIFY tabNumberModeChanged)
         Q_PROPERTY(QString currentGroupName READ currentGroupName NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString currentGroupColor READ currentGroupColor NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString sessionKind READ sessionKind NOTIFY currentGroupNameChanged)
@@ -115,6 +121,9 @@ namespace gf::desktop
         ~WorkspaceSessionViewModel() override = default;
 
         void setGroupService(groups::bl::GroupService* groupService) noexcept { m_groupService = groupService; }
+        /// Source of the tab number mode (multi-digit numbers and the wait for the second digit).
+        void setSettingsViewModel(SettingsViewModel* settings);
+        [[nodiscard]] bool multiDigitTabNumbers() const;
         void setTerminalViewModel(TerminalSessionViewModel* terminalVm);
 
         [[nodiscard]] TerminalSessionViewModel* terminal() const noexcept { return m_terminalVm; }
@@ -167,6 +176,10 @@ namespace gf::desktop
         Q_INVOKABLE bool activateTabAtPosition(int position);
         /// Tab indexes in the order the tab bar shows them.
         [[nodiscard]] std::vector<int> visualTabOrder() const;
+        /// Ctrl+<digit> pressed (0-9). Default mode: 1-8 = tab at that position, 9 = last tab, 0 = nothing.
+        /// Multi-digit mode: positions with any number of tabs. A digit that can start a valid two-digit number
+        /// (e.g. 1 with 12 tabs) waits for a second Ctrl+<digit> (Settings delay); otherwise it jumps at once.
+        Q_INVOKABLE void typeTabNumberDigit(int digit);
     Q_INVOKABLE void refreshActiveTab();
         void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();
@@ -188,6 +201,7 @@ namespace gf::desktop
 
         void tabsChanged();
         void closedTabsChanged();
+        void tabNumberModeChanged();
         void activeTabChanged();
         void currentGroupNameChanged();
         void terminalChanged();
@@ -236,6 +250,9 @@ namespace gf::desktop
         std::vector<QString> m_preferredGroupOrder;
         // Repositories closed by the user, one entry per close action (latest last), for reopenClosedTabs()
         std::vector<QStringList> m_closedTabs;
+        QPointer<SettingsViewModel> m_settings;
+        int m_pendingTabDigit = 0; // first digit of a tab number waiting for the second one, 0 = none
+        QTimer m_tabNumberTimer;
         int m_activeTabIndex = -1;
         bool m_isRebaseInProgress{false};
         QString m_currentGroupName;

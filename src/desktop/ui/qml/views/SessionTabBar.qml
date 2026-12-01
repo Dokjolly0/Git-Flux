@@ -131,10 +131,23 @@ Rectangle {
         return sessionVm && sessionVm.tabs ? sessionVm.tabs.length : 0;
     }
 
-    // Key that jumps to this tab: Ctrl+1 ... Ctrl+8 by position, Ctrl+9 for the last one
+    // Key of one digit of a tab number (Ctrl+0 ... Ctrl+9)
+    function digitKeyLabel(digit) {
+        if (digit === 0) return FluxShortcuts.label("tabs.digit0");
+        if (digit === 9) return FluxShortcuts.label("tabs.goToLast");
+        return FluxShortcuts.label("tabs.goTo" + digit);
+    }
+
+    // Keys that jump to this tab: Ctrl+1 ... Ctrl+8 by position, Ctrl+9 for the last one; with multi-digit tab
+    // numbers, the digits of the position (tab 12: "Ctrl+1, Ctrl+2")
     function tabShortcutLabel(tabIndex) {
         const position = tabPosition(tabIndex);
         if (position < 0) return "";
+        if (sessionVm && sessionVm.multiDigitTabNumbers) {
+            const digits = String(position + 1).split("");
+            if (digits.length > 2) return "";
+            return digits.map(function (d) { return tabBarRoot.digitKeyLabel(Number(d)); }).join(", ");
+        }
         if (position < 8) return FluxShortcuts.label("tabs.goTo" + (position + 1));
         if (position === tabCount() - 1) return FluxShortcuts.label("tabs.goToLast");
         return "";

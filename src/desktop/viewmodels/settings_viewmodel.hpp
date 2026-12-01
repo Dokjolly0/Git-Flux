@@ -31,6 +31,9 @@ namespace gf::desktop
         Q_PROPERTY(QString multiSelectScope READ multiSelectScope WRITE setMultiSelectScope
                        NOTIFY multiSelectScopeChanged)
 
+        Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
+                       NOTIFY multiDigitTabNumbersChanged)
+        Q_PROPERTY(int tabNumberDelayMs READ tabNumberDelayMs WRITE setTabNumberDelayMs NOTIFY tabNumberDelayMsChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -45,6 +48,8 @@ namespace gf::desktop
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
         [[nodiscard]] QString multiSelectScope() const;
+        [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
+        [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
 
@@ -58,6 +63,8 @@ namespace gf::desktop
         void setShowWorkspaces(bool show);
         /// Unknown modes are ignored.
         void setMultiSelectScope(const QString& mode);
+        void setMultiDigitTabNumbers(bool enabled);
+        void setTabNumberDelayMs(int ms);
 
     signals:
         void languageChanged(const QString& code);
@@ -67,6 +74,8 @@ namespace gf::desktop
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);
         void multiSelectScopeChanged(const QString& mode);
+        void multiDigitTabNumbersChanged(bool enabled);
+        void tabNumberDelayMsChanged(int ms);
         void lastErrorChanged(const QString& message);
 
     private:

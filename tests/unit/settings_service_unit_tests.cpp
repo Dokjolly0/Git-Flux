@@ -28,6 +28,8 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(service.setMultiSelectScope(MultiSelectScope::CrossBranch));
     REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
     REQUIRE(service.setTheme(AppTheme::Light));
+    REQUIRE(service.setMultiDigitTabNumbers(true));
+    REQUIRE(service.setTabNumberDelayMs(600));
 
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
@@ -38,6 +40,9 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE_FALSE(loaded->showGroups);
     REQUIRE(loaded->showWorkspaces);
     REQUIRE(loaded->theme == AppTheme::Light);
+    REQUIRE(loaded->multiDigitTabNumbers);
+    REQUIRE(loaded->tabNumberDelayMs == 600);
+    REQUIRE(store.data.at("tabs.number_delay_ms") == "600");
     REQUIRE(store.data.at("general.language") == "it");
     REQUIRE(store.data.at("appearance.theme") == "light");
 }
@@ -49,6 +54,8 @@ TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][
     store.data["commits.multi_select_scope"] = "nope";
     store.data["appearance.home.show_groups"] = "maybe";
     store.data["appearance.theme"] = "neon";
+    store.data["tabs.multi_digit_numbers"] = "sometimes";
+    store.data["tabs.number_delay_ms"] = "soon";
     const SettingsService service(store);
 
     const auto loaded = service.loadAll();
@@ -124,4 +131,19 @@ TEST_CASE("SettingsService maps storage failures", "[unit][settings][service]")
     REQUIRE(loaded.error().kind == SettingsServiceError::Kind::StorageError);
     REQUIRE(loaded.error().message == "boom");
     REQUIRE_FALSE(service.setLanguage(AppLanguage::Italian).has_value());
+}
+
+TEST_CASE("SettingsService keeps the tab number delay within its range", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setTabNumberDelayMs(5));
+    REQUIRE(service.loadAll()->tabNumberDelayMs == kMinTabNumberDelayMs);
+    REQUIRE(service.setTabNumberDelayMs(60000));
+    REQUIRE(service.loadAll()->tabNumberDelayMs == kMaxTabNumberDelayMs);
+
+    // An out-of-range value written by hand is clamped on load
+    store.data["tabs.number_delay_ms"] = "50";
+    REQUIRE(service.loadAll()->tabNumberDelayMs == kMinTabNumberDelayMs);
 }
