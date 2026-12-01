@@ -433,3 +433,34 @@ TEST_CASE (
     CHECK(availGroupsForWs.size() == 1);
 }
 
+
+TEST_CASE("HomeHubViewModel: clone destination folders keep drive roots and must be absolute", "[desktop][viewmodels][clone_dest]")
+{
+    // A bare drive is its root: on Windows "F:" alone is the current folder of drive F, and "F:" / "repo"
+    // used to clone into the app's working directory
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:")) == QStringLiteral("F:/"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:\\")) == QStringLiteral("F:/"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("  f:/ ")) == QStringLiteral("f:/"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:\\Projects\\")) == QStringLiteral("F:/Projects"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("file:///F:/Projects/")) == QStringLiteral("F:/Projects"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("/home/alex/src/")) == QStringLiteral("/home/alex/src"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("/")) == QStringLiteral("/"));
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("   ")).isEmpty());
+
+    // The remembered folder is normalized too (e.g. a bare "F:" saved by an older version)
+    TestContext ctx;
+    HomeHubViewModel vm(*ctx.repoService, *ctx.groupService, *ctx.workspaceService, nullptr);
+    vm.setLastCloneDestinationPath(QStringLiteral("F:"));
+    CHECK(vm.lastCloneDestinationPath() == QStringLiteral("F:/"));
+
+    // A relative destination is refused before cloning anything
+    ensureQtApp();
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+    auto& hub = bootstrap.homeHubViewModel();
+    hub.cloneRepositoryAsync(QStringLiteral("https://example.invalid/team/repo.git"), QStringLiteral("repos"),
+                             QStringLiteral("repo"));
+    CHECK_FALSE(hub.isCloning());
+    CHECK(hub.lastError().contains(QStringLiteral("full path")));
+    CHECK_FALSE(std::filesystem::exists(std::filesystem::current_path() / "repos"));
+}

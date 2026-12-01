@@ -31,7 +31,8 @@ namespace gf::desktop
         auto allRepos = m_repoService.getAllRepositories();
         if (allRepos.has_value() && !allRepos->empty())
         {
-            m_lastCloneDestinationPath = QString::fromStdString(allRepos->front().localPath.parent_path().string());
+            m_lastCloneDestinationPath = normalizeCloneParentPath(
+                QString::fromStdString(allRepos->front().localPath.parent_path().string()));
         }
         refreshAll();
     }

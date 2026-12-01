@@ -4171,7 +4171,7 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
 <context>
     <name>HomeHubViewModel</name>
     <message>
-        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+215"/>
+        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+216"/>
         <source>The repository path cannot be empty</source>
         <translation>Il percorso del repository non può essere vuoto</translation>
     </message>
@@ -4255,7 +4255,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository non trovato</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_clone.cpp" line="+58"/>
+        <location filename="../viewmodels/home_hub_clone.cpp" line="+41"/>
         <source>Clone failed: the SSH key is not accepted by %1.</source>
         <translation>Clone non riuscito: la chiave SSH non è accettata da %1.</translation>
     </message>
@@ -4331,7 +4331,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Specificare una cartella di destinazione locale valida</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+6"/>
+        <source>The destination folder must be a full path (for example C:/Projects): %1</source>
+        <translation>La cartella di destinazione deve essere un percorso completo (ad esempio C:/Progetti): %1</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Starting clone from %1...</source>
         <translation>Avvio clonazione da %1...</translation>
     </message>
@@ -4341,7 +4346,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
     <message>
-        <location line="+58"/>
+        <location line="+83"/>
         <source>Opened in the file manager: %1</source>
         <translation>Aperto nel gestore file: %1</translation>
     </message>

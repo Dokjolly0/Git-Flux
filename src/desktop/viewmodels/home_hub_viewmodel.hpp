@@ -112,6 +112,10 @@ namespace gf::desktop
 
         [[nodiscard]] QString lastCloneDestinationPath() const noexcept { return m_lastCloneDestinationPath; }
     Q_INVOKABLE void setLastCloneDestinationPath(const QString& path);
+        /// Clone destination folder as typed or picked (path or file:// URL) -> clean path with '/' separators.
+        /// A bare drive ("F:", "F:\\") becomes its root "F:/": on Windows "F:" alone means the current folder
+        /// of drive F, so "F:" + "repo" would land in the app's working directory.
+        [[nodiscard]] static QString normalizeCloneParentPath(const QString& rawParent);
 
         [[nodiscard]] bool showRepositories() const noexcept { return m_showRepositories; }
         void setShowRepositories(bool show);

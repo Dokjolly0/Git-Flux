@@ -19,8 +19,10 @@ namespace gf::desktop
         applyColumnVisibility(HomeColumn::Groups, m_settings->showGroups());
         applyColumnVisibility(HomeColumn::Workspaces, m_settings->showWorkspaces());
 
-        const auto applyCloneFolder = [this](const QString& folder)
+        const auto applyCloneFolder = [this](const QString& rawFolder)
         {
+            // Also repairs a folder saved before the normalization (e.g. a bare "F:")
+            const QString folder = normalizeCloneParentPath(rawFolder);
             if (folder.isEmpty() || folder == m_lastCloneDestinationPath) return;
             m_lastCloneDestinationPath = folder;
             emit lastCloneDestinationPathChanged(m_lastCloneDestinationPath);

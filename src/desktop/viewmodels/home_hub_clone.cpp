@@ -7,6 +7,8 @@
 
 #include <QDebug>
 #include <QDesktopServices>
+#include <QDir>
+#include <QRegularExpression>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
@@ -20,25 +22,6 @@ namespace gf::desktop
 {
     namespace
     {
-        [[nodiscard]] QString normalizeCloneParentPath(const QString& rawParent)
-        {
-            QString cleanParent = rawParent.trimmed();
-            if (const QUrl parentUrl(cleanParent); parentUrl.isLocalFile())
-            {
-                cleanParent = parentUrl.toLocalFile();
-            }
-            else if (cleanParent.startsWith(QLatin1String("file://")))
-            {
-                cleanParent = cleanParent.sliced(7);
-            }
-            while (cleanParent.length() > 1 &&
-                   (cleanParent.endsWith(QLatin1Char('/')) || cleanParent.endsWith(QLatin1Char('\\'))))
-            {
-                cleanParent.chop(1);
-            }
-            return cleanParent;
-        }
-
         [[nodiscard]] QString formatCloneFailureMessage(const gf::git::ports::GitOpsError& error,
                                                         const std::filesystem::path& targetPath,
                                                         const gf::core::git::bl::RemoteAccessIssue issue,
@@ -135,6 +118,14 @@ namespace gf::desktop
         if (cleanParent.isEmpty())
         {
             failEarly(QCoreApplication::translate("HomeHubViewModel", "Specify a valid local destination folder"));
+            return;
+        }
+        // A relative folder would resolve against the app's working directory (where it was started from)
+        if (!QDir::isAbsolutePath(cleanParent))
+        {
+            failEarly(QCoreApplication::translate("HomeHubViewModel",
+                                                  "The destination folder must be a full path (for example C:/Projects): %1")
+                          .arg(cleanParent));
             return;
         }
 
@@ -246,9 +237,34 @@ namespace gf::desktop
         }).detach();
     }
 
+    QString HomeHubViewModel::normalizeCloneParentPath(const QString& rawParent)
+    {
+        QString cleanParent = rawParent.trimmed();
+        if (const QUrl parentUrl(cleanParent); parentUrl.isLocalFile())
+        {
+            cleanParent = parentUrl.toLocalFile();
+        }
+        else if (cleanParent.startsWith(QLatin1String("file://")))
+        {
+            cleanParent = cleanParent.sliced(7);
+        }
+        if (cleanParent.isEmpty())
+        {
+            return {};
+        }
+        // cleanPath drops trailing separators but keeps a root ("/", "F:/")
+        cleanParent = QDir::cleanPath(QDir::fromNativeSeparators(cleanParent));
+        static const QRegularExpression bareDrive(QStringLiteral("^[A-Za-z]:$"));
+        if (bareDrive.match(cleanParent).hasMatch())
+        {
+            cleanParent += QLatin1Char('/');
+        }
+        return cleanParent;
+    }
+
     void HomeHubViewModel::setLastCloneDestinationPath(const QString& path)
     {
-        const QString trimmed = path.trimmed();
+        const QString trimmed = normalizeCloneParentPath(path);
         if (trimmed.isEmpty() || m_lastCloneDestinationPath == trimmed) return;
         m_lastCloneDestinationPath = trimmed;
         emit lastCloneDestinationPathChanged(m_lastCloneDestinationPath);
