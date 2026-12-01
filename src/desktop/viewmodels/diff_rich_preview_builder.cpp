@@ -213,7 +213,7 @@ namespace gf::desktop
         {
             m_fileKind = QStringLiteral("binary");
             m_formatBadge = QStringLiteral("BINARY");
-            m_formatDescription = QStringLiteral("File binario");
+            m_formatDescription = QCoreApplication::translate("DiffFileInspector", "Binary file");
         }
     }
 

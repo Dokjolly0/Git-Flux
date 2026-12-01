@@ -564,12 +564,12 @@
     </message>
     <message>
         <location line="+11"/>
-        <location line="+59"/>
+        <location line="+60"/>
         <source>Hide</source>
         <translation>Nascondi</translation>
     </message>
     <message>
-        <location line="-58"/>
+        <location line="-59"/>
         <source>Edit token</source>
         <translation>Modifica Token</translation>
     </message>
@@ -579,7 +579,7 @@
         <translation>+ Inserisci Token</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+45"/>
         <source>Checking the SSH key on %1…</source>
         <translation>Verifica della chiave SSH su %1…</translation>
     </message>
@@ -608,12 +608,12 @@
     <name>CloneRepositoryModal</name>
     <message>
         <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+11"/>
-        <location line="+229"/>
+        <location line="+230"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
     <message>
-        <location line="-192"/>
+        <location line="-193"/>
         <source>Key copied to the clipboard</source>
         <translation>Chiave copiata negli appunti</translation>
     </message>
@@ -633,7 +633,7 @@
         <translation>Protocollo impostato su HTTPS</translation>
     </message>
     <message>
-        <location line="+127"/>
+        <location line="+128"/>
         <source>Select the local destination folder</source>
         <translation>Seleziona cartella di destinazione locale</translation>
     </message>
@@ -2677,12 +2677,237 @@ Autore: %1</translation>
 <context>
     <name>DiffFileInspector</name>
     <message>
-        <location filename="../services/diff_file_inspector.cpp" line="+598"/>
+        <location filename="../services/diff_file_inspector.cpp" line="+424"/>
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Page %1 B • %2 pages • %3</source>
+        <translation>Pagina %1 B • %2 pagine • %3</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Executable</source>
+        <translation>Eseguibile</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Relocatable</source>
+        <translation>Rilocabile</translation>
+    </message>
+    <message>
+        <location line="+128"/>
+        <source>SVG vector graphics</source>
+        <translation>Grafica vettoriale SVG</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>PNG image</source>
+        <translation>Immagine PNG</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>JPEG image</source>
+        <translation>Immagine JPEG</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>GIF image</source>
+        <translation>Immagine GIF</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>WebP image</source>
+        <translation>Immagine WebP</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>ICO icon</source>
+        <translation>Icona ICO</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Bitmap image</source>
+        <translation>Immagine Bitmap</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>TIFF image</source>
+        <translation>Immagine TIFF</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 image</source>
+        <translation>Immagine %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>PDF document</source>
+        <translation>Documento PDF</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Font</source>
+        <translation>Font tipografico</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 web font</source>
+        <translation>Web font %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Word document (OpenXML)</source>
+        <translation>Documento Word (OpenXML)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Excel spreadsheet (OpenXML)</source>
         <translation>Foglio di calcolo Excel (OpenXML)</translation>
     </message>
     <message>
-        <location line="+323"/>
+        <location line="+2"/>
+        <source>PowerPoint presentation (OpenXML)</source>
+        <translation>Presentazione PowerPoint (OpenXML)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>OpenDocument document</source>
+        <translation>Documento OpenDocument</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 archive</source>
+        <translation>Archivio %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>ZIP archive</source>
+        <translation>Archivio ZIP</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 archive / package</source>
+        <translation>Archivio / pacchetto %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>WAV audio</source>
+        <translation>Audio WAV</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 audio</source>
+        <translation>Audio %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 video</source>
+        <translation>Video %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>SQLite database</source>
+        <translation>Database SQLite</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>ELF binary / library</source>
+        <translation>Binario / libreria ELF</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>WebAssembly module</source>
+        <translation>Modulo WebAssembly</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Windows executable / library</source>
+        <translation>Eseguibile / libreria Windows</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Compiled %1 file</source>
+        <translation>File compilato %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 document</source>
+        <translation>Documento %1</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>0 B (unchanged)</source>
+        <translation>0 B (invariata)</translation>
+    </message>
+    <message>
+        <location line="+88"/>
+        <source>Files in the archive</source>
+        <translation>File nell&apos;archivio</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>PDF version</source>
+        <translation>Versione PDF</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pages (estimate)</source>
+        <translation>Pagine (stima)</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Title</source>
+        <translation>Titolo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Author</source>
+        <translation>Autore</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Audio stream</source>
+        <translation>Stream audio</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Duration</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>SQLite structure</source>
+        <translation>Struttura SQLite</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>ELF target</source>
+        <translation>Target ELF</translation>
+    </message>
+    <message>
+        <location line="+40"/>
+        <source>File larger than %1: the preview is limited to the metadata and the first bytes.</source>
+        <translation>File superiore a %1: anteprima limitata ai metadati e ai primi byte.</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Format</source>
+        <translation>Formato</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Size</source>
+        <translation>Dimensione</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Resolution</source>
+        <translation>Risoluzione</translation>
+    </message>
+    <message>
+        <location line="+3"/>
         <source>Depth / Alpha</source>
         <translation>Profondità / Alpha</translation>
     </message>
@@ -2691,6 +2916,12 @@ Autore: %1</translation>
         <location line="+3"/>
         <source> (with transparency)</source>
         <translation> (con trasparenza)</translation>
+    </message>
+    <message>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+216"/>
+        <location filename="../services/diff_file_inspector.cpp" line="-289"/>
+        <source>Binary file</source>
+        <translation>File binario</translation>
     </message>
 </context>
 <context>
@@ -2837,7 +3068,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewModel</name>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+431"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+215"/>
         <source>Unable to load the full file (%1) — partial preview.</source>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
@@ -3200,7 +3431,7 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+530"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+535"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
