@@ -459,8 +459,17 @@ Rectangle {
                                                 menuOpenTimer.stop();
                                             }
                                         }
-                                        // Hidden because the chip lost the hover: not hovered anymore
-                                        onVisibleChanged: if (!visible) tabBarRoot.missingMembersAnchorHovered = false
+                                        // Hidden because the chip lost the hover: not hovered anymore. Shown again with the
+                                        // mouse already on it (no new enter event, e.g. after the bar was hidden): open
+                                        // the menu as if the mouse had just arrived
+                                        onVisibleChanged: {
+                                            if (!visible) {
+                                                tabBarRoot.missingMembersAnchorHovered = false;
+                                            } else if (containsMouse) {
+                                                tabBarRoot.missingMembersAnchorHovered = true;
+                                                menuOpenTimer.restart();
+                                            }
+                                        }
 
                                         // Several missing members: resting on the "+" opens the menu
                                         Timer {

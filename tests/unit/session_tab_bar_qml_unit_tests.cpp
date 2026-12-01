@@ -217,6 +217,9 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     };
     const auto hoverPlus = [&]
     {
+        // Come from outside the bar, as a user does
+        QTest::mouseMove(&window, QPoint(1100, 280));
+        QTest::qWait(20);
         QTest::mouseMove(&window, onChipLabel);
         QTest::qWait(30);
         REQUIRE(addButton->isVisible());
