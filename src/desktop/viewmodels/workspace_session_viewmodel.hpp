@@ -147,6 +147,10 @@ namespace gf::desktop
     Q_INVOKABLE void openWorkspace(const QString& workspaceId);
     Q_INVOKABLE void closeTab(int index);
     Q_INVOKABLE void closeAllTabs();
+        /// Closes every tab clustered under groupId (tabs whose primary group is groupId).
+        Q_INVOKABLE void closeTabsInGroup(const QString& groupId);
+        /// Closes the group cluster of the active tab; false when the active tab is ungrouped.
+        Q_INVOKABLE bool closeActiveGroupTabs();
     Q_INVOKABLE void refreshActiveTab();
         void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();
@@ -181,6 +185,8 @@ namespace gf::desktop
         void rebuildAllTabGroups();
         void persistWorkspaceSession() const;
         void addTabInternal(const QString& repoId, const QString& name, const QString& path);
+        /// Stops the watcher and the terminals of a tab that is about to be removed.
+        void releaseTabResources(const SessionTabItem& tab);
         void onCommitSucceeded(const QString& sha, const QString& summary);
         void onFsDebouncedBatch(const gf::git::bo::FsDebouncedBatch& batch);
         void onWorkingTreeRefreshed(const QString& repoPath);

@@ -171,12 +171,11 @@ Rectangle {
                         color: closeWsBtn.containsMouse ? tabBarRoot.theme.danger : Qt.alpha(workspaceBadge.wsAccent, 0.90)
                     }
                     ToolTip.visible: closeWsBtn.containsMouse
-                    ToolTip.text: qsTr("Close workspace and return to Home")
+                    ToolTip.text: qsTr("Close workspace and return to Home (Ctrl+Shift+W)")
                     onClicked: {
                         if (tabBarRoot.sessionVm) {
                             tabBarRoot.sessionVm.closeAllTabs();
                         }
-                        tabBarRoot.returnToHomeRequested();
                     }
                 }
             }
@@ -259,6 +258,7 @@ Rectangle {
 
                                 RowLayout {
                                     id: groupChipRow
+                                    z: 1
                                     anchors.centerIn: parent
                                     spacing: 5
 
@@ -298,6 +298,39 @@ Rectangle {
                                         name: clusterBox.isCollapsed ? "chevron-right" : "chevron-down"
                                         size: 12
                                         color: Qt.alpha(clusterBox.clusterColor, 0.95)
+                                    }
+
+                                    // Close every tab of the group
+                                    MouseArea {
+                                        id: closeGroupMa
+                                        visible: groupChipMa.containsMouse || containsMouse
+                                        Layout.preferredWidth: 16
+                                        Layout.preferredHeight: 16
+                                        Layout.alignment: Qt.AlignVCenter
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: 4
+                                            color: closeGroupMa.containsMouse ? tabBarRoot.theme.dangerBg : "transparent"
+                                        }
+                                        FluxIcon {
+                                            anchors.centerIn: parent
+                                            theme: tabBarRoot.theme
+                                            name: "close"
+                                            size: 11
+                                            color: closeGroupMa.containsMouse ? tabBarRoot.theme.dangerText : Qt.alpha(clusterBox.clusterColor, 0.95)
+                                        }
+
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: qsTr("Close all tabs of group \"%1\" (Ctrl+Alt+W on the active group)").arg(clusterBox.clusterGroupName)
+                                        // Closing destroys this delegate: nothing may run after the call
+                                        onClicked: {
+                                            if (tabBarRoot.sessionVm) {
+                                                tabBarRoot.sessionVm.closeTabsInGroup(clusterBox.clusterGroupId);
+                                            }
+                                        }
                                     }
                                 }
 
@@ -469,14 +502,14 @@ Rectangle {
                                                 color: closeTabBtn.containsMouse ? tabBarRoot.theme.dangerText : tabBarRoot.theme.textMuted
                                             }
 
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.delay: 350
+                                            ToolTip.text: qsTr("Close tab (Ctrl+W)")
+                                            // Closing destroys this delegate: nothing may run after closeTab. Returning to the
+                                            // Home when the last tab closes is handled by main.qml.
                                             onClicked: {
-                                                const vm = tabBarRoot.sessionVm;
-                                                const closeIdx = tabRect.realTabIndex;
-                                                if (vm) {
-                                                    vm.closeTab(closeIdx);
-                                                    if (!vm.hasOpenTabs) {
-                                                        tabBarRoot.returnToHomeRequested();
-                                                    }
+                                                if (tabBarRoot.sessionVm) {
+                                                    tabBarRoot.sessionVm.closeTab(tabRect.realTabIndex);
                                                 }
                                             }
                                         }

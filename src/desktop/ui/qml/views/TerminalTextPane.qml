@@ -242,6 +242,14 @@ Flickable {
             }
         }
 
+        Keys.onShortcutOverride: function (event) {
+            // Ctrl+W belongs to the terminal while it has focus: keep the global "close repository tab" shortcut out
+            if ((event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) === Qt.ControlModifier
+                    && event.key === Qt.Key_W) {
+                event.accepted = true;
+            }
+        }
+
         Keys.onPressed: function (event) {
             flickRoot.tabShortcutRequested(event);
             if (event.accepted) return;

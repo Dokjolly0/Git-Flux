@@ -493,45 +493,36 @@ namespace gf::desktop
         setActiveTabIndex(static_cast<int>(m_tabs.size() - 1));
     }
 
+    void WorkspaceSessionViewModel::releaseTabResources(const SessionTabItem& tab)
+    {
+        if (m_watcherService && !tab.path.isEmpty())
+        {
+            [[maybe_unused]] auto res = m_watcherService->stopWatching(std::filesystem::path(tab.path.toStdString()));
+        }
+        if (m_terminalVm)
+        {
+            m_terminalVm->closeRepositoryTerminals(tab.repoId, tab.path);
+        }
+    }
+
     void WorkspaceSessionViewModel::closeTab(int index)
     {
         if (index < 0 || index >= static_cast<int>(m_tabs.size()))
         {
             return;
         }
-
-        const QString closedRepoId = m_tabs[static_cast<std::size_t>(index)].repoId;
-        QString closedPath = m_tabs[static_cast<std::size_t>(index)].path;
-        if (m_watcherService && !closedPath.isEmpty())
+        if (m_tabs.size() == 1)
         {
-            [[maybe_unused]] auto res = m_watcherService->stopWatching(std::filesystem::path(closedPath.toStdString()));
-        }
-        if (m_terminalVm)
-        {
-            m_terminalVm->closeRepositoryTerminals(closedRepoId, closedPath);
+            // Last tab: full session reset (commit diff, stash, conflicts, rebase state, terminals)
+            closeAllTabs();
+            return;
         }
 
+        releaseTabResources(m_tabs[static_cast<std::size_t>(index)]);
         m_tabs.erase(m_tabs.begin() + index);
         emit tabsChanged();
 
-        if (m_tabs.empty())
-        {
-            m_currentWorkspaceId.clear();
-            m_preferredGroupOrder.clear();
-            if (!m_currentGroupName.isEmpty() || !m_currentGroupColor.isEmpty() || m_sessionKind != QStringLiteral("single"))
-            {
-                m_currentGroupName.clear();
-                m_currentGroupColor.clear();
-                m_sessionKind = QStringLiteral("single");
-                emit currentGroupNameChanged();
-            }
-            m_activeTabIndex = -1;
-            m_workingTree.refresh({});
-            m_diffViewer.clear();
-            m_branchManager.setRepositoryPath({});
-            emit activeTabChanged();
-        }
-        else if (index < m_activeTabIndex)
+        if (index < m_activeTabIndex)
         {
             --m_activeTabIndex;
             persistWorkspaceSession();
@@ -551,6 +542,82 @@ namespace gf::desktop
         {
             persistWorkspaceSession();
         }
+    }
+
+    void WorkspaceSessionViewModel::closeTabsInGroup(const QString& groupId)
+    {
+        if (groupId.isEmpty())
+        {
+            return;
+        }
+
+        std::vector<int> closing;
+        for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+        {
+            if (m_tabs[static_cast<std::size_t>(i)].primaryGroupId == groupId)
+            {
+                closing.push_back(i);
+            }
+        }
+        if (closing.empty())
+        {
+            return;
+        }
+        if (closing.size() == m_tabs.size())
+        {
+            closeAllTabs();
+            return;
+        }
+
+        const int oldActive = m_activeTabIndex;
+        const bool activeClosed = std::ranges::find(closing, oldActive) != closing.end();
+        const QString activeRepoId = (oldActive >= 0 && !activeClosed)
+            ? m_tabs[static_cast<std::size_t>(oldActive)].repoId
+            : QString();
+        // Tabs before the old active one that survive: the closed active tab is replaced by its nearest neighbour
+        const auto closedBeforeActive = std::ranges::count_if(closing, [oldActive](int i) { return i < oldActive; });
+
+        for (auto it = closing.rbegin(); it != closing.rend(); ++it)
+        {
+            releaseTabResources(m_tabs[static_cast<std::size_t>(*it)]);
+            m_tabs.erase(m_tabs.begin() + *it);
+        }
+        emit tabsChanged();
+
+        if (activeClosed)
+        {
+            const int next = std::clamp(oldActive - static_cast<int>(closedBeforeActive),
+                                        0, static_cast<int>(m_tabs.size()) - 1);
+            m_activeTabIndex = -1; // force the refresh of the new active repository
+            setActiveTabIndex(next);
+            return;
+        }
+
+        for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+        {
+            if (m_tabs[static_cast<std::size_t>(i)].repoId == activeRepoId)
+            {
+                m_activeTabIndex = i;
+                break;
+            }
+        }
+        persistWorkspaceSession();
+        emit activeTabChanged();
+    }
+
+    bool WorkspaceSessionViewModel::closeActiveGroupTabs()
+    {
+        if (m_activeTabIndex < 0 || m_activeTabIndex >= static_cast<int>(m_tabs.size()))
+        {
+            return false;
+        }
+        const QString groupId = m_tabs[static_cast<std::size_t>(m_activeTabIndex)].primaryGroupId;
+        if (groupId.isEmpty())
+        {
+            return false;
+        }
+        closeTabsInGroup(groupId);
+        return true;
     }
 
     void WorkspaceSessionViewModel::closeAllTabs()

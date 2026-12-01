@@ -473,6 +473,34 @@ TEST_CASE("WorkspaceSessionViewModel clusters tabs by group and exposes multi-gr
     CHECK(sessionVm.currentGroupName() == QStringLiteral("Main Workstation"));
     CHECK(sessionVm.currentGroupColor() == QStringLiteral("#FBBF24"));
 
+    // Closing the active group: no-op on an ungrouped tab
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+    CHECK_FALSE(sessionVm.closeActiveGroupTabs());
+    CHECK(sessionVm.tabs().size() == 4);
+
+    // Closing the Backend cluster (api + shared-core) while shared-core is active moves to the nearest survivor
+    sessionVm.setActiveTabIndex(1);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("shared-core"));
+    CHECK(sessionVm.closeActiveGroupTabs());
+    REQUIRE(sessionVm.tabs().size() == 2);
+    CHECK(sessionVm.activeTabIndex() == 0);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("pos-ui"));
+    CHECK(sessionVm.tabClusters().size() == 2);
+
+    // Closing a group that does not hold the active tab keeps the active repository
+    sessionVm.setActiveTabIndex(1);
+    sessionVm.closeTabsInGroup(QString::fromStdString(grpPos.id.value()));
+    REQUIRE(sessionVm.tabs().size() == 1);
+    CHECK(sessionVm.activeTabIndex() == 0);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+
+    // Closing the last tab resets the whole session
+    sessionVm.closeTab(0);
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+    CHECK(sessionVm.activeTabIndex() == -1);
+    CHECK(sessionVm.sessionKind() == QStringLiteral("single"));
+    CHECK(sessionVm.currentGroupName().isEmpty());
+
     sessionVm.closeAllTabs();
     std::filesystem::remove_all(baseDir, ec);
 }

@@ -97,6 +97,17 @@ ApplicationWindow {
         onSettingsRequested: settingsModal.open()
     }
 
+    // Whatever closed the last tab (tab close button, group close, shortcuts), the session view has nothing
+    // left to show: go back to the Home. Handled here and not in the tab delegate, which is destroyed by the close.
+    Connections {
+        target: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+        function onTabsChanged() {
+            if (appWindow.currentView === "session" && !workspaceSessionVm.hasOpenTabs) {
+                appWindow.currentView = "home";
+            }
+        }
+    }
+
     // Application settings, reachable from both the Home and the session view
     SettingsModal {
         id: settingsModal
@@ -188,6 +199,34 @@ ApplicationWindow {
             if (typeof terminalSessionVm !== "undefined" && terminalSessionVm) {
                 terminalSessionVm.toggleVisible();
             }
+        }
+    }
+
+    // Close the active repository tab (Ctrl+W). The terminal keeps Ctrl+W for its own tabs while it has focus
+    // (it accepts the ShortcutOverride, so this shortcut does not fire there).
+    Shortcut {
+        sequence: "Ctrl+W"
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeTab(workspaceSessionVm.activeTabIndex);
+        }
+    }
+
+    // Close all tabs (Ctrl+Shift+W)
+    Shortcut {
+        sequence: "Ctrl+Shift+W"
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeAllTabs();
+        }
+    }
+
+    // Close the tabs of the active tab's group (Ctrl+Alt+W); no-op when the active tab is ungrouped
+    Shortcut {
+        sequence: "Ctrl+Alt+W"
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeActiveGroupTabs();
         }
     }
 
