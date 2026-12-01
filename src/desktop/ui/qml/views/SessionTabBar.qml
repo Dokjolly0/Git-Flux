@@ -17,6 +17,18 @@ Rectangle {
     signal quickOpenRequested()
     signal settingsRequested()
 
+    // One missing member opens at once; several open a menu: all of them, or one by one
+    function openMissingMembers(groupId, members, anchorItem) {
+        if (!sessionVm || !members || members.length === 0) return;
+        if (members.length === 1) {
+            sessionVm.openGroupMember(members[0].repoId);
+            return;
+        }
+        missingMembersMenu.groupId = groupId;
+        missingMembersMenu.members = members;
+        missingMembersMenu.popup(anchorItem, 0, anchorItem.height + 4);
+    }
+
     function isGroupCollapsed(groupId) {
         return Boolean(groupId && collapsedGroupIds && collapsedGroupIds[groupId] === true);
     }
@@ -219,6 +231,10 @@ Rectangle {
                         readonly property var clusterTabs: (clusterData && clusterData.tabs) ? clusterData.tabs : []
                         readonly property bool isCollapsed: !isUngrouped && tabBarRoot.isGroupCollapsed(clusterGroupId)
                         readonly property bool isClusterHovered: !isUngrouped && tabBarRoot.hoveredGroupId === clusterGroupId
+                        // Members of the group not open in any tab ({repoId, name}, in the group's order)
+                        readonly property var missingMembers: (clusterData && clusterData.missingMembers) ? clusterData.missingMembers : []
+                        readonly property int memberCount: (clusterData && clusterData.memberCount) ? clusterData.memberCount : 0
+                        readonly property int openMemberCount: (clusterData && clusterData.openMemberCount) ? clusterData.openMemberCount : 0
 
                         Layout.preferredHeight: 36
                         Layout.alignment: Qt.AlignVCenter
@@ -255,10 +271,9 @@ Rectangle {
                                 border.color: Qt.alpha(clusterBox.clusterColor, chipHover.hovered ? 0.90 : 0.48)
                                 border.width: 1
 
-                                // Hover of the whole chip, close button included (a MouseArea would lose it over the
-                                // button and hide it). The chip's content never changes width with the hover: the
-                                // chevron and the close button keep their room and only fade in, so nothing moves
-                                // under the cursor.
+                                // Hover of the whole chip, buttons included: a MouseArea loses it over the buttons (they are
+                                // MouseAreas on top), which hid them and shrank the chip under the cursor. The chip grows to
+                                // the right when hovered and keeps its size while the cursor is anywhere on it.
                                 HoverHandler {
                                     id: chipHover
                                     onHoveredChanged: {
@@ -294,8 +309,10 @@ Rectangle {
                                         font.bold: true
                                     }
 
+                                    // Collapsed: number of tabs. Members missing: "open/total" (e.g. 2/4)
                                     Rectangle {
-                                        visible: clusterBox.isCollapsed && clusterBox.clusterTabs.length > 0
+                                        visible: (clusterBox.isCollapsed && clusterBox.clusterTabs.length > 0)
+                                            || clusterBox.missingMembers.length > 0
                                         height: 15
                                         implicitWidth: collapsedCountText.implicitWidth + 8
                                         radius: 7.5
@@ -303,7 +320,9 @@ Rectangle {
                                         Text {
                                             id: collapsedCountText
                                             anchors.centerIn: parent
-                                            text: String(clusterBox.clusterTabs.length)
+                                            text: clusterBox.missingMembers.length > 0
+                                                ? clusterBox.openMemberCount + "/" + clusterBox.memberCount
+                                                : String(clusterBox.clusterTabs.length)
                                             color: tabBarRoot.theme.textPrimary
                                             font.pixelSize: 9
                                             font.bold: true
@@ -311,20 +330,49 @@ Rectangle {
                                     }
 
                                     FluxIcon {
-                                        opacity: (clusterBox.isCollapsed || chipHover.hovered) ? 1 : 0
+                                        visible: clusterBox.isCollapsed || chipHover.hovered
                                         theme: tabBarRoot.theme
                                         name: clusterBox.isCollapsed ? "chevron-right" : "chevron-down"
                                         size: 12
                                         color: Qt.alpha(clusterBox.clusterColor, 0.95)
                                     }
 
+                                    // Open the members of the group that are not open: one directly, several from a menu
+                                    MouseArea {
+                                        id: addMembersMa
+                                        objectName: "groupAddButton_" + clusterBox.clusterGroupId
+                                        visible: clusterBox.missingMembers.length > 0 && chipHover.hovered
+                                        Layout.preferredWidth: 16
+                                        Layout.preferredHeight: 16
+                                        Layout.alignment: Qt.AlignVCenter
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: 4
+                                            color: addMembersMa.containsMouse ? Qt.alpha(clusterBox.clusterColor, 0.30) : "transparent"
+                                        }
+                                        FluxIcon {
+                                            anchors.centerIn: parent
+                                            theme: tabBarRoot.theme
+                                            name: "add"
+                                            size: 12
+                                            color: addMembersMa.containsMouse ? tabBarRoot.theme.textPrimary : Qt.alpha(clusterBox.clusterColor, 0.95)
+                                        }
+
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: clusterBox.missingMembers.length === 1
+                                            ? qsTr("Open %1, the only repository of group \"%2\" not open yet").arg(clusterBox.missingMembers[0].name).arg(clusterBox.clusterGroupName)
+                                            : qsTr("Open the repositories of group \"%1\" that are not open (%2)").arg(clusterBox.clusterGroupName).arg(clusterBox.missingMembers.length)
+                                        onClicked: tabBarRoot.openMissingMembers(clusterBox.clusterGroupId, clusterBox.missingMembers, addMembersMa)
+                                    }
+
                                     // Close every tab of the group
                                     MouseArea {
                                         id: closeGroupMa
                                         objectName: "groupCloseButton_" + clusterBox.clusterGroupId
-                                        // Clickable only while shown: a click on the empty slot must not close the group
-                                        opacity: chipHover.hovered ? 1 : 0
-                                        enabled: chipHover.hovered
+                                        visible: chipHover.hovered
                                         Layout.preferredWidth: 16
                                         Layout.preferredHeight: 16
                                         Layout.alignment: Qt.AlignVCenter
@@ -570,6 +618,35 @@ Rectangle {
             hoverBorderColor: tabBarRoot.theme.borderHighlight
             tooltipText: qsTr("Settings")
             onClicked: tabBarRoot.settingsRequested()
+        }
+    }
+
+    // Missing members of a group (the "+" of the group chip). Lives here, not in the chip: opening repositories
+    // rebuilds the chips.
+    FluxMenu {
+        id: missingMembersMenu
+        objectName: "missingMembersMenu"
+        property string groupId: ""
+        property var members: []
+
+        FluxMenuItem {
+            objectName: "openAllMissingMembersItem"
+            text: qsTr("Open all missing (%1)").arg(missingMembersMenu.members.length)
+            iconName: "add"
+            onTriggered: if (tabBarRoot.sessionVm) tabBarRoot.sessionVm.openMissingGroupMembers(missingMembersMenu.groupId)
+        }
+        FluxMenuSeparator {}
+        Instantiator {
+            model: missingMembersMenu.members
+            delegate: FluxMenuItem {
+                required property var modelData
+                objectName: "missingMember_" + modelData.name
+                text: modelData.name
+                iconName: "repository"
+                onTriggered: if (tabBarRoot.sessionVm) tabBarRoot.sessionVm.openGroupMember(modelData.repoId)
+            }
+            onObjectAdded: (index, object) => missingMembersMenu.insertItem(index + 2, object)
+            onObjectRemoved: (index, object) => missingMembersMenu.removeItem(object)
         }
     }
 }

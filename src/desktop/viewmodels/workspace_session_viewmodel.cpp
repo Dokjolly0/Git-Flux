@@ -260,6 +260,41 @@ namespace gf::desktop
         return list;
     }
 
+    void WorkspaceSessionViewModel::appendGroupMembership(QVariantMap& cluster, const QString& groupId) const
+    {
+        // Group size and the members not open in any tab (whatever cluster shows them), in the group's order
+        int memberCount = 0;
+        QVariantList missing;
+        if (m_groupService && !groupId.isEmpty())
+        {
+            if (const auto groupRes = m_groupService->getGroup(groups::bo::GroupId{groupId.toStdString()});
+                groupRes && groupRes->has_value())
+            {
+                for (const auto& repoId : (**groupRes).repositoryIds)
+                {
+                    auto repoRes = m_repoService.getRepository(repoId);
+                    if (!repoRes || !repoRes->has_value())
+                    {
+                        continue; // no longer in the catalog
+                    }
+                    ++memberCount;
+                    const QString id = QString::fromStdString(repoId.value());
+                    if (std::ranges::any_of(m_tabs, [&id](const SessionTabItem& t) { return t.repoId == id; }))
+                    {
+                        continue;
+                    }
+                    QVariantMap m;
+                    m[QStringLiteral("repoId")] = id;
+                    m[QStringLiteral("name")] = QString::fromStdString((*repoRes)->displayName);
+                    missing.append(m);
+                }
+            }
+        }
+        cluster[QStringLiteral("memberCount")] = memberCount;
+        cluster[QStringLiteral("openMemberCount")] = memberCount - static_cast<int>(missing.size());
+        cluster[QStringLiteral("missingMembers")] = missing;
+    }
+
     QVariantList WorkspaceSessionViewModel::tabClusters() const
     {
         struct ClusterBucket
@@ -331,6 +366,7 @@ namespace gf::desktop
                 cTabs.append(buildTabVariantMap(m_tabs[static_cast<std::size_t>(idx)], idx));
             }
             cMap[QStringLiteral("tabs")] = cTabs;
+            appendGroupMembership(cMap, bucket.groupId);
             result.append(cMap);
         }
         return result;
@@ -511,10 +547,11 @@ namespace gf::desktop
         {
             return;
         }
+        rememberClosedTabs({m_tabs[static_cast<std::size_t>(index)].repoId});
         if (m_tabs.size() == 1)
         {
             // Last tab: full session reset (commit diff, stash, conflicts, rebase state, terminals)
-            closeAllTabs();
+            clearAllTabs();
             return;
         }
 
@@ -563,9 +600,15 @@ namespace gf::desktop
         {
             return;
         }
+        QStringList closedIds;
+        for (const int i : closing)
+        {
+            closedIds << m_tabs[static_cast<std::size_t>(i)].repoId;
+        }
+        rememberClosedTabs(closedIds);
         if (closing.size() == m_tabs.size())
         {
-            closeAllTabs();
+            clearAllTabs();
             return;
         }
 
@@ -621,6 +664,91 @@ namespace gf::desktop
     }
 
     void WorkspaceSessionViewModel::closeAllTabs()
+    {
+        QStringList closedIds;
+        for (const auto& tab : m_tabs)
+        {
+            closedIds << tab.repoId;
+        }
+        rememberClosedTabs(closedIds);
+        clearAllTabs();
+    }
+
+    void WorkspaceSessionViewModel::rememberClosedTabs(const QStringList& repoIds)
+    {
+        QStringList ids;
+        for (const auto& id : repoIds)
+        {
+            if (!id.isEmpty() && !ids.contains(id))
+            {
+                ids << id;
+            }
+        }
+        if (ids.isEmpty())
+        {
+            return;
+        }
+        constexpr std::size_t kMaxClosedEntries = 20;
+        m_closedTabs.push_back(std::move(ids));
+        if (m_closedTabs.size() > kMaxClosedEntries)
+        {
+            m_closedTabs.erase(m_closedTabs.begin());
+        }
+        emit closedTabsChanged();
+    }
+
+    bool WorkspaceSessionViewModel::reopenClosedTabs()
+    {
+        // Skip entries whose repositories are all open again (or no longer registered)
+        while (!m_closedTabs.empty())
+        {
+            const QStringList ids = m_closedTabs.back();
+            m_closedTabs.pop_back();
+            const auto tabCountBefore = m_tabs.size();
+            openRepositories(ids);
+            if (m_tabs.size() != tabCountBefore)
+            {
+                emit closedTabsChanged();
+                return true;
+            }
+        }
+        emit closedTabsChanged();
+        return false;
+    }
+
+    void WorkspaceSessionViewModel::openMissingGroupMembers(const QString& groupId)
+    {
+        if (!m_groupService || groupId.isEmpty())
+        {
+            return;
+        }
+        const auto groupRes = m_groupService->getGroup(groups::bo::GroupId{groupId.toStdString()});
+        if (!groupRes || !groupRes->has_value())
+        {
+            return;
+        }
+        QStringList missing;
+        for (const auto& repoId : (**groupRes).repositoryIds)
+        {
+            const QString id = QString::fromStdString(repoId.value());
+            const bool open = std::ranges::any_of(m_tabs, [&id](const SessionTabItem& t) { return t.repoId == id; });
+            if (!open)
+            {
+                missing << id;
+            }
+        }
+        openRepositories(missing);
+    }
+
+    void WorkspaceSessionViewModel::openGroupMember(const QString& repoId)
+    {
+        if (!repoId.isEmpty())
+        {
+            openRepositories({repoId});
+        }
+    }
+
+    void WorkspaceSessionViewModel::clearAllTabs()
     {
         if (m_watcherService)
         {

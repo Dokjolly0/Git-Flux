@@ -47,6 +47,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Close all tabs"), {{"Ctrl+Shift+W"}}},
             {"tabs.closeGroup", "tabs", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Close the tabs of the active tab's group"), {{"Ctrl+Alt+W"}}},
+            {"tabs.reopenClosed", "tabs", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Reopen the last closed tabs"), {{"Ctrl+Shift+T"}}},
 
             // ---- Commit history
             {"history.search", "history", "window",

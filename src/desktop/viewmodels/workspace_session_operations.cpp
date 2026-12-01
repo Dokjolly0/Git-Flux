@@ -84,7 +84,7 @@ namespace gf::desktop
                                               const QStringList& repoIds,
                                               const QString& groupId)
     {
-        closeAllTabs();
+        clearAllTabs(); // replaces the session: not a close to reopen
         m_sessionKind = QStringLiteral("group");
         m_currentGroupName = groupName;
         m_currentGroupColor.clear();
@@ -134,7 +134,7 @@ namespace gf::desktop
 
         const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
 
-        closeAllTabs();
+        clearAllTabs(); // replaces the session: not a close to reopen
 
         m_sessionKind = QStringLiteral("workspace");
         m_currentWorkspaceId = workspaceId;

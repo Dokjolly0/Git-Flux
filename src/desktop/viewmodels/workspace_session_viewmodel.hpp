@@ -63,6 +63,7 @@ namespace gf::desktop
         Q_PROPERTY(QString activeRepoName READ activeRepoName NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
         Q_PROPERTY(bool hasOpenTabs READ hasOpenTabs NOTIFY tabsChanged)
+        Q_PROPERTY(bool canReopenClosedTabs READ canReopenClosedTabs NOTIFY closedTabsChanged)
         Q_PROPERTY(QString currentGroupName READ currentGroupName NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString currentGroupColor READ currentGroupColor NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString sessionKind READ sessionKind NOTIFY currentGroupNameChanged)
@@ -126,6 +127,7 @@ namespace gf::desktop
         [[nodiscard]] QString activeRepoName() const;
         [[nodiscard]] QString activeRepoPath() const;
         [[nodiscard]] bool hasOpenTabs() const noexcept { return !m_tabs.empty(); }
+        [[nodiscard]] bool canReopenClosedTabs() const noexcept { return !m_closedTabs.empty(); }
         [[nodiscard]] QString currentGroupName() const noexcept { return m_currentGroupName; }
         [[nodiscard]] QString currentGroupColor() const noexcept { return m_currentGroupColor; }
         [[nodiscard]] QString sessionKind() const noexcept { return m_sessionKind; }
@@ -151,6 +153,13 @@ namespace gf::desktop
         Q_INVOKABLE void closeTabsInGroup(const QString& groupId);
         /// Closes the group cluster of the active tab; false when the active tab is ungrouped.
         Q_INVOKABLE bool closeActiveGroupTabs();
+        /// Opens, as extra tabs, the members of groupId that are not open yet (in the group's order).
+        Q_INVOKABLE void openMissingGroupMembers(const QString& groupId);
+        /// Opens one repository as an extra tab (a missing member picked from the group chip menu).
+        Q_INVOKABLE void openGroupMember(const QString& repoId);
+        /// Reopens what the user closed last: a tab, a whole group, or all tabs. Several calls go back in time.
+        /// False when there is nothing to reopen.
+        Q_INVOKABLE bool reopenClosedTabs();
     Q_INVOKABLE void refreshActiveTab();
         void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();
@@ -171,6 +180,7 @@ namespace gf::desktop
         signals :
 
         void tabsChanged();
+        void closedTabsChanged();
         void activeTabChanged();
         void currentGroupNameChanged();
         void terminalChanged();
@@ -187,6 +197,11 @@ namespace gf::desktop
         void addTabInternal(const QString& repoId, const QString& name, const QString& path);
         /// Stops the watcher and the terminals of a tab that is about to be removed.
         void releaseTabResources(const SessionTabItem& tab);
+        /// Records repositories the user closed, as one entry of the reopen history.
+        void rememberClosedTabs(const QStringList& repoIds);
+        /// Empties the session without recording anything (closeAllTabs is the user action that records).
+        void clearAllTabs();
+        void appendGroupMembership(QVariantMap& cluster, const QString& groupId) const;
         void onCommitSucceeded(const QString& sha, const QString& summary);
         void onFsDebouncedBatch(const gf::git::bo::FsDebouncedBatch& batch);
         void onWorkingTreeRefreshed(const QString& repoPath);
@@ -212,6 +227,8 @@ namespace gf::desktop
 
         std::vector<SessionTabItem> m_tabs;
         std::vector<QString> m_preferredGroupOrder;
+        // Repositories closed by the user, one entry per close action (latest last), for reopenClosedTabs()
+        std::vector<QStringList> m_closedTabs;
         int m_activeTabIndex = -1;
         bool m_isRebaseInProgress{false};
         QString m_currentGroupName;

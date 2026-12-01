@@ -204,6 +204,18 @@ ApplicationWindow {
         }
     }
 
+    // Reopens the last closed tab, group or "close all"; also from the Home, after closing every tab.
+    // The terminal keeps the same key (terminal.newTab) while it has focus.
+    Shortcut {
+        sequences: FluxShortcuts.sequences("tabs.reopenClosed")
+        enabled: typeof workspaceSessionVm !== "undefined" && workspaceSessionVm.canReopenClosedTabs
+        onActivated: {
+            if (workspaceSessionVm.reopenClosedTabs()) {
+                appWindow.currentView = "session";
+            }
+        }
+    }
+
     // No-op when the active tab is ungrouped
     Shortcut {
         sequences: FluxShortcuts.sequences("tabs.closeGroup")

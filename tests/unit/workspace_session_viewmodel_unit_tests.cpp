@@ -505,3 +505,116 @@ TEST_CASE("WorkspaceSessionViewModel clusters tabs by group and exposes multi-gr
     std::filesystem::remove_all(baseDir, ec);
 }
 
+
+TEST_CASE("WorkspaceSessionViewModel restores missing group members and reopens closed tabs", "[viewmodel][tabs][groups]")
+{
+    ensureQtApp();
+
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-tab-restore-vm-test";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    for (const char* name : {"alpha", "beta", "gamma", "solo"})
+    {
+        std::filesystem::create_directories(baseDir / name / ".git");
+    }
+
+    auto& repoService = bootstrap.repositoryService();
+    auto& groupService = bootstrap.groupService();
+    auto& homeVm = bootstrap.homeHubViewModel();
+    auto& sessionVm = bootstrap.workspaceSessionViewModel();
+
+    const auto rAlpha = repoService.registerRepository({.localPath = baseDir / "alpha", .displayName = "alpha"}).value();
+    const auto rBeta = repoService.registerRepository({.localPath = baseDir / "beta", .displayName = "beta"}).value();
+    const auto rGamma = repoService.registerRepository({.localPath = baseDir / "gamma", .displayName = "gamma"}).value();
+    const auto rSolo = repoService.registerRepository({.localPath = baseDir / "solo", .displayName = "solo"}).value();
+    const auto id = [](const auto& repo) { return QString::fromStdString(repo.id.value()); };
+
+    REQUIRE(homeVm.createGroup(QStringLiteral("Team"), {id(rAlpha), id(rBeta), id(rGamma)}, QStringLiteral("#F87171")));
+    const auto groups = groupService.getAllGroups().value();
+    REQUIRE(groups.size() == 1);
+    const QString teamId = QString::fromStdString(groups[0].id.value());
+
+    const auto teamCluster = [&]() -> QVariantMap
+    {
+        for (const auto& c : sessionVm.tabClusters())
+        {
+            if (c.toMap().value("groupId").toString() == teamId) return c.toMap();
+        }
+        return {};
+    };
+    const auto missingNames = [](const QVariantMap& cluster)
+    {
+        QStringList names;
+        for (const auto& m : cluster.value("missingMembers").toList()) names << m.toMap().value("name").toString();
+        return names;
+    };
+
+    // One member opened alone: its group cluster knows the size and the missing members, in the group's order
+    sessionVm.openRepository(id(rBeta), QStringLiteral("beta"), QString::fromStdString(rBeta.localPath.string()));
+    auto cluster = teamCluster();
+    REQUIRE_FALSE(cluster.isEmpty());
+    CHECK(cluster.value("memberCount").toInt() == 3);
+    CHECK(cluster.value("openMemberCount").toInt() == 1);
+    CHECK(missingNames(cluster) == QStringList({QStringLiteral("alpha"), QStringLiteral("gamma")}));
+
+    // Open just one missing member...
+    sessionVm.openGroupMember(id(rGamma));
+    CHECK(sessionVm.tabs().size() == 2);
+    CHECK(missingNames(teamCluster()) == QStringList({QStringLiteral("alpha")}));
+
+    // ...or all of them, as extra tabs (the open ones stay)
+    sessionVm.openRepository(id(rSolo), QStringLiteral("solo"), QString::fromStdString(rSolo.localPath.string()));
+    sessionVm.openMissingGroupMembers(teamId);
+    CHECK(sessionVm.tabs().size() == 4);
+    CHECK(teamCluster().value("openMemberCount").toInt() == 3);
+    CHECK(missingNames(teamCluster()).isEmpty());
+
+    const auto openNames = [&]()
+    {
+        QStringList names;
+        for (const auto& t : sessionVm.tabs()) names << t.toMap().value("name").toString();
+        names.sort();
+        return names;
+    };
+
+    // Reopen: a single closed tab...
+    CHECK_FALSE(sessionVm.canReopenClosedTabs());
+    sessionVm.closeTab(0); // beta
+    CHECK(sessionVm.canReopenClosedTabs());
+    CHECK_FALSE(openNames().contains(QStringLiteral("beta")));
+    REQUIRE(sessionVm.reopenClosedTabs());
+    CHECK(openNames().contains(QStringLiteral("beta")));
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("beta"));
+
+    // ...a whole group closed at once comes back at once...
+    sessionVm.closeTabsInGroup(teamId);
+    CHECK(openNames() == QStringList{QStringLiteral("solo")});
+    REQUIRE(sessionVm.reopenClosedTabs());
+    CHECK(openNames().size() == 4);
+
+    // ...and "close all" too, even from an empty session (back from the Home)
+    sessionVm.closeAllTabs();
+    CHECK_FALSE(sessionVm.hasOpenTabs());
+    REQUIRE(sessionVm.reopenClosedTabs());
+    CHECK(openNames().size() == 4);
+
+    // Several closes go back in time, newest first
+    sessionVm.closeTab(0);
+    sessionVm.closeTab(0);
+    REQUIRE(sessionVm.reopenClosedTabs());
+    REQUIRE(sessionVm.reopenClosedTabs());
+    CHECK(openNames().size() == 4);
+    CHECK_FALSE(sessionVm.canReopenClosedTabs());
+    CHECK_FALSE(sessionVm.reopenClosedTabs());
+
+    // Opening a group from the Home replaces the session: that is not a close to reopen
+    sessionVm.openGroup(QStringLiteral("Team"), {id(rAlpha), id(rBeta), id(rGamma)}, teamId);
+    CHECK(openNames().size() == 3);
+    CHECK_FALSE(sessionVm.canReopenClosedTabs());
+
+    sessionVm.closeAllTabs();
+    std::filesystem::remove_all(baseDir, ec);
+}

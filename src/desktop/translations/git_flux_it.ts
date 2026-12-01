@@ -3345,6 +3345,11 @@ Autore: %1</translation>
         <translation>Chiudi le schede del gruppo della scheda attiva</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>Reopen the last closed tabs</source>
+        <translation>Riapri le ultime schede chiuse</translation>
+    </message>
+    <message>
         <location line="+4"/>
         <source>Filter commits</source>
         <translation>Filtra i commit</translation>
@@ -5228,7 +5233,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SessionTabBar</name>
     <message>
-        <location filename="../ui/qml/views/SessionTabBar.qml" line="+43"/>
+        <location filename="../ui/qml/views/SessionTabBar.qml" line="+55"/>
         <source>  • Local changes</source>
         <translation>  • Modifiche locali</translation>
     </message>
@@ -5248,12 +5253,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Chiudi workspace e torna alla Home (%1)</translation>
     </message>
     <message>
-        <location line="+153"/>
+        <location line="+182"/>
+        <source>Open %1, the only repository of group &quot;%2&quot; not open yet</source>
+        <translation>Apri %1, l&apos;unico repository del gruppo &quot;%2&quot; non ancora aperto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open the repositories of group &quot;%1&quot; that are not open (%2)</source>
+        <translation>Apri i repository del gruppo &quot;%1&quot; non ancora aperti (%2)</translation>
+    </message>
+    <message>
+        <location line="+31"/>
         <source>Close all tabs of group &quot;%1&quot; (%2 on the active group)</source>
         <translation>Chiudi tutte le schede del gruppo &quot;%1&quot; (%2 sul gruppo attivo)</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+18"/>
         <source>Expand group &quot;%1&quot; (%2 tabs)</source>
         <translation>Espandi gruppo &quot;%1&quot; (%2 tab)</translation>
     </message>
@@ -5276,6 +5291,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+20"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Open all missing (%1)</source>
+        <translation>Apri tutti i mancanti (%1)</translation>
     </message>
 </context>
 <context>
