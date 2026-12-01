@@ -166,6 +166,17 @@ namespace gf::desktop::viewmodels
             return spec;
         }
 
+        // Command that resolves a host name in the user's terminal: getent exists only on Linux (where it also
+        // honors /etc/hosts), nslookup ships with Windows and macOS.
+        [[nodiscard]] QString hostLookupCommand(const QString& serverHost)
+        {
+#if defined(Q_OS_LINUX)
+            return QStringLiteral("getent hosts %1").arg(serverHost);
+#else
+            return QStringLiteral("nslookup %1").arg(serverHost);
+#endif
+        }
+
         [[nodiscard]] TroubleshootingGuideSpec buildNetworkFailureGuide(const QString& serverHost,
                                                                       const QString& testCommand,
                                                                       const bool hostNotFound)
@@ -176,7 +187,7 @@ namespace gf::desktop::viewmodels
                 spec.title = QCoreApplication::translate("GitProfilesViewModel", "Unable to find the server %1").arg(serverHost);
                 spec.summary = QCoreApplication::translate("GitProfilesViewModel", "The server name cannot be resolved: check your internet connection and that the name is spelled correctly.");
                 spec.steps << makeStep(QCoreApplication::translate("GitProfilesViewModel", "Check the server name"), QString(),
-                                       QStringLiteral("getent hosts %1").arg(serverHost));
+                                       hostLookupCommand(serverHost));
                 spec.steps << makeRecheckStep();
                 return spec;
             }

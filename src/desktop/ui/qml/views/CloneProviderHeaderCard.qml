@@ -275,7 +275,7 @@ ColumnLayout {
 
                 RemoteAccessGuide {
                     id: sshGuide
-                    width: sshGuideFlick.width - 10
+                    width: Math.max(0, sshGuideFlick.width - 10)
                     profilesVm: providerHeader.profilesVm
                     onActionRequested: (action, host) => providerHeader.guideActionRequested(action, host)
                     guide: (providerHeader.profilesVm && sshCheckCard.isIssue)

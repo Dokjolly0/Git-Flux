@@ -187,7 +187,7 @@ ColumnLayout {
 
                 RemoteAccessGuide {
                     id: cloneGuide
-                    width: cloneGuideFlick.width - 10
+                    width: Math.max(0, cloneGuideFlick.width - 10)
                     profilesVm: statusPane.profilesVm
                     onActionRequested: (action, host) => statusPane.guideActionRequested(action, host)
                     host: statusPane.effectiveHubVm ? statusPane.effectiveHubVm.cloneIssueHost : ""

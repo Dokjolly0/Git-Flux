@@ -347,6 +347,17 @@ TEST_CASE (
     CHECK(vm.sshAutoSwitchedToHttps());
     CHECK(modelProtocolAtSignal == QStringList{QStringLiteral("https")});
 
+    // "Host not found": the lookup command suggested must exist on this platform
+    const auto dnsSteps = vm.troubleshootingGuide("hostNotFound").value("steps").toList();
+    REQUIRE_FALSE(dnsSteps.isEmpty());
+    const QString lookup = dnsSteps.first().toMap().value("command").toString();
+#if defined(Q_OS_LINUX)
+    CHECK(lookup.startsWith("getent hosts "));
+#else
+    CHECK(lookup.startsWith("nslookup "));
+#endif
+    CHECK(lookup.endsWith("github.com"));
+
     const auto guide = vm.troubleshootingGuide("sshKeyRejected");
     CHECK(guide.value("title").toString().contains("GitHub"));
     const auto steps = guide.value("steps").toList();

@@ -20,6 +20,13 @@ ColumnLayout {
 
     signal actionRequested(string action, string host)
 
+    // A guide inside a hidden container gets no width (callers size it as container width - margin, so it goes
+    // negative): wrapped texts then never settle and the layout loops ("Layout polish loop detected"). The steps
+    // and the log only show once the guide is visible with a real width.
+    readonly property bool hasRoom: visible && width > 0
+    readonly property var shownGuide: hasRoom ? guide : ({})
+    readonly property string shownLog: hasRoom ? logText : ""
+
     spacing: 8
 
     component SelectableText: TextEdit {
@@ -51,8 +58,8 @@ ColumnLayout {
     }
 
     Text {
-        visible: guideRoot.showSummary && (guideRoot.guide.summary || "").length > 0
-        text: guideRoot.guide.summary || ""
+        visible: guideRoot.showSummary && (guideRoot.shownGuide.summary || "").length > 0
+        text: guideRoot.shownGuide.summary || ""
         color: guideRoot.theme.textSecondary
         font.pixelSize: 11
         wrapMode: Text.Wrap
@@ -60,7 +67,7 @@ ColumnLayout {
     }
 
     Repeater {
-        model: guideRoot.guide.steps || []
+        model: guideRoot.shownGuide.steps || []
 
         delegate: RowLayout {
             required property var modelData
@@ -167,7 +174,7 @@ ColumnLayout {
 
     // Raw output, selectable and copyable
     RowLayout {
-        visible: guideRoot.logText.length > 0
+        visible: guideRoot.shownLog.length > 0
         spacing: 6
 
         FluxActionButton {
@@ -200,14 +207,14 @@ ColumnLayout {
     }
 
     Text {
-        visible: guideRoot.logText.length === 0 && guideRoot.feedback.length > 0
+        visible: guideRoot.shownLog.length === 0 && guideRoot.feedback.length > 0
         text: guideRoot.feedback
         color: guideRoot.theme.successText
         font.pixelSize: 11
     }
 
     Rectangle {
-        visible: guideRoot.showLog && guideRoot.logText.length > 0
+        visible: guideRoot.showLog && guideRoot.shownLog.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(logEdit.implicitHeight + 12, 140)
         radius: 4
@@ -227,7 +234,7 @@ ColumnLayout {
             SelectableText {
                 id: logEdit
                 width: logFlick.width
-                text: guideRoot.logText
+                text: guideRoot.shownLog
                 font.family: "monospace"
                 color: guideRoot.theme.dangerText
             }
