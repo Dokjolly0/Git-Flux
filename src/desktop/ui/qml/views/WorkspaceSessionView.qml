@@ -354,8 +354,8 @@ Rectangle {
                     }
                     ToolTip.visible: hovered
                     ToolTip.text: root.isTerminalVisible
-                        ? qsTr("Hide integrated terminal (%1)").arg(FluxShortcuts.label("terminal.toggle"))
-                        : qsTr("Open the integrated terminal in the repository root (%1)").arg(FluxShortcuts.label("terminal.toggle"))
+                        ? qsTr("Hide integrated terminal (%1)").arg(FluxShortcuts.labels["terminal.toggle"])
+                        : qsTr("Open the integrated terminal in the repository root (%1)").arg(FluxShortcuts.labels["terminal.toggle"])
                     onClicked: {
                         if (root.terminalVm) {
                             root.terminalVm.toggleVisible();

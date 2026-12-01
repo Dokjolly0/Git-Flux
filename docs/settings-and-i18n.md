@@ -31,9 +31,36 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
 | `commits.multi_select_scope` | `single_branch` / `cross_branch` | `single_branch` | Commits |
+| `tabs.multi_digit_numbers` | bool | `false` | General |
+| `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | General |
+| `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.
+
+### Keyboard shortcuts
+
+Only the customized commands have a row: `shortcuts.tabs.closeAll = ["Ctrl+Shift+Q","Alt+F9"]`, `[]` for a
+command left without keys. The core stores the value as is (`AppSettings::shortcutOverrides`, edited with
+`setShortcutOverride` / `removeShortcutOverride` / `replaceShortcutOverrides`); it only checks that the id looks
+like a catalog id. Everything about keys lives in the desktop `FluxShortcutCatalog`
+(`src/desktop/qml/flux_shortcut_catalog.*`, QML singleton `FluxShortcuts`):
+
+- Command ids are persistent keys: never rename one. Unknown ids and unreadable values are ignored on load.
+- Each command has a list of alternative keys, one chord each (no `Ctrl+K, Ctrl+S` sequences).
+- A key needs Ctrl, Alt or Meta (function keys excepted); copy / cut / paste / select all / undo / redo and
+  Alt+F4 are reserved, unless they are the command's own default (`terminal.interrupt` = Ctrl+C).
+- A key belongs to one command per context ("window" or a view such as "terminal"). A window key may also be
+  used by a view command: the focused view wins (ShortcutOverride). Settings asks before moving a key from
+  another command of the same context.
+- `AppBootstrap::registerWithQml` links the singleton to `SettingsViewModel` (`shortcutOverrides`), the single
+  source of truth; the QML bindings read the reactive `FluxShortcuts.keys[id]` / `FluxShortcuts.labels[id]` maps.
+- Import / export: `{"format": "gitflux-shortcuts", "version": 1, "shortcuts": {"<id>": ["Ctrl+K"]}}` with the
+  customized commands only. An import replaces all customizations; unknown commands and invalid keys are
+  skipped, a file that would bind a key twice in a context is refused as a whole.
+- UI: Settings > Keyboard shortcuts (`SettingsShortcutsPage.qml`, recorder `FluxKeyRecorder.qml`: the recording
+  ends at the first non-modifier key, Esc cancels, Backspace removes the key) and the read-only cheat sheet
+  (`ShortcutCheatSheet.qml`, `app.shortcuts`, Ctrl+/ by default).
 
 ## Store port and service
 

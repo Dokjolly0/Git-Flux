@@ -648,7 +648,7 @@ Item {
 
         FluxMenuItem {
             iconName: "history"
-            text: qsTr("File history (%1)").arg(FluxShortcuts.label("history.fileHistory"))
+            text: qsTr("File history (%1)").arg(FluxShortcuts.labels["history.fileHistory"])
             font.pixelSize: 11
             font.bold: true
             onClicked: {

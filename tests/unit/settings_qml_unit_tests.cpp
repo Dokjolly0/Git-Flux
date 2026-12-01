@@ -122,7 +122,7 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
         {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))}}));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
-    CHECK(modal->property("areas").toList().size() == 3);
+    CHECK(modal->property("areas").toList().size() == 4);
 }
 
 TEST_CASE("Settings General page changes and persists the language", "[unit][settings][qml][i18n]")
@@ -282,4 +282,116 @@ TEST_CASE("Settings General page turns on multi-digit tab numbers and sets the w
     SettingsUiFixture::click(fx.window, ms800);
     CHECK(fx.vm().tabNumberDelayMs() == 800);
     CHECK(fx.bootstrap.settingsService().loadAll()->tabNumberDelayMs == 800);
+}
+
+namespace
+{
+    QVariantMap storedShortcuts(SettingsUiFixture& fx)
+    {
+        return fx.vm().shortcutOverrides();
+    }
+
+    QStringList currentKeys(QObject* catalog, const QString& id)
+    {
+        QStringList keys;
+        QMetaObject::invokeMethod(catalog, "editableKeys", Q_RETURN_ARG(QStringList, keys), Q_ARG(QString, id));
+        return keys;
+    }
+} // namespace
+
+TEST_CASE("Settings Shortcuts page records keys and moves a key used by another command",
+          "[unit][settings][qml][shortcuts]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 1600);
+    auto* page = fx.createPage("SettingsShortcutsPage.qml");
+    page->setHeight(1580);
+    fx.window.requestActivate();
+    QTest::qWait(50);
+
+    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    REQUIRE(catalog != nullptr);
+    const QString closeAll = QStringLiteral("tabs.closeAll");
+
+    // "+" starts a recording; modifiers alone do not end it, the first real key does
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    auto* recorder = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
+    REQUIRE(recorder != nullptr);
+    CHECK(recorder->hasActiveFocus());
+    QTest::keyPress(&fx.window, Qt::Key_Control, Qt::ControlModifier);
+    CHECK(recorder->property("heldModifiers").toString().size() > 0);
+    QTest::keyClick(&fx.window, Qt::Key_K, Qt::ControlModifier | Qt::AltModifier);
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll) == QStringList({QStringLiteral("Ctrl+Shift+W"), QStringLiteral("Ctrl+Alt+K")}));
+    CHECK(storedShortcuts(fx).value(closeAll).toString() == QStringLiteral(R"(["Ctrl+Shift+W","Ctrl+Alt+K"])"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->shortcutOverrides.contains("tabs.closeAll"));
+    CHECK(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr);
+
+    // A key without Ctrl / Alt / Meta is refused and the recording goes on; Esc cancels it
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    QTest::keyClick(&fx.window, Qt::Key_J);
+    QTest::qWait(20);
+    CHECK(page->property("messageIsError").toBool());
+    REQUIRE(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) != nullptr);
+    QTest::keyClick(&fx.window, Qt::Key_Escape);
+    QTest::qWait(20);
+    CHECK(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr);
+    CHECK(currentKeys(catalog, closeAll).size() == 2);
+
+    // Ctrl+W belongs to "Close the active tab": the page asks, Replace moves the key
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    QTest::keyClick(&fx.window, Qt::Key_W, Qt::ControlModifier);
+    QTest::qWait(20);
+    CHECK(page->property("pendingConflict").toMap().value(QStringLiteral("id")).toString() == closeAll);
+    CHECK(currentKeys(catalog, closeAll).size() == 2);
+    auto* replace = findItemByObjectName(page, QStringLiteral("replaceConflictButton_tabs.closeAll"));
+    REQUIRE(replace != nullptr);
+    REQUIRE(replace->isVisible());
+    SettingsUiFixture::click(fx.window, replace);
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll).contains(QStringLiteral("Ctrl+W")));
+    CHECK(currentKeys(catalog, QStringLiteral("tabs.closeActive")).isEmpty());
+
+    // Back to the defaults for one command; the other customization (no key for closeActive) stays
+    auto* resetAll = findItemByObjectName(page, QStringLiteral("shortcutResetAllButton"));
+    REQUIRE(resetAll != nullptr);
+    CHECK(resetAll->isEnabled());
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("resetKeysButton_tabs.closeAll")));
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll) == QStringList{QStringLiteral("Ctrl+Shift+W")});
+    CHECK(storedShortcuts(fx).keys() == QStringList{QStringLiteral("tabs.closeActive")});
+    QString resetError;
+    QMetaObject::invokeMethod(catalog, "resetAll", Q_RETURN_ARG(QString, resetError));
+    CHECK(resetError.isEmpty());
+    QTest::qWait(20);
+    CHECK(storedShortcuts(fx).isEmpty());
+    CHECK_FALSE(resetAll->isEnabled());
+}
+
+TEST_CASE("The shortcut cheat sheet lists the keys and leads to their settings", "[unit][settings][qml][shortcuts]")
+{
+    SettingsUiFixture fx;
+
+    const QString path = QString::fromStdString((qmlViewsDir().parent_path() / "main.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+
+    auto* sheet = window->findChild<QObject*>(QStringLiteral("shortcutCheatSheet"));
+    auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
+    REQUIRE(sheet != nullptr);
+    REQUIRE(modal != nullptr);
+    CHECK(sheet->property("groups").toList().size() == 4);
+
+    QMetaObject::invokeMethod(sheet, "open");
+    CHECK(sheet->property("visible").toBool());
+    QMetaObject::invokeMethod(sheet, "customizeRequested");
+    CHECK_FALSE(sheet->property("visible").toBool());
+    CHECK(modal->property("visible").toBool());
+    CHECK(modal->property("currentArea").toInt() == 3);
 }

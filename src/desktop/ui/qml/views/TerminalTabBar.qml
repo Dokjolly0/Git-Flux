@@ -204,7 +204,7 @@ ScrollView {
                     Layout.preferredHeight: 22
                     iconName: "add"
                     iconSize: 14
-                    tooltipText: qsTr("New terminal tab in the repository root (%1)").arg(FluxShortcuts.label("terminal.newTab"))
+                    tooltipText: qsTr("New terminal tab in the repository root (%1)").arg(FluxShortcuts.labels["terminal.newTab"])
                     onClicked: {
                         if (tabScroll.terminalVm) {
                             tabScroll.terminalVm.createTab("");

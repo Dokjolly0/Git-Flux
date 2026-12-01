@@ -4,6 +4,7 @@
 #include "core/modules/settings/bo/app_theme.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 
+#include <map>
 #include <string>
 
 namespace gf::settings::bo
@@ -37,6 +38,10 @@ namespace gf::settings::bo
         // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
         bool multiDigitTabNumbers = false;
         int tabNumberDelayMs = kDefaultTabNumberDelayMs;
+
+        // Keyboard shortcuts: command id -> customized keys, in the desktop catalog's own text format (opaque
+        // to the core). Commands at their default keys are absent; an empty value means "no key".
+        std::map<std::string, std::string> shortcutOverrides{};
 
         /// At least one Home column must stay visible.
         [[nodiscard]] constexpr bool hasVisibleHomeColumn() const noexcept

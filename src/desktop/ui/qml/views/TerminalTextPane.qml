@@ -237,7 +237,7 @@ Flickable {
             FluxMenuSeparator {}
             FluxMenuItem {
                 iconName: flickRoot.pagerMode ? "close" : "clear"
-                text: flickRoot.pagerMode ? qsTr("Close pager (q)") : qsTr("Clear terminal (%1)").arg(FluxShortcuts.label("terminal.clear"))
+                text: flickRoot.pagerMode ? qsTr("Close pager (q)") : qsTr("Clear terminal (%1)").arg(FluxShortcuts.labels["terminal.clear"])
                 font.pixelSize: 11
                 onClicked: flickRoot.clearOrCloseRequested()
             }

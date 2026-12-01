@@ -77,7 +77,7 @@ Dialog {
 
     header: FluxModalHeader {
         iconName: "history"
-        titleText: qsTr("File history • %1").arg(FluxShortcuts.label("history.fileHistory"))
+        titleText: qsTr("File history • %1").arg(FluxShortcuts.labels["history.fileHistory"])
         onCloseRequested: fileHistoryModal.close()
     }
 

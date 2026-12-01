@@ -75,7 +75,7 @@ ColumnLayout {
                 borderColor: "transparent"
                 focusBorderColor: "transparent"
                 borderWidth: 0
-                placeholderText: qsTr("Filter by message, author or commit hash... (%1)").arg(FluxShortcuts.label("history.search"))
+                placeholderText: qsTr("Filter by message, author or commit hash... (%1)").arg(FluxShortcuts.labels["history.search"])
                 placeholderTextColor: searchHeader.theme.textPlaceholder
                 onTextChanged: {
                     if (searchHeader.branchManager && searchHeader.branchManager.commitHistory) {
@@ -104,7 +104,7 @@ ColumnLayout {
                 Text {
                     id: ctrlFBadgeText
                     anchors.centerIn: parent
-                    text: FluxShortcuts.label("history.search")
+                    text: FluxShortcuts.labels["history.search"]
                     color: searchHeader.theme.textMuted
                     font.pixelSize: 9
                     font.bold: true
@@ -154,7 +154,7 @@ ColumnLayout {
                 fontBold: isHistoryActive
                 iconName: "history"
                 iconSize: 13
-                text: isHistoryActive ? qsTr("History active") : qsTr("File history (%1)").arg(FluxShortcuts.label("history.fileHistory"))
+                text: isHistoryActive ? qsTr("History active") : qsTr("File history (%1)").arg(FluxShortcuts.labels["history.fileHistory"])
                 baseColor: isHistoryActive ? searchHeader.theme.infoBg : searchHeader.theme.cardHover
                 hoverColor: searchHeader.theme.borderHighlight
                 baseBorderColor: isHistoryActive ? searchHeader.theme.accentCyan : searchHeader.theme.borderHighlight

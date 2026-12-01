@@ -15,15 +15,23 @@ Dialog {
     property int currentArea: 0
 
     readonly property var areas: [
-        { iconName: "settings", title: qsTr("General") },
-        { iconName: "palette", title: qsTr("Appearance") },
-        { iconName: "commit", title: qsTr("Commits") }
+        { id: "general", iconName: "settings", title: qsTr("General") },
+        { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
+        { id: "commits", iconName: "commit", title: qsTr("Commits") },
+        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") }
     ]
+
+    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts")
+    function openArea(areaId) {
+        const index = root.areas.findIndex(function (area) { return area.id === areaId; });
+        if (index >= 0) root.currentArea = index;
+        root.open();
+    }
 
     title: qsTr("Settings")
     modal: true
     width: 760
-    height: 480
+    height: 560
     padding: 0
     anchors.centerIn: Overlay.overlay
 
@@ -85,6 +93,7 @@ Dialog {
                 SettingsGeneralPage { settingsVm: root.settingsVm }
                 SettingsAppearancePage { settingsVm: root.settingsVm }
                 SettingsCommitsPage { settingsVm: root.settingsVm }
+                SettingsShortcutsPage { settingsVm: root.settingsVm }
             }
         }
     }

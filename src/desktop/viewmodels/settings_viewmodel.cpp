@@ -136,6 +136,63 @@ namespace gf::desktop
         emit tabNumberDelayMsChanged(clamped);
     }
 
+    QVariantMap SettingsViewModel::shortcutOverrides() const
+    {
+        QVariantMap map;
+        for (const auto& [id, value] : m_settings.shortcutOverrides)
+        {
+            map.insert(QString::fromStdString(id), QString::fromStdString(value));
+        }
+        return map;
+    }
+
+    bool SettingsViewModel::setShortcutOverride(const QString& id, const QString& value)
+    {
+        const std::string key = id.toStdString();
+        const std::string text = value.toStdString();
+        if (const auto it = m_settings.shortcutOverrides.find(key);
+            it != m_settings.shortcutOverrides.end() && it->second == text)
+        {
+            return true;
+        }
+        if (!report(m_service.setShortcutOverride(key, text))) return false;
+        m_settings.shortcutOverrides[key] = text;
+        emit shortcutOverridesChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::removeShortcutOverride(const QString& id)
+    {
+        const std::string key = id.toStdString();
+        if (!m_settings.shortcutOverrides.contains(key)) return true;
+        if (!report(m_service.removeShortcutOverride(key))) return false;
+        m_settings.shortcutOverrides.erase(key);
+        emit shortcutOverridesChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::replaceShortcutOverrides(const QVariantMap& overrides)
+    {
+        std::map<std::string, std::string> next;
+        for (auto it = overrides.cbegin(); it != overrides.cend(); ++it)
+        {
+            next.emplace(it.key().toStdString(), it.value().toString().toStdString());
+        }
+        if (next == m_settings.shortcutOverrides) return true;
+        const bool ok = report(m_service.replaceShortcutOverrides(next));
+        // A storage failure can leave the store half-written: reload what is actually there
+        if (ok)
+        {
+            m_settings.shortcutOverrides = std::move(next);
+        }
+        else if (const auto loaded = m_service.loadAll())
+        {
+            m_settings.shortcutOverrides = loaded->shortcutOverrides;
+        }
+        emit shortcutOverridesChanged();
+        return ok;
+    }
+
     void SettingsViewModel::setShowRepositories(const bool show)
     {
         setHomeColumnVisible(bo::HomeColumn::Repositories, show);

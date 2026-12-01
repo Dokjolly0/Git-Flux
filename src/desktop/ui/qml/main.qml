@@ -116,6 +116,17 @@ ApplicationWindow {
         settingsVm: appWindow.settingsVmRef
     }
 
+    // Read-only list of the current keyboard shortcuts; "Customize..." opens their Settings area
+    ShortcutCheatSheet {
+        id: shortcutCheatSheet
+        objectName: "shortcutCheatSheet"
+        settingsVm: appWindow.settingsVmRef
+        onCustomizeRequested: {
+            shortcutCheatSheet.close();
+            settingsModal.openArea("shortcuts");
+        }
+    }
+
     // Modal Overlay: Multi-Group Quick Open
     QuickOpenModal {
         id: quickOpenModal
@@ -135,17 +146,22 @@ ApplicationWindow {
     // =========================================================================
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("app.quickOpen")
+        sequences: FluxShortcuts.keys["app.quickOpen"]
         onActivated: quickOpenModal.open()
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("app.settings")
+        sequences: FluxShortcuts.keys["app.settings"]
         onActivated: settingsModal.open()
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("app.addRepository")
+        sequences: FluxShortcuts.keys["app.shortcuts"]
+        onActivated: shortcutCheatSheet.visible ? shortcutCheatSheet.close() : shortcutCheatSheet.open()
+    }
+
+    Shortcut {
+        sequences: FluxShortcuts.keys["app.addRepository"]
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -155,7 +171,7 @@ ApplicationWindow {
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("app.cloneRepository")
+        sequences: FluxShortcuts.keys["app.cloneRepository"]
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -165,7 +181,7 @@ ApplicationWindow {
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("app.refresh")
+        sequences: FluxShortcuts.keys["app.refresh"]
         onActivated: {
             if (appWindow.currentView === "home") {
                 if (typeof homeHubVm !== "undefined") homeHubVm.refreshAll();
@@ -177,7 +193,7 @@ ApplicationWindow {
 
     // Integrated bottom terminal
     Shortcut {
-        sequences: FluxShortcuts.sequences("terminal.toggle")
+        sequences: FluxShortcuts.keys["terminal.toggle"]
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof terminalSessionVm !== "undefined" && terminalSessionVm) {
@@ -189,7 +205,7 @@ ApplicationWindow {
     // Close the active repository tab. The terminal keeps the same key (terminal.closeTab) for its own tabs while
     // it has focus: it accepts the ShortcutOverride, so this shortcut does not fire there.
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.closeActive")
+        sequences: FluxShortcuts.keys["tabs.closeActive"]
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeTab(workspaceSessionVm.activeTabIndex);
@@ -197,7 +213,7 @@ ApplicationWindow {
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.closeAll")
+        sequences: FluxShortcuts.keys["tabs.closeAll"]
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeAllTabs();
@@ -207,7 +223,7 @@ ApplicationWindow {
     // Reopens the last closed tab, group or "close all"; also from the Home, after closing every tab.
     // The terminal keeps the same key (terminal.newTab) while it has focus.
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.reopenClosed")
+        sequences: FluxShortcuts.keys["tabs.reopenClosed"]
         enabled: typeof workspaceSessionVm !== "undefined" && workspaceSessionVm.canReopenClosedTabs
         onActivated: {
             if (workspaceSessionVm.reopenClosedTabs()) {
@@ -218,12 +234,12 @@ ApplicationWindow {
 
     // Tab navigation, in the order shown by the tab bar (wrapping around)
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.next")
+        sequences: FluxShortcuts.keys["tabs.next"]
         enabled: appWindow.currentView === "session"
         onActivated: workspaceSessionVm.activateAdjacentTab(1)
     }
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.previous")
+        sequences: FluxShortcuts.keys["tabs.previous"]
         enabled: appWindow.currentView === "session"
         onActivated: workspaceSessionVm.activateAdjacentTab(-1)
     }
@@ -233,25 +249,25 @@ ApplicationWindow {
         model: 8
         delegate: Shortcut {
             required property int index
-            sequences: FluxShortcuts.sequences("tabs.goTo" + (index + 1))
+            sequences: FluxShortcuts.keys["tabs.goTo" + (index + 1)]
             enabled: appWindow.currentView === "session"
             onActivated: workspaceSessionVm.typeTabNumberDigit(index + 1)
         }
     }
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.goToLast")
+        sequences: FluxShortcuts.keys["tabs.goToLast"]
         enabled: appWindow.currentView === "session"
         onActivated: workspaceSessionVm.typeTabNumberDigit(9)
     }
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.digit0")
+        sequences: FluxShortcuts.keys["tabs.digit0"]
         enabled: appWindow.currentView === "session" && workspaceSessionVm.multiDigitTabNumbers
         onActivated: workspaceSessionVm.typeTabNumberDigit(0)
     }
 
     // No-op when the active tab is ungrouped
     Shortcut {
-        sequences: FluxShortcuts.sequences("tabs.closeGroup")
+        sequences: FluxShortcuts.keys["tabs.closeGroup"]
         enabled: appWindow.currentView === "session"
         onActivated: {
             if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeActiveGroupTabs();

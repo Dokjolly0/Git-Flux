@@ -566,11 +566,11 @@ Rectangle {
     }
 
     Shortcut {
-        sequences: FluxShortcuts.sequences("history.search")
+        sequences: FluxShortcuts.keys["history.search"]
         onActivated: root.focusCommitSearch()
     }
     Shortcut {
-        sequences: FluxShortcuts.sequences("history.fileHistory")
+        sequences: FluxShortcuts.keys["history.fileHistory"]
         onActivated: root.openFileHistoryPicker()
     }
 

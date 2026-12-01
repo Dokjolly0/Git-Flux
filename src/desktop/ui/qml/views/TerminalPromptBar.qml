@@ -155,8 +155,8 @@ Rectangle {
                 anchors.left: parent.left
                 visible: cmdInput.text.length === 0
                 text: promptBar.isStdinMode
-                    ? qsTr("stdin mode: type input for the active process (%1 to interrupt)...").arg(FluxShortcuts.label("terminal.interrupt"))
-                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.label("terminal.suggest"))
+                    ? qsTr("stdin mode: type input for the active process (%1 to interrupt)...").arg(FluxShortcuts.labels["terminal.interrupt"])
+                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.labels["terminal.suggest"])
                 color: promptBar.isStdinMode ? promptBar.theme.warningText : promptBar.theme.textPlaceholder
                 font.family: cmdInput.font.family
                 font.pixelSize: 12

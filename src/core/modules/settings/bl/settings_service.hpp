@@ -8,6 +8,7 @@
 #include "core/modules/settings/ports/settings_store.hpp"
 
 #include <expected>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -18,6 +19,7 @@ namespace gf::settings::bl
         enum class Kind
         {
             LastVisibleHomeColumn, // at least one Home column must stay visible
+            InvalidShortcutId,     // not a catalog-style id ("tabs.closeAll")
             StorageError
         };
 
@@ -53,6 +55,19 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
         [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;
+
+        /// Keyboard shortcut customizations (AppSettings::shortcutOverrides). The value is stored as given; the
+        /// id must be a catalog-style id: letters, digits, '.', '_' or '-' (InvalidShortcutId otherwise).
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setShortcutOverride(std::string_view id, std::string_view value) const;
+        /// Back to the default keys; a command without customization is not an error.
+        [[nodiscard]] std::expected<void, SettingsServiceError> removeShortcutOverride(std::string_view id) const;
+        /// Replaces every customization (import, "reset all" with an empty map). All ids are checked first:
+        /// with an invalid id nothing is changed.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        replaceShortcutOverrides(const std::map<std::string, std::string>& overrides) const;
+
+        [[nodiscard]] static bool isValidShortcutId(std::string_view id) noexcept;
 
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;

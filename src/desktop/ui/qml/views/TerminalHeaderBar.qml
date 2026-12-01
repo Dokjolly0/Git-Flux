@@ -142,7 +142,7 @@ Rectangle {
             iconName: "stop"
             iconColor: textColor
             text: "Stop"
-            tooltipText: qsTr("Stop the running command (%1)").arg(FluxShortcuts.label("terminal.interrupt"))
+            tooltipText: qsTr("Stop the running command (%1)").arg(FluxShortcuts.labels["terminal.interrupt"])
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.interruptRunningCommand();
@@ -207,7 +207,7 @@ Rectangle {
             Layout.preferredHeight: 24
             iconName: "clear"
             iconSize: 14
-            tooltipText: qsTr("Clear terminal (%1)").arg(FluxShortcuts.label("terminal.clear"))
+            tooltipText: qsTr("Clear terminal (%1)").arg(FluxShortcuts.labels["terminal.clear"])
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.clearActiveOutput();
@@ -239,7 +239,7 @@ Rectangle {
             iconSize: 14
             hoverColor: headerBar.theme.dangerBg
             hoverIconColor: headerBar.theme.dangerText
-            tooltipText: qsTr("Hide terminal (%1)").arg(FluxShortcuts.label("terminal.toggle"))
+            tooltipText: qsTr("Hide terminal (%1)").arg(FluxShortcuts.labels["terminal.toggle"])
             onClicked: {
                 if (headerBar.terminalVm) {
                     headerBar.terminalVm.isVisible = false;

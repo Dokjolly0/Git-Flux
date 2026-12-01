@@ -1,5 +1,6 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
 
+#include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/native_qml_types.hpp"
 #include "desktop/theme/flux_icon_provider.hpp"
 #include "desktop/services/diff_image_provider.hpp"
@@ -270,6 +271,13 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
+
+        // Keyboard shortcuts follow the user's customizations, stored with the other settings. Linked before any
+        // QML is loaded so the first bindings already see them.
+        if (auto* shortcuts = engine.singletonInstance<FluxShortcutCatalog*>("GitFlux.Native", "FluxShortcuts"))
+        {
+            shortcuts->setSettingsViewModel(m_settingsVm.get());
+        }
     }
 
     HomeHubViewModel& AppBootstrap::homeHubViewModel() noexcept

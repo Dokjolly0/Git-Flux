@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 
 namespace gf::desktop
 {
@@ -34,6 +35,9 @@ namespace gf::desktop
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
         Q_PROPERTY(int tabNumberDelayMs READ tabNumberDelayMs WRITE setTabNumberDelayMs NOTIFY tabNumberDelayMsChanged)
+        // Keyboard shortcut customizations: command id -> stored keys (FluxShortcutCatalog's format). Edited
+        // through the FluxShortcuts singleton, which validates the keys and follows this property.
+        Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -50,6 +54,7 @@ namespace gf::desktop
         [[nodiscard]] QString multiSelectScope() const;
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
+        [[nodiscard]] QVariantMap shortcutOverrides() const;
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
 
@@ -66,6 +71,12 @@ namespace gf::desktop
         void setMultiDigitTabNumbers(bool enabled);
         void setTabNumberDelayMs(int ms);
 
+        /// Shortcut customizations; each returns false (and sets lastError) when the storage fails.
+        Q_INVOKABLE bool setShortcutOverride(const QString& id, const QString& value);
+        Q_INVOKABLE bool removeShortcutOverride(const QString& id);
+        /// Replaces all customizations with `overrides` (id -> string value); an empty map resets everything.
+        Q_INVOKABLE bool replaceShortcutOverrides(const QVariantMap& overrides);
+
     signals:
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
@@ -76,6 +87,7 @@ namespace gf::desktop
         void multiSelectScopeChanged(const QString& mode);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
+        void shortcutOverridesChanged();
         void lastErrorChanged(const QString& message);
 
     private:

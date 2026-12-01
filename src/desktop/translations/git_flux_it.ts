@@ -3290,6 +3290,14 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>FluxKeyRecorder</name>
+    <message>
+        <location filename="../ui/qml/views/FluxKeyRecorder.qml" line="+91"/>
+        <source>Press a key combination…</source>
+        <translation>Premi una combinazione di tasti…</translation>
+    </message>
+</context>
+<context>
     <name>FluxMenuItem</name>
     <message>
         <location filename="../ui/qml/views/FluxMenuItem.qml" line="+17"/>
@@ -3305,7 +3313,7 @@ Autore: %1</translation>
 <context>
     <name>FluxShortcuts</name>
     <message>
-        <location filename="../qml/flux_shortcut_catalog.cpp" line="+33"/>
+        <location filename="../qml/flux_shortcut_catalog.cpp" line="+45"/>
         <source>Quick open repositories and groups</source>
         <translation>Apertura rapida di repository e gruppi</translation>
     </message>
@@ -3313,6 +3321,11 @@ Autore: %1</translation>
         <location line="+2"/>
         <source>Open settings</source>
         <translation>Apri le impostazioni</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Show the keyboard shortcuts</source>
+        <translation>Mostra le scorciatoie da tastiera</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -3448,6 +3461,26 @@ Autore: %1</translation>
         <location line="+2"/>
         <source>Interrupt the running command</source>
         <translation>Interrompi il comando in esecuzione</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository tabs</source>
+        <translation>Schede dei repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit history</source>
+        <translation>Cronologia dei commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
     </message>
 </context>
 <context>
@@ -5328,7 +5361,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri i repository del gruppo &quot;%1&quot; non ancora aperti (%2)</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+56"/>
         <source>Close all tabs of group &quot;%1&quot; (%2 on the active group)</source>
         <translation>Chiudi tutte le schede del gruppo &quot;%1&quot; (%2 sul gruppo attivo)</translation>
     </message>
@@ -5550,13 +5583,182 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Commit</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+1"/>
+        <source>Shortcuts</source>
+        <translation>Scorciatoie</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <location line="+11"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+65"/>
+        <location line="+66"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsShortcutsPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+104"/>
+        <source>%1 is also used by %2: while the terminal has focus, the terminal command runs.</source>
+        <translation>%1 è usato anche da %2: quando il terminale ha il focus, vale il comando del terminale.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Search by command or key...</source>
+        <translation>Cerca per comando o tasto...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Import...</source>
+        <translation>Importa...</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Load the shortcuts from a file</source>
+        <translation>Carica le scorciatoie da un file</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Export...</source>
+        <translation>Esporta...</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Save your customized shortcuts to a file</source>
+        <translation>Salva su file le scorciatoie personalizzate</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location line="+301"/>
+        <source>Reset all</source>
+        <translation>Ripristina tutto</translation>
+    </message>
+    <message>
+        <location line="-251"/>
+        <source>No command matches the search.</source>
+        <translation>Nessun comando corrisponde alla ricerca.</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>While the terminal has focus</source>
+        <translation>Quando il terminale ha il focus</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>No key</source>
+        <translation>Nessun tasto</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Click to change the key</source>
+        <translation>Clicca per cambiare il tasto</translation>
+    </message>
+    <message>
+        <location line="+51"/>
+        <source>Add a key</source>
+        <translation>Aggiungi un tasto</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Restore the default keys (%1)</source>
+        <translation>Ripristina i tasti predefiniti (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>none</source>
+        <translation>nessuno</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 is already used by %2. Move it to this command?</source>
+        <translation>%1 è già usato da %2. Spostarlo su questo comando?</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Replace</source>
+        <translation>Sostituisci</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Export keyboard shortcuts</source>
+        <translation>Esporta le scorciatoie da tastiera</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+12"/>
+        <source>Shortcut files (*.json)</source>
+        <translation>File di scorciatoie (*.json)</translation>
+    </message>
+    <message>
+        <location line="-9"/>
+        <source>Shortcuts exported to %1</source>
+        <translation>Scorciatoie esportate in %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Import keyboard shortcuts</source>
+        <translation>Importa le scorciatoie da tastiera</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Reset all shortcuts</source>
+        <translation>Ripristina tutte le scorciatoie</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Every command goes back to its default keys. Your customizations are lost unless you exported them.</source>
+        <translation>Ogni comando torna ai tasti predefiniti. Le personalizzazioni vanno perse, a meno che tu non le abbia esportate.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Every shortcut is back to its default keys.</source>
+        <translation>Tutte le scorciatoie sono tornate ai tasti predefiniti.</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutCheatSheet</name>
+    <message>
+        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+44"/>
+        <location line="+16"/>
+        <source>Keyboard shortcuts</source>
+        <translation>Scorciatoie da tastiera</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Search by command or key...</source>
+        <translation>Cerca per comando o tasto...</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>No command matches the search.</source>
+        <translation>Nessun comando corrisponde alla ricerca.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>%1 (terminal focused)</source>
+        <translation>%1 (terminale con il focus)</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>No key</source>
+        <translation>Nessun tasto</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Customize...</source>
+        <translation>Personalizza...</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -6255,6 +6457,75 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+257"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::FluxShortcutCatalog</name>
+    <message>
+        <location filename="../qml/flux_shortcut_catalog.cpp" line="+478"/>
+        <source>&quot;%1&quot; is not a valid key.</source>
+        <translation>&quot;%1&quot; non è un tasto valido.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Add Ctrl, Alt or Meta: without them the key is needed for typing (function keys excepted).</source>
+        <translation>Aggiungi Ctrl, Alt o Meta: senza di essi il tasto serve per scrivere (tasti funzione esclusi).</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 is reserved for text editing or the system.</source>
+        <translation>%1 è riservato alla modifica del testo o al sistema.</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <source>%1 would be used by both &quot;%2&quot; and &quot;%3&quot;.</source>
+        <translation>%1 sarebbe usato sia da &quot;%2&quot; sia da &quot;%3&quot;.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The shortcuts could not be saved: %1</source>
+        <translation>Impossibile salvare le scorciatoie: %1</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+31"/>
+        <source>Unknown command: %1</source>
+        <translation>Comando sconosciuto: %1</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <source>%1 is already used by &quot;%2&quot;.</source>
+        <translation>%1 è già usato da &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <location line="+148"/>
+        <source>The file is not a GitFlux keyboard shortcuts file.</source>
+        <translation>Il file non è un file di scorciatoie da tastiera di GitFlux.</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>The file was not imported: %1</source>
+        <translation>Il file non è stato importato: %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Shortcuts imported: %1 customized commands.</source>
+        <translation>Scorciatoie importate: %1 comandi personalizzati.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Skipped: %1 unknown commands, %2 invalid keys.</source>
+        <translation>Ignorati: %1 comandi sconosciuti, %2 tasti non validi.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Cannot write %1: %2</source>
+        <translation>Impossibile scrivere %1: %2</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Cannot read %1: %2</source>
+        <translation>Impossibile leggere %1: %2</translation>
     </message>
 </context>
 </TS>

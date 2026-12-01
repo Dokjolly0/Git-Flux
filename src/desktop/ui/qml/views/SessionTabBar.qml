@@ -133,9 +133,9 @@ Rectangle {
 
     // Key of one digit of a tab number (Ctrl+0 ... Ctrl+9)
     function digitKeyLabel(digit) {
-        if (digit === 0) return FluxShortcuts.label("tabs.digit0");
-        if (digit === 9) return FluxShortcuts.label("tabs.goToLast");
-        return FluxShortcuts.label("tabs.goTo" + digit);
+        if (digit === 0) return FluxShortcuts.labels["tabs.digit0"];
+        if (digit === 9) return FluxShortcuts.labels["tabs.goToLast"];
+        return FluxShortcuts.labels["tabs.goTo" + digit];
     }
 
     // Keys that jump to this tab: Ctrl+1 ... Ctrl+8 by position, Ctrl+9 for the last one; with multi-digit tab
@@ -148,8 +148,8 @@ Rectangle {
             if (digits.length > 2) return "";
             return digits.map(function (d) { return tabBarRoot.digitKeyLabel(Number(d)); }).join(", ");
         }
-        if (position < 8) return FluxShortcuts.label("tabs.goTo" + (position + 1));
-        if (position === tabCount() - 1) return FluxShortcuts.label("tabs.goToLast");
+        if (position < 8) return FluxShortcuts.labels["tabs.goTo" + (position + 1)];
+        if (position === tabCount() - 1) return FluxShortcuts.labels["tabs.goToLast"];
         return "";
     }
 
@@ -269,7 +269,7 @@ Rectangle {
                         color: closeWsBtn.containsMouse ? tabBarRoot.theme.danger : Qt.alpha(workspaceBadge.wsAccent, 0.90)
                     }
                     ToolTip.visible: closeWsBtn.containsMouse
-                    ToolTip.text: qsTr("Close workspace and return to Home (%1)").arg(FluxShortcuts.label("tabs.closeAll"))
+                    ToolTip.text: qsTr("Close workspace and return to Home (%1)").arg(FluxShortcuts.labels["tabs.closeAll"])
                     onClicked: {
                         if (tabBarRoot.sessionVm) {
                             tabBarRoot.sessionVm.closeAllTabs();
@@ -505,7 +505,7 @@ Rectangle {
                                         }
 
                                         ToolTip.visible: containsMouse
-                                        ToolTip.text: qsTr("Close all tabs of group \"%1\" (%2 on the active group)").arg(clusterBox.clusterGroupName).arg(FluxShortcuts.label("tabs.closeGroup"))
+                                        ToolTip.text: qsTr("Close all tabs of group \"%1\" (%2 on the active group)").arg(clusterBox.clusterGroupName).arg(FluxShortcuts.labels["tabs.closeGroup"])
                                         // Closing destroys this delegate: nothing may run after the call
                                         onClicked: {
                                             if (tabBarRoot.sessionVm) {
@@ -676,7 +676,7 @@ Rectangle {
 
                                             ToolTip.visible: containsMouse
                                             ToolTip.delay: 350
-                                            ToolTip.text: qsTr("Close tab (%1)").arg(FluxShortcuts.label("tabs.closeActive"))
+                                            ToolTip.text: qsTr("Close tab (%1)").arg(FluxShortcuts.labels["tabs.closeActive"])
                                             // Closing destroys this delegate: nothing may run after closeTab. Returning to the
                                             // Home when the last tab closes is handled by main.qml.
                                             onClicked: {

@@ -116,6 +116,17 @@ namespace gf::settings::bl
                 settings.tabNumberDelayMs = bo::clampTabNumberDelayMs(ms);
             }
         }
+        for (const auto& [key, value] : values)
+        {
+            if (key.starts_with(keys::kShortcutPrefix))
+            {
+                const std::string_view id = std::string_view(key).substr(keys::kShortcutPrefix.size());
+                if (isValidShortcutId(id))
+                {
+                    settings.shortcutOverrides.emplace(std::string(id), value);
+                }
+            }
+        }
         for (const auto column : {bo::HomeColumn::Repositories, bo::HomeColumn::Groups, bo::HomeColumn::Workspaces})
         {
             if (const auto* v = find(values, keyForColumn(column)))
@@ -198,6 +209,100 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setTabNumberDelayMs(const int ms) const
     {
         return put(keys::kTabNumberDelayMs, std::to_string(bo::clampTabNumberDelayMs(ms)));
+    }
+
+    bool SettingsService::isValidShortcutId(const std::string_view id) noexcept
+    {
+        constexpr std::size_t kMaxIdLength = 128;
+        if (id.empty() || id.size() > kMaxIdLength)
+        {
+            return false;
+        }
+        for (const char c : id)
+        {
+            const bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.'
+                || c == '_' || c == '-';
+            if (!valid)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    namespace
+    {
+        [[nodiscard]] SettingsServiceError invalidShortcutId(const std::string_view id)
+        {
+            return SettingsServiceError{
+                .kind = SettingsServiceError::Kind::InvalidShortcutId,
+                .message = "Invalid shortcut id: " + std::string(id)
+            };
+        }
+
+        [[nodiscard]] std::string shortcutKey(const std::string_view id)
+        {
+            return std::string(keys::kShortcutPrefix) + std::string(id);
+        }
+    } // namespace
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setShortcutOverride(const std::string_view id, const std::string_view value) const
+    {
+        if (!isValidShortcutId(id))
+        {
+            return std::unexpected(invalidShortcutId(id));
+        }
+        return put(shortcutKey(id), value);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::removeShortcutOverride(const std::string_view id) const
+    {
+        if (!isValidShortcutId(id))
+        {
+            return std::unexpected(invalidShortcutId(id));
+        }
+        if (const auto res = store_.remove(shortcutKey(id)); !res)
+        {
+            return std::unexpected(toServiceError(res.error()));
+        }
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::replaceShortcutOverrides(const std::map<std::string, std::string>& overrides) const
+    {
+        for (const auto& [id, value] : overrides)
+        {
+            if (!isValidShortcutId(id))
+            {
+                return std::unexpected(invalidShortcutId(id));
+            }
+        }
+        const auto entries = store_.getAll();
+        if (!entries)
+        {
+            return std::unexpected(toServiceError(entries.error()));
+        }
+        for (const auto& [key, value] : *entries)
+        {
+            if (key.starts_with(keys::kShortcutPrefix)
+                && !overrides.contains(key.substr(keys::kShortcutPrefix.size())))
+            {
+                if (const auto res = store_.remove(key); !res)
+                {
+                    return std::unexpected(toServiceError(res.error()));
+                }
+            }
+        }
+        for (const auto& [id, value] : overrides)
+        {
+            if (const auto res = put(shortcutKey(id), value); !res)
+            {
+                return res;
+            }
+        }
+        return {};
     }
 
     std::expected<bool, SettingsServiceError> SettingsService::isLegacyImportDone() const

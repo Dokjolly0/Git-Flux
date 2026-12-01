@@ -147,3 +147,56 @@ TEST_CASE("SettingsService keeps the tab number delay within its range", "[unit]
     store.data["tabs.number_delay_ms"] = "50";
     REQUIRE(service.loadAll()->tabNumberDelayMs == kMinTabNumberDelayMs);
 }
+
+TEST_CASE("SettingsService stores keyboard shortcut customizations per command", "[unit][settings][service][shortcuts]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setShortcutOverride("tabs.closeAll", R"(["Ctrl+Shift+Q"])"));
+    REQUIRE(service.setShortcutOverride("terminal.clear", ""));
+    REQUIRE(store.data.at("shortcuts.tabs.closeAll") == R"(["Ctrl+Shift+Q"])");
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->shortcutOverrides.size() == 2);
+    REQUIRE(loaded->shortcutOverrides.at("tabs.closeAll") == R"(["Ctrl+Shift+Q"])");
+    REQUIRE(loaded->shortcutOverrides.at("terminal.clear").empty());
+
+    REQUIRE(service.removeShortcutOverride("terminal.clear"));
+    REQUIRE(service.removeShortcutOverride("never.customized")); // not an error
+    loaded = service.loadAll();
+    REQUIRE(loaded->shortcutOverrides.size() == 1);
+
+    // Invalid ids are rejected and never written
+    const auto bad = service.setShortcutOverride("tabs close", "x");
+    REQUIRE_FALSE(bad.has_value());
+    REQUIRE(bad.error().kind == SettingsServiceError::Kind::InvalidShortcutId);
+    REQUIRE_FALSE(service.setShortcutOverride("", "x").has_value());
+    REQUIRE_FALSE(store.data.contains("shortcuts.tabs close"));
+}
+
+TEST_CASE("SettingsService replaces every shortcut customization at once", "[unit][settings][service][shortcuts]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    REQUIRE(service.setShortcutOverride("tabs.closeAll", "a"));
+    REQUIRE(service.setShortcutOverride("tabs.next", "b"));
+    REQUIRE(service.setLanguage(AppLanguage::Italian));
+
+    REQUIRE(service.replaceShortcutOverrides({{"tabs.next", "c"}, {"app.refresh", "d"}}));
+    auto loaded = service.loadAll();
+    REQUIRE(loaded->shortcutOverrides == std::map<std::string, std::string>{{"app.refresh", "d"}, {"tabs.next", "c"}});
+    REQUIRE(loaded->language == AppLanguage::Italian); // other settings untouched
+
+    // An invalid id aborts before anything is changed
+    REQUIRE_FALSE(service.replaceShortcutOverrides({{"ok.id", "x"}, {"bad id", "y"}}).has_value());
+    REQUIRE(service.loadAll()->shortcutOverrides.size() == 2);
+
+    REQUIRE(service.replaceShortcutOverrides({}));
+    REQUIRE(service.loadAll()->shortcutOverrides.empty());
+
+    // Persisted rows with an invalid id are ignored
+    store.data["shortcuts.bad id"] = "z";
+    REQUIRE(service.loadAll()->shortcutOverrides.empty());
+}
