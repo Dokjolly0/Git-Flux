@@ -127,6 +127,15 @@ namespace gf::desktop
         emit multiSelectScopeChanged(multiSelectScope());
     }
 
+    void SettingsViewModel::setDiffMaxLines(const int lines)
+    {
+        const int clamped = bo::clampDiffMaxLines(lines);
+        if (clamped == m_settings.diffMaxLines) return;
+        if (!report(m_service.setDiffMaxLines(clamped))) return;
+        m_settings.diffMaxLines = clamped;
+        emit diffMaxLinesChanged(clamped);
+    }
+
     void SettingsViewModel::setMultiDigitTabNumbers(const bool enabled)
     {
         if (enabled == m_settings.multiDigitTabNumbers) return;

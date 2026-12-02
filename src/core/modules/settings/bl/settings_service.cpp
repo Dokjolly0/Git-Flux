@@ -107,6 +107,15 @@ namespace gf::settings::bl
         {
             settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
         }
+        if (const auto* v = find(values, keys::kDiffMaxLines))
+        {
+            int lines = 0;
+            const auto [end, ec] = std::from_chars(v->data(), v->data() + v->size(), lines);
+            if (ec == std::errc{} && end == v->data() + v->size())
+            {
+                settings.diffMaxLines = bo::clampDiffMaxLines(lines);
+            }
+        }
         if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
         {
             settings.multiDigitTabNumbers = parseBool(*v, settings.multiDigitTabNumbers);
@@ -208,6 +217,11 @@ namespace gf::settings::bl
     SettingsService::setMultiSelectScope(const bo::MultiSelectScope mode) const
     {
         return put(keys::kMultiSelectScope, bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffMaxLines(const int lines) const
+    {
+        return put(keys::kDiffMaxLines, std::to_string(bo::clampDiffMaxLines(lines)));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setMultiDigitTabNumbers(const bool enabled) const

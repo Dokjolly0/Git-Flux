@@ -1251,6 +1251,10 @@ Autore: %1</translation>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
     <message>
+        <source>Loading commit history...</source>
+        <translation>Caricamento cronologia commit...</translation>
+    </message>
+    <message>
         <location line="+10"/>
         <source>Reload history</source>
         <translation>Ricarica cronologia</translation>
@@ -3109,8 +3113,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location filename="../viewmodels/diff_viewmodel.cpp" line="+647"/>
-        <source>... Diff truncated to 5000 lines to keep the interface responsive ...</source>
-        <translation>... Diff troncato a 5000 righe per preservare la reattività dell&apos;interfaccia ...</translation>
+        <source>... Diff truncated to %1 lines (change limit in Settings) ...</source>
+        <translation>... Diff troncato a %1 righe (modifica il limite nelle Impostazioni) ...</translation>
+    </message>
+    <message>
+        <source>File deleted in staging — showing the version in HEAD.</source>
+        <translation>File eliminato nello stage — visualizzata la versione in HEAD.</translation>
     </message>
     <message>
         <location filename="../viewmodels/diff_viewmodel_loaders.cpp" line="+207"/>
@@ -5510,6 +5518,38 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+1"/>
         <source>Cross-branch</source>
         <translation>Cross-branch</translation>
+    </message>
+    <message>
+        <source>Diff viewer</source>
+        <translation>Visualizzatore diff</translation>
+    </message>
+    <message>
+        <source>Maximum diff lines</source>
+        <translation>Numero massimo di righe diff</translation>
+    </message>
+    <message>
+        <source>Maximum number of lines rendered in a diff before truncating. Choose &quot;Full file&quot; to always inspect every line without truncation.</source>
+        <translation>Numero massimo di righe visualizzate in una diff prima del troncamento. Scegli &quot;File completo&quot; per analizzare sempre tutte le righe senza troncamento.</translation>
+    </message>
+    <message>
+        <source>Full file</source>
+        <translation>File completo</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <source>Custom line limit</source>
+        <translation>Limite personalizzato righe</translation>
+    </message>
+    <message>
+        <source>Allowed range: 100 – 1,000,000 lines.</source>
+        <translation>Intervallo consentito: 100 – 1.000.000 righe.</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
     </message>
 </context>
 <context>

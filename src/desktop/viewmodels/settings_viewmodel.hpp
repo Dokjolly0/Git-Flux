@@ -47,6 +47,8 @@ namespace gf::desktop
         // Commits: "single_branch" | "cross_branch"
         Q_PROPERTY(QString multiSelectScope READ multiSelectScope WRITE setMultiSelectScope
                        NOTIFY multiSelectScopeChanged)
+        // Diff: max rendered lines before truncation; 0 = unlimited (always full file)
+        Q_PROPERTY(int diffMaxLines READ diffMaxLines WRITE setDiffMaxLines NOTIFY diffMaxLinesChanged)
 
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
@@ -69,6 +71,7 @@ namespace gf::desktop
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
         [[nodiscard]] QString multiSelectScope() const;
+        [[nodiscard]] int diffMaxLines() const noexcept { return m_settings.diffMaxLines; }
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
@@ -86,6 +89,7 @@ namespace gf::desktop
         void setShowWorkspaces(bool show);
         /// Unknown modes are ignored.
         void setMultiSelectScope(const QString& mode);
+        void setDiffMaxLines(int lines);
         void setMultiDigitTabNumbers(bool enabled);
         void setTabNumberDelayMs(int ms);
 
@@ -104,6 +108,7 @@ namespace gf::desktop
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);
         void multiSelectScopeChanged(const QString& mode);
+        void diffMaxLinesChanged(int lines);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();

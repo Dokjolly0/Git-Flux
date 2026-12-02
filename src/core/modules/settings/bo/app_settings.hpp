@@ -14,9 +14,24 @@ namespace gf::settings::bo
     inline constexpr int kMaxTabNumberDelayMs = 1000;
     inline constexpr int kDefaultTabNumberDelayMs = 400;
 
+    // Maximum rendered lines per diff before truncation; 0 means unlimited (always load entire file)
+    inline constexpr int kDiffMaxLinesUnlimited = 0;
+    inline constexpr int kMinDiffMaxLines = 100;
+    inline constexpr int kMaxDiffMaxLines = 1'000'000;
+    inline constexpr int kDefaultDiffMaxLines = 5000;
+
     [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
     {
         return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
+    }
+
+    [[nodiscard]] constexpr int clampDiffMaxLines(const int lines) noexcept
+    {
+        if (lines <= 0)
+        {
+            return kDiffMaxLinesUnlimited;
+        }
+        return lines < kMinDiffMaxLines ? kMinDiffMaxLines : (lines > kMaxDiffMaxLines ? kMaxDiffMaxLines : lines);
     }
 
     struct AppSettings
@@ -33,8 +48,9 @@ namespace gf::settings::bo
         bool showGroups = true;
         bool showWorkspaces = true;
 
-        // Commits
+        // Commits & Diff
         MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
+        int diffMaxLines = kDefaultDiffMaxLines;
 
         // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
         bool multiDigitTabNumbers = false;

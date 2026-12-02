@@ -54,6 +54,9 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setMultiSelectScope(bo::MultiSelectScope mode) const;
 
+        /// 0 means unlimited (always inspect full file); positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMaxLines(int lines) const;
+
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
         [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;

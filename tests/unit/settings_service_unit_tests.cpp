@@ -202,3 +202,31 @@ TEST_CASE("SettingsService replaces every shortcut customization at once", "[uni
     store.data["shortcuts.bad id"] = "z";
     REQUIRE(service.loadAll()->shortcutOverrides.empty());
 }
+
+TEST_CASE("SettingsService persists and clamps diffMaxLines including unlimited", "[unit][settings][service][diff]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.loadAll()->diffMaxLines == kDefaultDiffMaxLines);
+
+    REQUIRE(service.setDiffMaxLines(12000));
+    REQUIRE(store.data.at("diff.max_lines") == "12000");
+    REQUIRE(service.loadAll()->diffMaxLines == 12000);
+
+    // 0 and negative values mean unlimited (full file)
+    REQUIRE(service.setDiffMaxLines(0));
+    REQUIRE(service.loadAll()->diffMaxLines == kDiffMaxLinesUnlimited);
+    REQUIRE(service.setDiffMaxLines(-5));
+    REQUIRE(service.loadAll()->diffMaxLines == kDiffMaxLinesUnlimited);
+
+    // Positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines]
+    REQUIRE(service.setDiffMaxLines(10));
+    REQUIRE(service.loadAll()->diffMaxLines == kMinDiffMaxLines);
+    REQUIRE(service.setDiffMaxLines(5'000'000));
+    REQUIRE(service.loadAll()->diffMaxLines == kMaxDiffMaxLines);
+
+    // Out-of-range stored values are clamped on load
+    store.data["diff.max_lines"] = "42";
+    REQUIRE(service.loadAll()->diffMaxLines == kMinDiffMaxLines);
+}

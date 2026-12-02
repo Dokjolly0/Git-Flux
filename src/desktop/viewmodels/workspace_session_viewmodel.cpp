@@ -403,6 +403,7 @@ namespace gf::desktop
             m_activeTabIndex = -1;
             m_workingTree.refresh({});
             m_diffViewer.clear();
+            m_commitDiffViewer.clear();
             m_branchManager.setRepositoryPath({});
             emit activeTabChanged();
             return;
@@ -815,6 +816,13 @@ namespace gf::desktop
                 m_tabNumberTimer.stop();
                 m_pendingTabDigit = 0;
                 emit tabNumberModeChanged();
+            });
+            m_diffViewer.setMaxDiffLines(m_settings->diffMaxLines());
+            m_commitDiffViewer.setMaxDiffLines(m_settings->diffMaxLines());
+            connect(m_settings, &SettingsViewModel::diffMaxLinesChanged, this, [this](int lines)
+            {
+                m_diffViewer.setMaxDiffLines(lines);
+                m_commitDiffViewer.setMaxDiffLines(lines);
             });
         }
         emit tabNumberModeChanged();
