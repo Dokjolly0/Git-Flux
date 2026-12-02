@@ -439,10 +439,14 @@ TEST_CASE("HomeHubViewModel: clone destination folders keep drive roots and must
     // A bare drive is its root: on Windows "F:" alone is the current folder of drive F, and "F:" / "repo"
     // used to clone into the app's working directory
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:")) == QStringLiteral("F:/"));
-    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:\\")) == QStringLiteral("F:/"));
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("  f:/ ")) == QStringLiteral("f:/"));
+#ifdef _WIN32
+    // Backslashes are separators, and a file URL holds a drive path, only on Windows: elsewhere '\' is a valid
+    // file name character and file:///F:/x is the absolute path /F:/x
+    CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:\\")) == QStringLiteral("F:/"));
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("F:\\Projects\\")) == QStringLiteral("F:/Projects"));
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("file:///F:/Projects/")) == QStringLiteral("F:/Projects"));
+#endif
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("/home/alex/src/")) == QStringLiteral("/home/alex/src"));
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("/")) == QStringLiteral("/"));
     CHECK(HomeHubViewModel::normalizeCloneParentPath(QStringLiteral("   ")).isEmpty());

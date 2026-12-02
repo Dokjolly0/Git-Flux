@@ -330,22 +330,29 @@ TEST_CASE (
     probe.setProgram(QString::fromStdString(fakeSsh.string()));
 
     GitProfilesViewModel vm(store, vault, detector, &apiClient, nullptr, &probe);
+
+    // Whoever reacts to a protocol change (the clone dialog re-reads the clone URL) sees the repository model
+    // already on the new protocol. Connected before initialize(): the SSH check can finish, and switch to HTTPS,
+    // while waitForIdle() runs the event loop.
+    QList<std::pair<QString, QString>> protocolsAtSignal; // (view model, repository model)
+    QObject::connect(&vm, &GitProfilesViewModel::selectedProtocolChanged, &vm, [&]
+                     { protocolsAtSignal.append({vm.selectedProtocol(), vm.remoteReposModel()->selectedProtocol()}); });
+
     vm.initialize(); // selects "github", which has the default key ~/.ssh/id_ed25519
     REQUIRE(vm.waitForIdle());
     REQUIRE(vm.activeProfileHasSsh());
-
-    // Whoever reacts to a protocol change (the clone dialog re-reads the clone URL) sees the repository model
-    // already on the new protocol
-    QStringList modelProtocolAtSignal;
-    QObject::connect(&vm, &GitProfilesViewModel::selectedProtocolChanged, &vm,
-                     [&] { modelProtocolAtSignal << vm.remoteReposModel()->selectedProtocol(); });
 
     REQUIRE(waitUntil([&] { return vm.sshCheckState() != "checking" && !vm.sshCheckState().isEmpty(); }));
     CHECK(vm.sshCheckState() == "sshKeyRejected");
     CHECK(vm.sshCheckOutput().contains("Permission denied"));
     CHECK(vm.selectedProtocol() == "https"); // switched away from the failing protocol
     CHECK(vm.sshAutoSwitchedToHttps());
-    CHECK(modelProtocolAtSignal == QStringList{QStringLiteral("https")});
+    REQUIRE_FALSE(protocolsAtSignal.isEmpty());
+    for (const auto& [vmProtocol, modelProtocol] : protocolsAtSignal)
+    {
+        CHECK(modelProtocol == vmProtocol);
+    }
+    CHECK(protocolsAtSignal.back().first == QStringLiteral("https"));
     // On HTTPS because of the SSH problem: the SSH card stays, it explains why
     CHECK(vm.sshCheckRelevant());
 
