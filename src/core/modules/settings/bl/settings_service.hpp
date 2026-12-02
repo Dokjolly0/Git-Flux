@@ -64,6 +64,7 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffWrapMarkdown(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMarkdownPreview(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSvgPreview(bool enabled) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSidebarOnRight(bool onRight) const;
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].

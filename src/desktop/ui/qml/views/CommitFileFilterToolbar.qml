@@ -358,9 +358,12 @@ ColumnLayout {
                 text: toolbar.fileSearchQuery
                 onTextChanged: toolbar.fileSearchQueryEdited(text)
 
-                Keys.onEscapePressed: {
+                // Escape clears the filter; on an empty field it goes on to the panel (closes the diff).
+                Keys.onEscapePressed: function (event) {
+                    const hadText = fileSearchInput.text.length > 0;
                     fileSearchInput.text = "";
                     toolbar.fileSearchQueryEdited("");
+                    event.accepted = hadText;
                 }
 
                 Text {

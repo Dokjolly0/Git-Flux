@@ -145,6 +145,11 @@ namespace gf::settings::bl
         {
             settings.diffSvgPreview = parseBool(*v, settings.diffSvgPreview);
         }
+        if (const auto* v = find(values, keys::kDiffSidebarSide))
+        {
+            if (*v == "left") settings.diffSidebarOnRight = false;
+            else if (*v == "right") settings.diffSidebarOnRight = true;
+        }
         if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
         {
             settings.multiDigitTabNumbers = parseBool(*v, settings.multiDigitTabNumbers);
@@ -281,6 +286,11 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setDiffSvgPreview(const bool enabled) const
     {
         return put(keys::kDiffSvgPreview, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffSidebarOnRight(const bool onRight) const
+    {
+        return put(keys::kDiffSidebarSide, onRight ? std::string_view("right") : std::string_view("left"));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setMultiDigitTabNumbers(const bool enabled) const

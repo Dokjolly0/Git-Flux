@@ -12,6 +12,8 @@ ColumnLayout {
     property var selectedCommit: null
     property bool isStashSelected: false
     property bool isMultiSelectMode: false
+    // Next to an open diff the files matter most: only hash, actions and subject are shown
+    property bool compact: false
 
     signal startMessageEditRequested()
     signal createBranchRequested(string startPoint)
@@ -235,7 +237,7 @@ ColumnLayout {
     ScrollView {
         id: bodyScroll
         SmoothWheelScroller {}
-        visible: header.selectedCommit && header.selectedCommit.body && header.selectedCommit.body.length > 0
+        visible: !header.compact && header.selectedCommit && header.selectedCommit.body && header.selectedCommit.body.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(bodyText.implicitHeight, 200)
         clip: true
@@ -258,6 +260,7 @@ ColumnLayout {
 
     // Author Card
     Rectangle {
+        visible: !header.compact
         Layout.fillWidth: true
         Layout.preferredHeight: 52
         radius: 8
@@ -332,7 +335,7 @@ ColumnLayout {
     ColumnLayout {
         id: coAuthorsSection
         readonly property var coAuthors: (header.selectedCommit && header.selectedCommit.coAuthors) ? header.selectedCommit.coAuthors : []
-        visible: coAuthors.length > 0
+        visible: !header.compact && coAuthors.length > 0
         Layout.fillWidth: true
         spacing: 4
 

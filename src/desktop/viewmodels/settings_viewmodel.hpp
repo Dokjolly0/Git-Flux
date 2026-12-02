@@ -59,6 +59,8 @@ namespace gf::desktop
         Q_PROPERTY(bool diffMarkdownPreview READ diffMarkdownPreview WRITE setDiffMarkdownPreview
                        NOTIFY diffMarkdownPreviewChanged)
         Q_PROPERTY(bool diffSvgPreview READ diffSvgPreview WRITE setDiffSvgPreview NOTIFY diffSvgPreviewChanged)
+        // "left" | "right": side of the sidebar (commit list + files) next to an open diff
+        Q_PROPERTY(QString diffSidebarSide READ diffSidebarSide WRITE setDiffSidebarSide NOTIFY diffSidebarSideChanged)
 
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
@@ -88,6 +90,10 @@ namespace gf::desktop
         [[nodiscard]] bool diffWrapMarkdown() const noexcept { return m_settings.diffWrapMarkdown; }
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
+        [[nodiscard]] QString diffSidebarSide() const
+        {
+            return m_settings.diffSidebarOnRight ? QStringLiteral("right") : QStringLiteral("left");
+        }
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
@@ -114,6 +120,8 @@ namespace gf::desktop
         void setDiffWrapMarkdown(bool enabled);
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
+        /// Values other than "left" / "right" are ignored.
+        void setDiffSidebarSide(const QString& side);
         void setMultiDigitTabNumbers(bool enabled);
         void setTabNumberDelayMs(int ms);
 
@@ -139,6 +147,7 @@ namespace gf::desktop
         void diffWrapMarkdownChanged(bool enabled);
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
+        void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();

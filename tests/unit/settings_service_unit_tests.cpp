@@ -76,6 +76,7 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     REQUIRE(service.setDiffWrapMarkdown(false));
     REQUIRE(service.setDiffMarkdownPreview(true));
     REQUIRE(service.setDiffSvgPreview(true));
+    REQUIRE(service.setDiffSidebarOnRight(true));
 
     auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
@@ -85,6 +86,8 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     CHECK_FALSE(loaded->diffWrapMarkdown);
     CHECK(loaded->diffMarkdownPreview);
     CHECK(loaded->diffSvgPreview);
+    CHECK(loaded->diffSidebarOnRight);
+    CHECK(store.data.at("diff.sidebar_side") == "right");
     CHECK(store.data.at("diff.default_view_mode") == "hunk");
 
     // Negative = whole file, too large = clamped
@@ -96,9 +99,11 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     // Invalid persisted values fall back to the defaults
     store.data["diff.default_view_mode"] = "blame";
     store.data["diff.default_context_lines"] = "many";
+    store.data["diff.sidebar_side"] = "top";
     loaded = service.loadAll();
     CHECK(loaded->diffDefaultViewMode == kDefaultDiffViewMode);
     CHECK(loaded->diffDefaultContextLines == kDefaultDiffContextLines);
+    CHECK_FALSE(loaded->diffSidebarOnRight);
 }
 
 TEST_CASE("SettingsService refuses to hide the last visible Home column", "[unit][settings][service]")

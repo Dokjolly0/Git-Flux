@@ -86,9 +86,9 @@ TEST_CASE("Setting keys are unique and namespaced", "[unit][settings][keys]")
         k::kLanguage, k::kCloneDefaultParentFolder, k::kShowRepositories, k::kShowGroups,
         k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone, k::kDiffMaxLines,
         k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode, k::kDiffWrapMarkdown,
-        k::kDiffMarkdownPreview, k::kDiffSvgPreview};
+        k::kDiffMarkdownPreview, k::kDiffSvgPreview, k::kDiffSidebarSide};
 
-    REQUIRE(all.size() == 14);
+    REQUIRE(all.size() == 15);
     for (const auto key : all)
     {
         REQUIRE(key.find('.') != std::string_view::npos);

@@ -39,6 +39,9 @@ namespace gf::desktop
         Q_PROPERTY(bool windowMaximized READ windowMaximized CONSTANT)
         Q_PROPERTY(int inspectorWidth READ inspectorWidth NOTIFY inspectorWidthChanged)
         Q_PROPERTY(int terminalHeight READ terminalHeight NOTIFY terminalHeightChanged)
+        // Sidebar next to an open diff: width (0 = one third of the view) and commit list share in thousandths
+        Q_PROPERTY(int diffSidebarWidth READ diffSidebarWidth NOTIFY diffSidebarChanged)
+        Q_PROPERTY(int diffSidebarListPermille READ diffSidebarListPermille NOTIFY diffSidebarChanged)
 
     public:
         static constexpr int kDefaultWindowWidth = 1560;
@@ -57,6 +60,8 @@ namespace gf::desktop
         [[nodiscard]] bool windowMaximized() const noexcept { return m_layout.window.maximized; }
         [[nodiscard]] int inspectorWidth() const noexcept { return m_layout.inspectorWidth; }
         [[nodiscard]] int terminalHeight() const noexcept { return m_layout.terminalHeight; }
+        [[nodiscard]] int diffSidebarWidth() const noexcept { return m_layout.diffSidebarWidth; }
+        [[nodiscard]] int diffSidebarListPermille() const noexcept { return m_layout.diffSidebarListPermille; }
 
         /// Geometry of the window while it is in its normal (not maximized) state.
         Q_INVOKABLE void setWindowGeometry(int x, int y, int width, int height);
@@ -64,6 +69,9 @@ namespace gf::desktop
         Q_INVOKABLE void setWindowMaximized(bool maximized);
         Q_INVOKABLE void setInspectorWidth(qreal width);
         Q_INVOKABLE void setTerminalHeight(qreal height);
+        Q_INVOKABLE void setDiffSidebarWidth(qreal width);
+        /// `listHeight` out of `totalHeight` (the sidebar): stored as a clamped share.
+        Q_INVOKABLE void setDiffSidebarListHeight(qreal listHeight, qreal totalHeight);
 
         /// Writes the pending changes now (also done at destruction).
         void flush();
@@ -76,6 +84,7 @@ namespace gf::desktop
     signals:
         void inspectorWidthChanged();
         void terminalHeightChanged();
+        void diffSidebarChanged();
 
     private:
         void scheduleSave();

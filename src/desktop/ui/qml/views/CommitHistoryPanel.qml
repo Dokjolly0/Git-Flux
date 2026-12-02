@@ -22,6 +22,11 @@ Rectangle {
     property var commitFiles: []
     property var selectedFile: null
     property bool isDiffOpen: false
+    // Path to show again once the files of a newly selected commit arrive (diff kept open across commits)
+    property string pendingDiffPath: ""
+    // While a diff is open the commit list and the commit files form a sidebar next to it
+    readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
+    readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
     readonly property bool isMultiSelectMode: Boolean(root.branchManager && root.branchManager.hasRawMultiSelection)
     readonly property string multiSelectViewMode: (root.branchManager && root.branchManager.multiSelectViewMode) ? root.branchManager.multiSelectViewMode : "total"
     property var multiCommitSummary: null
@@ -237,9 +242,16 @@ Rectangle {
 
     function selectCommit(commit) {
         const wasDiffOpen = root.isDiffOpen;
+        const historyPath = (root.branchManager && root.branchManager.fileHistoryPath) ? root.branchManager.fileHistoryPath : "";
+        const previousPath = (wasDiffOpen && root.selectedFile) ? root.selectedFile.path : "";
+        // The diff stays open across commits: the new commit shows the same file (in file history mode,
+        // always the history file), so the sidebar layout does not collapse back to the full graph.
+        const followPath = (!commit || commit.sha === "WIP" || root.isMultiSelectMode) ? ""
+            : (historyPath !== "" ? historyPath : previousPath);
         root.selectedCommit = commit;
-        root.selectedFile = null;
-        root.isDiffOpen = false;
+        root.selectedFile = followPath !== "" ? {path: followPath, isStaged: false} : null;
+        root.isDiffOpen = followPath !== "";
+        root.pendingDiffPath = followPath;
         root.commitFiles = [];
         root.multiCommitSummary = null;
         root.multiCommitGroups = [];
@@ -249,7 +261,7 @@ Rectangle {
         if (root.branchManager) {
             root.branchManager.setSelectionAnchorSha(commit ? commit.sha : "");
         }
-        if (wasDiffOpen) {
+        if (wasDiffOpen && followPath === "") {
             if (root.sessionVm && root.sessionVm.commitDiffViewer) {
                 root.sessionVm.commitDiffViewer.clear();
             }
@@ -267,9 +279,18 @@ Rectangle {
             return;
         }
 
-        // File history mode selects commits like the normal graph: the diff (which replaces the
-        // commit list) opens only when the user picks a file, so the filtered list stays visible.
+        // The file to show (followPath) is resolved when the commit files arrive.
         root.branchManager.requestCommitFiles(commit.sha);
+    }
+
+    // Opens `file` of the selected (non-WIP) commit; unlike openFileDiff it never toggles the diff closed.
+    function showCommitFileDiff(file) {
+        if (!file || !root.selectedCommit || !root.sessionVm || !root.sessionVm.commitDiffViewer) return;
+        root.selectedFile = file;
+        root.activeDiffCommitSha = "";
+        root.activeDiffFileCommits = [];
+        root.isDiffOpen = true;
+        root.sessionVm.commitDiffViewer.loadCommitFileDiff(root.sessionVm.activeRepoPath, root.selectedCommit.sha, file.path);
     }
 
     function reloadWipFiles() {
@@ -366,19 +387,19 @@ Rectangle {
             root.closeFileDiff();
             return;
         }
+        root.pendingDiffPath = "";
+        if (file && root.selectedCommit && root.selectedCommit.sha !== "WIP") {
+            root.showCommitFileDiff(file);
+            return;
+        }
         root.selectedFile = file;
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
         root.isDiffOpen = true;
         if (!file || !root.selectedCommit || !root.sessionVm) return;
-        const repoPath = root.sessionVm.activeRepoPath;
         if (root.sessionVm.commitDiffViewer) {
-            if (root.selectedCommit.sha === "WIP") {
-                const openScope = (file.kind === "untracked" || file.kind === "Untracked") ? "untracked" : (file.isStaged ? "staged" : "unstaged");
-                root.sessionVm.commitDiffViewer.loadDiff(repoPath, file.path, openScope);
-            } else {
-                root.sessionVm.commitDiffViewer.loadCommitFileDiff(repoPath, root.selectedCommit.sha, file.path);
-            }
+            const openScope = (file.kind === "untracked" || file.kind === "Untracked") ? "untracked" : (file.isStaged ? "staged" : "unstaged");
+            root.sessionVm.commitDiffViewer.loadDiff(root.sessionVm.activeRepoPath, file.path, openScope);
         }
     }
 
@@ -410,6 +431,7 @@ Rectangle {
 
     function closeFileDiff() {
         const wasOpen = root.isDiffOpen;
+        root.pendingDiffPath = "";
         root.isDiffOpen = false;
         root.selectedFile = null;
         root.activeDiffCommitSha = "";
@@ -428,7 +450,36 @@ Rectangle {
         function onCommitFilesLoaded(commitSha, files) {
             if (root.isMultiSelectMode) return;
             if (!root.selectedCommit || root.selectedCommit.sha !== commitSha) return;
-            root.commitFiles = files || [];
+            let list = files || [];
+            const historyPath = root.branchManager.fileHistoryPath || "";
+            if (historyPath !== "") {
+                // File history: the history file comes first, the rest of the commit follows for context
+                const pinned = list.filter(function (f) { return f.path === historyPath; });
+                if (pinned.length > 0) {
+                    list = pinned.concat(list.filter(function (f) { return f.path !== historyPath; }));
+                }
+            }
+            root.commitFiles = list;
+
+            if (root.pendingDiffPath !== "") {
+                const wanted = root.pendingDiffPath;
+                root.pendingDiffPath = "";
+                if (!root.isDiffOpen) return;
+                let match = null;
+                for (let i = 0; i < list.length; ++i) {
+                    if (list[i].path === wanted) {
+                        match = list[i];
+                        break;
+                    }
+                }
+                // Not touched by this commit (or renamed, with --follow): show its first file instead
+                if (!match && list.length > 0) match = list[0];
+                if (match) {
+                    root.showCommitFileDiff(match);
+                } else {
+                    root.closeFileDiff();
+                }
+            }
         }
 
         function onMultiCommitFilesLoaded(summary) {
@@ -559,8 +610,36 @@ Rectangle {
     }
 
     onIsDiffOpenChanged: {
+        root.applySidebarLayout();
         if (isDiffOpen) {
             root.clearBranchDrag();
+            // The diff hides the commit list: if the list held the focus, nothing would receive
+            // Escape any more. Keep it on the panel, whose handler closes the diff.
+            root.forceActiveFocus();
+        } else {
+            Qt.callLater(function () {
+                if (!root.isDiffOpen) commitGraphTable.focusCommitList();
+            });
+        }
+    }
+
+    onSidebarOnRightChanged: root.applySidebarLayout()
+
+    // Diff closed: [full graph | inspector]. Diff open: [sidebar (commit list over commit files) | diff],
+    // with the sidebar on the side chosen in the settings. Sizes come from the last run.
+    function applySidebarLayout() {
+        const sideFirst = root.isDiffOpen && !root.sidebarOnRight;
+        if ((mainSplit.itemAt(0) === sideColumn) !== sideFirst) {
+            mainSplit.moveItem(1, 0);
+        }
+        if (root.isDiffOpen) {
+            const saved = root.layoutVm ? root.layoutVm.diffSidebarWidth : 0;
+            const width = saved > 0 ? saved : Math.round(mainSplit.width / 3);
+            sideColumn.SplitView.preferredWidth = Math.max(360, Math.min(width, mainSplit.width - 420));
+            const permille = root.layoutVm ? root.layoutVm.diffSidebarListPermille : 500;
+            sidebarGraphHolder.SplitView.preferredHeight = Math.round(sideColumn.height * permille / 1000);
+        } else {
+            sideColumn.SplitView.preferredWidth = root.layoutVm ? root.layoutVm.inspectorWidth : 420;
         }
     }
 
@@ -608,18 +687,23 @@ Rectangle {
     }
 
     Component.onCompleted: {
+        root.applySidebarLayout();
         root.autoSelectFirstCommit();
     }
 
-    // Main SplitView: Left Pane (Graph OR Full Diff) vs Right Pane (Commit Details & File List)
+    // Main SplitView: main area (full graph, or the diff) and side column (inspector, or the sidebar with
+    // the commit list over the commit files while a diff is open). applySidebarLayout() orders and sizes them.
     SplitView {
+        id: mainSplit
         anchors.fill: parent
         anchors.margins: 6
         orientation: Qt.Horizontal
 
-        // The inspector width the user dragged to is kept for the next run
+        // The widths the user dragged to are kept for the next run (inspector and diff sidebar separately)
         onResizingChanged: {
-            if (!resizing && root.layoutVm) root.layoutVm.setInspectorWidth(commitInspectorPane.width);
+            if (resizing || !root.layoutVm) return;
+            if (root.isDiffOpen) root.layoutVm.setDiffSidebarWidth(sideColumn.width);
+            else root.layoutVm.setInspectorWidth(sideColumn.width);
         }
 
         handle: Rectangle {
@@ -649,6 +733,7 @@ Rectangle {
                 spacing: 0
 
                 Rectangle {
+                    id: mainGraphHolder
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 160
@@ -660,8 +745,10 @@ Rectangle {
 
                     CommitGraphTable {
                         id: commitGraphTable
+                        // Moves into the sidebar while a diff is open (one instance: selection, scroll and
+                        // search survive the switch)
+                        parent: root.isDiffOpen ? sidebarGraphHolder : mainGraphHolder
                         anchors.fill: parent
-                        visible: !root.isDiffOpen
                         branchManager: root.branchManager
                         selectedCommit: root.selectedCommit
                         isMultiSelectMode: root.isMultiSelectMode
@@ -741,34 +828,70 @@ Rectangle {
         }
 
         // ==========================================
-        // 2. RIGHT PANE: COMMIT DETAIL & FILE INSPECTOR
+        // 2. SIDE COLUMN: commit list (only while a diff is open) over the commit detail & file inspector
         // ==========================================
-        CommitInspectorPane {
-            id: commitInspectorPane
-            SplitView.preferredWidth: root.layoutVm ? root.layoutVm.inspectorWidth : 420
-            SplitView.minimumWidth: 350
-            SplitView.maximumWidth: 650
+        SplitView {
+            id: sideColumn
+            orientation: Qt.Vertical
+            SplitView.minimumWidth: root.isDiffOpen ? 360 : 350
+            SplitView.maximumWidth: root.isDiffOpen ? Math.max(360, mainSplit.width - 420) : 650
 
-            sessionVm: root.sessionVm
-            branchManager: root.branchManager
-            selectedCommit: root.selectedCommit
-            commitFiles: root.commitFiles
-            selectedFile: root.selectedFile
-            isDiffOpen: root.isDiffOpen
-            isWipSelected: root.isWipSelected
-            isStashSelected: root.isStashSelected
-            isMultiSelectMode: root.isMultiSelectMode
-            multiSelectViewMode: root.multiSelectViewMode
-            multiCommitSummary: root.multiCommitSummary
-            multiCommitGroups: root.multiCommitGroups
-            activeDiffCommitSha: root.activeDiffCommitSha
+            onResizingChanged: {
+                if (!resizing && root.isDiffOpen && root.layoutVm) {
+                    root.layoutVm.setDiffSidebarListHeight(sidebarGraphHolder.height, sideColumn.height);
+                }
+            }
 
-            onStartMessageEditRequested: root.startMessageEdit()
-            onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
-            onOpenFileDiffRequested: function (file) { root.openFileDiff(file); }
-            onOpenMultiCommitFileDiffRequested: function (file, sha) { root.openMultiCommitFileDiff(file, sha); }
-            onFileContextMenuRequested: function (filePath) { graphMenus.openChangedFileMenu(filePath); }
-            onCommitRequested: function (summary, description) { root.createWipCommit(summary, description); }
+            handle: Rectangle {
+                implicitHeight: 6
+                color: "transparent"
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 36
+                    height: 2
+                    radius: 1
+                    color: SplitHandle.hovered || SplitHandle.pressed ? root.theme.accentCyan : root.theme.borderSubtle
+                }
+            }
+
+            Rectangle {
+                id: sidebarGraphHolder
+                visible: root.isDiffOpen
+                SplitView.minimumHeight: 140
+                color: root.theme.surface
+                radius: 12
+                border.color: root.theme.borderSubtle
+                border.width: 1
+                clip: true
+            }
+
+            CommitInspectorPane {
+                id: commitInspectorPane
+                SplitView.fillHeight: true
+                SplitView.minimumHeight: 160
+
+                sessionVm: root.sessionVm
+                branchManager: root.branchManager
+                selectedCommit: root.selectedCommit
+                commitFiles: root.commitFiles
+                selectedFile: root.selectedFile
+                isDiffOpen: root.isDiffOpen
+                isWipSelected: root.isWipSelected
+                isStashSelected: root.isStashSelected
+                isMultiSelectMode: root.isMultiSelectMode
+                multiSelectViewMode: root.multiSelectViewMode
+                multiCommitSummary: root.multiCommitSummary
+                multiCommitGroups: root.multiCommitGroups
+                activeDiffCommitSha: root.activeDiffCommitSha
+
+                onStartMessageEditRequested: root.startMessageEdit()
+                onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
+                onOpenFileDiffRequested: function (file) { root.openFileDiff(file); }
+                onOpenMultiCommitFileDiffRequested: function (file, sha) { root.openMultiCommitFileDiff(file, sha); }
+                onFileContextMenuRequested: function (filePath) { graphMenus.openChangedFileMenu(filePath); }
+                onCommitRequested: function (summary, description) { root.createWipCommit(summary, description); }
+            }
         }
     }
 

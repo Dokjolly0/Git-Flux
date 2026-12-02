@@ -305,6 +305,10 @@ TEST_CASE("Session layout: window and panel sizes are kept between runs", "[view
         CHECK(layout.inspectorWidth() == gf::session::bo::kMaxInspectorWidth);
         CHECK(inspectorSpy.count() == 2);
         layout.setTerminalHeight(321);
+        CHECK(layout.diffSidebarWidth() == gf::session::bo::kAutoDiffSidebarWidth);
+        layout.setDiffSidebarWidth(640.6);
+        layout.setDiffSidebarListHeight(300, 1000);
+        layout.setDiffSidebarListHeight(5, 1000); // clamped
         layout.setWindowGeometry(40, 50, 1300, 800);
         // Maximizing drops a geometry reported in the same instant: it is the maximized one
         layout.setWindowGeometry(0, 0, 2560, 1400);
@@ -314,6 +318,8 @@ TEST_CASE("Session layout: window and panel sizes are kept between runs", "[view
     const auto saved = state.loadLayout().value();
     CHECK(saved.inspectorWidth == gf::session::bo::kMaxInspectorWidth);
     CHECK(saved.terminalHeight == 321);
+    CHECK(saved.diffSidebarWidth == 641);
+    CHECK(saved.diffSidebarListPermille == gf::session::bo::kMinDiffSidebarListPermille);
     CHECK(saved.window.maximized);
     CHECK_FALSE(saved.window.hasSize()); // both geometries were still pending when the window was maximized
 

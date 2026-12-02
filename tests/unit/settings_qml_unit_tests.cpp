@@ -241,6 +241,12 @@ TEST_CASE("Settings Commits page sets the diff defaults used by every diff viewe
     SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("diffWrapCodeCheck")));
     CHECK(fx.vm().diffWrapCode());
     CHECK(session.diffViewer()->defaultWrapCode());
+
+    CHECK(fx.vm().diffSidebarSide() == QStringLiteral("left"));
+    auto* sideControl = findItemByObjectName(page, QStringLiteral("diffSidebarSideControl"));
+    REQUIRE(sideControl != nullptr);
+    SettingsUiFixture::click(fx.window, findItemByText(sideControl, QStringLiteral("Right")));
+    CHECK(fx.vm().diffSidebarSide() == QStringLiteral("right"));
 }
 
 TEST_CASE("Settings Appearance page switches the color theme", "[unit][settings][qml][appearance]")

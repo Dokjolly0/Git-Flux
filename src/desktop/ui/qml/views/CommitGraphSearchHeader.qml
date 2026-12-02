@@ -82,12 +82,16 @@ ColumnLayout {
                         searchHeader.branchManager.commitHistory.searchFilter = text;
                     }
                 }
-                Keys.onEscapePressed: {
+                // Escape clears the search; on an empty field it goes on to the panel
+                // (closes the diff, then leaves the file history).
+                Keys.onEscapePressed: function (event) {
+                    const hadText = text.length > 0;
                     text = "";
                     if (searchHeader.branchManager && searchHeader.branchManager.commitHistory) {
                         searchHeader.branchManager.commitHistory.searchFilter = "";
                     }
                     searchHeader.escapePressedRequested();
+                    event.accepted = hadText;
                 }
             }
 

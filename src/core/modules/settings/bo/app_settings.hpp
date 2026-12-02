@@ -73,6 +73,8 @@ namespace gf::settings::bo
         bool diffWrapMarkdown = true;
         bool diffMarkdownPreview = false; // Markdown files open in the rendered preview
         bool diffSvgPreview = false;      // SVG files open in the image preview
+        // Side of the sidebar (commit list + commit files) shown next to an open diff
+        bool diffSidebarOnRight = false;
 
         // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
         bool multiDigitTabNumbers = false;

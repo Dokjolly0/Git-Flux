@@ -201,6 +201,25 @@ ColumnLayout {
             }
         }
 
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Sidebar position")
+            description: qsTr("While a diff is open, the commit list and the files of the commit form a sidebar next to it. "
+                              + "Drag the dividers to resize it: the sizes are kept.")
+
+            FluxSegmentedControl {
+                objectName: "diffSidebarSideControl"
+                options: [
+                    { value: "left", label: qsTr("Left") },
+                    { value: "right", label: qsTr("Right") }
+                ]
+                currentValue: page.settingsVm ? page.settingsVm.diffSidebarSide : "left"
+                onActivated: function (value) {
+                    if (page.settingsVm) page.settingsVm.diffSidebarSide = value;
+                }
+            }
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 10

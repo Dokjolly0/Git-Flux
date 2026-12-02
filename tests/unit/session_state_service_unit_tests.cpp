@@ -92,16 +92,23 @@ TEST_CASE("SessionStateService saves the layout and clamps the panel sizes", "[u
     const SessionLayout saved{
         .window = {.x = -1910, .y = 12, .width = 1700, .height = 1000, .maximized = true},
         .inspectorWidth = 500,
-        .terminalHeight = 333
+        .terminalHeight = 333,
+        .diffSidebarWidth = 610,
+        .diffSidebarListPermille = 420
     };
     REQUIRE(service.saveLayout(saved));
     const auto loaded = service.loadLayout();
     REQUIRE(loaded.has_value());
     CHECK(*loaded == saved);
 
-    const auto clamped = SessionStateService::decodeLayout("inspector.width=9999\nterminal.height=3\n");
+    const auto clamped = SessionStateService::decodeLayout(
+        "inspector.width=9999\nterminal.height=3\ndiff_sidebar.width=12\ndiff_sidebar.list_permille=990\n");
     CHECK(clamped.inspectorWidth == kMaxInspectorWidth);
     CHECK(clamped.terminalHeight == kMinTerminalHeight);
+    CHECK(clamped.diffSidebarWidth == kMinDiffSidebarWidth);
+    CHECK(clamped.diffSidebarListPermille == kMaxDiffSidebarListPermille);
+    // 0 (or less) keeps the automatic width: one third of the view
+    CHECK(SessionStateService::decodeLayout("diff_sidebar.width=-4\n").diffSidebarWidth == kAutoDiffSidebarWidth);
 
     // A window size missing a part is no size; the maximized flag still counts
     const auto partial = SessionStateService::decodeLayout("window.x=10\nwindow.width=800\nwindow.maximized=true\n");

@@ -191,6 +191,17 @@ namespace gf::desktop
         emit diffSvgPreviewChanged(enabled);
     }
 
+    void SettingsViewModel::setDiffSidebarSide(const QString& side)
+    {
+        const QString normalized = side.trimmed().toLower();
+        if (normalized != QStringLiteral("left") && normalized != QStringLiteral("right")) return;
+        const bool onRight = normalized == QStringLiteral("right");
+        if (onRight == m_settings.diffSidebarOnRight) return;
+        if (!report(m_service.setDiffSidebarOnRight(onRight))) return;
+        m_settings.diffSidebarOnRight = onRight;
+        emit diffSidebarSideChanged(diffSidebarSide());
+    }
+
     void SettingsViewModel::setMultiDigitTabNumbers(const bool enabled)
     {
         if (enabled == m_settings.multiDigitTabNumbers) return;

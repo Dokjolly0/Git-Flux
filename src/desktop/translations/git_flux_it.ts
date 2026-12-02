@@ -833,7 +833,7 @@ Autore: %1</translation>
         <translation>Comprimi</translation>
     </message>
     <message>
-        <location line="+93"/>
+        <location line="+96"/>
         <source>Filter changed files...</source>
         <translation>Filtra file modificati...</translation>
     </message>
@@ -1202,17 +1202,17 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphSearchHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+157"/>
+        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+161"/>
         <source>History active</source>
         <translation>Cronologia attiva</translation>
     </message>
     <message>
-        <location line="-79"/>
+        <location line="-83"/>
         <source>Filter by message, author or commit hash... (%1)</source>
         <translation>Filtra per messaggio, autore o hash commit... (%1)</translation>
     </message>
     <message>
-        <location line="+79"/>
+        <location line="+83"/>
         <source>File history (%1)</source>
         <translation>Cronologia file (%1)</translation>
     </message>
@@ -1304,7 +1304,7 @@ Autore: %1</translation>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+63"/>
         <source>Uncommitted local changes in the working directory. Stage the files and create the commit below.</source>
         <translation>Modifiche locali non committate nell&apos;area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto.</translation>
     </message>
@@ -1425,7 +1425,7 @@ Autore: %1</translation>
 <context>
     <name>CommitSingleHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitSingleHeader.qml" line="+69"/>
+        <location filename="../ui/qml/views/CommitSingleHeader.qml" line="+71"/>
         <source>Apply this stash and remove it from the list</source>
         <translation>Applica questo stash e rimuovilo dalla lista</translation>
     </message>
@@ -1460,7 +1460,7 @@ Autore: %1</translation>
         <translation>Crea un nuovo branch a partire da questo commit</translation>
     </message>
     <message>
-        <location line="+131"/>
+        <location line="+132"/>
         <source>CO-AUTHORS (%1)</source>
         <translation>CO-AUTORI (%1)</translation>
     </message>
@@ -5557,18 +5557,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+14"/>
-        <location line="+119"/>
+        <location line="+138"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
     <message>
-        <location line="-118"/>
-        <location line="+119"/>
+        <location line="-137"/>
+        <location line="+138"/>
         <source>Custom</source>
         <translation>Personalizzato</translation>
     </message>
     <message>
-        <location line="-96"/>
+        <location line="-115"/>
         <source>Custom line limit</source>
         <translation>Limite personalizzato righe</translation>
     </message>
@@ -5579,12 +5579,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+21"/>
-        <location line="+119"/>
+        <location line="+138"/>
         <source>Apply</source>
         <translation>Applica</translation>
     </message>
     <message>
-        <location line="-108"/>
+        <location line="-127"/>
         <source>Diff defaults</source>
         <translation>Impostazioni predefinite dei diff</translation>
     </message>
@@ -5604,7 +5604,27 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Layout del diff: unificato (Inline), affiancato (Split) o una scheda per modifica (Hunk).</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+18"/>
+        <source>Sidebar position</source>
+        <translation>Posizione della sidebar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>While a diff is open, the commit list and the files of the commit form a sidebar next to it. Drag the dividers to resize it: the sizes are kept.</source>
+        <translation>Con un diff aperto, la lista dei commit e i file del commit formano una sidebar accanto. Trascina i divisori per ridimensionarla: le dimensioni vengono ricordate.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Left</source>
+        <translation>Sinistra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Right</source>
+        <translation>Destra</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Context lines</source>
         <translation>Righe di contesto</translation>
     </message>
@@ -5659,7 +5679,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+1"/>
         <source>Markdown files open in the rendered preview instead of the code diff.</source>
-        <translation>I file Markdown si aprono nell'anteprima formattata invece che nel diff del codice.</translation>
+        <translation>I file Markdown si aprono nell&apos;anteprima formattata invece che nel diff del codice.</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -5669,7 +5689,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+1"/>
         <source>SVG files open in the image preview instead of the code diff.</source>
-        <translation>I file SVG si aprono nell'anteprima immagine invece che nel diff del codice.</translation>
+        <translation>I file SVG si aprono nell&apos;anteprima immagine invece che nel diff del codice.</translation>
     </message>
 </context>
 <context>

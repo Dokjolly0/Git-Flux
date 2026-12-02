@@ -229,6 +229,7 @@ Rectangle {
             selectedCommit: inspector.selectedCommit
             isStashSelected: inspector.isStashSelected
             isMultiSelectMode: inspector.isMultiSelectMode
+            compact: inspector.isDiffOpen
             onStartMessageEditRequested: inspector.startMessageEditRequested()
             onCreateBranchRequested: function (sha) { inspector.createBranchRequested(sha); }
         }
