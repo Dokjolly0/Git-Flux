@@ -119,6 +119,60 @@ namespace gf::desktop
         return m_httpsCredentialResolver(QString::fromStdString(url));
     }
 
+    QString BranchManagerViewModel::resolveRemoteName(const QString& requestedRemote, const QString& branchName) const
+    {
+        if (!requestedRemote.isEmpty())
+        {
+            return requestedRemote;
+        }
+
+        const QString target = branchName.isEmpty() ? m_currentBranch : branchName;
+        if (!target.isEmpty())
+        {
+            const int rows = m_branchListModel.rowCount();
+            for (int row = 0; row < rows; ++row)
+            {
+                const QModelIndex idx = m_branchListModel.index(row, 0);
+                if (m_branchListModel.data(idx, BranchListModel::IsRemoteRole).toBool())
+                {
+                    continue;
+                }
+                const QString shortName = m_branchListModel.data(idx, BranchListModel::ShortNameRole).toString();
+                const QString fullName = m_branchListModel.data(idx, BranchListModel::NameRole).toString();
+                if (shortName != target && fullName != target)
+                {
+                    continue;
+                }
+                const QString upstream = m_branchListModel.data(idx, BranchListModel::UpstreamRole).toString();
+                const int slash = upstream.indexOf(QLatin1Char('/'));
+                if (slash > 0)
+                {
+                    const QString candidate = upstream.left(slash);
+                    const std::string candidateStd = candidate.toStdString();
+                    const bool knownRemote = std::ranges::any_of(
+                        m_remotes, [&](const git::bo::GitRemote& r) { return r.name == candidateStd; });
+                    if (knownRemote || m_remotes.empty())
+                    {
+                        return candidate;
+                    }
+                }
+                break;
+            }
+        }
+
+        const bool hasOrigin = std::ranges::any_of(
+            m_remotes, [](const git::bo::GitRemote& r) { return r.name == "origin"; });
+        if (hasOrigin)
+        {
+            return QStringLiteral("origin");
+        }
+        if (!m_remotes.empty() && !m_remotes.front().name.empty())
+        {
+            return QString::fromStdString(m_remotes.front().name);
+        }
+        return QStringLiteral("origin");
+    }
+
     bool BranchManagerViewModel::fetchRemote(const QString& remoteName, const bool allRemotes)
     {
         if (m_repoPath.empty())
@@ -158,30 +212,73 @@ namespace gf::desktop
         return true;
     }
 
-    bool BranchManagerViewModel::pullRemote(const QString& remoteName, const QString& strategy)
+    bool BranchManagerViewModel::pullRemote(const QString& remoteName, const QString& strategy,
+                                            const QString& branchName)
     {
         if (m_repoPath.empty())
         {
             return false;
         }
 
+        const QString targetBranch = branchName.isEmpty() ? m_currentBranch : branchName;
+        const QString resolvedRemote = resolveRemoteName(remoteName, targetBranch);
+        const bool isNonCurrentBranch = !targetBranch.isEmpty() && targetBranch != m_currentBranch;
+
+        auto& service = m_remoteMergeService;
+        const auto repoPath = m_repoPath;
+
+        if (isNonCurrentBranch)
+        {
+            // Updating a non-checked-out local branch must NOT run `git pull` (which merges into HEAD);
+            // `git fetch <remote> <branch>:<branch>` fast-forwards the local ref safely and updates
+            // the remote-tracking ref in one round-trip without touching HEAD or the working tree.
+            git::bo::RemoteOperationOptions opts{
+                .remoteName = resolvedRemote.toStdString(),
+                .branchName = (targetBranch + QLatin1Char(':') + targetBranch).toStdString(),
+                .prune = false
+            };
+            opts.httpsCredential = httpsCredentialFor(resolvedRemote, false);
+
+            const int operationId = runOperation(
+                QCoreApplication::translate("BranchManagerViewModel", "Pulling '%1' from %2...")
+                    .arg(targetBranch, resolvedRemote),
+                [&service, repoPath, opts]() { return service.fetchRemote(repoPath, opts); },
+                [this, targetBranch, resolvedRemote](int id, bool sameRepo, auto res)
+                {
+                    endRemoteOperation(id);
+                    if (!res)
+                    {
+                        completeOperation(id, false, formatRemoteError(res.error().message));
+                        return;
+                    }
+                    if (sameRepo)
+                    {
+                        refresh();
+                    }
+                    completeOperation(id, true,
+                                      QCoreApplication::translate("BranchManagerViewModel",
+                                                                  "Pull of '%1' from %2 completed successfully")
+                                          .arg(targetBranch, resolvedRemote));
+                });
+            beginRemoteOperation(operationId, QStringLiteral("pull"));
+            return true;
+        }
+
         const QString stratLabel = (strategy == "rebase")
                                        ? QCoreApplication::translate("BranchManagerViewModel", " with rebase")
                                        : ((strategy == "ff-only") ? QCoreApplication::translate("BranchManagerViewModel", " (fast-forward only)") : QString());
-        auto& service = m_remoteMergeService;
-        const auto repoPath = m_repoPath;
         git::bo::RemoteOperationOptions opts{
-            .remoteName = remoteName.toStdString(),
-            .branchName = m_currentBranch.isEmpty() ? std::nullopt : std::make_optional(m_currentBranch.toStdString()),
+            .remoteName = resolvedRemote.toStdString(),
+            .branchName = targetBranch.isEmpty() ? std::nullopt : std::make_optional(targetBranch.toStdString()),
             .rebase = (strategy == "rebase"),
             .fastForwardOnly = (strategy == "ff-only")
         };
-        opts.httpsCredential = httpsCredentialFor(remoteName, false);
+        opts.httpsCredential = httpsCredentialFor(resolvedRemote, false);
 
         const int operationId = runOperation(
-            QCoreApplication::translate("BranchManagerViewModel", "Pulling from %1%2...").arg(remoteName, stratLabel),
+            QCoreApplication::translate("BranchManagerViewModel", "Pulling from %1%2...").arg(resolvedRemote, stratLabel),
             [&service, repoPath, opts]() { return service.pullRemote(repoPath, opts); },
-            [this, remoteName, stratLabel](int id, bool sameRepo, auto res)
+            [this, resolvedRemote, stratLabel](int id, bool sameRepo, auto res)
             {
                 endRemoteOperation(id);
                 if (!res)
@@ -195,14 +292,15 @@ namespace gf::desktop
                     refresh();
                 }
                 completeOperation(id, true,
-                                  QCoreApplication::translate("BranchManagerViewModel", "Pull from %1 completed successfully%2").arg(remoteName, stratLabel));
+                                  QCoreApplication::translate("BranchManagerViewModel", "Pull from %1 completed successfully%2").arg(resolvedRemote, stratLabel));
             });
         beginRemoteOperation(operationId, QStringLiteral("pull"));
         return true;
     }
 
     bool BranchManagerViewModel::pushRemote(const QString& remoteName, const bool setUpstream, const bool force,
-                                            const bool tags, const bool forceUnconditional)
+                                            const bool tags, const bool forceUnconditional,
+                                            const QString& branchName)
     {
         if (m_repoPath.empty())
         {
@@ -218,16 +316,18 @@ namespace gf::desktop
                                                     : (setUpstream ? QStringLiteral(" (set-upstream)") : QString())));
         auto& service = m_remoteMergeService;
         const auto repoPath = m_repoPath;
-        const QString branchName = m_currentBranch;
+        const bool hasExplicitBranch = !branchName.isEmpty();
+        const QString targetBranch = hasExplicitBranch ? branchName : m_currentBranch;
+        const QString resolvedRemote = resolveRemoteName(remoteName, targetBranch);
         git::bo::RemoteOperationOptions opts{
-            .remoteName = remoteName.toStdString(),
-            .branchName = branchName.isEmpty() ? std::nullopt : std::make_optional(branchName.toStdString()),
+            .remoteName = resolvedRemote.toStdString(),
+            .branchName = targetBranch.isEmpty() ? std::nullopt : std::make_optional(targetBranch.toStdString()),
             .setUpstream = setUpstream,
             .force = force,
             .forceUnconditional = forceUnconditional,
             .tags = tags
         };
-        opts.httpsCredential = httpsCredentialFor(remoteName, true);
+        opts.httpsCredential = httpsCredentialFor(resolvedRemote, true);
 
         struct PushAttempt
         {
@@ -235,8 +335,14 @@ namespace gf::desktop
             bool usedSetUpstream = false;
         };
 
+        const QString startMessage = hasExplicitBranch
+            ? QCoreApplication::translate("BranchManagerViewModel", "Pushing '%1' to %2%3...")
+                  .arg(targetBranch, resolvedRemote, optsDesc)
+            : QCoreApplication::translate("BranchManagerViewModel", "Pushing to %1%2...")
+                  .arg(resolvedRemote, optsDesc);
+
         const int operationId = runOperation(
-            QCoreApplication::translate("BranchManagerViewModel", "Pushing to %1%2...").arg(remoteName, optsDesc),
+            startMessage,
             [&service, repoPath, options = opts]() -> PushAttempt
             {
                 auto optsCopy = options;
@@ -250,8 +356,8 @@ namespace gf::desktop
                 }
                 return PushAttempt{std::move(res), optsCopy.setUpstream};
             },
-            [this, remoteName, branchName, optsDesc, force, forceUnconditional, tags](int id, bool sameRepo,
-                                                                                      PushAttempt attempt)
+            [this, resolvedRemote, targetBranch, hasExplicitBranch, optsDesc, force, forceUnconditional, tags](
+                int id, bool sameRepo, PushAttempt attempt)
             {
                 endRemoteOperation(id);
                 if (!attempt.result)
@@ -260,11 +366,11 @@ namespace gf::desktop
                     if (sameRepo && reason != ForcePushReason::None)
                     {
                         const bool needsUnconditional = (reason != ForcePushReason::NonFastForward);
-                        const QString summary = formatForcePushReasonSummary(reason, remoteName, branchName);
+                        const QString summary = formatForcePushReasonSummary(reason, resolvedRemote, targetBranch);
                         const QString details = QString::fromStdString(attempt.result.error().message).trimmed();
-                        setStatusMessage(QCoreApplication::translate("BranchManagerViewModel", "Push rejected by %1: force push required").arg(remoteName));
+                        setStatusMessage(QCoreApplication::translate("BranchManagerViewModel", "Push rejected by %1: force push required").arg(resolvedRemote));
                         emit operationFinished(id, false, summary);
-                        emit forcePushConfirmationRequested(remoteName, branchName, attempt.usedSetUpstream, tags,
+                        emit forcePushConfirmationRequested(resolvedRemote, targetBranch, attempt.usedSetUpstream, tags,
                                                             needsUnconditional, summary, details);
                         return;
                     }
@@ -275,8 +381,14 @@ namespace gf::desktop
                 {
                     refresh();
                 }
-                completeOperation(id, true,
-                                  QCoreApplication::translate("BranchManagerViewModel", "Push to %1 completed successfully%2").arg(remoteName, optsDesc));
+                const QString okMessage = hasExplicitBranch
+                    ? QCoreApplication::translate("BranchManagerViewModel",
+                                                  "Push of '%1' to %2 completed successfully%3")
+                          .arg(targetBranch, resolvedRemote, optsDesc)
+                    : QCoreApplication::translate("BranchManagerViewModel",
+                                                  "Push to %1 completed successfully%2")
+                          .arg(resolvedRemote, optsDesc);
+                completeOperation(id, true, okMessage);
             });
         beginRemoteOperation(operationId, QStringLiteral("push"));
         return true;

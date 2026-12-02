@@ -661,7 +661,9 @@ Rectangle {
                         onHandleCommitRowClickRequested: function (rowIndex, modifiers) { root.handleCommitRowClick(rowIndex, modifiers); }
                         onWipContextMenuRequested: graphMenus.openWipMenu()
                         onStashContextMenuRequested: function (sha, subject, selector) { graphMenus.openStashMenu(sha, subject, selector); }
-                        onCommitContextMenuRequested: function (sha, subject) { graphMenus.openCommitMenu(sha, subject); }
+                        onCommitContextMenuRequested: function (sha, subject, decorations) {
+                            graphMenus.openCommitMenu(sha, subject, decorations);
+                        }
                         onBadgeContextMenuRequested: function (name, badgeType, isCurrentHead, commitSha) {
                             graphMenus.openBadgeMenu(name, badgeType, isCurrentHead, commitSha);
                         }

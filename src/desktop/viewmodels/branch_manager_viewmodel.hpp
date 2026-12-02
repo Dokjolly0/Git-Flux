@@ -158,9 +158,11 @@ namespace gf::desktop
     Q_INVOKABLE bool abortMerge();
 
     Q_INVOKABLE bool fetchRemote(const QString& remoteName = "origin", bool allRemotes = false);
-    Q_INVOKABLE bool pullRemote(const QString& remoteName = "origin", const QString& strategy = "default");
+    Q_INVOKABLE bool pullRemote(const QString& remoteName = "origin", const QString& strategy = "default",
+                                const QString& branchName = QString());
     Q_INVOKABLE bool pushRemote(const QString& remoteName = "origin", bool setUpstream = false, bool force = false,
-                                bool tags = false, bool forceUnconditional = false);
+                                bool tags = false, bool forceUnconditional = false,
+                                const QString& branchName = QString());
     bool setRemoteUrl(const QString& remoteName, const QString& newUrl);
     Q_INVOKABLE bool convertRemoteToSsh(const QString& remoteName = "origin");
 
@@ -259,6 +261,8 @@ namespace gf::desktop
         void endRemoteOperation(int id);
         // Credential loader for `remoteName` (push URL when `forPush`), empty if none applies.
         [[nodiscard]] git::bo::HttpsCredentialLoader httpsCredentialFor(const QString& remoteName, bool forPush) const;
+        // Resolves an empty remote name from the branch's upstream, then "origin", then the first configured remote.
+        [[nodiscard]] QString resolveRemoteName(const QString& requestedRemote, const QString& branchName) const;
 
         git::bl::GitBranchService& m_branchService;
         git::bl::GitHistoryService& m_historyService;

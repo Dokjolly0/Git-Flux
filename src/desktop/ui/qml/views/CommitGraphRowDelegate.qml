@@ -42,7 +42,7 @@ Rectangle {
     signal selectCommitByIndexRequested(int rowIndex)
     signal wipContextMenuRequested()
     signal stashContextMenuRequested(string sha, string subject, string selector)
-    signal commitContextMenuRequested(string sha, string subject)
+    signal commitContextMenuRequested(string sha, string subject, var decorations)
     signal badgeContextMenuRequested(string name, string badgeType, bool isCurrentHead, string commitSha)
     signal checkoutBranchRequested(string branchName)
     signal popupBranchDragStarted(string branchName)
@@ -135,7 +135,7 @@ Rectangle {
                 } else if (commitRow.isStash === true) {
                     commitRow.stashContextMenuRequested(commitRow.sha, commitRow.subject, commitRow.stashSelector || "stash@{0}");
                 } else {
-                    commitRow.commitContextMenuRequested(commitRow.sha, commitRow.subject);
+                    commitRow.commitContextMenuRequested(commitRow.sha, commitRow.subject, commitRow.structuredDecorations);
                 }
             }
         }

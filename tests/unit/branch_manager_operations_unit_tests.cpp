@@ -387,3 +387,61 @@ TEST_CASE("Multi-commit selection follows --first-parent by default, supports cr
     std::filesystem::remove_all(tmpDir, ec);
 }
 
+TEST_CASE("BranchManagerViewModel supports push and pull for any local branch and resolves its upstream remote",
+          "[viewmodel][branch][remote]")
+{
+    ensureQtApp();
+
+    MockFullGitOps mockOps;
+    mockOps.remotesToReturn = {
+        {.name = "origin", .fetchUrl = "https://github.com/Dokjolly0/Git-Flux.git",
+         .pushUrl = "https://github.com/Dokjolly0/Git-Flux.git"},
+        {.name = "nas", .fetchUrl = "git@nas:Git-Flux.git", .pushUrl = "git@nas:Git-Flux.git"},
+    };
+    mockOps.branchesToReturn = {
+        {.name = "develop", .shortName = "develop", .upstream = "origin/develop",
+         .isCurrent = true, .type = gf::git::bo::BranchType::Local},
+        {.name = "release", .shortName = "release", .upstream = "nas/release",
+         .isCurrent = false, .type = gf::git::bo::BranchType::Local},
+        {.name = "local-only", .shortName = "local-only", .upstream = "",
+         .isCurrent = false, .type = gf::git::bo::BranchType::Local},
+    };
+
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    BranchManagerViewModel branchVm(branchService, historyService, remoteMergeService);
+
+    const auto repo = std::filesystem::temp_directory_path() / "gf-branch-remote-context";
+    std::filesystem::create_directories(repo);
+    branchVm.setRepositoryPath(QString::fromStdString(repo.string()));
+    REQUIRE(branchVm.waitForIdle());
+    REQUIRE(branchVm.currentBranch() == QStringLiteral("develop"));
+
+    // Current branch: regular git pull & git push on resolved upstream remote ("origin")
+    REQUIRE(branchVm.pullRemote(QString(), QStringLiteral("default"), QStringLiteral("develop")));
+    REQUIRE(branchVm.pushRemote(QString(), false, false, false, false, QStringLiteral("develop")));
+
+    // Non-current branch with custom upstream remote ("nas"):
+    // pull uses `git fetch nas release:release` (safe fast-forward without touching HEAD), push targets "release".
+    REQUIRE(branchVm.pullRemote(QString(), QStringLiteral("default"), QStringLiteral("release")));
+    REQUIRE(branchVm.pushRemote(QString(), false, false, false, false, QStringLiteral("release")));
+
+    // Non-current branch without upstream falls back to "origin"
+    REQUIRE(branchVm.pushRemote(QString(), false, false, false, false, QStringLiteral("local-only")));
+    REQUIRE(branchVm.waitForIdle());
+
+    const std::vector<std::string> expected{
+        "pull:origin:develop",
+        "push:origin:develop",
+        "fetch:nas:release:release",
+        "push:nas:release",
+        "push:origin:local-only",
+    };
+    CHECK(mockOps.takeRemoteOpsLog() == expected);
+
+    std::error_code ec;
+    std::filesystem::remove_all(repo, ec);
+}
+
+

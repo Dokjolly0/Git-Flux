@@ -197,12 +197,13 @@ Dialog {
                 hoverTextColor: root.theme.selectionText
                 onClicked: {
                     const targetRemote = root.remoteName;
+                    const targetBranch = root.branchName;
                     const upstream = root.setUpstream;
                     const pushTags = root.tags;
                     const unconditional = root.requiresUnconditionalForce;
                     root.close();
                     if (root.branchManager) {
-                        root.branchManager.pushRemote(targetRemote, upstream, true, pushTags, unconditional);
+                        root.branchManager.pushRemote(targetRemote, upstream, true, pushTags, unconditional, targetBranch);
                     }
                 }
             }

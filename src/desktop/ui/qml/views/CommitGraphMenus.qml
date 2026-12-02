@@ -21,9 +21,31 @@ Item {
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
 
-    function openCommitMenu(sha, subject) {
+    function resolvePrimaryLocalBranch(decorations) {
+        if (!decorations || !decorations.length) {
+            return { name: "", isHead: false };
+        }
+        let firstLocal = "";
+        for (let i = 0; i < decorations.length; ++i) {
+            const d = decorations[i];
+            if (d && d.type === "local" && d.name) {
+                if (d.isHead) {
+                    return { name: d.name, isHead: true };
+                }
+                if (!firstLocal) {
+                    firstLocal = d.name;
+                }
+            }
+        }
+        return { name: firstLocal, isHead: false };
+    }
+
+    function openCommitMenu(sha, subject, decorations) {
         commitContextMenu.targetSha = sha || "";
         commitContextMenu.targetSubject = subject || "";
+        const localBranch = resolvePrimaryLocalBranch(decorations);
+        commitContextMenu.targetLocalBranch = localBranch.name;
+        commitContextMenu.targetLocalBranchIsHead = localBranch.isHead;
         commitContextMenu.popup();
     }
 
@@ -82,6 +104,36 @@ Item {
         id: commitContextMenu
         property string targetSha: ""
         property string targetSubject: ""
+        property string targetLocalBranch: ""
+        property bool targetLocalBranchIsHead: false
+
+        FluxMenuItem {
+            iconName: "pull"
+            text: qsTr("Pull '%1'").arg(commitContextMenu.targetLocalBranch)
+            visible: commitContextMenu.targetLocalBranch !== ""
+            font.pixelSize: 11
+            onClicked: {
+                if (menusRoot.branchManager) {
+                    menusRoot.branchManager.pullRemote("", "default", commitContextMenu.targetLocalBranch);
+                }
+            }
+        }
+
+        FluxMenuItem {
+            iconName: "push"
+            text: qsTr("Push '%1'").arg(commitContextMenu.targetLocalBranch)
+            visible: commitContextMenu.targetLocalBranch !== ""
+            font.pixelSize: 11
+            onClicked: {
+                if (menusRoot.branchManager) {
+                    menusRoot.branchManager.pushRemote("", false, false, false, false, commitContextMenu.targetLocalBranch);
+                }
+            }
+        }
+
+        FluxMenuSeparator {
+            visible: commitContextMenu.targetLocalBranch !== ""
+        }
 
         FluxMenuItem {
             iconName: "checkout"
@@ -291,6 +343,34 @@ Item {
         property string badgeType: "local"
         property bool isCurrentHead: false
         property string targetCommitSha: ""
+
+        FluxMenuItem {
+            iconName: "pull"
+            text: qsTr("Pull '%1'").arg(badgeContextMenu.targetName)
+            visible: badgeContextMenu.badgeType === "local"
+            font.pixelSize: 11
+            onClicked: {
+                if (menusRoot.branchManager) {
+                    menusRoot.branchManager.pullRemote("", "default", badgeContextMenu.targetName);
+                }
+            }
+        }
+
+        FluxMenuItem {
+            iconName: "push"
+            text: qsTr("Push '%1'").arg(badgeContextMenu.targetName)
+            visible: badgeContextMenu.badgeType === "local"
+            font.pixelSize: 11
+            onClicked: {
+                if (menusRoot.branchManager) {
+                    menusRoot.branchManager.pushRemote("", false, false, false, false, badgeContextMenu.targetName);
+                }
+            }
+        }
+
+        FluxMenuSeparator {
+            visible: badgeContextMenu.badgeType === "local"
+        }
 
         FluxMenuItem {
             // Remote badges are checked out as their local branch (created with tracking if missing)

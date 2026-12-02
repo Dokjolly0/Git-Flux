@@ -51,6 +51,8 @@ public:
     std::atomic<bool> lastPushForce{false};
     std::atomic<bool> lastPushForceUnconditional{false};
     std::atomic<bool> lastPushTags{false};
+    std::mutex remoteOptsMutex;
+    std::vector<std::string> remoteOpsLog;
     std::function<std::expected<gf::git::bo::RemoteOperationResult, gf::git::ports::GitOpsError>(
         const gf::git::bo::RemoteOperationOptions&)> pushOverride;
 
@@ -299,11 +301,24 @@ public:
         return {};
     }
 
+    std::vector<std::string> takeRemoteOpsLog()
+    {
+        std::lock_guard lock(remoteOptsMutex);
+        return std::exchange(remoteOpsLog, {});
+    }
+
+    void recordRemoteOp(const char* kind, const gf::git::bo::RemoteOperationOptions& options)
+    {
+        std::lock_guard lock(remoteOptsMutex);
+        remoteOpsLog.push_back(std::string(kind) + ":" + options.remoteName + ":" + options.branchName.value_or(""));
+    }
+
     std::expected<gf::git::bo::RemoteOperationResult, gf::git::ports::GitOpsError>
     fetchRemote(const std::filesystem::path&, const gf::git::bo::RemoteOperationOptions& options) override
     {
         simulateNetwork();
         recordCredential("fetch", options);
+        recordRemoteOp("fetch", options);
         if (fetchFailsAuth)
         {
             return std::unexpected(gf::git::ports::GitOpsError{
@@ -317,6 +332,7 @@ public:
     {
         simulateNetwork();
         recordCredential("pull", options);
+        recordRemoteOp("pull", options);
         return gf::git::bo::RemoteOperationResult{.success = true};
     }
 
@@ -325,6 +341,7 @@ public:
     {
         simulateNetwork();
         recordCredential("push", options);
+        recordRemoteOp("push", options);
         ++pushCalls;
         lastPushSetUpstream = options.setUpstream;
         lastPushForce = options.force;

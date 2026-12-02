@@ -250,9 +250,25 @@
         <translation>Pull da %1%2 in corso...</translation>
     </message>
     <message>
+        <source>Pulling &apos;%1&apos; from %2...</source>
+        <translation>Pull di &apos;%1&apos; da %2 in corso...</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Pull from %1 completed successfully%2</source>
         <translation>Pull da %1 completato con successo%2</translation>
+    </message>
+    <message>
+        <source>Pull of &apos;%1&apos; from %2 completed successfully</source>
+        <translation>Pull di &apos;%1&apos; da %2 completato con successo</translation>
+    </message>
+    <message>
+        <source>Pushing &apos;%1&apos; to %2%3...</source>
+        <translation>Push di &apos;%1&apos; su %2%3 in corso...</translation>
+    </message>
+    <message>
+        <source>Push of &apos;%1&apos; to %2 completed successfully%3</source>
+        <translation>Push di &apos;%1&apos; su %2 completato con successo%3</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -866,6 +882,14 @@ Autore: %1</translation>
 </context>
 <context>
     <name>CommitGraphMenus</name>
+    <message>
+        <source>Pull &apos;%1&apos;</source>
+        <translation>Pull &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>Push &apos;%1&apos;</source>
+        <translation>Push &apos;%1&apos;</translation>
+    </message>
     <message>
         <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+88"/>
         <source>Checkout commit (%1)</source>

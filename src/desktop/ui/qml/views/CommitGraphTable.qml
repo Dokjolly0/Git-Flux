@@ -26,7 +26,7 @@ ColumnLayout {
     signal handleCommitRowClickRequested(int rowIndex, int modifiers)
     signal wipContextMenuRequested()
     signal stashContextMenuRequested(string sha, string subject, string selector)
-    signal commitContextMenuRequested(string sha, string subject)
+    signal commitContextMenuRequested(string sha, string subject, var decorations)
     signal badgeContextMenuRequested(string name, string badgeType, bool isCurrentHead, string commitSha)
     signal checkoutBranchRequested(string branchName)
     signal branchDragStarted(string branchName)
@@ -254,7 +254,7 @@ ColumnLayout {
                 onSelectCommitByIndexRequested: function (rowIdx) { graphCol.selectCommitByIndexRequested(rowIdx); }
                 onWipContextMenuRequested: graphCol.wipContextMenuRequested()
                 onStashContextMenuRequested: function (s, sub, sel) { graphCol.stashContextMenuRequested(s, sub, sel); }
-                onCommitContextMenuRequested: function (s, sub) { graphCol.commitContextMenuRequested(s, sub); }
+                onCommitContextMenuRequested: function (s, sub, decs) { graphCol.commitContextMenuRequested(s, sub, decs); }
                 onBadgeContextMenuRequested: function (n, bt, ih, cs) { graphCol.badgeContextMenuRequested(n, bt, ih, cs); }
                 onCheckoutBranchRequested: function (bn) { graphCol.checkoutBranchRequested(bn); }
                 onPopupBranchDragStarted: function (bn) {
