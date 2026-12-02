@@ -579,7 +579,7 @@ Item {
                 }
 
                 Text {
-                    text: qsTr("Git Flux v0.1.0 • C++23 Local-First architecture")
+                    text: qsTr("Git Flux v0.2.0 • C++23 Local-First architecture")
                     color: fluxTheme.textPlaceholder
                     font.pixelSize: 11
                 }

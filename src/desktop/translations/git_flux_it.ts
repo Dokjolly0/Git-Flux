@@ -4292,8 +4292,8 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
     </message>
     <message>
         <location line="+8"/>
-        <source>Git Flux v0.1.0 • C++23 Local-First architecture</source>
-        <translation>Git Flux v0.1.0 • Architettura C++23 Local-First</translation>
+        <source>Git Flux v0.2.0 • C++23 Local-First architecture</source>
+        <translation>Git Flux v0.2.0 • Architettura C++23 Local-First</translation>
     </message>
 </context>
 <context>

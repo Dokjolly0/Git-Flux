@@ -4,7 +4,7 @@
 param(
     [string]$BuildDir = "build/qt-msvc",
     [string]$OutputDir = "build/packages",
-    [string]$Version = "0.1.0"
+    [string]$Version = "0.2.0"
 )
 
 $ErrorActionPreference = "Stop"

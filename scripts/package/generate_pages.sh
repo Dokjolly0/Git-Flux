@@ -130,14 +130,14 @@ case "${DISTRO_ID}" in
 
     fedora|rhel|centos|rocky|almalinux)
         echo -e "${YELLOW}▶ Detected Fedora/RHEL family (${DISTRO_ID}). Installing RPM...${RESET}"
-        dnf install -y "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-1.x86_64.rpm" || \
-        rpm -Uvh "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-1.x86_64.rpm"
+        dnf install -y "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm" || \
+        rpm -Uvh "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm"
         echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via RPM!${RESET}"
         ;;
 
     arch|manjaro|endeavouros)
         echo -e "${YELLOW}▶ Detected Arch Linux family (${DISTRO_ID}). Installing Arch package...${RESET}"
-        pacman -U --noconfirm "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-1-x86_64.pkg.tar.zst"
+        pacman -U --noconfirm "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1-x86_64.pkg.tar.zst"
         echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via Pacman!${RESET}"
         ;;
 
@@ -361,11 +361,11 @@ sudo apt update &amp;&amp; sudo apt install -y git-flux
     <div class="card">
       <h2>📦 Other Linux Distributions &amp; Direct Downloads</h2>
       <div class="links-grid">
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-1.x86_64.rpm">Fedora / RHEL (.rpm)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-1-x86_64.pkg.tar.zst">Arch Linux (.pkg.tar.zst)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-linux-x86_64.tar.gz">Portable Linux (.tar.gz)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-windows-x64.zip">Windows x64 (.zip)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.1.0/git-flux-0.1.0-macos.dmg">macOS Installer (.dmg)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm">Fedora / RHEL (.rpm)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1-x86_64.pkg.tar.zst">Arch Linux (.pkg.tar.zst)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-linux-x86_64.tar.gz">Portable Linux (.tar.gz)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-windows-x64.zip">Windows x64 (.zip)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-macos.dmg">macOS Installer (.dmg)</a>
       </div>
     </div>
 

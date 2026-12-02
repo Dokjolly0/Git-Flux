@@ -111,7 +111,7 @@ namespace
     {
         QCoreApplication::setOrganizationName(QStringLiteral("GitFlux"));
         QCoreApplication::setApplicationName(QStringLiteral("GitFlux"));
-        QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+        QCoreApplication::setApplicationVersion(QStringLiteral("0.2.0"));
         QGuiApplication::setApplicationDisplayName(QStringLiteral("Git Flux"));
         // Set desktopFileName before constructing QGuiApplication so xdg-desktop-portal
         // registers the canonical "git-flux" app ID once instead of failing on a second registration.
