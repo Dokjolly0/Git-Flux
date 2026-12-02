@@ -4,7 +4,7 @@ MouseArea {
     id: selMouse
     property var panel: null
     property ListView listView: null
-    property string viewType: "inline" // "inline", "split", "blame"
+    property string viewType: "inline" // "inline", "split", "hunk", "blame"
     // Split view showing one column only (added / deleted file): "left", "right" or "" for both
     property string splitSingleSide: ""
 
@@ -31,6 +31,9 @@ MouseArea {
         }
         if (viewType === "inline") {
             return (mouseX >= 108) ? "inline" : "";
+        }
+        if (viewType === "hunk") {
+            return (mouseX >= 116) ? "hunk" : "";
         }
         if (viewType === "blame") {
             return (mouseX >= 318) ? "blame" : "";
@@ -192,14 +195,13 @@ MouseArea {
         if (!panel || mouse.button !== Qt.LeftButton) return;
         const hit = hitTest(mouse.x, mouse.y, "");
         if (!hit || hit.isHeader || !hit.codeEdit || hit.target === "") return;
-        hit.codeEdit.cursorPosition = hit.col;
-        hit.codeEdit.selectWord();
+        const word = hit.codeEdit.selectWordAt(hit.col);
         panel.selTarget = hit.target;
         panel.selHunkIndex = -1;
         panel.selAnchorRow = hit.index;
-        panel.selAnchorCol = hit.codeEdit.selectionStart;
+        panel.selAnchorCol = word.start;
         panel.selFocusRow = hit.index;
-        panel.selFocusCol = hit.codeEdit.selectionEnd;
+        panel.selFocusCol = word.end;
         panel.selectionStateChanged();
         isSelecting = false;
     }

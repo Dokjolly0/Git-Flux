@@ -159,16 +159,18 @@ Item {
                         selTargetName: "inline"
                         rowIndex: index
                         rowDisabled: inlineRowDelegate.isHeaderRow
+                        wrapEnabled: inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow
                         x: inlineRowDelegate.wrapEnabled ? 6 : (6 - (inlineRoot.panel ? inlineRoot.panel.horizontalScrollX : 0))
                         anchors.verticalCenter: parent.verticalCenter
-                        width: (inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow)
+                        width: wrapEnabled
                             ? Math.max(60, inlineRowDelegate.textAreaWidth - 14)
                             : Math.max(inlineRowDelegate.textAreaWidth - 6, implicitWidth)
                         height: implicitHeight
-                        text: model.richContent || model.content || ""
+                        styledText: model.styledContent || model.content || ""
+                        richText: wrapEnabled ? (model.richContent || model.content || "") : ""
+                        plainText: model.content || ""
                         color: model.fgColor
-                        font.pixelSize: 12
-                        wrapMode: (inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow) ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
+                        fontPixelSize: 12
                     }
 
                     DiffHunkExpandActions {

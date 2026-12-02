@@ -263,18 +263,24 @@ ColumnLayout {
                             selTargetName: "split-left"
                             rowIndex: index
                             rowDisabled: splitRow.isHeaderRow || leftColumn.isEmptySide
+                            wrapEnabled: splitRow.wrapEnabled
                             x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
                             anchors.verticalCenter: parent.verticalCenter
                             width: splitRow.wrapEnabled
                                 ? Math.max(40, splitRow.leftTextAreaWidth - 12)
                                 : Math.max(splitRow.leftTextAreaWidth - 6, implicitWidth)
                             height: implicitHeight
-                            text: (leftColumn.visible && !leftColumn.isEmptySide)
+                            styledText: (leftColumn.visible && !leftColumn.isEmptySide)
+                                ? (model.leftStyledContent || model.leftContent || "")
+                                : ""
+                            richText: (leftColumn.visible && !leftColumn.isEmptySide && splitRow.wrapEnabled)
                                 ? (model.leftRichContent || model.leftContent || "")
                                 : ""
+                            plainText: (leftColumn.visible && !leftColumn.isEmptySide)
+                                ? (model.leftContent || "")
+                                : ""
                             color: model.leftFgColor || splitRoot.theme.textPrimary
-                            font.pixelSize: 11
-                            wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
+                            fontPixelSize: 11
                         }
                     }
 
@@ -352,18 +358,24 @@ ColumnLayout {
                             selTargetName: "split-right"
                             rowIndex: index
                             rowDisabled: splitRow.isHeaderRow || rightColumn.isEmptySide
+                            wrapEnabled: splitRow.wrapEnabled
                             x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
                             anchors.verticalCenter: parent.verticalCenter
                             width: splitRow.wrapEnabled
                                 ? Math.max(40, splitRow.rightTextAreaWidth - 12)
                                 : Math.max(splitRow.rightTextAreaWidth - 6, implicitWidth)
                             height: implicitHeight
-                            text: (rightColumn.visible && !rightColumn.isEmptySide)
+                            styledText: (rightColumn.visible && !rightColumn.isEmptySide)
+                                ? (model.rightStyledContent || model.rightContent || "")
+                                : ""
+                            richText: (rightColumn.visible && !rightColumn.isEmptySide && splitRow.wrapEnabled)
                                 ? (model.rightRichContent || model.rightContent || "")
                                 : ""
+                            plainText: (rightColumn.visible && !rightColumn.isEmptySide)
+                                ? (model.rightContent || "")
+                                : ""
                             color: model.rightFgColor || splitRoot.theme.textPrimary
-                            font.pixelSize: 11
-                            wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
+                            fontPixelSize: 11
                         }
                     }
 
