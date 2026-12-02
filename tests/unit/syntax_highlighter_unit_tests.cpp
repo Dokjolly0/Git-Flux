@@ -648,3 +648,48 @@ TEST_CASE (
         CHECK(foundListItem);
     }
 }
+
+TEST_CASE (
+"SyntaxHighlighter termina sui letterali numerici che iniziano con un punto"
+,
+"[unit][syntax][highlighter]"
+)
+ {
+    // Regression: ".5" made scanNumericLiteralEnd return its start, so the tokenizer pushed
+    // empty Number tokens forever (17 GB on the history of a .gitignore containing "*.7z").
+    const std::vector<std::pair<std::string, Language>> cases{
+        {"*.7z", Language::Git},
+        {".1password", Language::Git},
+        {"margin: .5em .25em;", Language::Css},
+        {"double x = .5 + a.1;", Language::Cpp},
+        {"ratio = .75", Language::Python},
+        {".", Language::Cpp},
+        {"a..1", Language::JavaScript},
+    };
+
+    for (const auto& [line, lang] : cases) {
+        CAPTURE(line);
+        const auto tokens = SyntaxHighlighter::tokenize(line, lang);
+        REQUIRE(tokens.size() <= line.size());
+
+        std::string rebuilt;
+        for (const auto& tok : tokens) {
+            CHECK_FALSE(tok.text.empty());
+            rebuilt += tok.text;
+        }
+        CHECK(rebuilt == line);
+
+        CHECK_FALSE(SyntaxHighlighter::highlightLine(line, lang).empty());
+        CHECK_FALSE(SyntaxHighlighter::highlightLineStyled(line, lang).empty());
+    }
+
+    const auto tokens = SyntaxHighlighter::tokenize("x = .5;", Language::Cpp);
+    bool foundNumber = false;
+    for (const auto& tok : tokens) {
+        if (tok.type == TokenType::Number) {
+            foundNumber = true;
+            CHECK(tok.text == ".5");
+        }
+    }
+    CHECK(foundNumber);
+}
