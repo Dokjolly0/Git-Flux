@@ -1,6 +1,6 @@
 #pragma once
 
-#include "support/viewmodel_test_prelude.hpp"
+#include "viewmodel_test_prelude.hpp"
 
 // In-memory IRepositoryGitOps used by the ViewModel tests.
 

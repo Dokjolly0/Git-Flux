@@ -1,4 +1,5 @@
-pragma ComponentBehavior: Bound
+// No "pragma ComponentBehavior: Bound": on Qt 6.4 (Ubuntu 24.04) a Loader creates its item in a child
+// context, and a bound component refuses to be created outside its own, so every Loader here would fail.
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs

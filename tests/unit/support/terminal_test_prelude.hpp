@@ -11,7 +11,7 @@
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/terminal/native_terminal_process_runner.hpp"
-#include "support/qt_test_app.hpp"
+#include "qt_test_app.hpp"
 
 #include <QClipboard>
 #include <QDir>

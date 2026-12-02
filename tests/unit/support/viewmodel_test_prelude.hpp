@@ -23,7 +23,7 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/bootstrap/app_bootstrap.hpp"
-#include "support/qt_test_app.hpp"
+#include "qt_test_app.hpp"
 #include "core/modules/git/ports/repository_git_ops.hpp"
 #include "core/modules/git/ports/fs_watcher_port.hpp"
 #include "core/modules/git/bl/git_working_tree_service.hpp"

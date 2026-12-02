@@ -293,7 +293,7 @@ TEST_CASE("Settings Shortcuts page turns on multi-digit tab numbers and sets the
     CHECK(fx.bootstrap.settingsService().loadAll()->tabNumberDelayMs == 800);
 
     // The description names the current keys, customizations included
-    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    auto* catalog = fx.engine->singletonInstance<QObject*>(qmlTypeId("GitFlux.Native", 1, 0, "FluxShortcuts"));
     REQUIRE(catalog != nullptr);
     const QString ctrl1 = QKeySequence(QStringLiteral("Ctrl+1")).toString(QKeySequence::NativeText);
     CHECK(page->property("tabNumbersDescription").toString().contains(ctrl1));
@@ -339,7 +339,7 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
     fx.window.requestActivate();
     QTest::qWait(50);
 
-    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    auto* catalog = fx.engine->singletonInstance<QObject*>(qmlTypeId("GitFlux.Native", 1, 0, "FluxShortcuts"));
     REQUIRE(catalog != nullptr);
     const QString closeAll = QStringLiteral("tabs.closeAll");
 

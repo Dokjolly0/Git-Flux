@@ -1,6 +1,6 @@
 #pragma once
 
-#include "support/viewmodel_test_prelude.hpp"
+#include "viewmodel_test_prelude.hpp"
 #include <QNetworkAccessManager>
 #include <QTcpServer>
 #include <QTcpSocket>

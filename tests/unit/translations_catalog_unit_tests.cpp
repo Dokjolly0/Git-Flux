@@ -53,7 +53,7 @@ namespace
             }
             else if (xml.name() == u"translation")
             {
-                current.type = xml.attributes().value(u"type").toString();
+                current.type = xml.attributes().value(QStringLiteral("type")).toString();
                 current.translation = xml.readElementText();
                 messages.push_back(current);
             }

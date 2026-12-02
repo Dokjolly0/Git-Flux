@@ -291,7 +291,10 @@ namespace gf::desktop
 
         // Keyboard shortcuts follow the user's customizations, stored with the other settings. Linked before any
         // QML is loaded so the first bindings already see them.
-        if (auto* shortcuts = engine.singletonInstance<FluxShortcutCatalog*>("GitFlux.Native", "FluxShortcuts"))
+        // Looked up by type id: the (uri, typeName) overload of singletonInstance needs Qt 6.5, while the
+        // Ubuntu 24.04 packages used in CI ship Qt 6.4.
+        const int shortcutsTypeId = qmlTypeId("GitFlux.Native", 1, 0, "FluxShortcuts");
+        if (auto* shortcuts = engine.singletonInstance<FluxShortcutCatalog*>(shortcutsTypeId))
         {
             shortcuts->setSettingsViewModel(m_settingsVm.get());
         }
