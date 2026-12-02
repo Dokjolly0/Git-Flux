@@ -257,6 +257,31 @@ ColumnLayout {
                 onCommitContextMenuRequested: function (s, sub) { graphCol.commitContextMenuRequested(s, sub); }
                 onBadgeContextMenuRequested: function (n, bt, ih, cs) { graphCol.badgeContextMenuRequested(n, bt, ih, cs); }
                 onCheckoutBranchRequested: function (bn) { graphCol.checkoutBranchRequested(bn); }
+                onPopupBranchDragStarted: function (bn) {
+                    branchDragOverlay.isPopupDragging = true;
+                    graphCol.branchDragStarted(bn);
+                }
+                onPopupBranchDragMoved: function (srcItem, sx, sy) {
+                    if (!srcItem) return;
+                    const vp = srcItem.mapToItem(branchDragOverlay, sx, sy);
+                    branchDragOverlay.lastViewportX = vp.x;
+                    branchDragOverlay.lastViewportY = vp.y;
+                    const pt = srcItem.mapToItem(graphCol.coordinateHost, sx, sy);
+                    graphCol.branchDragMoved(pt.x, pt.y);
+                }
+                onPopupBranchDragFinished: function (srcItem, sx, sy) {
+                    const pt = srcItem
+                        ? srcItem.mapToItem(graphCol.coordinateHost, sx, sy)
+                        : Qt.point(0, 0);
+                    graphCol.branchDragMoved(pt.x, pt.y);
+                    const src = graphCol.draggingBranchName;
+                    const tgt = graphCol.hoveredTargetBranch;
+                    graphCol.branchDragCleared();
+                    if (src && tgt && !graphCol.isSameBranchRef(src, tgt)) {
+                        graphCol.branchDragDropped(src, tgt, pt.x, pt.y);
+                    }
+                }
+                onPopupBranchDragCanceled: graphCol.branchDragCleared()
             }
 
             // Active column resize vertical guide overlay
@@ -338,6 +363,7 @@ ColumnLayout {
             property int pendingRowIndex: -1
             property point pressPos: Qt.point(0, 0)
             property bool isDragging: false
+            property bool isPopupDragging: false
             property bool handledDoubleClick: false
             property real lastViewportX: 0
             property real lastViewportY: 0
@@ -346,6 +372,7 @@ ColumnLayout {
                 pendingBranchName = "";
                 pendingRowIndex = -1;
                 isDragging = false;
+                isPopupDragging = false;
                 handledDoubleClick = false;
             }
 
@@ -445,7 +472,7 @@ ColumnLayout {
 
         // VSync-locked smooth edge auto-scroll while dragging a branch card near top/bottom edges
         FrameAnimation {
-            running: branchDragOverlay.isDragging && commitTableListView.contentHeight > commitTableListView.height
+            running: (branchDragOverlay.isDragging || branchDragOverlay.isPopupDragging) && commitTableListView.contentHeight > commitTableListView.height
 
             onTriggered: {
                 const h = commitTableListView.height;

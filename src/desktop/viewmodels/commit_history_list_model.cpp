@@ -61,9 +61,10 @@ namespace gf::desktop
             return CommitGraphLayoutEngine::isStashCommit(c);
         }
 
-        QVariantList computeStructuredDecorations(const std::vector<std::string>& rawDecorations)
+        QVariantList computeStructuredDecorations(const std::vector<std::string>& rawDecorations,
+                                                  const QStringList& knownRemotes)
         {
-            return CommitGraphLayoutEngine::computeStructuredDecorations(rawDecorations);
+            return CommitGraphLayoutEngine::computeStructuredDecorations(rawDecorations, knownRemotes);
         }
 
         bool isSameBranchRef(const QString& a, const QString& b)
@@ -183,7 +184,7 @@ namespace gf::desktop
             return AuthorAvatarHelper::computeAuthorColor(QString::fromStdString(c.authorName),
                                                             QString::fromStdString(c.authorEmail));
         case StructuredDecorationsRole:
-            return computeStructuredDecorations(c.refDecorations);
+            return computeStructuredDecorations(c.refDecorations, m_knownRemotes);
         case CommitterNameRole:
             return QString::fromStdString(c.committerName);
         case CommitterEmailRole:
@@ -302,7 +303,7 @@ namespace gf::desktop
         for (const auto& p : c.parents) pList << QString::fromStdString(p);
         map[QStringLiteral("parents")] = pList;
 
-        map[QStringLiteral("structuredDecorations")] = computeStructuredDecorations(c.refDecorations);
+        map[QStringLiteral("structuredDecorations")] = computeStructuredDecorations(c.refDecorations, m_knownRemotes);
 
         const bool isStash = isStashCommit(c);
         if (idx < m_graphItems.size())
@@ -358,7 +359,7 @@ namespace gf::desktop
             return {};
         }
 
-        const QVariantList decs = computeStructuredDecorations(c.refDecorations);
+        const QVariantList decs = computeStructuredDecorations(c.refDecorations, m_knownRemotes);
         QString remoteCandidate;
         for (const QVariant& v : decs)
         {
@@ -535,6 +536,25 @@ namespace gf::desktop
             }
         }
         rebuildGraph();
+    }
+
+    void CommitHistoryListModel::setKnownRemotes(QStringList remotes)
+    {
+        if (m_knownRemotes == remotes)
+        {
+            return;
+        }
+        m_knownRemotes = std::move(remotes);
+        if (!m_rawCommits.empty())
+        {
+            computeInferredBranches();
+        }
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0, 0),
+                             index(static_cast<int>(m_commits.size()) - 1, 0),
+                             {StructuredDecorationsRole, InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});
+        }
     }
 
     void CommitHistoryListModel::setCommits(std::vector<gf::git::bo::GitCommitLogItem> commits, bool isFullDag)

@@ -582,7 +582,7 @@ TEST_CASE (
         CHECK(model.findTargetBranchAt(-1, "develop").isEmpty());
         CHECK(model.findTargetBranchAt(99, "develop").isEmpty());
         CHECK(model.findTargetBranchAt(0, "develop").isEmpty()); // WIP row
-        CHECK(model.findTargetBranchAt(1, "develop") == "origin/main"); // Aligned main+origin/main shows origin/main
+        CHECK(model.findTargetBranchAt(1, "develop") == "main"); // Aligned main+origin/main shows local main (synced)
         CHECK(model.findTargetBranchAt(1, "main").isEmpty()); // Same branch ref excluded
         CHECK(model.findTargetBranchAt(1, "origin/main").isEmpty());
         CHECK(model.findTargetBranchAt(2, "develop") == "feature/ui"); // Local preferred over remote
@@ -681,5 +681,429 @@ TEST_CASE (
         CHECK(model.reachableCommitCount("D1") == 0);
         CHECK(model.reachableCommitCount("M1") == 0);
     }
+
+    SECTION("CommitHistoryListModel prefers local badges with sync indicator when aligned with remotes") {
+        CommitHistoryListModel model;
+        model.setKnownRemotes({"origin", "upstream", "gitlab"});
+
+        std::vector<gf::git::bo::GitCommitLogItem> commits = {
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c0",
+                .shortSha = "c0",
+                .subject = "HEAD main synced with origin",
+                .refDecorations = {"HEAD -> main", "origin/main", "tag: v1.0"}
+            },
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c1",
+                .shortSha = "c1",
+                .subject = "Non-HEAD branch with slash synced with multiple remotes",
+                .refDecorations = {"feature/ui", "origin/feature/ui", "upstream/feature/ui"}
+            },
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c2",
+                .shortSha = "c2",
+                .subject = "Local branch with slash only (not pushed) plus unrelated remote",
+                .refDecorations = {"fix/login", "gitlab/release"}
+            },
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c3",
+                .shortSha = "c3",
+                .subject = "Local branch synced with custom remote",
+                .refDecorations = {"deploy", "gitlab/deploy"}
+            },
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c4",
+                .shortSha = "c4",
+                .subject = "Remote-only branch",
+                .refDecorations = {"origin/hotfix"}
+            },
+            gf::git::bo::GitCommitLogItem{
+                .sha = "c5",
+                .shortSha = "c5",
+                .subject = "Local and remote gh-pages aligned",
+                .refDecorations = {"gh-pages", "origin/gh-pages"}
+            }
+        };
+
+        model.setCommits(commits);
+        REQUIRE(model.rowCount() == 6);
+
+        // c0: HEAD -> main + origin/main -> single synced local HEAD badge + tag
+        {
+            const auto decs = model.data(model.index(0), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 2);
+            const auto mainBadge = decs[0].toMap();
+            CHECK(mainBadge["name"].toString() == "main");
+            CHECK(mainBadge["label"].toString() == "main");
+            CHECK(mainBadge["type"].toString() == "local");
+            CHECK(mainBadge["isHead"].toBool() == true);
+            CHECK(mainBadge["isSynced"].toBool() == true);
+            CHECK(mainBadge["syncedRemotes"].toStringList() == QStringList{"origin/main"});
+            CHECK(mainBadge["iconName"].toString() == "check");
+            CHECK(mainBadge["trailingIconName"].toString() == "monitor");
+            CHECK(mainBadge["secondaryTrailingIconName"].toString() == "cloud");
+            CHECK(mainBadge["bgColor"].toString() == "#0E7490");
+            CHECK(mainBadge["borderColor"].toString() == "#06B6D4");
+
+            CHECK(decs[1].toMap()["type"].toString() == "tag");
+            CHECK(decs[1].toMap()["name"].toString() == "v1.0");
+        }
+
+        // c1: feature/ui + origin/feature/ui + upstream/feature/ui -> single synced local badge
+        {
+            const auto decs = model.data(model.index(1), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 1);
+            const auto b = decs[0].toMap();
+            CHECK(b["name"].toString() == "feature/ui");
+            CHECK(b["label"].toString() == "feature/ui");
+            CHECK(b["type"].toString() == "local");
+            CHECK(b["isHead"].toBool() == false);
+            CHECK(b["isSynced"].toBool() == true);
+            CHECK(b["syncedRemotes"].toStringList() == QStringList{"origin/feature/ui", "upstream/feature/ui"});
+            CHECK(b["iconName"].toString().isEmpty());
+            CHECK(b["trailingIconName"].toString() == "monitor");
+            CHECK(b["secondaryTrailingIconName"].toString() == "cloud");
+            CHECK(b["bgColor"].toString() == "#064E3B");
+            CHECK(b["borderColor"].toString() == "#10B981");
+        }
+
+        // c2: fix/login (local with slash, unsynced) + gitlab/release (unmatched custom remote)
+        {
+            const auto decs = model.data(model.index(2), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 2);
+            const auto localBadge = decs[0].toMap();
+            CHECK(localBadge["name"].toString() == "fix/login");
+            CHECK(localBadge["type"].toString() == "local");
+            CHECK(localBadge["isSynced"].toBool() == false);
+            CHECK(localBadge["syncedRemotes"].toStringList().isEmpty());
+            CHECK(localBadge["trailingIconName"].toString() == "monitor");
+            CHECK(localBadge["secondaryTrailingIconName"].toString().isEmpty());
+
+            const auto remoteBadge = decs[1].toMap();
+            CHECK(remoteBadge["name"].toString() == "gitlab/release");
+            CHECK(remoteBadge["label"].toString() == "gitlab/release");
+            CHECK(remoteBadge["type"].toString() == "remote");
+            CHECK(remoteBadge["isSynced"].toBool() == false);
+            CHECK(remoteBadge["trailingIconName"].toString() == "cloud");
+            CHECK(remoteBadge["secondaryTrailingIconName"].toString().isEmpty());
+        }
+
+        // c3: deploy + gitlab/deploy -> synced with custom remote
+        {
+            const auto decs = model.data(model.index(3), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 1);
+            const auto b = decs[0].toMap();
+            CHECK(b["name"].toString() == "deploy");
+            CHECK(b["type"].toString() == "local");
+            CHECK(b["isSynced"].toBool() == true);
+            CHECK(b["syncedRemotes"].toStringList() == QStringList{"gitlab/deploy"});
+            CHECK(b["trailingIconName"].toString() == "monitor");
+            CHECK(b["secondaryTrailingIconName"].toString() == "cloud");
+        }
+
+        // c4: origin/hotfix -> remote-only badge
+        {
+            const auto decs = model.data(model.index(4), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 1);
+            const auto b = decs[0].toMap();
+            CHECK(b["name"].toString() == "origin/hotfix");
+            CHECK(b["label"].toString() == "hotfix");
+            CHECK(b["type"].toString() == "remote");
+            CHECK(b["isSynced"].toBool() == false);
+            CHECK(b["trailingIconName"].toString() == "cloud");
+            CHECK(b["secondaryTrailingIconName"].toString().isEmpty());
+        }
+
+        // c5: gh-pages + origin/gh-pages -> synced local orphan badge
+        {
+            const auto decs = model.data(model.index(5), CommitHistoryListModel::StructuredDecorationsRole).toList();
+            REQUIRE(decs.size() == 1);
+            const auto b = decs[0].toMap();
+            CHECK(b["name"].toString() == "gh-pages");
+            CHECK(b["type"].toString() == "local");
+            CHECK(b["isOrphan"].toBool() == true);
+            CHECK(b["isSynced"].toBool() == true);
+            CHECK(b["syncedRemotes"].toStringList() == QStringList{"origin/gh-pages"});
+            CHECK(b["iconName"].toString() == "file-text");
+            CHECK(b["trailingIconName"].toString() == "monitor");
+            CHECK(b["secondaryTrailingIconName"].toString() == "cloud");
+            CHECK(b["bgColor"].toString() == "#2E1065");
+        }
+    }
+}
+
+TEST_CASE("CommitGraphTable: branch badge drag works on primary badge and from extra refs popup", "[qml][ui][branch][drag]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    CommitHistoryListModel historyModel;
+    historyModel.setKnownRemotes({"origin"});
+    historyModel.setCommits({
+        gf::git::bo::GitCommitLogItem{
+            .sha = "aaaa1111",
+            .shortSha = "aaaa111",
+            .parents = {"bbbb2222"},
+            .authorName = "Dev",
+            .authorEmail = "dev@test.com",
+            .authorDateIso = "2026-12-02T10:00:00Z",
+            .subject = "Multi-branch tip",
+            .refDecorations = {"HEAD -> main", "origin/main", "feature/a", "origin/feature/a"}
+        },
+        gf::git::bo::GitCommitLogItem{
+            .sha = "bbbb2222",
+            .shortSha = "bbbb222",
+            .parents = {},
+            .authorName = "Dev",
+            .authorEmail = "dev@test.com",
+            .authorDateIso = "2026-12-01T10:00:00Z",
+            .subject = "Develop tip",
+            .refDecorations = {"develop", "origin/develop"}
+        }
+    });
+
+    QQmlEngine engine;
+    const auto qmlViewsDir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+
+    QQmlComponent component(&engine);
+    component.setData(R"(
+        import QtQuick
+        Item {
+            id: host
+            width: 900
+            height: 400
+            property var historyModel: null
+            property string draggingBranchName: ""
+            property string hoveredTargetBranch: ""
+            property string droppedSource: ""
+            property string droppedTarget: ""
+            property int dragStartedCount: 0
+
+            QtObject {
+                id: fakeBranchManager
+                property var commitHistory: host.historyModel
+                property string fileHistoryPath: ""
+                property bool hasRawMultiSelection: false
+                property int selectedCommitsCount: 0
+                property int multiSelectRevision: 0
+                function isShaSelected(s) { return false; }
+                function isShaEffectivelySelected(s) { return false; }
+            }
+
+            CommitGraphTable {
+                id: table
+                objectName: "graphTable"
+                anchors.fill: parent
+                branchManager: fakeBranchManager
+                coordinateHost: host
+                draggingBranchName: host.draggingBranchName
+                hoveredTargetBranch: host.hoveredTargetBranch
+
+                onBranchDragStarted: function (name) {
+                    host.dragStartedCount += 1;
+                    host.draggingBranchName = name;
+                }
+                onBranchDragMoved: function (hx, hy) {
+                    host.hoveredTargetBranch = table.findBranchAtHostPos(host, hx, hy, host.draggingBranchName);
+                }
+                onBranchDragDropped: function (src, tgt, hx, hy) {
+                    host.droppedSource = src;
+                    host.droppedTarget = tgt;
+                }
+                onBranchDragCleared: {
+                    table.resetDragOverlay();
+                    host.draggingBranchName = "";
+                    host.hoveredTargetBranch = "";
+                }
+            }
+        }
+    )", QUrl::fromLocalFile(QString::fromStdString((qmlViewsDir / "DragProbe.qml").string())));
+
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    QQuickWindow window;
+    window.resize(900, 400);
+    std::unique_ptr<QObject> root(component.create());
+    REQUIRE(root != nullptr);
+    root->setProperty("historyModel", QVariant::fromValue(static_cast<QObject*>(&historyModel)));
+    auto* rootItem = qobject_cast<QQuickItem*>(root.get());
+    REQUIRE(rootItem != nullptr);
+    rootItem->setParentItem(window.contentItem());
+    window.show();
+    QCoreApplication::processEvents();
+    QTest::qWait(50);
+
+    // 1) Drag the primary branch badge ("main") on a multi-branch commit directly, without opening the +N popup
+    auto* tableItem = rootItem->findChild<QQuickItem*>(QStringLiteral("graphTable"));
+    REQUIRE(tableItem != nullptr);
+
+    QQuickItem* dragOverlay = nullptr;
+    for (auto* child : tableItem->findChildren<QQuickItem*>())
+    {
+        if (child->property("pendingBranchName").isValid())
+        {
+            dragOverlay = child;
+            break;
+        }
+    }
+    REQUIRE(dragOverlay != nullptr);
+    const QPointF overlayOrigin = dragOverlay->mapToScene(QPointF(0, 0));
+
+    // Find row 0's primary badge and "+1" chip in the visual tree
+    std::function<QQuickItem*(QQuickItem*, const std::function<bool(QQuickItem*)>&)> findVisual =
+        [&](QQuickItem* item, const std::function<bool(QQuickItem*)>& pred) -> QQuickItem*
+    {
+        if (!item) return nullptr;
+        if (pred(item)) return item;
+        for (auto* c : item->childItems())
+        {
+            if (auto* found = findVisual(c, pred)) return found;
+        }
+        return nullptr;
+    };
+
+    QQuickItem* primaryBadge = findVisual(tableItem, [](QQuickItem* it) {
+        return it->property("badgeBranchName").toString() == QLatin1String("main") && it->isVisible();
+    });
+    REQUIRE(primaryBadge != nullptr);
+    const QPoint primaryCenter = primaryBadge->mapToScene(
+        QPointF(primaryBadge->width() / 2.0, primaryBadge->height() / 2.0)).toPoint();
+
+    QQuickItem* developBadge = findVisual(tableItem, [](QQuickItem* it) {
+        return it->property("badgeBranchName").toString() == QLatin1String("develop") && it->isVisible();
+    });
+    REQUIRE(developBadge != nullptr);
+    const QPoint developCenter = developBadge->mapToScene(
+        QPointF(developBadge->width() / 2.0, developBadge->height() / 2.0)).toPoint();
+
+    const QPoint midPt(primaryCenter.x(), (primaryCenter.y() + developCenter.y()) / 2);
+
+    {
+        QMouseEvent pressEv(QEvent::MouseButtonPress, primaryCenter, primaryCenter, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &pressEv);
+        QCoreApplication::processEvents();
+    }
+    {
+        QMouseEvent move1(QEvent::MouseMove, midPt, midPt, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &move1);
+        QCoreApplication::processEvents();
+    }
+    {
+        QMouseEvent move2(QEvent::MouseMove, developCenter, developCenter, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &move2);
+        QCoreApplication::processEvents();
+    }
+
+    CHECK(root->property("dragStartedCount").toInt() == 1);
+    CHECK(root->property("draggingBranchName").toString() == "main");
+    CHECK(root->property("hoveredTargetBranch").toString() == "develop");
+
+    {
+        QMouseEvent relEv(QEvent::MouseButtonRelease, developCenter, developCenter, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &relEv);
+        QCoreApplication::processEvents();
+    }
+
+    CHECK(root->property("droppedSource").toString() == "main");
+    CHECK(root->property("droppedTarget").toString() == "develop");
+    CHECK(root->property("draggingBranchName").toString().isEmpty());
+
+    // 2) Open the "+1" popup on row 0 and drag the secondary branch ("feature/a") from inside the popup onto "develop"
+    root->setProperty("droppedSource", QString());
+    root->setProperty("droppedTarget", QString());
+
+    QObject* extraPopup = nullptr;
+    for (auto* obj : tableItem->findChildren<QObject*>())
+    {
+        if (obj->objectName() == QLatin1String("extraRefsPopup"))
+        {
+            // Row 0's popup belongs to the refCell with 2 decorations
+            auto* parentItem = qobject_cast<QQuickItem*>(obj->parent());
+            if (parentItem && parentItem->isVisible())
+            {
+                extraPopup = obj;
+                break;
+            }
+        }
+    }
+    // Fallback: search via visual tree parent items (ListView delegates are visual children)
+    if (!extraPopup)
+    {
+        std::function<QObject*(QQuickItem*)> findPopup = [&](QQuickItem* item) -> QObject*
+        {
+            if (!item) return nullptr;
+            for (auto* ch : item->children())
+            {
+                if (ch->objectName() == QLatin1String("extraRefsPopup") && item->isVisible())
+                {
+                    return ch;
+                }
+            }
+            for (auto* c : item->childItems())
+            {
+                if (auto* found = findPopup(c)) return found;
+            }
+            return nullptr;
+        };
+        extraPopup = findPopup(tableItem);
+    }
+    REQUIRE(extraPopup != nullptr);
+
+    QMetaObject::invokeMethod(extraPopup, "open");
+    QCoreApplication::processEvents();
+    QTest::qWait(30);
+    REQUIRE(extraPopup->property("opened").toBool() == true);
+
+    // Find the "feature/a" MouseArea inside the open popup contentItem
+    auto* popupContent = qvariant_cast<QQuickItem*>(extraPopup->property("contentItem"));
+    REQUIRE(popupContent != nullptr);
+
+    QQuickItem* featureMouseArea = findVisual(popupContent, [](QQuickItem* it) {
+        if (!it->property("isDraggableBranch").isValid()) return false;
+        auto* badge = it->parentItem();
+        if (!badge) return false;
+        const auto md = badge->property("modelData").toMap();
+        return md.value(QStringLiteral("name")).toString() == QLatin1String("feature/a");
+    });
+    REQUIRE(featureMouseArea != nullptr);
+
+    const QPoint popupItemCenter = featureMouseArea->mapToScene(
+        QPointF(featureMouseArea->width() / 2.0, featureMouseArea->height() / 2.0)).toPoint();
+    const QPoint popupDragMid(popupItemCenter.x(), popupItemCenter.y() + 12);
+
+    {
+        QMouseEvent pressEv(QEvent::MouseButtonPress, popupItemCenter, popupItemCenter, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &pressEv);
+        QCoreApplication::processEvents();
+    }
+    {
+        QMouseEvent move1(QEvent::MouseMove, popupDragMid, popupDragMid, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &move1);
+        QCoreApplication::processEvents();
+    }
+    {
+        QMouseEvent move2(QEvent::MouseMove, developCenter, developCenter, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &move2);
+        QCoreApplication::processEvents();
+    }
+
+    CHECK(root->property("dragStartedCount").toInt() == 2);
+    CHECK(root->property("draggingBranchName").toString() == "feature/a");
+    CHECK(root->property("hoveredTargetBranch").toString() == "develop");
+    CHECK(extraPopup->property("opacity").toDouble() == 0.0);
+
+    {
+        QMouseEvent relEv(QEvent::MouseButtonRelease, developCenter, developCenter, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &relEv);
+        QCoreApplication::processEvents();
+    }
+
+    CHECK(root->property("droppedSource").toString() == "feature/a");
+    CHECK(root->property("droppedTarget").toString() == "develop");
+    CHECK(root->property("draggingBranchName").toString().isEmpty());
+    CHECK(extraPopup->property("opened").toBool() == false);
+    (void)overlayOrigin;
 }
 

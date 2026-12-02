@@ -76,6 +76,7 @@ namespace gf::desktop
         [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
         void setCommits(std::vector<git::bo::GitCommitLogItem> commits, bool isFullDag = true);
+        void setKnownRemotes(QStringList remotes);
         void setWip(bool hasWip, int changedFilesCount = 0);
 
         [[nodiscard]] int maxLanes() const noexcept { return m_maxLanes; }
@@ -137,6 +138,7 @@ namespace gf::desktop
         [[nodiscard]] const InferredBranchInfo* inferredBranchForCommit(const git::bo::GitCommitLogItem& commit) const noexcept;
 
         QString m_searchFilter;
+        QStringList m_knownRemotes;
         std::vector<git::bo::GitCommitLogItem> m_rawCommits;
         std::vector<git::bo::GitCommitLogItem> m_commits;
         std::vector<GraphItem> m_graphItems;

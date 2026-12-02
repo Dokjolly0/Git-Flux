@@ -563,7 +563,7 @@ namespace gf::desktop
 
     void CommitHistoryListModel::computeInferredBranches()
     {
-        m_inferredBranches = CommitGraphLayoutEngine::computeInferredBranches(m_rawCommits);
+        m_inferredBranches = CommitGraphLayoutEngine::computeInferredBranches(m_rawCommits, m_knownRemotes);
     }
 
     const InferredBranchInfo* CommitHistoryListModel::inferredBranchForCommit(

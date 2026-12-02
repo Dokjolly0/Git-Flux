@@ -329,6 +329,30 @@ namespace gf::desktop
             }
         }
 
+        [[nodiscard]] bool isRemoteRefName(const QString& dec, const QStringList& knownRemotes)
+        {
+            const qsizetype slashIdx = dec.indexOf(QLatin1Char('/'));
+            if (slashIdx <= 0) return false;
+            const QStringView prefix = QStringView{dec}.left(slashIdx);
+            if (!knownRemotes.isEmpty())
+            {
+                for (const QString& remote : knownRemotes)
+                {
+                    if (prefix == remote) return true;
+                }
+                return false;
+            }
+            return prefix == QLatin1String("origin") ||
+                   prefix == QLatin1String("upstream") ||
+                   prefix == QLatin1String("nas");
+        }
+
+        [[nodiscard]] QStringView remoteBranchShortName(const QString& remoteRef)
+        {
+            const qsizetype slashIdx = remoteRef.indexOf(QLatin1Char('/'));
+            return slashIdx >= 0 ? QStringView{remoteRef}.mid(slashIdx + 1) : QStringView{remoteRef};
+        }
+
         struct BranchSeed
         {
             int commitIdx = -1;
@@ -339,7 +363,9 @@ namespace gf::desktop
             InferredBranchInfo info;
         };
 
-        [[nodiscard]] std::vector<BranchSeed> collectBranchSeeds(const std::vector<git::bo::GitCommitLogItem>& rawCommits)
+        [[nodiscard]] std::vector<BranchSeed> collectBranchSeeds(
+            const std::vector<git::bo::GitCommitLogItem>& rawCommits,
+            const QStringList& knownRemotes)
         {
             std::vector<BranchSeed> seeds;
             for (std::size_t i = 0; i < rawCommits.size(); ++i)
@@ -376,15 +402,13 @@ namespace gf::desktop
                         dec = dec.mid(8).trimmed();
                     }
 
-                    const bool isRemote = !isHead && (dec.startsWith(QLatin1String("origin/")) ||
-                        dec.startsWith(QLatin1String("upstream/")) || dec.startsWith(QLatin1String("nas/")));
+                    const bool isRemote = !isHead && isRemoteRefName(dec, knownRemotes);
                     (isRemote ? remotes : locals).append(ParsedRef{.name = dec, .isHead = isHead});
                 }
 
                 auto addSeed = [&](const QString& displayName, const bool isRemote, const bool isHead)
                 {
-                    const QString clean = displayName.startsWith(QLatin1String("origin/"))
-                        ? displayName.mid(7) : displayName;
+                    const QString clean = isRemote ? remoteBranchShortName(displayName).toString() : displayName;
                     const bool isPages = (clean == QLatin1String("gh-pages") ||
                                           displayName.contains(QLatin1String("gh-pages")));
 
@@ -429,10 +453,10 @@ namespace gf::desktop
                 for (const auto& lb : locals) addSeed(lb.name, false, lb.isHead);
                 for (const auto& rb : remotes)
                 {
-                    const bool matchedLocal = std::ranges::any_of(locals, [&rb](const ParsedRef& lb)
+                    const QStringView rbShort = remoteBranchShortName(rb.name);
+                    const bool matchedLocal = std::ranges::any_of(locals, [rbShort](const ParsedRef& lb)
                     {
-                        return rb.name == (QLatin1String("origin/") + lb.name) ||
-                               rb.name.endsWith(QLatin1String("/") + lb.name);
+                        return rbShort == lb.name;
                     });
                     if (!matchedLocal) addSeed(rb.name, true, false);
                 }
@@ -555,7 +579,8 @@ namespace gf::desktop
     }
 
     std::unordered_map<std::string, InferredBranchInfo> CommitGraphLayoutEngine::computeInferredBranches(
-        const std::vector<git::bo::GitCommitLogItem>& rawCommits)
+        const std::vector<git::bo::GitCommitLogItem>& rawCommits,
+        const QStringList& knownRemotes)
     {
         std::unordered_map<std::string, InferredBranchInfo> inferred;
         if (rawCommits.empty()) return inferred;
@@ -587,7 +612,7 @@ namespace gf::desktop
             }
         }
 
-        auto seeds = collectBranchSeeds(rawCommits);
+        auto seeds = collectBranchSeeds(rawCommits, knownRemotes);
         if (seeds.empty()) return inferred;
 
         std::stable_sort(seeds.begin(), seeds.end(), [](const BranchSeed& a, const BranchSeed& b)
@@ -663,7 +688,9 @@ namespace gf::desktop
         return inferred;
     }
 
-    QVariantList CommitGraphLayoutEngine::computeStructuredDecorations(const std::vector<std::string>& rawDecorations)
+    QVariantList CommitGraphLayoutEngine::computeStructuredDecorations(
+        const std::vector<std::string>& rawDecorations,
+        const QStringList& knownRemotes)
     {
         struct RawRef
         {
@@ -706,9 +733,9 @@ namespace gf::desktop
                 isHead = true;
                 dec = dec.mid(8).trimmed();
             }
-            if (dec.contains(QLatin1Char('/')))
+            if (!isHead && isRemoteRefName(dec, knownRemotes))
             {
-                remoteBranches.append(RawRef{.name = dec, .isRemote = true, .isHead = isHead});
+                remoteBranches.append(RawRef{.name = dec, .isRemote = true, .isHead = false});
             }
             else
             {
@@ -718,33 +745,38 @@ namespace gf::desktop
 
         QVariantList result;
 
-        // Suppress aligned local branch B when origin/B sits at the same commit; forward HEAD mark.
+        // Keep local branch B when one or more matching remotes (<remote>/B) sit on the same commit,
+        // marking the local badge as synced and suppressing the redundant remote badge(s).
+        std::vector<bool> matchedRemote(static_cast<std::size_t>(remoteBranches.size()), false);
+
         for (const auto& lb : localBranches)
         {
-            bool hasMatchingRemote = false;
-            for (auto& rb : remoteBranches)
+            QStringList syncedRemotes;
+            for (qsizetype rIdx = 0; rIdx < remoteBranches.size(); ++rIdx)
             {
-                if (rb.name == (QLatin1String("origin/") + lb.name) ||
-                    rb.name.endsWith(QLatin1String("/") + lb.name))
+                const auto& rb = remoteBranches[rIdx];
+                if (remoteBranchShortName(rb.name) == lb.name)
                 {
-                    hasMatchingRemote = true;
-                    if (lb.isHead) rb.isHead = true;
-                    break;
+                    matchedRemote[static_cast<std::size_t>(rIdx)] = true;
+                    syncedRemotes.append(rb.name);
                 }
             }
-            if (hasMatchingRemote) continue;
 
+            const bool isSynced = !syncedRemotes.isEmpty();
             const bool isPages = (lb.name == QLatin1String("gh-pages") || lb.name.contains(QLatin1String("gh-pages")));
             QVariantMap badge;
             badge[QStringLiteral("name")] = lb.name;
             badge[QStringLiteral("type")] = QStringLiteral("local");
             badge[QStringLiteral("isHead")] = lb.isHead;
             badge[QStringLiteral("isOrphan")] = isPages;
+            badge[QStringLiteral("isSynced")] = isSynced;
+            badge[QStringLiteral("syncedRemotes")] = syncedRemotes;
             // Icons are app icon names (desktop FluxIcons catalog, flux_icon_catalog.cpp): the label stays plain text
             badge[QStringLiteral("label")] = lb.name;
             badge[QStringLiteral("iconName")] = lb.isHead ? QStringLiteral("check")
                 : (isPages ? QStringLiteral("file-text") : QString());
             badge[QStringLiteral("trailingIconName")] = QStringLiteral("monitor");
+            badge[QStringLiteral("secondaryTrailingIconName")] = isSynced ? QStringLiteral("cloud") : QString();
             if (isPages)
             {
                 badge[QStringLiteral("bgColor")] = QStringLiteral("#2E1065");
@@ -760,8 +792,11 @@ namespace gf::desktop
             result.append(badge);
         }
 
-        for (const auto& rb : remoteBranches)
+        for (qsizetype rIdx = 0; rIdx < remoteBranches.size(); ++rIdx)
         {
+            if (matchedRemote[static_cast<std::size_t>(rIdx)]) continue;
+
+            const auto& rb = remoteBranches[rIdx];
             QString cleanName = rb.name.startsWith(QLatin1String("origin/")) ? rb.name.mid(7) : rb.name;
             const bool isPages = (cleanName == QLatin1String("gh-pages") || rb.name.contains(QLatin1String("gh-pages")));
             QVariantMap badge;
@@ -769,9 +804,12 @@ namespace gf::desktop
             badge[QStringLiteral("type")] = QStringLiteral("remote");
             badge[QStringLiteral("isHead")] = rb.isHead;
             badge[QStringLiteral("isOrphan")] = isPages;
+            badge[QStringLiteral("isSynced")] = false;
+            badge[QStringLiteral("syncedRemotes")] = QStringList{};
             badge[QStringLiteral("label")] = cleanName;
             badge[QStringLiteral("iconName")] = isPages ? QStringLiteral("file-text") : QString();
             badge[QStringLiteral("trailingIconName")] = QStringLiteral("cloud");
+            badge[QStringLiteral("secondaryTrailingIconName")] = QString();
             if (isPages)
             {
                 badge[QStringLiteral("bgColor")] = QStringLiteral("#2E1065");

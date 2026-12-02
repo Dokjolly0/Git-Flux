@@ -45,6 +45,12 @@ Rectangle {
     signal commitContextMenuRequested(string sha, string subject)
     signal badgeContextMenuRequested(string name, string badgeType, bool isCurrentHead, string commitSha)
     signal checkoutBranchRequested(string branchName)
+    signal popupBranchDragStarted(string branchName)
+    signal popupBranchDragMoved(Item sourceItem, real sx, real sy)
+    signal popupBranchDragFinished(Item sourceItem, real sx, real sy)
+    signal popupBranchDragCanceled()
+
+    ListView.delayRemove: refCell.isPopupDragging
 
     function hasBranchDecoration(decs, branchName) {
         if (!decs || !branchName) return false;
@@ -168,6 +174,10 @@ Rectangle {
             onStashContextMenuRequested: function (s, sub, sel) { commitRow.stashContextMenuRequested(s, sub, sel); }
             onBadgeContextMenuRequested: function (n, bt, ih, cs) { commitRow.badgeContextMenuRequested(n, bt, ih, cs); }
             onCheckoutBranchRequested: function (bn) { commitRow.checkoutBranchRequested(bn); }
+            onPopupBranchDragStarted: function (bn) { commitRow.popupBranchDragStarted(bn); }
+            onPopupBranchDragMoved: function (srcItem, sx, sy) { commitRow.popupBranchDragMoved(srcItem, sx, sy); }
+            onPopupBranchDragFinished: function (srcItem, sx, sy) { commitRow.popupBranchDragFinished(srcItem, sx, sy); }
+            onPopupBranchDragCanceled: commitRow.popupBranchDragCanceled()
         }
 
         // COL 2: GRAPH (Multi-Lane Git DAG Graph)

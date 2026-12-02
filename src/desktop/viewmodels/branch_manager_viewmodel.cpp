@@ -119,6 +119,7 @@ namespace gf::desktop
             m_remotes.clear();
             m_isDetached = false;
             m_branchListModel.setBranches({});
+            m_commitHistoryModel.setKnownRemotes({});
             m_commitHistoryModel.setCommits({});
             resetMultiSelectionState();
             emit currentBranchChanged();
@@ -265,7 +266,38 @@ namespace gf::desktop
             }
         }
 
-        // 2. Commit history
+        // 2. Remotes (applied before commit history so ref decorations know every configured remote prefix)
+        if (snapshot.remotes)
+        {
+            m_remotes = *snapshot.remotes;
+            QStringList remoteNames;
+            remoteNames.reserve(static_cast<qsizetype>(m_remotes.size()));
+            QString url;
+            for (const auto& r : *snapshot.remotes)
+            {
+                if (!r.name.empty())
+                {
+                    remoteNames.append(QString::fromStdString(r.name));
+                }
+                if (url.isEmpty() && r.name == "origin")
+                {
+                    url = QString::fromStdString(r.pushUrl.empty() ? r.fetchUrl : r.pushUrl);
+                }
+            }
+            m_commitHistoryModel.setKnownRemotes(std::move(remoteNames));
+            if (url.isEmpty() && !snapshot.remotes->empty())
+            {
+                const auto& first = snapshot.remotes->front();
+                url = QString::fromStdString(first.pushUrl.empty() ? first.fetchUrl : first.pushUrl);
+            }
+            if (m_remoteUrl != url)
+            {
+                m_remoteUrl = url;
+                emit remoteUrlChanged();
+            }
+        }
+
+        // 3. Commit history
         if (snapshot.commits)
         {
             m_commitHistoryModel.setCommits(std::move(*snapshot.commits), m_fileHistoryPath.isEmpty());
@@ -288,31 +320,6 @@ namespace gf::desktop
                     m_followHeadPending = false;
                     emit followHeadRequested(newHead);
                 }
-            }
-        }
-
-        // 3. Remote URL (prefer "origin", otherwise the first remote)
-        if (snapshot.remotes)
-        {
-            m_remotes = *snapshot.remotes;
-            QString url;
-            for (const auto& r : *snapshot.remotes)
-            {
-                if (r.name == "origin")
-                {
-                    url = QString::fromStdString(r.pushUrl.empty() ? r.fetchUrl : r.pushUrl);
-                    break;
-                }
-            }
-            if (url.isEmpty() && !snapshot.remotes->empty())
-            {
-                const auto& first = snapshot.remotes->front();
-                url = QString::fromStdString(first.pushUrl.empty() ? first.fetchUrl : first.pushUrl);
-            }
-            if (m_remoteUrl != url)
-            {
-                m_remoteUrl = url;
-                emit remoteUrlChanged();
             }
         }
     }

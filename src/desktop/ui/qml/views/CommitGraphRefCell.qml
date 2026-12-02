@@ -17,6 +17,7 @@ Item {
         id: badgeLabel
         property string leadingIconName: ""
         property string trailingIconName: ""
+        property string secondaryTrailingIconName: ""
         property string text: ""
         property color textColor: refCell.theme.selectionText
         property int fontWeight: Font.Bold
@@ -24,6 +25,7 @@ Item {
 
         readonly property real iconsWidth: (leadingIconName.length > 0 ? 12 + spacing : 0)
             + (trailingIconName.length > 0 ? 12 + spacing : 0)
+            + (secondaryTrailingIconName.length > 0 ? 12 + spacing : 0)
         // Width needed to show everything without eliding
         readonly property real naturalWidth: badgeLabelText.implicitWidth + iconsWidth
         readonly property bool truncated: badgeLabelText.truncated
@@ -58,6 +60,15 @@ Item {
             size: 12
             color: badgeLabel.textColor
         }
+
+        FluxIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: badgeLabel.secondaryTrailingIconName.length > 0
+            theme: refCell.theme
+            name: badgeLabel.secondaryTrailingIconName
+            size: 12
+            color: badgeLabel.textColor
+        }
     }
 
     required property FluxTheme theme
@@ -82,19 +93,37 @@ Item {
     signal stashContextMenuRequested(string sha, string subject, string selector)
     signal badgeContextMenuRequested(string name, string badgeType, bool isCurrentHead, string commitSha)
     signal checkoutBranchRequested(string branchName)
+    signal popupBranchDragStarted(string branchName)
+    signal popupBranchDragMoved(Item sourceItem, real sx, real sy)
+    signal popupBranchDragFinished(Item sourceItem, real sx, real sy)
+    signal popupBranchDragCanceled()
+
+    property bool isPopupDragging: false
+
+    onDraggingBranchNameChanged: {
+        if (refCell.draggingBranchName === "" && refCell.isPopupDragging) {
+            refCell.isPopupDragging = false;
+            if (extraRefsPopup && extraRefsPopup.opened) {
+                extraRefsPopup.close();
+            }
+        }
+    }
 
     clip: true
 
     function findBadgeAtViewportPos(viewportItem, vx, vy) {
-        for (let i = 0; i < badgeRepeater.count; ++i) {
-            const badge = badgeRepeater.itemAt(i) as RefBadgeBox;
-            if (!badge || !badge.visible) continue;
+        const decs = refCell.primaryDecs;
+        const count = Math.min(badgeRepeater.count, decs.length);
+        for (let i = 0; i < count; ++i) {
+            const badge = badgeRepeater.itemAt(i);
+            const dec = decs[i];
+            if (!badge || !badge.visible || !dec) continue;
             const pt = viewportItem.mapToItem(badge, vx, vy);
             if (pt.x >= 0 && pt.x <= badge.width && pt.y >= 0 && pt.y <= badge.height) {
                 return {
-                    name: badge.badgeBranchName,
-                    type: badge.badgeType,
-                    isHead: badge.badgeIsHead
+                    name: dec.name || "",
+                    type: dec.type || "local",
+                    isHead: Boolean(dec.isHead)
                 };
             }
         }
@@ -102,8 +131,16 @@ Item {
     }
 
     function closeExtraRefsPopup() {
+        refCell.isPopupDragging = false;
         if (extraRefsPopup && extraRefsPopup.opened) {
             extraRefsPopup.close();
+        }
+    }
+
+    Component.onDestruction: {
+        if (refCell.isPopupDragging) {
+            refCell.isPopupDragging = false;
+            refCell.popupBranchDragCanceled();
         }
     }
 
@@ -152,9 +189,12 @@ Item {
                         - (commitCountBadge.visible ? commitCountBadge.width + countRightConnector.width + 6 : 0),
                     decText.naturalWidth + 14))
 
-                ToolTip.visible: badgeMouse.containsMouse && decText.truncated && refCell.draggingBranchName === ""
+                readonly property bool hasSyncedRemotes: Boolean(modelData.isSynced && modelData.syncedRemotes && modelData.syncedRemotes.length > 0)
+                ToolTip.visible: badgeMouse.containsMouse && refCell.draggingBranchName === "" && (decText.truncated || hasSyncedRemotes)
                 ToolTip.delay: 400
-                ToolTip.text: modelData.name || ""
+                ToolTip.text: hasSyncedRemotes
+                    ? qsTr("%1 (synced with %2)").arg(modelData.name || "").arg(modelData.syncedRemotes.join(", "))
+                    : (modelData.name || "")
                 radius: 4
                 property bool isHoveredTarget: (refCell.hoveredTargetBranch !== "" && refCell.draggingBranchName !== "" && UiUtils.isSameBranchRef(refCell.hoveredTargetBranch, modelData.name))
                 property bool isBeingDragged: (refCell.draggingBranchName !== "" && refCell.draggingBranchName === modelData.name)
@@ -182,6 +222,7 @@ Item {
                     maxWidth: parent.width - 8
                     leadingIconName: branchBadge.isHoveredTarget ? "merge" : (branchBadge.modelData.iconName || "")
                     trailingIconName: branchBadge.isHoveredTarget ? "" : (branchBadge.modelData.trailingIconName || "")
+                    secondaryTrailingIconName: branchBadge.isHoveredTarget ? "" : (branchBadge.modelData.secondaryTrailingIconName || "")
                     text: branchBadge.isHoveredTarget ? (branchBadge.modelData.name || "") : (branchBadge.modelData.label || branchBadge.modelData.name || "")
                     textColor: branchBadge.isHoveredTarget ? refCell.theme.selectionText : (branchBadge.modelData.fgColor || refCell.theme.selectionText)
                 }
@@ -255,22 +296,33 @@ Item {
                 id: refsPopupCloseTimer
                 interval: 250
                 onTriggered: {
-                    if (!moreMouse.containsMouse && !popupHover.hovered) extraRefsPopup.close();
+                    if (!refCell.isPopupDragging && !moreMouse.containsMouse && !popupHover.hovered) extraRefsPopup.close();
                 }
             }
 
             Popup {
                 id: extraRefsPopup
+                objectName: "extraRefsPopup"
                 y: parent.height + 2
                 x: 0
                 padding: 6
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                opacity: refCell.isPopupDragging ? 0.0 : 1.0
+                closePolicy: refCell.isPopupDragging
+                    ? Popup.NoAutoClose
+                    : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+
+                onClosed: {
+                    if (refCell.isPopupDragging) {
+                        refCell.isPopupDragging = false;
+                        refCell.popupBranchDragCanceled();
+                    }
+                }
 
                 HoverHandler {
                     id: popupHover
                     onHoveredChanged: {
                         if (hovered) refsPopupCloseTimer.stop();
-                        else refsPopupCloseTimer.restart();
+                        else if (!refCell.isPopupDragging) refsPopupCloseTimer.restart();
                     }
                 }
                 background: Rectangle {
@@ -299,12 +351,19 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool isPrimary: index === refCell.primaryIndex
+                            readonly property bool hasSyncedRemotes: Boolean(modelData.isSynced && modelData.syncedRemotes && modelData.syncedRemotes.length > 0)
                             height: 22
                             width: Math.min(360, extraText.naturalWidth + 14)
                             radius: 4
                             color: modelData.bgColor || refCell.theme.accentBlue
                             border.color: (extraMouse.containsMouse || isPrimary) ? refCell.theme.selectionText : (modelData.borderColor || refCell.theme.accentCyan)
                             border.width: isPrimary ? 2 : 1
+
+                            ToolTip.visible: extraMouse.containsMouse && !refCell.isPopupDragging && refCell.draggingBranchName === "" && (extraText.truncated || hasSyncedRemotes)
+                            ToolTip.delay: 400
+                            ToolTip.text: hasSyncedRemotes
+                                ? qsTr("%1 (synced with %2)").arg(modelData.name || "").arg(modelData.syncedRemotes.join(", "))
+                                : (modelData.name || "")
 
                             BadgeLabel {
                                 id: extraText
@@ -314,6 +373,7 @@ Item {
                                 maxWidth: parent.width - 14
                                 leadingIconName: extraRefBadge.modelData.iconName || ""
                                 trailingIconName: extraRefBadge.modelData.trailingIconName || ""
+                                secondaryTrailingIconName: extraRefBadge.modelData.secondaryTrailingIconName || ""
                                 text: extraRefBadge.modelData.label || extraRefBadge.modelData.name || ""
                                 textColor: extraRefBadge.modelData.fgColor || refCell.theme.selectionText
                             }
@@ -322,8 +382,61 @@ Item {
                                 id: extraMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                preventStealing: true
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                cursorShape: Qt.PointingHandCursor
+                                readonly property bool isDraggableBranch: extraRefBadge.modelData.type === "local" || extraRefBadge.modelData.type === "remote"
+                                property point pressPos: Qt.point(0, 0)
+                                property bool isDragging: false
+                                cursorShape: isDraggableBranch
+                                    ? (isDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+                                    : Qt.PointingHandCursor
+
+                                onPressed: function (mouse) {
+                                    if (mouse.button !== Qt.LeftButton || !isDraggableBranch) {
+                                        return;
+                                    }
+                                    pressPos = Qt.point(mouse.x, mouse.y);
+                                    isDragging = false;
+                                    refsPopupCloseTimer.stop();
+                                }
+
+                                onPositionChanged: function (mouse) {
+                                    if (!pressed || (mouse.buttons & Qt.LeftButton) === 0 || !isDraggableBranch) {
+                                        return;
+                                    }
+                                    if (!isDragging) {
+                                        const dx = mouse.x - pressPos.x;
+                                        const dy = mouse.y - pressPos.y;
+                                        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                                            isDragging = true;
+                                            refCell.isPopupDragging = true;
+                                            refsPopupCloseTimer.stop();
+                                            refCell.popupBranchDragStarted(extraRefBadge.modelData.name || "");
+                                        }
+                                    }
+                                    if (isDragging) {
+                                        refCell.popupBranchDragMoved(extraMouse, mouse.x, mouse.y);
+                                    }
+                                }
+
+                                onReleased: function (mouse) {
+                                    if (isDragging) {
+                                        isDragging = false;
+                                        refCell.isPopupDragging = false;
+                                        refCell.popupBranchDragFinished(extraMouse, mouse.x, mouse.y);
+                                        extraRefsPopup.close();
+                                    }
+                                }
+
+                                onCanceled: {
+                                    if (isDragging) {
+                                        isDragging = false;
+                                        refCell.isPopupDragging = false;
+                                        refCell.popupBranchDragCanceled();
+                                        extraRefsPopup.close();
+                                    }
+                                }
+
                                 onClicked: function (mouse) {
                                     if (mouse.button === Qt.RightButton && extraRefBadge.modelData.type) {
                                         extraRefsPopup.close();
@@ -335,8 +448,7 @@ Item {
                                     }
                                 }
                                 onDoubleClicked: function (mouse) {
-                                    if (mouse.button === Qt.LeftButton
-                                            && (extraRefBadge.modelData.type === "local" || extraRefBadge.modelData.type === "remote")) {
+                                    if (mouse.button === Qt.LeftButton && !isDragging && isDraggableBranch) {
                                         extraRefsPopup.close();
                                         refCell.checkoutBranchRequested(extraRefBadge.modelData.name);
                                     }

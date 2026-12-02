@@ -1107,7 +1107,13 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRefCell</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+287"/>
+        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+168"/>
+        <location line="+160"/>
+        <source>%1 (synced with %2)</source>
+        <translation>%1 (allineato con %2)</translation>
+    </message>
+    <message>
+        <location line="+130"/>
         <source>References (%1)</source>
         <translation>Riferimenti (%1)</translation>
     </message>
