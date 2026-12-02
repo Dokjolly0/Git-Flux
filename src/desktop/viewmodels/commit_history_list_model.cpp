@@ -2,9 +2,13 @@
 #include "desktop/services/author_avatar_helper.hpp"
 
 #include <QDateTime>
+#include <QFont>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QVariantMap>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string_view>
 #include <unordered_map>
@@ -388,6 +392,142 @@ namespace gf::desktop
         m_graphItems = std::move(layout.items);
         m_maxLanes = layout.maxLanes;
         emit maxLanesChanged();
+        recomputePreferredColumnWidths();
+    }
+
+    void CommitHistoryListModel::recomputePreferredColumnWidths()
+    {
+        constexpr int kDefaultBranchWidth = 140;
+        constexpr int kMinBranchWidth = 110;
+        constexpr int kMaxBranchWidth = 480;
+        constexpr int kDefaultMessageWidth = 220;
+        constexpr int kMinMessageWidth = 140;
+        constexpr int kMaxMessageWidth = 1200;
+
+        int nextBranchWidth = kDefaultBranchWidth;
+        int nextMessageWidth = kDefaultMessageWidth;
+
+        if (!m_commits.empty())
+        {
+            const bool hasGui = QGuiApplication::instance() != nullptr;
+            QFont badgeFont;
+            badgeFont.setPixelSize(11);
+            badgeFont.setWeight(QFont::Bold);
+            QFont countFont;
+            countFont.setPixelSize(10);
+            countFont.setWeight(QFont::Medium);
+            QFont subjectFont;
+            subjectFont.setPixelSize(12);
+
+            const auto measureText = [hasGui](const QString& text, const QFont& font, const double fallbackCharWidth) -> double
+            {
+                if (text.isEmpty())
+                {
+                    return 0.0;
+                }
+                if (hasGui)
+                {
+                    return QFontMetricsF(font).horizontalAdvance(text);
+                }
+                return static_cast<double>(text.size()) * fallbackCharWidth;
+            };
+
+            int maxRowBranchWidth = 0;
+            std::vector<int> messageWidths;
+            messageWidths.reserve(m_commits.size());
+
+            for (const auto& c : m_commits)
+            {
+                const QString subject = QString::fromStdString(c.subject);
+                const int msgW = static_cast<int>(std::ceil(measureText(subject, subjectFont, 6.8))) + 16 + 20;
+                messageWidths.push_back(msgW);
+
+                if (c.sha == "WIP" || c.refDecorations.empty())
+                {
+                    continue;
+                }
+
+                const QVariantList decs = computeStructuredDecorations(c.refDecorations, m_knownRemotes);
+                if (decs.isEmpty())
+                {
+                    continue;
+                }
+
+                // Match CommitGraphRefCell primary selection: prefer HEAD decoration, otherwise first.
+                qsizetype primaryIdx = 0;
+                for (qsizetype i = 0; i < decs.size(); ++i)
+                {
+                    if (decs[i].toMap().value(QStringLiteral("isHead")).toBool())
+                    {
+                        primaryIdx = i;
+                        break;
+                    }
+                }
+                const QVariantMap primary = decs[primaryIdx].toMap();
+                QString label = primary.value(QStringLiteral("label")).toString();
+                if (label.isEmpty())
+                {
+                    label = primary.value(QStringLiteral("name")).toString();
+                }
+
+                // BadgeLabel icon slots: 12px icon + 4px spacing each.
+                double iconsW = 0.0;
+                if (!primary.value(QStringLiteral("iconName")).toString().isEmpty()) iconsW += 16.0;
+                if (!primary.value(QStringLiteral("trailingIconName")).toString().isEmpty()) iconsW += 16.0;
+                if (!primary.value(QStringLiteral("secondaryTrailingIconName")).toString().isEmpty()) iconsW += 16.0;
+
+                const int badgeW = std::max(
+                    24, static_cast<int>(std::ceil(measureText(label, badgeFont, 6.6) + iconsW)) + 14);
+
+                int moreChipW = 0;
+                if (decs.size() > 1)
+                {
+                    const QString moreText = QStringLiteral("+%1").arg(decs.size() - 1);
+                    moreChipW = static_cast<int>(std::ceil(measureText(moreText, badgeFont, 6.6))) + 12 + 4;
+                }
+
+                int countAreaW = 0;
+                const int branchCount = branchCommitCountForCommit(c);
+                if (branchCount > 0)
+                {
+                    const QString countText =
+                        QCoreApplication::translate("CommitGraphRefCell", "%1 commits").arg(branchCount);
+                    // pill padding (12) + right connector (10) + spacing/margins (6)
+                    countAreaW = static_cast<int>(std::ceil(measureText(countText, countFont, 5.8))) + 12 + 10 + 6;
+                }
+
+                // leftMargin (6) + badge + optional +N chip + optional count pill + min connector (8) + breathing room (4)
+                const int rowBranchW = 6 + badgeW + moreChipW + countAreaW + 8 + 4;
+                if (rowBranchW > maxRowBranchWidth)
+                {
+                    maxRowBranchWidth = rowBranchW;
+                }
+            }
+
+            if (maxRowBranchWidth > 0)
+            {
+                nextBranchWidth = std::clamp(maxRowBranchWidth, kMinBranchWidth, kMaxBranchWidth);
+            }
+
+            if (!messageWidths.empty())
+            {
+                const std::size_t n = messageWidths.size();
+                // For fewer than 20 commits a single commit is > 5%, so keep the max;
+                // from 20+ commits take the 95th percentile (dropping the longest 5% outliers).
+                const std::size_t p95Idx = (n < 20) ? (n - 1) : (((n - 1) * 95) / 100);
+                std::nth_element(messageWidths.begin(),
+                                 messageWidths.begin() + static_cast<std::ptrdiff_t>(p95Idx),
+                                 messageWidths.end());
+                nextMessageWidth = std::clamp(messageWidths[p95Idx], kMinMessageWidth, kMaxMessageWidth);
+            }
+        }
+
+        if (m_preferredBranchColWidth != nextBranchWidth || m_preferredMessageColWidth != nextMessageWidth)
+        {
+            m_preferredBranchColWidth = nextBranchWidth;
+            m_preferredMessageColWidth = nextMessageWidth;
+            emit preferredColumnWidthsChanged();
+        }
     }
 
     int CommitHistoryListModel::indexOfSha(const QString& sha) const
@@ -551,6 +691,7 @@ namespace gf::desktop
         }
         if (!m_commits.empty())
         {
+            recomputePreferredColumnWidths();
             emit dataChanged(index(0, 0),
                              index(static_cast<int>(m_commits.size()) - 1, 0),
                              {StructuredDecorationsRole, InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});

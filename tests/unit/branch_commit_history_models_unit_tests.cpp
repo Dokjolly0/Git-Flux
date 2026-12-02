@@ -1107,3 +1107,144 @@ TEST_CASE("CommitGraphTable: branch badge drag works on primary badge and from e
     (void)overlayOrigin;
 }
 
+TEST_CASE("CommitHistoryListModel computes preferred branch and P95 message column widths",
+          "[viewmodel][model][history][columns]")
+{
+    ensureQtApp();
+
+    CommitHistoryListModel model;
+    QSignalSpy widthsSpy(&model, &CommitHistoryListModel::preferredColumnWidthsChanged);
+
+    // 1. Short branch and short subjects: branch column stays compact, well below default 220px
+    std::vector<gf::git::bo::GitCommitLogItem> shortCommits;
+    for (int i = 0; i < 20; ++i)
+    {
+        gf::git::bo::GitCommitLogItem item;
+        item.sha = "a0000000000000000000000000000000000000" + std::to_string(10 + i);
+        item.shortSha = item.sha.substr(0, 7);
+        item.subject = "Fix minor bug #" + std::to_string(i);
+        item.authorName = "Dev";
+        if (i == 0) item.refDecorations = {"HEAD -> main"};
+        if (i < 19) item.parents = {"a0000000000000000000000000000000000000" + std::to_string(11 + i)};
+        shortCommits.push_back(std::move(item));
+    }
+    model.setCommits(shortCommits);
+    const int shortBranchW = model.preferredBranchColWidth();
+    const int shortMsgW = model.preferredMessageColWidth();
+    CHECK(shortBranchW >= 110);
+    CHECK(shortBranchW < 220);
+    CHECK(shortMsgW >= 140);
+    CHECK(shortMsgW < 300);
+    CHECK(widthsSpy.count() >= 1);
+
+    // 2. Adding a single 180-char outlier among 21 commits must NOT inflate P95 message width
+    auto withOutlier = shortCommits;
+    withOutlier.back().subject = std::string(180, 'W');
+    model.setCommits(withOutlier);
+    CHECK(model.preferredMessageColWidth() <= shortMsgW + 30);
+
+    // 3. Long branch name + multiple extra refs expands preferredBranchColWidth beyond 220px (clamped <= 480)
+    auto longBranchCommits = shortCommits;
+    longBranchCommits[0].refDecorations = {
+        "HEAD -> feature/adaptive-commit-graph-branch-column-sizing-test",
+        "origin/feature/adaptive-commit-graph-branch-column-sizing-test",
+        "tag: v0.2.0"
+    };
+    model.setCommits(longBranchCommits);
+    CHECK(model.preferredBranchColWidth() > 260);
+    CHECK(model.preferredBranchColWidth() <= 480);
+}
+
+TEST_CASE("CommitGraphTable adaptively expands and shrinks the branch column and respects manual resize",
+          "[qml][viewmodel][history][columns]")
+{
+    ensureQtApp();
+    registerNativeQmlTypes();
+
+    const auto qmlViewsDir =
+        std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(R"(
+        import QtQuick
+        Item {
+            id: host
+            width: 1300
+            height: 400
+            property int mockPrefBranch: 360
+            property int mockPrefMsg: 280
+            property int mockMaxLanes: 2
+
+            QtObject {
+                id: mockHistory
+                property int maxLanes: host.mockMaxLanes
+                property int preferredBranchColWidth: host.mockPrefBranch
+                property int preferredMessageColWidth: host.mockPrefMsg
+                property int totalCommitsCount: 10
+                property int filteredCommitsCount: 10
+                property string searchFilter: ""
+            }
+
+            QtObject {
+                id: fakeBranchManager
+                property var commitHistory: mockHistory
+                property string fileHistoryPath: ""
+                property bool hasRawMultiSelection: false
+                property int selectedCommitsCount: 0
+                property int multiSelectRevision: 0
+                function isShaSelected(s) { return false; }
+                function isShaEffectivelySelected(s) { return false; }
+            }
+
+            CommitGraphTable {
+                id: table
+                objectName: "graphTable"
+                anchors.fill: parent
+                branchManager: fakeBranchManager
+                coordinateHost: host
+            }
+        }
+    )", QUrl::fromLocalFile(QString::fromStdString((qmlViewsDir / "AdaptiveColumnsProbe.qml").string())));
+
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> root(component.create());
+    REQUIRE(root != nullptr);
+    auto* table = root->findChild<QObject*>(QStringLiteral("graphTable"));
+    REQUIRE(table != nullptr);
+
+    // 1. Wide viewport (1300px) with long branches (360) and short messages (280): expands to fit branches
+    CHECK(table->property("effBranchTagWidth").toInt() == 360);
+
+    // 2. Medium viewport (900px) with partial slack: expands above 220 only by the spare room after P95 messages
+    //    otherFixed = graph(68) + author(130) + date(155) = 353 -> avail = 547 -> at 220 msg=327, slack=47 -> 267
+    root->setProperty("width", 900);
+    CHECK(table->property("effBranchTagWidth").toInt() == 267);
+
+    // 3. Narrower viewport (760px) with short branches (145) and long messages (420): shrinks below 220 to 145
+    root->setProperty("mockPrefBranch", 145);
+    root->setProperty("mockPrefMsg", 420);
+    root->setProperty("width", 760);
+    CHECK(table->property("effBranchTagWidth").toInt() == 145);
+
+    // 4. Very narrow viewport (500px): shrinks proportionally together with the other columns (< 145, >= 90)
+    root->setProperty("width", 500);
+    const int veryNarrowBranchW = table->property("effBranchTagWidth").toInt();
+    CHECK(veryNarrowBranchW >= 90);
+    CHECK(veryNarrowBranchW < 145);
+
+    // 5. Manual resize overrides auto mode, and resetTableColumnWidths() restores auto mode
+    root->setProperty("mockPrefBranch", 360);
+    root->setProperty("mockPrefMsg", 280);
+    root->setProperty("width", 1300);
+    table->setProperty("customBranchTagColWidth", 250);
+    CHECK(table->property("effBranchTagWidth").toInt() == 250);
+    REQUIRE(QMetaObject::invokeMethod(table, "resetTableColumnWidths"));
+    CHECK(table->property("effBranchTagWidth").toInt() == 360);
+}
+
+
+

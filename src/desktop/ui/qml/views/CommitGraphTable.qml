@@ -106,9 +106,14 @@ ColumnLayout {
     }
 
     readonly property int maxGraphLanes: (graphCol.branchManager && graphCol.branchManager.commitHistory) ? graphCol.branchManager.commitHistory.maxLanes : 1
+    readonly property int preferredBranchColWidth: (graphCol.branchManager && graphCol.branchManager.commitHistory)
+        ? graphCol.branchManager.commitHistory.preferredBranchColWidth : 220
+    readonly property int preferredMessageColWidth: (graphCol.branchManager && graphCol.branchManager.commitHistory)
+        ? graphCol.branchManager.commitHistory.preferredMessageColWidth : 280
     readonly property int autoGraphColWidth: Math.max(60, Math.min(260, 24 + graphCol.maxGraphLanes * 22))
     property int customGraphColWidth: -1
-    property int branchTagColWidth: 220
+    readonly property int defaultBranchTagColWidth: 220
+    property int customBranchTagColWidth: -1
     readonly property int graphColWidth: customGraphColWidth > 0 ? customGraphColWidth : autoGraphColWidth
     property int authorColWidth: 130
     property int dateColWidth: 155
@@ -117,15 +122,36 @@ ColumnLayout {
     readonly property real commitTableTotalWidth: Math.max(480, commitTableListView.width)
     readonly property var effectiveColWidths: {
         const minBranch = 90;
+        const maxAutoBranch = 480;
         const minGraph = 48;
         const minMsg = 140;
         const minAuthor = 70;
         const minDate = 95;
         const availFixed = Math.max(minBranch + minGraph + minAuthor + minDate, graphCol.commitTableTotalWidth - minMsg);
-        const wantBranch = Math.max(minBranch, graphCol.branchTagColWidth);
         const wantGraph = Math.max(minGraph, graphCol.graphColWidth);
         const wantAuthor = Math.max(minAuthor, graphCol.authorColWidth);
         const wantDate = Math.max(minDate, graphCol.dateColWidth);
+
+        let wantBranch;
+        if (graphCol.customBranchTagColWidth > 0) {
+            wantBranch = Math.max(minBranch, graphCol.customBranchTagColWidth);
+        } else {
+            const prefBranch = Math.max(minBranch, Math.min(maxAutoBranch, graphCol.preferredBranchColWidth));
+            const prefMsg = Math.max(minMsg, graphCol.preferredMessageColWidth);
+            const availForBranchAndMsg = Math.max(minBranch + minMsg, graphCol.commitTableTotalWidth - (wantGraph + wantAuthor + wantDate));
+            if (prefBranch + prefMsg <= availForBranchAndMsg) {
+                // Both branches and P95 commit subjects fit: size branch column tightly to its content.
+                wantBranch = prefBranch;
+            } else {
+                // Content is tighter than viewport: shrink below default if branches are short, or
+                // expand beyond default only by the actual slack left after P95 commit subjects.
+                const baseBranch = Math.min(graphCol.defaultBranchTagColWidth, prefBranch);
+                const msgAtBase = availForBranchAndMsg - baseBranch;
+                const slack = Math.max(0, msgAtBase - prefMsg);
+                wantBranch = Math.min(prefBranch, baseBranch + slack);
+            }
+        }
+
         const wantSum = wantBranch + wantGraph + wantAuthor + wantDate;
         if (wantSum <= availFixed) {
             return { branch: wantBranch, graph: wantGraph, author: wantAuthor, date: wantDate };
@@ -147,7 +173,7 @@ ColumnLayout {
     readonly property int effDateWidth: effectiveColWidths.date
 
     function resetTableColumnWidths() {
-        branchTagColWidth = 220;
+        customBranchTagColWidth = -1;
         customGraphColWidth = -1;
         authorColWidth = 130;
         dateColWidth = 155;
@@ -176,8 +202,8 @@ ColumnLayout {
         effAuthorWidth: graphCol.effAuthorWidth
         effDateWidth: graphCol.effDateWidth
         onResizeStateChanged: function (colKey) { graphCol.activeResizingCol = colKey; }
-        onBranchTagWidthUpdated: function (w) { graphCol.branchTagColWidth = w; }
-        onBranchTagWidthReset: graphCol.branchTagColWidth = 220
+        onBranchTagWidthUpdated: function (w) { graphCol.customBranchTagColWidth = w; }
+        onBranchTagWidthReset: graphCol.customBranchTagColWidth = -1
         onGraphWidthUpdated: function (w) { graphCol.customGraphColWidth = w; }
         onGraphWidthReset: graphCol.customGraphColWidth = -1
         onAuthorWidthUpdated: function (w) { graphCol.authorColWidth = w; }

@@ -29,6 +29,8 @@ namespace gf::desktop
         Q_OBJECT
 
         Q_PROPERTY(int maxLanes READ maxLanes NOTIFY maxLanesChanged)
+        Q_PROPERTY(int preferredBranchColWidth READ preferredBranchColWidth NOTIFY preferredColumnWidthsChanged)
+        Q_PROPERTY(int preferredMessageColWidth READ preferredMessageColWidth NOTIFY preferredColumnWidthsChanged)
         Q_PROPERTY(QString searchFilter READ searchFilter WRITE setSearchFilter NOTIFY searchFilterChanged)
         Q_PROPERTY(int totalCommitsCount READ totalCommitsCount NOTIFY totalCommitsCountChanged)
         Q_PROPERTY(int filteredCommitsCount READ rowCount NOTIFY searchFilterChanged)
@@ -80,6 +82,8 @@ namespace gf::desktop
         void setWip(bool hasWip, int changedFilesCount = 0);
 
         [[nodiscard]] int maxLanes() const noexcept { return m_maxLanes; }
+        [[nodiscard]] int preferredBranchColWidth() const noexcept { return m_preferredBranchColWidth; }
+        [[nodiscard]] int preferredMessageColWidth() const noexcept { return m_preferredMessageColWidth; }
         [[nodiscard]] QString searchFilter() const noexcept { return m_searchFilter; }
         void setSearchFilter(const QString& filter);
         [[nodiscard]] int totalCommitsCount() const noexcept { return static_cast<int>(m_rawCommits.size()); }
@@ -122,6 +126,7 @@ namespace gf::desktop
         signals :
 
         void maxLanesChanged();
+        void preferredColumnWidthsChanged();
         void searchFilterChanged(const QString& filter);
         void totalCommitsCountChanged();
 
@@ -132,6 +137,7 @@ namespace gf::desktop
         void resolveMissingAvatarsFromGitHub();
         void applyWipAndRebuild();
         void rebuildGraph();
+        void recomputePreferredColumnWidths();
         void computeBranchCommitCounts();
         void computeInferredBranches();
         [[nodiscard]] int branchCommitCountForCommit(const git::bo::GitCommitLogItem& commit) const noexcept;
@@ -156,5 +162,7 @@ namespace gf::desktop
         bool m_hasWip = false;
         int m_wipCount = 0;
         int m_maxLanes = 1;
+        int m_preferredBranchColWidth = 220;
+        int m_preferredMessageColWidth = 280;
     };
 } // namespace gf::desktop
