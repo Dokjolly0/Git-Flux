@@ -139,13 +139,7 @@ TEST_CASE (
                 .content = "line 2 added"
             }
         };
-        std::vector<QString> richLines = {
-            QStringLiteral("@@ -1,2 +1,3 @@"),
-            QStringLiteral("line 1"),
-            QStringLiteral("line 2 added")
-        };
-
-        diffModel.setRows(std::move(lines), std::move(richLines));
+        diffModel.setRows(std::move(lines));
         // 1 hunk header + 2 lines = 3
         REQUIRE(diffModel.rowCount() == 3);
 

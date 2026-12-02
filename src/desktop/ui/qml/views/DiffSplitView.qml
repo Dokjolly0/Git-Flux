@@ -124,7 +124,9 @@ ColumnLayout {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: splitHScrollBar.visible ? 12 : 0
             focus: true
-            model: splitRoot.visible && splitRoot.diffViewer ? splitRoot.diffViewer.splitLines : null
+            model: splitRoot.visible && splitRoot.diffViewer ? splitRoot.diffViewer.splitModel : null
+            reuseItems: true
+            cacheBuffer: 400
             boundsBehavior: Flickable.StopAtBounds
             maximumFlickVelocity: 6000
             flickDeceleration: 1000
@@ -148,11 +150,13 @@ ColumnLayout {
             delegate: DiffSelectableRow {
                 id: splitRow
                 width: splitListView.width
-                isHeaderRow: modelData.isHunkHeader === true
-                readonly property real leftTextAreaWidth: Math.max(40, (splitRoot.singleSide === "left"
-                    ? splitRow.width : Math.floor(splitRow.width / 2)) - 40)
-                readonly property real rightTextAreaWidth: Math.max(40, (splitRoot.singleSide === "right"
-                    ? splitRow.width : splitRow.width - Math.floor(splitRow.width / 2) - 1) - 40)
+                isHeaderRow: model.isHunkHeader === true
+                readonly property int halfWidth: Math.floor(splitRow.width / 2)
+                readonly property real leftColWidth: splitRoot.singleSide === "left" ? splitRow.width : halfWidth
+                readonly property real rightColX: splitRoot.singleSide === "right" ? 0 : (halfWidth + 1)
+                readonly property real rightColWidth: splitRoot.singleSide === "right" ? splitRow.width : Math.max(0, splitRow.width - halfWidth - 1)
+                readonly property real leftTextAreaWidth: Math.max(40, leftColWidth - 40)
+                readonly property real rightTextAreaWidth: Math.max(40, rightColWidth - 40)
                 leftCodeEdit: leftCodeText
                 rightCodeEdit: rightCodeText
                 readonly property bool wrapEnabled: Boolean(splitRoot.panel && splitRoot.panel.effectiveWrap)
@@ -164,6 +168,16 @@ ColumnLayout {
                                    splitRoot.showRight ? rightCodeText.implicitHeight + 6 : 0)
                         : 20)
                 color: splitRoot.theme.canvas
+
+                ListView.onPooled: {
+                    leftCodeText.clearSelectionForPool();
+                    rightCodeText.clearSelectionForPool();
+                }
+
+                ListView.onReused: {
+                    leftCodeText.syncSelection();
+                    rightCodeText.syncSelection();
+                }
 
                 Rectangle {
                     anchors.fill: parent
@@ -178,7 +192,7 @@ ColumnLayout {
                         anchors.right: splitExpandActions.left
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.hunkHeader || ""
+                        text: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
                         color: splitRoot.theme.borderFocus
                         font.family: splitRoot.panel ? splitRoot.panel.monoFont : "Consolas"
                         font.pixelSize: 10
@@ -188,6 +202,7 @@ ColumnLayout {
 
                     DiffHunkExpandActions {
                         id: splitExpandActions
+                        visible: splitRow.isHeaderRow && splitRoot.diffViewer && !splitRoot.diffViewer.isFullContext
                         diffViewer: splitRoot.diffViewer
                         anchors.right: parent.right
                         anchors.rightMargin: 16
@@ -195,167 +210,171 @@ ColumnLayout {
                     }
                 }
 
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 0
-                    visible: !splitRow.isHeaderRow
+                // LEFT COLUMN (flat positioning, zero nested RowLayouts)
+                Rectangle {
+                    id: leftColumn
+                    objectName: "splitLeftColumn"
+                    visible: !splitRow.isHeaderRow && splitRoot.showLeft
+                    x: 0
+                    y: 0
+                    width: splitRow.leftColWidth
+                    height: parent.height
+                    color: model.leftBgColor || "transparent"
+                    readonly property bool isEmptySide: model.leftKind === "empty"
 
-                    // LEFT COLUMN
                     Rectangle {
-                        id: leftColumn
-                        objectName: "splitLeftColumn"
-                        visible: splitRoot.showLeft
-                        Layout.preferredWidth: splitRoot.singleSide === "left" ? splitRow.width : Math.floor(splitRow.width / 2)
-                        Layout.fillWidth: splitRoot.singleSide === "left"
-                        Layout.fillHeight: true
-                        color: modelData.leftBgColor || "transparent"
-                        readonly property bool isEmptySide: modelData.leftKind === "empty"
-
-                        RowLayout {
+                        id: leftGutter
+                        x: 0
+                        y: 0
+                        width: 40
+                        height: parent.height
+                        color: leftColumn.isEmptySide ? "transparent" : splitRoot.theme.inputBg
+                        Text {
                             anchors.fill: parent
-                            spacing: 0
-
-                            Rectangle {
-                                Layout.preferredWidth: 40
-                                Layout.fillHeight: true
-                                color: leftColumn.isEmptySide ? "transparent" : splitRoot.theme.inputBg
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 6
-                                    anchors.topMargin: 2
-                                    text: modelData.leftLine || ""
-                                    color: splitRoot.theme.textMuted
-                                    font.family: splitRoot.panel ? splitRoot.panel.monoFont : "Consolas"
-                                    font.pixelSize: 10
-                                    horizontalAlignment: Text.AlignRight
-                                    verticalAlignment: splitRow.wrapEnabled ? Text.AlignTop : Text.AlignVCenter
-                                }
-                                Rectangle {
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.bottom: parent.bottom
-                                    width: 1
-                                    visible: !leftColumn.isEmptySide
-                                    color: splitRoot.panel ? splitRoot.panel.gutterBorderColor : splitRoot.theme.borderSubtle
-                                }
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-
-                                DiffCodeText {
-                                    id: leftCodeText
-                                    panel: splitRoot.panel
-                                    selTargetName: "split-left"
-                                    rowIndex: index
-                                    rowDisabled: splitRow.isHeaderRow || modelData.leftKind === "empty"
-                                    x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: splitRow.wrapEnabled
-                                        ? Math.max(40, splitRow.leftTextAreaWidth - 12)
-                                        : Math.max(splitRow.leftTextAreaWidth - 6, splitRoot.panel ? splitRoot.panel.maxCodeWidth : 0)
-                                    height: implicitHeight
-                                    text: modelData.leftRichContent || modelData.leftContent || ""
-                                    color: modelData.leftFgColor || splitRoot.theme.textPrimary
-                                    font.pixelSize: 11
-                                    wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
-                                }
-                            }
+                            anchors.rightMargin: 6
+                            anchors.topMargin: 2
+                            text: leftColumn.visible ? (model.leftLine || "") : ""
+                            color: splitRoot.theme.textMuted
+                            font.family: splitRoot.panel ? splitRoot.panel.monoFont : "Consolas"
+                            font.pixelSize: 10
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: splitRow.wrapEnabled ? Text.AlignTop : Text.AlignVCenter
                         }
-
                         Rectangle {
-                            anchors.left: parent.left
                             anchors.right: parent.right
+                            anchors.top: parent.top
                             anchors.bottom: parent.bottom
-                            height: 1
-                            visible: !parent.isEmptySide
-                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
-                            z: 4
+                            width: 1
+                            visible: !leftColumn.isEmptySide
+                            color: splitRoot.panel ? splitRoot.panel.gutterBorderColor : splitRoot.theme.borderSubtle
+                        }
+                    }
+
+                    Item {
+                        anchors.left: leftGutter.right
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        clip: true
+
+                        DiffCodeText {
+                            id: leftCodeText
+                            panel: splitRoot.panel
+                            selTargetName: "split-left"
+                            rowIndex: index
+                            rowDisabled: splitRow.isHeaderRow || leftColumn.isEmptySide
+                            x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: splitRow.wrapEnabled
+                                ? Math.max(40, splitRow.leftTextAreaWidth - 12)
+                                : Math.max(splitRow.leftTextAreaWidth - 6, implicitWidth)
+                            height: implicitHeight
+                            text: (leftColumn.visible && !leftColumn.isEmptySide)
+                                ? (model.leftRichContent || model.leftContent || "")
+                                : ""
+                            color: model.leftFgColor || splitRoot.theme.textPrimary
+                            font.pixelSize: 11
+                            wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
                         }
                     }
 
                     Rectangle {
-                        visible: splitRoot.singleSide === ""
-                        width: 1
-                        Layout.fillHeight: true
-                        color: splitRoot.theme.borderSubtle
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        visible: !leftColumn.isEmptySide
+                        color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
+                        z: 4
+                    }
+                }
+
+                // CENTER DIVIDER
+                Rectangle {
+                    visible: !splitRow.isHeaderRow && splitRoot.singleSide === ""
+                    x: splitRow.halfWidth
+                    y: 0
+                    width: 1
+                    height: parent.height
+                    color: splitRoot.theme.borderSubtle
+                }
+
+                // RIGHT COLUMN
+                Rectangle {
+                    id: rightColumn
+                    objectName: "splitRightColumn"
+                    visible: !splitRow.isHeaderRow && splitRoot.showRight
+                    x: splitRow.rightColX
+                    y: 0
+                    width: splitRow.rightColWidth
+                    height: parent.height
+                    color: model.rightBgColor || "transparent"
+                    readonly property bool isEmptySide: model.rightKind === "empty"
+
+                    Rectangle {
+                        id: rightGutter
+                        x: 0
+                        y: 0
+                        width: 40
+                        height: parent.height
+                        color: rightColumn.isEmptySide ? "transparent" : splitRoot.theme.surface
+                        Text {
+                            anchors.fill: parent
+                            anchors.rightMargin: 6
+                            anchors.topMargin: 2
+                            text: rightColumn.visible ? (model.rightLine || "") : ""
+                            color: splitRoot.theme.textMuted
+                            font.family: splitRoot.panel ? splitRoot.panel.monoFont : "Consolas"
+                            font.pixelSize: 10
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: splitRow.wrapEnabled ? Text.AlignTop : Text.AlignVCenter
+                        }
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: 1
+                            visible: !rightColumn.isEmptySide
+                            color: splitRoot.panel ? splitRoot.panel.gutterBorderColor : splitRoot.theme.borderSubtle
+                        }
                     }
 
-                    // RIGHT COLUMN
+                    Item {
+                        anchors.left: rightGutter.right
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        clip: true
+
+                        DiffCodeText {
+                            id: rightCodeText
+                            panel: splitRoot.panel
+                            selTargetName: "split-right"
+                            rowIndex: index
+                            rowDisabled: splitRow.isHeaderRow || rightColumn.isEmptySide
+                            x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: splitRow.wrapEnabled
+                                ? Math.max(40, splitRow.rightTextAreaWidth - 12)
+                                : Math.max(splitRow.rightTextAreaWidth - 6, implicitWidth)
+                            height: implicitHeight
+                            text: (rightColumn.visible && !rightColumn.isEmptySide)
+                                ? (model.rightRichContent || model.rightContent || "")
+                                : ""
+                            color: model.rightFgColor || splitRoot.theme.textPrimary
+                            font.pixelSize: 11
+                            wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
+                        }
+                    }
+
                     Rectangle {
-                        id: rightColumn
-                        objectName: "splitRightColumn"
-                        visible: splitRoot.showRight
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        color: modelData.rightBgColor || "transparent"
-                        readonly property bool isEmptySide: modelData.rightKind === "empty"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            spacing: 0
-
-                            Rectangle {
-                                Layout.preferredWidth: 40
-                                Layout.fillHeight: true
-                                color: rightColumn.isEmptySide ? "transparent" : splitRoot.theme.surface
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 6
-                                    anchors.topMargin: 2
-                                    text: modelData.rightLine || ""
-                                    color: splitRoot.theme.textMuted
-                                    font.family: splitRoot.panel ? splitRoot.panel.monoFont : "Consolas"
-                                    font.pixelSize: 10
-                                    horizontalAlignment: Text.AlignRight
-                                    verticalAlignment: splitRow.wrapEnabled ? Text.AlignTop : Text.AlignVCenter
-                                }
-                                Rectangle {
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.bottom: parent.bottom
-                                    width: 1
-                                    visible: !rightColumn.isEmptySide
-                                    color: splitRoot.panel ? splitRoot.panel.gutterBorderColor : splitRoot.theme.borderSubtle
-                                }
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-
-                                DiffCodeText {
-                                    id: rightCodeText
-                                    panel: splitRoot.panel
-                                    selTargetName: "split-right"
-                                    rowIndex: index
-                                    rowDisabled: splitRow.isHeaderRow || modelData.rightKind === "empty"
-                                    x: splitRow.wrapEnabled ? 6 : (6 - (splitRoot.panel ? splitRoot.panel.horizontalScrollX : 0))
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: splitRow.wrapEnabled
-                                        ? Math.max(40, splitRow.rightTextAreaWidth - 12)
-                                        : Math.max(splitRow.rightTextAreaWidth - 6, splitRoot.panel ? splitRoot.panel.maxCodeWidth : 0)
-                                    height: implicitHeight
-                                    text: modelData.rightRichContent || modelData.rightContent || ""
-                                    color: modelData.rightFgColor || splitRoot.theme.textPrimary
-                                    font.pixelSize: 11
-                                    wrapMode: splitRow.wrapEnabled ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 1
-                            visible: !parent.isEmptySide
-                            color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
-                            z: 4
-                        }
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        visible: !rightColumn.isEmptySide
+                        color: splitRoot.panel ? splitRoot.panel.gridLineColor : splitRoot.theme.diffGridLine
+                        z: 4
                     }
                 }
             }

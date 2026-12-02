@@ -4,15 +4,16 @@
 
 #include <QString>
 #include <QVariantList>
+#include <cstddef>
 #include <expected>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace gf::desktop
 {
-    inline constexpr std::size_t kMaxRenderedDiffLines = 5000;
+    inline constexpr int kDefaultMaxRenderedDiffLines = 5000;
+    inline constexpr int kMinCustomMaxRenderedDiffLines = 100;
     inline constexpr int kMaxVisualLineLength = 4096;
 
     [[nodiscard]] inline int computeVisualLineLength(const std::string& content) noexcept
@@ -26,22 +27,40 @@ namespace gf::desktop
         return visualLen;
     }
 
-    /// Everything the view shows for a diff, built off the GUI thread: syntax highlighting,
-    /// split/hunk rows, inline-model rows and, for Markdown, the rendered document.
+    /// Everything the view shows for a diff, built off the GUI thread: compact inline & split
+    /// rows (syntax highlighting is computed on demand in the models), overview markers,
+    /// hunk metadata (hunk cards are materialized lazily only when Hunk view is opened), and
+    /// for Markdown, the rendered document.
     struct DiffViewModel::PreparedDiff
     {
         bool prepared = false;
+        QString oldPath;
+        int additionsCount = 0;
+        int deletionsCount = 0;
+        int totalDiffLines = 0;
+        bool isTruncated = false;
+        bool isBinary = false;
+        bool isNewFile = false;
+        bool isDeletedFile = false;
+        bool isRenamed = false;
+        bool isEmpty = true;
+        DiffFingerprint fingerprint{};
+
         QString languageName;
         QString languageIcon;
+        gf::core::syntax::Language language = gf::core::syntax::Language::Unknown;
         bool isMarkdown = false;
         int maxLineLength = 0;
-        QVariantList hunks;
-        QVariantList splitLines;
+
+        std::vector<gf::git::bo::DiffLine> modelLines;
+        std::vector<gf::core::syntax::MarkdownLineState> modelMdStates;
+        std::vector<SplitDiffRow> splitRows;
+        std::vector<SplitMarkdownRowState> splitMdStates;
+        std::vector<HunkMeta> hunkMetas;
+
         QVariantList splitOverviewMarkers;
         QVariantList inlineOverviewMarkers;
         QVariantList hunkOverviewMarkers;
-        std::vector<gf::git::bo::DiffLine> modelLines;
-        std::vector<QString> modelRich;
 
         bool hasMarkdownDocument = false;
         QVariantList markdownBlocks;
@@ -55,6 +74,8 @@ namespace gf::desktop
     struct DiffViewModel::DiffFetch
     {
         bool skipped = false;
+        bool ok = false;
+        int maxDiffLines = kDefaultMaxRenderedDiffLines;
         std::optional<std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>> diff;
         std::optional<std::expected<std::string, gf::git::ports::GitOpsError>> markdownContent;
         std::string deletedNotice;
@@ -62,7 +83,7 @@ namespace gf::desktop
         std::optional<gf::git::bo::FileBlob> newBlob;
         std::string inspectPath;
         bool inspectedRichFile = false;
-        std::shared_ptr<const gf::git::bo::FileDiff> comparedWith;
+        std::optional<DiffFingerprint> comparedFingerprint;
         bool unchanged = false;
         std::optional<PreparedDiff> prepared;
     };

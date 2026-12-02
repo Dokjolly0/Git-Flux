@@ -7,12 +7,14 @@
 #include "core/modules/syntax/language_detector.hpp"
 #include "core/modules/syntax/syntax_highlighter.hpp"
 
+#include <QCoreApplication>
 #include <QStringList>
 #include <QVariantMap>
+
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 #include <memory>
-#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -26,11 +28,10 @@ namespace gf::desktop
         constexpr double kHunkCardListSpacing = 12.0;
         constexpr std::size_t kMaxHunkCardLines = 300;
 
-        struct HighlightedDiffLine
+        struct PreparedLineRef
         {
             const gf::git::bo::DiffLine* raw = nullptr;
-            QString content;
-            QString richContent;
+            gf::core::syntax::MarkdownLineState mdState{};
         };
 
         struct OverviewSpan
@@ -147,173 +148,151 @@ namespace gf::desktop
             return lines.join(QLatin1Char('\n'));
         }
 
-        [[nodiscard]] std::string highlightDiffLineHtml(
+        inline void fnv1aMixByte(std::uint64_t& hash, const std::uint8_t byte) noexcept
+        {
+            hash ^= byte;
+            hash *= 1099511628211ULL;
+        }
+
+        inline void fnv1aMixBytes(std::uint64_t& hash, const std::string_view sv) noexcept
+        {
+            for (const unsigned char c : sv)
+            {
+                fnv1aMixByte(hash, c);
+            }
+            fnv1aMixByte(hash, 0xFFU);
+        }
+
+        inline void fnv1aMixInt(std::uint64_t& hash, const int v) noexcept
+        {
+            const auto u = static_cast<std::uint32_t>(v);
+            fnv1aMixByte(hash, static_cast<std::uint8_t>(u & 0xFFU));
+            fnv1aMixByte(hash, static_cast<std::uint8_t>((u >> 8U) & 0xFFU));
+            fnv1aMixByte(hash, static_cast<std::uint8_t>((u >> 16U) & 0xFFU));
+            fnv1aMixByte(hash, static_cast<std::uint8_t>((u >> 24U) & 0xFFU));
+        }
+
+        [[nodiscard]] gf::core::syntax::MarkdownLineState advanceMarkdownLineState(
             const gf::git::bo::DiffLine& line,
-            const gf::core::syntax::Language lang,
-            const bool isMd,
             const std::vector<gf::core::syntax::MarkdownLineState>* newFileSeedStates,
             gf::core::syntax::MarkdownLineState& oldMdState,
             gf::core::syntax::MarkdownLineState& newMdState) noexcept
         {
-            if (!isMd)
-            {
-                return gf::core::syntax::SyntaxHighlighter::highlightLine(line.content, lang);
-            }
             if (line.kind == gf::git::bo::DiffLineKind::Deletion)
             {
-                return gf::core::syntax::SyntaxHighlighter::highlightLine(line.content, lang, oldMdState);
+                const auto before = oldMdState;
+                (void)gf::core::syntax::SyntaxHighlighter::tokenizeMarkdownLine(line.content, oldMdState);
+                return before;
             }
             if (newFileSeedStates != nullptr && line.newLineNumber.has_value() && *line.newLineNumber > 0)
             {
                 const std::size_t idx = static_cast<std::size_t>(*line.newLineNumber - 1);
-                if (idx < newFileSeedStates->size()) newMdState = (*newFileSeedStates)[idx];
+                if (idx < newFileSeedStates->size())
+                {
+                    newMdState = (*newFileSeedStates)[idx];
+                }
             }
-            std::string html = gf::core::syntax::SyntaxHighlighter::highlightLine(line.content, lang, newMdState);
-            if (line.kind == gf::git::bo::DiffLineKind::Context) oldMdState = newMdState;
-            return html;
+            const auto before = newMdState;
+            (void)gf::core::syntax::SyntaxHighlighter::tokenizeMarkdownLine(line.content, newMdState);
+            if (line.kind == gf::git::bo::DiffLineKind::Context)
+            {
+                oldMdState = newMdState;
+            }
+            return before;
         }
 
-        [[nodiscard]] QVariantMap buildHunkCardMap(const gf::git::bo::DiffHunk& hunk,
-                                                    const QString& hunkHeaderStr,
-                                                    const std::vector<HighlightedDiffLine>& preparedLines,
-                                                    const bool hasExistingHunks,
-                                                    double& hunkY,
-                                                    std::vector<OverviewSpan>& hunkOldSpans,
-                                                    std::vector<OverviewSpan>& hunkNewSpans)
+        void accumulateHunkOverview(const std::vector<PreparedLineRef>& preparedLines,
+                                    const bool hasExistingHunks,
+                                    double& hunkY,
+                                    std::vector<OverviewSpan>& hunkOldSpans,
+                                    std::vector<OverviewSpan>& hunkNewSpans)
         {
-            QVariantMap hMap;
-            hMap[QStringLiteral("header")] = hunkHeaderStr;
-            hMap[QStringLiteral("oldStartLine")] = hunk.oldStartLine;
-            hMap[QStringLiteral("oldCount")] = hunk.oldCount;
-            hMap[QStringLiteral("newStartLine")] = hunk.newStartLine;
-            hMap[QStringLiteral("newCount")] = hunk.newCount;
-
-            QVariantList hLines;
-            hLines.reserve(static_cast<qsizetype>(preparedLines.size()));
             if (hasExistingHunks) hunkY += kHunkCardListSpacing;
             hunkY += kHunkCardPadding + kHunkCardHeaderHeight;
 
             std::size_t hunkCardLineCount = 0;
             for (const auto& prep : preparedLines)
             {
+                if (hunkCardLineCount >= kMaxHunkCardLines)
+                {
+                    break;
+                }
                 const auto& line = *prep.raw;
-                QString kindStr = QStringLiteral("context");
-                QString bgCol = QStringLiteral("transparent");
-                QString fgCol = QStringLiteral("#E6EDF3");
-                if (line.kind == gf::git::bo::DiffLineKind::Addition)
+                hunkY += kHunkCardColSpacing;
+                if (line.kind == gf::git::bo::DiffLineKind::Deletion)
                 {
-                    kindStr = QStringLiteral("addition");
-                    bgCol = QStringLiteral("#12261E");
-                    fgCol = QStringLiteral("#7EE787");
+                    appendOverviewSpan(hunkOldSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
                 }
-                else if (line.kind == gf::git::bo::DiffLineKind::Deletion)
+                else if (line.kind == gf::git::bo::DiffLineKind::Addition)
                 {
-                    kindStr = QStringLiteral("deletion");
-                    bgCol = QStringLiteral("#291518");
-                    fgCol = QStringLiteral("#FFA198");
+                    appendOverviewSpan(hunkNewSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
                 }
-
-                if (hunkCardLineCount < kMaxHunkCardLines)
-                {
-                    hunkY += kHunkCardColSpacing;
-                    if (line.kind == gf::git::bo::DiffLineKind::Deletion)
-                    {
-                        appendOverviewSpan(hunkOldSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
-                    }
-                    else if (line.kind == gf::git::bo::DiffLineKind::Addition)
-                    {
-                        appendOverviewSpan(hunkNewSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
-                    }
-                    hunkY += kDiffRowHeight;
-                    ++hunkCardLineCount;
-                }
-
-                QVariantMap lMap;
-                lMap[QStringLiteral("kind")] = kindStr;
-                lMap[QStringLiteral("oldLineNumber")] = line.oldLineNumber.has_value()
-                    ? QString::number(*line.oldLineNumber) : QString();
-                lMap[QStringLiteral("newLineNumber")] = line.newLineNumber.has_value()
-                    ? QString::number(*line.newLineNumber) : QString();
-                lMap[QStringLiteral("content")] = prep.content;
-                lMap[QStringLiteral("richContent")] = prep.richContent;
-                lMap[QStringLiteral("bgColor")] = bgCol;
-                lMap[QStringLiteral("fgColor")] = fgCol;
-                hLines.append(lMap);
+                hunkY += kDiffRowHeight;
+                ++hunkCardLineCount;
             }
             hunkY += kHunkCardPadding;
-            hMap[QStringLiteral("lines")] = hLines;
-            return hMap;
         }
 
-        void appendHunkSplitRows(const QString& hunkHeaderStr,
-                                 const std::vector<HighlightedDiffLine>& preparedLines,
-                                 QVariantList& splitLines,
+        void appendHunkSplitRows(const std::string& hunkHeader,
+                                 const std::vector<PreparedLineRef>& preparedLines,
+                                 const bool isMd,
+                                 std::vector<SplitDiffRow>& splitRows,
+                                 std::vector<SplitMarkdownRowState>& splitMdStates,
                                  double& splitY,
                                  std::vector<OverviewSpan>& splitOldSpans,
                                  std::vector<OverviewSpan>& splitNewSpans)
         {
-            QVariantMap headerRow;
-            headerRow[QStringLiteral("isHunkHeader")] = true;
-            headerRow[QStringLiteral("hunkHeader")] = hunkHeaderStr;
-            splitLines.append(headerRow);
+            splitRows.push_back(SplitDiffRow{
+                .isHunkHeader = true,
+                .leftKind = SplitCellKind::Empty,
+                .rightKind = SplitCellKind::Empty,
+                .leftLine = 0,
+                .rightLine = 0,
+                .leftContent = hunkHeader,
+                .rightContent = {}
+            });
+            if (isMd)
+            {
+                splitMdStates.push_back(SplitMarkdownRowState{});
+            }
             splitY += kDiffHeaderHeight;
 
-            std::vector<const HighlightedDiffLine*> pendingDeletions;
-            std::vector<const HighlightedDiffLine*> pendingAdditions;
+            std::vector<const PreparedLineRef*> pendingDeletions;
+            std::vector<const PreparedLineRef*> pendingAdditions;
 
             auto flushPending = [&]()
             {
                 const std::size_t maxLen = std::max(pendingDeletions.size(), pendingAdditions.size());
                 for (std::size_t i = 0; i < maxLen; ++i)
                 {
-                    QVariantMap row;
-                    row[QStringLiteral("isHunkHeader")] = false;
+                    SplitDiffRow row{};
+                    SplitMarkdownRowState mdRow{};
 
                     if (i < pendingDeletions.size())
                     {
                         const auto& del = *pendingDeletions[i];
-                        row[QStringLiteral("leftLine")] = del.raw->oldLineNumber.has_value()
-                            ? QString::number(*del.raw->oldLineNumber) : QString();
-                        row[QStringLiteral("leftContent")] = del.content;
-                        row[QStringLiteral("leftRichContent")] = del.richContent;
-                        row[QStringLiteral("leftKind")] = QStringLiteral("deletion");
-                        row[QStringLiteral("leftBgColor")] = QStringLiteral("#3B181E");
-                        row[QStringLiteral("leftFgColor")] = QStringLiteral("#FFA198");
+                        row.leftKind = SplitCellKind::Deletion;
+                        row.leftLine = del.raw->oldLineNumber.value_or(0);
+                        row.leftContent = del.raw->content;
+                        mdRow.leftState = del.mdState;
                         appendOverviewSpan(splitOldSpans, splitY, splitY + kDiffRowHeight);
-                    }
-                    else
-                    {
-                        row[QStringLiteral("leftLine")] = QString();
-                        row[QStringLiteral("leftContent")] = QString();
-                        row[QStringLiteral("leftRichContent")] = QString();
-                        row[QStringLiteral("leftKind")] = QStringLiteral("empty");
-                        row[QStringLiteral("leftBgColor")] = QStringLiteral("#0D1117");
-                        row[QStringLiteral("leftFgColor")] = QStringLiteral("#484F58");
                     }
 
                     if (i < pendingAdditions.size())
                     {
                         const auto& add = *pendingAdditions[i];
-                        row[QStringLiteral("rightLine")] = add.raw->newLineNumber.has_value()
-                            ? QString::number(*add.raw->newLineNumber) : QString();
-                        row[QStringLiteral("rightContent")] = add.content;
-                        row[QStringLiteral("rightRichContent")] = add.richContent;
-                        row[QStringLiteral("rightKind")] = QStringLiteral("addition");
-                        row[QStringLiteral("rightBgColor")] = QStringLiteral("#143220");
-                        row[QStringLiteral("rightFgColor")] = QStringLiteral("#7EE787");
+                        row.rightKind = SplitCellKind::Addition;
+                        row.rightLine = add.raw->newLineNumber.value_or(0);
+                        row.rightContent = add.raw->content;
+                        mdRow.rightState = add.mdState;
                         appendOverviewSpan(splitNewSpans, splitY, splitY + kDiffRowHeight);
                     }
-                    else
-                    {
-                        row[QStringLiteral("rightLine")] = QString();
-                        row[QStringLiteral("rightContent")] = QString();
-                        row[QStringLiteral("rightRichContent")] = QString();
-                        row[QStringLiteral("rightKind")] = QStringLiteral("empty");
-                        row[QStringLiteral("rightBgColor")] = QStringLiteral("#0D1117");
-                        row[QStringLiteral("rightFgColor")] = QStringLiteral("#484F58");
-                    }
 
-                    splitLines.append(row);
+                    splitRows.push_back(std::move(row));
+                    if (isMd)
+                    {
+                        splitMdStates.push_back(mdRow);
+                    }
                     splitY += kDiffRowHeight;
                 }
                 pendingDeletions.clear();
@@ -334,23 +313,23 @@ namespace gf::desktop
                 else if (line.kind == gf::git::bo::DiffLineKind::Context)
                 {
                     flushPending();
-                    QVariantMap row;
-                    row[QStringLiteral("isHunkHeader")] = false;
-                    row[QStringLiteral("leftLine")] = line.oldLineNumber.has_value()
-                        ? QString::number(*line.oldLineNumber) : QString();
-                    row[QStringLiteral("leftContent")] = prep.content;
-                    row[QStringLiteral("leftRichContent")] = prep.richContent;
-                    row[QStringLiteral("leftKind")] = QStringLiteral("context");
-                    row[QStringLiteral("leftBgColor")] = QStringLiteral("transparent");
-                    row[QStringLiteral("leftFgColor")] = QStringLiteral("#E6EDF3");
-                    row[QStringLiteral("rightLine")] = line.newLineNumber.has_value()
-                        ? QString::number(*line.newLineNumber) : QString();
-                    row[QStringLiteral("rightContent")] = prep.content;
-                    row[QStringLiteral("rightRichContent")] = prep.richContent;
-                    row[QStringLiteral("rightKind")] = QStringLiteral("context");
-                    row[QStringLiteral("rightBgColor")] = QStringLiteral("transparent");
-                    row[QStringLiteral("rightFgColor")] = QStringLiteral("#E6EDF3");
-                    splitLines.append(row);
+                    // Context rows store text once in leftContent; SplitDiffListModel serves it for both sides.
+                    splitRows.push_back(SplitDiffRow{
+                        .isHunkHeader = false,
+                        .leftKind = SplitCellKind::Context,
+                        .rightKind = SplitCellKind::Context,
+                        .leftLine = line.oldLineNumber.value_or(0),
+                        .rightLine = line.newLineNumber.value_or(0),
+                        .leftContent = line.content,
+                        .rightContent = {}
+                    });
+                    if (isMd)
+                    {
+                        splitMdStates.push_back(SplitMarkdownRowState{
+                            .leftState = prep.mdState,
+                            .rightState = prep.mdState
+                        });
+                    }
                     splitY += kDiffRowHeight;
                 }
             }
@@ -358,11 +337,57 @@ namespace gf::desktop
         }
     } // namespace
 
+    DiffViewModel::DiffFingerprint
+    DiffViewModel::computeDiffFingerprint(const gf::git::bo::FileDiff& diff, const int maxDiffLines) noexcept
+    {
+        std::uint64_t hash = 14695981039346656037ULL;
+        fnv1aMixBytes(hash, diff.oldPath);
+        fnv1aMixBytes(hash, diff.newPath);
+        fnv1aMixInt(hash, diff.additionsCount);
+        fnv1aMixInt(hash, diff.deletionsCount);
+        fnv1aMixInt(hash, maxDiffLines);
+        fnv1aMixByte(hash, static_cast<std::uint8_t>(
+            (diff.isBinary ? 1U : 0U) | (diff.isNewFile ? 2U : 0U) |
+            (diff.isDeletedFile ? 4U : 0U) | (diff.isRenamed ? 8U : 0U)));
+
+        std::size_t totalLines = 0;
+        for (const auto& hunk : diff.hunks)
+        {
+            fnv1aMixBytes(hash, hunk.header);
+            fnv1aMixInt(hash, hunk.oldStartLine);
+            fnv1aMixInt(hash, hunk.oldCount);
+            fnv1aMixInt(hash, hunk.newStartLine);
+            fnv1aMixInt(hash, hunk.newCount);
+            totalLines += hunk.lines.size();
+            for (const auto& line : hunk.lines)
+            {
+                fnv1aMixByte(hash, static_cast<std::uint8_t>(line.kind));
+                fnv1aMixInt(hash, line.oldLineNumber.value_or(-1));
+                fnv1aMixInt(hash, line.newLineNumber.value_or(-1));
+                fnv1aMixBytes(hash, line.content);
+            }
+        }
+
+        return DiffFingerprint{
+            .hash = hash,
+            .hunkCount = diff.hunks.size(),
+            .totalLineCount = totalLines,
+            .additionsCount = diff.additionsCount,
+            .deletionsCount = diff.deletionsCount,
+            .maxDiffLines = maxDiffLines,
+            .isBinary = diff.isBinary,
+            .isNewFile = diff.isNewFile,
+            .isDeletedFile = diff.isDeletedFile,
+            .isRenamed = diff.isRenamed
+        };
+    }
+
     DiffViewModel::DiffViewModel(gf::git::bl::GitDiffService& diffService, QObject* parent)
         : QObject(parent)
           , m_diffService(diffService)
           , m_instanceId(DiffImageStore::instance().allocateInstanceId())
           , m_linesModel(this)
+          , m_splitModel(this)
           , m_readExecutor(std::make_unique<SerialGitExecutor>())
     {
     }
@@ -407,10 +432,102 @@ namespace gf::desktop
         return waitUntilIdle(timeoutMs, [this]() { return !m_isLoading && !m_isBlameLoading; });
     }
 
+    QVariantList DiffViewModel::hunks() const
+    {
+        ensureHunksBuilt();
+        return m_hunks;
+    }
+
+    void DiffViewModel::ensureHunksBuilt() const
+    {
+        if (!m_hunksDirty)
+        {
+            return;
+        }
+        m_hunksDirty = false;
+        m_hunks.clear();
+
+        const auto& flat = m_linesModel.flatLines();
+        if (m_hunkMetas.empty() || flat.empty())
+        {
+            m_hunks.squeeze();
+            return;
+        }
+
+        m_hunks.reserve(static_cast<qsizetype>(m_hunkMetas.size()));
+        for (const auto& meta : m_hunkMetas)
+        {
+            if (meta.flatHeaderIndex >= flat.size())
+            {
+                continue;
+            }
+            QVariantMap hMap;
+            hMap[QStringLiteral("header")] = QString::fromStdString(flat[meta.flatHeaderIndex].content);
+            hMap[QStringLiteral("oldStartLine")] = meta.oldStartLine;
+            hMap[QStringLiteral("oldCount")] = meta.oldCount;
+            hMap[QStringLiteral("newStartLine")] = meta.newStartLine;
+            hMap[QStringLiteral("newCount")] = meta.newCount;
+
+            const std::size_t lineStart = meta.flatHeaderIndex + 1;
+            const std::size_t available = (lineStart < flat.size())
+                ? std::min(meta.lineCount, flat.size() - lineStart)
+                : 0;
+            const std::size_t capped = std::min(available, kMaxHunkCardLines);
+
+            QVariantList hLines;
+            hLines.reserve(static_cast<qsizetype>(capped));
+            for (std::size_t i = 0; i < capped; ++i)
+            {
+                const std::size_t flatIdx = lineStart + i;
+                const auto& line = flat[flatIdx];
+
+                QString kindStr = QStringLiteral("context");
+                QString bgCol = QStringLiteral("transparent");
+                QString fgCol = QStringLiteral("#E6EDF3");
+                if (line.kind == gf::git::bo::DiffLineKind::Addition)
+                {
+                    kindStr = QStringLiteral("addition");
+                    bgCol = QStringLiteral("#12261E");
+                    fgCol = QStringLiteral("#7EE787");
+                }
+                else if (line.kind == gf::git::bo::DiffLineKind::Deletion)
+                {
+                    kindStr = QStringLiteral("deletion");
+                    bgCol = QStringLiteral("#291518");
+                    fgCol = QStringLiteral("#FFA198");
+                }
+
+                QVariantMap lMap;
+                lMap[QStringLiteral("kind")] = kindStr;
+                lMap[QStringLiteral("oldLineNumber")] = line.oldLineNumber.has_value()
+                    ? QString::number(*line.oldLineNumber) : QString();
+                lMap[QStringLiteral("newLineNumber")] = line.newLineNumber.has_value()
+                    ? QString::number(*line.newLineNumber) : QString();
+                lMap[QStringLiteral("content")] = QString::fromStdString(line.content);
+                lMap[QStringLiteral("richContent")] = m_linesModel.highlightedLineAt(flatIdx);
+                lMap[QStringLiteral("bgColor")] = bgCol;
+                lMap[QStringLiteral("fgColor")] = fgCol;
+                hLines.append(lMap);
+            }
+            hMap[QStringLiteral("lines")] = hLines;
+            m_hunks.append(hMap);
+        }
+    }
+
     void DiffViewModel::setViewMode(const QString& mode)
     {
         if (m_viewMode == mode) return;
+        const bool wasHunk = (m_viewMode == QStringLiteral("hunk"));
         m_viewMode = mode;
+
+        if (wasHunk && m_viewMode != QStringLiteral("hunk"))
+        {
+            // Release materialized hunk QVariantMaps as soon as the user leaves Hunk mode.
+            m_hunks.clear();
+            m_hunks.squeeze();
+            m_hunksDirty = !m_hunkMetas.empty();
+        }
+
         emit viewModeChanged();
 
         if (m_viewMode == QStringLiteral("blame") && m_blameLines.isEmpty() && !m_filePath.isEmpty())
@@ -429,6 +546,15 @@ namespace gf::desktop
             m_lastNonFullContextLines = m_contextLines;
         }
         emit contextLinesChanged();
+        (void)reloadCurrentDiff();
+    }
+
+    void DiffViewModel::setMaxDiffLines(int maxLines)
+    {
+        const int normalized = (maxLines <= 0) ? 0 : std::max(kMinCustomMaxRenderedDiffLines, maxLines);
+        if (m_maxDiffLines == normalized) return;
+        m_maxDiffLines = normalized;
+        emit maxDiffLinesChanged();
         (void)reloadCurrentDiff();
     }
 
@@ -512,37 +638,34 @@ namespace gf::desktop
         if (target == QStringLiteral("split-left") || target == QStringLiteral("split-right"))
         {
             const bool isLeft = (target == QStringLiteral("split-left"));
-            const QString kindKey = isLeft ? QStringLiteral("leftKind") : QStringLiteral("rightKind");
-            const QString contentKey = isLeft ? QStringLiteral("leftContent") : QStringLiteral("rightContent");
-            return extractRangeText(static_cast<int>(m_splitLines.size()), startRow, startCol, endRow, endCol,
-                                    [this, &kindKey, &contentKey](int r) -> std::optional<QString>
+            return extractRangeText(m_splitModel.rowCount(), startRow, startCol, endRow, endCol,
+                                    [this, isLeft](int r) -> std::optional<QString>
                                     {
-                                        const QVariantMap row = m_splitLines[r].toMap();
-                                        if (row.value(QStringLiteral("isHunkHeader")).toBool() ||
-                                            row.value(kindKey).toString() == QStringLiteral("empty"))
-                                        {
-                                            return std::nullopt;
-                                        }
-                                        return row.value(contentKey).toString();
+                                        return m_splitModel.extractCellText(r, isLeft);
                                     });
         }
         if (target == QStringLiteral("hunk"))
         {
-            if (hunkIndex < 0 || hunkIndex >= m_hunks.size())
+            if (hunkIndex < 0 || static_cast<std::size_t>(hunkIndex) >= m_hunkMetas.size())
             {
                 return {};
             }
-            const QVariantList lines = m_hunks[hunkIndex].toMap().value(QStringLiteral("lines")).toList();
-            const int cappedCount = std::min(static_cast<int>(lines.size()), 300);
+            const auto& meta = m_hunkMetas[static_cast<std::size_t>(hunkIndex)];
+            const auto& flat = m_linesModel.flatLines();
+            const std::size_t lineStart = meta.flatHeaderIndex + 1;
+            const std::size_t available = (lineStart < flat.size())
+                ? std::min(meta.lineCount, flat.size() - lineStart)
+                : 0;
+            const int cappedCount = static_cast<int>(std::min(available, kMaxHunkCardLines));
             return extractRangeText(cappedCount, startRow, startCol, endRow, endCol,
-                                    [&lines](int r) -> std::optional<QString>
+                                    [&flat, lineStart](int r) -> std::optional<QString>
                                     {
-                                        const QVariantMap row = lines[r].toMap();
-                                        if (row.value(QStringLiteral("kind")).toString() == QStringLiteral("header"))
+                                        const auto& line = flat[lineStart + static_cast<std::size_t>(r)];
+                                        if (line.kind == gf::git::bo::DiffLineKind::Header)
                                         {
                                             return std::nullopt;
                                         }
-                                        return row.value(QStringLiteral("content")).toString();
+                                        return QString::fromStdString(line.content);
                                     });
         }
         if (target == QStringLiteral("blame"))
@@ -557,6 +680,7 @@ namespace gf::desktop
     }
 
     void DiffViewModel::prepareFileDiff(const gf::git::bo::FileDiff& diff,
+                                        const int maxDiffLines,
                                         const std::vector<gf::core::syntax::MarkdownLineState>* newFileSeedStates,
                                         PreparedDiff& out,
                                         const std::function<bool()>& isCurrent)
@@ -564,10 +688,33 @@ namespace gf::desktop
         const auto langInfo = gf::core::syntax::LanguageDetector::detect(diff.displayPath());
         out.languageName = QString::fromStdString(langInfo.name);
         out.languageIcon = QString::fromStdString(langInfo.icon);
+        out.language = langInfo.language;
 
         const bool isMd = (langInfo.language == gf::core::syntax::Language::Markdown);
         out.isMarkdown = isMd;
         out.prepared = true;
+
+        const std::size_t lineCap = (maxDiffLines <= 0)
+            ? std::numeric_limits<std::size_t>::max()
+            : static_cast<std::size_t>(maxDiffLines);
+
+        std::size_t totalAvailableLines = 0;
+        for (const auto& h : diff.hunks)
+        {
+            totalAvailableLines += h.lines.size();
+        }
+        out.totalDiffLines = static_cast<int>(
+            std::min<std::size_t>(totalAvailableLines, static_cast<std::size_t>(std::numeric_limits<int>::max())));
+
+        const std::size_t expectedRows = std::min(totalAvailableLines, lineCap) + diff.hunks.size() + 1;
+        out.modelLines.reserve(expectedRows);
+        out.splitRows.reserve(expectedRows);
+        out.hunkMetas.reserve(diff.hunks.size());
+        if (isMd)
+        {
+            out.modelMdStates.reserve(expectedRows);
+            out.splitMdStates.reserve(expectedRows);
+        }
 
         std::size_t totalProcessedLines = 0;
         bool truncated = false;
@@ -583,10 +730,11 @@ namespace gf::desktop
         for (const auto& hunk : diff.hunks)
         {
             if (isCurrent && !isCurrent()) { out.prepared = false; return; }
-            if (totalProcessedLines >= kMaxRenderedDiffLines) { truncated = true; break; }
+            if (totalProcessedLines >= lineCap) { truncated = true; break; }
 
-            std::vector<HighlightedDiffLine> preparedLines;
-            preparedLines.reserve(std::min(hunk.lines.size(), kMaxRenderedDiffLines - totalProcessedLines));
+            const std::size_t remaining = lineCap - totalProcessedLines;
+            std::vector<PreparedLineRef> preparedLines;
+            preparedLines.reserve(std::min(hunk.lines.size(), remaining));
 
             gf::core::syntax::MarkdownLineState oldMdState{};
             gf::core::syntax::MarkdownLineState newMdState{};
@@ -602,53 +750,83 @@ namespace gf::desktop
 
             for (const auto& line : hunk.lines)
             {
-                if (isCurrent && (totalProcessedLines & 63U) == 0 && !isCurrent())
+                if (isCurrent && (totalProcessedLines & 255U) == 0 && !isCurrent())
                 {
                     out.prepared = false;
                     return;
                 }
-                if (totalProcessedLines >= kMaxRenderedDiffLines) { truncated = true; break; }
+                if (totalProcessedLines >= lineCap) { truncated = true; break; }
 
                 out.maxLineLength = std::max(out.maxLineLength, computeVisualLineLength(line.content));
-                const std::string highlightedHtml = highlightDiffLineHtml(
-                    line, langInfo.language, isMd, newFileSeedStates, oldMdState, newMdState);
+                gf::core::syntax::MarkdownLineState stateBefore{};
+                if (isMd)
+                {
+                    stateBefore = advanceMarkdownLineState(line, newFileSeedStates, oldMdState, newMdState);
+                }
 
-                preparedLines.push_back(HighlightedDiffLine{
+                preparedLines.push_back(PreparedLineRef{
                     .raw = &line,
-                    .content = QString::fromStdString(line.content),
-                    .richContent = QString::fromStdString(highlightedHtml)
+                    .mdState = stateBefore
                 });
                 ++totalProcessedLines;
             }
 
-            const QString hunkHeaderStr = QString::fromStdString(hunk.header);
+            const std::size_t flatHeaderIndex = out.modelLines.size();
             out.modelLines.push_back(gf::git::bo::DiffLine{
                 .kind = gf::git::bo::DiffLineKind::Header,
                 .oldLineNumber = std::nullopt,
                 .newLineNumber = std::nullopt,
                 .content = hunk.header
             });
-            out.modelRich.push_back(
-                QString::fromStdString(gf::core::syntax::SyntaxHighlighter::escapeHtml(hunk.header)));
+            if (isMd)
+            {
+                out.modelMdStates.push_back(gf::core::syntax::MarkdownLineState{});
+            }
             for (const auto& prep : preparedLines)
             {
                 out.modelLines.push_back(*prep.raw);
-                out.modelRich.push_back(prep.richContent);
+                if (isMd)
+                {
+                    out.modelMdStates.push_back(prep.mdState);
+                }
             }
 
-            out.hunks.append(buildHunkCardMap(
-                hunk, hunkHeaderStr, preparedLines, !out.hunks.isEmpty(), hunkY, hunkOldSpans, hunkNewSpans));
-            appendHunkSplitRows(hunkHeaderStr, preparedLines, out.splitLines, splitY, splitOldSpans, splitNewSpans);
+            accumulateHunkOverview(preparedLines, !out.hunkMetas.empty(), hunkY, hunkOldSpans, hunkNewSpans);
+            out.hunkMetas.push_back(HunkMeta{
+                .oldStartLine = hunk.oldStartLine,
+                .oldCount = hunk.oldCount,
+                .newStartLine = hunk.newStartLine,
+                .newCount = hunk.newCount,
+                .flatHeaderIndex = flatHeaderIndex,
+                .lineCount = preparedLines.size()
+            });
+
+            appendHunkSplitRows(hunk.header, preparedLines, isMd,
+                                out.splitRows, out.splitMdStates,
+                                splitY, splitOldSpans, splitNewSpans);
         }
 
+        out.isTruncated = truncated;
         if (truncated)
         {
             const std::string notice =
-                QCoreApplication::translate("DiffViewModel", "... Diff truncated to 5000 lines to keep the interface responsive ...").toStdString();
-            QVariantMap noticeRow;
-            noticeRow[QStringLiteral("isHunkHeader")] = true;
-            noticeRow[QStringLiteral("hunkHeader")] = QString::fromStdString(notice);
-            out.splitLines.append(noticeRow);
+                QCoreApplication::translate("DiffViewModel",
+                                            "... Diff truncated to %1 lines (change limit in Settings) ...")
+                    .arg(maxDiffLines)
+                    .toStdString();
+            out.splitRows.push_back(SplitDiffRow{
+                .isHunkHeader = true,
+                .leftKind = SplitCellKind::Empty,
+                .rightKind = SplitCellKind::Empty,
+                .leftLine = 0,
+                .rightLine = 0,
+                .leftContent = notice,
+                .rightContent = {}
+            });
+            if (isMd)
+            {
+                out.splitMdStates.push_back(SplitMarkdownRowState{});
+            }
             splitY += kDiffHeaderHeight;
 
             out.modelLines.push_back(gf::git::bo::DiffLine{
@@ -657,7 +835,10 @@ namespace gf::desktop
                 .newLineNumber = std::nullopt,
                 .content = notice
             });
-            out.modelRich.push_back(QString::fromStdString(gf::core::syntax::SyntaxHighlighter::escapeHtml(notice)));
+            if (isMd)
+            {
+                out.modelMdStates.push_back(gf::core::syntax::MarkdownLineState{});
+            }
         }
 
         std::vector<OverviewSpan> inlineOldSpans;
@@ -676,7 +857,7 @@ namespace gf::desktop
         out.hunkOverviewMarkers = buildOverviewMarkers(hunkOldSpans, hunkNewSpans, hunkY);
     }
 
-    void DiffViewModel::applyPreparedDiff(const gf::git::bo::FileDiff& diff, PreparedDiff& prepared)
+    void DiffViewModel::applyPreparedDiff(PreparedDiff& prepared)
     {
         if (prepared.hasMarkdownDocument)
         {
@@ -687,14 +868,17 @@ namespace gf::desktop
             emit markdownDocumentChanged();
         }
 
-        m_oldPath = QString::fromStdString(diff.oldPath);
-        m_additionsCount = diff.additionsCount;
-        m_deletionsCount = diff.deletionsCount;
-        m_isBinary = diff.isBinary;
-        m_isNewFile = diff.isNewFile;
-        m_isDeletedFile = diff.isDeletedFile;
-        m_isRenamed = diff.isRenamed;
-        m_isEmpty = diff.empty();
+        m_oldPath = std::move(prepared.oldPath);
+        m_additionsCount = prepared.additionsCount;
+        m_deletionsCount = prepared.deletionsCount;
+        m_totalDiffLines = prepared.totalDiffLines;
+        m_isTruncated = prepared.isTruncated;
+        m_isBinary = prepared.isBinary;
+        m_isNewFile = prepared.isNewFile;
+        m_isDeletedFile = prepared.isDeletedFile;
+        m_isRenamed = prepared.isRenamed;
+        m_isEmpty = prepared.isEmpty;
+        m_lastFingerprint = prepared.fingerprint;
         m_languageName = std::move(prepared.languageName);
         m_languageIcon = std::move(prepared.languageIcon);
 
@@ -703,8 +887,11 @@ namespace gf::desktop
         if (!m_isMarkdown)
         {
             m_markdownBlocks.clear();
+            m_markdownBlocks.squeeze();
             m_markdownToc.clear();
+            m_markdownToc.squeeze();
             m_markdownSource.clear();
+            m_markdownSource.squeeze();
             m_markdownNotice.clear();
             if (wasMarkdown) emit markdownDocumentChanged();
         }
@@ -720,11 +907,16 @@ namespace gf::desktop
                                        std::filesystem::exists(diskPath.parent_path(), ec);
         }
 
-        m_linesModel.setRows(std::move(prepared.modelLines), std::move(prepared.modelRich));
+        m_linesModel.setRows(std::move(prepared.modelLines), prepared.language, std::move(prepared.modelMdStates));
+        m_splitModel.setRows(std::move(prepared.splitRows), prepared.language, std::move(prepared.splitMdStates));
+        m_hunkMetas = std::move(prepared.hunkMetas);
+        m_hunks.clear();
+        m_hunks.squeeze();
+        m_hunksDirty = !m_hunkMetas.empty();
+
         m_blameLines.clear();
+        m_blameLines.squeeze();
         m_maxLineLength = prepared.maxLineLength;
-        m_hunks = std::move(prepared.hunks);
-        m_splitLines = std::move(prepared.splitLines);
         m_splitOverviewMarkers = std::move(prepared.splitOverviewMarkers);
         m_inlineOverviewMarkers = std::move(prepared.inlineOverviewMarkers);
         m_hunkOverviewMarkers = std::move(prepared.hunkOverviewMarkers);
@@ -757,9 +949,11 @@ namespace gf::desktop
         m_currentRepoPath.clear();
         m_currentRevision.clear();
         m_lastScope.clear();
-        m_lastDiff.reset();
+        m_lastFingerprint.reset();
         m_additionsCount = 0;
         m_deletionsCount = 0;
+        m_totalDiffLines = 0;
+        m_isTruncated = false;
         m_isBinary = false;
         m_isNewFile = false;
         m_isDeletedFile = false;
@@ -770,15 +964,26 @@ namespace gf::desktop
         m_isBlameLoading = false;
 
         m_linesModel.clear();
-        m_splitLines.clear();
+        m_splitModel.clear();
+        m_hunkMetas.clear();
+        m_hunkMetas.shrink_to_fit();
         m_hunks.clear();
+        m_hunks.squeeze();
+        m_hunksDirty = false;
         m_splitOverviewMarkers.clear();
+        m_splitOverviewMarkers.squeeze();
         m_inlineOverviewMarkers.clear();
+        m_inlineOverviewMarkers.squeeze();
         m_hunkOverviewMarkers.clear();
+        m_hunkOverviewMarkers.squeeze();
         m_blameLines.clear();
+        m_blameLines.squeeze();
         m_markdownBlocks.clear();
+        m_markdownBlocks.squeeze();
         m_markdownToc.clear();
+        m_markdownToc.squeeze();
         m_markdownSource.clear();
+        m_markdownSource.squeeze();
         m_markdownNotice.clear();
         clearRichPreviewState();
 

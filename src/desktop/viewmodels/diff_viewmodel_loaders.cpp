@@ -6,15 +6,16 @@
 #include "core/modules/syntax/syntax_highlighter.hpp"
 #include "core/shared/utf8_path.hpp"
 
+#include <QCoreApplication>
 #include <QVariantMap>
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -77,22 +78,41 @@ namespace gf::desktop
         if (isCurrent && !isCurrent())
         {
             fetch.skipped = true;
+            fetch.diff.reset();
             return;
         }
         if (!fetch.diff || !*fetch.diff)
         {
+            fetch.ok = false;
+            fetch.diff.reset();
             return;
         }
+
+        fetch.ok = true;
         const auto& diff = **fetch.diff;
+        const DiffFingerprint fp = computeDiffFingerprint(diff, fetch.maxDiffLines);
+
         // Binary diffs only say "Binary files differ" with no hunks, so we cannot tell from FileDiff
         // alone whether the underlying file bytes changed on disk; always re-inspect binary/rich files.
-        if (!fetch.inspectedRichFile && !diff.isBinary && fetch.comparedWith && *fetch.comparedWith == diff)
+        if (!fetch.inspectedRichFile && !diff.isBinary &&
+            fetch.comparedFingerprint.has_value() && *fetch.comparedFingerprint == fp)
         {
             fetch.unchanged = true; // periodic reload of an unchanged file: nothing to rebuild
+            fetch.diff.reset();
             return;
         }
 
         fetch.prepared.emplace();
+        fetch.prepared->oldPath = QString::fromStdString(diff.oldPath);
+        fetch.prepared->additionsCount = diff.additionsCount;
+        fetch.prepared->deletionsCount = diff.deletionsCount;
+        fetch.prepared->isBinary = diff.isBinary;
+        fetch.prepared->isNewFile = diff.isNewFile;
+        fetch.prepared->isDeletedFile = diff.isDeletedFile;
+        fetch.prepared->isRenamed = diff.isRenamed;
+        fetch.prepared->isEmpty = diff.empty();
+        fetch.prepared->fingerprint = fp;
+
         std::vector<gf::core::syntax::MarkdownLineState> seedStates;
         if (fetch.markdownContent)
         {
@@ -100,9 +120,11 @@ namespace gf::desktop
             {
                 fetch.skipped = true;
                 fetch.prepared.reset();
+                fetch.diff.reset();
                 return;
             }
             prepareMarkdown(*fetch.markdownContent, fetch.deletedNotice, diff, *fetch.prepared, seedStates);
+            fetch.markdownContent.reset();
         }
         if (fetch.inspectedRichFile)
         {
@@ -110,18 +132,26 @@ namespace gf::desktop
             {
                 fetch.skipped = true;
                 fetch.prepared.reset();
+                fetch.diff.reset();
                 return;
             }
             fetch.prepared->inspection = DiffFileInspector::inspect(
                 fetch.inspectPath, fetch.oldBlob, fetch.newBlob);
+            fetch.oldBlob.reset();
+            fetch.newBlob.reset();
         }
         if (isCurrent && !isCurrent())
         {
             fetch.skipped = true;
             fetch.prepared.reset();
+            fetch.diff.reset();
             return;
         }
-        prepareFileDiff(diff, seedStates.empty() ? nullptr : &seedStates, *fetch.prepared, isCurrent);
+        prepareFileDiff(diff, fetch.maxDiffLines, seedStates.empty() ? nullptr : &seedStates, *fetch.prepared, isCurrent);
+
+        // Release raw FileDiff immediately on the worker thread so large diffs are never kept in RAM.
+        fetch.diff.reset();
+
         if (!fetch.prepared->prepared)
         {
             fetch.skipped = true;
@@ -130,15 +160,16 @@ namespace gf::desktop
     }
 
     bool DiffViewModel::isShowingDiff(const QString& repoPath, const QString& filePath, const QString& revision,
-                                      const QString& scope, int contextLines) const
+                                      const QString& scope, int contextLines, int maxDiffLines) const
     {
         const bool sameScope = revision.isEmpty() ? (m_lastScope.compare(scope, Qt::CaseInsensitive) == 0) : true;
-        return m_lastDiff &&
+        return m_lastFingerprint.has_value() &&
             m_currentRepoPath == repoPath &&
             m_filePath == filePath &&
             m_currentRevision == revision &&
             sameScope &&
-            m_lastContextLines == contextLines;
+            m_lastContextLines == contextLines &&
+            m_lastMaxDiffLines == maxDiffLines;
     }
 
     bool DiffViewModel::loadDiff(const QString& repoPath, const QString& filePath, const QString& scope)
@@ -168,13 +199,17 @@ namespace gf::desktop
         const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
         const std::string fPath = filePath.toStdString();
         const int contextLines = m_contextLines;
-        auto comparedWith = isShowingDiff(repoPath, filePath, QString(), scope, contextLines) ? m_lastDiff : nullptr;
+        const int maxDiffLines = m_maxDiffLines;
+        const auto comparedFp = isShowingDiff(repoPath, filePath, QString(), scope, contextLines, maxDiffLines)
+                                    ? m_lastFingerprint
+                                    : std::nullopt;
         m_readExecutor->run(this,
                             [&service, isCurrent = m_diffRequest.guard(id), rPath, fPath, diffScope, contextLines,
-                                comparedWith = std::move(comparedWith)]()
+                                maxDiffLines, comparedFp]()
                             {
                                 DiffFetch fetch;
-                                fetch.comparedWith = comparedWith;
+                                fetch.maxDiffLines = maxDiffLines;
+                                fetch.comparedFingerprint = comparedFp;
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
@@ -184,6 +219,7 @@ namespace gf::desktop
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
+                                    fetch.diff.reset();
                                     return fetch;
                                 }
                                 if (*fetch.diff)
@@ -196,7 +232,9 @@ namespace gf::desktop
                                             fetch.markdownContent = readMarkdownContent(
                                                 service, rPath, fPath, diff, diff.isDeletedFile ? "HEAD" : ":0", "");
                                             fetch.deletedNotice =
-                                                "File eliminato nello stage — visualizzata la versione in HEAD.";
+                                                QCoreApplication::translate("DiffViewModel",
+                                                                            "File deleted in staging — showing the version in HEAD.")
+                                                    .toStdString();
                                         }
                                         else
                                         {
@@ -204,11 +242,14 @@ namespace gf::desktop
                                                 service, rPath, fPath, diff, diff.isDeletedFile ? ":0" : "",
                                                 diff.isDeletedFile ? "HEAD" : "");
                                             fetch.deletedNotice =
-                                                QCoreApplication::translate("DiffViewModel", "File deleted in the working tree — showing the last tracked version.").toStdString();
+                                                QCoreApplication::translate("DiffViewModel",
+                                                                            "File deleted in the working tree — showing the last tracked version.")
+                                                    .toStdString();
                                         }
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -232,6 +273,7 @@ namespace gf::desktop
                                             if (!isCurrent())
                                             {
                                                 fetch.skipped = true;
+                                                fetch.diff.reset();
                                                 return fetch;
                                             }
                                             if (!diff.isDeletedFile)
@@ -248,6 +290,7 @@ namespace gf::desktop
                                             if (!isCurrent())
                                             {
                                                 fetch.skipped = true;
+                                                fetch.diff.reset();
                                                 return fetch;
                                             }
                                             if (!diff.isDeletedFile)
@@ -258,6 +301,7 @@ namespace gf::desktop
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -265,42 +309,36 @@ namespace gf::desktop
                                 prepareFetch(fetch, isCurrent);
                                 return fetch;
                             },
-                            [this, id, repoPath, filePath, scope, contextLines](DiffFetch fetch)
+                            [this, id, repoPath, filePath, scope, contextLines, maxDiffLines](DiffFetch fetch)
                             {
                                 if (!m_diffRequest.isCurrent(id) || fetch.skipped)
                                 {
                                     return;
                                 }
-                                applyFetchedDiff(repoPath, filePath, QString(), scope, contextLines, fetch);
+                                applyFetchedDiff(repoPath, filePath, QString(), scope, contextLines, maxDiffLines, fetch);
                             });
         return true;
     }
 
     void DiffViewModel::applyFetchedDiff(const QString& repoPath, const QString& filePath, const QString& revision,
-                                         const QString& scope, int contextLines, DiffFetch& fetch)
+                                         const QString& scope, int contextLines, int maxDiffLines, DiffFetch& fetch)
     {
         setLoadingFilePath({});
         setLoading(false);
-        auto& result = *fetch.diff;
-        if (!result)
+        if (!fetch.ok)
         {
             clear();
             return;
         }
 
-        if (!fetch.inspectedRichFile && !result->isBinary &&
-            isShowingDiff(repoPath, filePath, revision, scope, contextLines))
+        if (fetch.unchanged && isShowingDiff(repoPath, filePath, revision, scope, contextLines, maxDiffLines))
         {
-            const bool comparedWithShown = fetch.comparedWith == m_lastDiff;
-            if (comparedWithShown ? fetch.unchanged : (*m_lastDiff == *result))
-            {
-                return;
-            }
+            return;
         }
         if (!fetch.prepared)
         {
-            fetch.comparedWith.reset();
-            prepareFetch(fetch);
+            clear();
+            return;
         }
 
         m_currentRepoPath = repoPath;
@@ -308,9 +346,9 @@ namespace gf::desktop
         m_filePath = filePath;
         m_lastScope = revision.isEmpty() ? scope : QString();
         m_lastContextLines = contextLines;
-        m_lastDiff = std::make_shared<const gf::git::bo::FileDiff>(std::move(*result));
+        m_lastMaxDiffLines = maxDiffLines;
 
-        applyPreparedDiff(*m_lastDiff, *fetch.prepared);
+        applyPreparedDiff(*fetch.prepared);
 
         if (m_viewMode == QStringLiteral("blame"))
         {
@@ -336,13 +374,17 @@ namespace gf::desktop
         const std::string fPath = filePath.toStdString();
         const std::string shaStr = commitSha.toStdString();
         const int contextLines = m_contextLines;
-        auto comparedWith = isShowingDiff(repoPath, filePath, commitSha, QString(), contextLines) ? m_lastDiff : nullptr;
+        const int maxDiffLines = m_maxDiffLines;
+        const auto comparedFp = isShowingDiff(repoPath, filePath, commitSha, QString(), contextLines, maxDiffLines)
+                                    ? m_lastFingerprint
+                                    : std::nullopt;
         m_readExecutor->run(this,
                             [&service, isCurrent = m_diffRequest.guard(id), rPath, fPath, shaStr, contextLines,
-                                comparedWith = std::move(comparedWith)]()
+                                maxDiffLines, comparedFp]()
                             {
                                 DiffFetch fetch;
-                                fetch.comparedWith = comparedWith;
+                                fetch.maxDiffLines = maxDiffLines;
+                                fetch.comparedFingerprint = comparedFp;
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
@@ -352,6 +394,7 @@ namespace gf::desktop
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
+                                    fetch.diff.reset();
                                     return fetch;
                                 }
                                 if (*fetch.diff)
@@ -362,10 +405,13 @@ namespace gf::desktop
                                         fetch.markdownContent = readMarkdownContent(
                                             service, rPath, fPath, diff, diff.isDeletedFile ? (shaStr + "^") : shaStr, "");
                                         fetch.deletedNotice =
-                                            QCoreApplication::translate("DiffViewModel", "File deleted in this commit — showing the version from the previous commit.").toStdString();
+                                            QCoreApplication::translate("DiffViewModel",
+                                                                        "File deleted in this commit — showing the version from the previous commit.")
+                                                .toStdString();
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -382,6 +428,7 @@ namespace gf::desktop
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                         if (!diff.isDeletedFile)
@@ -391,6 +438,7 @@ namespace gf::desktop
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -398,13 +446,13 @@ namespace gf::desktop
                                 prepareFetch(fetch, isCurrent);
                                 return fetch;
                             },
-                            [this, id, repoPath, commitSha, filePath, contextLines](DiffFetch fetch)
+                            [this, id, repoPath, commitSha, filePath, contextLines, maxDiffLines](DiffFetch fetch)
                             {
                                 if (!m_diffRequest.isCurrent(id) || fetch.skipped)
                                 {
                                     return;
                                 }
-                                applyFetchedDiff(repoPath, filePath, commitSha, QString(), contextLines, fetch);
+                                applyFetchedDiff(repoPath, filePath, commitSha, QString(), contextLines, maxDiffLines, fetch);
                             });
         return true;
     }
@@ -431,15 +479,19 @@ namespace gf::desktop
         const std::string baseStr = baseRevision.toStdString();
         const std::string headStr = headSha.toStdString();
         const int contextLines = m_contextLines;
+        const int maxDiffLines = m_maxDiffLines;
         const QString rangeScope = QStringLiteral("range:") + baseRevision;
-        auto comparedWith = isShowingDiff(repoPath, filePath, headSha, rangeScope, contextLines) ? m_lastDiff : nullptr;
+        const auto comparedFp = isShowingDiff(repoPath, filePath, headSha, rangeScope, contextLines, maxDiffLines)
+                                    ? m_lastFingerprint
+                                    : std::nullopt;
 
         m_readExecutor->run(this,
                             [&service, isCurrent = m_diffRequest.guard(id), rPath, fPath, baseStr, headStr,
-                                contextLines, comparedWith = std::move(comparedWith)]()
+                                contextLines, maxDiffLines, comparedFp]()
                             {
                                 DiffFetch fetch;
-                                fetch.comparedWith = comparedWith;
+                                fetch.maxDiffLines = maxDiffLines;
+                                fetch.comparedFingerprint = comparedFp;
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
@@ -449,6 +501,7 @@ namespace gf::desktop
                                 if (!isCurrent())
                                 {
                                     fetch.skipped = true;
+                                    fetch.diff.reset();
                                     return fetch;
                                 }
                                 if (*fetch.diff)
@@ -464,10 +517,13 @@ namespace gf::desktop
                                                 service, rPath, fPath, diff, mdRev, "");
                                         }
                                         fetch.deletedNotice =
-                                            QCoreApplication::translate("DiffViewModel", "File deleted in the selected range — showing the previous version.").toStdString();
+                                            QCoreApplication::translate("DiffViewModel",
+                                                                        "File deleted in the selected range — showing the previous version.")
+                                                .toStdString();
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -484,6 +540,7 @@ namespace gf::desktop
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                         if (!diff.isDeletedFile)
@@ -493,6 +550,7 @@ namespace gf::desktop
                                         if (!isCurrent())
                                         {
                                             fetch.skipped = true;
+                                            fetch.diff.reset();
                                             return fetch;
                                         }
                                     }
@@ -500,13 +558,13 @@ namespace gf::desktop
                                 prepareFetch(fetch, isCurrent);
                                 return fetch;
                             },
-                            [this, id, repoPath, headSha, rangeScope, filePath, contextLines](DiffFetch fetch)
+                            [this, id, repoPath, headSha, rangeScope, filePath, contextLines, maxDiffLines](DiffFetch fetch)
                             {
                                 if (!m_diffRequest.isCurrent(id) || fetch.skipped)
                                 {
                                     return;
                                 }
-                                applyFetchedDiff(repoPath, filePath, headSha, rangeScope, contextLines, fetch);
+                                applyFetchedDiff(repoPath, filePath, headSha, rangeScope, contextLines, maxDiffLines, fetch);
                             });
         return true;
     }
@@ -518,6 +576,7 @@ namespace gf::desktop
             m_blameRequest.invalidate();
             m_isBlameLoading = false;
             m_blameLines.clear();
+            m_blameLines.squeeze();
             emit blameLoaded();
             return false;
         }
@@ -528,9 +587,10 @@ namespace gf::desktop
 
         auto& service = m_diffService;
         const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
+        const int maxDiffLines = m_maxDiffLines;
         m_readExecutor->run(this,
                             [&service, isCurrent = m_blameRequest.guard(id), rPath,
-                                rev = revision.toStdString(), path = filePath.toStdString()]()
+                                rev = revision.toStdString(), path = filePath.toStdString(), maxDiffLines]()
                             {
                                 BlameFetch fetch;
                                 if (!isCurrent())
@@ -554,7 +614,10 @@ namespace gf::desktop
                                 fetch.languageName = QString::fromStdString(langInfo.name);
                                 fetch.languageIcon = QString::fromStdString(langInfo.icon);
 
-                                const std::size_t count = std::min(result->size(), kMaxRenderedDiffLines);
+                                const std::size_t lineCap = (maxDiffLines <= 0)
+                                    ? std::numeric_limits<std::size_t>::max()
+                                    : static_cast<std::size_t>(maxDiffLines);
+                                const std::size_t count = std::min(result->size(), lineCap);
                                 fetch.lines.reserve(static_cast<qsizetype>(count));
                                 gf::core::syntax::MarkdownLineState mdState{};
                                 for (std::size_t idx = 0; idx < count; ++idx)
@@ -598,6 +661,7 @@ namespace gf::desktop
                                 }
                                 m_isBlameLoading = false;
                                 m_blameLines.clear();
+                                m_blameLines.squeeze();
                                 if (fetch.ok)
                                 {
                                     m_languageName = fetch.languageName;

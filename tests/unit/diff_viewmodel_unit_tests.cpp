@@ -55,7 +55,7 @@ TEST_CASE (
     CHECK(diffVm.viewMode() == "split");
     CHECK(diffVm.isEmpty());
     CHECK_FALSE(diffVm.isBinary());
-    CHECK(diffVm.splitLines().isEmpty());
+    CHECK(diffVm.splitModel()->rowCount() == 0);
     CHECK(diffVm.hunks().isEmpty());
     CHECK(diffVm.blameLines().isEmpty());
 
@@ -297,18 +297,18 @@ TEST_CASE (
     CHECK(applyMs < 25); // highlighting and row building ran on the worker (~40 ms when inline)
 
     auto* model = diffVm.linesModel();
+    auto* splitModel = diffVm.splitModel();
     CHECK(diffVm.hunks().size() == 50);
-    CHECK(diffVm.splitLines().size() > 50);
+    CHECK(splitModel->rowCount() > 50);
     CHECK(model->rowCount() == 5050); // 50 headers + 5000 lines
     CHECK(model->data(model->index(0, 0), DiffLineListModel::LineKindRole).toString() == "header");
 
-    // Inline and split views share the same highlighted text (highlighted once)
+    // Inline and split views produce the same highlighted text on demand
     const auto inlineRich = model->data(model->index(1, 0), DiffLineListModel::RichContentRole).toString();
     CHECK(inlineRich.contains("<span"));
     const auto firstHunkLines = diffVm.hunks().at(0).toMap().value("lines").toList();
     CHECK(firstHunkLines.at(0).toMap().value("richContent").toString() == inlineRich);
-    const auto firstSplitRow = diffVm.splitLines().at(1).toMap(); // row 0 is the hunk header
-    CHECK(firstSplitRow.value("leftRichContent").toString() == inlineRich);
+    CHECK(splitModel->data(splitModel->index(1, 0), SplitDiffListModel::LeftRichContentRole).toString() == inlineRich);
     CHECK(diffVm.maxLineLength() > 50);
 
     SECTION("reloading an unchanged diff keeps the current view") {
@@ -333,11 +333,30 @@ TEST_CASE (
         mockOps.diffToReturn = makeLargeCppDiff(60, 100); // 6000 lines
         REQUIRE(diffVm.loadCommitFileDiff(QString::fromStdString(repo.string()), "abc123", "src/big_file.cpp"));
         REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isTruncated());
+        CHECK(diffVm.totalDiffLines() == 6000);
         CHECK(diffVm.hunks().size() == 50);
         CHECK(model->rowCount() == 5051); // + truncation notice
         const auto notice = model->data(model->index(5050, 0), DiffLineListModel::ContentRole).toString();
         CHECK(notice.contains("truncated"));
-        CHECK(diffVm.splitLines().last().toMap().value("hunkHeader").toString().contains("truncated"));
+        const int lastSplitRow = splitModel->rowCount() - 1;
+        CHECK(splitModel->data(splitModel->index(lastSplitRow, 0), SplitDiffListModel::HunkHeaderRole).toString().contains("truncated"));
+    }
+
+    SECTION("custom and unlimited maxDiffLines control truncation dynamically") {
+        mockOps.diffToReturn = makeLargeCppDiff(60, 100); // 6000 lines
+        diffVm.setMaxDiffLines(200);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.maxDiffLines() == 200);
+        CHECK(diffVm.isTruncated());
+        CHECK(model->rowCount() == 203); // 2 headers + 200 lines + truncation notice
+
+        // Unlimited (0) loads all 6000 lines without truncation
+        diffVm.setMaxDiffLines(0);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.maxDiffLines() == 0);
+        CHECK_FALSE(diffVm.isTruncated());
+        CHECK(model->rowCount() == 6060); // 60 headers + 6000 lines
     }
 
     std::error_code ec;
