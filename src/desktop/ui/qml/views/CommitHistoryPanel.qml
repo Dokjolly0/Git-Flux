@@ -15,7 +15,9 @@ Rectangle {
     property var branchManager: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager : null
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     readonly property bool isTerminalVisible: Boolean(terminalVm && terminalVm.isVisible)
-    property real terminalHeight: 280
+    // Panel sizes of the last run (absent in QML-only tests, which keep the defaults)
+    readonly property var layoutVm: (typeof sessionLayoutVm !== "undefined") ? sessionLayoutVm : null
+    property real terminalHeight: root.layoutVm ? root.layoutVm.terminalHeight : 280
     property var selectedCommit: null
     property var commitFiles: []
     property var selectedFile: null
@@ -597,6 +599,11 @@ Rectangle {
         anchors.margins: 6
         orientation: Qt.Horizontal
 
+        // The inspector width the user dragged to is kept for the next run
+        onResizingChanged: {
+            if (!resizing && root.layoutVm) root.layoutVm.setInspectorWidth(commitInspectorPane.width);
+        }
+
         handle: Rectangle {
             implicitWidth: 6
             color: "transparent"
@@ -699,7 +706,10 @@ Rectangle {
                     terminalVm: root.terminalVm
                     hostItem: leftColumnHost
                     terminalHeight: root.terminalHeight
-                    onTerminalHeightChangedRequested: function (nextHeight) { root.terminalHeight = nextHeight; }
+                    onTerminalHeightChangedRequested: function (nextHeight) {
+                        root.terminalHeight = nextHeight;
+                        if (root.layoutVm) root.layoutVm.setTerminalHeight(nextHeight);
+                    }
                 }
             }
         }
@@ -709,7 +719,7 @@ Rectangle {
         // ==========================================
         CommitInspectorPane {
             id: commitInspectorPane
-            SplitView.preferredWidth: 420
+            SplitView.preferredWidth: root.layoutVm ? root.layoutVm.inspectorWidth : 420
             SplitView.minimumWidth: 350
             SplitView.maximumWidth: 650
 

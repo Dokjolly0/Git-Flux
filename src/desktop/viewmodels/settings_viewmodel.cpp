@@ -101,6 +101,14 @@ namespace gf::desktop
         emit cloneDefaultParentFolderChanged(cloneDefaultParentFolder());
     }
 
+    void SettingsViewModel::setRestoreLastSession(const bool enabled)
+    {
+        if (enabled == m_settings.restoreLastSession) return;
+        if (!report(m_service.setRestoreLastSession(enabled))) return;
+        m_settings.restoreLastSession = enabled;
+        emit restoreLastSessionChanged(enabled);
+    }
+
     void SettingsViewModel::setTheme(const QString& themeId)
     {
         const auto parsed = bo::parseTheme(themeId.trimmed().toLower().toStdString());

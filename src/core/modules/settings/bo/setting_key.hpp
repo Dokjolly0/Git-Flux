@@ -8,6 +8,7 @@ namespace gf::settings::bo::keys
     // the value is the primary key in the `app_settings` table.
     inline constexpr std::string_view kLanguage = "general.language";
     inline constexpr std::string_view kCloneDefaultParentFolder = "general.clone_default_parent_folder";
+    inline constexpr std::string_view kRestoreLastSession = "general.restore_last_session";
     inline constexpr std::string_view kTheme = "appearance.theme";
     inline constexpr std::string_view kShowRepositories = "appearance.home.show_repositories";
     inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";
@@ -23,4 +24,9 @@ namespace gf::settings::bo::keys
 
     // Internal bookkeeping flag (not part of AppSettings).
     inline constexpr std::string_view kLegacyImportDone = "internal.legacy_qsettings_import_done";
+
+    // Application state kept between runs (not part of AppSettings, read and written by SessionStateService):
+    // the tabs open at the last exit and the window/panel layout.
+    inline constexpr std::string_view kLastSession = "internal.session.last";
+    inline constexpr std::string_view kSessionLayout = "internal.session.layout";
 } // namespace gf::settings::bo::keys

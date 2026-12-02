@@ -5,11 +5,17 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
+#include "core/modules/session/bl/session_state_service.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMetaObject>
 
 #include <filesystem>
+#include <system_error>
 #include <optional>
 #include <vector>
 
@@ -132,9 +138,7 @@ namespace gf::desktop
             return;
         }
 
-        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
-
-        clearAllTabs(); // replaces the session: not a close to reopen
+        clearAllTabs(); // replaces the session: not a close to reopen (saves a pending change of the old one first)
 
         m_sessionKind = QStringLiteral("workspace");
         m_currentWorkspaceId = workspaceId;
@@ -149,39 +153,233 @@ namespace gf::desktop
         }
         emit currentGroupNameChanged();
 
-        auto reposRes = m_workspaceService.resolveWorkspaceRepositories(
+        QStringList memberIds;
+        if (auto reposRes = m_workspaceService.resolveWorkspaceRepositories((*wsOpt)->id); reposRes)
+        {
+            for (const auto& repo : *reposRes)
+            {
+                memberIds << QString::fromStdString(repo.id.value());
+            }
+        }
+
+        for (const auto& id : workspaceTabsToRestore(workspaceId, memberIds))
+        {
+            addTabInternal(id, {}, {}); // name and path from the catalog
+        }
+        if (m_tabs.empty())
+        {
+            return;
+        }
+        emit tabsChanged();
+
+        int targetIndex = 0;
+        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
+        if (savedSessionRes && savedSessionRes->activeRepositoryId.has_value())
+        {
+            const QString savedRepoId = QString::fromStdString(savedSessionRes->activeRepositoryId->value());
+            for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+            {
+                if (m_tabs[static_cast<std::size_t>(i)].repoId == savedRepoId)
+                {
+                    targetIndex = i;
+                    break;
+                }
+            }
+        }
+        setActiveTabIndex(targetIndex);
+    }
+
+    QStringList WorkspaceSessionViewModel::workspaceTabsToRestore(const QString& workspaceId,
+                                                                  const QStringList& memberIds) const
+    {
+        const auto savedRes = m_workspaceService.loadOrCreateSession(
             workspaces::bo::WorkspaceId{workspaceId.toStdString()});
-        if (!reposRes || reposRes->empty())
+        if (!savedRes || savedRes->openedRepositoryIds.empty())
+        {
+            return memberIds; // never left with tabs open: all the members
+        }
+
+        // The members it had when the tabs were saved. Without them the session was not saved by this
+        // view model (the service's default session, or an older version that opened every member anyway).
+        const QJsonObject custom =
+            QJsonDocument::fromJson(QByteArray::fromStdString(savedRes->customStateJson)).object();
+        if (!custom.contains(QStringLiteral("knownMemberIds")))
+        {
+            return memberIds;
+        }
+        QStringList knownMembers;
+        for (const auto& v : custom.value(QStringLiteral("knownMemberIds")).toArray())
+        {
+            knownMembers << v.toString();
+        }
+
+        QStringList savedTabs;
+        for (const auto& repoId : savedRes->openedRepositoryIds)
+        {
+            savedTabs << QString::fromStdString(repoId.value());
+        }
+
+        // Members in the workspace's order: the ones open when it was left, and the ones added since.
+        // A member closed then stays closed (its group menu brings it back).
+        QStringList tabs;
+        for (const auto& id : memberIds)
+        {
+            const bool addedSince = !knownMembers.contains(id);
+            if ((savedTabs.contains(id) || addedSince) && isRestorableRepository(id))
+            {
+                tabs << id;
+            }
+        }
+        // Then the repositories opened on top of the members, in their tab order. A member removed from the
+        // workspace since (a member then, not now) does not come back.
+        for (const auto& id : savedTabs)
+        {
+            if (!memberIds.contains(id) && !knownMembers.contains(id) && !tabs.contains(id)
+                && isRestorableRepository(id))
+            {
+                tabs << id;
+            }
+        }
+        return tabs.isEmpty() ? memberIds : tabs;
+    }
+
+    bool WorkspaceSessionViewModel::isRestorableRepository(const QString& repoId) const
+    {
+        const auto repoRes = m_repoService.getRepository(repositories::bo::RepositoryId{repoId.toStdString()});
+        if (!repoRes || !repoRes->has_value())
+        {
+            return false;
+        }
+        std::error_code ec;
+        return std::filesystem::is_directory((*repoRes)->localPath, ec);
+    }
+
+    void WorkspaceSessionViewModel::activateRepository(const QString& repoId)
+    {
+        for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+        {
+            if (m_tabs[static_cast<std::size_t>(i)].repoId == repoId)
+            {
+                setActiveTabIndex(i);
+                return;
+            }
+        }
+    }
+
+    bool WorkspaceSessionViewModel::restoreLastSession()
+    {
+        if (!m_sessionState || !m_tabs.empty() || (m_settings && !m_settings->restoreLastSession()))
+        {
+            return false;
+        }
+        const auto savedRes = m_sessionState->loadLastSession();
+        if (!savedRes || savedRes->empty())
+        {
+            return false;
+        }
+        const auto& saved = *savedRes;
+
+        QStringList repoIds;
+        for (const auto& id : saved.openRepositoryIds)
+        {
+            const QString qid = QString::fromStdString(id.value());
+            if (isRestorableRepository(qid))
+            {
+                repoIds << qid;
+            }
+        }
+        const QString sourceId = QString::fromStdString(saved.sourceId);
+
+        using session::bo::LastSessionKind;
+        bool opened = false;
+        if (saved.kind == LastSessionKind::Workspace)
+        {
+            // The workspace's own memory holds the same tabs (both are saved together)
+            if (const auto wsRes = m_workspaceService.getWorkspace(workspaces::bo::WorkspaceId{sourceId.toStdString()});
+                wsRes && wsRes->has_value())
+            {
+                openWorkspace(sourceId);
+                opened = true;
+            }
+        }
+        else if (saved.kind == LastSessionKind::Group && m_groupService && !repoIds.isEmpty())
+        {
+            if (const auto gRes = m_groupService->getGroup(groups::bo::GroupId{sourceId.toStdString()});
+                gRes && gRes->has_value())
+            {
+                openGroup(QString::fromStdString((**gRes).name), repoIds, sourceId);
+                opened = true;
+            }
+        }
+        // Single tabs, or a group/workspace deleted since: the tabs come back on their own
+        if (!opened)
+        {
+            openRepositories(repoIds);
+        }
+
+        if (saved.activeRepositoryId)
+        {
+            activateRepository(QString::fromStdString(saved.activeRepositoryId->value()));
+        }
+        return !m_tabs.empty();
+    }
+
+    void WorkspaceSessionViewModel::scheduleSessionSave()
+    {
+        if (!m_sessionSaveTimer.isActive())
+        {
+            m_sessionSaveTimer.start();
+        }
+    }
+
+    void WorkspaceSessionViewModel::flushSessionState()
+    {
+        m_sessionSaveTimer.stop();
+        persistLastSession();
+        persistWorkspaceSession();
+    }
+
+    void WorkspaceSessionViewModel::persistLastSession()
+    {
+        if (!m_sessionState)
         {
             return;
         }
 
-        for (const auto& repo : *reposRes)
-        {
-            const QString rId = QString::fromStdString(repo.id.value());
-            const QString rPath = QString::fromStdString(repo.localPath.string());
-            const QString rName = QString::fromStdString(repo.displayName);
-            addTabInternal(rId, rName, rPath);
-        }
-
-        emit tabsChanged();
-
+        session::bo::LastSession snapshot;
         if (!m_tabs.empty())
         {
-            int targetIndex = 0;
-            if (savedSessionRes && savedSessionRes->activeRepositoryId.has_value())
+            if (m_sessionKind == QStringLiteral("workspace") && !m_currentWorkspaceId.isEmpty())
             {
-                const QString savedRepoId = QString::fromStdString(savedSessionRes->activeRepositoryId->value());
-                for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+                snapshot.kind = session::bo::LastSessionKind::Workspace;
+                snapshot.sourceId = m_currentWorkspaceId.toStdString();
+            }
+            else if (m_sessionKind == QStringLiteral("group") && !m_preferredGroupOrder.empty())
+            {
+                snapshot.kind = session::bo::LastSessionKind::Group;
+                snapshot.sourceId = m_preferredGroupOrder.front().toStdString();
+            }
+            for (const auto& tab : m_tabs)
+            {
+                if (!tab.repoId.isEmpty())
                 {
-                    if (m_tabs[static_cast<std::size_t>(i)].repoId == savedRepoId)
-                    {
-                        targetIndex = i;
-                        break;
-                    }
+                    snapshot.openRepositoryIds.emplace_back(tab.repoId.toStdString());
                 }
             }
-            setActiveTabIndex(targetIndex);
+            if (const QString active = activeRepoId(); !active.isEmpty())
+            {
+                snapshot.activeRepositoryId = repositories::bo::RepositoryId{active.toStdString()};
+            }
+        }
+
+        std::string encoded = session::bl::SessionStateService::encode(snapshot);
+        if (encoded == m_lastSavedSession)
+        {
+            return;
+        }
+        if (m_sessionState->saveLastSession(snapshot))
+        {
+            m_lastSavedSession = std::move(encoded);
         }
     }
 

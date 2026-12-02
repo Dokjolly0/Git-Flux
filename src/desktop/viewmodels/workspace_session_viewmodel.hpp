@@ -8,6 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "desktop/services/serial_git_executor.hpp"
@@ -32,6 +33,11 @@ namespace gf::groups::bl
 namespace gf::workspaces::bl
 {
     class WorkspaceService;
+}
+
+namespace gf::session::bl
+{
+    class SessionStateService;
 }
 
 namespace gf::git::bo
@@ -121,8 +127,11 @@ namespace gf::desktop
         ~WorkspaceSessionViewModel() override = default;
 
         void setGroupService(groups::bl::GroupService* groupService) noexcept { m_groupService = groupService; }
-        /// Source of the tab number mode (multi-digit numbers and the wait for the second digit).
+        /// Source of the tab number mode (multi-digit numbers and the wait for the second digit) and of the
+        /// "restore last session" option.
         void setSettingsViewModel(SettingsViewModel* settings);
+        /// Where the open tabs are saved for the next startup; without it nothing is saved or restored.
+        void setSessionStateService(session::bl::SessionStateService* service) noexcept { m_sessionState = service; }
         [[nodiscard]] bool multiDigitTabNumbers() const;
         void setTerminalViewModel(TerminalSessionViewModel* terminalVm);
 
@@ -180,6 +189,12 @@ namespace gf::desktop
         /// Multi-digit mode: positions with any number of tabs. A digit that can start a valid two-digit number
         /// (e.g. 1 with 12 tabs) waits for a second Ctrl+<digit> (Settings delay); otherwise it jumps at once.
         Q_INVOKABLE void typeTabNumberDigit(int digit);
+        /// Startup: reopens the tabs open at the last exit (workspace, group or single tabs), unless the setting
+        /// is off or tabs are already open. Repositories no longer registered or whose folder is gone are
+        /// skipped. True when at least one tab was reopened.
+        Q_INVOKABLE bool restoreLastSession();
+        /// Saves the open tabs now. Changes are otherwise saved shortly after they happen; call before exiting.
+        void flushSessionState();
     Q_INVOKABLE void refreshActiveTab();
         void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();
@@ -214,7 +229,21 @@ namespace gf::desktop
         [[nodiscard]] QVariantMap buildTabVariantMap(const SessionTabItem& item, int tabIndex) const;
         void populateTabGroups(SessionTabItem& item) const;
         void rebuildAllTabGroups();
-        void persistWorkspaceSession() const;
+        /// Saves the tabs of the workspace session in that workspace's own memory (reopening the workspace
+        /// brings them back), with the members it had then (see workspaceTabsToRestore).
+        void persistWorkspaceSession();
+        /// Saves the open tabs as the session to restore at the next startup.
+        void persistLastSession();
+        /// Saves the session state shortly after a tab change (several changes, one write).
+        void scheduleSessionSave();
+        /// The tabs to open for a workspace: the ones open when it was last left (members removed since are
+        /// dropped, members added since are added), or all its members the first time.
+        [[nodiscard]] QStringList workspaceTabsToRestore(const QString& workspaceId,
+                                                         const QStringList& memberIds) const;
+        /// Registered repository whose folder still exists.
+        [[nodiscard]] bool isRestorableRepository(const QString& repoId) const;
+        /// Activates the tab of repoId, if open.
+        void activateRepository(const QString& repoId);
         void addTabInternal(const QString& repoId, const QString& name, const QString& path);
         /// Stops the watcher and the terminals of a tab that is about to be removed.
         void releaseTabResources(const SessionTabItem& tab);
@@ -253,6 +282,10 @@ namespace gf::desktop
         QPointer<SettingsViewModel> m_settings;
         int m_pendingTabDigit = 0; // first digit of a tab number waiting for the second one, 0 = none
         QTimer m_tabNumberTimer;
+        session::bl::SessionStateService* m_sessionState{nullptr};
+        QTimer m_sessionSaveTimer;
+        std::string m_lastSavedSession; // encoded last session already written, to skip identical writes
+        QString m_lastSavedWorkspaceTabs; // same for the workspace's own memory (workspace, tabs, active tab)
         int m_activeTabIndex = -1;
         bool m_isRebaseInProgress{false};
         QString m_currentGroupName;

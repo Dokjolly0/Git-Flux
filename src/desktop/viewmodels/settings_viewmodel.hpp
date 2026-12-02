@@ -20,6 +20,9 @@ namespace gf::desktop
         Q_PROPERTY(QVariantList availableLanguages READ availableLanguages CONSTANT)
         Q_PROPERTY(QString cloneDefaultParentFolder READ cloneDefaultParentFolder
                        WRITE setCloneDefaultParentFolder NOTIFY cloneDefaultParentFolderChanged)
+        // At startup, reopen the tabs open at the last exit
+        Q_PROPERTY(bool restoreLastSession READ restoreLastSession WRITE setRestoreLastSession
+                       NOTIFY restoreLastSessionChanged)
 
         // Appearance: theme is "dark" | "light"
         Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
@@ -47,6 +50,7 @@ namespace gf::desktop
         [[nodiscard]] QString language() const;
         [[nodiscard]] QVariantList availableLanguages() const;
         [[nodiscard]] QString cloneDefaultParentFolder() const;
+        [[nodiscard]] bool restoreLastSession() const noexcept { return m_settings.restoreLastSession; }
         [[nodiscard]] QString theme() const;
         [[nodiscard]] bool showRepositories() const noexcept { return m_settings.showRepositories; }
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
@@ -61,6 +65,7 @@ namespace gf::desktop
         /// Unknown language codes are ignored.
         void setLanguage(const QString& code);
         void setCloneDefaultParentFolder(const QString& folder);
+        void setRestoreLastSession(bool enabled);
         /// Unknown theme ids are ignored.
         void setTheme(const QString& themeId);
         void setShowRepositories(bool show);
@@ -80,6 +85,7 @@ namespace gf::desktop
     signals:
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
+        void restoreLastSessionChanged(bool enabled);
         void themeChanged(const QString& themeId);
         void showRepositoriesChanged(bool show);
         void showGroupsChanged(bool show);

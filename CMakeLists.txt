@@ -81,6 +81,7 @@ add_library(gf_application STATIC
         src/core/modules/groups/bl/group_service.cpp
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
+        src/core/modules/session/bl/session_state_service.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
         src/core/modules/syntax/syntax_markdown_highlighter.cpp
@@ -311,6 +312,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/home_hub_settings.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
+            src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/ssh_connection_probe.cpp
             src/desktop/services/diff_image_provider.cpp
@@ -759,6 +761,7 @@ if (GF_BUILD_TESTING)
             tests/unit/terminal_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
+            tests/unit/session_state_service_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native
@@ -807,6 +810,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/quick_open_viewmodel_unit_tests.cpp
                 tests/unit/working_tree_commit_box_unit_tests.cpp
                 tests/unit/workspace_session_viewmodel_unit_tests.cpp
+                tests/unit/session_restore_unit_tests.cpp
                 tests/unit/branch_manager_async_unit_tests.cpp
                 tests/unit/edit_commit_message_modal_unit_tests.cpp
                 tests/unit/qml_viewmodel_api_unit_tests.cpp

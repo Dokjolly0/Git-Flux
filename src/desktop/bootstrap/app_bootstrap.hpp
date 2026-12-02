@@ -9,6 +9,7 @@
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
 #include "core/modules/settings/bl/settings_service.hpp"
+#include "core/modules/session/bl/session_state_service.hpp"
 #include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/modules/git/bl/git_diff_service.hpp"
@@ -31,6 +32,7 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
 #include "desktop/i18n/language_manager.hpp"
+#include "desktop/viewmodels/session_layout_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
@@ -53,6 +55,7 @@ namespace gf::desktop
     {
     public:
         explicit AppBootstrap(const std::filesystem::path& databasePath);
+        /// Saves the open tabs and the layout for the next startup.
         ~AppBootstrap();
 
         AppBootstrap(const AppBootstrap&) = delete;
@@ -94,6 +97,7 @@ namespace gf::desktop
         std::unique_ptr<groups::bl::GroupService> m_groupService;
         std::unique_ptr<workspaces::bl::WorkspaceService> m_workspaceService;
         std::unique_ptr<settings::bl::SettingsService> m_settingsService;
+        std::unique_ptr<session::bl::SessionStateService> m_sessionStateService;
 
         std::unique_ptr<infra::git::NativeGitCommandExecutor> m_gitExecutor;
         std::unique_ptr<infra::git::NativeRepositoryGitOps> m_gitOps;
@@ -122,6 +126,7 @@ namespace gf::desktop
         std::unique_ptr<WorkspaceSessionViewModel> m_workspaceSessionVm;
         std::unique_ptr<BatchOperationsViewModel> m_batchOperationsVm;
         std::unique_ptr<SettingsViewModel> m_settingsVm;
+        std::unique_ptr<SessionLayoutViewModel> m_sessionLayoutVm;
         std::unique_ptr<LanguageManager> m_languageManager;
 
         std::unique_ptr<infra::persistence::profiles::SqliteProfileStore> m_profileStore;

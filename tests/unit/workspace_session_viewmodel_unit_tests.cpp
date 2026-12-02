@@ -447,12 +447,25 @@ TEST_CASE("WorkspaceSessionViewModel clusters tabs by group and exposes multi-gr
     CHECK(sessionVm.activeTabIndex() == 2);
     CHECK(sessionVm.activeRepoName() == QStringLiteral("pos-ui"));
 
-    // Switching to the direct repo, closing an earlier tab, closing all, and reopening restores solo-tools
+    // Switching to the direct repo, closing an earlier tab, closing all, and reopening restores solo-tools.
+    // The workspace comes back as it was left: the closed tab (api) stays closed.
     sessionVm.setActiveTabIndex(3);
     CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
     sessionVm.closeTab(0);
     CHECK(sessionVm.tabs().size() == 3);
     CHECK(sessionVm.activeTabIndex() == 2);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+    sessionVm.closeAllTabs();
+
+    sessionVm.openWorkspace(QString::fromStdString(ws.id.value()));
+    CHECK(sessionVm.tabs().size() == 3);
+    CHECK(sessionVm.activeTabIndex() == 2);
+    CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
+
+    // Brought back from its group menu, it is part of the workspace's tabs again, in the workspace's order
+    sessionVm.openMissingGroupMembers(QString::fromStdString(grpBackend.id.value()));
+    CHECK(sessionVm.tabs().size() == 4);
+    sessionVm.setActiveTabIndex(2); // solo-tools (api was appended)
     CHECK(sessionVm.activeRepoName() == QStringLiteral("solo-tools"));
     sessionVm.closeAllTabs();
 

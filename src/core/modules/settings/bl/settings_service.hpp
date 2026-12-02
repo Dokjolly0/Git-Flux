@@ -43,6 +43,8 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setCloneDefaultParentFolder(std::string_view folder) const;
 
+        [[nodiscard]] std::expected<void, SettingsServiceError> setRestoreLastSession(bool enabled) const;
+
         [[nodiscard]] std::expected<void, SettingsServiceError> setTheme(bo::AppTheme theme) const;
 
         /// Rejects hiding the last visible column (LastVisibleHomeColumn).

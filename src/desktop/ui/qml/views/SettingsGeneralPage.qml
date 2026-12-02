@@ -5,8 +5,8 @@ import QtQuick.Layouts
 import "../themes"
 import GitFlux.Native
 
-// General area: interface language and the default clone folder. (The tab number mode lives with the tab
-// shortcuts, in the Shortcuts area.)
+// General area: interface language, what opens at startup and the default clone folder. (The tab number mode
+// lives with the tab shortcuts, in the Shortcuts area.)
 ColumnLayout {
     id: page
 
@@ -33,6 +33,24 @@ ColumnLayout {
                 onActivated: function (value) {
                     if (page.settingsVm) page.settingsVm.language = value;
                 }
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Startup")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Reopen last session")
+            description: qsTr("At startup, reopen the tabs that were open when Git Flux was closed. Otherwise it starts from the Home.")
+
+            FluxCheckBox {
+                objectName: "restoreLastSessionCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.restoreLastSession : true
+                onToggled: if (page.settingsVm) page.settingsVm.restoreLastSession = checked
             }
         }
     }

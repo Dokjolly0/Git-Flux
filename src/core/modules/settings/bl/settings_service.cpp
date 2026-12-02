@@ -95,6 +95,10 @@ namespace gf::settings::bl
         {
             settings.cloneDefaultParentFolder = *v;
         }
+        if (const auto* v = find(values, keys::kRestoreLastSession))
+        {
+            settings.restoreLastSession = parseBool(*v, settings.restoreLastSession);
+        }
         if (const auto* v = find(values, keys::kTheme))
         {
             settings.theme = bo::parseTheme(*v).value_or(settings.theme);
@@ -165,6 +169,11 @@ namespace gf::settings::bl
     SettingsService::setCloneDefaultParentFolder(const std::string_view folder) const
     {
         return put(keys::kCloneDefaultParentFolder, folder);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setRestoreLastSession(const bool enabled) const
+    {
+        return put(keys::kRestoreLastSession, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setTheme(const bo::AppTheme theme) const

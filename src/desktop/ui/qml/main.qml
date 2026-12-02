@@ -7,13 +7,49 @@ import "views"
 
 ApplicationWindow {
     id: appWindow
-    visible: true
-    width: 1560
-    height: 900
+
+    // Window and panel sizes of the last run (absent in QML-only tests, which keep the defaults)
+    readonly property var layoutVmRef: (typeof sessionLayoutVm !== "undefined") ? sessionLayoutVm : null
+
+    // Read once at startup: the view model's values are constant
+    x: layoutVmRef ? layoutVmRef.windowX : 0
+    y: layoutVmRef ? layoutVmRef.windowY : 0
+    width: layoutVmRef ? layoutVmRef.windowWidth : 1560
+    height: layoutVmRef ? layoutVmRef.windowHeight : 900
+    visibility: (layoutVmRef && layoutVmRef.windowMaximized) ? Window.Maximized : Window.Windowed
     minimumWidth: 1120
     minimumHeight: 640
     title: "Git Flux"
     color: fluxTheme.canvas
+
+    // Only the normal geometry is remembered: maximized, the window keeps the size it goes back to
+    function saveWindowGeometry() {
+        if (!appWindow.layoutVmRef) return;
+        if (appWindow.visibility === Window.Windowed) {
+            appWindow.layoutVmRef.setWindowGeometry(appWindow.x, appWindow.y, appWindow.width, appWindow.height);
+        }
+    }
+    onXChanged: saveWindowGeometry()
+    onYChanged: saveWindowGeometry()
+    onWidthChanged: saveWindowGeometry()
+    onHeightChanged: saveWindowGeometry()
+    onVisibilityChanged: {
+        if (!appWindow.layoutVmRef) return;
+        // Minimized and full screen say nothing about how the window should come back
+        if (appWindow.visibility === Window.Maximized) {
+            appWindow.layoutVmRef.setWindowMaximized(true);
+        } else if (appWindow.visibility === Window.Windowed) {
+            appWindow.layoutVmRef.setWindowMaximized(false);
+            saveWindowGeometry();
+        }
+    }
+
+    // Tabs open at the last exit (Settings > General can turn it off)
+    Component.onCompleted: {
+        if (typeof workspaceSessionVm !== "undefined" && workspaceSessionVm && workspaceSessionVm.restoreLastSession()) {
+            appWindow.currentView = "session";
+        }
+    }
 
     FluxTheme {
         id: fluxTheme

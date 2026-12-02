@@ -24,6 +24,7 @@ namespace gf::settings::bo
         // General
         AppLanguage language = kDefaultLanguage;
         std::string cloneDefaultParentFolder{}; // empty = derive from existing repositories
+        bool restoreLastSession = true; // at startup, reopen the tabs open at the last exit
 
         // Appearance
         AppTheme theme = kDefaultTheme;

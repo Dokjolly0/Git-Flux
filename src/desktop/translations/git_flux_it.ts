@@ -5501,6 +5501,26 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+16"/>
+        <source>Startup</source>
+        <translation>Avvio</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Reopen last session</source>
+        <translation>Riapri l&apos;ultima sessione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>At startup, reopen the tabs that were open when Git Flux was closed. Otherwise it starts from the Home.</source>
+        <translation>All&apos;avvio riapre le schede aperte alla chiusura di Git Flux. Altrimenti parte dalla Home.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
@@ -5608,37 +5628,37 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+344"/>
+        <location line="+371"/>
         <source>Reset all</source>
         <translation>Ripristina tutto</translation>
     </message>
     <message>
-        <location line="-294"/>
+        <location line="-321"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+237"/>
         <source>Enabled</source>
         <translation>Attivo</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+14"/>
         <source>Wait for the second digit</source>
         <translation>Attesa per la seconda cifra</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+9"/>
         <source>Only when a digit can start a valid number (e.g. tab 1 with 12 tabs open); otherwise the tab opens at once.</source>
         <translation>Solo quando una cifra può iniziare un numero valido (es. scheda 1 con 12 schede aperte); altrimenti la scheda si apre subito.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+9"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="-211"/>
         <source>While the terminal has focus</source>
         <translation>Quando il terminale ha il focus</translation>
     </message>
@@ -5683,7 +5703,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+83"/>
         <source>Export keyboard shortcuts</source>
         <translation>Esporta le scorciatoie da tastiera</translation>
     </message>

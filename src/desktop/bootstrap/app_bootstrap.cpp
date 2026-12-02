@@ -50,7 +50,18 @@ namespace gf::desktop
     {
     }
 
-    AppBootstrap::~AppBootstrap() = default;
+    AppBootstrap::~AppBootstrap()
+    {
+        // Changes are saved a moment after they happen: write what is still pending before the services go
+        if (m_workspaceSessionVm)
+        {
+            m_workspaceSessionVm->flushSessionState();
+        }
+        if (m_sessionLayoutVm)
+        {
+            m_sessionLayoutVm->flush();
+        }
+    }
 
     void AppBootstrap::initialize()
     {
@@ -97,6 +108,8 @@ namespace gf::desktop
         m_settingsService = std::make_unique<settings::bl::SettingsService>(*m_settingsStore);
         prepareSettings();
         m_settingsVm = std::make_unique<SettingsViewModel>(*m_settingsService);
+        m_sessionStateService = std::make_unique<session::bl::SessionStateService>(*m_settingsStore);
+        m_sessionLayoutVm = std::make_unique<SessionLayoutViewModel>(m_sessionStateService.get());
 
         auto gitDiscovery = infra::git::GitDiscovery::discover();
         std::filesystem::path gitExe = gitDiscovery
@@ -176,6 +189,7 @@ namespace gf::desktop
         m_gitProfilesVm->initialize();
         m_homeHubVm->setSettingsViewModel(m_settingsVm.get());
         m_workspaceSessionVm->setSettingsViewModel(m_settingsVm.get());
+        m_workspaceSessionVm->setSessionStateService(m_sessionStateService.get());
         m_homeHubVm->setHttpsCredentialResolver([vm = m_gitProfilesVm.get()](const QString& url)
         {
             return vm->httpsCredentialLoader(url);
@@ -245,6 +259,8 @@ namespace gf::desktop
                                                  "Theme manager managed by bootstrap");
         qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
+                                                           "ViewModel managed by bootstrap");
 
         // Install the translator before any QML is loaded, then follow runtime language changes.
         m_languageManager = std::make_unique<LanguageManager>(&engine);
@@ -268,6 +284,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
         rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());

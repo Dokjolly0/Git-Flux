@@ -14,7 +14,12 @@
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
+#include "core/modules/session/bl/session_state_service.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <algorithm>
 #include <unordered_map>
@@ -55,6 +60,15 @@ namespace gf::desktop
             m_pendingTabDigit = 0;
             activateTabAtPosition(position);
         });
+
+        // Open tabs are saved for the next startup a moment after they change (closing, switching, opening
+        // several tabs at once: one write). Badge updates also emit tabsChanged: identical states are not written.
+        m_sessionSaveTimer.setSingleShot(true);
+        m_sessionSaveTimer.setInterval(300);
+        connect(&m_sessionSaveTimer, &QTimer::timeout, this, &WorkspaceSessionViewModel::flushSessionState);
+        connect(this, &WorkspaceSessionViewModel::tabsChanged, this, &WorkspaceSessionViewModel::scheduleSessionSave);
+        connect(this, &WorkspaceSessionViewModel::activeTabChanged,
+                this, &WorkspaceSessionViewModel::scheduleSessionSave);
 
         connect(&m_commitBox, &CommitBoxViewModel::commitSucceeded,
                 this, &WorkspaceSessionViewModel::onCommitSucceeded);
@@ -399,14 +413,24 @@ namespace gf::desktop
         {
             m_activeTabIndex = clamped;
             refreshActiveTab();
-            persistWorkspaceSession();
             emit activeTabChanged();
         }
     }
 
-    void WorkspaceSessionViewModel::persistWorkspaceSession() const
+    void WorkspaceSessionViewModel::persistWorkspaceSession()
     {
         if (m_sessionKind != QStringLiteral("workspace") || m_currentWorkspaceId.isEmpty() || m_tabs.empty())
+        {
+            return;
+        }
+        // Badge refreshes emit tabsChanged too: write only when the workspace's tabs really changed
+        QStringList stateParts{m_currentWorkspaceId, activeRepoId()};
+        for (const auto& tab : m_tabs)
+        {
+            stateParts << tab.repoId;
+        }
+        const QString state = stateParts.join(QLatin1Char('|'));
+        if (state == m_lastSavedWorkspaceTabs)
         {
             return;
         }
@@ -444,10 +468,26 @@ namespace gf::desktop
             session.activeRepositoryId.reset();
         }
 
+        // The members the workspace has now: when it is reopened, members added after this point open too
+        QJsonObject custom = QJsonDocument::fromJson(QByteArray::fromStdString(session.customStateJson)).object();
+        QJsonArray knownMembers;
+        if (const auto membersRes = m_workspaceService.resolveWorkspaceRepositories(wsId); membersRes)
+        {
+            for (const auto& repo : *membersRes)
+            {
+                knownMembers.append(QString::fromStdString(repo.id.value()));
+            }
+        }
+        custom.insert(QStringLiteral("knownMemberIds"), knownMembers);
+        session.customStateJson = QJsonDocument(custom).toJson(QJsonDocument::Compact).toStdString();
+
         session.updatedAtUnixEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
 
-        [[maybe_unused]] auto saveRes = m_workspaceService.saveSession(session);
+        if (m_workspaceService.saveSession(session))
+        {
+            m_lastSavedWorkspaceTabs = state;
+        }
     }
 
     QString WorkspaceSessionViewModel::activeRepoId() const
@@ -572,7 +612,6 @@ namespace gf::desktop
         if (index < m_activeTabIndex)
         {
             --m_activeTabIndex;
-            persistWorkspaceSession();
             emit activeTabChanged();
         }
         else if (m_activeTabIndex >= static_cast<int>(m_tabs.size()))
@@ -582,12 +621,7 @@ namespace gf::desktop
         else if (m_activeTabIndex == index)
         {
             refreshActiveTab();
-            persistWorkspaceSession();
             emit activeTabChanged();
-        }
-        else
-        {
-            persistWorkspaceSession();
         }
     }
 
@@ -654,7 +688,6 @@ namespace gf::desktop
                 break;
             }
         }
-        persistWorkspaceSession();
         emit activeTabChanged();
     }
 
@@ -872,6 +905,12 @@ namespace gf::desktop
 
     void WorkspaceSessionViewModel::clearAllTabs()
     {
+        // A tab change still waiting to be saved belongs to the session being replaced (e.g. the workspace
+        // left for another one): save it while the session still describes it.
+        if (m_sessionSaveTimer.isActive())
+        {
+            flushSessionState();
+        }
         if (m_watcherService)
         {
             for (const auto& tab : m_tabs)

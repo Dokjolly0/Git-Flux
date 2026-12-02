@@ -30,9 +30,11 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(service.setTheme(AppTheme::Light));
     REQUIRE(service.setMultiDigitTabNumbers(true));
     REQUIRE(service.setTabNumberDelayMs(600));
+    REQUIRE(service.setRestoreLastSession(false));
 
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
+    REQUIRE_FALSE(loaded->restoreLastSession);
     REQUIRE(loaded->language == AppLanguage::Italian);
     REQUIRE(loaded->cloneDefaultParentFolder == "D:/Projects");
     REQUIRE(loaded->multiSelectScope == MultiSelectScope::CrossBranch);
