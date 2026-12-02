@@ -368,7 +368,8 @@ if (GF_BUILD_DESKTOP)
     # Desktop Executable Application (Qt Quick 6)
     set(WINDOWS_RC "")
     if (WIN32)
-        set(WINDOWS_RC "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.rc")
+        set(WINDOWS_RC "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.rc"
+                       "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.manifest")
     endif ()
     qt_add_executable(git_flux
             src/desktop/main.cpp

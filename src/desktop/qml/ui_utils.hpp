@@ -22,7 +22,8 @@ namespace gf::desktop
         [[nodiscard]] int resolveStashIndex(const QString& selector);
         /// Same branch, ignoring an "origin/" prefix on either side.
         [[nodiscard]] bool isSameBranchRef(const QString& a, const QString& b);
-        /// Clears Qt's pixmap cache and returns freed heap pages to the OS allocator.
+        /// Clears Qt's pixmap cache, releases the scene graph caches of every Qt Quick window and
+        /// returns freed heap pages to the OS allocator.
         void reclaimMemory();
 
     } // namespace ui_utils

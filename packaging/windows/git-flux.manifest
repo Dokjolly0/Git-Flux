@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Merged by the MSVC linker into git_flux.exe's default manifest. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <!-- Segment Heap (Windows 10 2004+): returns freed pages to the OS far more readily than the
+           NT heap. Measured after closing a 20k-line diff: committed-but-free heap ~21 MB instead
+           of 27-72 MB. Ignored on older Windows versions. -->
+      <heapType xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings">SegmentHeap</heapType>
+    </windowsSettings>
+  </application>
+</assembly>

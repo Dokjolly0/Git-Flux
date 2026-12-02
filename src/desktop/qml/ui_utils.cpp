@@ -1,6 +1,8 @@
 #include "desktop/qml/ui_utils.hpp"
 
+#include <QGuiApplication>
 #include <QPixmapCache>
+#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QUrl>
 
@@ -98,6 +100,19 @@ namespace gf::desktop
         void reclaimMemory()
         {
             QPixmapCache::clear();
+            // Scene graph caches (glyph atlases, batch renderer buffers, pipelines) sized for the
+            // last huge diff: measured ~40 MB of live heap kept after closing a 20k-line diff on
+            // D3D11. Releasing them is synchronous and they are rebuilt lazily on the next frame.
+            if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr)
+            {
+                for (QWindow* window : QGuiApplication::topLevelWindows())
+                {
+                    if (auto* quickWindow = qobject_cast<QQuickWindow*>(window))
+                    {
+                        quickWindow->releaseResources();
+                    }
+                }
+            }
 #ifdef _WIN32
             (void)_heapmin();
             (void)HeapCompact(GetProcessHeap(), 0);
