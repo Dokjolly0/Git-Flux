@@ -267,14 +267,9 @@ Rectangle {
             return;
         }
 
+        // File history mode selects commits like the normal graph: the diff (which replaces the
+        // commit list) opens only when the user picks a file, so the filtered list stays visible.
         root.branchManager.requestCommitFiles(commit.sha);
-
-        if (root.branchManager && root.branchManager.fileHistoryPath !== "" && root.sessionVm && root.sessionVm.commitDiffViewer) {
-            const repoPath = root.sessionVm.activeRepoPath;
-            root.selectedFile = {path: root.branchManager.fileHistoryPath, isStaged: false};
-            root.sessionVm.commitDiffViewer.loadCommitFileDiff(repoPath, commit.sha, root.branchManager.fileHistoryPath);
-            root.isDiffOpen = true;
-        }
     }
 
     function reloadWipFiles() {
