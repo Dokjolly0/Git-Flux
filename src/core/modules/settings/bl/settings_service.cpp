@@ -116,6 +116,35 @@ namespace gf::settings::bl
                 settings.diffMaxLines = bo::clampDiffMaxLines(lines);
             }
         }
+        if (const auto* v = find(values, keys::kDiffDefaultViewMode))
+        {
+            settings.diffDefaultViewMode = bo::parseDiffViewMode(*v).value_or(settings.diffDefaultViewMode);
+        }
+        if (const auto* v = find(values, keys::kDiffDefaultContextLines))
+        {
+            int lines = 0;
+            const auto [end, ec] = std::from_chars(v->data(), v->data() + v->size(), lines);
+            if (ec == std::errc{} && end == v->data() + v->size())
+            {
+                settings.diffDefaultContextLines = bo::clampDiffContextLines(lines);
+            }
+        }
+        if (const auto* v = find(values, keys::kDiffWrapCode))
+        {
+            settings.diffWrapCode = parseBool(*v, settings.diffWrapCode);
+        }
+        if (const auto* v = find(values, keys::kDiffWrapMarkdown))
+        {
+            settings.diffWrapMarkdown = parseBool(*v, settings.diffWrapMarkdown);
+        }
+        if (const auto* v = find(values, keys::kDiffMarkdownPreview))
+        {
+            settings.diffMarkdownPreview = parseBool(*v, settings.diffMarkdownPreview);
+        }
+        if (const auto* v = find(values, keys::kDiffSvgPreview))
+        {
+            settings.diffSvgPreview = parseBool(*v, settings.diffSvgPreview);
+        }
         if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
         {
             settings.multiDigitTabNumbers = parseBool(*v, settings.multiDigitTabNumbers);
@@ -222,6 +251,36 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setDiffMaxLines(const int lines) const
     {
         return put(keys::kDiffMaxLines, std::to_string(bo::clampDiffMaxLines(lines)));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffDefaultViewMode(const bo::DiffViewMode mode) const
+    {
+        return put(keys::kDiffDefaultViewMode, bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffDefaultContextLines(const int lines) const
+    {
+        return put(keys::kDiffDefaultContextLines, std::to_string(bo::clampDiffContextLines(lines)));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffWrapCode(const bool enabled) const
+    {
+        return put(keys::kDiffWrapCode, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffWrapMarkdown(const bool enabled) const
+    {
+        return put(keys::kDiffWrapMarkdown, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffMarkdownPreview(const bool enabled) const
+    {
+        return put(keys::kDiffMarkdownPreview, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setDiffSvgPreview(const bool enabled) const
+    {
+        return put(keys::kDiffSvgPreview, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setMultiDigitTabNumbers(const bool enabled) const

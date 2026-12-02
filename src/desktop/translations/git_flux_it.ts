@@ -215,7 +215,7 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+89"/>
         <source>Fetching from all remotes...</source>
         <translation>Fetch da tutti i remote...</translation>
     </message>
@@ -235,7 +235,7 @@
         <translation>Fetch da %1 completato</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+59"/>
         <source> with rebase</source>
         <translation> con rebase</translation>
     </message>
@@ -245,33 +245,37 @@
         <translation> (solo fast-forward)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+10"/>
         <source>Pulling from %1%2...</source>
         <translation>Pull da %1%2 in corso...</translation>
     </message>
     <message>
+        <location line="-36"/>
         <source>Pulling &apos;%1&apos; from %2...</source>
         <translation>Pull di &apos;%1&apos; da %2 in corso...</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+52"/>
         <source>Pull from %1 completed successfully%2</source>
         <translation>Pull da %1 completato con successo%2</translation>
     </message>
     <message>
+        <location line="-36"/>
         <source>Pull of &apos;%1&apos; from %2 completed successfully</source>
         <translation>Pull di &apos;%1&apos; da %2 completato con successo</translation>
     </message>
     <message>
+        <location line="+80"/>
         <source>Pushing &apos;%1&apos; to %2%3...</source>
         <translation>Push di &apos;%1&apos; su %2%3 in corso...</translation>
     </message>
     <message>
+        <location line="+46"/>
         <source>Push of &apos;%1&apos; to %2 completed successfully%3</source>
         <translation>Push di &apos;%1&apos; su %2 completato con successo%3</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="-74"/>
         <source> (force, with tags)</source>
         <translation> (force, con tag)</translation>
     </message>
@@ -286,22 +290,22 @@
         <translation> (con tag)</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+26"/>
         <source>Pushing to %1%2...</source>
         <translation>Push verso %1%2 in corso...</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+30"/>
         <source>Push rejected by %1: force push required</source>
         <translation>Push rifiutato da %1: richiesto force push</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+17"/>
         <source>Push to %1 completed successfully%2</source>
         <translation>Push verso %1 completato con successo%2</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+19"/>
         <source>Updating the URL of remote %1...</source>
         <translation>Aggiornamento dell&apos;URL del remote %1...</translation>
     </message>
@@ -462,7 +466,7 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+368"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+390"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
@@ -883,15 +887,19 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+112"/>
+        <location line="+237"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
+        <location line="-225"/>
+        <location line="+237"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+88"/>
+        <location line="-221"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
@@ -982,7 +990,7 @@ Autore: %1</translation>
         <translation>Copia messaggio dello stash</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+69"/>
         <source>Merge &apos;%1&apos; into the current branch</source>
         <translation>Merge &apos;%1&apos; nel branch corrente</translation>
     </message>
@@ -1131,23 +1139,24 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRefCell</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+168"/>
-        <location line="+160"/>
+        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+196"/>
+        <location line="+169"/>
         <source>%1 (synced with %2)</source>
         <translation>%1 (allineato con %2)</translation>
     </message>
     <message>
-        <location line="+130"/>
+        <location line="-26"/>
         <source>References (%1)</source>
         <translation>Riferimenti (%1)</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+122"/>
         <source>Double-click: checkout · Right-click: actions</source>
         <translation>Doppio clic: checkout · Clic destro: azioni</translation>
     </message>
     <message>
         <location line="+86"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+494"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
@@ -1175,7 +1184,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRowDelegate</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+208"/>
+        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+218"/>
         <source>(No message)</source>
         <translation>(Nessun messaggio)</translation>
     </message>
@@ -1246,16 +1255,17 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphTable</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+299"/>
+        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+354"/>
         <source>No commits found for this repository.</source>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
     <message>
+        <location line="-1"/>
         <source>Loading commit history...</source>
         <translation>Caricamento cronologia commit...</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+12"/>
         <source>Reload history</source>
         <translation>Ricarica cronologia</translation>
     </message>
@@ -1263,24 +1273,24 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryListModel</name>
     <message>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+501"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+148"/>
         <source>local changes</source>
         <translation>modifiche locali</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+57"/>
+        <location line="+89"/>
         <source>modified file</source>
         <translation>file modificato</translation>
     </message>
     <message>
-        <location line="-56"/>
-        <location line="+57"/>
+        <location line="-88"/>
+        <location line="+89"/>
         <source>modified files</source>
         <translation>file modificati</translation>
     </message>
     <message>
-        <location line="-55"/>
+        <location line="-87"/>
         <location line="+3"/>
         <source>Local changes</source>
         <translation>Modifiche locali</translation>
@@ -3050,11 +3060,6 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+26"/>
-        <source>Context: 10</source>
-        <translation>Contesto: 10</translation>
-    </message>
-    <message>
-        <location line="+0"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
@@ -3064,14 +3069,29 @@ Autore: %1</translation>
         <translation>Contesto: %1</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+0"/>
+        <source>Context</source>
+        <translation>Contesto</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Default (full file)</source>
+        <translation>Predefinito (file completo)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Default (%1 lines)</source>
+        <translation>Predefinito (%1 righe)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>3 lines (compact)</source>
         <translation>3 righe (compatto)</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>10 lines (default)</source>
-        <translation>10 righe (predefinito)</translation>
+        <source>10 lines</source>
+        <translation>10 righe</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -3112,26 +3132,27 @@ Autore: %1</translation>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_viewmodel.cpp" line="+647"/>
+        <location filename="../viewmodels/diff_viewmodel.cpp" line="+763"/>
         <source>... Diff truncated to %1 lines (change limit in Settings) ...</source>
         <translation>... Diff troncato a %1 righe (modifica il limite nelle Impostazioni) ...</translation>
     </message>
     <message>
+        <location filename="../viewmodels/diff_viewmodel_loaders.cpp" line="+237"/>
         <source>File deleted in staging — showing the version in HEAD.</source>
         <translation>File eliminato nello stage — visualizzata la versione in HEAD.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_viewmodel_loaders.cpp" line="+207"/>
+        <location line="+10"/>
         <source>File deleted in the working tree — showing the last tracked version.</source>
         <translation>File eliminato nella working tree — visualizzata l&apos;ultima versione tracciata.</translation>
     </message>
     <message>
-        <location line="+158"/>
+        <location line="+164"/>
         <source>File deleted in this commit — showing the version from the previous commit.</source>
         <translation>File eliminato in questo commit — visualizzata la versione del commit precedente.</translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+114"/>
         <source>File deleted in the selected range — showing the previous version.</source>
         <translation>File eliminato nell&apos;intervallo selezionato — visualizzata la versione precedente.</translation>
     </message>
@@ -3139,7 +3160,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+286"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+308"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -3159,7 +3180,7 @@ Autore: %1</translation>
         <translation>Deseleziona</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+43"/>
         <source>Loading diff...</source>
         <translation>Caricamento del diff...</translation>
     </message>
@@ -4016,7 +4037,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubDialogs</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+114"/>
+        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+122"/>
         <source>Select the project folder or the .git folder</source>
         <translation>Seleziona cartella del progetto o cartella .git</translation>
     </message>
@@ -4947,7 +4968,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenModal</name>
     <message>
-        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+212"/>
+        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+229"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
     </message>
@@ -4982,7 +5003,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessuno</translation>
     </message>
     <message>
-        <location line="+128"/>
+        <location line="+129"/>
         <source>No results for &quot;%1&quot;</source>
         <translation>Nessun risultato per &quot;%1&quot;</translation>
     </message>
@@ -5032,7 +5053,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Mancante</translation>
     </message>
     <message>
-        <location line="-521"/>
+        <location line="-537"/>
         <source>GROUPS</source>
         <translation>GRUPPI</translation>
     </message>
@@ -5042,12 +5063,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>REPOSITORY</translation>
     </message>
     <message>
-        <location line="+241"/>
+        <location line="+256"/>
         <source>Search groups and repositories...</source>
         <translation>Cerca gruppi e repository...</translation>
     </message>
     <message>
-        <location line="+178"/>
+        <location line="+179"/>
         <source>%1 duplicates merged</source>
         <translation>%1 duplicati uniti</translation>
     </message>
@@ -5495,7 +5516,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsCommitsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+17"/>
+        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+58"/>
         <source>Multi-commit selection</source>
         <translation>Selezione di più commit</translation>
     </message>
@@ -5520,36 +5541,135 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Cross-branch</translation>
     </message>
     <message>
+        <location line="+12"/>
         <source>Diff viewer</source>
         <translation>Visualizzatore diff</translation>
     </message>
     <message>
+        <location line="+12"/>
         <source>Maximum diff lines</source>
         <translation>Numero massimo di righe diff</translation>
     </message>
     <message>
+        <location line="+9"/>
         <source>Maximum number of lines rendered in a diff before truncating. Choose &quot;Full file&quot; to always inspect every line without truncation.</source>
         <translation>Numero massimo di righe visualizzate in una diff prima del troncamento. Scegli &quot;File completo&quot; per analizzare sempre tutte le righe senza troncamento.</translation>
     </message>
     <message>
+        <location line="+14"/>
+        <location line="+119"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
     <message>
+        <location line="-118"/>
+        <location line="+119"/>
         <source>Custom</source>
         <translation>Personalizzato</translation>
     </message>
     <message>
+        <location line="-96"/>
         <source>Custom line limit</source>
         <translation>Limite personalizzato righe</translation>
     </message>
     <message>
+        <location line="+1"/>
         <source>Allowed range: 100 – 1,000,000 lines.</source>
         <translation>Intervallo consentito: 100 – 1.000.000 righe.</translation>
     </message>
     <message>
+        <location line="+21"/>
+        <location line="+119"/>
         <source>Apply</source>
         <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="-108"/>
+        <source>Diff defaults</source>
+        <translation>Impostazioni predefinite dei diff</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Every diff opens with these options. Changing them from the diff toolbar affects only the file on screen.</source>
+        <translation>Ogni diff si apre con queste opzioni. Modificarle dalla barra del diff vale solo per il file aperto.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>View mode</source>
+        <translation>Modalità di visualizzazione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Layout of the diff: unified (Inline), side by side (Split) or one card per change (Hunk).</source>
+        <translation>Layout del diff: unificato (Inline), affiancato (Split) o una scheda per modifica (Hunk).</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Context lines</source>
+        <translation>Righe di contesto</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Unchanged lines shown around each change. &quot;Full file&quot; shows the whole file.</source>
+        <translation>Righe invariate mostrate attorno a ogni modifica. &quot;File completo&quot; mostra tutto il file.</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>Custom context</source>
+        <translation>Contesto personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allowed range: 0 – 5,000 lines.</source>
+        <translation>Intervallo consentito: 0 – 5.000 righe.</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Wrap code lines</source>
+        <translation>A capo automatico nel codice</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Long lines of code wrap instead of scrolling horizontally.</source>
+        <translation>Le righe di codice lunghe vanno a capo invece di scorrere in orizzontale.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+13"/>
+        <location line="+13"/>
+        <location line="+13"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="-31"/>
+        <source>Wrap Markdown lines</source>
+        <translation>A capo automatico nel Markdown</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Long lines of Markdown files wrap instead of scrolling horizontally.</source>
+        <translation>Le righe lunghe dei file Markdown vanno a capo invece di scorrere in orizzontale.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Open Markdown as preview</source>
+        <translation>Apri il Markdown in anteprima</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Markdown files open in the rendered preview instead of the code diff.</source>
+        <translation>I file Markdown si aprono nell'anteprima formattata invece che nel diff del codice.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Open SVG as image</source>
+        <translation>Apri gli SVG come immagine</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SVG files open in the image preview instead of the code diff.</source>
+        <translation>I file SVG si aprono nell'anteprima immagine invece che nel diff del codice.</translation>
     </message>
 </context>
 <context>
@@ -5623,7 +5743,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+18"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+19"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -5649,7 +5769,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+95"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -5657,7 +5777,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsShortcutsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+56"/>
+        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+57"/>
         <source>Multi-digit tab numbers</source>
         <translation>Numeri di scheda a più cifre</translation>
     </message>
@@ -5812,18 +5932,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>ShortcutCheatSheet</name>
     <message>
-        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+44"/>
-        <location line="+16"/>
+        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+46"/>
+        <location line="+18"/>
         <source>Keyboard shortcuts</source>
         <translation>Scorciatoie da tastiera</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+24"/>
         <source>Search by command or key...</source>
         <translation>Cerca per comando o tasto...</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+25"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
@@ -5838,7 +5958,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun tasto</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+22"/>
         <source>Customize...</source>
         <translation>Personalizza...</translation>
     </message>
@@ -6155,7 +6275,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri nuova scheda con shell specifica</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>&gt;_ New tab %1</source>
         <translation>&gt;_ Nuova tab %1</translation>
     </message>

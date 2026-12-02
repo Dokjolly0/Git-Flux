@@ -824,6 +824,59 @@ namespace gf::desktop
                 m_diffViewer.setMaxDiffLines(lines);
                 m_commitDiffViewer.setMaxDiffLines(lines);
             });
+
+            // Diff defaults: applied now and whenever the user changes them in the settings.
+            const auto applyDiffDefaults = [this](auto&& apply)
+            {
+                apply(m_diffViewer);
+                apply(m_commitDiffViewer);
+            };
+            const auto applyContext = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([lines = m_settings->diffDefaultContextLines()](DiffViewModel& vm)
+                {
+                    vm.setDefaultContextLines(lines);
+                });
+            };
+            const auto applyViewMode = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([mode = m_settings->diffDefaultViewMode()](DiffViewModel& vm)
+                {
+                    vm.setDefaultViewMode(mode);
+                });
+            };
+            const auto applyWrap = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([code = m_settings->diffWrapCode(), md = m_settings->diffWrapMarkdown()](DiffViewModel& vm)
+                {
+                    vm.setDefaultWrap(code, md);
+                });
+            };
+            const auto applyMarkdownPreview = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([on = m_settings->diffMarkdownPreview()](DiffViewModel& vm)
+                {
+                    vm.setDefaultMarkdownRendered(on);
+                });
+            };
+            const auto applySvgPreview = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([on = m_settings->diffSvgPreview()](DiffViewModel& vm)
+                {
+                    vm.setDefaultRichPreviewRendered(on);
+                });
+            };
+            applyContext();
+            applyViewMode();
+            applyWrap();
+            applyMarkdownPreview();
+            applySvgPreview();
+            connect(m_settings, &SettingsViewModel::diffDefaultContextLinesChanged, this, applyContext);
+            connect(m_settings, &SettingsViewModel::diffDefaultViewModeChanged, this, applyViewMode);
+            connect(m_settings, &SettingsViewModel::diffWrapCodeChanged, this, applyWrap);
+            connect(m_settings, &SettingsViewModel::diffWrapMarkdownChanged, this, applyWrap);
+            connect(m_settings, &SettingsViewModel::diffMarkdownPreviewChanged, this, applyMarkdownPreview);
+            connect(m_settings, &SettingsViewModel::diffSvgPreviewChanged, this, applySvgPreview);
         }
         emit tabNumberModeChanged();
     }

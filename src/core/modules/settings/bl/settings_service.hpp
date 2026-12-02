@@ -3,6 +3,7 @@
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
+#include "core/modules/settings/bo/diff_view_mode.hpp"
 #include "core/modules/settings/bo/home_column.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/ports/settings_store.hpp"
@@ -56,6 +57,13 @@ namespace gf::settings::bl
 
         /// 0 means unlimited (always inspect full file); positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines].
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMaxLines(int lines) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffDefaultViewMode(bo::DiffViewMode mode) const;
+        /// Negative values mean the whole file; others are clamped to [0, kMaxDiffContextLines].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffDefaultContextLines(int lines) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffWrapCode(bool enabled) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffWrapMarkdown(bool enabled) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMarkdownPreview(bool enabled) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSvgPreview(bool enabled) const;
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].

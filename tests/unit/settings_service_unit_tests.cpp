@@ -65,6 +65,42 @@ TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][
     REQUIRE(*loaded == AppSettings{});
 }
 
+TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setDiffDefaultViewMode(DiffViewMode::Hunk));
+    REQUIRE(service.setDiffDefaultContextLines(42));
+    REQUIRE(service.setDiffWrapCode(true));
+    REQUIRE(service.setDiffWrapMarkdown(false));
+    REQUIRE(service.setDiffMarkdownPreview(true));
+    REQUIRE(service.setDiffSvgPreview(true));
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->diffDefaultViewMode == DiffViewMode::Hunk);
+    CHECK(loaded->diffDefaultContextLines == 42);
+    CHECK(loaded->diffWrapCode);
+    CHECK_FALSE(loaded->diffWrapMarkdown);
+    CHECK(loaded->diffMarkdownPreview);
+    CHECK(loaded->diffSvgPreview);
+    CHECK(store.data.at("diff.default_view_mode") == "hunk");
+
+    // Negative = whole file, too large = clamped
+    REQUIRE(service.setDiffDefaultContextLines(-7));
+    CHECK(service.loadAll()->diffDefaultContextLines == kDiffContextFullFile);
+    REQUIRE(service.setDiffDefaultContextLines(999999));
+    CHECK(service.loadAll()->diffDefaultContextLines == kMaxDiffContextLines);
+
+    // Invalid persisted values fall back to the defaults
+    store.data["diff.default_view_mode"] = "blame";
+    store.data["diff.default_context_lines"] = "many";
+    loaded = service.loadAll();
+    CHECK(loaded->diffDefaultViewMode == kDefaultDiffViewMode);
+    CHECK(loaded->diffDefaultContextLines == kDefaultDiffContextLines);
+}
+
 TEST_CASE("SettingsService refuses to hide the last visible Home column", "[unit][settings][service]")
 {
     FakeSettingsStore store;

@@ -49,6 +49,16 @@ namespace gf::desktop
                        NOTIFY multiSelectScopeChanged)
         // Diff: max rendered lines before truncation; 0 = unlimited (always full file)
         Q_PROPERTY(int diffMaxLines READ diffMaxLines WRITE setDiffMaxLines NOTIFY diffMaxLinesChanged)
+        // Diff defaults every diff opens with: view mode "inline" | "split" | "hunk"; context lines, -1 = whole file
+        Q_PROPERTY(QString diffDefaultViewMode READ diffDefaultViewMode WRITE setDiffDefaultViewMode
+                       NOTIFY diffDefaultViewModeChanged)
+        Q_PROPERTY(int diffDefaultContextLines READ diffDefaultContextLines WRITE setDiffDefaultContextLines
+                       NOTIFY diffDefaultContextLinesChanged)
+        Q_PROPERTY(bool diffWrapCode READ diffWrapCode WRITE setDiffWrapCode NOTIFY diffWrapCodeChanged)
+        Q_PROPERTY(bool diffWrapMarkdown READ diffWrapMarkdown WRITE setDiffWrapMarkdown NOTIFY diffWrapMarkdownChanged)
+        Q_PROPERTY(bool diffMarkdownPreview READ diffMarkdownPreview WRITE setDiffMarkdownPreview
+                       NOTIFY diffMarkdownPreviewChanged)
+        Q_PROPERTY(bool diffSvgPreview READ diffSvgPreview WRITE setDiffSvgPreview NOTIFY diffSvgPreviewChanged)
 
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
@@ -72,6 +82,12 @@ namespace gf::desktop
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
         [[nodiscard]] QString multiSelectScope() const;
         [[nodiscard]] int diffMaxLines() const noexcept { return m_settings.diffMaxLines; }
+        [[nodiscard]] QString diffDefaultViewMode() const;
+        [[nodiscard]] int diffDefaultContextLines() const noexcept { return m_settings.diffDefaultContextLines; }
+        [[nodiscard]] bool diffWrapCode() const noexcept { return m_settings.diffWrapCode; }
+        [[nodiscard]] bool diffWrapMarkdown() const noexcept { return m_settings.diffWrapMarkdown; }
+        [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
+        [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
@@ -90,6 +106,14 @@ namespace gf::desktop
         /// Unknown modes are ignored.
         void setMultiSelectScope(const QString& mode);
         void setDiffMaxLines(int lines);
+        /// Unknown modes are ignored.
+        void setDiffDefaultViewMode(const QString& mode);
+        /// Negative values mean the whole file; others are clamped to [0, kMaxDiffContextLines].
+        void setDiffDefaultContextLines(int lines);
+        void setDiffWrapCode(bool enabled);
+        void setDiffWrapMarkdown(bool enabled);
+        void setDiffMarkdownPreview(bool enabled);
+        void setDiffSvgPreview(bool enabled);
         void setMultiDigitTabNumbers(bool enabled);
         void setTabNumberDelayMs(int ms);
 
@@ -109,6 +133,12 @@ namespace gf::desktop
         void showWorkspacesChanged(bool show);
         void multiSelectScopeChanged(const QString& mode);
         void diffMaxLinesChanged(int lines);
+        void diffDefaultViewModeChanged(const QString& mode);
+        void diffDefaultContextLinesChanged(int lines);
+        void diffWrapCodeChanged(bool enabled);
+        void diffWrapMarkdownChanged(bool enabled);
+        void diffMarkdownPreviewChanged(bool enabled);
+        void diffSvgPreviewChanged(bool enabled);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();

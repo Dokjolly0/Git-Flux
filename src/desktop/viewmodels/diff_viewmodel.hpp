@@ -63,9 +63,14 @@ namespace gf::desktop
         Q_PROPERTY(bool isLoading READ isLoading NOTIFY isLoadingChanged)
         Q_PROPERTY(QString loadingFilePath READ loadingFilePath NOTIFY loadingFilePathChanged)
 
-        // Diff context control (`-U<n>`, default 10, -1 for full file)
+        // Diff context control (`-U<n>`, -1 for full file). Changing it affects only the file on screen:
+        // every other file opens with defaultContextLines (the user's setting).
         Q_PROPERTY(int contextLines READ contextLines WRITE setContextLines NOTIFY contextLinesChanged)
         Q_PROPERTY(bool isFullContext READ isFullContext NOTIFY contextLinesChanged)
+        // Defaults from the settings (WorkspaceSessionViewModel pushes them).
+        Q_PROPERTY(int defaultContextLines READ defaultContextLines NOTIFY diffDefaultsChanged)
+        Q_PROPERTY(bool defaultWrapCode READ defaultWrapCode NOTIFY diffDefaultsChanged)
+        Q_PROPERTY(bool defaultWrapMarkdown READ defaultWrapMarkdown NOTIFY diffDefaultsChanged)
 
         // Markdown preview & Rich Diff support
         Q_PROPERTY(bool isMarkdown READ isMarkdown NOTIFY diffLoaded)
@@ -144,6 +149,18 @@ namespace gf::desktop
 
         [[nodiscard]] int contextLines() const noexcept { return m_contextLines; }
         [[nodiscard]] bool isFullContext() const noexcept { return m_contextLines < 0; }
+        [[nodiscard]] int defaultContextLines() const noexcept { return m_defaultContextLines; }
+        [[nodiscard]] bool defaultWrapCode() const noexcept { return m_defaultWrapCode; }
+        [[nodiscard]] bool defaultWrapMarkdown() const noexcept { return m_defaultWrapMarkdown; }
+
+        /// Settings defaults. Each applies at once to the current state (and the diff on screen):
+        /// the user has just chosen it.
+        void setDefaultContextLines(int lines);
+        /// "inline" | "split" | "hunk"; other values are ignored.
+        void setDefaultViewMode(const QString& mode);
+        void setDefaultWrap(bool wrapCode, bool wrapMarkdown);
+        void setDefaultMarkdownRendered(bool rendered);
+        void setDefaultRichPreviewRendered(bool rendered);
         [[nodiscard]] bool isMarkdown() const noexcept { return m_isMarkdown; }
         [[nodiscard]] bool isMarkdownRendered() const noexcept { return m_isMarkdown && m_preferMarkdownRendered; }
         [[nodiscard]] QVariantList markdownBlocks() const noexcept { return m_markdownBlocks; }
@@ -227,6 +244,7 @@ namespace gf::desktop
         void blameLoaded();
         void viewModeChanged();
         void contextLinesChanged();
+        void diffDefaultsChanged();
         void maxDiffLinesChanged();
         void markdownRenderedChanged();
         void markdownDocumentChanged();
@@ -280,6 +298,8 @@ namespace gf::desktop
         void applyPreparedDiff(PreparedDiff& prepared);
         [[nodiscard]] bool isShowingDiff(const QString& repoPath, const QString& filePath, const QString& revision,
                                          const QString& scope, int contextLines, int maxDiffLines) const;
+        /// A different file (or revision) gets the default context; a reload of the same one keeps its own.
+        void resetContextForTarget(const QString& targetKey);
         void setLoading(bool loading);
         void setLoadingFilePath(const QString& filePath);
         void cancelPendingBlame();
@@ -305,6 +325,10 @@ namespace gf::desktop
         int m_contextLines = 10;
         int m_lastNonFullContextLines = 10;
         int m_lastContextLines = 10;
+        int m_defaultContextLines = 10;
+        bool m_defaultWrapCode = false;
+        bool m_defaultWrapMarkdown = true;
+        QString m_contextTargetKey; // file the current context belongs to (set when its load starts)
         int m_maxDiffLines = 5000;
         int m_lastMaxDiffLines = 5000;
         int m_additionsCount = 0;

@@ -15,6 +15,12 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kShowWorkspaces = "appearance.home.show_workspaces";
     inline constexpr std::string_view kMultiSelectScope = "commits.multi_select_scope";
     inline constexpr std::string_view kDiffMaxLines = "diff.max_lines";
+    inline constexpr std::string_view kDiffDefaultViewMode = "diff.default_view_mode";
+    inline constexpr std::string_view kDiffDefaultContextLines = "diff.default_context_lines";
+    inline constexpr std::string_view kDiffWrapCode = "diff.wrap_code";
+    inline constexpr std::string_view kDiffWrapMarkdown = "diff.wrap_markdown";
+    inline constexpr std::string_view kDiffMarkdownPreview = "diff.markdown_preview";
+    inline constexpr std::string_view kDiffSvgPreview = "diff.svg_preview";
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
 

@@ -423,6 +423,59 @@ namespace gf::desktop
         (void)reloadCurrentDiff();
     }
 
+    void DiffViewModel::setDefaultContextLines(int lines)
+    {
+        const int normalized = (lines < 0) ? -1 : std::min(lines, 5000);
+        if (m_defaultContextLines != normalized)
+        {
+            m_defaultContextLines = normalized;
+            emit diffDefaultsChanged();
+        }
+        setContextLines(normalized);
+    }
+
+    void DiffViewModel::setDefaultViewMode(const QString& mode)
+    {
+        if (mode != QStringLiteral("inline") && mode != QStringLiteral("split") && mode != QStringLiteral("hunk"))
+        {
+            return;
+        }
+        setViewMode(mode);
+    }
+
+    void DiffViewModel::setDefaultWrap(bool wrapCode, bool wrapMarkdown)
+    {
+        if (m_defaultWrapCode == wrapCode && m_defaultWrapMarkdown == wrapMarkdown) return;
+        m_defaultWrapCode = wrapCode;
+        m_defaultWrapMarkdown = wrapMarkdown;
+        emit diffDefaultsChanged();
+    }
+
+    void DiffViewModel::setDefaultMarkdownRendered(bool rendered)
+    {
+        setMarkdownRendered(rendered);
+    }
+
+    void DiffViewModel::setDefaultRichPreviewRendered(bool rendered)
+    {
+        setRichPreviewRendered(rendered);
+    }
+
+    void DiffViewModel::resetContextForTarget(const QString& targetKey)
+    {
+        if (targetKey == m_contextTargetKey) return;
+        m_contextTargetKey = targetKey;
+        if (m_defaultContextLines >= 0)
+        {
+            m_lastNonFullContextLines = m_defaultContextLines;
+        }
+        if (m_contextLines != m_defaultContextLines)
+        {
+            m_contextLines = m_defaultContextLines;
+            emit contextLinesChanged();
+        }
+    }
+
     void DiffViewModel::setMaxDiffLines(int maxLines)
     {
         const int normalized = (maxLines <= 0) ? 0 : std::max(kMinCustomMaxRenderedDiffLines, maxLines);
@@ -442,7 +495,8 @@ namespace gf::desktop
     {
         if (m_contextLines < 0)
         {
-            setContextLines(m_lastNonFullContextLines > 0 ? m_lastNonFullContextLines : 10);
+            setContextLines(m_lastNonFullContextLines > 0 ? m_lastNonFullContextLines
+                                                           : (m_defaultContextLines > 0 ? m_defaultContextLines : 10));
         }
         else
         {
@@ -847,6 +901,7 @@ namespace gf::desktop
         m_currentRevision.clear();
         m_lastScope.clear();
         m_lastFingerprint.reset();
+        m_contextTargetKey.clear(); // the next file, even the same one reopened, starts from the default context
         m_additionsCount = 0;
         m_deletionsCount = 0;
         m_totalDiffLines = 0;

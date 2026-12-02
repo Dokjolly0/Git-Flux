@@ -185,6 +185,80 @@ TEST_CASE (
         CHECK(mockOps.lastContextLinesRequested == 40);
     }
 
+    SECTION("Il contesto cambiato dalla toolbar vale solo per il file aperto: gli altri usano il default") {
+        gf::git::bo::DiffHunk hunk;
+        hunk.header = "@@ -1,1 +1,2 @@";
+        hunk.oldStartLine = 1;
+        hunk.newStartLine = 1;
+        hunk.lines = {
+            {.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 1, .newLineNumber = 1, .content = "a"},
+            {.kind = gf::git::bo::DiffLineKind::Addition, .oldLineNumber = std::nullopt, .newLineNumber = 2, .content = "b"}
+        };
+        mockOps.diffToReturn.additionsCount = 1;
+        mockOps.diffToReturn.hunks = {hunk};
+
+        diffVm.setDefaultContextLines(25);
+        CHECK(diffVm.defaultContextLines() == 25);
+        CHECK(diffVm.contextLines() == 25);
+
+        REQUIRE(diffVm.loadDiff(repoPath, "a.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // Toolbar change on a.cpp, kept by its reloads (refresh, staged/unstaged switch)
+        diffVm.setContextLines(3);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 3);
+        REQUIRE(diffVm.loadDiff(repoPath, "a.cpp", "staged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 3);
+
+        // Another file starts from the default again
+        REQUIRE(diffVm.loadDiff(repoPath, "b.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == 25);
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // The same file in another commit, too
+        diffVm.toggleFullContext();
+        REQUIRE(diffVm.waitForIdle());
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc123", "b.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // Reopening after close starts from the default
+        diffVm.setContextLines(50);
+        REQUIRE(diffVm.waitForIdle());
+        diffVm.clear();
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc123", "b.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // "Full file" as default
+        diffVm.setDefaultContextLines(-1);
+        REQUIRE(diffVm.waitForIdle());
+        REQUIRE(diffVm.loadDiff(repoPath, "c.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isFullContext());
+        CHECK(mockOps.lastContextLinesRequested == -1);
+    }
+
+    SECTION("I default di vista, a capo e anteprime arrivano dalle impostazioni") {
+        QSignalSpy defaultsSpy(&diffVm, &DiffViewModel::diffDefaultsChanged);
+        CHECK(diffVm.viewMode() == QStringLiteral("split"));
+        diffVm.setDefaultViewMode(QStringLiteral("hunk"));
+        CHECK(diffVm.viewMode() == QStringLiteral("hunk"));
+        diffVm.setDefaultViewMode(QStringLiteral("blame")); // not a valid default
+        CHECK(diffVm.viewMode() == QStringLiteral("hunk"));
+
+        CHECK_FALSE(diffVm.defaultWrapCode());
+        CHECK(diffVm.defaultWrapMarkdown());
+        diffVm.setDefaultWrap(true, false);
+        CHECK(diffVm.defaultWrapCode());
+        CHECK_FALSE(diffVm.defaultWrapMarkdown());
+        CHECK(defaultsSpy.count() == 1);
+    }
+
     SECTION("Markdown preview, TOC, blocchi box-drawing, Rich Diff e stato multi-riga negli hunk") {
         const std::string mdContent =
             "# Architettura\n"

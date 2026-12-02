@@ -72,6 +72,11 @@ namespace gf::desktop
         return fromCode(bo::toCode(m_settings.multiSelectScope));
     }
 
+    QString SettingsViewModel::diffDefaultViewMode() const
+    {
+        return fromCode(bo::toCode(m_settings.diffDefaultViewMode));
+    }
+
     bool SettingsViewModel::report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result)
     {
         const QString message = result ? QString() : QString::fromStdString(result.error().message);
@@ -134,6 +139,56 @@ namespace gf::desktop
         if (!report(m_service.setDiffMaxLines(clamped))) return;
         m_settings.diffMaxLines = clamped;
         emit diffMaxLinesChanged(clamped);
+    }
+
+    void SettingsViewModel::setDiffDefaultViewMode(const QString& mode)
+    {
+        const auto parsed = bo::parseDiffViewMode(mode.trimmed().toLower().toStdString());
+        if (!parsed || *parsed == m_settings.diffDefaultViewMode) return;
+        if (!report(m_service.setDiffDefaultViewMode(*parsed))) return;
+        m_settings.diffDefaultViewMode = *parsed;
+        emit diffDefaultViewModeChanged(diffDefaultViewMode());
+    }
+
+    void SettingsViewModel::setDiffDefaultContextLines(const int lines)
+    {
+        const int clamped = bo::clampDiffContextLines(lines);
+        if (clamped == m_settings.diffDefaultContextLines) return;
+        if (!report(m_service.setDiffDefaultContextLines(clamped))) return;
+        m_settings.diffDefaultContextLines = clamped;
+        emit diffDefaultContextLinesChanged(clamped);
+    }
+
+    void SettingsViewModel::setDiffWrapCode(const bool enabled)
+    {
+        if (enabled == m_settings.diffWrapCode) return;
+        if (!report(m_service.setDiffWrapCode(enabled))) return;
+        m_settings.diffWrapCode = enabled;
+        emit diffWrapCodeChanged(enabled);
+    }
+
+    void SettingsViewModel::setDiffWrapMarkdown(const bool enabled)
+    {
+        if (enabled == m_settings.diffWrapMarkdown) return;
+        if (!report(m_service.setDiffWrapMarkdown(enabled))) return;
+        m_settings.diffWrapMarkdown = enabled;
+        emit diffWrapMarkdownChanged(enabled);
+    }
+
+    void SettingsViewModel::setDiffMarkdownPreview(const bool enabled)
+    {
+        if (enabled == m_settings.diffMarkdownPreview) return;
+        if (!report(m_service.setDiffMarkdownPreview(enabled))) return;
+        m_settings.diffMarkdownPreview = enabled;
+        emit diffMarkdownPreviewChanged(enabled);
+    }
+
+    void SettingsViewModel::setDiffSvgPreview(const bool enabled)
+    {
+        if (enabled == m_settings.diffSvgPreview) return;
+        if (!report(m_service.setDiffSvgPreview(enabled))) return;
+        m_settings.diffSvgPreview = enabled;
+        emit diffSvgPreviewChanged(enabled);
     }
 
     void SettingsViewModel::setMultiDigitTabNumbers(const bool enabled)

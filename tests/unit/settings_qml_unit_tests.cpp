@@ -203,6 +203,46 @@ TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[un
     CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
 }
 
+TEST_CASE("Settings Commits page sets the diff defaults used by every diff viewer", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    page->setHeight(1350);
+    QTest::qWait(50);
+
+    auto& session = fx.bootstrap.workspaceSessionViewModel();
+    CHECK(session.diffViewer()->viewMode() == QStringLiteral("split"));
+    CHECK(session.commitDiffViewer()->contextLines() == 10);
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("Hunk")));
+    CHECK(fx.vm().diffDefaultViewMode() == QStringLiteral("hunk"));
+    CHECK(session.diffViewer()->viewMode() == QStringLiteral("hunk"));
+    CHECK(session.commitDiffViewer()->viewMode() == QStringLiteral("hunk"));
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("25")));
+    CHECK(fx.vm().diffDefaultContextLines() == 25);
+    CHECK(session.commitDiffViewer()->defaultContextLines() == 25);
+    CHECK(session.commitDiffViewer()->contextLines() == 25);
+
+    // Custom value
+    auto* customField = findItemByObjectName(page, QStringLiteral("diffDefaultContextCustomField"));
+    REQUIRE(customField != nullptr);
+    CHECK_FALSE(customField->isVisible());
+    auto* control = findItemByObjectName(page, QStringLiteral("diffDefaultContextControl"));
+    REQUIRE(control != nullptr);
+    SettingsUiFixture::click(fx.window, findItemByText(control, QStringLiteral("Custom")));
+    CHECK(customField->isVisible());
+    customField->setProperty("text", QStringLiteral("7"));
+    QMetaObject::invokeMethod(page, "applyCustomContext");
+    CHECK(fx.vm().diffDefaultContextLines() == 7);
+    CHECK(session.diffViewer()->contextLines() == 7);
+
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("diffWrapCodeCheck")));
+    CHECK(fx.vm().diffWrapCode());
+    CHECK(session.diffViewer()->defaultWrapCode());
+}
+
 TEST_CASE("Settings Appearance page switches the color theme", "[unit][settings][qml][appearance]")
 {
     SettingsUiFixture fx;

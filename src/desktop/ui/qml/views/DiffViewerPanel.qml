@@ -16,8 +16,9 @@ Rectangle {
     signal backRequested()
 
     readonly property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "Consolas"
-    property bool wrapMarkdown: true
-    property bool wrapCode: false
+    // Start from the settings defaults; the toolbar toggle overrides them until the defaults change again.
+    property bool wrapMarkdown: root.diffViewer ? root.diffViewer.defaultWrapMarkdown : true
+    property bool wrapCode: root.diffViewer ? root.diffViewer.defaultWrapCode : false
     readonly property bool isMarkdown: (root.diffViewer && root.diffViewer.isMarkdown === true)
     readonly property bool isSvgPreviewable: (root.diffViewer && root.diffViewer.isSvgPreviewable === true)
     readonly property bool effectiveWrap: isMarkdown ? wrapMarkdown : wrapCode
@@ -247,6 +248,11 @@ Rectangle {
 
     Connections {
         target: root.diffViewer
+
+        function onDiffDefaultsChanged() {
+            root.wrapMarkdown = root.diffViewer.defaultWrapMarkdown;
+            root.wrapCode = root.diffViewer.defaultWrapCode;
+        }
 
         function onContextLinesChanged() {
             const lv = root.activeVerticalListView();

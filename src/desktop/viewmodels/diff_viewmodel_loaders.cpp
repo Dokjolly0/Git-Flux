@@ -191,6 +191,7 @@ namespace gf::desktop
             diffScope = gf::git::bo::DiffScope::Untracked;
         }
 
+        resetContextForTarget(repoPath + QLatin1Char('\n') + filePath);
         const auto id = m_diffRequest.next();
         cancelPendingBlame();
         setLoadingFilePath(filePath);
@@ -365,6 +366,7 @@ namespace gf::desktop
             return false;
         }
 
+        resetContextForTarget(repoPath + QLatin1Char('\n') + commitSha + QLatin1Char('\n') + filePath);
         const auto id = m_diffRequest.next();
         cancelPendingBlame();
         setLoadingFilePath(filePath);
@@ -469,6 +471,8 @@ namespace gf::desktop
             return false;
         }
 
+        resetContextForTarget(repoPath + QLatin1Char('\n') + baseRevision + QStringLiteral("..") + headSha
+                              + QLatin1Char('\n') + filePath);
         const auto id = m_diffRequest.next();
         cancelPendingBlame();
         setLoadingFilePath(filePath);

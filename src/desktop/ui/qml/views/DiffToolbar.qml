@@ -304,7 +304,7 @@ Rectangle {
             iconColor: toolbarRoot.theme.borderFocus
             textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
             fontBold: isFull
-            text: (!toolbarRoot.diffViewer ? qsTr("Context: 10") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
+            text: (!toolbarRoot.diffViewer ? qsTr("Context") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
             onClicked: contextMenu.toggle()
 
             FluxMenu {
@@ -313,12 +313,19 @@ Rectangle {
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
                 ContextOptionItem {
+                    readonly property int defaultLines: toolbarRoot.diffViewer ? toolbarRoot.diffViewer.defaultContextLines : 10
+                    text: defaultLines < 0 ? qsTr("Default (full file)") : qsTr("Default (%1 lines)").arg(defaultLines)
+                    selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === defaultLines)
+                    onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(defaultLines)
+                }
+                FluxMenuSeparator {}
+                ContextOptionItem {
                     text: qsTr("3 lines (compact)")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 3)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(3)
                 }
                 ContextOptionItem {
-                    text: qsTr("10 lines (default)")
+                    text: qsTr("10 lines")
                     selected: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.contextLines === 10)
                     onTriggered: if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setContextLines(10)
                 }

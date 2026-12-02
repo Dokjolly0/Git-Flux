@@ -84,9 +84,11 @@ TEST_CASE("Setting keys are unique and namespaced", "[unit][settings][keys]")
     namespace k = gf::settings::bo::keys;
     const std::set<std::string_view> all{
         k::kLanguage, k::kCloneDefaultParentFolder, k::kShowRepositories, k::kShowGroups,
-        k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone};
+        k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone, k::kDiffMaxLines,
+        k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode, k::kDiffWrapMarkdown,
+        k::kDiffMarkdownPreview, k::kDiffSvgPreview};
 
-    REQUIRE(all.size() == 7);
+    REQUIRE(all.size() == 14);
     for (const auto key : all)
     {
         REQUIRE(key.find('.') != std::string_view::npos);
