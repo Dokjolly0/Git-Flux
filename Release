@@ -1,0 +1,14 @@
+Origin: GitFlux
+Label: Git Flux
+Suite: stable
+Codename: stable
+Components: main
+Architectures: amd64
+Date: Wed, 02 Dec 2026 13:56:37 +0000
+Description: Git Flux Official Debian & Ubuntu Package Repository
+SHA256:
+ 02d3524342206884a45d3399df522e87940376fef11396ca91c5d2a22a98963d 1082 Packages
+ 6653e0f38073cb24146e5acf53e0011bb857d6845b4c2c0e214d55bde65a08fe 593 Packages.gz
+MD5Sum:
+ ffe53ef912be607276bfcd1453dfea19 1082 Packages
+ f0e1fe89bf4f4ef99b78722d06067f1b 593 Packages.gz
