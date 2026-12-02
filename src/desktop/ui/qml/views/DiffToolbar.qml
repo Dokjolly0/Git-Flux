@@ -305,11 +305,12 @@ Rectangle {
             textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
             fontBold: isFull
             text: (!toolbarRoot.diffViewer ? qsTr("Context: 10") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
-            onClicked: contextMenu.open()
+            onClicked: contextMenu.toggle()
 
             FluxMenu {
                 id: contextMenu
                 y: contextBtn.height + 4
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
                 ContextOptionItem {
                     text: qsTr("3 lines (compact)")

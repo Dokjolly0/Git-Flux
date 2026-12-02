@@ -27,6 +27,14 @@ T.Menu {
         calculatedContentWidth = computeMaxItemWidth();
     }
 
+    function toggle() {
+        if (visible) {
+            close();
+        } else {
+            open();
+        }
+    }
+
     onAboutToShow: {
         updateContentWidth();
     }

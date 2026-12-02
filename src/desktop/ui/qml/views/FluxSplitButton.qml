@@ -99,11 +99,12 @@ Rectangle {
                     color: splitMenu.opened ? root.theme.borderFocus : root.theme.textSecondary
                 }
             }
-            onClicked: splitMenu.open()
+            onClicked: splitMenu.toggle()
 
             FluxMenu {
                 id: splitMenu
                 y: arrowBtn.height + 4
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
             }
         }
     }
