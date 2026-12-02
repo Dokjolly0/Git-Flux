@@ -4,7 +4,7 @@
 #include <QQmlEngine>
 #include <QString>
 #include <QTranslator>
-#include <QtLogging>
+#include <QDebug>
 
 namespace gf::desktop
 {

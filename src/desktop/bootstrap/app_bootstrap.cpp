@@ -14,7 +14,7 @@
 #include <QDir>
 #include <QFontDatabase>
 #include <QSettings>
-#include <QtLogging>
+#include <QDebug>
 #include <stdexcept>
 #include <QCoreApplication>
 
