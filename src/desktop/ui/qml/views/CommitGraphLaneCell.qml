@@ -1,5 +1,6 @@
 import QtQuick
 import "../themes"
+import GitFlux.Native
 
 Item {
     id: laneCell
@@ -22,68 +23,14 @@ Item {
 
     clip: true
 
-    Canvas {
+    CommitGraphRoutes {
         anchors.fill: parent
-        onWidthChanged: requestPaint()
-        property var routes: laneCell.graphRoutes || []
-        property int commitLane: laneCell.graphLane !== undefined ? laneCell.graphLane : 0
-
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = "round";
-
-            const laneWidth = 22;
-            const leftOffset = 14;
-            function laneX(lane) {
-                return leftOffset + lane * laneWidth;
-            }
-
-            const centerY = height / 2;
-
-            if (laneCell.structuredDecorations && laneCell.structuredDecorations.length > 0) {
-                ctx.setLineDash(laneCell.isStash ? [3, 3] : []);
-                ctx.strokeStyle = laneCell.isStash ? laneCell.theme.warning.toString() : (laneCell.graphColor || laneCell.theme.accentCyan.toString());
-                ctx.beginPath();
-                ctx.moveTo(0, centerY);
-                ctx.lineTo(laneX(commitLane), centerY);
-                ctx.stroke();
-            }
-
-            for (let i = 0; i < routes.length; ++i) {
-                const r = routes[i];
-                ctx.setLineDash(r.dashed === true ? [4, 3] : []);
-                ctx.strokeStyle = r.color || laneCell.theme.accentCyan.toString();
-                ctx.beginPath();
-
-                const x1 = laneX(r.fromLane);
-                const x2 = laneX(r.toLane);
-
-                if (r.type === 0) {
-                    ctx.moveTo(x1, 0);
-                    ctx.lineTo(x2, height);
-                } else if (r.type === 2) {
-                    if (r.fromLane === r.toLane) {
-                        ctx.moveTo(x1, 0);
-                        ctx.lineTo(x1, centerY);
-                    } else {
-                        ctx.moveTo(x1, 0);
-                        ctx.bezierCurveTo(x1, centerY * 0.5, x2, centerY * 0.5, x2, centerY);
-                    }
-                } else if (r.type === 1) {
-                    if (r.fromLane === r.toLane) {
-                        ctx.moveTo(x1, centerY);
-                        ctx.lineTo(x1, height);
-                    } else {
-                        ctx.moveTo(x1, centerY);
-                        ctx.bezierCurveTo(x1, centerY + (height - centerY) * 0.5, x2, centerY + (height - centerY) * 0.5, x2, height);
-                    }
-                }
-                ctx.stroke();
-            }
-            ctx.setLineDash([]);
-        }
+        routes: laneCell.graphRoutes || []
+        commitLane: laneCell.graphLane !== undefined ? laneCell.graphLane : 0
+        hasDecorations: Boolean(laneCell.structuredDecorations && laneCell.structuredDecorations.length > 0)
+        isStash: laneCell.isStash
+        connectorColor: laneCell.isStash ? laneCell.theme.warning : (laneCell.graphColor || laneCell.theme.accentCyan)
+        fallbackColor: laneCell.theme.accentCyan
     }
 
     // Lightweight horizontal connector into the node when showing the hover-only branch pill

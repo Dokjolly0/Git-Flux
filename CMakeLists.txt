@@ -333,6 +333,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_session_execution.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/theme/flux_icon_provider.cpp
+            src/desktop/qml/circular_avatar_mask_item.cpp
+            src/desktop/qml/commit_graph_routes_item.cpp
             src/desktop/qml/flux_icon_catalog.cpp
             src/desktop/qml/flux_shortcut_catalog.cpp
             src/desktop/qml/native_qml_types.cpp

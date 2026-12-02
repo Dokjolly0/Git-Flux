@@ -33,7 +33,10 @@ namespace gf::tests
         {
             qputenv("QML2_IMPORT_PATH", "C:/Qt/6.6.2/msvc2019_64/qml");
         }
-        qputenv("QT_QPA_PLATFORM", "offscreen");
+        if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        {
+            qputenv("QT_QPA_PLATFORM", "offscreen");
+        }
 #ifdef _WIN32
         // The offscreen platform looks for fonts in <Qt>/lib/fonts, which Qt no longer ships: without fonts every
         // text measures zero, and layout-dependent tests (text selection by drag, content height) fail.

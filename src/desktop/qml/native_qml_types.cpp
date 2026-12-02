@@ -1,5 +1,7 @@
 #include "desktop/qml/native_qml_types.hpp"
 
+#include "desktop/qml/circular_avatar_mask_item.hpp"
+#include "desktop/qml/commit_graph_routes_item.hpp"
 #include "desktop/qml/flux_icon_catalog.hpp"
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/smooth_scroll_registry.hpp"
@@ -28,6 +30,8 @@ namespace gf::desktop
             registerSingleton<FluxShortcutCatalog>("FluxShortcuts");
             registerSingleton<QmlUiUtils>("UiUtils");
             registerSingleton<SmoothScrollRegistry>("SmoothScrollRegistry");
+            qmlRegisterType<CommitGraphRoutesItem>(kUri, 1, 0, "CommitGraphRoutes");
+            qmlRegisterType<CircularAvatarMaskItem>(kUri, 1, 0, "CircularAvatarMask");
             qmlRegisterModule(kUri, 1, 0);
             return true;
         }();

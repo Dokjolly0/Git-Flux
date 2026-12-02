@@ -1,19 +1,23 @@
 import QtQuick
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: root
 
-    FluxTheme { id: theme }
+    // Reuse the global live theme (gfTheme) instead of instantiating a FluxTheme QObject per avatar delegate.
+    property var theme: null
+    readonly property var _theme: root.theme ? root.theme
+        : ((typeof gfTheme !== "undefined" && gfTheme) ? gfTheme : null)
 
     property string avatarUrl: ""
     property string initials: "??"
-    property color avatarColor: theme.accentBlue
-    property color maskColor: theme.canvas
+    property color avatarColor: _theme ? _theme.accentBlue : "#2563EB"
+    property color maskColor: _theme ? _theme.canvas : "#0B1120"
     property color ringColor: "transparent"
     property real ringWidth: 0
     property int initialsFontSize: 10
-    property color initialsColor: theme.selectionText
+    property color initialsColor: _theme ? _theme.selectionText : "#FFFFFF"
 
     radius: width / 2
     color: avatarImg.status === Image.Ready ? "transparent" : avatarColor
@@ -23,56 +27,19 @@ Rectangle {
         id: avatarImg
         anchors.fill: parent
         source: root.avatarUrl
+        sourceSize: Qt.size(64, 64)
+        asynchronous: true
         fillMode: Image.PreserveAspectCrop
         smooth: true
         mipmap: true
     }
 
-    Canvas {
-        id: maskCanvas
+    CircularAvatarMask {
         anchors.fill: parent
         visible: avatarImg.status === Image.Ready
-
-        onVisibleChanged: if (visible) requestPaint()
-        onAvailableChanged: if (available) requestPaint()
-        onWidthChanged: if (visible) requestPaint()
-        onHeightChanged: if (visible) requestPaint()
-
-        Connections {
-            target: root
-            function onMaskColorChanged() { maskCanvas.requestPaint(); }
-            function onRingColorChanged() { maskCanvas.requestPaint(); }
-            function onRingWidthChanged() { maskCanvas.requestPaint(); }
-        }
-
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            const cx = width / 2;
-            const cy = height / 2;
-            const r = Math.min(width, height) / 2 - 0.5;
-            if (r <= 0) return;
-
-            ctx.globalCompositeOperation = "source-over";
-            ctx.fillStyle = root.maskColor.toString();
-            ctx.fillRect(0, 0, width, height);
-
-            ctx.globalCompositeOperation = "destination-out";
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2, false);
-            ctx.closePath();
-            ctx.fillStyle = theme.shadowBase.toString();
-            ctx.fill();
-
-            if (root.ringWidth > 0 && root.ringColor.a > 0) {
-                ctx.globalCompositeOperation = "source-over";
-                ctx.beginPath();
-                ctx.arc(cx, cy, r - root.ringWidth / 2 + 0.5, 0, Math.PI * 2, false);
-                ctx.strokeStyle = root.ringColor.toString();
-                ctx.lineWidth = root.ringWidth;
-                ctx.stroke();
-            }
-        }
+        maskColor: root.maskColor
+        ringColor: root.ringColor
+        ringWidth: root.ringWidth
     }
 
     Text {

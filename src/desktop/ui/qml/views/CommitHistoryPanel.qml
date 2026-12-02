@@ -189,13 +189,11 @@ Rectangle {
                     return;
                 }
             } else {
-                for (let i = 0; i < rowCount; ++i) {
-                    const c = model.getCommit(i);
-                    if (c && c.sha === prevSha) {
-                        commitGraphTable.setCurrentIndexOnly(i);
-                        root.selectedCommit = c;
-                        return;
-                    }
+                const idx = model.indexOfSha(prevSha);
+                if (idx >= 0) {
+                    commitGraphTable.setCurrentIndexOnly(idx);
+                    root.selectedCommit = model.getCommit(idx);
+                    return;
                 }
             }
         }

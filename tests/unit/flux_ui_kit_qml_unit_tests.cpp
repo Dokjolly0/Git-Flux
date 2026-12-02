@@ -305,5 +305,78 @@ TEST_CASE("Flux UI Kit QML components load and instantiate cleanly", "[qml][ui]"
         qInstallMessageHandler(prevHandler);
         panelItem->setParentItem(nullptr);
     }
+
+    SECTION("Native Scene Graph items (CommitGraphRoutes and CircularAvatarMask) instantiate without QML Canvas")
+    {
+        QQmlComponent probe(&engine);
+        probe.setData(R"(
+            import QtQuick
+            import GitFlux.Native
+            import "views"
+            import "themes"
+
+            Item {
+                width: 240
+                height: 80
+                FluxTheme { id: theme }
+
+                CommitGraphLaneCell {
+                    objectName: "laneCell"
+                    width: 120
+                    height: 36
+                    theme: theme
+                    sha: "abc1234"
+                    graphLane: 1
+                    graphColor: "#06B6D4"
+                    structuredDecorations: [{ name: "main", type: "local", isHead: true }]
+                    graphRoutes: [
+                        { fromLane: 0, toLane: 0, color: "#06B6D4", type: 0, dashed: false },
+                        { fromLane: 1, toLane: 0, color: "#A855F7", type: 1, dashed: true }
+                    ]
+                }
+
+                FluxAvatarBadge {
+                    objectName: "avatarBadge"
+                    x: 130
+                    width: 32
+                    height: 32
+                    initials: "GF"
+                    ringColor: "#06B6D4"
+                    ringWidth: 1.5
+                }
+            }
+        )", QUrl::fromLocalFile(QString::fromStdString((qmlBaseDir / "NativeGraphProbe.qml").string())));
+
+        INFO("QML errors: " << probe.errorString().toStdString());
+        REQUIRE(probe.isReady());
+        std::unique_ptr<QObject> root(probe.create());
+        REQUIRE(root != nullptr);
+
+        auto* laneCell = root->findChild<QQuickItem*>(QStringLiteral("laneCell"));
+        auto* avatarBadge = root->findChild<QQuickItem*>(QStringLiteral("avatarBadge"));
+        REQUIRE(laneCell != nullptr);
+        REQUIRE(avatarBadge != nullptr);
+
+        // Neither component should instantiate a heavy QML Canvas anymore
+        auto containsCanvas = [](QQuickItem* parent)
+        {
+            std::function<bool(QQuickItem*)> walk = [&](QQuickItem* it) -> bool
+            {
+                if (!it) return false;
+                if (QString::fromLatin1(it->metaObject()->className()).contains(QLatin1String("Canvas")))
+                {
+                    return true;
+                }
+                for (auto* c : it->childItems())
+                {
+                    if (walk(c)) return true;
+                }
+                return false;
+            };
+            return walk(parent);
+        };
+        CHECK_FALSE(containsCanvas(laneCell));
+        CHECK_FALSE(containsCanvas(avatarBadge));
+    }
 }
 

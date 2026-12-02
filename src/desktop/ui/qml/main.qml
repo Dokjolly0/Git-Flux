@@ -149,11 +149,24 @@ ApplicationWindow {
 
     // Whatever closed the last tab (tab close button, group close, shortcuts), the session view has nothing
     // left to show: go back to the Home. Handled here and not in the tab delegate, which is destroyed by the close.
+    Timer {
+        id: idleGcTimer
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (appWindow.currentView === "home"
+                && (typeof workspaceSessionVm === "undefined" || !workspaceSessionVm || !workspaceSessionVm.hasOpenTabs)) {
+                gc();
+            }
+        }
+    }
+
     Connections {
         target: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
         function onTabsChanged() {
             if (appWindow.currentView === "session" && !workspaceSessionVm.hasOpenTabs) {
                 appWindow.currentView = "home";
+                idleGcTimer.restart();
             }
         }
     }

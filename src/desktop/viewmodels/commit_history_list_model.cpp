@@ -566,6 +566,18 @@ namespace gf::desktop
         computeBranchCommitCounts();
         computeInferredBranches();
         applyWipAndRebuild();
+        if (m_rawCommits.empty())
+        {
+            m_rawCommits.shrink_to_fit();
+            m_commits.shrink_to_fit();
+            m_graphItems.shrink_to_fit();
+            m_branchCommitCounts.rehash(0);
+            m_inferredBranches.rehash(0);
+            m_rawShaToIdx.rehash(0);
+            m_rawParentsIdx.shrink_to_fit();
+            m_reachableCountCache.rehash(0);
+            m_reachableVisitStamp.shrink_to_fit();
+        }
         endResetModel();
         indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
