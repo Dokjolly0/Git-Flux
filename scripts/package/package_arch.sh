@@ -41,6 +41,7 @@ arch = ${ARCH}
 license = MIT
 depend = qt6-base
 depend = qt6-declarative
+depend = qt6-svg
 depend = git
 EOF
 
@@ -54,7 +55,7 @@ pkgbuild_sha256sum = 0
 builddate = ${BUILD_DATE}
 packager = GitFlux Team <support@gitflux.org>
 buildenv = (check !sign)
-installed = qt6-base qt6-declarative git
+installed = qt6-base qt6-declarative qt6-svg git
 EOF
 
 # Create tar.zst archive with Arch package format

@@ -1,12 +1,17 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
+import "../themes"
 
 ScrollBar {
     id: control
 
+    readonly property FluxTheme theme: FluxTheme {}
+
+    readonly property Flickable flickableParent: control.parent as Flickable
+
     policy: ScrollBar.AsNeeded
     hoverEnabled: true
-    active: hovered || pressed || recentlyScrolled || ((control.parent && control.parent.moving) === true) || ((control.parent && control.parent.flicking) === true)
+    active: hovered || pressed || recentlyScrolled || (flickableParent ? (flickableParent.moving || flickableParent.flicking) : false)
 
     // SmoothWheelScroller moves contentX/contentY directly, which doesn't set the
     // Flickable's moving/flicking flags: light the bar up on position changes too.
@@ -38,8 +43,8 @@ ScrollBar {
         visible: control.needed
 
         color: control.pressed
-            ? "#00E5FF"
-            : (control.hovered ? "#38BDF8" : "#475569")
+            ? control.theme.accentCyan
+            : (control.hovered ? control.theme.borderFocus : control.theme.textPlaceholder)
         opacity: control.active ? 0.85 : 0.35
 
         Behavior on opacity {

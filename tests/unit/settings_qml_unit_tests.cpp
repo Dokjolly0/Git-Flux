@@ -1,0 +1,427 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/i18n/language_manager.hpp"
+#include "desktop/theme/theme_palette.hpp"
+#include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/qt_test_app.hpp"
+
+#include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTest>
+
+#include <filesystem>
+#include <memory>
+
+using gf::desktop::AppBootstrap;
+using gf::desktop::SettingsViewModel;
+using gf::settings::bo::AppLanguage;
+
+namespace
+{
+    std::filesystem::path qmlViewsDir()
+    {
+        return std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui" /
+               "qml" / "views";
+    }
+
+    /// First item (pre-order) whose "text" property equals `text`: the control comes before its content.
+    QQuickItem* findItemByText(QQuickItem* root, const QString& text)
+    {
+        if (root->property("text").toString() == text)
+        {
+            return root;
+        }
+        for (QQuickItem* child : root->childItems())
+        {
+            if (auto* found = findItemByText(child, text))
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    QQuickItem* findItemByObjectName(QQuickItem* root, const QString& name)
+    {
+        if (root->objectName() == name)
+        {
+            return root;
+        }
+        for (QQuickItem* child : root->childItems())
+        {
+            if (auto* found = findItemByObjectName(child, name))
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    struct SettingsUiFixture
+    {
+        AppBootstrap bootstrap{":memory:"};
+        std::unique_ptr<QQmlApplicationEngine> engine;
+        QQuickWindow window;
+
+        SettingsUiFixture()
+        {
+            gf::tests::ensureQtApp();
+            QQuickStyle::setStyle(QStringLiteral("Basic"));
+            bootstrap.initialize();
+            engine = std::make_unique<QQmlApplicationEngine>();
+            bootstrap.registerWithQml(*engine);
+            window.resize(760, 480);
+            window.show();
+        }
+
+        SettingsViewModel& vm() { return bootstrap.settingsViewModel(); }
+
+        /// Creates a page/component with `settingsVm` set and shows it inside the test window.
+        QQuickItem* createPage(const char* fileName)
+        {
+            const QString path = QString::fromStdString((qmlViewsDir() / fileName).string());
+            QQmlComponent component(engine.get(), QUrl::fromLocalFile(path));
+            INFO("QML errors for " << fileName << ": " << component.errorString().toStdString());
+            REQUIRE(component.isReady());
+
+            auto* object = component.createWithInitialProperties(
+                {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&vm()))}});
+            REQUIRE(object != nullptr);
+            auto* item = qobject_cast<QQuickItem*>(object);
+            REQUIRE(item != nullptr);
+            item->setParentItem(window.contentItem());
+            item->setWidth(700);
+            item->setHeight(420);
+            return item;
+        }
+
+        static void click(QQuickWindow& window, QQuickItem* item)
+        {
+            REQUIRE(item != nullptr);
+            const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        }
+    };
+} // namespace
+
+TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))}}));
+    REQUIRE(modal != nullptr);
+    CHECK(modal->property("currentArea").toInt() == 0);
+    CHECK(modal->property("areas").toList().size() == 4);
+}
+
+TEST_CASE("Settings General page changes and persists the language", "[unit][settings][qml][i18n]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    REQUIRE(fx.bootstrap.languageManager() != nullptr);
+
+    auto* italian = findItemByText(page, QStringLiteral("Italiano"));
+    REQUIRE(italian != nullptr);
+    CHECK(findItemByText(page, QStringLiteral("English")) != nullptr);
+
+    SettingsUiFixture::click(fx.window, italian);
+
+    CHECK(fx.vm().language() == QStringLiteral("it"));
+    CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::Italian);
+    CHECK(fx.bootstrap.settingsService().loadAll()->language == AppLanguage::Italian);
+
+    SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("English")));
+    CHECK(fx.vm().language() == QStringLiteral("en"));
+    CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::English);
+}
+
+TEST_CASE("Settings Appearance page toggles Home columns and keeps one visible", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsAppearancePage.qml");
+
+    auto* groups = findItemByText(page, QStringLiteral("Groups"));
+    auto* repositories = findItemByText(page, QStringLiteral("Repositories"));
+    auto* workspaces = findItemByText(page, QStringLiteral("Workspaces"));
+    REQUIRE(groups != nullptr);
+    REQUIRE(repositories != nullptr);
+    REQUIRE(workspaces != nullptr);
+    CHECK(groups->property("checked").toBool());
+
+    SettingsUiFixture::click(fx.window, groups);
+    CHECK_FALSE(fx.vm().showGroups());
+    CHECK_FALSE(groups->property("checked").toBool());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->showGroups);
+
+    SettingsUiFixture::click(fx.window, repositories);
+    CHECK_FALSE(fx.vm().showRepositories());
+
+    // The last visible column cannot be hidden: the checkbox snaps back.
+    SettingsUiFixture::click(fx.window, workspaces);
+    CHECK(fx.vm().showWorkspaces());
+    CHECK(workspaces->property("checked").toBool());
+    CHECK_FALSE(fx.vm().lastError().isEmpty());
+
+    // Changes made elsewhere (e.g. from the Home top bar) are reflected in the page.
+    fx.vm().setShowGroups(true);
+    CHECK(groups->property("checked").toBool());
+}
+
+TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    auto* single = findItemByText(page, QStringLiteral("Single branch"));
+    auto* cross = findItemByText(page, QStringLiteral("Cross-branch"));
+    REQUIRE(single != nullptr);
+    REQUIRE(cross != nullptr);
+
+    // The current value is visibly marked as selected.
+    CHECK(single->property("selected").toBool());
+    CHECK_FALSE(cross->property("selected").toBool());
+
+    SettingsUiFixture::click(fx.window, cross);
+    CHECK(fx.vm().multiSelectScope() == QStringLiteral("cross_branch"));
+    CHECK(cross->property("selected").toBool());
+    CHECK_FALSE(single->property("selected").toBool());
+    CHECK(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
+
+    SettingsUiFixture::click(fx.window, single);
+    CHECK(fx.vm().multiSelectScope() == QStringLiteral("single_branch"));
+    CHECK(single->property("selected").toBool());
+    CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
+}
+
+TEST_CASE("Settings Appearance page switches the color theme", "[unit][settings][qml][appearance]")
+{
+    SettingsUiFixture fx;
+    auto& themeManager = fx.bootstrap.themeManager();
+    REQUIRE(themeManager.activeThemeId() == QStringLiteral("dark"));
+
+    auto* page = fx.createPage("SettingsAppearancePage.qml");
+    auto* dark = findItemByText(page, QStringLiteral("Dark"));
+    auto* light = findItemByText(page, QStringLiteral("Light"));
+    REQUIRE(dark != nullptr);
+    REQUIRE(light != nullptr);
+    CHECK(dark->property("selected").toBool());
+
+    SettingsUiFixture::click(fx.window, light);
+    CHECK(fx.vm().theme() == QStringLiteral("light"));
+    CHECK(light->property("selected").toBool());
+    CHECK_FALSE(dark->property("selected").toBool());
+    CHECK(themeManager.activeThemeId() == QStringLiteral("light"));
+    CHECK_FALSE(themeManager.isDark());
+    CHECK(fx.bootstrap.settingsService().loadAll()->theme == gf::settings::bo::AppTheme::Light);
+
+    SettingsUiFixture::click(fx.window, dark);
+    CHECK(themeManager.activeThemeId() == QStringLiteral("dark"));
+}
+
+TEST_CASE("The settings modal is global and bound to the real SettingsViewModel", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+
+    const QString path = QString::fromStdString((qmlViewsDir().parent_path() / "main.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+
+    auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
+    REQUIRE(modal != nullptr);
+    CHECK(modal->property("settingsVm").value<QObject*>() == &fx.vm());
+    CHECK_FALSE(modal->property("visible").toBool());
+
+    // The Home hub no longer owns a modal of its own.
+    auto* dialogs = window->findChild<QObject*>(QStringLiteral("hubDialogs"));
+    REQUIRE(dialogs != nullptr);
+    CHECK(dialogs->findChild<QObject*>(QStringLiteral("settingsModal")) == nullptr);
+
+    // WorkspaceSessionView is loaded lazily on first session open, not while on the Home.
+    CHECK(window->findChild<QObject*>(QStringLiteral("sessionSettingsButton")) == nullptr);
+    window->setProperty("currentView", QStringLiteral("session"));
+
+    // The session tab bar exposes a settings button that opens the same modal.
+    auto* sessionButton = window->findChild<QObject*>(QStringLiteral("sessionSettingsButton"));
+    REQUIRE(sessionButton != nullptr);
+    QMetaObject::invokeMethod(sessionButton, "clicked");
+    CHECK(modal->property("visible").toBool());
+}
+
+TEST_CASE("Settings Shortcuts page turns on multi-digit tab numbers and sets the wait", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    // The mode sits with the tab shortcuts, no longer in General
+    auto* general = fx.createPage("SettingsGeneralPage.qml");
+    CHECK(findItemByObjectName(general, QStringLiteral("multiDigitTabNumbersCheck")) == nullptr);
+    delete general;
+
+    fx.window.resize(760, 1600);
+    auto* page = fx.createPage("SettingsShortcutsPage.qml");
+    page->setHeight(1580);
+    QTest::qWait(30);
+
+    auto* check = findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck"));
+    auto* delay = findItemByObjectName(page, QStringLiteral("tabNumberDelaySelector"));
+    REQUIRE(check != nullptr);
+    REQUIRE(delay != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+    CHECK_FALSE(delay->isVisible()); // the wait only matters once the mode is on
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().multiDigitTabNumbers());
+    CHECK(fx.bootstrap.workspaceSessionViewModel().multiDigitTabNumbers());
+    QTest::qWait(30);
+    REQUIRE(delay->isVisible());
+
+    auto* ms800 = findItemByText(delay, QStringLiteral("800 ms"));
+    REQUIRE(ms800 != nullptr);
+    SettingsUiFixture::click(fx.window, ms800);
+    CHECK(fx.vm().tabNumberDelayMs() == 800);
+    CHECK(fx.bootstrap.settingsService().loadAll()->tabNumberDelayMs == 800);
+
+    // The description names the current keys, customizations included
+    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    REQUIRE(catalog != nullptr);
+    const QString ctrl1 = QKeySequence(QStringLiteral("Ctrl+1")).toString(QKeySequence::NativeText);
+    CHECK(page->property("tabNumbersDescription").toString().contains(ctrl1));
+    QString error;
+    QMetaObject::invokeMethod(catalog, "setKeys", Q_RETURN_ARG(QString, error), Q_ARG(QString, "tabs.goTo1"),
+                              Q_ARG(QStringList, QStringList{QStringLiteral("Alt+1")}));
+    REQUIRE(error.isEmpty());
+    const QString description = page->property("tabNumbersDescription").toString();
+    CHECK(description.contains(QKeySequence(QStringLiteral("Alt+1")).toString(QKeySequence::NativeText)));
+    CHECK_FALSE(description.contains(ctrl1));
+
+    // The search keeps the mode visible when it matches it
+    auto* search = findItemByObjectName(page, QStringLiteral("shortcutSearchField"));
+    REQUIRE(search != nullptr);
+    search->setProperty("text", QStringLiteral("multi-digit"));
+    QTest::qWait(30);
+    CHECK(findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck")) != nullptr);
+    CHECK(page->property("groups").toList().size() == 1);
+}
+
+namespace
+{
+    QVariantMap storedShortcuts(SettingsUiFixture& fx)
+    {
+        return fx.vm().shortcutOverrides();
+    }
+
+    QStringList currentKeys(QObject* catalog, const QString& id)
+    {
+        QStringList keys;
+        QMetaObject::invokeMethod(catalog, "editableKeys", Q_RETURN_ARG(QStringList, keys), Q_ARG(QString, id));
+        return keys;
+    }
+} // namespace
+
+TEST_CASE("Settings Shortcuts page records keys and moves a key used by another command",
+          "[unit][settings][qml][shortcuts]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 1600);
+    auto* page = fx.createPage("SettingsShortcutsPage.qml");
+    page->setHeight(1580);
+    fx.window.requestActivate();
+    QTest::qWait(50);
+
+    auto* catalog = fx.engine->singletonInstance<QObject*>("GitFlux.Native", "FluxShortcuts");
+    REQUIRE(catalog != nullptr);
+    const QString closeAll = QStringLiteral("tabs.closeAll");
+
+    // "+" starts a recording; modifiers alone do not end it, the first real key does
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    auto* recorder = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
+    REQUIRE(recorder != nullptr);
+    CHECK(recorder->hasActiveFocus());
+    QTest::keyPress(&fx.window, Qt::Key_Control, Qt::ControlModifier);
+    CHECK(recorder->property("heldModifiers").toString().size() > 0);
+    QTest::keyClick(&fx.window, Qt::Key_K, Qt::ControlModifier | Qt::AltModifier);
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll) == QStringList({QStringLiteral("Ctrl+Shift+W"), QStringLiteral("Ctrl+Alt+K")}));
+    CHECK(storedShortcuts(fx).value(closeAll).toString() == QStringLiteral(R"(["Ctrl+Shift+W","Ctrl+Alt+K"])"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->shortcutOverrides.contains("tabs.closeAll"));
+    CHECK(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr);
+
+    // A key without Ctrl / Alt / Meta is refused and the recording goes on; Esc cancels it
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    QTest::keyClick(&fx.window, Qt::Key_J);
+    QTest::qWait(20);
+    CHECK(page->property("messageIsError").toBool());
+    REQUIRE(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) != nullptr);
+    QTest::keyClick(&fx.window, Qt::Key_Escape);
+    QTest::qWait(20);
+    CHECK(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr);
+    CHECK(currentKeys(catalog, closeAll).size() == 2);
+
+    // Ctrl+W belongs to "Close the active tab": the page asks, Replace moves the key
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
+    QTest::qWait(20);
+    QTest::keyClick(&fx.window, Qt::Key_W, Qt::ControlModifier);
+    QTest::qWait(20);
+    CHECK(page->property("pendingConflict").toMap().value(QStringLiteral("id")).toString() == closeAll);
+    CHECK(currentKeys(catalog, closeAll).size() == 2);
+    auto* replace = findItemByObjectName(page, QStringLiteral("replaceConflictButton_tabs.closeAll"));
+    REQUIRE(replace != nullptr);
+    REQUIRE(replace->isVisible());
+    SettingsUiFixture::click(fx.window, replace);
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll).contains(QStringLiteral("Ctrl+W")));
+    CHECK(currentKeys(catalog, QStringLiteral("tabs.closeActive")).isEmpty());
+
+    // Back to the defaults for one command; the other customization (no key for closeActive) stays
+    auto* resetAll = findItemByObjectName(page, QStringLiteral("shortcutResetAllButton"));
+    REQUIRE(resetAll != nullptr);
+    CHECK(resetAll->isEnabled());
+    SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("resetKeysButton_tabs.closeAll")));
+    QTest::qWait(20);
+    CHECK(currentKeys(catalog, closeAll) == QStringList{QStringLiteral("Ctrl+Shift+W")});
+    CHECK(storedShortcuts(fx).keys() == QStringList{QStringLiteral("tabs.closeActive")});
+    QString resetError;
+    QMetaObject::invokeMethod(catalog, "resetAll", Q_RETURN_ARG(QString, resetError));
+    CHECK(resetError.isEmpty());
+    QTest::qWait(20);
+    CHECK(storedShortcuts(fx).isEmpty());
+    CHECK_FALSE(resetAll->isEnabled());
+}
+
+TEST_CASE("The shortcut cheat sheet lists the keys and leads to their settings", "[unit][settings][qml][shortcuts]")
+{
+    SettingsUiFixture fx;
+
+    const QString path = QString::fromStdString((qmlViewsDir().parent_path() / "main.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+
+    auto* sheet = window->findChild<QObject*>(QStringLiteral("shortcutCheatSheet"));
+    auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
+    REQUIRE(sheet != nullptr);
+    REQUIRE(modal != nullptr);
+    CHECK(sheet->property("groups").toList().size() == 4);
+
+    QMetaObject::invokeMethod(sheet, "open");
+    CHECK(sheet->property("visible").toBool());
+    QMetaObject::invokeMethod(sheet, "customizeRequested");
+    CHECK_FALSE(sheet->property("visible").toBool());
+    CHECK(modal->property("visible").toBool());
+    CHECK(modal->property("currentArea").toInt() == 3);
+}

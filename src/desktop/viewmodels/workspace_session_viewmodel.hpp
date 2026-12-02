@@ -1,11 +1,14 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
+#include <QTimer>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "desktop/services/serial_git_executor.hpp"
@@ -14,6 +17,7 @@
 #include "desktop/viewmodels/conflict_resolver_viewmodel.hpp"
 #include "desktop/viewmodels/diff_viewmodel.hpp"
 #include "desktop/viewmodels/stash_manager_viewmodel.hpp"
+#include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/working_tree_viewmodel.hpp"
 
 namespace gf::repositories::bl
@@ -29,6 +33,11 @@ namespace gf::groups::bl
 namespace gf::workspaces::bl
 {
     class WorkspaceService;
+}
+
+namespace gf::session::bl
+{
+    class SessionStateService;
 }
 
 namespace gf::git::bo
@@ -52,6 +61,8 @@ namespace gf::git::bl
 
 namespace gf::desktop
 {
+    class SettingsViewModel;
+
     class WorkspaceSessionViewModel final : public QObject
     {
         Q_OBJECT
@@ -59,10 +70,12 @@ namespace gf::desktop
         Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
         Q_PROPERTY(QVariantList tabClusters READ tabClusters NOTIFY tabsChanged)
         Q_PROPERTY(int activeTabIndex READ activeTabIndex WRITE setActiveTabIndex NOTIFY activeTabChanged)
-        Q_PROPERTY(QString activeRepoId READ activeRepoId NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoName READ activeRepoName NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
         Q_PROPERTY(bool hasOpenTabs READ hasOpenTabs NOTIFY tabsChanged)
+        Q_PROPERTY(bool canReopenClosedTabs READ canReopenClosedTabs NOTIFY closedTabsChanged)
+        // Settings > General > Tabs: Ctrl+digits read multi-digit tab numbers
+        Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers NOTIFY tabNumberModeChanged)
         Q_PROPERTY(QString currentGroupName READ currentGroupName NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString currentGroupColor READ currentGroupColor NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString sessionKind READ sessionKind NOTIFY currentGroupNameChanged)
@@ -74,6 +87,7 @@ namespace gf::desktop
         Q_PROPERTY(BranchManagerViewModel* branchManager READ branchManager CONSTANT)
         Q_PROPERTY(StashManagerViewModel* stashManager READ stashManager CONSTANT)
         Q_PROPERTY(ConflictResolverViewModel* conflictResolver READ conflictResolver CONSTANT)
+        Q_PROPERTY(TerminalSessionViewModel* terminal READ terminal NOTIFY terminalChanged)
         Q_PROPERTY(bool isRebaseInProgress READ isRebaseInProgress NOTIFY rebaseStatusChanged)
 
     public:
@@ -113,16 +127,25 @@ namespace gf::desktop
         ~WorkspaceSessionViewModel() override = default;
 
         void setGroupService(groups::bl::GroupService* groupService) noexcept { m_groupService = groupService; }
+        /// Source of the tab number mode (multi-digit numbers and the wait for the second digit) and of the
+        /// "restore last session" option.
+        void setSettingsViewModel(SettingsViewModel* settings);
+        /// Where the open tabs are saved for the next startup; without it nothing is saved or restored.
+        void setSessionStateService(session::bl::SessionStateService* service) noexcept { m_sessionState = service; }
+        [[nodiscard]] bool multiDigitTabNumbers() const;
+        void setTerminalViewModel(TerminalSessionViewModel* terminalVm);
+
+        [[nodiscard]] TerminalSessionViewModel* terminal() const noexcept { return m_terminalVm; }
 
         [[nodiscard]] QVariantList tabs() const;
         [[nodiscard]] QVariantList tabClusters() const;
         [[nodiscard]] int activeTabIndex() const noexcept { return m_activeTabIndex; }
         void setActiveTabIndex(int index);
 
-        [[nodiscard]] QString activeRepoId() const;
         [[nodiscard]] QString activeRepoName() const;
         [[nodiscard]] QString activeRepoPath() const;
         [[nodiscard]] bool hasOpenTabs() const noexcept { return !m_tabs.empty(); }
+        [[nodiscard]] bool canReopenClosedTabs() const noexcept { return !m_closedTabs.empty(); }
         [[nodiscard]] QString currentGroupName() const noexcept { return m_currentGroupName; }
         [[nodiscard]] QString currentGroupColor() const noexcept { return m_currentGroupColor; }
         [[nodiscard]] QString sessionKind() const noexcept { return m_sessionKind; }
@@ -144,20 +167,47 @@ namespace gf::desktop
     Q_INVOKABLE void openWorkspace(const QString& workspaceId);
     Q_INVOKABLE void closeTab(int index);
     Q_INVOKABLE void closeAllTabs();
+        /// Closes every tab clustered under groupId (tabs whose primary group is groupId).
+        Q_INVOKABLE void closeTabsInGroup(const QString& groupId);
+        /// Closes the group cluster of the active tab; false when the active tab is ungrouped.
+        Q_INVOKABLE bool closeActiveGroupTabs();
+        /// Opens, as extra tabs, the members of groupId that are not open yet (in the group's order).
+        Q_INVOKABLE void openMissingGroupMembers(const QString& groupId);
+        /// Opens one repository as an extra tab (a missing member picked from the group chip menu).
+        Q_INVOKABLE void openGroupMember(const QString& repoId);
+        /// Reopens what the user closed last: a tab, a whole group, or all tabs. Several calls go back in time.
+        /// False when there is nothing to reopen.
+        Q_INVOKABLE bool reopenClosedTabs();
+        /// Activates the tab `step` places after the active one (-1: previous), in the order shown by the tab bar
+        /// (grouped by cluster), wrapping around.
+        Q_INVOKABLE void activateAdjacentTab(int step);
+        /// Activates the tab at `position` (0-based) in the tab bar's order; -1 is the last one. False if out of range.
+        Q_INVOKABLE bool activateTabAtPosition(int position);
+        /// Tab indexes in the order the tab bar shows them.
+        [[nodiscard]] std::vector<int> visualTabOrder() const;
+        /// Ctrl+<digit> pressed (0-9). Default mode: 1-8 = tab at that position, 9 = last tab, 0 = nothing.
+        /// Multi-digit mode: positions with any number of tabs. A digit that can start a valid two-digit number
+        /// (e.g. 1 with 12 tabs) waits for a second Ctrl+<digit> (Settings delay); otherwise it jumps at once.
+        Q_INVOKABLE void typeTabNumberDigit(int digit);
+        /// Startup: reopens the tabs open at the last exit (workspace, group or single tabs), unless the setting
+        /// is off or tabs are already open. Repositories no longer registered or whose folder is gone are
+        /// skipped. True when at least one tab was reopened.
+        Q_INVOKABLE bool restoreLastSession();
+        /// Saves the open tabs now. Changes are otherwise saved shortly after they happen; call before exiting.
+        void flushSessionState();
     Q_INVOKABLE void refreshActiveTab();
-    Q_INVOKABLE void refreshTabGroups();
+        void refreshTabGroups();
     Q_INVOKABLE void checkWorkingTreeUpdates();
 
         /// Test helper: processes events until this session and its viewmodels have no git work
         /// queued or running.
         bool waitForIdle(int timeoutMs = 10000);
 
-        // Rebase (asynchronous: outcome via rebaseSucceeded / rebaseConflictDetected / rebaseFailed)
-    Q_INVOKABLE bool startRebase(const QString& upstream, const QString& onto = {});
+        // Rebase (asynchronous: outcome via rebaseSucceeded)
+        bool startRebase(const QString& upstream, const QString& onto = {});
     Q_INVOKABLE bool continueRebase();
     Q_INVOKABLE bool skipRebase();
     Q_INVOKABLE bool abortRebase();
-    Q_INVOKABLE void checkRebaseStatus();
 
         // Conflict Resolver
     Q_INVOKABLE bool openConflictResolver(const QString& relativePath);
@@ -165,30 +215,55 @@ namespace gf::desktop
         signals :
 
         void tabsChanged();
+        void closedTabsChanged();
+        void tabNumberModeChanged();
         void activeTabChanged();
         void currentGroupNameChanged();
+        void terminalChanged();
         void rebaseStatusChanged();
         void rebaseSucceeded(const QString& message);
-        void rebaseConflictDetected();
-        void rebaseFailed(const QString& message);
 
     private:
+        [[nodiscard]] QString activeRepoId() const;
+        void checkRebaseStatus();
         [[nodiscard]] QVariantMap buildTabVariantMap(const SessionTabItem& item, int tabIndex) const;
         void populateTabGroups(SessionTabItem& item) const;
         void rebuildAllTabGroups();
-        void persistWorkspaceSession() const;
+        /// Saves the tabs of the workspace session in that workspace's own memory (reopening the workspace
+        /// brings them back), with the members it had then (see workspaceTabsToRestore).
+        void persistWorkspaceSession();
+        /// Saves the open tabs as the session to restore at the next startup.
+        void persistLastSession();
+        /// Saves the session state shortly after a tab change (several changes, one write).
+        void scheduleSessionSave();
+        /// The tabs to open for a workspace: the ones open when it was last left (members removed since are
+        /// dropped, members added since are added), or all its members the first time.
+        [[nodiscard]] QStringList workspaceTabsToRestore(const QString& workspaceId,
+                                                         const QStringList& memberIds) const;
+        /// Registered repository whose folder still exists.
+        [[nodiscard]] bool isRestorableRepository(const QString& repoId) const;
+        /// Activates the tab of repoId, if open.
+        void activateRepository(const QString& repoId);
         void addTabInternal(const QString& repoId, const QString& name, const QString& path);
+        /// Stops the watcher and the terminals of a tab that is about to be removed.
+        void releaseTabResources(const SessionTabItem& tab);
+        /// Records repositories the user closed, as one entry of the reopen history.
+        void rememberClosedTabs(const QStringList& repoIds);
+        /// Empties the session without recording anything (closeAllTabs is the user action that records).
+        void clearAllTabs();
+        void appendGroupMembership(QVariantMap& cluster, const QString& groupId) const;
         void onCommitSucceeded(const QString& sha, const QString& summary);
         void onFsDebouncedBatch(const gf::git::bo::FsDebouncedBatch& batch);
         void onWorkingTreeRefreshed(const QString& repoPath);
         // Runs a rebase step (`work(repoPath)`) on the git executor, then refreshes the tab and
-        // reports the outcome (rebaseSucceeded / rebaseConflictDetected when `reportOutcome`).
+        // reports the outcome (rebaseSucceeded when `reportOutcome`).
         template <typename Work>
         bool runRebaseStep(Work work, bool reportOutcome);
 
         repositories::bl::RepositoryService& m_repoService;
         workspaces::bl::WorkspaceService& m_workspaceService;
         groups::bl::GroupService* m_groupService{nullptr};
+        TerminalSessionViewModel* m_terminalVm{nullptr};
         gf::git::bl::GitRebaseService& m_rebaseService;
         gf::git::bl::GitRepositoryWatcherService* m_watcherService{nullptr};
 
@@ -202,6 +277,15 @@ namespace gf::desktop
 
         std::vector<SessionTabItem> m_tabs;
         std::vector<QString> m_preferredGroupOrder;
+        // Repositories closed by the user, one entry per close action (latest last), for reopenClosedTabs()
+        std::vector<QStringList> m_closedTabs;
+        QPointer<SettingsViewModel> m_settings;
+        int m_pendingTabDigit = 0; // first digit of a tab number waiting for the second one, 0 = none
+        QTimer m_tabNumberTimer;
+        session::bl::SessionStateService* m_sessionState{nullptr};
+        QTimer m_sessionSaveTimer;
+        std::string m_lastSavedSession; // encoded last session already written, to skip identical writes
+        QString m_lastSavedWorkspaceTabs; // same for the workspace's own memory (workspace, tabs, active tab)
         int m_activeTabIndex = -1;
         bool m_isRebaseInProgress{false};
         QString m_currentGroupName;

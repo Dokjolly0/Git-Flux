@@ -8,7 +8,6 @@
 #include <expected>
 #include <functional>
 #include <mutex>
-#include <optional>
 #include <queue>
 #include <stop_token>
 #include <string>
@@ -40,17 +39,12 @@ namespace gf::tasks::bl
                              CompletionCallback onCompleted = nullptr);
 
         bool cancelTask(const std::string& taskId);
-        void cancelAll();
 
-        [[nodiscard]] std::optional<bo::TaskReport> getTaskReport(const std::string& taskId) const;
-        [[nodiscard]] std::size_t activeCount() const noexcept;
         [[nodiscard]] std::size_t queuedCount() const noexcept;
 
-        void waitForAll();
-        void shutdown();
-        [[nodiscard]] bool isShutdown() const noexcept { return m_shutdown.load(); }
-
     private:
+        void cancelAll();
+        void shutdown();
         struct TaskItem
         {
             std::string taskId;
@@ -76,15 +70,12 @@ namespace gf::tasks::bl
 
         std::atomic<bool> m_shutdown{false};
         std::atomic<uint64_t> m_nextSeq{1};
-        std::atomic<std::size_t> m_activeCount{0};
 
         mutable std::mutex m_mutex;
         std::condition_variable m_cv;
-        std::condition_variable m_idleCv;
 
         std::priority_queue<TaskItem> m_taskQueue;
         std::unordered_map<std::string, std::stop_source> m_runningStopSources;
-        std::unordered_map<std::string, bo::TaskReport> m_reports;
 
         std::vector<std::jthread> m_workers;
     };

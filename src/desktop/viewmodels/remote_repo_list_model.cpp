@@ -33,8 +33,6 @@ namespace gf::desktop::viewmodels
             return QString::fromStdString(item.description);
         case IsPrivateRole:
             return item.isPrivate;
-        case DefaultBranchRole:
-            return QString::fromStdString(item.defaultBranch);
         case HttpsUrlRole:
             return QString::fromStdString(item.httpsUrl);
         case SshUrlRole:
@@ -51,8 +49,6 @@ namespace gf::desktop::viewmodels
                 }
                 return QString::fromStdString(item.sshUrl);
             }
-        case UpdatedAtRole:
-            return QString::fromStdString(item.updatedAt);
         case StarsCountRole:
             return item.starsCount;
         default:
@@ -67,11 +63,9 @@ namespace gf::desktop::viewmodels
             {FullNameRole, "fullName"},
             {DescriptionRole, "description"},
             {IsPrivateRole, "isPrivate"},
-            {DefaultBranchRole, "defaultBranch"},
             {HttpsUrlRole, "httpsUrl"},
             {SshUrlRole, "sshUrl"},
             {ActiveCloneUrlRole, "activeCloneUrl"},
-            {UpdatedAtRole, "updatedAt"},
             {StarsCountRole, "starsCount"}
         };
     }
@@ -97,23 +91,28 @@ namespace gf::desktop::viewmodels
         }
     }
 
+    QString RemoteRepoListModel::cloneUrlFor(const QString& fullName) const
+    {
+        if (fullName.isEmpty())
+        {
+            return {};
+        }
+        const std::string key = fullName.toStdString();
+        for (const auto& item : m_allRepos)
+        {
+            if (item.fullName == key)
+            {
+                const bool useSsh = m_selectedProtocol == QStringLiteral("ssh") && !item.sshUrl.empty();
+                return QString::fromStdString(useSsh ? item.sshUrl : item.httpsUrl);
+            }
+        }
+        return {};
+    }
+
     void RemoteRepoListModel::setRepositories(std::vector<core::git::bo::RemoteRepositoryItem> repos)
     {
-        beginResetModel();
         m_allRepos = std::move(repos);
-        m_filteredIndices.clear();
-        m_filteredIndices.reserve(m_allRepos.size());
-        for (size_t i = 0; i < m_allRepos.size(); ++i)
-        {
-            m_filteredIndices.push_back(i);
-        }
-        endResetModel();
-        emit countChanged();
-
-        if (!m_searchFilter.isEmpty())
-        {
-            applyFilter();
-        }
+        applyFilter();
     }
 
     void RemoteRepoListModel::clear()

@@ -2,7 +2,6 @@
 
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
-#include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
@@ -21,6 +20,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <latch>
 #include <memory>
 #include <vector>
 // std::system() runs through cmd.exe on Windows, where /dev/null does not exist.
@@ -142,7 +142,6 @@ TEST_CASE (
     NativeRepositoryGitOps gitOps(gitExecutor);
 
     GitRemoteMergeService remoteMergeService(gitOps);
-    GitWorkingTreeService workingTreeService(gitOps);
     BackgroundTaskRunner taskRunner(4);
 
     auto connResult = SqliteConnection::openInMemory();
@@ -169,19 +168,17 @@ TEST_CASE (
     REQUIRE(groupRes.has_value());
 
     MultiRepoBatchCoordinator coordinator(
-        repoService,
         groupService,
         wsService,
         remoteMergeService,
-        workingTreeService,
-        taskRunner,
-        2
+        taskRunner
     );
 
     SECTION("Executes asynchronous group fetch across all real repositories") {
         std::atomic done{false};
         BatchOperationReport capturedReport;
         std::vector<BatchProgressUpdate> updates;
+        std::latch completedLatch(1);
 
         std::string opId = coordinator.executeGroupFetchAsync(
             groupRes->id.value(),
@@ -192,11 +189,12 @@ TEST_CASE (
             [&](const BatchOperationReport& rep) {
                 capturedReport = rep;
                 done.store(true);
+                completedLatch.count_down();
             }
         );
 
         REQUIRE_FALSE(opId.empty());
-        taskRunner.waitForAll();
+        completedLatch.wait();
 
         CHECK(done.load());
         CHECK(capturedReport.isAllSucceeded());
@@ -204,18 +202,5 @@ TEST_CASE (
         CHECK(capturedReport.succeededCount == 2);
         CHECK(capturedReport.failedCount == 0);
         CHECK_FALSE(updates.empty());
-    }
-
-    SECTION("Executes synchronous bulk working tree status check") {
-        auto targets = coordinator.resolveGroupTargets(groupRes->id.value());
-        REQUIRE(targets.size() == 2);
-
-        auto report = coordinator.executeBatchStatusSync(targets);
-        CHECK(report.isAllSucceeded());
-        CHECK(report.totalCount == 2);
-        CHECK(report.succeededCount == 2);
-        for (const auto& item : report.items) {
-            CHECK(item.isSuccess());
-        }
     }
 }

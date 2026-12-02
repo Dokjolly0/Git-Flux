@@ -284,7 +284,6 @@ TEST_CASE (
 
     SECTION("Stringa vuota e stringa senza conflitti") {
         CHECK(ConflictMarkerParser::parseHunks("").empty());
-        CHECK_FALSE(ConflictMarkerParser::hasConflictMarkers("int main() { return 0; }\n"));
 
         auto emptyHunks = ConflictMarkerParser::parseHunks("line 1\nline 2\nline 3\n");
         CHECK(emptyHunks.empty());
@@ -301,7 +300,6 @@ TEST_CASE (
             ">>>>>>> feature/auth\n"
             "post-context\n";
 
-        CHECK(ConflictMarkerParser::hasConflictMarkers(conflictText));
         auto hunks = ConflictMarkerParser::parseHunks(conflictText);
         REQUIRE(hunks.size() == 1);
         CHECK(hunks[0].hunkIndex == 0);

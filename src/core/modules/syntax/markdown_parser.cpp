@@ -1,20 +1,24 @@
 #include "core/modules/syntax/markdown_parser.hpp"
+#include "core/modules/syntax/markdown_inline_utils.hpp"
+#include "core/modules/syntax/markdown_scan_utils.hpp"
 #include "core/modules/syntax/syntax_highlighter.hpp"
+#include "core/shared/html_utils.hpp"
+#include "core/shared/string_utils.hpp"
 
 #include <algorithm>
 #include <iterator>
-#include <map>
 #include <optional>
-#include <set>
 #include <unordered_map>
 
 namespace gf::core::syntax
 {
     namespace
     {
+        using detail::parseBracketLink;
+        using detail::stripMarkupToPlainText;
         [[nodiscard]] constexpr bool mdIsSpace(const char c) noexcept
         {
-            return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+            return isAsciiWhitespace(c);
         }
 
         [[nodiscard]] constexpr bool mdIsDigit(const char c) noexcept
@@ -22,42 +26,14 @@ namespace gf::core::syntax
             return c >= '0' && c <= '9';
         }
 
-        [[nodiscard]] constexpr char mdToLowerAscii(const char c) noexcept
+        [[nodiscard]] constexpr std::string_view trimSpaces(const std::string_view sv) noexcept
         {
-            return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-        }
-
-        [[nodiscard]] constexpr std::size_t utf8SeqLen(const unsigned char b) noexcept
-        {
-            if (b < 0x80) return 1;
-            if ((b & 0xE0) == 0xC0) return 2;
-            if ((b & 0xF0) == 0xE0) return 3;
-            if ((b & 0xF8) == 0xF0) return 4;
-            return 1;
-        }
-
-        [[nodiscard]] std::string_view trimSpaces(std::string_view sv) noexcept
-        {
-            while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r'))
-            {
-                sv.remove_prefix(1);
-            }
-            while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r'))
-            {
-                sv.remove_suffix(1);
-            }
-            return sv;
+            return core::trim(sv);
         }
 
         [[nodiscard]] std::string toLowerCopy(const std::string_view sv)
         {
-            std::string out;
-            out.reserve(sv.size());
-            for (const char c : sv)
-            {
-                out.push_back(mdToLowerAscii(c));
-            }
-            return out;
+            return core::toLowerAscii(sv);
         }
 
         [[nodiscard]] std::string normalizeLineEndings(const std::string_view input)
@@ -114,165 +90,6 @@ namespace gf::core::syntax
                 ++lineNum;
             }
             return lines;
-        }
-
-        [[nodiscard]] std::string escapeInlineText(const std::string_view text)
-        {
-            std::string out;
-            out.reserve(text.size() + 8);
-            for (const char c : text)
-            {
-                switch (c)
-                {
-                case '&': out.append("&amp;");
-                    break;
-                case '<': out.append("&lt;");
-                    break;
-                case '>': out.append("&gt;");
-                    break;
-                case '"': out.append("&quot;");
-                    break;
-                default: out.push_back(c);
-                    break;
-                }
-            }
-            return out;
-        }
-
-        [[nodiscard]] std::string escapeHrefAttr(const std::string_view url)
-        {
-            std::string out;
-            out.reserve(url.size() + 8);
-            for (const char c : url)
-            {
-                if (c == '"') out.append("%22");
-                else if (c == '&') out.append("&amp;");
-                else if (c == '<') out.append("%3C");
-                else if (c == '>') out.append("%3E");
-                else out.push_back(c);
-            }
-            return out;
-        }
-
-        struct BracketLink
-        {
-            bool isImage = false;
-            std::string_view label;
-            std::string_view url;
-            std::size_t endPos = 0;
-        };
-
-        [[nodiscard]] std::optional<BracketLink> parseBracketLink(const std::string_view sv,
-                                                                  const std::size_t startPos) noexcept
-        {
-            const std::size_t n = sv.size();
-            if (startPos >= n) return std::nullopt;
-
-            bool isImg = false;
-            std::size_t openBracket = startPos;
-            if (sv[startPos] == '!')
-            {
-                if (startPos + 1 >= n || sv[startPos + 1] != '[') return std::nullopt;
-                isImg = true;
-                openBracket = startPos + 1;
-            }
-            else if (sv[startPos] != '[')
-            {
-                return std::nullopt;
-            }
-
-            int depth = 1;
-            std::size_t k = openBracket + 1;
-            std::size_t closeBracket = std::string_view::npos;
-            while (k < n)
-            {
-                if (sv[k] == '\\' && k + 1 < n)
-                {
-                    k += 2;
-                    continue;
-                }
-                if (sv[k] == '`')
-                {
-                    ++k;
-                    while (k < n && sv[k] != '`') ++k;
-                    if (k < n) ++k;
-                    continue;
-                }
-                if (sv[k] == '[')
-                {
-                    ++depth;
-                }
-                else if (sv[k] == ']')
-                {
-                    --depth;
-                    if (depth == 0)
-                    {
-                        closeBracket = k;
-                        break;
-                    }
-                }
-                ++k;
-            }
-
-            if (closeBracket == std::string_view::npos || closeBracket + 1 >= n || sv[closeBracket + 1] != '(')
-            {
-                return std::nullopt;
-            }
-
-            const std::size_t urlStart = closeBracket + 2;
-            int parenDepth = 1;
-            std::size_t p = urlStart;
-            std::size_t closeParen = std::string_view::npos;
-            while (p < n)
-            {
-                if (sv[p] == '\\' && p + 1 < n)
-                {
-                    p += 2;
-                    continue;
-                }
-                if (sv[p] == '(')
-                {
-                    ++parenDepth;
-                }
-                else if (sv[p] == ')')
-                {
-                    --parenDepth;
-                    if (parenDepth == 0)
-                    {
-                        closeParen = p;
-                        break;
-                    }
-                }
-                ++p;
-            }
-            if (closeParen == std::string_view::npos)
-            {
-                return std::nullopt;
-            }
-
-            std::string_view urlPart = trimSpaces(sv.substr(urlStart, closeParen - urlStart));
-            // Strip optional link title `url "title"`
-            if (!urlPart.empty() && urlPart.front() == '<')
-            {
-                if (const auto gt = urlPart.find('>'); gt != std::string_view::npos)
-                {
-                    urlPart = urlPart.substr(1, gt - 1);
-                }
-            }
-            else
-            {
-                if (const auto sp = urlPart.find(' '); sp != std::string_view::npos)
-                {
-                    urlPart = trimSpaces(urlPart.substr(0, sp));
-                }
-            }
-
-            return BracketLink{
-                .isImage = isImg,
-                .label = sv.substr(openBracket + 1, closeBracket - openBracket - 1),
-                .url = urlPart,
-                .endPos = closeParen + 1
-            };
         }
 
         [[nodiscard]] std::string badgeColorFromImageUrl(const std::string_view imgUrl)
@@ -361,60 +178,6 @@ namespace gf::core::syntax
             return parsed;
         }
 
-        [[nodiscard]] std::string stripMarkupToPlainText(const std::string_view text)
-        {
-            std::string out;
-            out.reserve(text.size());
-            std::size_t i = 0;
-            const std::size_t n = text.size();
-
-            while (i < n)
-            {
-                const char c = text[i];
-                if (c == '\\' && i + 1 < n)
-                {
-                    out.push_back(text[i + 1]);
-                    i += 2;
-                    continue;
-                }
-                if (c == '<')
-                {
-                    if (const auto gt = text.find('>', i + 1); gt != std::string_view::npos && gt - i < 80)
-                    {
-                        i = gt + 1;
-                        continue;
-                    }
-                }
-                if (c == '`')
-                {
-                    ++i;
-                    continue;
-                }
-                if ((c == '*' || c == '~') && i + 1 < n && text[i + 1] == c)
-                {
-                    i += 2;
-                    continue;
-                }
-                if (c == '*')
-                {
-                    ++i;
-                    continue;
-                }
-                if (c == '[' || (c == '!' && i + 1 < n && text[i + 1] == '['))
-                {
-                    if (const auto link = parseBracketLink(text, i))
-                    {
-                        out.append(stripMarkupToPlainText(link->label));
-                        i = link->endPos;
-                        continue;
-                    }
-                }
-                out.push_back(c);
-                ++i;
-            }
-            return out;
-        }
-
         struct HeadingInfo
         {
             int level = 1;
@@ -423,30 +186,14 @@ namespace gf::core::syntax
 
         [[nodiscard]] std::optional<HeadingInfo> tryExtractHeading(const std::string_view line) noexcept
         {
-            std::size_t leadingCols = 0;
-            std::size_t leadIdx = 0;
-            while (leadIdx < line.size() && (line[leadIdx] == ' ' || line[leadIdx] == '\t'))
-            {
-                leadingCols += line[leadIdx] == '\t' ? 4 : 1;
-                ++leadIdx;
-            }
+            const auto [leadIdx, leadingCols] = detail::scanLeadingIndent(line);
             if (leadingCols >= 4) return std::nullopt;
 
             const std::string_view trimmed = trimSpaces(line.substr(leadIdx));
-            if (trimmed.empty() || trimmed[0] != '#') return std::nullopt;
+            const auto hashes = detail::matchAtxHeadingHashes(trimmed);
+            if (!hashes) return std::nullopt;
 
-            std::size_t hashes = 0;
-            while (hashes < trimmed.size() && hashes < 7 && trimmed[hashes] == '#')
-            {
-                ++hashes;
-            }
-            if (hashes == 0 || hashes > 6) return std::nullopt;
-            if (hashes < trimmed.size() && trimmed[hashes] != ' ' && trimmed[hashes] != '\t')
-            {
-                return std::nullopt;
-            }
-
-            std::string_view rest = trimSpaces(trimmed.substr(hashes));
+            std::string_view rest = trimSpaces(trimmed.substr(*hashes));
             // Remove optional closing ATX hashes (`## Title ##`)
             while (!rest.empty() && rest.back() == '#')
             {
@@ -459,26 +206,14 @@ namespace gf::core::syntax
             }
 
             return HeadingInfo{
-                .level = static_cast<int>(hashes),
+                .level = static_cast<int>(*hashes),
                 .title = rest
             };
         }
 
         [[nodiscard]] bool isThematicBreak(const std::string_view line) noexcept
         {
-            const std::string_view s = trimSpaces(line);
-            if (s.empty()) return false;
-            char marker = '\0';
-            int count = 0;
-            for (const char c : s)
-            {
-                if (c == ' ' || c == '\t') continue;
-                if (c != '-' && c != '*' && c != '_') return false;
-                if (marker == '\0') marker = c;
-                else if (c != marker) return false;
-                ++count;
-            }
-            return count >= 3;
+            return detail::isThematicBreakLine(trimSpaces(line));
         }
 
         struct FenceOpenInfo
@@ -490,26 +225,16 @@ namespace gf::core::syntax
 
         [[nodiscard]] std::optional<FenceOpenInfo> tryExtractFenceOpen(const std::string_view line) noexcept
         {
-            std::size_t indent = 0;
-            while (indent < line.size() && indent < 4 && line[indent] == ' ') ++indent;
-            if (indent >= 4) return std::nullopt;
+            const auto match = detail::matchFenceOpen(line);
+            if (!match) return std::nullopt;
 
-            const std::string_view s = line.substr(indent);
-            if (s.size() < 3 || (s[0] != '`' && s[0] != '~')) return std::nullopt;
-            const char fChar = s[0];
-            std::size_t len = 0;
-            while (len < s.size() && s[len] == fChar) ++len;
-            if (len < 3) return std::nullopt;
-
-            const std::string_view info = trimSpaces(s.substr(len));
-            if (fChar == '`' && info.find('`') != std::string_view::npos) return std::nullopt;
-
+            const std::string_view info = trimSpaces(match->infoRaw);
             std::size_t tagEnd = 0;
             while (tagEnd < info.size() && !mdIsSpace(info[tagEnd])) ++tagEnd;
 
             return FenceOpenInfo{
-                .fenceChar = fChar,
-                .fenceLen = len,
+                .fenceChar = match->fenceChar,
+                .fenceLen = match->fenceLen,
                 .langTag = std::string(info.substr(0, tagEnd))
             };
         }
@@ -518,17 +243,7 @@ namespace gf::core::syntax
                                         const char fenceChar,
                                         const std::size_t minLen) noexcept
         {
-            std::size_t indent = 0;
-            while (indent < line.size() && indent < 4 && line[indent] == ' ') ++indent;
-            if (indent >= 4) return false;
-
-            const std::string_view s = line.substr(indent);
-            if (s.empty() || s[0] != fenceChar) return false;
-            std::size_t len = 0;
-            while (len < s.size() && s[len] == fenceChar) ++len;
-            if (len < minLen) return false;
-
-            return trimSpaces(s.substr(len)).empty();
+            return detail::matchFenceClose(line, fenceChar, minLen).has_value();
         }
 
         struct ListItemInfo
@@ -730,398 +445,395 @@ namespace gf::core::syntax
             return false;
         }
 
-        [[nodiscard]] std::string formatInlineCodeHtml(const std::string_view code)
+        [[nodiscard]] std::string_view stripFourSpaceIndent(const std::string_view line) noexcept
         {
-            std::string html =
-                R"(<span style="background-color:#26303D;color:#A5D6FF;font-family:'Cascadia Mono','Consolas','JetBrains Mono','Courier New',monospace;">)";
-            html.append("&nbsp;");
-            html.append(escapeInlineText(code));
-            html.append("&nbsp;");
-            html.append("</span>");
-            return html;
+            if (line.starts_with('\t')) return line.substr(1);
+            std::size_t s = 0;
+            while (s < 4 && s < line.size() && line[s] == ' ') ++s;
+            return line.substr(s);
+        }
+
+        [[nodiscard]] MarkdownBlock parseFencedCodeBlock(const std::vector<LineSlice>& lines,
+                                                         std::size_t& idx,
+                                                         const FenceOpenInfo& fence) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            std::string rawCode;
+            ++idx;
+            while (idx < n && !isFenceClose(lines[idx].text, fence.fenceChar, fence.fenceLen))
+            {
+                if (!rawCode.empty()) rawCode.push_back('\n');
+                rawCode.append(lines[idx].text);
+                ++idx;
+            }
+            const int endLine = idx < n ? lines[idx].lineNumber : lines.back().lineNumber;
+            if (idx < n) ++idx;
+
+            const Language detectedLang = LanguageDetector::fromCodeFenceInfo(fence.langTag);
+            const std::string lowerTag = toLowerCopy(fence.langTag);
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::CodeBlock;
+            b.centered = false;
+            b.isDiagram = (lowerTag == "mermaid" || lowerTag == "plantuml" || lowerTag == "dot");
+            b.languageTag = fence.langTag.empty() ? "text" : fence.langTag;
+            b.detectedLanguage = detectedLang;
+            b.rawText = rawCode;
+            b.html = SyntaxHighlighter::highlightCodeBlockHtml(rawCode, detectedLang);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        [[nodiscard]] MarkdownBlock parseIndentedCodeBlock(const std::vector<LineSlice>& lines,
+                                                           std::size_t& idx) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = startLine;
+            std::string rawCode;
+
+            while (idx < n)
+            {
+                const std::string_view rawLine = lines[idx].text;
+                if (trimSpaces(rawLine).empty())
+                {
+                    std::size_t peek = idx + 1;
+                    while (peek < n && trimSpaces(lines[peek].text).empty()) ++peek;
+                    const bool peekIsNestedList = peek < n && tryExtractListItem(lines[peek].text).has_value();
+                    if (peek < n && !peekIsNestedList &&
+                        (lines[peek].text.starts_with("    ") || lines[peek].text.starts_with('\t')))
+                    {
+                        rawCode.push_back('\n');
+                        ++idx;
+                        continue;
+                    }
+                    break;
+                }
+                if (!rawLine.starts_with("    ") && !rawLine.starts_with('\t')) break;
+                if (!rawCode.empty()) rawCode.push_back('\n');
+                rawCode.append(stripFourSpaceIndent(rawLine));
+                endLine = lines[idx].lineNumber;
+                ++idx;
+            }
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::CodeBlock;
+            b.centered = false;
+            b.isDiagram = false;
+            b.languageTag = "text";
+            b.detectedLanguage = Language::Unknown;
+            b.rawText = rawCode;
+            b.html = SyntaxHighlighter::highlightCodeBlockHtml(rawCode, Language::Unknown);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        using InlineHtmlFn = std::string (*)(std::string_view) noexcept;
+
+        void appendHeadingBlock(const LineSlice& line,
+                                const HeadingInfo& heading,
+                                const bool centeredBlock,
+                                const InlineHtmlFn renderInline,
+                                std::unordered_map<std::string, int>& slugCounts,
+                                MarkdownDocument& doc) noexcept
+        {
+            auto plainTitle = std::string(trimSpaces(stripMarkupToPlainText(heading.title)));
+            std::string baseSlug = MarkdownParser::toGithubSlug(heading.title);
+            if (baseSlug.empty()) baseSlug = "section";
+
+            int& count = slugCounts[baseSlug];
+            std::string uniqueSlug = count == 0 ? baseSlug : baseSlug + "-" + std::to_string(count);
+            ++count;
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::Heading;
+            b.level = heading.level;
+            b.centered = centeredBlock;
+            b.rawText = plainTitle;
+            b.html = renderInline(heading.title);
+            b.anchor = uniqueSlug;
+            b.startLine = line.lineNumber;
+            b.endLine = line.lineNumber;
+
+            const auto blockIndex = static_cast<int>(doc.blocks.size());
+            doc.blocks.push_back(std::move(b));
+            doc.toc.push_back(MarkdownTocEntry{
+                .level = heading.level,
+                .title = std::move(plainTitle),
+                .anchor = std::move(uniqueSlug),
+                .blockIndex = blockIndex,
+                .startLine = line.lineNumber
+            });
+        }
+
+        [[nodiscard]] MarkdownBlock parseBadgeRowBlock(const std::vector<LineSlice>& lines,
+                                                       std::size_t& idx,
+                                                       std::vector<MarkdownBadge> initialBadges,
+                                                       const bool centeredBlock) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = startLine;
+            ++idx;
+            while (idx < n)
+            {
+                const std::string_view nextTrim = trimSpaces(lines[idx].text);
+                if (nextTrim.empty()) break;
+                auto nextBadges = tryParseBadgeLine(nextTrim);
+                if (!nextBadges) break;
+                initialBadges.insert(initialBadges.end(),
+                                     std::make_move_iterator(nextBadges->begin()),
+                                     std::make_move_iterator(nextBadges->end()));
+                endLine = lines[idx].lineNumber;
+                ++idx;
+            }
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::BadgeRow;
+            b.centered = centeredBlock;
+            b.badges = std::move(initialBadges);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        [[nodiscard]] MarkdownAlertType matchBlockquoteAlertPrefix(std::string_view& inner, bool& matched) noexcept
+        {
+            struct AlertDef
+            {
+                std::string_view tag;
+                MarkdownAlertType type;
+            };
+            constexpr AlertDef kAlerts[] = {
+                {.tag = "[!NOTE]", .type = MarkdownAlertType::Note},
+                {.tag = "[!TIP]", .type = MarkdownAlertType::Tip},
+                {.tag = "[!IMPORTANT]", .type = MarkdownAlertType::Important},
+                {.tag = "[!WARNING]", .type = MarkdownAlertType::Warning},
+                {.tag = "[!CAUTION]", .type = MarkdownAlertType::Caution}
+            };
+            matched = false;
+            for (const auto& [tag, type] : kAlerts)
+            {
+                if (inner.starts_with(tag))
+                {
+                    inner = trimSpaces(inner.substr(tag.size()));
+                    matched = true;
+                    return type;
+                }
+            }
+            return MarkdownAlertType::None;
+        }
+
+        [[nodiscard]] MarkdownBlock parseBlockquoteBlock(const std::vector<LineSlice>& lines,
+                                                         std::size_t& idx,
+                                                         const bool centeredBlock,
+                                                         const InlineHtmlFn renderInline) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = startLine;
+            MarkdownAlertType alertType = MarkdownAlertType::None;
+            std::string bodyText;
+
+            bool firstLine = true;
+            while (idx < n)
+            {
+                const std::string_view qt = trimSpaces(lines[idx].text);
+                if (qt.empty() || qt[0] != '>') break;
+                endLine = lines[idx].lineNumber;
+
+                std::size_t skip = 1;
+                if (skip < qt.size() && qt[skip] == ' ') ++skip;
+                std::string_view inner = trimSpaces(qt.substr(skip));
+
+                if (firstLine)
+                {
+                    firstLine = false;
+                    bool matchedAlert = false;
+                    alertType = matchBlockquoteAlertPrefix(inner, matchedAlert);
+                    if (matchedAlert && inner.empty())
+                    {
+                        ++idx;
+                        continue;
+                    }
+                }
+
+                if (!inner.empty())
+                {
+                    if (!bodyText.empty()) bodyText.push_back(' ');
+                    bodyText.append(inner);
+                }
+                else if (!bodyText.empty())
+                {
+                    bodyText.append("\n");
+                }
+                ++idx;
+            }
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::Blockquote;
+            b.centered = centeredBlock;
+            b.alertType = alertType;
+            b.rawText = bodyText;
+            b.html = renderInline(bodyText);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        [[nodiscard]] MarkdownBlock parseTableBlock(const std::vector<LineSlice>& lines,
+                                                    std::size_t& idx,
+                                                    std::vector<std::string> alignments,
+                                                    const InlineHtmlFn renderInline) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = lines[idx + 1].lineNumber;
+
+            const auto rawHeaders = splitTableCells(lines[idx].text);
+            const std::size_t colCount = std::max(rawHeaders.size(), alignments.size());
+            alignments.resize(colCount, "left");
+
+            std::vector<std::string> headersHtml;
+            headersHtml.reserve(colCount);
+            for (std::size_t c = 0; c < colCount; ++c)
+            {
+                headersHtml.push_back(c < rawHeaders.size() ? renderInline(rawHeaders[c]) : "");
+            }
+
+            idx += 2;
+            std::vector<std::vector<std::string>> rowsHtml;
+            while (idx < n)
+            {
+                const std::string_view rowTrim = trimSpaces(lines[idx].text);
+                if (rowTrim.empty() || rowTrim.find('|') == std::string_view::npos) break;
+                if (rowTrim[0] == '>' || isThematicBreak(rowTrim)) break;
+
+                const auto cells = splitTableCells(rowTrim);
+                std::vector<std::string> rowOut;
+                rowOut.reserve(colCount);
+                for (std::size_t c = 0; c < colCount; ++c)
+                {
+                    rowOut.push_back(c < cells.size() ? renderInline(cells[c]) : "");
+                }
+                rowsHtml.push_back(std::move(rowOut));
+                endLine = lines[idx].lineNumber;
+                ++idx;
+            }
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::Table;
+            b.tableHeaders = std::move(headersHtml);
+            b.tableAlignments = std::move(alignments);
+            b.tableRows = std::move(rowsHtml);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        [[nodiscard]] MarkdownBlock parseListItemBlock(const std::vector<LineSlice>& lines,
+                                                       std::size_t& idx,
+                                                       ListItemInfo listItem,
+                                                       const InlineHtmlFn renderInline) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = startLine;
+            std::string combinedText(listItem.text);
+            ++idx;
+
+            while (idx < n)
+            {
+                const std::string_view nextRaw = lines[idx].text;
+                const std::string_view nextTrim = trimSpaces(nextRaw);
+                if (nextTrim.empty()) break;
+                if (tryExtractListItem(nextRaw) || tryExtractHeading(nextRaw) ||
+                    tryExtractFenceOpen(nextRaw) || isThematicBreak(nextRaw) || nextTrim[0] == '>')
+                {
+                    break;
+                }
+                if (!combinedText.empty()) combinedText.push_back(' ');
+                combinedText.append(nextTrim);
+                endLine = lines[idx].lineNumber;
+                ++idx;
+            }
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::ListItem;
+            b.indentLevel = listItem.indentLevel;
+            b.ordered = listItem.ordered;
+            b.listMarker = std::move(listItem.marker);
+            b.isTask = listItem.isTask;
+            b.taskChecked = listItem.taskChecked;
+            b.rawText = combinedText;
+            b.html = renderInline(combinedText);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
+        }
+
+        [[nodiscard]] MarkdownBlock parseParagraphBlock(const std::vector<LineSlice>& lines,
+                                                        std::size_t& idx,
+                                                        const bool centeredBlock,
+                                                        const InlineHtmlFn renderInline) noexcept
+        {
+            const std::size_t n = lines.size();
+            const int startLine = lines[idx].lineNumber;
+            int endLine = startLine;
+            std::string paraText(trimSpaces(lines[idx].text));
+            ++idx;
+
+            while (idx < n)
+            {
+                const std::string_view nextRaw = lines[idx].text;
+                const std::string_view nextTrim = trimSpaces(nextRaw);
+                if (nextTrim.empty()) break;
+
+                bool dummyCenter = centeredBlock;
+                if (std::string tmpSum; isHtmlWrapperOnlyLine(nextTrim, dummyCenter, tmpSum) || !tmpSum.empty())
+                {
+                    break;
+                }
+                if (tryExtractHeading(nextRaw) || tryExtractFenceOpen(nextRaw) ||
+                    isThematicBreak(nextRaw) || nextTrim[0] == '>' ||
+                    tryParseBadgeLine(nextTrim) || tryExtractListItem(nextRaw))
+                {
+                    break;
+                }
+                if (idx + 1 < n && nextTrim.find('|') != std::string_view::npos &&
+                    tryParseTableSeparator(lines[idx + 1].text))
+                {
+                    break;
+                }
+
+                if (!paraText.empty())
+                {
+                    if (paraText.ends_with("  ") || paraText.ends_with("<br/>") || paraText.ends_with("<br>"))
+                    {
+                        paraText.append("<br/>");
+                    }
+                    else
+                    {
+                        paraText.push_back(' ');
+                    }
+                }
+                paraText.append(nextTrim);
+                endLine = lines[idx].lineNumber;
+                ++idx;
+            }
+
+            MarkdownBlock b;
+            b.kind = MarkdownBlockKind::Paragraph;
+            b.centered = centeredBlock;
+            b.rawText = paraText;
+            b.html = renderInline(paraText);
+            b.startLine = startLine;
+            b.endLine = endLine;
+            return b;
         }
     } // namespace
-
-    std::string MarkdownParser::toGithubSlug(const std::string_view headingText) noexcept
-    {
-        const std::string plain = stripMarkupToPlainText(headingText);
-        const std::string_view sv = trimSpaces(plain);
-
-        std::string slug;
-        slug.reserve(sv.size());
-
-        std::size_t i = 0;
-        const std::size_t n = sv.size();
-        bool started = false;
-        while (i < n)
-        {
-            if (const auto uc = static_cast<unsigned char>(sv[i]); uc >= 0x80)
-            {
-                const std::size_t seqLen = utf8SeqLen(uc);
-                const std::size_t clampedLen = std::min(seqLen, n - i);
-                if (clampedLen == 2)
-                {
-                    // Keep 2-byte UTF-8 letters (e.g. accented Latin characters)
-                    const unsigned char b1 = uc;
-                    if (const unsigned char b2 = i + 1 < n ? static_cast<unsigned char>(sv[i + 1]) : 0;
-                        b1 == 0xC3 && b2 >= 0x80 && b2 <= 0x9E && b2 != 0x97)
-                    {
-                        slug.push_back(static_cast<char>(b1));
-                        slug.push_back(static_cast<char>(b2 + 0x20));
-                    }
-                    else
-                    {
-                        slug.append(sv.substr(i, clampedLen));
-                    }
-                    started = true;
-                }
-                // Skip 3-byte / 4-byte symbols & emojis (e.g. ⚡, 🏛️) like GitHub anchors do
-                i += clampedLen;
-                continue;
-            }
-
-            if (const char c = sv[i]; (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')
-            {
-                slug.push_back(c);
-                started = true;
-            }
-            else if (c >= 'A' && c <= 'Z')
-            {
-                slug.push_back(mdToLowerAscii(c));
-                started = true;
-            }
-            else if (c == ' ')
-            {
-                if (started)
-                {
-                    slug.push_back('-');
-                }
-            }
-            ++i;
-        }
-
-        while (!slug.empty() && slug.back() == '-')
-        {
-            slug.pop_back();
-        }
-        return slug;
-    }
-
-    std::string MarkdownParser::renderInlineHtml(const std::string_view text) noexcept
-    {
-        std::string out;
-        out.reserve(text.size() * 2 + 16);
-
-        const std::size_t n = text.size();
-        std::size_t i = 0;
-
-        while (i < n)
-        {
-            const auto uc = static_cast<unsigned char>(text[i]);
-            const char c = text[i];
-
-            // Preserve full UTF-8 multi-byte sequences intact
-            if (uc >= 0x80)
-            {
-                const std::size_t start = i;
-                while (i < n && static_cast<unsigned char>(text[i]) >= 0x80)
-                {
-                    i = std::min(n, i + utf8SeqLen(static_cast<unsigned char>(text[i])));
-                }
-                out.append(text.substr(start, i - start));
-                continue;
-            }
-
-            // Escaped character
-            if (c == '\\' && i + 1 < n)
-            {
-                out.append(escapeInlineText(text.substr(i + 1, 1)));
-                i += 2;
-                continue;
-            }
-
-            // Inline code span (`code` or ``code``)
-            if (c == '`')
-            {
-                const std::size_t tickStart = i;
-                while (i < n && text[i] == '`') ++i;
-                const std::size_t tickLen = i - tickStart;
-
-                std::size_t search = i;
-                bool found = false;
-                std::size_t codeEnd = i;
-                std::size_t afterClose = i;
-                while (search < n)
-                {
-                    if (text[search] == '`')
-                    {
-                        std::size_t runEnd = search;
-                        while (runEnd < n && text[runEnd] == '`') ++runEnd;
-                        if (runEnd - search == tickLen)
-                        {
-                            found = true;
-                            codeEnd = search;
-                            afterClose = runEnd;
-                            break;
-                        }
-                        search = runEnd;
-                    }
-                    else
-                    {
-                        ++search;
-                    }
-                }
-
-                if (found)
-                {
-                    out.append(formatInlineCodeHtml(text.substr(i, codeEnd - i)));
-                    i = afterClose;
-                }
-                else
-                {
-                    out.append(text.substr(tickStart, tickLen));
-                }
-                continue;
-            }
-
-            // Simple inline HTML tags
-            if (c == '<')
-            {
-                const std::string_view sub = text.substr(i);
-                if (sub.starts_with("<!--"))
-                {
-                    if (const auto endPos = text.find("-->", i + 4); endPos != std::string_view::npos)
-                    {
-                        i = endPos + 3;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    continue;
-                }
-                if (i + 1 < n && (sub[1] == 'h' || sub[1] == 'H'))
-                {
-                    if (const auto gt = text.find('>', i + 1);
-                        gt != std::string_view::npos &&
-                        (sub.substr(1).starts_with("http://") || sub.substr(1).starts_with("https://")))
-                    {
-                        const std::string_view url = text.substr(i + 1, gt - (i + 1));
-                        out.append("<a href=\"");
-                        out.append(escapeHrefAttr(url));
-                        out.append(R"(" style="color:#58A6FF;text-decoration:none;">)");
-                        out.append(escapeInlineText(url));
-                        out.append("</a>");
-                        i = gt + 1;
-                        continue;
-                    }
-                }
-
-                if (const auto gt = text.find('>', i + 1); gt != std::string_view::npos && gt - i < 120)
-                {
-                    const std::string tagLower = toLowerCopy(text.substr(i, gt - i + 1));
-                    if (tagLower == "<br>" || tagLower == "<br/>" || tagLower == "<br />")
-                    {
-                        out.append("<br/>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "<b>" || tagLower == "<strong>")
-                    {
-                        out.append("<b>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "</b>" || tagLower == "</strong>")
-                    {
-                        out.append("</b>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "<i>" || tagLower == "<em>")
-                    {
-                        out.append("<i>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "</i>" || tagLower == "</em>")
-                    {
-                        out.append("</i>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "<s>" || tagLower == "<del>")
-                    {
-                        out.append("<s>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "</s>" || tagLower == "</del>")
-                    {
-                        out.append("</s>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "<code>" || tagLower == "<kbd>")
-                    {
-                        out.append(
-                            R"(<span style="background-color:#26303D;color:#A5D6FF;font-family:'Cascadia Mono','Consolas','JetBrains Mono','Courier New',monospace;">&nbsp;)");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "</code>" || tagLower == "</kbd>")
-                    {
-                        out.append("&nbsp;</span>");
-                        i = gt + 1;
-                        continue;
-                    }
-                    if (tagLower == "</div>" || tagLower == "</center>" || tagLower == "<center>" ||
-                        tagLower.starts_with("<div") || tagLower.starts_with("<summary") || tagLower == "</summary>")
-                    {
-                        i = gt + 1;
-                        continue;
-                    }
-                }
-            }
-
-            // Bare HTTP/HTTPS autolink
-            if (c == 'h' && (text.substr(i).starts_with("https://") || text.substr(i).starts_with("http://")) &&
-                (i == 0 || mdIsSpace(text[i - 1]) || text[i - 1] == '('))
-            {
-                const std::size_t start = i;
-                int parenDepth = 0;
-                while (i < n && !mdIsSpace(text[i]) && text[i] != '"' && text[i] != '<' && text[i] != '>')
-                {
-                    if (text[i] == '(') ++parenDepth;
-                    else if (text[i] == ')')
-                    {
-                        if (parenDepth == 0) break;
-                        --parenDepth;
-                    }
-                    ++i;
-                }
-                while (i > start && (text[i - 1] == '.' || text[i - 1] == ',' || text[i - 1] == ';'))
-                {
-                    --i;
-                }
-                const std::string_view url = text.substr(start, i - start);
-                out.append("<a href=\"");
-                out.append(escapeHrefAttr(url));
-                out.append(R"(" style="color:#58A6FF;text-decoration:none;">)");
-                out.append(escapeInlineText(url));
-                out.append("</a>");
-                continue;
-            }
-
-            // Markdown link or image: [label](url) / ![alt](url)
-            if (c == '[' || (c == '!' && i + 1 < n && text[i + 1] == '['))
-            {
-                if (const auto link = parseBracketLink(text, i))
-                {
-                    if (link->isImage)
-                    {
-                        out.append(R"(<span style="background-color:#1F6FEB;color:#FFFFFF;font-weight:bold;">&nbsp;)");
-                        out.append(escapeInlineText(link->label.empty() ? std::string_view("image") : link->label));
-                        out.append("&nbsp;</span>");
-                    }
-                    else
-                    {
-                        out.append("<a href=\"");
-                        out.append(escapeHrefAttr(link->url));
-                        out.append(R"(" style="color:#58A6FF;text-decoration:none;">)");
-                        out.append(renderInlineHtml(link->label));
-                        out.append("</a>");
-                    }
-                    i = link->endPos;
-                    continue;
-                }
-            }
-
-            // Bold **...** or __...__
-            if ((c == '*' || c == '_') && i + 1 < n && text[i + 1] == c && i + 2 < n && !mdIsSpace(text[i + 2]))
-            {
-                const char delim[3] = {c, c, '\0'};
-                if (const auto closePos = text.find(delim, i + 2);
-                    closePos != std::string_view::npos && closePos > i + 2 && !mdIsSpace(text[closePos - 1]))
-                {
-                    out.append(R"(<b style="color:#F0F6FC;">)");
-                    out.append(renderInlineHtml(text.substr(i + 2, closePos - (i + 2))));
-                    out.append("</b>");
-                    i = closePos + 2;
-                    continue;
-                }
-            }
-
-            // Italic *...*
-            if (c == '*' && !(i + 1 < n && text[i + 1] == '*') && i + 1 < n && !mdIsSpace(text[i + 1]))
-            {
-                std::size_t search = i + 1;
-                std::size_t closePos = std::string_view::npos;
-                while (search < n)
-                {
-                    if (text[search] == '\\' && search + 1 < n)
-                    {
-                        search += 2;
-                        continue;
-                    }
-                    if (text[search] == '*')
-                    {
-                        if (search + 1 < n && text[search + 1] == '*')
-                        {
-                            search += 2;
-                            continue;
-                        }
-                        if (!mdIsSpace(text[search - 1]))
-                        {
-                            closePos = search;
-                        }
-                        break;
-                    }
-                    ++search;
-                }
-                if (closePos != std::string_view::npos)
-                {
-                    out.append("<i>");
-                    out.append(renderInlineHtml(text.substr(i + 1, closePos - (i + 1))));
-                    out.append("</i>");
-                    i = closePos + 1;
-                    continue;
-                }
-            }
-
-            // Strikethrough ~~...~~
-            if (c == '~' && i + 1 < n && text[i + 1] == '~' && i + 2 < n && !mdIsSpace(text[i + 2]))
-            {
-                if (const auto closePos = text.find("~~", i + 2);
-                    closePos != std::string_view::npos && closePos > i + 2)
-                {
-                    out.append(R"(<s style="color:#8B949E;">)");
-                    out.append(renderInlineHtml(text.substr(i + 2, closePos - (i + 2))));
-                    out.append("</s>");
-                    i = closePos + 2;
-                    continue;
-                }
-            }
-
-            // Plain escaped character
-            switch (c)
-            {
-            case '&': out.append("&amp;");
-                break;
-            case '<': out.append("&lt;");
-                break;
-            case '>': out.append("&gt;");
-                break;
-            case '"': out.append("&quot;");
-                break;
-            default: out.push_back(c);
-                break;
-            }
-            ++i;
-        }
-
-        return out;
-    }
 
     MarkdownDocument MarkdownParser::parse(const std::string_view markdownText) noexcept
     {
@@ -1149,19 +861,14 @@ namespace gf::core::syntax
                 continue;
             }
 
-            // Skip multi-line HTML comments
             if (trimmed.starts_with("<!--") && trimmed.find("-->") == std::string_view::npos)
             {
                 ++idx;
-                while (idx < n && lines[idx].text.find("-->") == std::string_view::npos)
-                {
-                    ++idx;
-                }
+                while (idx < n && lines[idx].text.find("-->") == std::string_view::npos) ++idx;
                 if (idx < n) ++idx;
                 continue;
             }
 
-            // Wrapper HTML tags (<div align="center">, </div>, <br/>, <details>, etc.)
             std::string summaryInner;
             if (isHtmlWrapperOnlyLine(trimmed, centeredBlock, summaryInner))
             {
@@ -1182,137 +889,25 @@ namespace gf::core::syntax
                 continue;
             }
 
-            // 1. Fenced code block (``` or ~~~)
-            if (auto fence = tryExtractFenceOpen(text))
+            if (const auto fence = tryExtractFenceOpen(text))
             {
-                const int startLine = lineNumber;
-                std::string rawCode;
-                ++idx;
-                while (idx < n && !isFenceClose(lines[idx].text, fence->fenceChar, fence->fenceLen))
-                {
-                    if (!rawCode.empty()) rawCode.push_back('\n');
-                    rawCode.append(lines[idx].text);
-                    ++idx;
-                }
-                const int endLine = idx < n ? lines[idx].lineNumber : lines.back().lineNumber;
-                if (idx < n) ++idx;
-
-                const Language detectedLang = LanguageDetector::fromCodeFenceInfo(fence->langTag);
-                const std::string lowerTag = toLowerCopy(fence->langTag);
-                const bool isDiagram = lowerTag == "mermaid" || lowerTag == "plantuml" || lowerTag == "dot";
-
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::CodeBlock;
-                b.centered = false;
-                b.isDiagram = isDiagram;
-                b.languageTag = fence->langTag.empty() ? "text" : std::move(fence->langTag);
-                b.detectedLanguage = detectedLang;
-                b.rawText = rawCode;
-                b.html = SyntaxHighlighter::highlightCodeBlockHtml(rawCode, detectedLang);
-                b.startLine = startLine;
-                b.endLine = endLine;
-                doc.blocks.push_back(std::move(b));
+                doc.blocks.push_back(parseFencedCodeBlock(lines, idx, *fence));
                 continue;
             }
 
-            // 1b. CommonMark Indented Code Block (4 spaces or tab, outside <div align="center"> and nested list items)
-            if (!centeredBlock && (text.starts_with("    ") || text.starts_with('\t')))
+            if (!centeredBlock && (text.starts_with("    ") || text.starts_with('\t')) && !tryExtractListItem(text))
             {
-                if (!tryExtractListItem(text))
-                {
-                    auto stripFourSpaceIndent = [](const std::string_view line) -> std::string_view
-                    {
-                        if (line.starts_with('\t')) return line.substr(1);
-                        std::size_t s = 0;
-                        while (s < 4 && s < line.size() && line[s] == ' ') ++s;
-                        return line.substr(s);
-                    };
-
-                    const int startLine = lineNumber;
-                    int endLine = lineNumber;
-                    std::string rawCode;
-
-                    while (idx < n)
-                    {
-                        const std::string_view rawLine = lines[idx].text;
-                        if (const std::string_view lineTrim = trimSpaces(rawLine); lineTrim.empty())
-                        {
-                            std::size_t peek = idx + 1;
-                            while (peek < n && trimSpaces(lines[peek].text).empty())
-                            {
-                                ++peek;
-                            }
-                            const bool peekIsNestedList =
-                                peek < n && tryExtractListItem(lines[peek].text).has_value();
-                            if (peek < n && !peekIsNestedList &&
-                                (lines[peek].text.starts_with("    ") || lines[peek].text.starts_with('\t')))
-                            {
-                                rawCode.push_back('\n');
-                                ++idx;
-                                continue;
-                            }
-                            break;
-                        }
-                        if (!rawLine.starts_with("    ") && !rawLine.starts_with('\t'))
-                        {
-                            break;
-                        }
-                        if (!rawCode.empty()) rawCode.push_back('\n');
-                        rawCode.append(stripFourSpaceIndent(rawLine));
-                        endLine = lines[idx].lineNumber;
-                        ++idx;
-                    }
-
-                    MarkdownBlock b;
-                    b.kind = MarkdownBlockKind::CodeBlock;
-                    b.centered = false;
-                    b.isDiagram = false;
-                    b.languageTag = "text";
-                    b.detectedLanguage = Language::Unknown;
-                    b.rawText = rawCode;
-                    b.html = SyntaxHighlighter::highlightCodeBlockHtml(rawCode, Language::Unknown);
-                    b.startLine = startLine;
-                    b.endLine = endLine;
-                    doc.blocks.push_back(std::move(b));
-                    continue;
-                }
+                doc.blocks.push_back(parseIndentedCodeBlock(lines, idx));
+                continue;
             }
 
-            // 2. ATX Heading (# Title)
             if (const auto heading = tryExtractHeading(text))
             {
-                auto plainTitle = std::string(trimSpaces(stripMarkupToPlainText(heading->title)));
-                std::string baseSlug = toGithubSlug(heading->title);
-                if (baseSlug.empty()) baseSlug = "section";
-
-                int& count = slugCounts[baseSlug];
-                std::string uniqueSlug = count == 0 ? baseSlug : baseSlug + "-" + std::to_string(count);
-                ++count;
-
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::Heading;
-                b.level = heading->level;
-                b.centered = centeredBlock;
-                b.rawText = plainTitle;
-                b.html = renderInlineHtml(heading->title);
-                b.anchor = uniqueSlug;
-                b.startLine = lineNumber;
-                b.endLine = lineNumber;
-
-                const auto blockIndex = static_cast<int>(doc.blocks.size());
-                doc.blocks.push_back(std::move(b));
-                doc.toc.push_back(MarkdownTocEntry{
-                    .level = heading->level,
-                    .title = std::move(plainTitle),
-                    .anchor = std::move(uniqueSlug),
-                    .blockIndex = blockIndex,
-                    .startLine = lineNumber
-                });
+                appendHeadingBlock(lines[idx], *heading, centeredBlock, &MarkdownParser::renderInlineHtml, slugCounts, doc);
                 ++idx;
                 continue;
             }
 
-            // 3. Thematic break (---, ***, ___)
             if (isThematicBreak(text))
             {
                 MarkdownBlock b;
@@ -1324,440 +919,36 @@ namespace gf::core::syntax
                 continue;
             }
 
-            // 4. Consecutive badge row ([![alt](img)](url) ...)
             if (auto badges = tryParseBadgeLine(trimmed))
             {
-                const int startLine = lineNumber;
-                int endLine = lineNumber;
-                ++idx;
-                while (idx < n)
-                {
-                    const std::string_view nextTrim = trimSpaces(lines[idx].text);
-                    if (nextTrim.empty()) break;
-                    auto nextBadges = tryParseBadgeLine(nextTrim);
-                    if (!nextBadges) break;
-                    badges->insert(badges->end(),
-                                   std::make_move_iterator(nextBadges->begin()),
-                                   std::make_move_iterator(nextBadges->end()));
-                    endLine = lines[idx].lineNumber;
-                    ++idx;
-                }
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::BadgeRow;
-                b.centered = centeredBlock;
-                b.badges = std::move(*badges);
-                b.startLine = startLine;
-                b.endLine = endLine;
-                doc.blocks.push_back(std::move(b));
+                doc.blocks.push_back(parseBadgeRowBlock(lines, idx, std::move(*badges), centeredBlock));
                 continue;
             }
 
-            // 5. Blockquote & GitHub Callout Alerts (> ...)
             if (trimmed[0] == '>')
             {
-                const int startLine = lineNumber;
-                int endLine = lineNumber;
-                MarkdownAlertType alertType = MarkdownAlertType::None;
-                std::string bodyText;
-
-                bool firstLine = true;
-                while (idx < n)
-                {
-                    const std::string_view qt = trimSpaces(lines[idx].text);
-                    if (qt.empty() || qt[0] != '>') break;
-                    endLine = lines[idx].lineNumber;
-
-                    std::size_t skip = 1;
-                    if (skip < qt.size() && qt[skip] == ' ') ++skip;
-                    std::string_view inner = trimSpaces(qt.substr(skip));
-
-                    if (firstLine)
-                    {
-                        firstLine = false;
-                        struct AlertDef
-                        {
-                            std::string_view tag;
-                            MarkdownAlertType type;
-                        };
-                        constexpr AlertDef kAlerts[] = {
-                            {.tag = "[!NOTE]", .type = MarkdownAlertType::Note},
-                            {.tag = "[!TIP]", .type = MarkdownAlertType::Tip},
-                            {.tag = "[!IMPORTANT]", .type = MarkdownAlertType::Important},
-                            {.tag = "[!WARNING]", .type = MarkdownAlertType::Warning},
-                            {.tag = "[!CAUTION]", .type = MarkdownAlertType::Caution}
-                        };
-                        bool matchedAlert = false;
-                        for (const auto& [tag, type] : kAlerts)
-                        {
-                            if (inner.starts_with(tag))
-                            {
-                                alertType = type;
-                                inner = trimSpaces(inner.substr(tag.size()));
-                                matchedAlert = true;
-                                break;
-                            }
-                        }
-                        if (matchedAlert && inner.empty())
-                        {
-                            ++idx;
-                            continue;
-                        }
-                    }
-
-                    if (!inner.empty())
-                    {
-                        if (!bodyText.empty()) bodyText.push_back(' ');
-                        bodyText.append(inner);
-                    }
-                    else if (!bodyText.empty())
-                    {
-                        bodyText.append("\n");
-                    }
-                    ++idx;
-                }
-
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::Blockquote;
-                b.centered = centeredBlock;
-                b.alertType = alertType;
-                b.rawText = bodyText;
-                b.html = renderInlineHtml(bodyText);
-                b.startLine = startLine;
-                b.endLine = endLine;
-                doc.blocks.push_back(std::move(b));
+                doc.blocks.push_back(parseBlockquoteBlock(lines, idx, centeredBlock, &MarkdownParser::renderInlineHtml));
                 continue;
             }
 
-            // 6. GFM Pipe Table (header row + separator row)
             if (idx + 1 < n && trimmed.find('|') != std::string_view::npos)
             {
                 if (auto alignments = tryParseTableSeparator(lines[idx + 1].text))
                 {
-                    const int startLine = lineNumber;
-                    int endLine = lines[idx + 1].lineNumber;
-
-                    const auto rawHeaders = splitTableCells(text);
-                    const std::size_t colCount = std::max(rawHeaders.size(), alignments->size());
-                    alignments->resize(colCount, "left");
-
-                    std::vector<std::string> headersHtml;
-                    headersHtml.reserve(colCount);
-                    for (std::size_t c = 0; c < colCount; ++c)
-                    {
-                        headersHtml.push_back(c < rawHeaders.size() ? renderInlineHtml(rawHeaders[c]) : "");
-                    }
-
-                    idx += 2;
-                    std::vector<std::vector<std::string>> rowsHtml;
-                    while (idx < n)
-                    {
-                        const std::string_view rowTrim = trimSpaces(lines[idx].text);
-                        if (rowTrim.empty() || rowTrim.find('|') == std::string_view::npos) break;
-                        if (rowTrim[0] == '>' || isThematicBreak(rowTrim)) break;
-
-                        const auto cells = splitTableCells(rowTrim);
-                        std::vector<std::string> rowOut;
-                        rowOut.reserve(colCount);
-                        for (std::size_t c = 0; c < colCount; ++c)
-                        {
-                            rowOut.push_back(c < cells.size() ? renderInlineHtml(cells[c]) : "");
-                        }
-                        rowsHtml.push_back(std::move(rowOut));
-                        endLine = lines[idx].lineNumber;
-                        ++idx;
-                    }
-
-                    MarkdownBlock b;
-                    b.kind = MarkdownBlockKind::Table;
-                    b.tableHeaders = std::move(headersHtml);
-                    b.tableAlignments = std::move(*alignments);
-                    b.tableRows = std::move(rowsHtml);
-                    b.startLine = startLine;
-                    b.endLine = endLine;
-                    doc.blocks.push_back(std::move(b));
+                    doc.blocks.push_back(parseTableBlock(lines, idx, std::move(*alignments), &MarkdownParser::renderInlineHtml));
                     continue;
                 }
             }
 
-            // 7. List Item (-, *, +, 1.)
             if (auto listItem = tryExtractListItem(text))
             {
-                const int startLine = lineNumber;
-                int endLine = lineNumber;
-                std::string combinedText(listItem->text);
-                ++idx;
-
-                // Gather lazy continuation lines indented without starting a new block
-                while (idx < n)
-                {
-                    const std::string_view nextRaw = lines[idx].text;
-                    const std::string_view nextTrim = trimSpaces(nextRaw);
-                    if (nextTrim.empty()) break;
-
-                    if (tryExtractListItem(nextRaw)) break;
-
-                    if (tryExtractHeading(nextRaw) ||
-                        tryExtractFenceOpen(nextRaw) ||
-                        isThematicBreak(nextRaw) || nextTrim[0] == '>')
-                    {
-                        break;
-                    }
-
-                    if (!combinedText.empty()) combinedText.push_back(' ');
-                    combinedText.append(nextTrim);
-                    endLine = lines[idx].lineNumber;
-                    ++idx;
-                }
-
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::ListItem;
-                b.indentLevel = listItem->indentLevel;
-                b.ordered = listItem->ordered;
-                b.listMarker = std::move(listItem->marker);
-                b.isTask = listItem->isTask;
-                b.taskChecked = listItem->taskChecked;
-                b.rawText = combinedText;
-                b.html = renderInlineHtml(combinedText);
-                b.startLine = startLine;
-                b.endLine = endLine;
-                doc.blocks.push_back(std::move(b));
+                doc.blocks.push_back(parseListItemBlock(lines, idx, std::move(*listItem), &MarkdownParser::renderInlineHtml));
                 continue;
             }
 
-            // 8. Paragraph (gather contiguous non-blank lines that do not open another block)
-            {
-                const int startLine = lineNumber;
-                int endLine = lineNumber;
-                std::string paraText(trimmed);
-                ++idx;
-
-                while (idx < n)
-                {
-                    const std::string_view nextRaw = lines[idx].text;
-                    const std::string_view nextTrim = trimSpaces(nextRaw);
-                    if (nextTrim.empty()) break;
-
-                    bool dummyCenter = centeredBlock;
-                    if (std::string tmpSum; isHtmlWrapperOnlyLine(nextTrim, dummyCenter, tmpSum) || !tmpSum.empty())
-                    {
-                        break;
-                    }
-
-                    if (tryExtractHeading(nextRaw) ||
-                        tryExtractFenceOpen(nextRaw) ||
-                        isThematicBreak(nextRaw) ||
-                        nextTrim[0] == '>' ||
-                        tryParseBadgeLine(nextTrim) ||
-                        tryExtractListItem(nextRaw))
-                    {
-                        break;
-                    }
-
-                    if (idx + 1 < n && nextTrim.find('|') != std::string_view::npos)
-                    {
-                        if (tryParseTableSeparator(lines[idx + 1].text))
-                        {
-                            break;
-                        }
-                    }
-
-                    if (!paraText.empty())
-                    {
-                        // Preserve explicit trailing two-space / <br/> break if present
-                        if (paraText.ends_with("  ") || paraText.ends_with("<br/>") || paraText.ends_with("<br>"))
-                        {
-                            paraText.append("<br/>");
-                        }
-                        else
-                        {
-                            paraText.push_back(' ');
-                        }
-                    }
-                    paraText.append(nextTrim);
-                    endLine = lines[idx].lineNumber;
-                    ++idx;
-                }
-
-                MarkdownBlock b;
-                b.kind = MarkdownBlockKind::Paragraph;
-                b.centered = centeredBlock;
-                b.rawText = paraText;
-                b.html = renderInlineHtml(paraText);
-                b.startLine = startLine;
-                b.endLine = endLine;
-                doc.blocks.push_back(std::move(b));
-            }
+            doc.blocks.push_back(parseParagraphBlock(lines, idx, centeredBlock, &MarkdownParser::renderInlineHtml));
         }
 
-        return doc;
-    }
-
-    MarkdownDocument MarkdownParser::parseWithDiff(const std::string_view markdownText,
-                                                   const git::bo::FileDiff* diff) noexcept
-    {
-        MarkdownDocument doc = parse(markdownText);
-        if (diff == nullptr || diff->hunks.empty())
-        {
-            return doc;
-        }
-
-        if (diff->isDeletedFile)
-        {
-            for (auto& b : doc.blocks)
-            {
-                b.changeStatus = MarkdownChangeStatus::Deleted;
-                b.deletedLineCount = std::max(1, b.endLine - b.startLine + 1);
-            }
-            return doc;
-        }
-
-        std::set<int> addedLines;
-        std::map<int, std::vector<std::string>> deletionsBeforeNewLine;
-        std::vector<std::string> trailingDeletions;
-
-        for (const auto& hunk : diff->hunks)
-        {
-            std::vector<std::string> pendingDels;
-            for (const auto& line : hunk.lines)
-            {
-                if (line.kind == git::bo::DiffLineKind::Deletion)
-                {
-                    pendingDels.push_back(line.content);
-                }
-                else if (line.kind == git::bo::DiffLineKind::Addition)
-                {
-                    if (line.newLineNumber.has_value())
-                    {
-                        addedLines.insert(*line.newLineNumber);
-                        if (!pendingDels.empty())
-                        {
-                            auto& vec = deletionsBeforeNewLine[*line.newLineNumber];
-                            vec.insert(vec.end(), pendingDels.begin(), pendingDels.end());
-                            pendingDels.clear();
-                        }
-                    }
-                }
-                else if (line.kind == git::bo::DiffLineKind::Context)
-                {
-                    if (!pendingDels.empty() && line.newLineNumber.has_value())
-                    {
-                        auto& vec = deletionsBeforeNewLine[*line.newLineNumber];
-                        vec.insert(vec.end(), pendingDels.begin(), pendingDels.end());
-                        pendingDels.clear();
-                    }
-                }
-            }
-            if (!pendingDels.empty())
-            {
-                trailingDeletions.insert(trailingDeletions.end(), pendingDels.begin(), pendingDels.end());
-            }
-        }
-
-        std::vector<MarkdownBlock> finalBlocks;
-        finalBlocks.reserve(doc.blocks.size() + 4);
-        std::unordered_map<int, int> oldToNewBlockIndex;
-
-        auto delIt = deletionsBeforeNewLine.begin();
-
-        for (std::size_t bIdx = 0; bIdx < doc.blocks.size(); ++bIdx)
-        {
-            MarkdownBlock block = doc.blocks[bIdx];
-
-            // Emit pure deletion blocks strictly preceding this block (outside added replacements)
-            std::vector<std::string> pureBeforeDels;
-            while (delIt != deletionsBeforeNewLine.end() && delIt->first < block.startLine)
-            {
-                pureBeforeDels.insert(pureBeforeDels.end(), delIt->second.begin(), delIt->second.end());
-                ++delIt;
-            }
-            if (!pureBeforeDels.empty())
-            {
-                MarkdownBlock delSnippet;
-                delSnippet.kind = MarkdownBlockKind::DeletedSnippet;
-                delSnippet.changeStatus = MarkdownChangeStatus::Deleted;
-                delSnippet.deletedLineCount = static_cast<int>(pureBeforeDels.size());
-                delSnippet.deletedLines = std::move(pureBeforeDels);
-                delSnippet.startLine = block.startLine;
-                delSnippet.endLine = block.startLine;
-                finalBlocks.push_back(std::move(delSnippet));
-            }
-
-            // Count added lines within [startLine, endLine]
-            int addedInBlock = 0;
-            for (int lineNum = block.startLine; lineNum <= block.endLine; ++lineNum)
-            {
-                if (addedLines.contains(lineNum))
-                {
-                    ++addedInBlock;
-                }
-            }
-
-            // Gather deletions attached to lines within [startLine, endLine]
-            std::vector<std::string> blockDels;
-            while (delIt != deletionsBeforeNewLine.end() && delIt->first <= block.endLine)
-            {
-                blockDels.insert(blockDels.end(), delIt->second.begin(), delIt->second.end());
-                ++delIt;
-            }
-
-            if (addedInBlock > 0 && !blockDels.empty())
-            {
-                block.changeStatus = MarkdownChangeStatus::Modified;
-                block.addedLineCount = addedInBlock;
-                block.deletedLineCount = static_cast<int>(blockDels.size());
-                block.deletedLines = std::move(blockDels);
-            }
-            else if (addedInBlock > 0)
-            {
-                block.changeStatus = MarkdownChangeStatus::Added;
-                block.addedLineCount = addedInBlock;
-            }
-            else if (!blockDels.empty())
-            {
-                // Deletion immediately at the start/inside an unchanged block
-                MarkdownBlock delSnippet;
-                delSnippet.kind = MarkdownBlockKind::DeletedSnippet;
-                delSnippet.changeStatus = MarkdownChangeStatus::Deleted;
-                delSnippet.deletedLineCount = static_cast<int>(blockDels.size());
-                delSnippet.deletedLines = std::move(blockDels);
-                delSnippet.startLine = block.startLine;
-                delSnippet.endLine = block.startLine;
-                finalBlocks.push_back(std::move(delSnippet));
-            }
-
-            oldToNewBlockIndex[static_cast<int>(bIdx)] = static_cast<int>(finalBlocks.size());
-            finalBlocks.push_back(std::move(block));
-        }
-
-        // Any remaining deletions after the last block
-        std::vector<std::string> eofDels;
-        while (delIt != deletionsBeforeNewLine.end())
-        {
-            eofDels.insert(eofDels.end(), delIt->second.begin(), delIt->second.end());
-            ++delIt;
-        }
-        eofDels.insert(eofDels.end(), trailingDeletions.begin(), trailingDeletions.end());
-        if (!eofDels.empty())
-        {
-            MarkdownBlock delSnippet;
-            delSnippet.kind = MarkdownBlockKind::DeletedSnippet;
-            delSnippet.changeStatus = MarkdownChangeStatus::Deleted;
-            delSnippet.deletedLineCount = static_cast<int>(eofDels.size());
-            delSnippet.deletedLines = std::move(eofDels);
-            delSnippet.startLine = doc.blocks.empty() ? 1 : doc.blocks.back().endLine + 1;
-            delSnippet.endLine = delSnippet.startLine;
-            finalBlocks.push_back(std::move(delSnippet));
-        }
-
-        for (auto& tocEntry : doc.toc)
-        {
-            if (const auto it = oldToNewBlockIndex.find(tocEntry.blockIndex); it != oldToNewBlockIndex.end())
-            {
-                tocEntry.blockIndex = it->second;
-            }
-        }
-
-        doc.blocks = std::move(finalBlocks);
         return doc;
     }
 } // namespace gf::core::syntax

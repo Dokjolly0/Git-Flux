@@ -1,11 +1,10 @@
 #include "desktop/viewmodels/conflict_resolver_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_conflict_service.hpp"
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
-
+#include "desktop/services/desktop_viewmodel_utils.hpp"
 #include <QCoreApplication>
-#include <QElapsedTimer>
-#include <QThread>
 
 namespace gf::desktop
 {
@@ -113,13 +112,13 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty())
         {
-            setError("Nessun repository selezionato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "No repository selected"));
             return false;
         }
 
         if (relativeFilePath.isEmpty())
         {
-            setError("Percorso del file non specificato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "File path not specified"));
             return false;
         }
 
@@ -151,7 +150,7 @@ namespace gf::desktop
                             setLoading(false);
                             if (!*result)
                             {
-                                setError(QString::fromStdString(result->error().message));
+                                setError(translateCoreMessage(result->error().message));
                                 return;
                             }
 
@@ -181,13 +180,13 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty() || m_currentFilePath.isEmpty())
         {
-            setError("Nessun file in conflitto caricato");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "No conflicted file loaded"));
             return false;
         }
 
         if (!m_hunksModel.allResolved())
         {
-            setError("Non tutti i conflitti sono stati risolti");
+            setError(QCoreApplication::translate("ConflictResolverViewModel", "Not all conflicts have been resolved"));
             return false;
         }
 
@@ -220,7 +219,7 @@ namespace gf::desktop
                             setBusy(false);
                             if (!applyRes)
                             {
-                                setError(QString::fromStdString(applyRes.error().message));
+                                setError(translateCoreMessage(applyRes.error().message));
                                 return;
                             }
                             // Clear only if the view still shows the file that was resolved.
@@ -235,17 +234,6 @@ namespace gf::desktop
 
     bool ConflictResolverViewModel::waitForIdle(int timeoutMs)
     {
-        QElapsedTimer timer;
-        timer.start();
-        while (m_isBusy || m_isLoading)
-        {
-            if (timer.elapsed() > timeoutMs)
-            {
-                return false;
-            }
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-            QThread::msleep(1);
-        }
-        return true;
+        return waitUntilIdle(timeoutMs, [this]() { return !m_isBusy && !m_isLoading; });
     }
 } // namespace gf::desktop

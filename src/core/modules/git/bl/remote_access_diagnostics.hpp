@@ -33,7 +33,4 @@ namespace gf::core::git::bl
     /// Host of a remote URL: "git@host:path", "ssh://user@host:22/path", "https://host/path",
     /// "host:path" (ssh config alias). Empty for local paths or unparsable input.
     [[nodiscard]] std::string extractRemoteHost(std::string_view url);
-
-    /// True for SSH remotes ("git@host:path", "ssh://..."), false for http(s)/file/local paths.
-    [[nodiscard]] bool isSshRemoteUrl(std::string_view url) noexcept;
 } // namespace gf::core::git::bl

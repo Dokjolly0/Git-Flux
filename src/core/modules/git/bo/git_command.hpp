@@ -53,23 +53,19 @@ namespace gf::git::bo
         WorkingDirectoryInvalid,
         SpawnFailed,
         PipeIoError,
-        ProtocolParseError,
-        Cancelled,
-        TimedOut
+        Cancelled
     };
 
     struct GitExecutionError
     {
         GitErrorKind kind = GitErrorKind::SpawnFailed;
         std::string message;
-        int osErrorCode = 0;
     };
 
     struct GitExecutableInfo
     {
         std::filesystem::path discoveredInPath;
         std::filesystem::path directBinaryPath;
-        std::string versionString;
         bool isWindowsCmdShim = false;
     };
 } // namespace gf::git::bo

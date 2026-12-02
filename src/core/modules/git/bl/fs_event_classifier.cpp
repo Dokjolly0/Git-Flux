@@ -133,10 +133,4 @@ namespace gf::git::bl
         // Working tree file (source code, assets, etc.)
         return bo::FsChangeClassification::WorkingTreeModified;
     }
-
-    bool FsEventClassifier::isIgnored(const std::filesystem::path& repoRoot,
-                                      const std::filesystem::path& changedPath) noexcept
-    {
-        return classify(repoRoot, changedPath) == bo::FsChangeClassification::Ignored;
-    }
 } // namespace gf::git::bl

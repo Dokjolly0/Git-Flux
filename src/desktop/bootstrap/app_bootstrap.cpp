@@ -1,5 +1,10 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+
+#include "desktop/qml/flux_shortcut_catalog.hpp"
+#include "desktop/qml/native_qml_types.hpp"
+#include "desktop/theme/flux_icon_provider.hpp"
 #include "desktop/services/diff_image_provider.hpp"
+#include "desktop/services/legacy_settings_importer.hpp"
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 
@@ -8,7 +13,10 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFontDatabase>
+#include <QSettings>
+#include <QDebug>
 #include <stdexcept>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -42,7 +50,18 @@ namespace gf::desktop
     {
     }
 
-    AppBootstrap::~AppBootstrap() = default;
+    AppBootstrap::~AppBootstrap()
+    {
+        // Changes are saved a moment after they happen: write what is still pending before the services go
+        if (m_workspaceSessionVm)
+        {
+            m_workspaceSessionVm->flushSessionState();
+        }
+        if (m_sessionLayoutVm)
+        {
+            m_sessionLayoutVm->flush();
+        }
+    }
 
     void AppBootstrap::initialize()
     {
@@ -52,7 +71,7 @@ namespace gf::desktop
             if (!connResult)
             {
                 throw std::runtime_error(
-                    "Impossibile aprire database SQLite in memoria: " + connResult.error().message);
+                    "Unable to open the in-memory SQLite database: " + connResult.error().message);
             }
             m_connection = std::make_unique<infra::persistence::sqlite::SqliteConnection>(std::move(*connResult));
         }
@@ -65,7 +84,7 @@ namespace gf::desktop
             auto connResult = infra::persistence::sqlite::SqliteConnection::open(m_dbPath);
             if (!connResult)
             {
-                throw std::runtime_error("Impossibile aprire database SQLite su disco: " + connResult.error().message);
+                throw std::runtime_error("Unable to open the SQLite database on disk: " + connResult.error().message);
             }
             m_connection = std::make_unique<infra::persistence::sqlite::SqliteConnection>(std::move(*connResult));
         }
@@ -74,17 +93,23 @@ namespace gf::desktop
         if (!migrationResult)
         {
             throw std::runtime_error(
-                "Impossibile eseguire le migrazioni del database: " + migrationResult.error().message);
+                "Unable to run the database migrations: " + migrationResult.error().message);
         }
 
         m_repoStore = std::make_unique<infra::persistence::repositories::SqliteRepositoryStore>(*m_connection);
         m_groupStore = std::make_unique<infra::persistence::groups::SqliteGroupStore>(*m_connection);
         m_workspaceStore = std::make_unique<infra::persistence::workspaces::SqliteWorkspaceStore>(*m_connection);
+        m_settingsStore = std::make_unique<infra::persistence::settings::SqliteSettingsStore>(*m_connection);
 
         m_repoService = std::make_unique<repositories::bl::RepositoryService>(*m_repoStore);
         m_groupService = std::make_unique<groups::bl::GroupService>(*m_groupStore, *m_repoStore);
         m_workspaceService = std::make_unique<workspaces::bl::WorkspaceService>(
             *m_workspaceStore, *m_groupStore, *m_repoStore);
+        m_settingsService = std::make_unique<settings::bl::SettingsService>(*m_settingsStore);
+        prepareSettings();
+        m_settingsVm = std::make_unique<SettingsViewModel>(*m_settingsService);
+        m_sessionStateService = std::make_unique<session::bl::SessionStateService>(*m_settingsStore);
+        m_sessionLayoutVm = std::make_unique<SessionLayoutViewModel>(m_sessionStateService.get());
 
         auto gitDiscovery = infra::git::GitDiscovery::discover();
         std::filesystem::path gitExe = gitDiscovery
@@ -95,6 +120,8 @@ namespace gf::desktop
 
         m_gitExecutor = std::make_unique<infra::git::NativeGitCommandExecutor>(gitExe);
         m_gitOps = std::make_unique<infra::git::NativeRepositoryGitOps>(*m_gitExecutor);
+        m_terminalProcessRunner = std::make_unique<infra::terminal::NativeTerminalProcessRunner>(gitExe);
+        m_gitCatalogService = std::make_unique<terminal::bl::GitCatalogService>(m_gitExecutor.get());
 
         m_workingTreeService = std::make_unique<git::bl::GitWorkingTreeService>(*m_gitOps);
         m_stagingService = std::make_unique<git::bl::GitStagingService>(*m_gitOps);
@@ -114,16 +141,20 @@ namespace gf::desktop
         m_watcherService->startAutoFlush();
 
         m_taskRunner = std::make_unique<tasks::bl::BackgroundTaskRunner>(4);
-        m_asyncGitService = std::make_unique<git::bl::AsyncGitService>(*m_taskRunner, *m_remoteMergeService,
-                                                                       *m_workingTreeService);
         m_batchCoordinator = std::make_unique<git::bl::MultiRepoBatchCoordinator>(
-            *m_repoService, *m_groupService, *m_workspaceService,
-            *m_remoteMergeService, *m_workingTreeService, *m_taskRunner
+            *m_groupService, *m_workspaceService,
+            *m_remoteMergeService, *m_taskRunner
         );
 
         m_homeHubVm = std::make_unique<HomeHubViewModel>(*m_repoService, *m_groupService, *m_workspaceService,
                                                          m_cloneService.get());
         m_quickOpenVm = std::make_unique<QuickOpenViewModel>(*m_groupService, *m_repoService);
+        m_terminalVm = std::make_unique<TerminalSessionViewModel>(
+            m_terminalProcessRunner.get(),
+            m_gitCatalogService.get(),
+            m_gitExecutor.get()
+        );
+        m_terminalVm->warmUpCatalog();
         m_workspaceSessionVm = std::make_unique<WorkspaceSessionViewModel>(
             *m_repoService,
             *m_workspaceService,
@@ -139,6 +170,7 @@ namespace gf::desktop
             m_watcherService.get()
         );
         m_workspaceSessionVm->setGroupService(m_groupService.get());
+        m_workspaceSessionVm->setTerminalViewModel(m_terminalVm.get());
         QObject::connect(m_homeHubVm.get(), &HomeHubViewModel::groupsChanged,
                          m_workspaceSessionVm.get(), &WorkspaceSessionViewModel::refreshTabGroups);
         QObject::connect(m_homeHubVm.get(), &HomeHubViewModel::workspacesChanged,
@@ -155,24 +187,33 @@ namespace gf::desktop
             *m_profileStore, *m_cryptoVault, *m_credentialDetector, m_gitApiClient.get(), nullptr, m_sshProbe.get()
         );
         m_gitProfilesVm->initialize();
+        m_homeHubVm->setSettingsViewModel(m_settingsVm.get());
+        m_workspaceSessionVm->setSettingsViewModel(m_settingsVm.get());
+        m_workspaceSessionVm->setSessionStateService(m_sessionStateService.get());
         m_homeHubVm->setHttpsCredentialResolver([vm = m_gitProfilesVm.get()](const QString& url)
         {
             return vm->httpsCredentialLoader(url);
         });
         m_workspaceSessionVm->branchManager()->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
+        linkMultiSelectScope();
+        m_themeManager = std::make_unique<ThemeManager>();
+        linkTheme();
+        m_clipboardBridge = std::make_unique<ClipboardBridge>();
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
     {
+        // C++ helpers of the views (import GitFlux.Native), icon font and two-color icon renderer
+        registerNativeQmlTypes();
+        FluxIconProvider::install(engine);
+
         qmlRegisterUncreatableType<RepositoryListModel>("GitFlux.Desktop", 1, 0, "RepositoryListModel",
                                                         "Model provided by HomeHubViewModel");
         qmlRegisterUncreatableType<GroupListModel>("GitFlux.Desktop", 1, 0, "GroupListModel",
                                                    "Model provided by HomeHubViewModel");
         qmlRegisterUncreatableType<WorkspaceListModel>("GitFlux.Desktop", 1, 0, "WorkspaceListModel",
                                                        "Model provided by HomeHubViewModel");
-        qmlRegisterUncreatableType<WorkingTreeFileListModel>("GitFlux.Desktop", 1, 0, "WorkingTreeFileListModel",
-                                                             "Model provided by WorkingTreeViewModel");
         qmlRegisterUncreatableType<DiffLineListModel>("GitFlux.Desktop", 1, 0, "DiffLineListModel",
                                                       "Model provided by DiffViewModel");
         qmlRegisterUncreatableType<BranchListModel>("GitFlux.Desktop", 1, 0, "BranchListModel",
@@ -202,21 +243,58 @@ namespace gf::desktop
                                                               "ViewModel managed by WorkspaceSessionViewModel");
         qmlRegisterUncreatableType<WorkspaceSessionViewModel>("GitFlux.Desktop", 1, 0, "WorkspaceSessionViewModel",
                                                               "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<TerminalSessionViewModel>("GitFlux.Desktop", 1, 0, "TerminalSessionViewModel",
+                                                             "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<TerminalOutputListModel>("GitFlux.Desktop", 1, 0, "TerminalOutputListModel",
+                                                            "Model provided by TerminalSessionViewModel");
+        qmlRegisterUncreatableType<TerminalCompletionListModel>("GitFlux.Desktop", 1, 0, "TerminalCompletionListModel",
+                                                                "Model provided by TerminalSessionViewModel");
         qmlRegisterUncreatableType<BatchOperationsViewModel>("GitFlux.Desktop", 1, 0, "BatchOperationsViewModel",
                                                              "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<viewmodels::RemoteRepoListModel>("GitFlux.Desktop", 1, 0, "RemoteRepoListModel",
                                                                     "Model provided by GitProfilesViewModel");
         qmlRegisterUncreatableType<viewmodels::GitProfilesViewModel>("GitFlux.Desktop", 1, 0, "GitProfilesViewModel",
                                                                      "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<ThemeManager>("GitFlux.Desktop", 1, 0, "ThemeManager",
+                                                 "Theme manager managed by bootstrap");
+        qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
+                                                      "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
+                                                           "ViewModel managed by bootstrap");
+
+        // Install the translator before any QML is loaded, then follow runtime language changes.
+        m_languageManager = std::make_unique<LanguageManager>(&engine);
+        m_languageManager->apply(settings::bo::parseLanguage(m_settingsVm->language().toStdString())
+                                     .value_or(settings::bo::kDefaultLanguage));
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::languageChanged, m_languageManager.get(),
+                         [manager = m_languageManager.get()](const QString& code)
+                         {
+                             if (const auto language = settings::bo::parseLanguage(code.toStdString()))
+                             {
+                                 manager->apply(*language);
+                             }
+                         });
 
         auto* rootCtx = engine.rootContext();
         engine.addImageProvider(QStringLiteral("diffpreview"), new DiffImageProvider());
         rootCtx->setContextProperty(QStringLiteral("homeHubVm"), m_homeHubVm.get());
         rootCtx->setContextProperty(QStringLiteral("quickOpenVm"), m_quickOpenVm.get());
         rootCtx->setContextProperty(QStringLiteral("workspaceSessionVm"), m_workspaceSessionVm.get());
+        rootCtx->setContextProperty(QStringLiteral("terminalSessionVm"), m_terminalVm.get());
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
+        rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
+        rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
+        rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
+
+        // Keyboard shortcuts follow the user's customizations, stored with the other settings. Linked before any
+        // QML is loaded so the first bindings already see them.
+        if (auto* shortcuts = engine.singletonInstance<FluxShortcutCatalog*>("GitFlux.Native", "FluxShortcuts"))
+        {
+            shortcuts->setSettingsViewModel(m_settingsVm.get());
+        }
     }
 
     HomeHubViewModel& AppBootstrap::homeHubViewModel() noexcept
@@ -224,34 +302,76 @@ namespace gf::desktop
         return *m_homeHubVm;
     }
 
-    QuickOpenViewModel& AppBootstrap::quickOpenViewModel() noexcept
-    {
-        return *m_quickOpenVm;
-    }
-
     WorkspaceSessionViewModel& AppBootstrap::workspaceSessionViewModel() noexcept
     {
         return *m_workspaceSessionVm;
     }
 
-    BatchOperationsViewModel& AppBootstrap::batchOperationsViewModel() noexcept
+    ThemeManager& AppBootstrap::themeManager() noexcept
     {
-        return *m_batchOperationsVm;
+        return *m_themeManager;
     }
 
-    viewmodels::GitProfilesViewModel& AppBootstrap::gitProfilesViewModel() noexcept
+    void AppBootstrap::prepareSettings()
     {
-        return *m_gitProfilesVm;
+        // The in-memory database is only used by tests: never touch the real user QSettings or
+        // depend on the system locale there.
+        if (m_dbPath == ":memory:")
+        {
+            return;
+        }
+        importLegacySettings();
+        ensureLanguageConfigured();
     }
 
-    git::bl::GitRepositoryWatcherService& AppBootstrap::watcherService() noexcept
+    void AppBootstrap::ensureLanguageConfigured()
     {
-        return *m_watcherService;
+        const auto configured = m_settingsService->isLanguageConfigured();
+        if (configured && !*configured)
+        {
+            // First run: follow the system language and store it so later runs are stable.
+            (void)m_settingsService->setLanguage(LanguageManager::detectSystemLanguage());
+        }
     }
 
-    git::bl::MultiRepoBatchCoordinator& AppBootstrap::batchCoordinator() noexcept
+    void AppBootstrap::importLegacySettings()
     {
-        return *m_batchCoordinator;
+        QSettings legacy;
+        if (const auto res = LegacySettingsImporter::run(legacy, *m_settingsService); !res)
+        {
+            qWarning().noquote() << "Legacy settings import failed:" << QString::fromStdString(res.error().message);
+        }
+    }
+
+    void AppBootstrap::linkTheme()
+    {
+        // The persisted theme is applied before any QML is loaded, then followed at runtime.
+        auto* manager = m_themeManager.get();
+        manager->setActiveThemeId(m_settingsVm->theme());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::themeChanged, manager,
+                         [manager](const QString& themeId) { manager->setActiveThemeId(themeId); });
+    }
+
+    void AppBootstrap::linkMultiSelectScope()
+    {
+        // The preference decides whether the history graph allows selecting commits of other branches.
+        auto* branchManager = m_workspaceSessionVm->branchManager();
+        const auto apply = [branchManager](const QString& scope)
+        {
+            branchManager->setAllowCrossBranchMultiSelect(scope == QLatin1String("cross_branch"));
+        };
+        apply(m_settingsVm->multiSelectScope());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::multiSelectScopeChanged, branchManager, apply);
+    }
+
+    SettingsViewModel& AppBootstrap::settingsViewModel() noexcept
+    {
+        return *m_settingsVm;
+    }
+
+    settings::bl::SettingsService& AppBootstrap::settingsService() noexcept
+    {
+        return *m_settingsService;
     }
 
     repositories::bl::RepositoryService& AppBootstrap::repositoryService() noexcept

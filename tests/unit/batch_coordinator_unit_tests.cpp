@@ -14,6 +14,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <latch>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -229,7 +230,6 @@ namespace
 
         MockBatchGitOps mockOps;
         std::unique_ptr<GitRemoteMergeService> remoteMergeService;
-        std::unique_ptr<GitWorkingTreeService> workingTreeService;
         std::unique_ptr<gf::tasks::bl::BackgroundTaskRunner> taskRunner;
 
         std::filesystem::path tempDir;
@@ -255,7 +255,6 @@ namespace
             workspaceService = std::make_unique<WorkspaceService>(*workspaceStore, *groupStore, *repoStore);
 
             remoteMergeService = std::make_unique<GitRemoteMergeService>(mockOps);
-            workingTreeService = std::make_unique<GitWorkingTreeService>(mockOps);
             taskRunner = std::make_unique<gf::tasks::bl::BackgroundTaskRunner>(2);
 
             tempDir = std::filesystem::temp_directory_path() / "gf_batch_unit_test";
@@ -293,28 +292,11 @@ TEST_CASE (
  {
     BatchTestContext ctx;
     MultiRepoBatchCoordinator coordinator(
-        *ctx.repoService,
         *ctx.groupService,
         *ctx.workspaceService,
         *ctx.remoteMergeService,
-        *ctx.workingTreeService,
         *ctx.taskRunner
     );
-
-    SECTION("Deduplicates direct repository IDs") {
-        std::vector<std::string> ids = {
-            ctx.repoA.id.value(),
-            ctx.repoB.id.value(),
-            ctx.repoA.id.value(), // Duplicate
-            "non-existent-id"
-        };
-
-        auto targets = coordinator.resolveTargets(ids);
-        REQUIRE(targets.size() == 2);
-        CHECK(targets[0].repoId == ctx.repoA.id.value());
-        CHECK(targets[0].repoName == "Repo Alpha");
-        CHECK(targets[1].repoId == ctx.repoB.id.value());
-    }
 
     SECTION("Resolves group repositories") {
         auto gRes = ctx.groupService->createGroup("Backend", {ctx.repoA.id, ctx.repoB.id});
@@ -339,87 +321,82 @@ TEST_CASE (
 }
 
 TEST_CASE (
-"MultiRepoBatchCoordinator synchronous batch execution with partial failures"
-,
-"[git][batch][execution]"
-)
- {
-    BatchTestContext ctx;
-    MultiRepoBatchCoordinator coordinator(
-        *ctx.repoService,
-        *ctx.groupService,
-        *ctx.workspaceService,
-        *ctx.remoteMergeService,
-        *ctx.workingTreeService,
-        *ctx.taskRunner
-    );
-
-    auto targets = coordinator.resolveTargets({ctx.repoA.id.value(), ctx.repoB.id.value(), ctx.repoC.id.value()});
-    REQUIRE(targets.size() == 3);
-
-    // Simulate failure only on repoB
-    ctx.mockOps.failOnPaths.insert(ctx.repoB.localPath.string());
-
-    std::vector<BatchProgressUpdate> progressUpdates;
-
-    auto report = coordinator.executeBatchFetchSync(
-        targets,
-        "origin",
-        [&](const BatchProgressUpdate& update) {
-            progressUpdates.push_back(update);
-        }
-    );
-
-    CHECK(report.totalCount == 3);
-    CHECK(report.succeededCount == 2);
-    CHECK(report.failedCount == 1);
-    CHECK(report.hasFailures());
-    CHECK_FALSE(report.isAllSucceeded());
-
-    REQUIRE(report.items.size() == 3);
-    CHECK(report.items[0].isSuccess());
-    CHECK(report.items[1].isFailed());
-    CHECK(report.items[1].message.find("Auth failed") != std::string::npos);
-    CHECK(report.items[2].isSuccess());
-
-    CHECK_FALSE(progressUpdates.empty());
-    CHECK(progressUpdates.back().percentage() == 100);
-}
-
-TEST_CASE (
-"MultiRepoBatchCoordinator asynchronous execution and cancellation"
+"MultiRepoBatchCoordinator asynchronous fetch execution and partial failures"
 ,
 "[git][batch][async]"
 )
  {
     BatchTestContext ctx;
     MultiRepoBatchCoordinator coordinator(
-        *ctx.repoService,
         *ctx.groupService,
         *ctx.workspaceService,
         *ctx.remoteMergeService,
-        *ctx.workingTreeService,
         *ctx.taskRunner
     );
 
-    auto targets = coordinator.resolveTargets({ctx.repoA.id.value(), ctx.repoB.id.value()});
-    REQUIRE(targets.size() == 2);
+    auto gRes = ctx.groupService->createGroup("AllRepos", {ctx.repoA.id, ctx.repoB.id, ctx.repoC.id});
+    REQUIRE(gRes.has_value());
 
-    SECTION("Asynchronously executes batch status and delivers completion report") {
-        std::atomic completed{false};
-        BatchOperationReport capturedReport;
+    SECTION("Handles partial failures across group targets") {
+        // Simulate failure only on repoB
+        ctx.mockOps.failOnPaths.insert(ctx.repoB.localPath.string());
 
-        std::string opId = coordinator.executeBatchStatusAsync(
-            targets,
-            nullptr,
+        std::vector<BatchProgressUpdate> progressUpdates;
+        BatchOperationReport report;
+        std::latch done(1);
+
+        std::string opId = coordinator.executeGroupFetchAsync(
+            gRes->id.value(),
+            "origin",
+            [&](const BatchProgressUpdate& update) {
+                progressUpdates.push_back(update);
+            },
             [&](const BatchOperationReport& r) {
-                capturedReport = r;
-                completed.store(true);
+                report = r;
+                done.count_down();
             }
         );
 
         REQUIRE_FALSE(opId.empty());
-        ctx.taskRunner->waitForAll();
+        done.wait();
+
+        CHECK(report.totalCount == 3);
+        CHECK(report.succeededCount == 2);
+        CHECK(report.failedCount == 1);
+        CHECK(report.hasFailures());
+        CHECK_FALSE(report.isAllSucceeded());
+
+        REQUIRE(report.items.size() == 3);
+        CHECK(report.items[0].isSuccess());
+        CHECK(report.items[1].isFailed());
+        CHECK(report.items[1].message.find("Auth failed") != std::string::npos);
+        CHECK(report.items[2].isSuccess());
+
+        CHECK_FALSE(progressUpdates.empty());
+        CHECK(progressUpdates.back().percentage() == 100);
+    }
+
+    SECTION("Asynchronously executes workspace fetch and delivers completion report") {
+        auto wsRes = ctx.workspaceService->createWorkspace("FetchWS", {}, {ctx.repoA.id, ctx.repoB.id});
+        REQUIRE(wsRes.has_value());
+
+        std::atomic completed{false};
+        BatchOperationReport capturedReport;
+        std::latch done(1);
+
+        std::string opId = coordinator.executeWorkspaceFetchAsync(
+            wsRes->id.value(),
+            "origin",
+            nullptr,
+            [&](const BatchOperationReport& r) {
+                capturedReport = r;
+                completed.store(true);
+                done.count_down();
+            }
+        );
+
+        REQUIRE_FALSE(opId.empty());
+        done.wait();
 
         CHECK(completed.load());
         CHECK(capturedReport.isAllSucceeded());

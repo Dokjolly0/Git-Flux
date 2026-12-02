@@ -126,7 +126,7 @@ namespace gf::git::bl
                 const std::string_view path = skipSpacesTokens(rec, 8);
                 if (path.empty())
                 {
-                    return std::unexpected("Path mancante in record porcelain '1'");
+                    return std::unexpected("Missing path in porcelain record '1'");
                 }
                 bo::GitFileStatusEntry entry;
                 entry.stagedStatus = rec[2];
@@ -145,7 +145,7 @@ namespace gf::git::bl
                 const auto origPathOpt = nextRecord();
                 if (path.empty() || !origPathOpt)
                 {
-                    return std::unexpected("Path o origPath mancante in record porcelain '2'");
+                    return std::unexpected("Missing path or origPath in porcelain record '2'");
                 }
                 bo::GitFileStatusEntry entry;
                 entry.stagedStatus = rec[2];
@@ -164,7 +164,7 @@ namespace gf::git::bl
                 const std::string_view path = skipSpacesTokens(rec, 10);
                 if (path.empty())
                 {
-                    return std::unexpected("Path mancante in record porcelain 'u'");
+                    return std::unexpected("Missing path in porcelain record 'u'");
                 }
                 bo::GitFileStatusEntry entry;
                 entry.stagedStatus = rec[2];

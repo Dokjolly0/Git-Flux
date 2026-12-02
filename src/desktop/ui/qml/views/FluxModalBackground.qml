@@ -1,9 +1,12 @@
 import QtQuick
+import "../themes"
 
 Rectangle {
-    color: "#111824"
-    radius: 14
-    border.color: "#28374E"
+    FluxTheme { id: theme }
+
+    color: theme.surfaceElevated
+    radius: theme.radiusLg
+    border.color: theme.borderHighlight
     border.width: 1
 
     Rectangle {
@@ -11,7 +14,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: -8
         radius: 20
-        color: "#000000"
+        color: theme.shadowBase
         opacity: 0.30
     }
     Rectangle {
@@ -19,7 +22,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: -2
         radius: 16
-        color: "#000000"
+        color: theme.shadowBase
         opacity: 0.40
     }
 }

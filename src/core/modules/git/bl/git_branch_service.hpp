@@ -24,14 +24,6 @@ namespace gf::git::bl
         [[nodiscard]] std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
         listBranches(const std::filesystem::path& repoPath) const;
 
-        /// Returns only local branches.
-        [[nodiscard]] std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-        getLocalBranches(const std::filesystem::path& repoPath) const;
-
-        /// Returns only remote branches.
-        [[nodiscard]] std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-        getRemoteBranches(const std::filesystem::path& repoPath) const;
-
         /// Returns the currently active branch (HEAD), or nullopt if HEAD is detached or missing.
         [[nodiscard]] std::expected<std::optional<bo::GitBranch>, ports::GitOpsError>
         getCurrentBranch(const std::filesystem::path& repoPath) const;
@@ -84,9 +76,6 @@ namespace gf::git::bl
                        const std::string& commitOrBranch) const;
 
     private:
-        [[nodiscard]] static std::expected<void, ports::GitOpsError>
-        validateRepoPath(const std::filesystem::path& repoPath);
-
         ports::IRepositoryGitOps& m_gitOps;
     };
 } // namespace gf::git::bl

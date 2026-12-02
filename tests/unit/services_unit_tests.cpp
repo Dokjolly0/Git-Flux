@@ -236,13 +236,7 @@ TEST_CASE (
     REQUIRE_FALSE(dupNameRes.has_value());
     REQUIRE(dupNameRes.error().kind == GroupServiceError::Kind::DuplicateName);
 
-    // 4. Modify group members (add, remove, reorder)
-    auto reordered = groupService.reorderRepositories(g1->id, {r2.id, r1.id});
-    REQUIRE(reordered.has_value());
-    REQUIRE(reordered->repositoryIds[0] == r2.id);
-    REQUIRE(reordered->repositoryIds[1] == r1.id);
-
-    // 5. Multi-group Quick Open context resolution with deduplication!
+    // 4. Multi-group Quick Open context resolution with deduplication!
     auto quickOpenCtx = groupService.resolveQuickOpenContext({g1->id, g2->id});
     REQUIRE(quickOpenCtx.has_value());
     REQUIRE(quickOpenCtx->selectedGroupIds.size() == 2);
@@ -250,9 +244,30 @@ TEST_CASE (
 
     // Unique repositories must be 3 (r2 appears only once, matching Page 03 wireframe)
     REQUIRE(quickOpenCtx->repositories.size() == 3);
-    REQUIRE(quickOpenCtx->repositories[0].id == r2.id);
-    REQUIRE(quickOpenCtx->repositories[1].id == r1.id);
+    REQUIRE(quickOpenCtx->repositories[0].id == r1.id);
+    REQUIRE(quickOpenCtx->repositories[1].id == r2.id);
     REQUIRE(quickOpenCtx->repositories[2].id == r3.id);
+    REQUIRE(quickOpenCtx->repositorySourceGroupIds[1].size() == 2); // r2 comes from both groups
+
+    // 5. Groups mixed with individual repositories: r3 is already covered by g2, r1 is an extra pick
+    auto mixedCtx = groupService.resolveQuickOpenContext({g2->id}, {r3.id, r1.id});
+    REQUIRE(mixedCtx.has_value());
+    REQUIRE(mixedCtx->totalRepositoryReferences == 4);
+    REQUIRE(mixedCtx->repositories.size() == 3);
+    REQUIRE(mixedCtx->repositories[0].id == r2.id);
+    REQUIRE(mixedCtx->repositories[1].id == r3.id);
+    REQUIRE(mixedCtx->repositories[2].id == r1.id);
+    REQUIRE_FALSE(mixedCtx->repositoryExplicitlySelected[0]);
+    REQUIRE(mixedCtx->repositoryExplicitlySelected[1]);
+    REQUIRE(mixedCtx->repositoryExplicitlySelected[2]);
+    REQUIRE(mixedCtx->repositorySourceGroupIds[1] == std::vector{g2->id});
+    REQUIRE(mixedCtx->repositorySourceGroupIds[2].empty());
+
+    // 6. Individual repositories only, unknown ids are skipped
+    auto reposOnlyCtx = groupService.resolveQuickOpenContext({}, {r3.id, RepositoryId{"missing-repo"}});
+    REQUIRE(reposOnlyCtx.has_value());
+    REQUIRE(reposOnlyCtx->repositories.size() == 1);
+    REQUIRE(reposOnlyCtx->repositories[0].id == r3.id);
 }
 
 TEST_CASE (

@@ -1,13 +1,15 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
+import "../themes"
 
 Item {
     id: root
+    readonly property FluxTheme theme: FluxTheme {}
 
     property Flickable flickable: null
     property var markers: []
-    property color oldColor: "#EF4444"
-    property color newColor: "#10B981"
+    property color oldColor: theme.danger
+    property color newColor: theme.success
     property int minThumbHeight: 26
     property int minMarkerHeight: 3
 
@@ -50,7 +52,7 @@ Item {
     // Track background
     Rectangle {
         anchors.fill: parent
-        color: "#090D14"
+        color: root.theme.inputBg
 
         // Left border separating the overview bar from diff content
         Rectangle {
@@ -58,7 +60,7 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 1
-            color: "#1E293B"
+            color: root.theme.borderSubtle
         }
 
         // Center divider between Old (before commit, left half) and New (after commit, right half)
@@ -67,7 +69,7 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: 1
-            color: "#1E293B"
+            color: root.theme.borderSubtle
         }
     }
 
@@ -130,14 +132,14 @@ Item {
         height: root.thumbHeight
         radius: 3
         color: barMouseArea.isDragging
-            ? Qt.rgba(0.0, 0.898, 1.0, 0.24)
+            ? root.theme.scrollThumbActive
             : (barMouseArea.containsMouse
-                ? Qt.rgba(0.22, 0.74, 0.97, 0.19)
-                : Qt.rgba(0.58, 0.64, 0.72, 0.14))
+                ? root.theme.scrollThumbHover
+                : root.theme.diffGridLine)
         border.width: 1
         border.color: barMouseArea.isDragging
-            ? "#00E5FF"
-            : (barMouseArea.containsMouse ? "#38BDF8" : "#475569")
+            ? root.theme.accentCyan
+            : (barMouseArea.containsMouse ? root.theme.borderFocus : root.theme.textPlaceholder)
 
         Behavior on border.color {
             ColorAnimation {
@@ -161,8 +163,8 @@ Item {
         ToolTip.visible: containsMouse && !isDragging
         ToolTip.delay: 500
         ToolTip.text: (containsMouse && mouseX < parent.width / 2)
-            ? "Prima del commit (righe rimosse)"
-            : "Nuova versione (righe aggiunte)"
+            ? qsTr("Before the commit (removed lines)")
+            : qsTr("New version (added lines)")
 
         onPressed: (mouse) => {
             if (!root.scrollable) {

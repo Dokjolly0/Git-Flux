@@ -1,8 +1,8 @@
 #include "infrastructure/persistence/workspaces/sqlite_workspace_store.hpp"
 #include "infrastructure/persistence/sqlite/connection/sqlite_statement.hpp"
+#include "infrastructure/persistence/sqlite/sqlite_store_helpers.hpp"
 
 #include <sqlite3.h>
-#include <sstream>
 
 namespace gf::infra::persistence::workspaces
 {
@@ -16,12 +16,15 @@ namespace gf::infra::persistence::workspaces
 
     namespace
     {
-        WorkspaceStoreError makeStorageError(const sqlite::SqliteError& err)
+        Workspace rowToWorkspace(const sqlite::SqliteStatement& stmt)
         {
-            return WorkspaceStoreError{
-                .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = err.message
-            };
+            Workspace ws;
+            ws.id = WorkspaceId(stmt.getText(0));
+            ws.name = stmt.getText(1);
+            ws.color = stmt.getText(2);
+            ws.createdAtUnixEpochMs = stmt.getInt64(3);
+            ws.updatedAtUnixEpochMs = stmt.getInt64(4);
+            return ws;
         }
 
         std::string serializeRepoIds(const std::vector<RepositoryId>& ids)
@@ -69,75 +72,19 @@ namespace gf::infra::persistence::workspaces
     std::expected<std::vector<GroupId>, WorkspaceStoreError>
     SqliteWorkspaceStore::loadWorkspaceGroupIds(const WorkspaceId& wsId) const
     {
-        constexpr std::string_view kSql = R"(
-SELECT group_id
-FROM workspace_groups
-WHERE workspace_id = ?
-ORDER BY sort_order ASC;
-)";
-
-        auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
-        if (!stmtRes)
-        {
-            return std::unexpected(makeStorageError(stmtRes.error()));
-        }
-
-        if (const auto bindRes = stmtRes->bindText(1, wsId.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        std::vector<GroupId> ids;
-        while (true)
-        {
-            auto stepRes = stmtRes->step();
-            if (!stepRes)
-            {
-                return std::unexpected(makeStorageError(stepRes.error()));
-            }
-            if (!*stepRes)
-            {
-                break;
-            }
-            ids.emplace_back(stmtRes->getText(0));
-        }
-        return ids;
+        return sqlite::loadOrderedRelationIds<GroupId, WorkspaceStoreError>(
+            conn_,
+            "SELECT group_id FROM workspace_groups WHERE workspace_id = ? ORDER BY sort_order ASC;",
+            wsId.value());
     }
 
     std::expected<std::vector<RepositoryId>, WorkspaceStoreError>
     SqliteWorkspaceStore::loadWorkspaceDirectRepoIds(const WorkspaceId& wsId) const
     {
-        constexpr std::string_view kSql = R"(
-SELECT repository_id
-FROM workspace_repositories
-WHERE workspace_id = ?
-ORDER BY sort_order ASC;
-)";
-
-        auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
-        if (!stmtRes)
-        {
-            return std::unexpected(makeStorageError(stmtRes.error()));
-        }
-
-        if (const auto bindRes = stmtRes->bindText(1, wsId.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        std::vector<RepositoryId> ids;
-        while (true)
-        {
-            auto stepRes = stmtRes->step();
-            if (!stepRes)
-            {
-                return std::unexpected(makeStorageError(stepRes.error()));
-            }
-            if (!*stepRes)
-            {
-                break;
-            }
-            ids.emplace_back(stmtRes->getText(0));
-        }
-        return ids;
+        return sqlite::loadOrderedRelationIds<RepositoryId, WorkspaceStoreError>(
+            conn_,
+            "SELECT repository_id FROM workspace_repositories WHERE workspace_id = ? ORDER BY sort_order ASC;",
+            wsId.value());
     }
 
     std::expected<void, WorkspaceStoreError>
@@ -147,14 +94,14 @@ ORDER BY sort_order ASC;
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "Workspace non valido (ID o nome vuoto)"
+                .message = "Invalid workspace (empty ID or name)"
             });
         }
 
         auto tx = sqlite::SqliteTransaction::begin(conn_);
         if (!tx)
         {
-            return std::unexpected(makeStorageError(tx.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(tx.error()));
         }
 
         constexpr std::string_view kUpsertWsSql = R"(
@@ -169,28 +116,28 @@ ON CONFLICT(id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kUpsertWsSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, workspace.id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(2, workspace.name); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, workspace.color); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(4, workspace.createdAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(5, workspace.updatedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -199,118 +146,41 @@ ON CONFLICT(id) DO UPDATE SET
             {
                 return std::unexpected(WorkspaceStoreError{
                     .kind = WorkspaceStoreError::Kind::DuplicateName,
-                    .message = "Nome workspace già esistente"
+                    .message = "Workspace name already exists"
                 });
             }
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         // 1. workspace_groups
-        auto delGroupsStmt = sqlite::SqliteStatement::prepare(
-            conn_, "DELETE FROM workspace_groups WHERE workspace_id = ?;");
-        if (!delGroupsStmt)
+        if (const auto grpRel = sqlite::replaceOrderedRelationIds<GroupId, WorkspaceStoreError>(
+                conn_,
+                "DELETE FROM workspace_groups WHERE workspace_id = ?;",
+                "INSERT INTO workspace_groups (workspace_id, group_id, sort_order) VALUES (?, ?, ?);",
+                workspace.id.value(),
+                workspace.groupIds,
+                "Referenced group does not exist or foreign key error");
+            !grpRel)
         {
-            return std::unexpected(makeStorageError(delGroupsStmt.error()));
-        }
-        if (const auto bindRes = delGroupsStmt->bindText(1, workspace.id.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        if (const auto delStepRes = delGroupsStmt->step(); !delStepRes)
-        {
-            return std::unexpected(makeStorageError(delStepRes.error()));
-        }
-
-        if (!workspace.groupIds.empty())
-        {
-            auto insGrpStmt = sqlite::SqliteStatement::prepare(
-                conn_, "INSERT INTO workspace_groups (workspace_id, group_id, sort_order) VALUES (?, ?, ?);");
-            if (!insGrpStmt)
-            {
-                return std::unexpected(makeStorageError(insGrpStmt.error()));
-            }
-
-            for (int i = 0; i < static_cast<int>(workspace.groupIds.size()); ++i)
-            {
-                insGrpStmt->reset();
-                insGrpStmt->clearBindings();
-                if (const auto bindRes = insGrpStmt->bindText(1, workspace.id.value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insGrpStmt->bindText(2, workspace.groupIds[static_cast<std::size_t>(i)].value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insGrpStmt->bindInt(3, i); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto insStep = insGrpStmt->step(); !insStep)
-                {
-                    return std::unexpected(WorkspaceStoreError{
-                        .kind = WorkspaceStoreError::Kind::StorageError,
-                        .message = "Gruppo referenziato inesistente o errore foreign key"
-                    });
-                }
-            }
+            return std::unexpected(grpRel.error());
         }
 
         // 2. workspace_repositories (direct)
-        auto delReposStmt = sqlite::SqliteStatement::prepare(
-            conn_, "DELETE FROM workspace_repositories WHERE workspace_id = ?;");
-        if (!delReposStmt)
-        {
-            return std::unexpected(makeStorageError(delReposStmt.error()));
-        }
-        if (const auto bindRes = delReposStmt->bindText(1, workspace.id.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        if (const auto delStepRes = delReposStmt->step(); !delStepRes)
-        {
-            return std::unexpected(makeStorageError(delStepRes.error()));
-        }
-
-        if (!workspace.directRepositoryIds.empty())
-        {
-            auto insRepoStmt = sqlite::SqliteStatement::prepare(
+        if (const auto repoRel = sqlite::replaceOrderedRelationIds<RepositoryId, WorkspaceStoreError>(
                 conn_,
-                "INSERT INTO workspace_repositories (workspace_id, repository_id, sort_order) VALUES (?, ?, ?);");
-            if (!insRepoStmt)
-            {
-                return std::unexpected(makeStorageError(insRepoStmt.error()));
-            }
-
-            for (int i = 0; i < static_cast<int>(workspace.directRepositoryIds.size()); ++i)
-            {
-                insRepoStmt->reset();
-                insRepoStmt->clearBindings();
-                if (const auto bindRes = insRepoStmt->bindText(1, workspace.id.value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insRepoStmt->bindText(2, workspace.directRepositoryIds[static_cast<std::size_t>(i)].value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insRepoStmt->bindInt(3, i); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto insStep = insRepoStmt->step(); !insStep)
-                {
-                    return std::unexpected(WorkspaceStoreError{
-                        .kind = WorkspaceStoreError::Kind::StorageError,
-                        .message = "Repository referenziato inesistente o errore foreign key"
-                    });
-                }
-            }
+                "DELETE FROM workspace_repositories WHERE workspace_id = ?;",
+                "INSERT INTO workspace_repositories (workspace_id, repository_id, sort_order) VALUES (?, ?, ?);",
+                workspace.id.value(),
+                workspace.directRepositoryIds,
+                "Referenced repository does not exist or foreign key error");
+            !repoRel)
+        {
+            return std::unexpected(repoRel.error());
         }
 
         if (const auto commitRes = tx->commit(); !commitRes)
         {
-            return std::unexpected(makeStorageError(commitRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(commitRes.error()));
         }
 
         return {};
@@ -328,17 +198,17 @@ WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         if (!*stepRes)
@@ -346,12 +216,7 @@ WHERE id = ?;
             return std::nullopt;
         }
 
-        Workspace ws;
-        ws.id = WorkspaceId(stmtRes->getText(0));
-        ws.name = stmtRes->getText(1);
-        ws.color = stmtRes->getText(2);
-        ws.createdAtUnixEpochMs = stmtRes->getInt64(3);
-        ws.updatedAtUnixEpochMs = stmtRes->getInt64(4);
+        Workspace ws = rowToWorkspace(*stmtRes);
 
         auto groupsRes = loadWorkspaceGroupIds(ws.id);
         if (!groupsRes)
@@ -382,7 +247,7 @@ ORDER BY name COLLATE NOCASE ASC;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         std::vector<Workspace> list;
@@ -391,20 +256,14 @@ ORDER BY name COLLATE NOCASE ASC;
             auto stepRes = stmtRes->step();
             if (!stepRes)
             {
-                return std::unexpected(makeStorageError(stepRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
             }
             if (!*stepRes)
             {
                 break;
             }
 
-            Workspace ws;
-            ws.id = WorkspaceId(stmtRes->getText(0));
-            ws.name = stmtRes->getText(1);
-            ws.color = stmtRes->getText(2);
-            ws.createdAtUnixEpochMs = stmtRes->getInt64(3);
-            ws.updatedAtUnixEpochMs = stmtRes->getInt64(4);
-            list.push_back(std::move(ws));
+            list.push_back(rowToWorkspace(*stmtRes));
         }
 
         for (auto& ws : list)
@@ -430,24 +289,8 @@ ORDER BY name COLLATE NOCASE ASC;
     std::expected<bool, WorkspaceStoreError>
     SqliteWorkspaceStore::remove(const WorkspaceId& id)
     {
-        constexpr std::string_view kSql = "DELETE FROM workspaces WHERE id = ?;";
-
-        auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
-        if (!stmtRes)
-        {
-            return std::unexpected(makeStorageError(stmtRes.error()));
-        }
-
-        if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        if (const auto stepRes = stmtRes->step(); !stepRes)
-        {
-            return std::unexpected(makeStorageError(stepRes.error()));
-        }
-
-        return conn_.changes() > 0;
+        return sqlite::deleteRowById<WorkspaceStoreError>(
+            conn_, "DELETE FROM workspaces WHERE id = ?;", id.value(), sqlite::makeStorageError<WorkspaceStoreError>);
     }
 
     std::expected<void, WorkspaceStoreError>
@@ -457,7 +300,7 @@ ORDER BY name COLLATE NOCASE ASC;
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "WorkspaceSession non valida (ID vuoto o schema <= 0)"
+                .message = "Invalid WorkspaceSession (empty ID or schema <= 0)"
             });
         }
 
@@ -483,69 +326,69 @@ ON CONFLICT(workspace_id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, session.workspaceId.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(2, session.schemaVersion); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, serializeRepoIds(session.openedRepositoryIds)); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (session.activeRepositoryId)
         {
             if (const auto bindRes = stmtRes->bindText(4, session.activeRepositoryId->value()); !bindRes)
             {
-                return std::unexpected(makeStorageError(bindRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
             }
         }
         else
         {
             if (const auto bindRes = stmtRes->bindNull(4); !bindRes)
             {
-                return std::unexpected(makeStorageError(bindRes.error()));
+                return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
             }
         }
         if (const auto bindRes = stmtRes->bindInt(5, session.layout.leftSidebarCollapsed ? 1 : 0); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt(6, session.layout.rightSidebarCollapsed ? 1 : 0); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindDouble(7, session.layout.leftSidebarWidth); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindDouble(8, session.layout.rightSidebarWidth); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(9, session.layout.activeView); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(10, session.customStateJson.empty() ? "{}" : session.customStateJson); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(11, session.updatedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
         {
             return std::unexpected(WorkspaceStoreError{
                 .kind = WorkspaceStoreError::Kind::StorageError,
-                .message = "Impossibile salvare sessione (workspace inesistente o errore foreign key)"
+                .message = "Unable to save the session (workspace does not exist or foreign key error)"
             });
         }
 
@@ -567,17 +410,17 @@ WHERE workspace_id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<WorkspaceStoreError>(stepRes.error()));
         }
 
         if (!*stepRes)

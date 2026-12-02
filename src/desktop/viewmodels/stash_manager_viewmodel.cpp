@@ -1,14 +1,13 @@
 #include "desktop/viewmodels/stash_manager_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_stash_service.hpp"
 #include "core/shared/utf8_path.hpp"
+#include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/serial_git_executor.hpp"
 
-#include <QCoreApplication>
-#include <QElapsedTimer>
-#include <QThread>
-
 #include <expected>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -106,7 +105,7 @@ namespace gf::desktop
                                 }
                                 else
                                 {
-                                    setError(QString::fromStdString(result.error().message));
+                                    setError(translateCoreMessage(result.error().message));
                                 }
                             }
                             updateBusy();
@@ -117,7 +116,7 @@ namespace gf::desktop
     {
         if (m_repoPath.isEmpty())
         {
-            setError("Nessun repository selezionato");
+            setError(QCoreApplication::translate("StashManagerViewModel", "No repository selected"));
             return false;
         }
 
@@ -218,17 +217,6 @@ namespace gf::desktop
 
     bool StashManagerViewModel::waitForIdle(int timeoutMs)
     {
-        QElapsedTimer timer;
-        timer.start();
-        while (m_pendingTasks > 0)
-        {
-            if (timer.elapsed() > timeoutMs)
-            {
-                return false;
-            }
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-            QThread::msleep(1);
-        }
-        return true;
+        return waitUntilIdle(timeoutMs, [this]() { return m_pendingTasks <= 0; });
     }
 } // namespace gf::desktop

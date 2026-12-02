@@ -1,67 +1,76 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "../themes"
 
 Rectangle {
     id: root
 
+    readonly property FluxTheme theme: FluxTheme {}
+
     property string titleText: ""
-    property color titleColor: "#F8FAFC"
+    // App icon name (FluxIcons catalog) shown before the title
+    property string iconName: ""
+    property color iconColor: theme.textSecondary
+    property color titleColor: theme.textPrimary
 
     signal closeRequested()
 
-    color: "#161F2E"
+    color: theme.headerBg
     implicitHeight: 46
     height: 46
-    radius: 14
+    radius: theme.radiusLg
 
     Rectangle {
         anchors.bottom: parent.bottom
         width: parent.width
-        height: 14
-        color: "#161F2E"
+        height: root.radius
+        color: root.color
     }
 
     Rectangle {
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1
-        color: "#222F42"
+        color: theme.border
     }
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 16
         anchors.rightMargin: 14
+        spacing: 8
+
+        FluxIcon {
+            visible: root.iconName.length > 0
+            theme: root.theme
+            name: root.iconName
+            size: 16
+            color: root.iconColor
+            Layout.alignment: Qt.AlignVCenter
+        }
 
         Text {
             text: root.titleText
             color: root.titleColor
             font.bold: true
-            font.pixelSize: 13
+            font.pixelSize: theme.fontBody
         }
 
         Item {
             Layout.fillWidth: true
         }
 
-        Button {
+        FluxIconButton {
             id: closeBtn
-            text: "✕"
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
-            hoverEnabled: true
-            background: Rectangle {
-                radius: 7
-                color: closeBtn.hovered ? "#243247" : "transparent"
-            }
-            contentItem: Text {
-                text: "✕"
-                color: closeBtn.hovered ? "#F8FAFC" : "#94A3B8"
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
+            iconName: "close"
+            iconSize: 14
+            cornerRadius: 7
+            hoverColor: root.theme.cardHover
+            iconColor: root.theme.textSecondary
+            hoverIconColor: root.theme.textPrimary
             onClicked: root.closeRequested()
         }
     }

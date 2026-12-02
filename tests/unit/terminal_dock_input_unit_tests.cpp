@@ -1,0 +1,183 @@
+#include "support/terminal_test_prelude.hpp"
+
+TEST_CASE("TerminalDockPanel: Single click on output without selecting text returns focus to prompt for Up/Down and Ctrl+V", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& window = fx.window;
+    auto& panelObj = fx.panelObj;
+    auto* outputEdit = fx.outputEdit;
+    auto* cmdInput = fx.cmdInput;
+
+    QMetaObject::invokeMethod(panelObj.get(), "focusInput");
+    QCoreApplication::processEvents();
+    REQUIRE(cmdInput->hasActiveFocus());
+
+    // Single click in the middle/empty area of outputTextEdit
+    const QPoint clickPt = centerInWindow(outputEdit, 0.5, 0.7);
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, clickPt);
+    QCoreApplication::processEvents();
+
+    CHECK(outputEdit->property("selectedText").toString().isEmpty());
+    CHECK(cmdInput->hasActiveFocus());
+    CHECK_FALSE(outputEdit->hasActiveFocus());
+
+    // Up/Down navigates command history
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo second_cmd"));
+
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+
+    QTest::keyClick(&window, Qt::Key_Down);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo second_cmd"));
+
+    QTest::keyClick(&window, Qt::Key_Down);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString().isEmpty());
+
+    // Ctrl+V pastes into cmdInput
+    QGuiApplication::clipboard()->setText(QStringLiteral("git status"));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("git status"));
+}
+
+TEST_CASE("TerminalDockPanel: Drag selection keeps output focused for Ctrl+C, while Ctrl+V and Up/Down still jump to prompt", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& window = fx.window;
+    auto* outputEdit = fx.outputEdit;
+    auto* cmdInput = fx.cmdInput;
+
+    const QPoint startPt = outputEdit->mapToScene(QPointF(10, 12)).toPoint();
+    const QPoint endPt = outputEdit->mapToScene(QPointF(260, 48)).toPoint();
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, startPt);
+    QTest::mouseMove(&window, endPt, 10);
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, endPt);
+    QCoreApplication::processEvents();
+
+    const QString selected = outputEdit->property("selectedText").toString();
+    REQUIRE_FALSE(selected.isEmpty());
+    CHECK(outputEdit->hasActiveFocus());
+
+    // Ctrl+C copies the selected output text
+    QGuiApplication::clipboard()->setText(QStringLiteral("stale"));
+    QTest::keyClick(&window, Qt::Key_C, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    const QString copiedText = QGuiApplication::clipboard()->text();
+    QString normalizedSelected = selected;
+    normalizedSelected.replace(QChar(0x2029), QLatin1Char('\n'));
+    normalizedSelected.replace(QChar(0x00A0), QLatin1Char(' '));
+    CHECK(copiedText == normalizedSelected);
+    CHECK(copiedText.contains(QStringLiteral("alpha_line beta_line gamma_line")));
+    CHECK(outputEdit->hasActiveFocus());
+
+    // Shift+Up extends keyboard selection inside outputEdit rather than jumping to prompt
+    QTest::keyClick(&window, Qt::Key_Up, Qt::ShiftModifier);
+    QCoreApplication::processEvents();
+    CHECK(outputEdit->hasActiveFocus());
+
+    // Clicking inside the output without dragging clears selection and returns focus to prompt
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, startPt);
+    QCoreApplication::processEvents();
+    CHECK(outputEdit->property("selectedText").toString().isEmpty());
+    CHECK(cmdInput->hasActiveFocus());
+
+    // Double-clicking a word selects it and keeps focus on outputEdit
+    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, startPt);
+    QCoreApplication::processEvents();
+    CHECK_FALSE(outputEdit->property("selectedText").toString().isEmpty());
+    CHECK(outputEdit->hasActiveFocus());
+
+    // Select all via Ctrl+A (output keeps focus), then Up arrow jumps to prompt history
+    outputEdit->forceActiveFocus();
+    QCoreApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_A, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    REQUIRE_FALSE(outputEdit->property("selectedText").toString().isEmpty());
+    REQUIRE(outputEdit->hasActiveFocus());
+
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->hasActiveFocus());
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo second_cmd"));
+
+    // Focus output again with Ctrl+A, then Ctrl+V jumps to prompt and pastes
+    cmdInput->setProperty("text", QString());
+    outputEdit->forceActiveFocus();
+    QCoreApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_A, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    REQUIRE(outputEdit->hasActiveFocus());
+
+    QGuiApplication::clipboard()->setText(QStringLiteral("git diff --stat"));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->hasActiveFocus());
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("git diff --stat"));
+}
+
+TEST_CASE("TerminalDockPanel: While a command is running, prompt highlights stdin mode and disables Up/Down history", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* panelItem = fx.panelItem;
+    auto* outputEdit = fx.outputEdit;
+    auto* cmdInput = fx.cmdInput;
+
+    auto* promptBar = panelItem->findChild<QQuickItem*>(QStringLiteral("promptBar"));
+    auto* promptTopBorder = panelItem->findChild<QQuickItem*>(QStringLiteral("promptTopBorder"));
+    REQUIRE(promptBar != nullptr);
+    REQUIRE(promptTopBorder != nullptr);
+    CHECK_FALSE(promptBar->property("isStdinMode").toBool());
+    CHECK(promptTopBorder->property("height").toInt() == 1);
+
+    // Start a command that waits for one line on stdin
+#ifdef _WIN32
+    // The default Windows shell is PowerShell when installed: run this cmd syntax in cmd explicitly.
+    // cmd expands %line% when it reads the line, before set /p assigns it: `call` expands it again afterwards.
+    vm.setActiveTabShell(QStringLiteral("cmd"));
+    vm.executeCommand(QStringLiteral("set /p line= && call echo GOT:%line%"));
+#else
+    vm.executeCommand(QStringLiteral("read line && echo \"GOT:$line\""));
+#endif
+    REQUIRE(QTest::qWaitFor([&]() { return vm.isRunning(); }, 3000));
+    QCoreApplication::processEvents();
+
+    CHECK(promptBar->property("isStdinMode").toBool());
+    CHECK(promptTopBorder->property("height").toInt() == 2);
+
+    // Pressing Up/Down on cmdInput must NOT inject old shell commands while running
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString().isEmpty());
+
+    QTest::keyClick(&window, Qt::Key_Down);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString().isEmpty());
+
+    // Interactive stdin input still works and completes the waiting command
+    QGuiApplication::clipboard()->setText(QStringLiteral("hello_stdin"));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    QTest::keyClick(&window, Qt::Key_Return);
+    REQUIRE(vm.waitForIdle(5000));
+    QCoreApplication::processEvents();
+
+    CHECK_FALSE(vm.isRunning());
+    CHECK_FALSE(promptBar->property("isStdinMode").toBool());
+    CHECK(promptTopBorder->property("height").toInt() == 1);
+    CHECK(outputEdit->property("text").toString().contains(QStringLiteral("GOT:hello_stdin")));
+
+    // Once finished, Up navigates command history again
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString().contains(QStringLiteral("echo")));
+}
+

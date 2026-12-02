@@ -1,7 +1,6 @@
 #include "core/modules/git/bl/git_branch_service.hpp"
+#include "core/modules/git/bl/git_validation.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
-
-#include <algorithm>
 
 namespace gf::git::bl
 {
@@ -12,127 +11,18 @@ namespace gf::git::bl
 
     bool GitBranchService::isValidBranchName(const std::string_view name) noexcept
     {
-        if (name.empty() || name == "@")
-        {
-            return false;
-        }
-        if (name.front() == '.' || name.front() == '-' || name.front() == '/')
-        {
-            return false;
-        }
-        if (name.back() == '.' || name.back() == '/')
-        {
-            return false;
-        }
-        if (name.ends_with(".lock"))
-        {
-            return false;
-        }
-
-        for (const char ch : name)
-        {
-            const auto c = static_cast<unsigned char>(ch);
-            if (c < 0x20 || c == 0x7f)
-            {
-                return false;
-            }
-            if (c == ' ' || c == '~' || c == '^' || c == ':' || c == '?' || c == '*' || c == '[' || c == '\\')
-            {
-                return false;
-            }
-        }
-
-        if (name.find("..") != std::string_view::npos)
-        {
-            return false;
-        }
-        if (name.find("//") != std::string_view::npos)
-        {
-            return false;
-        }
-        if (name.find("@{") != std::string_view::npos)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    std::expected<void, ports::GitOpsError>
-    GitBranchService::validateRepoPath(const std::filesystem::path& repoPath)
-    {
-        if (repoPath.empty())
-        {
-            return std::unexpected(ports::GitOpsError{
-                .kind = ports::GitOpsError::Kind::InvalidRepositoryPath,
-                .exitCode = -1,
-                .message = "Il percorso del repository non può essere vuoto",
-                .command = "branch"
-            });
-        }
-
-        if (std::error_code ec; !std::filesystem::exists(repoPath, ec) || !std::filesystem::is_directory(repoPath, ec))
-        {
-            return std::unexpected(ports::GitOpsError{
-                .kind = ports::GitOpsError::Kind::PathNotFound,
-                .exitCode = -1,
-                .message = "La directory del repository non esiste: " + repoPath.string(),
-                .command = "branch"
-            });
-        }
-
-        return {};
+        return isValidRefName(name);
     }
 
     std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
     GitBranchService::listBranches(const std::filesystem::path& repoPath) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return std::unexpected(valid.error());
         }
 
         return m_gitOps.listBranches(repoPath);
-    }
-
-    std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-    GitBranchService::getLocalBranches(const std::filesystem::path& repoPath) const
-    {
-        auto all = listBranches(repoPath);
-        if (!all)
-        {
-            return all;
-        }
-
-        std::vector<bo::GitBranch> localBranches;
-        for (auto& b : *all)
-        {
-            if (b.type == bo::BranchType::Local)
-            {
-                localBranches.push_back(std::move(b));
-            }
-        }
-        return localBranches;
-    }
-
-    std::expected<std::vector<bo::GitBranch>, ports::GitOpsError>
-    GitBranchService::getRemoteBranches(const std::filesystem::path& repoPath) const
-    {
-        auto all = listBranches(repoPath);
-        if (!all)
-        {
-            return all;
-        }
-
-        std::vector<bo::GitBranch> remoteBranches;
-        for (auto& b : *all)
-        {
-            if (b.type == bo::BranchType::Remote)
-            {
-                remoteBranches.push_back(std::move(b));
-            }
-        }
-        return remoteBranches;
     }
 
     std::expected<std::optional<bo::GitBranch>, ports::GitOpsError>
@@ -158,7 +48,7 @@ namespace gf::git::bl
     GitBranchService::createBranch(const std::filesystem::path& repoPath,
                                    const bo::CreateBranchOptions& options) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -168,7 +58,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch non valido: " + options.name,
+                .message = "Invalid branch name: " + options.name,
                 .command = "branch"
             });
         }
@@ -181,7 +71,7 @@ namespace gf::git::bl
     GitBranchService::checkoutBranch(const std::filesystem::path& repoPath,
                                      const bo::CheckoutOptions& options) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -191,7 +81,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Specificatore di checkout non può essere vuoto",
+                .message = "Checkout specifier cannot be empty",
                 .command = "checkout"
             });
         }
@@ -201,7 +91,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del nuovo branch non valido: " + options.branchOrCommit,
+                .message = "Invalid new branch name: " + options.branchOrCommit,
                 .command = "checkout"
             });
         }
@@ -215,7 +105,7 @@ namespace gf::git::bl
                                    const std::string& branchName,
                                    const bool force) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -225,7 +115,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch da eliminare non può essere vuoto",
+                .message = "The name of the branch to delete cannot be empty",
                 .command = "branch -d"
             });
         }
@@ -239,7 +129,7 @@ namespace gf::git::bl
                                    const std::string& oldName,
                                    const std::string& newName) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -249,7 +139,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nome del branch originario non può essere vuoto",
+                .message = "The original branch name cannot be empty",
                 .command = "branch -m"
             });
         }
@@ -259,7 +149,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Nuovo nome del branch non valido: " + newName,
+                .message = "Invalid new branch name: " + newName,
                 .command = "branch -m"
             });
         }
@@ -273,7 +163,7 @@ namespace gf::git::bl
                                   const std::string& commitSha,
                                   const std::string& mode) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -282,7 +172,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "reset"
             });
         }
@@ -294,7 +184,7 @@ namespace gf::git::bl
     GitBranchService::revertCommit(const std::filesystem::path& repoPath,
                                    const std::string& commitSha) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -303,7 +193,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "revert"
             });
         }
@@ -316,7 +206,7 @@ namespace gf::git::bl
                                    const std::string& commitSha,
                                    const std::string& newMessage) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return std::unexpected(valid.error());
         }
@@ -325,7 +215,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "SHA del commit non può essere vuoto",
+                .message = "The commit SHA cannot be empty",
                 .command = "reword"
             });
         }
@@ -334,7 +224,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::EmptyCommitMessage,
                 .exitCode = -1,
-                .message = "Il messaggio del commit non può essere vuoto",
+                .message = "The commit message cannot be empty",
                 .command = "reword"
             });
         }
@@ -347,7 +237,7 @@ namespace gf::git::bl
                                            const std::string& targetBranch,
                                            const std::string& sourceRef) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return std::unexpected(valid.error());
         }
@@ -363,7 +253,7 @@ namespace gf::git::bl
                                         const std::string& targetBranch,
                                         const std::string& sourceRef) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -372,7 +262,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidBranchName,
                 .exitCode = -1,
-                .message = "Branch di origine o destinazione non specificato",
+                .message = "Source or destination branch not specified",
                 .command = "fast-forward"
             });
         }
@@ -385,7 +275,7 @@ namespace gf::git::bl
                                      const std::filesystem::path& worktreePath,
                                      const std::string& commitOrBranch) const
     {
-        if (auto valid = validateRepoPath(repoPath); !valid)
+        if (auto valid = validateRepoPath(repoPath, "branch"); !valid)
         {
             return valid;
         }
@@ -394,7 +284,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Percorso della directory del worktree non specificato",
+                .message = "Worktree directory path not specified",
                 .command = "worktree"
             });
         }

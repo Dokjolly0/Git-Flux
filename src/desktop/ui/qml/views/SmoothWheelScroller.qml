@@ -1,5 +1,5 @@
 import QtQuick
-import "SmoothScrollRegistry.js" as Registry
+import GitFlux.Native
 
 // Smooth, kinetic touchpad scrolling for a Flickable / ListView / ScrollView.
 //
@@ -31,7 +31,7 @@ WheelHandler {
     // The Flickable to drive. When left unset, the nearest Flickable enclosing
     // the declaration is used (children declared inside a Flickable land in its
     // contentItem, so the handler's parent is not the Flickable itself).
-    property Item flickable: null
+    property Flickable flickable: null
 
     // Time constant (s) used to spread each delta over the next frames.
     property real smoothingTime: 0.018
@@ -47,7 +47,7 @@ WheelHandler {
     readonly property bool scrolling: frameDriver.running
 
     // --- internal state ---
-    property Item _target: null       // Flickable driven by the current gesture
+    property Flickable _target: null       // Flickable driven by the current gesture
     property bool _vertical: true     // axis locked for the current gesture
     property real _pending: 0         // distance still to apply (px, content coords)
     property real _velocity: 0        // coasting speed (px/s)
@@ -62,7 +62,7 @@ WheelHandler {
     // Leave Shift/Ctrl + wheel to the views' own handlers (horizontal scroll, zoom).
     acceptedModifiers: Qt.NoModifier
 
-    property Item _registeredFlickable: null
+    property Flickable _registeredFlickable: null
 
     Component.onCompleted: {
         if (!flickable) {
@@ -73,26 +73,27 @@ WheelHandler {
     onFlickableChanged: _register()
     Component.onDestruction: {
         stop();
-        Registry.unregister(_registeredFlickable, scroller);
+        SmoothScrollRegistry.unregisterOwner(_registeredFlickable, scroller);
     }
 
     function _register() {
         if (_registeredFlickable === flickable) {
             return;
         }
-        Registry.unregister(_registeredFlickable, scroller);
+        SmoothScrollRegistry.unregisterOwner(_registeredFlickable, scroller);
         _registeredFlickable = flickable;
-        Registry.register(flickable, scroller);
+        SmoothScrollRegistry.registerOwner(flickable, scroller);
     }
 
     function _isFlickable(item) {
         return item && item.contentY !== undefined && item.flickableDirection !== undefined;
     }
 
-    function _findFlickable(item) {
+    function _findFlickable(item): Flickable {
         for (let it = item; it; it = it.parent) {
-            if (_isFlickable(it)) {
-                return it;
+            const f = it as Flickable;
+            if (f && _isFlickable(f)) {
+                return f;
             }
         }
         return null;
@@ -214,7 +215,7 @@ WheelHandler {
             event.accepted = false;
             return;
         }
-        const active = Registry.activeScroller();
+        const active = SmoothScrollRegistry.activeScroller();
         if (event.phase === Qt.ScrollEnd) {
             if (active) {
                 active._endGesture();
@@ -228,7 +229,7 @@ WheelHandler {
                 active._gestureActive = false;
                 active.stop();
             }
-            Registry.setActiveScroller(null);
+            SmoothScrollRegistry.setActiveScroller(null);
             event.accepted = false;
             return;
         }
@@ -261,12 +262,12 @@ WheelHandler {
                 event.accepted = false;
                 return;
             }
-            owner = Registry.ownerOf(target) || scroller;
+            owner = SmoothScrollRegistry.ownerOf(target) || scroller;
             if (active && active !== owner) {
                 active.stop();
             }
             owner._startGesture(target, vertical);
-            Registry.setActiveScroller(owner);
+            SmoothScrollRegistry.setActiveScroller(owner);
         }
         owner._feed(dx, dy, event.phase === Qt.ScrollMomentum);
         event.accepted = true;

@@ -6,6 +6,7 @@
 #include <QVariantMap>
 
 #include <mutex>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -60,6 +61,18 @@ namespace gf::desktop
         };
     }
 
+    void BatchOperationsViewModel::beginBatchOperation(const QString& operationName, const QString& statusMessage)
+    {
+        m_isRunning = true;
+        m_progressPercentage = 0;
+        m_currentOperationName = operationName;
+        m_statusMessage = statusMessage;
+        m_currentRepoName.clear();
+        emit isRunningChanged();
+        emit progressChanged();
+        emit statusMessageChanged();
+    }
+
     void BatchOperationsViewModel::fetchGroup(const QString& groupId, const QString& remoteName)
     {
         if (groupId.isEmpty() || m_isRunning)
@@ -67,14 +80,7 @@ namespace gf::desktop
             return;
         }
 
-        m_isRunning = true;
-        m_progressPercentage = 0;
-        m_currentOperationName = "Fetch Gruppo";
-        m_statusMessage = "Avvio fetch su gruppo...";
-        m_currentRepoName.clear();
-        emit isRunningChanged();
-        emit progressChanged();
-        emit statusMessageChanged();
+        beginBatchOperation(QCoreApplication::translate("BatchOperationsViewModel", "Group fetch"), QCoreApplication::translate("BatchOperationsViewModel", "Starting fetch on group..."));
 
         m_currentOperationId = QString::fromStdString(m_coordinator.executeGroupFetchAsync(
             groupId.toStdString(),
@@ -91,131 +97,11 @@ namespace gf::desktop
             return;
         }
 
-        m_isRunning = true;
-        m_progressPercentage = 0;
-        m_currentOperationName = "Fetch Workspace";
-        m_statusMessage = "Avvio fetch su workspace...";
-        m_currentRepoName.clear();
-        emit isRunningChanged();
-        emit progressChanged();
-        emit statusMessageChanged();
+        beginBatchOperation(QCoreApplication::translate("BatchOperationsViewModel", "Workspace fetch"), QCoreApplication::translate("BatchOperationsViewModel", "Starting fetch on workspace..."));
 
         m_currentOperationId = QString::fromStdString(m_coordinator.executeWorkspaceFetchAsync(
             workspaceId.toStdString(),
             remoteName.toStdString(),
-            makeProgressCallback(),
-            makeReportCallback()
-        ));
-    }
-
-    void BatchOperationsViewModel::fetchRepositories(const QStringList& repoIds, const QString& remoteName)
-    {
-        if (repoIds.isEmpty() || m_isRunning)
-        {
-            return;
-        }
-
-        std::vector<std::string> ids;
-        ids.reserve(repoIds.size());
-        for (const auto& id : repoIds)
-        {
-            ids.push_back(id.toStdString());
-        }
-
-        auto targets = m_coordinator.resolveTargets(ids);
-        if (targets.empty())
-        {
-            emit operationFailed("Nessun repository valido selezionato");
-            return;
-        }
-
-        m_isRunning = true;
-        m_progressPercentage = 0;
-        m_currentOperationName = "Fetch Selezionati";
-        m_statusMessage = "Avvio fetch su repository...";
-        m_currentRepoName.clear();
-        emit isRunningChanged();
-        emit progressChanged();
-        emit statusMessageChanged();
-
-        m_currentOperationId = QString::fromStdString(m_coordinator.executeBatchFetchAsync(
-            targets,
-            remoteName.toStdString(),
-            makeProgressCallback(),
-            makeReportCallback()
-        ));
-    }
-
-    void BatchOperationsViewModel::pullRepositories(const QStringList& repoIds, const QString& remoteName)
-    {
-        if (repoIds.isEmpty() || m_isRunning)
-        {
-            return;
-        }
-
-        std::vector<std::string> ids;
-        ids.reserve(repoIds.size());
-        for (const auto& id : repoIds)
-        {
-            ids.push_back(id.toStdString());
-        }
-
-        auto targets = m_coordinator.resolveTargets(ids);
-        if (targets.empty())
-        {
-            emit operationFailed("Nessun repository valido selezionato");
-            return;
-        }
-
-        m_isRunning = true;
-        m_progressPercentage = 0;
-        m_currentOperationName = "Pull Selezionati";
-        m_statusMessage = "Avvio pull su repository...";
-        m_currentRepoName.clear();
-        emit isRunningChanged();
-        emit progressChanged();
-        emit statusMessageChanged();
-
-        m_currentOperationId = QString::fromStdString(m_coordinator.executeBatchPullAsync(
-            targets,
-            remoteName.toStdString(),
-            makeProgressCallback(),
-            makeReportCallback()
-        ));
-    }
-
-    void BatchOperationsViewModel::checkStatusRepositories(const QStringList& repoIds)
-    {
-        if (repoIds.isEmpty() || m_isRunning)
-        {
-            return;
-        }
-
-        std::vector<std::string> ids;
-        ids.reserve(repoIds.size());
-        for (const auto& id : repoIds)
-        {
-            ids.push_back(id.toStdString());
-        }
-
-        auto targets = m_coordinator.resolveTargets(ids);
-        if (targets.empty())
-        {
-            emit operationFailed("Nessun repository valido selezionato");
-            return;
-        }
-
-        m_isRunning = true;
-        m_progressPercentage = 0;
-        m_currentOperationName = "Verifica Stato";
-        m_statusMessage = "Scansione working tree su repository...";
-        m_currentRepoName.clear();
-        emit isRunningChanged();
-        emit progressChanged();
-        emit statusMessageChanged();
-
-        m_currentOperationId = QString::fromStdString(m_coordinator.executeBatchStatusAsync(
-            targets,
             makeProgressCallback(),
             makeReportCallback()
         ));
@@ -274,7 +160,7 @@ namespace gf::desktop
 
             m_lastReportItems = itemsList;
 
-            QString summary = QString("%1 completato: %2 riusciti, %3 falliti")
+            QString summary = QCoreApplication::translate("BatchOperationsViewModel", "%1 completed: %2 succeeded, %3 failed")
                               .arg(m_currentOperationName)
                               .arg(m_succeededCount)
                               .arg(m_failedCount);

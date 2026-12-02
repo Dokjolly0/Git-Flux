@@ -1,10 +1,12 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "../themes"
 
 Dialog {
     id: root
-    title: "Gestione Stash"
+    readonly property FluxTheme theme: FluxTheme {}
+    title: qsTr("Stash management")
     modal: true
     width: 680
     height: 540
@@ -26,7 +28,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "📦 Gestione Stash"
+        iconName: "stash"
+        titleText: qsTr("Stash management")
         onCloseRequested: root.close()
     }
 
@@ -39,9 +42,9 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 100
-            color: "#151E2C"
+            color: root.theme.card
             radius: 10
-            border.color: "#243247"
+            border.color: root.theme.border
             border.width: 1
 
             ColumnLayout {
@@ -53,55 +56,24 @@ Dialog {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    TextField {
+                    FluxTextField {
                         id: stashMsgInput
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        placeholderText: "Messaggio dello stash (opzionale)..."
-                        color: "#F8FAFC"
-                        placeholderTextColor: "#64748B"
-                        font.pixelSize: 12
-                        selectByMouse: true
-                        background: Rectangle {
-                            color: "#0A0E15"
-                            radius: 8
-                            border.color: stashMsgInput.activeFocus ? "#38BDF8" : "#222F42"
-                            border.width: 1
-
-                            Behavior on border.color {
-                                ColorAnimation {
-                                    duration: 120
-                                }
-                            }
-                        }
+                        placeholderText: qsTr("Stash message (optional)...")
                     }
 
-                    Button {
-                        text: "📦 Salva Stash"
+                    FluxActionButton {
+                        iconName: "stash"
+                        text: qsTr("Save stash")
                         Layout.preferredHeight: 36
                         leftPadding: 14
                         rightPadding: 14
-                        hoverEnabled: true
-                        background: Rectangle {
-                            color: parent.hovered ? "#0EA5E9" : "#0284C7"
-                            radius: 8
-                            border.color: "#38BDF8"
-                            border.width: 1
-
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: 120
-                                }
-                            }
-                        }
-                        contentItem: Text {
-                            text: parent.text
-                            color: "#FFFFFF"
-                            font.bold: true
-                            font.pixelSize: 12
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
+                        baseColor: root.theme.accentBlue
+                        hoverColor: root.theme.accentBlueHover
+                        baseBorderColor: root.theme.borderFocus
+                        textColor: root.theme.selectionText
+                        fontPixelSize: 12
+                        fontBold: true
                         onClicked: {
                             if (root.stashManager) {
                                 // Asynchronous: the message is cleared on operationSucceeded("push").
@@ -116,13 +88,13 @@ Dialog {
 
                     FluxCheckBox {
                         id: untrackedCheck
-                        text: "Includi non tracciati (-u)"
+                        text: qsTr("Include untracked (-u)")
                         checked: true
                     }
 
                     FluxCheckBox {
                         id: keepIndexCheck
-                        text: "Mantieni modifiche in stage (--keep-index)"
+                        text: qsTr("Keep staged changes (--keep-index)")
                         checked: false
                     }
                 }
@@ -135,9 +107,9 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "#0D131D"
+            color: root.theme.inputBg
             radius: 10
-            border.color: "#222F42"
+            border.color: root.theme.border
             border.width: 1
             clip: true
 
@@ -149,13 +121,13 @@ Dialog {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
-                    color: "#131B29"
+                    color: root.theme.surface
 
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 1
-                        color: "#222F42"
+                        color: root.theme.border
                     }
 
                     RowLayout {
@@ -165,7 +137,7 @@ Dialog {
 
                         Text {
                             text: "STASH SALVATI"
-                            color: "#94A3B8"
+                            color: root.theme.textSecondary
                             font.bold: true
                             font.pixelSize: 11
                             font.letterSpacing: 1
@@ -175,32 +147,21 @@ Dialog {
                             Layout.fillWidth: true
                         }
 
-                        Button {
-                            text: "Svuota Tutto (Clear)"
+                        FluxActionButton {
+                            text: qsTr("Clear all")
                             visible: root.stashManager && root.stashManager.stashesModel && root.stashManager.stashesModel.count > 0
                             Layout.preferredHeight: 24
                             leftPadding: 10
                             rightPadding: 10
-                            hoverEnabled: true
-                            background: Rectangle {
-                                color: parent.hovered ? "#7F1D1D" : "#3B1219"
-                                radius: 6
-                                border.color: "#991B1B"
-                                border.width: 1
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: 110
-                                    }
-                                }
-                            }
-                            contentItem: Text {
-                                text: parent.text
-                                color: "#FCA5A5"
-                                font.pixelSize: 10
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
+                            cornerRadius: root.theme.radiusXs
+                            fontPixelSize: 10
+                            fontBold: true
+                            baseColor: root.theme.dangerBg
+                            hoverColor: root.theme.danger
+                            baseBorderColor: root.theme.danger
+                            textColor: root.theme.dangerText
+                            hoverTextColor: root.theme.selectionText
+                            animDuration: 110
                             onClicked: {
                                 if (root.stashManager) {
                                     root.stashManager.clear();
@@ -229,9 +190,9 @@ Dialog {
                         width: stashListView.width - 12
                         x: 6
                         height: 54
-                        radius: 8
-                        color: itemMouseArea.containsMouse ? "#172233" : "#101723"
-                        border.color: itemMouseArea.containsMouse ? "#283952" : "#1B2536"
+                        radius: root.theme.radiusSm
+                        color: itemMouseArea.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated
+                        border.color: itemMouseArea.containsMouse ? root.theme.borderHighlight : root.theme.borderSubtle
                         border.width: 1
 
                         Behavior on color {
@@ -250,16 +211,16 @@ Dialog {
                             Rectangle {
                                 Layout.preferredHeight: 24
                                 Layout.preferredWidth: selectorText.implicitWidth + 14
-                                radius: 6
-                                color: "#182334"
-                                border.color: "#29384D"
+                                radius: root.theme.radiusXs
+                                color: root.theme.surfaceGlass
+                                border.color: root.theme.borderHighlight
                                 border.width: 1
 
                                 Text {
                                     id: selectorText
                                     anchors.centerIn: parent
                                     text: model.selector
-                                    color: "#38BDF8"
+                                    color: root.theme.borderFocus
                                     font.bold: true
                                     font.pixelSize: 11
                                     font.family: "monospace"
@@ -272,8 +233,8 @@ Dialog {
                                 spacing: 2
 
                                 Text {
-                                    text: model.message.length > 0 ? model.message : "(nessun messaggio)"
-                                    color: "#F8FAFC"
+                                    text: model.message.length > 0 ? model.message : qsTr("(no message)")
+                                    color: root.theme.textPrimary
                                     font.pixelSize: 12
                                     font.bold: true
                                     elide: Text.ElideRight
@@ -284,14 +245,14 @@ Dialog {
                                     spacing: 8
                                     Text {
                                         visible: model.branchName.length > 0
-                                        text: "🌿 " + model.branchName
-                                        color: "#60A5FA"
+                                        text: model.branchName
+                                        color: root.theme.infoText
                                         font.pixelSize: 10
                                     }
 
                                     Text {
                                         text: model.dateIso
-                                        color: "#64748B"
+                                        color: root.theme.textMuted
                                         font.pixelSize: 10
                                     }
                                 }
@@ -304,12 +265,12 @@ Dialog {
                                 leftPadding: 10
                                 rightPadding: 10
                                 cornerRadius: 7
-                                baseColor: "#182334"
-                                hoverColor: "#0284C7"
-                                baseBorderColor: "#29384D"
-                                hoverBorderColor: "#38BDF8"
-                                textColor: "#E2E8F0"
-                                hoverTextColor: "#FFFFFF"
+                                baseColor: root.theme.surfaceGlass
+                                hoverColor: root.theme.accentBlue
+                                baseBorderColor: root.theme.borderHighlight
+                                hoverBorderColor: root.theme.borderFocus
+                                textColor: root.theme.textPrimary
+                                hoverTextColor: root.theme.selectionText
                                 fontBold: true
                                 animDuration: 110
                                 onClicked: {
@@ -325,12 +286,12 @@ Dialog {
                                 leftPadding: 10
                                 rightPadding: 10
                                 cornerRadius: 7
-                                baseColor: "#182334"
-                                hoverColor: "#10B981"
-                                baseBorderColor: "#29384D"
-                                hoverBorderColor: "#34D399"
-                                textColor: "#E2E8F0"
-                                hoverTextColor: "#FFFFFF"
+                                baseColor: root.theme.surfaceGlass
+                                hoverColor: root.theme.success
+                                baseBorderColor: root.theme.borderHighlight
+                                hoverBorderColor: root.theme.successText
+                                textColor: root.theme.textPrimary
+                                hoverTextColor: root.theme.selectionText
                                 fontBold: true
                                 animDuration: 110
                                 onClicked: {
@@ -340,28 +301,18 @@ Dialog {
                                 }
                             }
 
-                            Button {
-                                text: "🗑"
+                            FluxActionButton {
+                                iconName: "delete"
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: 28
-                                hoverEnabled: true
-                                background: Rectangle {
-                                    color: parent.hovered ? "#3B1219" : "#182334"
-                                    radius: 7
-                                    border.color: parent.hovered ? "#EF4444" : "#29384D"
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 110
-                                        }
-                                    }
-                                }
-                                contentItem: Text {
-                                    text: parent.text
-                                    font.pixelSize: 11
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
+                                leftPadding: 0
+                                rightPadding: 0
+                                cornerRadius: 7
+                                baseColor: root.theme.surfaceGlass
+                                hoverColor: root.theme.dangerBg
+                                baseBorderColor: root.theme.borderHighlight
+                                hoverBorderColor: root.theme.danger
+                                animDuration: 110
                                 onClicked: {
                                     if (root.stashManager) {
                                         root.stashManager.drop(model.stashIndex);
@@ -387,8 +338,8 @@ Dialog {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Nessuno stash salvato per questo repository"
-                        color: "#64748B"
+                        text: qsTr("No stashes saved for this repository")
+                        color: root.theme.textMuted
                         font.pixelSize: 12
                     }
                 }
@@ -404,18 +355,17 @@ Dialog {
 
             Text {
                 Layout.fillWidth: true
-                text: (root.stashManager && root.stashManager.hasError) ? ("⚠ " + root.stashManager.errorMessage) : ""
-                color: "#EF4444"
+                text: (root.stashManager && root.stashManager.hasError) ? root.stashManager.errorMessage : ""
+                color: root.theme.danger
                 font.pixelSize: 11
                 elide: Text.ElideRight
             }
 
             FluxActionButton {
-                text: "Chiudi"
+                text: qsTr("Close")
                 Layout.preferredHeight: 32
                 leftPadding: 16
                 rightPadding: 16
-                textColor: "#E2E8F0"
                 fontBold: true
                 onClicked: root.close()
             }

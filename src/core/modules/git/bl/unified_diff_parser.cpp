@@ -1,4 +1,5 @@
 #include "core/modules/git/bl/unified_diff_parser.hpp"
+#include "core/shared/string_utils.hpp"
 
 #include <charconv>
 #include <string_view>
@@ -7,15 +8,6 @@ namespace gf::git::bl
 {
     namespace
     {
-        [[nodiscard]] std::string_view trimRight(std::string_view sv) noexcept
-        {
-            while (!sv.empty() && (sv.back() == '\r' || sv.back() == '\n'))
-            {
-                sv.remove_suffix(1);
-            }
-            return sv;
-        }
-
         [[nodiscard]] std::string stripPrefix(std::string_view path)
         {
             if (path.starts_with("a/") || path.starts_with("b/"))
@@ -132,6 +124,115 @@ namespace gf::git::bl
             hunk.newCount = newCount;
             return true;
         }
+
+        bool applyFileMetadataLine(const std::string_view line, bo::FileDiff& file)
+        {
+            if (line.starts_with("new file mode "))
+            {
+                file.isNewFile = true;
+                return true;
+            }
+            if (line.starts_with("deleted file mode "))
+            {
+                file.isDeletedFile = true;
+                return true;
+            }
+            if (line.starts_with("similarity index "))
+            {
+                file.isRenamed = true;
+                return true;
+            }
+            if (line.starts_with("rename from "))
+            {
+                file.oldPath = std::string(line.substr(12));
+                file.isRenamed = true;
+                return true;
+            }
+            if (line.starts_with("rename to "))
+            {
+                file.newPath = std::string(line.substr(10));
+                file.isRenamed = true;
+                return true;
+            }
+            if (line.starts_with("Binary files ") && line.ends_with(" differ"))
+            {
+                file.isBinary = true;
+                return true;
+            }
+            if (line.starts_with("--- "))
+            {
+                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
+                {
+                    file.oldPath = stripPrefix(pathPart);
+                }
+                return true;
+            }
+            if (line.starts_with("+++ "))
+            {
+                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
+                {
+                    file.newPath = stripPrefix(pathPart);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        void appendHunkContentLine(const std::string_view line,
+                                   bo::DiffHunk& hunk,
+                                   bo::FileDiff& file,
+                                   int& currentOldLine,
+                                   int& currentNewLine)
+        {
+            if (line.starts_with('+'))
+            {
+                hunk.lines.push_back(bo::DiffLine{
+                    .kind = bo::DiffLineKind::Addition,
+                    .oldLineNumber = std::nullopt,
+                    .newLineNumber = currentNewLine++,
+                    .content = std::string(line.substr(1))
+                });
+                ++file.additionsCount;
+            }
+            else if (line.starts_with('-'))
+            {
+                hunk.lines.push_back(bo::DiffLine{
+                    .kind = bo::DiffLineKind::Deletion,
+                    .oldLineNumber = currentOldLine++,
+                    .newLineNumber = std::nullopt,
+                    .content = std::string(line.substr(1))
+                });
+                ++file.deletionsCount;
+            }
+            else if (line.starts_with(' '))
+            {
+                hunk.lines.push_back(bo::DiffLine{
+                    .kind = bo::DiffLineKind::Context,
+                    .oldLineNumber = currentOldLine++,
+                    .newLineNumber = currentNewLine++,
+                    .content = std::string(line.substr(1))
+                });
+            }
+            else if (line.starts_with('\\'))
+            {
+                hunk.lines.push_back(bo::DiffLine{
+                    .kind = bo::DiffLineKind::NoNewline,
+                    .oldLineNumber = std::nullopt,
+                    .newLineNumber = std::nullopt,
+                    .content = std::string(line)
+                });
+            }
+            else if (line.empty())
+            {
+                // Empty line inside a hunk treated as context
+                hunk.lines.push_back(bo::DiffLine{
+                    .kind = bo::DiffLineKind::Context,
+                    .oldLineNumber = currentOldLine++,
+                    .newLineNumber = currentNewLine++,
+                    .content = {}
+                });
+            }
+        }
     } // namespace
 
     std::vector<bo::FileDiff> UnifiedDiffParser::parse(const std::string_view diffOutput)
@@ -179,9 +280,8 @@ namespace gf::git::bl
                                                  : diffOutput.substr(startPos, endPos - startPos);
             startPos = endPos == std::string_view::npos ? diffOutput.size() : endPos + 1;
 
-            const std::string_view line = trimRight(rawLine);
+            const std::string_view line = core::trimTrailingNewlines(rawLine);
 
-            // Start of a new diff file
             if (line.starts_with("diff --git "))
             {
                 flushFile();
@@ -189,59 +289,10 @@ namespace gf::git::bl
                 parseDiffGitHeader(line, currentFile);
                 continue;
             }
-
-            if (line.starts_with("new file mode "))
+            if (applyFileMetadataLine(line, currentFile))
             {
-                currentFile.isNewFile = true;
                 continue;
             }
-            if (line.starts_with("deleted file mode "))
-            {
-                currentFile.isDeletedFile = true;
-                continue;
-            }
-            if (line.starts_with("similarity index "))
-            {
-                currentFile.isRenamed = true;
-                continue;
-            }
-            if (line.starts_with("rename from "))
-            {
-                currentFile.oldPath = std::string(line.substr(12));
-                currentFile.isRenamed = true;
-                continue;
-            }
-            if (line.starts_with("rename to "))
-            {
-                currentFile.newPath = std::string(line.substr(10));
-                currentFile.isRenamed = true;
-                continue;
-            }
-            if (line.starts_with("Binary files ") && line.ends_with(" differ"))
-            {
-                currentFile.isBinary = true;
-                continue;
-            }
-
-            // Standard diff file path header
-            if (line.starts_with("--- "))
-            {
-                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
-                {
-                    currentFile.oldPath = stripPrefix(pathPart);
-                }
-                continue;
-            }
-            if (line.starts_with("+++ "))
-            {
-                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
-                {
-                    currentFile.newPath = stripPrefix(pathPart);
-                }
-                continue;
-            }
-
-            // Start of a new hunk
             if (line.starts_with("@@ -"))
             {
                 flushHunk();
@@ -251,65 +302,13 @@ namespace gf::git::bl
                     currentNewLine = hunk.newStartLine;
                     currentHunk = std::move(hunk);
                     inHunk = true;
-                    if (!hasActiveFile)
-                    {
-                        hasActiveFile = true;
-                    }
+                    hasActiveFile = true;
                 }
                 continue;
             }
-
-            // Process line content if inside an active hunk
             if (inHunk && currentHunk)
             {
-                if (line.starts_with('+'))
-                {
-                    currentHunk->lines.push_back(bo::DiffLine{
-                        .kind = bo::DiffLineKind::Addition,
-                        .oldLineNumber = std::nullopt,
-                        .newLineNumber = currentNewLine++,
-                        .content = std::string(line.substr(1))
-                    });
-                    ++currentFile.additionsCount;
-                }
-                else if (line.starts_with('-'))
-                {
-                    currentHunk->lines.push_back(bo::DiffLine{
-                        .kind = bo::DiffLineKind::Deletion,
-                        .oldLineNumber = currentOldLine++,
-                        .newLineNumber = std::nullopt,
-                        .content = std::string(line.substr(1))
-                    });
-                    ++currentFile.deletionsCount;
-                }
-                else if (line.starts_with(' '))
-                {
-                    currentHunk->lines.push_back(bo::DiffLine{
-                        .kind = bo::DiffLineKind::Context,
-                        .oldLineNumber = currentOldLine++,
-                        .newLineNumber = currentNewLine++,
-                        .content = std::string(line.substr(1))
-                    });
-                }
-                else if (line.starts_with('\\'))
-                {
-                    currentHunk->lines.push_back(bo::DiffLine{
-                        .kind = bo::DiffLineKind::NoNewline,
-                        .oldLineNumber = std::nullopt,
-                        .newLineNumber = std::nullopt,
-                        .content = std::string(line)
-                    });
-                }
-                else if (line.empty())
-                {
-                    // Empty line inside a hunk treated as context
-                    currentHunk->lines.push_back(bo::DiffLine{
-                        .kind = bo::DiffLineKind::Context,
-                        .oldLineNumber = currentOldLine++,
-                        .newLineNumber = currentNewLine++,
-                        .content = {}
-                    });
-                }
+                appendHunkContentLine(line, *currentHunk, currentFile, currentOldLine, currentNewLine);
             }
         }
 

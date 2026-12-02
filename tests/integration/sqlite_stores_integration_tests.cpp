@@ -10,6 +10,7 @@
 #include "infrastructure/persistence/sqlite/connection/sqlite_statement.hpp"
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/persistence/workspaces/sqlite_workspace_store.hpp"
+#include "support/migrated_in_memory_db.hpp"
 
 using namespace gf::infra::persistence::sqlite;
 using namespace gf::infra::persistence::repositories;
@@ -26,17 +27,7 @@ using gf::workspaces::bo::Workspace;
 using gf::workspaces::bo::WorkspaceId;
 using gf::workspaces::bo::WorkspaceSession;
 
-namespace
-{
-    SqliteConnection createMigratedInMemoryDb()
-    {
-        auto connRes = SqliteConnection::openInMemory();
-        REQUIRE(connRes.has_value());
-        const auto migRes = SchemaMigrator::migrateToLatest(*connRes);
-        REQUIRE(migRes.has_value());
-        return std::move(*connRes);
-    }
-} // namespace
+using gf::tests::createMigratedInMemoryDb;
 
 TEST_CASE (
 "SqliteConnection & SchemaMigrator inizializzano correttamente il DB e sono idempotenti"

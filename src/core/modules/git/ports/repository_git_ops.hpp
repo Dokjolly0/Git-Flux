@@ -26,7 +26,6 @@ namespace gf::git::ports
             PathNotFound,
             ExecutionFailed,
             IndexLocked,
-            ConflictPresent,
             EmptyCommitMessage,
             NothingToCommit,
             BranchAlreadyExists,
@@ -46,7 +45,6 @@ namespace gf::git::ports
             NothingToStash,
             RebaseInProgress,
             NoRebaseInProgress,
-            CherryPickConflict,
             CommitNotFound,
             DestinationAlreadyExists,
             InvalidRemoteUrl,
@@ -149,6 +147,40 @@ namespace gf::git::ports
             return getCommitFileDiff(repoPath, commitSha, filePath);
         }
 
+        /// Retrieves aggregated and per-commit file changes across multiple selected commits.
+        /// When `isContiguousRange` is true and `baseRevision`/`headSha` are non-empty, aggregated
+        /// files reflect the net diff `baseRevision..headSha` while still populating per-commit attribution.
+        [[nodiscard]] virtual std::expected<bo::MultiCommitChangesSummary, GitOpsError>
+        getMultiCommitChanges(const std::filesystem::path& repoPath,
+                              const std::vector<std::string>& commitShas,
+                              const bool isContiguousRange,
+                              const std::string& baseRevision,
+                              const std::string& headSha)
+        {
+            (void)repoPath;
+            (void)commitShas;
+            (void)isContiguousRange;
+            (void)baseRevision;
+            (void)headSha;
+            return bo::MultiCommitChangesSummary{};
+        }
+
+        /// Retrieves the unified diff for a single file across a revision range (`baseRevision..headSha`).
+        [[nodiscard]] virtual std::expected<bo::FileDiff, GitOpsError>
+        getCommitRangeFileDiffWithContext(const std::filesystem::path& repoPath,
+                                          const std::string& baseRevision,
+                                          const std::string& headSha,
+                                          const std::string& filePath,
+                                          const int contextLines)
+        {
+            (void)repoPath;
+            (void)baseRevision;
+            (void)headSha;
+            (void)filePath;
+            (void)contextLines;
+            return bo::FileDiff{};
+        }
+
         /// Retrieves UTF-8 text content of a file from working tree (empty / "WORKTREE"), index (":0" / "INDEX"), or a commit/revision.
         [[nodiscard]] virtual std::expected<std::string, GitOpsError>
         getFileContent(const std::filesystem::path& repoPath,
@@ -184,7 +216,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "Lettura binaria non supportata da questo adapter",
+                .message = "Binary reading not supported by this adapter",
                 .command = "git show"
             });
         }
@@ -416,7 +448,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "rewordCommit non supportato da questa implementazione",
+                .message = "rewordCommit not supported by this implementation",
                 .command = "reword"
             });
         }
@@ -448,7 +480,7 @@ namespace gf::git::ports
             return std::unexpected(GitOpsError{
                 .kind = GitOpsError::Kind::InvalidOperation,
                 .exitCode = -1,
-                .message = "fastForwardBranch non supportato da questa implementazione",
+                .message = "fastForwardBranch not supported by this implementation",
                 .command = "fast-forward"
             });
         }

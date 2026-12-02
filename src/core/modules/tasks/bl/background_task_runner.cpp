@@ -1,6 +1,7 @@
 #include "core/modules/tasks/bl/background_task_runner.hpp"
 
 #include <chrono>
+#include <optional>
 #include <ranges>
 
 namespace gf::tasks::bl
@@ -10,20 +11,10 @@ namespace gf::tasks::bl
         class TaskProgressSinkImpl final : public ports::ITaskProgressSink
         {
         public:
-            using ITaskProgressSink::reportProgress;
-
             TaskProgressSinkImpl(std::stop_token token, ProgressCallback callback)
                 : m_token(std::move(token))
                   , m_callback(std::move(callback))
             {
-            }
-
-            void reportProgress(const bo::TaskProgress& progress) override
-            {
-                if (m_callback)
-                {
-                    m_callback(progress);
-                }
             }
 
             void reportProgress(const int percentage, const std::string& message) override
@@ -32,9 +23,7 @@ namespace gf::tasks::bl
                 {
                     m_callback(bo::TaskProgress{
                         .percentage = percentage,
-                        .message = message,
-                        .currentStep = 0,
-                        .totalSteps = 0
+                        .message = message
                     });
                 }
             }
@@ -42,11 +31,6 @@ namespace gf::tasks::bl
             [[nodiscard]] bool isCancelled() const noexcept override
             {
                 return m_token.stop_requested();
-            }
-
-            [[nodiscard]] std::stop_token stopToken() const noexcept override
-            {
-                return m_token;
             }
 
         private:
@@ -101,13 +85,6 @@ namespace gf::tasks::bl
             };
 
             std::lock_guard lock(m_mutex);
-            m_reports[taskId] = bo::TaskReport{
-                .taskId = taskId,
-                .taskName = item.name,
-                .state = bo::TaskState::Pending,
-                .errorMessage = {},
-                .durationMs = std::chrono::milliseconds(0)
-            };
             m_runningStopSources.emplace(taskId, item.stopSource);
             m_taskQueue.push(std::move(item));
         }
@@ -135,34 +112,10 @@ namespace gf::tasks::bl
         }
     }
 
-    std::optional<bo::TaskReport> BackgroundTaskRunner::getTaskReport(const std::string& taskId) const
-    {
-        std::lock_guard lock(m_mutex);
-        if (const auto it = m_reports.find(taskId); it != m_reports.end())
-        {
-            return it->second;
-        }
-        return std::nullopt;
-    }
-
-    std::size_t BackgroundTaskRunner::activeCount() const noexcept
-    {
-        return m_activeCount.load();
-    }
-
     std::size_t BackgroundTaskRunner::queuedCount() const noexcept
     {
         std::lock_guard lock(m_mutex);
         return m_taskQueue.size();
-    }
-
-    void BackgroundTaskRunner::waitForAll()
-    {
-        std::unique_lock lock(m_mutex);
-        m_idleCv.wait(lock, [this]
-        {
-            return m_taskQueue.empty() && m_activeCount.load() == 0;
-        });
     }
 
     void BackgroundTaskRunner::shutdown()
@@ -191,7 +144,6 @@ namespace gf::tasks::bl
             m_taskQueue.pop();
         }
         m_runningStopSources.clear();
-        m_idleCv.notify_all();
     }
 
     void BackgroundTaskRunner::workerThreadLoop()
@@ -218,12 +170,6 @@ namespace gf::tasks::bl
 
                 item.emplace(std::move(const_cast<TaskItem&>(m_taskQueue.top())));
                 m_taskQueue.pop();
-                ++m_activeCount;
-
-                if (const auto it = m_reports.find(item->taskId); it != m_reports.end())
-                {
-                    it->second.state = bo::TaskState::Running;
-                }
             }
 
             const auto startTime = std::chrono::steady_clock::now();
@@ -269,12 +215,8 @@ namespace gf::tasks::bl
 
             {
                 std::lock_guard lock(m_mutex);
-                m_reports[item->taskId] = report;
                 m_runningStopSources.erase(item->taskId);
-                --m_activeCount;
             }
-
-            m_idleCv.notify_all();
         }
     }
 } // namespace gf::tasks::bl

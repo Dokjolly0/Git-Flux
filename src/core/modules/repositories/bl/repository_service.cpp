@@ -1,24 +1,14 @@
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/shared/id_generator.hpp"
+#include "core/shared/time_utils.hpp"
 #include "core/shared/utf8_path.hpp"
-
-#include <chrono>
 
 namespace gf::repositories::bl
 {
     using bo::Repository;
     using bo::RepositoryId;
     using bo::RepositoryPathStatus;
-
-    namespace
-    {
-        [[nodiscard]] std::int64_t currentUnixMs() noexcept
-        {
-            return std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now().time_since_epoch())
-                .count();
-        }
-    } // namespace
+    using core::currentUnixMs;
 
     RepositoryService::RepositoryService(ports::IRepositoryStore& store) noexcept
         : store_(store)
@@ -152,7 +142,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato nel catalogo: " + id.value()
+                .message = "Repository not found in the catalog: " + id.value()
             });
         }
 
@@ -195,7 +185,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato per riconnessione: " + id.value()
+                .message = "Repository not found for reconnection: " + id.value()
             });
         }
 
@@ -236,7 +226,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::StorageError,
-                .message = "Errore durante il recupero del repository riconnesso"
+                .message = "Error while retrieving the reconnected repository"
             });
         }
 
@@ -251,7 +241,7 @@ namespace gf::repositories::bl
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
-                .message = "Repository non trovato"
+                .message = "Repository not found"
             });
         }
         auto repo = std::move(**repoRes);

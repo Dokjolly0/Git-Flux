@@ -34,12 +34,16 @@ jobs:
             ninja-build \
             git \
             libgl1-mesa-dev \
+            libssl-dev \
             libxkbcommon-dev \
             xvfb \
             qt6-base-dev \
             qt6-base-dev-tools \
             qt6-declarative-dev \
             qt6-declarative-dev-tools \
+            qt6-svg-dev \
+            qt6-tools-dev \
+            qt6-l10n-tools \
             qml6-module-qtquick \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \
@@ -79,10 +83,14 @@ jobs:
             rpm \
             zstd \
             libgl1-mesa-dev \
+            libssl-dev \
             qt6-base-dev \
             qt6-base-dev-tools \
             qt6-declarative-dev \
             qt6-declarative-dev-tools \
+            qt6-svg-dev \
+            qt6-tools-dev \
+            qt6-l10n-tools \
             qml6-module-qtquick \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \

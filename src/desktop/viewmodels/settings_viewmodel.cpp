@@ -1,0 +1,248 @@
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+
+#include <QVariantMap>
+
+namespace gf::desktop
+{
+    namespace bo = gf::settings::bo;
+
+    namespace
+    {
+        [[nodiscard]] QString fromCode(const std::string_view code)
+        {
+            return QString::fromUtf8(code.data(), static_cast<qsizetype>(code.size()));
+        }
+
+        /// Language names are shown in their own language and are intentionally not translated.
+        [[nodiscard]] QString nativeName(const bo::AppLanguage language)
+        {
+            switch (language)
+            {
+            case bo::AppLanguage::English: return QStringLiteral("English");
+            case bo::AppLanguage::Italian: return QStringLiteral("Italiano");
+            }
+            return {};
+        }
+    } // namespace
+
+    SettingsViewModel::SettingsViewModel(const gf::settings::bl::SettingsService& service, QObject* parent)
+        : QObject(parent),
+          m_service(service)
+    {
+        if (auto loaded = m_service.loadAll())
+        {
+            m_settings = *loaded;
+        }
+        else
+        {
+            m_lastError = QString::fromStdString(loaded.error().message);
+        }
+    }
+
+    QString SettingsViewModel::language() const
+    {
+        return fromCode(bo::toCode(m_settings.language));
+    }
+
+    QVariantList SettingsViewModel::availableLanguages() const
+    {
+        QVariantList list;
+        for (const auto language : bo::kSupportedLanguages)
+        {
+            list.push_back(QVariantMap{
+                {QStringLiteral("code"), fromCode(bo::toCode(language))},
+                {QStringLiteral("name"), nativeName(language)},
+            });
+        }
+        return list;
+    }
+
+    QString SettingsViewModel::cloneDefaultParentFolder() const
+    {
+        return QString::fromStdString(m_settings.cloneDefaultParentFolder);
+    }
+
+    QString SettingsViewModel::theme() const
+    {
+        return fromCode(bo::toCode(m_settings.theme));
+    }
+
+    QString SettingsViewModel::multiSelectScope() const
+    {
+        return fromCode(bo::toCode(m_settings.multiSelectScope));
+    }
+
+    bool SettingsViewModel::report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result)
+    {
+        const QString message = result ? QString() : QString::fromStdString(result.error().message);
+        if (message != m_lastError)
+        {
+            m_lastError = message;
+            emit lastErrorChanged(m_lastError);
+        }
+        return result.has_value();
+    }
+
+    void SettingsViewModel::setLanguage(const QString& code)
+    {
+        const auto parsed = bo::parseLanguage(code.toStdString());
+        if (!parsed || *parsed == m_settings.language) return;
+        if (!report(m_service.setLanguage(*parsed))) return;
+        m_settings.language = *parsed;
+        emit languageChanged(language());
+    }
+
+    void SettingsViewModel::setCloneDefaultParentFolder(const QString& folder)
+    {
+        const std::string value = folder.trimmed().toStdString();
+        if (value == m_settings.cloneDefaultParentFolder) return;
+        if (!report(m_service.setCloneDefaultParentFolder(value))) return;
+        m_settings.cloneDefaultParentFolder = value;
+        emit cloneDefaultParentFolderChanged(cloneDefaultParentFolder());
+    }
+
+    void SettingsViewModel::setRestoreLastSession(const bool enabled)
+    {
+        if (enabled == m_settings.restoreLastSession) return;
+        if (!report(m_service.setRestoreLastSession(enabled))) return;
+        m_settings.restoreLastSession = enabled;
+        emit restoreLastSessionChanged(enabled);
+    }
+
+    void SettingsViewModel::setTheme(const QString& themeId)
+    {
+        const auto parsed = bo::parseTheme(themeId.trimmed().toLower().toStdString());
+        if (!parsed || *parsed == m_settings.theme) return;
+        if (!report(m_service.setTheme(*parsed))) return;
+        m_settings.theme = *parsed;
+        emit themeChanged(theme());
+    }
+
+    void SettingsViewModel::setMultiSelectScope(const QString& mode)
+    {
+        const auto parsed = bo::parseMultiSelectScope(mode.toStdString());
+        if (!parsed || *parsed == m_settings.multiSelectScope) return;
+        if (!report(m_service.setMultiSelectScope(*parsed))) return;
+        m_settings.multiSelectScope = *parsed;
+        emit multiSelectScopeChanged(multiSelectScope());
+    }
+
+    void SettingsViewModel::setMultiDigitTabNumbers(const bool enabled)
+    {
+        if (enabled == m_settings.multiDigitTabNumbers) return;
+        if (!report(m_service.setMultiDigitTabNumbers(enabled))) return;
+        m_settings.multiDigitTabNumbers = enabled;
+        emit multiDigitTabNumbersChanged(enabled);
+    }
+
+    void SettingsViewModel::setTabNumberDelayMs(const int ms)
+    {
+        const int clamped = bo::clampTabNumberDelayMs(ms);
+        if (clamped == m_settings.tabNumberDelayMs) return;
+        if (!report(m_service.setTabNumberDelayMs(clamped))) return;
+        m_settings.tabNumberDelayMs = clamped;
+        emit tabNumberDelayMsChanged(clamped);
+    }
+
+    QVariantMap SettingsViewModel::shortcutOverrides() const
+    {
+        QVariantMap map;
+        for (const auto& [id, value] : m_settings.shortcutOverrides)
+        {
+            map.insert(QString::fromStdString(id), QString::fromStdString(value));
+        }
+        return map;
+    }
+
+    bool SettingsViewModel::setShortcutOverride(const QString& id, const QString& value)
+    {
+        const std::string key = id.toStdString();
+        const std::string text = value.toStdString();
+        if (const auto it = m_settings.shortcutOverrides.find(key);
+            it != m_settings.shortcutOverrides.end() && it->second == text)
+        {
+            return true;
+        }
+        if (!report(m_service.setShortcutOverride(key, text))) return false;
+        m_settings.shortcutOverrides[key] = text;
+        emit shortcutOverridesChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::removeShortcutOverride(const QString& id)
+    {
+        const std::string key = id.toStdString();
+        if (!m_settings.shortcutOverrides.contains(key)) return true;
+        if (!report(m_service.removeShortcutOverride(key))) return false;
+        m_settings.shortcutOverrides.erase(key);
+        emit shortcutOverridesChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::replaceShortcutOverrides(const QVariantMap& overrides)
+    {
+        std::map<std::string, std::string> next;
+        for (auto it = overrides.cbegin(); it != overrides.cend(); ++it)
+        {
+            next.emplace(it.key().toStdString(), it.value().toString().toStdString());
+        }
+        if (next == m_settings.shortcutOverrides) return true;
+        const bool ok = report(m_service.replaceShortcutOverrides(next));
+        // A storage failure can leave the store half-written: reload what is actually there
+        if (ok)
+        {
+            m_settings.shortcutOverrides = std::move(next);
+        }
+        else if (const auto loaded = m_service.loadAll())
+        {
+            m_settings.shortcutOverrides = loaded->shortcutOverrides;
+        }
+        emit shortcutOverridesChanged();
+        return ok;
+    }
+
+    void SettingsViewModel::setShowRepositories(const bool show)
+    {
+        setHomeColumnVisible(bo::HomeColumn::Repositories, show);
+    }
+
+    void SettingsViewModel::setShowGroups(const bool show)
+    {
+        setHomeColumnVisible(bo::HomeColumn::Groups, show);
+    }
+
+    void SettingsViewModel::setShowWorkspaces(const bool show)
+    {
+        setHomeColumnVisible(bo::HomeColumn::Workspaces, show);
+    }
+
+    void SettingsViewModel::setHomeColumnVisible(const bo::HomeColumn column, const bool visible)
+    {
+        bool* flag = nullptr;
+        switch (column)
+        {
+        case bo::HomeColumn::Repositories: flag = &m_settings.showRepositories; break;
+        case bo::HomeColumn::Groups: flag = &m_settings.showGroups; break;
+        case bo::HomeColumn::Workspaces: flag = &m_settings.showWorkspaces; break;
+        }
+
+        const auto notify = [this, column](const bool value)
+        {
+            switch (column)
+            {
+            case bo::HomeColumn::Repositories: emit showRepositoriesChanged(value); break;
+            case bo::HomeColumn::Groups: emit showGroupsChanged(value); break;
+            case bo::HomeColumn::Workspaces: emit showWorkspacesChanged(value); break;
+            }
+        };
+
+        if (*flag == visible) return;
+        if (!report(m_service.setHomeColumnVisible(column, visible)))
+        {
+            notify(*flag); // rejected (e.g. last visible column): resync bound controls
+            return;
+        }
+        *flag = visible;
+        notify(visible);
+    }
+} // namespace gf::desktop

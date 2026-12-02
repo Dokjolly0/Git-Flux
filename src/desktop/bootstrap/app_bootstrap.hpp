@@ -4,9 +4,12 @@
 #include "infrastructure/persistence/repositories/sqlite_repository_store.hpp"
 #include "infrastructure/persistence/groups/sqlite_group_store.hpp"
 #include "infrastructure/persistence/workspaces/sqlite_workspace_store.hpp"
+#include "infrastructure/persistence/settings/sqlite_settings_store.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/workspaces/bl/workspace_service.hpp"
+#include "core/modules/settings/bl/settings_service.hpp"
+#include "core/modules/session/bl/session_state_service.hpp"
 #include "core/modules/git/bl/git_working_tree_service.hpp"
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/modules/git/bl/git_diff_service.hpp"
@@ -18,21 +21,28 @@
 #include "core/modules/git/bl/git_rebase_service.hpp"
 #include "core/modules/git/bl/git_conflict_service.hpp"
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
-#include "core/modules/git/bl/async_git_service.hpp"
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
+#include "core/modules/terminal/bl/git_catalog_service.hpp"
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
+#include "infrastructure/terminal/native_terminal_process_runner.hpp"
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/i18n/language_manager.hpp"
+#include "desktop/viewmodels/session_layout_viewmodel.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/viewmodels/git_profiles_viewmodel.hpp"
+#include "desktop/theme/theme_palette.hpp"
 #include "infrastructure/persistence/profiles/sqlite_profile_store.hpp"
 #include "infrastructure/security/crypto_vault.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 #include "desktop/services/git_provider_api_client.hpp"
+#include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -45,6 +55,7 @@ namespace gf::desktop
     {
     public:
         explicit AppBootstrap(const std::filesystem::path& databasePath);
+        /// Saves the open tabs and the layout for the next startup.
         ~AppBootstrap();
 
         AppBootstrap(const AppBootstrap&) = delete;
@@ -56,12 +67,12 @@ namespace gf::desktop
         void registerWithQml(QQmlApplicationEngine& engine);
 
         [[nodiscard]] HomeHubViewModel& homeHubViewModel() noexcept;
-        [[nodiscard]] QuickOpenViewModel& quickOpenViewModel() noexcept;
         [[nodiscard]] WorkspaceSessionViewModel& workspaceSessionViewModel() noexcept;
-        [[nodiscard]] BatchOperationsViewModel& batchOperationsViewModel() noexcept;
-        [[nodiscard]] viewmodels::GitProfilesViewModel& gitProfilesViewModel() noexcept;
-        [[nodiscard]] git::bl::GitRepositoryWatcherService& watcherService() noexcept;
-        [[nodiscard]] git::bl::MultiRepoBatchCoordinator& batchCoordinator() noexcept;
+        [[nodiscard]] ThemeManager& themeManager() noexcept;
+        [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
+        /// Available after registerWithQml().
+        [[nodiscard]] LanguageManager* languageManager() noexcept { return m_languageManager.get(); }
+        [[nodiscard]] settings::bl::SettingsService& settingsService() noexcept;
         [[nodiscard]] repositories::bl::RepositoryService& repositoryService() noexcept;
         [[nodiscard]] groups::bl::GroupService& groupService() noexcept;
         [[nodiscard]] workspaces::bl::WorkspaceService& workspaceService() noexcept;
@@ -69,18 +80,29 @@ namespace gf::desktop
         static std::filesystem::path defaultDatabasePath();
 
     private:
+        void prepareSettings();
+        void importLegacySettings();
+        void ensureLanguageConfigured();
+        void linkMultiSelectScope();
+        void linkTheme();
+
         std::filesystem::path m_dbPath;
         std::unique_ptr<infra::persistence::sqlite::SqliteConnection> m_connection;
         std::unique_ptr<infra::persistence::repositories::SqliteRepositoryStore> m_repoStore;
         std::unique_ptr<infra::persistence::groups::SqliteGroupStore> m_groupStore;
         std::unique_ptr<infra::persistence::workspaces::SqliteWorkspaceStore> m_workspaceStore;
+        std::unique_ptr<infra::persistence::settings::SqliteSettingsStore> m_settingsStore;
 
         std::unique_ptr<repositories::bl::RepositoryService> m_repoService;
         std::unique_ptr<groups::bl::GroupService> m_groupService;
         std::unique_ptr<workspaces::bl::WorkspaceService> m_workspaceService;
+        std::unique_ptr<settings::bl::SettingsService> m_settingsService;
+        std::unique_ptr<session::bl::SessionStateService> m_sessionStateService;
 
         std::unique_ptr<infra::git::NativeGitCommandExecutor> m_gitExecutor;
         std::unique_ptr<infra::git::NativeRepositoryGitOps> m_gitOps;
+        std::unique_ptr<infra::terminal::NativeTerminalProcessRunner> m_terminalProcessRunner;
+        std::unique_ptr<terminal::bl::GitCatalogService> m_gitCatalogService;
 
         std::unique_ptr<git::bl::GitWorkingTreeService> m_workingTreeService;
         std::unique_ptr<git::bl::GitStagingService> m_stagingService;
@@ -96,13 +118,16 @@ namespace gf::desktop
         std::unique_ptr<infra::watcher::NativePollingFsWatcher> m_watcherPort;
         std::unique_ptr<git::bl::GitRepositoryWatcherService> m_watcherService;
         std::unique_ptr<tasks::bl::BackgroundTaskRunner> m_taskRunner;
-        std::unique_ptr<git::bl::AsyncGitService> m_asyncGitService;
         std::unique_ptr<git::bl::MultiRepoBatchCoordinator> m_batchCoordinator;
 
         std::unique_ptr<HomeHubViewModel> m_homeHubVm;
         std::unique_ptr<QuickOpenViewModel> m_quickOpenVm;
+        std::unique_ptr<TerminalSessionViewModel> m_terminalVm;
         std::unique_ptr<WorkspaceSessionViewModel> m_workspaceSessionVm;
         std::unique_ptr<BatchOperationsViewModel> m_batchOperationsVm;
+        std::unique_ptr<SettingsViewModel> m_settingsVm;
+        std::unique_ptr<SessionLayoutViewModel> m_sessionLayoutVm;
+        std::unique_ptr<LanguageManager> m_languageManager;
 
         std::unique_ptr<infra::persistence::profiles::SqliteProfileStore> m_profileStore;
         std::unique_ptr<infra::security::CryptoVault> m_cryptoVault;
@@ -111,5 +136,7 @@ namespace gf::desktop
         std::unique_ptr<services::GitProviderApiClient> m_gitApiClient;
         std::unique_ptr<services::SshConnectionProbe> m_sshProbe;
         std::unique_ptr<viewmodels::GitProfilesViewModel> m_gitProfilesVm;
+        std::unique_ptr<ThemeManager> m_themeManager;
+        std::unique_ptr<ClipboardBridge> m_clipboardBridge;
     };
 } // namespace gf::desktop

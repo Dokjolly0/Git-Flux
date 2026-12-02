@@ -175,7 +175,12 @@ if ($VisualStudio) {
     Write-Host "🐛 Launching under Visual Studio Debugger..." -ForegroundColor Yellow
     $Devenv = Get-Command devenv.exe -ErrorAction SilentlyContinue
     if (-not $Devenv) {
-        $DevenvCandidates = @(
+        $DevenvCandidates = @()
+        $VsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path $VsWhere) {
+            $DevenvCandidates += & $VsWhere -latest -prerelease -products * -find "Common7\IDE\devenv.exe"
+        }
+        $DevenvCandidates += @(
             "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\devenv.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\devenv.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\devenv.exe"
@@ -215,12 +220,16 @@ if ($VisualStudio) {
     }
     exit $LASTEXITCODE
 } elseif ($Debug) {
-    Write-Host "💡 Debug mode: output streamed to console." -ForegroundColor Yellow
+    Write-Host "💡 Debug mode: output streamed to this console until the app closes (Ctrl+C stops it)." -ForegroundColor Yellow
+    # git_flux.exe is a GUI-subsystem app: a plain `& exe` returns at once, and the app's logs would then land
+    # after the prompt, mixed with the shell. Share this console (-NoNewWindow) and wait for the app instead.
     if ($FinalArgs.Count -gt 0) {
-        & "$BinPath" $FinalArgs
+        $proc = Start-Process -FilePath "$BinPath" -ArgumentList $FinalArgs -NoNewWindow -PassThru -Wait
     } else {
-        & "$BinPath"
+        $proc = Start-Process -FilePath "$BinPath" -NoNewWindow -PassThru -Wait
     }
+    if ($null -ne $proc.ExitCode) { exit $proc.ExitCode }
+    exit 0
 } elseif ($Wait) {
     if ($FinalArgs.Count -gt 0) {
         $proc = Start-Process -FilePath "$BinPath" -ArgumentList $FinalArgs -PassThru -Wait

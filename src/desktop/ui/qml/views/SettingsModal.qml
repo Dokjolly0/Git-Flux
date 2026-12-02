@@ -1,0 +1,143 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import "../themes"
+
+// Application settings: a sidebar of areas and one page per area. To add an area, create a
+// Settings<Name>Page.qml, append it to `areas` and to the StackLayout below (same order).
+Dialog {
+    id: root
+
+    readonly property FluxTheme theme: FluxTheme {}
+
+    property var settingsVm: null
+    property int currentArea: 0
+
+    readonly property var areas: [
+        { id: "general", iconName: "settings", title: qsTr("General") },
+        { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
+        { id: "commits", iconName: "commit", title: qsTr("Commits") },
+        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") }
+    ]
+
+    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts")
+    function openArea(areaId) {
+        const index = root.areas.findIndex(function (area) { return area.id === areaId; });
+        if (index >= 0) root.currentArea = index;
+        root.open();
+    }
+
+    title: qsTr("Settings")
+    modal: true
+    width: 760
+    height: 560
+    padding: 0
+    anchors.centerIn: Overlay.overlay
+
+    background: FluxModalBackground {}
+
+    header: FluxModalHeader {
+        iconName: "settings"
+        titleText: qsTr("Settings")
+        onCloseRequested: root.close()
+    }
+
+    Component {
+        id: generalPageComponent
+        SettingsGeneralPage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: appearancePageComponent
+        SettingsAppearancePage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: commitsPageComponent
+        SettingsCommitsPage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: shortcutsPageComponent
+        SettingsShortcutsPage { settingsVm: root.settingsVm }
+    }
+
+    contentItem: Loader {
+        id: contentLoader
+        active: root.visible
+        sourceComponent: Component {
+            RowLayout {
+                spacing: 0
+
+                Rectangle {
+                    Layout.preferredWidth: 190
+                    Layout.fillHeight: true
+                    color: root.theme.surface
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 4
+
+                        Repeater {
+                            model: root.areas
+
+                            delegate: SettingsNavItem {
+                                required property int index
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                iconName: modelData.iconName
+                                label: modelData.title
+                                selected: root.currentArea === index
+                                onClicked: root.currentArea = index
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    color: root.theme.border
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    Loader {
+                        anchors.fill: parent
+                        anchors.margins: 20
+                        sourceComponent: {
+                            switch (root.currentArea) {
+                            case 0: return generalPageComponent;
+                            case 1: return appearancePageComponent;
+                            case 2: return commitsPageComponent;
+                            case 3: return shortcutsPageComponent;
+                            default: return generalPageComponent;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    footer: FluxModalFooter {
+        footerHeight: 54
+        horizontalMargin: 18
+
+        Item { Layout.fillWidth: true }
+
+        FluxActionButton {
+            text: qsTr("Close")
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            onClicked: root.close()
+        }
+    }
+}

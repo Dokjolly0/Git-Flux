@@ -1,27 +1,18 @@
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 
-#include <algorithm>
 #include <chrono>
-#include <future>
 #include <ranges>
-#include <unordered_set>
 
 namespace gf::git::bl
 {
-    MultiRepoBatchCoordinator::MultiRepoBatchCoordinator(repositories::bl::RepositoryService& repoService,
-                                                         groups::bl::GroupService& groupService,
+    MultiRepoBatchCoordinator::MultiRepoBatchCoordinator(groups::bl::GroupService& groupService,
                                                          workspaces::bl::WorkspaceService& workspaceService,
                                                          GitRemoteMergeService& remoteMergeService,
-                                                         GitWorkingTreeService& workingTreeService,
-                                                         tasks::bl::BackgroundTaskRunner& taskRunner,
-                                                         const std::size_t maxConcurrency)
-        : m_repoService(repoService)
-          , m_groupService(groupService)
+                                                         tasks::bl::BackgroundTaskRunner& taskRunner)
+        : m_groupService(groupService)
           , m_workspaceService(workspaceService)
           , m_remoteMergeService(remoteMergeService)
-          , m_workingTreeService(workingTreeService)
           , m_taskRunner(taskRunner)
-          , m_maxConcurrency(maxConcurrency == 0 ? 1 : maxConcurrency)
     {
     }
 
@@ -52,7 +43,7 @@ namespace gf::git::bl
                 std::lock_guard lock(state->mutex);
                 if (!state->alive)
                 {
-                    return std::unexpected(std::string("Coordinatore batch non più disponibile"));
+                    return std::unexpected(std::string("Batch coordinator no longer available"));
                 }
                 ++state->running;
             }
@@ -72,35 +63,6 @@ namespace gf::git::bl
 
             return body(sink);
         };
-    }
-
-    std::vector<bo::RepoBatchTarget>
-    MultiRepoBatchCoordinator::resolveTargets(const std::vector<std::string>& repoIds) const
-    {
-        std::vector<bo::RepoBatchTarget> targets;
-        std::unordered_set<std::string> seenIds;
-
-        for (const auto& idStr : repoIds)
-        {
-            if (seenIds.contains(idStr))
-            {
-                continue;
-            }
-
-            if (const auto repoRes = m_repoService.getRepository(repositories::bo::RepositoryId{idStr});
-                repoRes && repoRes->has_value())
-            {
-                const auto& r = **repoRes;
-                targets.push_back(bo::RepoBatchTarget{
-                    .repoId = r.id.value(),
-                    .repoName = r.displayName,
-                    .repoPath = r.localPath
-                });
-                seenIds.insert(idStr);
-            }
-        }
-
-        return targets;
     }
 
     std::vector<bo::RepoBatchTarget>
@@ -146,22 +108,19 @@ namespace gf::git::bl
 
     bo::BatchOperationReport
     MultiRepoBatchCoordinator::runBatchLoop(const std::string& operationId,
-                                            const bo::BatchOperationType opType,
                                             const std::vector<bo::RepoBatchTarget>& targets,
                                             const std::string& remoteName,
                                             const BatchProgressCallback& onProgress,
                                             tasks::ports::ITaskProgressSink* sink) const
     {
-        const auto overallStart = std::chrono::steady_clock::now();
         bo::BatchOperationReport report{
             .operationId = operationId,
-            .operationType = opType,
+            .operationType = bo::BatchOperationType::Fetch,
             .totalCount = targets.size(),
             .succeededCount = 0,
             .failedCount = 0,
             .skippedCount = 0,
-            .items = {},
-            .totalDurationMs = std::chrono::milliseconds(0)
+            .items = {}
         };
 
         if (targets.empty())
@@ -181,7 +140,7 @@ namespace gf::git::bl
                     .repoName = repoName,
                     .repoPath = repoPath,
                     .status = bo::RepoBatchItemStatus::Skipped,
-                    .message = "Operazione batch annullata",
+                    .message = "Batch operation cancelled",
                     .durationMs = std::chrono::milliseconds(0)
                 });
                 report.skippedCount++;
@@ -210,62 +169,19 @@ namespace gf::git::bl
                 });
             }
 
-            switch (opType)
+            if (const auto res = m_remoteMergeService.fetchRemote(
+                    repoPath, bo::RemoteOperationOptions{.remoteName = remoteName});
+                res)
             {
-            case bo::BatchOperationType::Fetch:
-                {
-                    if (const auto res = m_remoteMergeService.fetchRemote(
-                            repoPath, bo::RemoteOperationOptions{.remoteName = remoteName});
-                        res)
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Succeeded;
-                        itemResult.message = "Fetch completato con successo";
-                        report.succeededCount++;
-                    }
-                    else
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Failed;
-                        itemResult.message = res.error().message;
-                        report.failedCount++;
-                    }
-                    break;
-                }
-            case bo::BatchOperationType::Pull:
-                {
-                    if (const auto res = m_remoteMergeService.pullRemote(
-                            repoPath, bo::RemoteOperationOptions{.remoteName = remoteName});
-                        res)
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Succeeded;
-                        itemResult.message = "Pull completato con successo";
-                        report.succeededCount++;
-                    }
-                    else
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Failed;
-                        itemResult.message = res.error().message;
-                        report.failedCount++;
-                    }
-                    break;
-                }
-            case bo::BatchOperationType::Status:
-                {
-                    if (const auto res = m_workingTreeService.getWorkingTreeStatus(repoPath); res)
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Succeeded;
-                        itemResult.message = res->isClean()
-                                                 ? "Working tree pulito"
-                                                 : std::to_string(res->totalChangesCount()) + " modifiche";
-                        report.succeededCount++;
-                    }
-                    else
-                    {
-                        itemResult.status = bo::RepoBatchItemStatus::Failed;
-                        itemResult.message = res.error().message;
-                        report.failedCount++;
-                    }
-                    break;
-                }
+                itemResult.status = bo::RepoBatchItemStatus::Succeeded;
+                itemResult.message = "Fetch completed successfully";
+                report.succeededCount++;
+            }
+            else
+            {
+                itemResult.status = bo::RepoBatchItemStatus::Failed;
+                itemResult.message = res.error().message;
+                report.failedCount++;
             }
 
             const auto itemEnd = std::chrono::steady_clock::now();
@@ -281,7 +197,7 @@ namespace gf::git::bl
                     .completedCount = completed,
                     .totalCount = targets.size(),
                     .currentRepoName = repoName,
-                    .currentMessage = "Completato " + repoName
+                    .currentMessage = "Completed " + repoName
                 });
             }
 
@@ -289,24 +205,22 @@ namespace gf::git::bl
             {
                 const int pct = targets.empty() ? 100 : static_cast<int>(completed * 100 / targets.size());
                 sink->reportProgress(
-                    pct, "Completato " + std::to_string(completed) + "/" + std::to_string(targets.size()));
+                    pct, "Completed " + std::to_string(completed) + "/" + std::to_string(targets.size()));
             }
         }
-
-        const auto overallEnd = std::chrono::steady_clock::now();
-        report.totalDurationMs = std::chrono::duration_cast<std::chrono::milliseconds>(overallEnd - overallStart);
 
         return report;
     }
 
     std::string
-    MultiRepoBatchCoordinator::executeBatchFetchAsync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                      const std::string& remoteName,
-                                                      const BatchProgressCallback& onProgress,
-                                                      const BatchCompletionCallback& onCompleted)
+    MultiRepoBatchCoordinator::executeBatchAsync(const std::vector<bo::RepoBatchTarget>& targets,
+                                                 const std::string& remoteName,
+                                                 const tasks::bo::TaskPriority priority,
+                                                 const BatchProgressCallback& onProgress,
+                                                 const BatchCompletionCallback& onCompleted)
     {
         const uint64_t idNum = m_nextOpId.fetch_add(1);
-        std::string opId = "batch-fetch-" + std::to_string(idNum);
+        std::string opId = std::string("batch-fetch-") + std::to_string(idNum);
 
         std::lock_guard opsLock(m_activeOpsMutex); // see m_opToTaskId
         const std::string taskId = m_taskRunner.postTask(
@@ -315,7 +229,7 @@ namespace gf::git::bl
             tasks::ports::ITaskProgressSink& sink) -> std::expected<void, std::string>
             {
                 const auto report =
-                    runBatchLoop(opId, bo::BatchOperationType::Fetch, targets, remoteName, onProgress, &sink);
+                    runBatchLoop(opId, targets, remoteName, onProgress, &sink);
 
                 {
                     std::lock_guard lock(m_activeOpsMutex);
@@ -333,11 +247,21 @@ namespace gf::git::bl
                 }
                 return {};
             }),
-            tasks::bo::TaskPriority::Normal
+            priority
         );
         m_opToTaskId[opId] = taskId;
 
         return opId;
+    }
+
+    std::string
+    MultiRepoBatchCoordinator::executeBatchFetchAsync(const std::vector<bo::RepoBatchTarget>& targets,
+                                                      const std::string& remoteName,
+                                                      const BatchProgressCallback& onProgress,
+                                                      const BatchCompletionCallback& onCompleted)
+    {
+        return executeBatchAsync(targets, remoteName,
+                                 tasks::bo::TaskPriority::Normal, onProgress, onCompleted);
     }
 
     std::string
@@ -358,106 +282,6 @@ namespace gf::git::bl
     {
         const auto targets = resolveWorkspaceTargets(workspaceId);
         return executeBatchFetchAsync(targets, remoteName, onProgress, onCompleted);
-    }
-
-    std::string
-    MultiRepoBatchCoordinator::executeBatchPullAsync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                     const std::string& remoteName,
-                                                     const BatchProgressCallback& onProgress,
-                                                     const BatchCompletionCallback& onCompleted)
-    {
-        const uint64_t idNum = m_nextOpId.fetch_add(1);
-        std::string opId = "batch-pull-" + std::to_string(idNum);
-
-        std::lock_guard opsLock(m_activeOpsMutex); // see m_opToTaskId
-        const std::string taskId = m_taskRunner.postTask(
-            opId,
-            guardTask([this, opId, targets, remoteName, onProgress, onCompleted](
-            tasks::ports::ITaskProgressSink& sink) -> std::expected<void, std::string>
-            {
-                const auto report =
-                    runBatchLoop(opId, bo::BatchOperationType::Pull, targets, remoteName, onProgress, &sink);
-
-                {
-                    std::lock_guard lock(m_activeOpsMutex);
-                    m_opToTaskId.erase(opId);
-                }
-
-                if (onCompleted)
-                {
-                    onCompleted(report);
-                }
-
-                if (report.hasFailures())
-                {
-                    return std::unexpected(std::to_string(report.failedCount) + " repository hanno riportato errori");
-                }
-                return {};
-            }),
-            tasks::bo::TaskPriority::Normal
-        );
-        m_opToTaskId[opId] = taskId;
-
-        return opId;
-    }
-
-    std::string
-    MultiRepoBatchCoordinator::executeBatchStatusAsync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                       const BatchProgressCallback& onProgress,
-                                                       const BatchCompletionCallback& onCompleted)
-    {
-        const uint64_t idNum = m_nextOpId.fetch_add(1);
-        std::string opId = "batch-status-" + std::to_string(idNum);
-
-        std::lock_guard opsLock(m_activeOpsMutex); // see m_opToTaskId
-        const std::string taskId = m_taskRunner.postTask(
-            opId,
-            guardTask([this, opId, targets, onProgress, onCompleted](
-            tasks::ports::ITaskProgressSink& sink) -> std::expected<void, std::string>
-            {
-                const auto report =
-                    runBatchLoop(opId, bo::BatchOperationType::Status, targets, "", onProgress, &sink);
-
-                {
-                    std::lock_guard lock(m_activeOpsMutex);
-                    m_opToTaskId.erase(opId);
-                }
-
-                if (onCompleted)
-                {
-                    onCompleted(report);
-                }
-
-                if (report.hasFailures())
-                {
-                    return std::unexpected(std::to_string(report.failedCount) + " repository hanno riportato errori");
-                }
-                return {};
-            }),
-            tasks::bo::TaskPriority::High
-        );
-        m_opToTaskId[opId] = taskId;
-
-        return opId;
-    }
-
-    bo::BatchOperationReport
-    MultiRepoBatchCoordinator::executeBatchFetchSync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                     const std::string& remoteName,
-                                                     const BatchProgressCallback& onProgress)
-    {
-        const uint64_t idNum = m_nextOpId.fetch_add(1);
-        const std::string opId = "batch-fetch-sync-" + std::to_string(idNum);
-        return runBatchLoop(opId, bo::BatchOperationType::Fetch, targets, remoteName, onProgress, nullptr);
-    }
-
-    bo::BatchOperationReport
-    MultiRepoBatchCoordinator::executeBatchStatusSync(const std::vector<bo::RepoBatchTarget>& targets,
-                                                      const BatchProgressCallback& onProgress)
-    {
-        const uint64_t idNum = m_nextOpId.fetch_add(1);
-        const std::string opId = "batch-status-sync-" + std::to_string(idNum);
-        return runBatchLoop(opId, bo::BatchOperationType::Status, targets, "", onProgress, nullptr);
     }
 
     bool MultiRepoBatchCoordinator::cancelBatch(const std::string& operationId) const

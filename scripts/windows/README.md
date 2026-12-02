@@ -125,7 +125,7 @@ Launches the `git_flux.exe` desktop executable. If the binary is missing, it is 
 
 * `-b, -Build`: automatically build `git_flux` target before launching.
 * `-s, -Smoke`: run headless startup smoke test (`--test-startup`).
-* `-d, -Debug`: enable live console logging window or terminal output (`--debug`).
+* `-d, -Debug`: run with console logging (`--debug`) in the current terminal and wait until the app closes (Ctrl+C stops it).
 * `-vs, -VisualStudio`: launch under Visual Studio debugger (`devenv.exe /debugexe`).
 * `-w, -WinDbg`: launch under WinDbg if installed.
 * `-h, -Help`: show help message.

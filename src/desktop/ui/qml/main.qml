@@ -1,26 +1,61 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Window
+import QtQuick.Controls.Basic
+import GitFlux.Native
 
 import "themes"
 import "views"
 
 ApplicationWindow {
     id: appWindow
-    visible: true
-    width: 1560
-    height: 900
+
+    // Window and panel sizes of the last run (absent in QML-only tests, which keep the defaults)
+    readonly property var layoutVmRef: (typeof sessionLayoutVm !== "undefined") ? sessionLayoutVm : null
+
+    // Read once at startup: the view model's values are constant
+    x: layoutVmRef ? layoutVmRef.windowX : 0
+    y: layoutVmRef ? layoutVmRef.windowY : 0
+    width: layoutVmRef ? layoutVmRef.windowWidth : 1560
+    height: layoutVmRef ? layoutVmRef.windowHeight : 900
+    visibility: (layoutVmRef && layoutVmRef.windowMaximized) ? Window.Maximized : Window.Windowed
     minimumWidth: 1120
     minimumHeight: 640
     title: "Git Flux"
     color: fluxTheme.canvas
+
+    // Only the normal geometry is remembered: maximized, the window keeps the size it goes back to
+    function saveWindowGeometry() {
+        if (!appWindow.layoutVmRef) return;
+        if (appWindow.visibility === Window.Windowed) {
+            appWindow.layoutVmRef.setWindowGeometry(appWindow.x, appWindow.y, appWindow.width, appWindow.height);
+        }
+    }
+    onXChanged: saveWindowGeometry()
+    onYChanged: saveWindowGeometry()
+    onWidthChanged: saveWindowGeometry()
+    onHeightChanged: saveWindowGeometry()
+    onVisibilityChanged: {
+        if (!appWindow.layoutVmRef) return;
+        // Minimized and full screen say nothing about how the window should come back
+        if (appWindow.visibility === Window.Maximized) {
+            appWindow.layoutVmRef.setWindowMaximized(true);
+        } else if (appWindow.visibility === Window.Windowed) {
+            appWindow.layoutVmRef.setWindowMaximized(false);
+            saveWindowGeometry();
+        }
+    }
+
+    // Tabs open at the last exit (Settings > General can turn it off)
+    Component.onCompleted: {
+        if (typeof workspaceSessionVm !== "undefined" && workspaceSessionVm && workspaceSessionVm.restoreLastSession()) {
+            appWindow.currentView = "session";
+        }
+    }
 
     FluxTheme {
         id: fluxTheme
     }
 
     Item {
-        id: tooltipInitializer
         visible: false
         Component.onCompleted: {
             if (ToolTip.toolTip) {
@@ -29,19 +64,30 @@ ApplicationWindow {
                 ToolTip.toolTip.leftPadding = 11;
                 ToolTip.toolTip.rightPadding = 11;
                 ToolTip.toolTip.font.pixelSize = 11;
-                if (ToolTip.toolTip.background) {
-                    ToolTip.toolTip.background.radius = 8;
-                    ToolTip.toolTip.background.color = "#111824";
-                    ToolTip.toolTip.background.border.color = "#28374E";
+                const bg = ToolTip.toolTip.background as Rectangle;
+                if (bg) {
+                    bg.radius = fluxTheme.radiusSm;
+                    bg.color = Qt.binding(function () { return fluxTheme.surfaceElevated; });
+                    bg.border.color = Qt.binding(function () { return fluxTheme.borderHighlight; });
                 }
-                if (ToolTip.toolTip.contentItem) {
-                    ToolTip.toolTip.contentItem.color = "#F8FAFC";
+                const ci = ToolTip.toolTip.contentItem as Text;
+                if (ci) {
+                    ci.color = Qt.binding(function () { return fluxTheme.textPrimary; });
                 }
             }
         }
     }
 
     property string currentView: "home" // "home" or "session"
+    property bool sessionEverOpened: false
+    onCurrentViewChanged: {
+        if (currentView === "session") {
+            sessionEverOpened = true;
+        }
+    }
+
+    // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
+    readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
 
     // Main View: 3-Column Home Hub
     HomeHubView {
@@ -52,6 +98,8 @@ ApplicationWindow {
         onQuickOpenRequested: {
             quickOpenModal.open();
         }
+
+        onSettingsRequested: settingsModal.open()
 
         onRepositoryOpened: function (repoId, name, path) {
             if (typeof workspaceSessionVm !== "undefined") {
@@ -75,19 +123,69 @@ ApplicationWindow {
         }
     }
 
-    // Multi-Repo Session View (Working Tree, Staging, Diff Viewer)
-    WorkspaceSessionView {
-        id: workspaceSessionView
+    // Multi-Repo Session View (Working Tree, Staging, Diff Viewer) — created lazily on first session open
+    Loader {
+        id: sessionViewLoader
         anchors.fill: parent
+        active: appWindow.sessionEverOpened || appWindow.currentView === "session"
         visible: appWindow.currentView === "session"
-        sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+        sourceComponent: Component {
+            WorkspaceSessionView {
+                anchors.fill: parent
+                sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
 
-        onReturnToHomeRequested: {
-            appWindow.currentView = "home";
+                onReturnToHomeRequested: {
+                    appWindow.currentView = "home";
+                }
+
+                onQuickOpenRequested: {
+                    quickOpenModal.open();
+                }
+
+                onSettingsRequested: settingsModal.open()
+            }
         }
+    }
 
-        onQuickOpenRequested: {
-            quickOpenModal.open();
+    // Whatever closed the last tab (tab close button, group close, shortcuts), the session view has nothing
+    // left to show: go back to the Home. Handled here and not in the tab delegate, which is destroyed by the close.
+    Timer {
+        id: idleGcTimer
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (appWindow.currentView === "home"
+                && (typeof workspaceSessionVm === "undefined" || !workspaceSessionVm || !workspaceSessionVm.hasOpenTabs)) {
+                gc();
+            }
+        }
+    }
+
+    Connections {
+        target: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+        function onTabsChanged() {
+            if (appWindow.currentView === "session" && !workspaceSessionVm.hasOpenTabs) {
+                appWindow.currentView = "home";
+                idleGcTimer.restart();
+            }
+        }
+    }
+
+    // Application settings, reachable from both the Home and the session view
+    SettingsModal {
+        id: settingsModal
+        objectName: "settingsModal"
+        settingsVm: appWindow.settingsVmRef
+    }
+
+    // Read-only list of the current keyboard shortcuts; "Customize..." opens their Settings area
+    ShortcutCheatSheet {
+        id: shortcutCheatSheet
+        objectName: "shortcutCheatSheet"
+        settingsVm: appWindow.settingsVmRef
+        onCustomizeRequested: {
+            shortcutCheatSheet.close();
+            settingsModal.openArea("shortcuts");
         }
     }
 
@@ -106,21 +204,26 @@ ApplicationWindow {
 
     // =========================================================================
     // GLOBAL KEYBOARD SHORTCUTS
+    // Keys come from the FluxShortcuts catalog (src/desktop/qml/flux_shortcut_catalog.cpp), by command id.
     // =========================================================================
 
-    // Quick Open (Ctrl+P / Cmd+P)
     Shortcut {
-        sequence: "Ctrl+P"
-        onActivated: quickOpenModal.open()
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+P"
+        sequences: FluxShortcuts.keys["app.quickOpen"]
         onActivated: quickOpenModal.open()
     }
 
-    // Add Local Repository (Ctrl+O)
     Shortcut {
-        sequences: [StandardKey.Open]
+        sequences: FluxShortcuts.keys["app.settings"]
+        onActivated: settingsModal.open()
+    }
+
+    Shortcut {
+        sequences: FluxShortcuts.keys["app.shortcuts"]
+        onActivated: shortcutCheatSheet.visible ? shortcutCheatSheet.close() : shortcutCheatSheet.open()
+    }
+
+    Shortcut {
+        sequences: FluxShortcuts.keys["app.addRepository"]
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -129,18 +232,8 @@ ApplicationWindow {
         }
     }
 
-    // Clone Remote Repository (Ctrl+Shift+O / Ctrl+N)
     Shortcut {
-        sequence: "Ctrl+Shift+O"
-        onActivated: {
-            if (appWindow.currentView !== "home") {
-                appWindow.currentView = "home";
-            }
-            homeHubView.openCloneModal();
-        }
-    }
-    Shortcut {
-        sequences: [StandardKey.New]
+        sequences: FluxShortcuts.keys["app.cloneRepository"]
         onActivated: {
             if (appWindow.currentView !== "home") {
                 appWindow.currentView = "home";
@@ -149,9 +242,8 @@ ApplicationWindow {
         }
     }
 
-    // Global Refresh (F5 / Ctrl+R)
     Shortcut {
-        sequences: [StandardKey.Refresh]
+        sequences: FluxShortcuts.keys["app.refresh"]
         onActivated: {
             if (appWindow.currentView === "home") {
                 if (typeof homeHubVm !== "undefined") homeHubVm.refreshAll();
@@ -161,12 +253,99 @@ ApplicationWindow {
         }
     }
 
-    // Global Escape
+    // Integrated bottom terminal
+    Shortcut {
+        sequences: FluxShortcuts.keys["terminal.toggle"]
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof terminalSessionVm !== "undefined" && terminalSessionVm) {
+                terminalSessionVm.toggleVisible();
+            }
+        }
+    }
+
+    // Close the active repository tab. The terminal keeps the same key (terminal.closeTab) for its own tabs while
+    // it has focus: it accepts the ShortcutOverride, so this shortcut does not fire there.
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.closeActive"]
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeTab(workspaceSessionVm.activeTabIndex);
+        }
+    }
+
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.closeAll"]
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeAllTabs();
+        }
+    }
+
+    // Reopens the last closed tab, group or "close all"; also from the Home, after closing every tab.
+    // The terminal keeps the same key (terminal.newTab) while it has focus.
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.reopenClosed"]
+        enabled: typeof workspaceSessionVm !== "undefined" && workspaceSessionVm.canReopenClosedTabs
+        onActivated: {
+            if (workspaceSessionVm.reopenClosedTabs()) {
+                appWindow.currentView = "session";
+            }
+        }
+    }
+
+    // Tab navigation, in the order shown by the tab bar (wrapping around)
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.next"]
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.activateAdjacentTab(1)
+    }
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.previous"]
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.activateAdjacentTab(-1)
+    }
+    // Ctrl+1 ... Ctrl+8: tab at that position; Ctrl+9: last tab. With multi-digit tab numbers (Settings) the digits
+    // are positions with any number of tabs (Ctrl+1, Ctrl+2 = tab 12; Ctrl+9 = tab 9): the view model decides.
+    Instantiator {
+        model: 8
+        delegate: Shortcut {
+            required property int index
+            sequences: FluxShortcuts.keys["tabs.goTo" + (index + 1)]
+            enabled: appWindow.currentView === "session"
+            onActivated: workspaceSessionVm.typeTabNumberDigit(index + 1)
+        }
+    }
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.goToLast"]
+        enabled: appWindow.currentView === "session"
+        onActivated: workspaceSessionVm.typeTabNumberDigit(9)
+    }
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.digit0"]
+        enabled: appWindow.currentView === "session" && workspaceSessionVm.multiDigitTabNumbers
+        onActivated: workspaceSessionVm.typeTabNumberDigit(0)
+    }
+
+    // No-op when the active tab is ungrouped
+    Shortcut {
+        sequences: FluxShortcuts.keys["tabs.closeGroup"]
+        enabled: appWindow.currentView === "session"
+        onActivated: {
+            if (typeof workspaceSessionVm !== "undefined") workspaceSessionVm.closeActiveGroupTabs();
+        }
+    }
+
+    // Global Escape: a convention, not an app command, so it stays out of the catalog
     Shortcut {
         sequence: "Escape"
         onActivated: {
             if (quickOpenModal.visible) {
                 quickOpenModal.close();
+            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.pagerActive) {
+                terminalSessionVm.closePager();
+            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.hasCompletions) {
+                terminalSessionVm.dismissCompletions();
             }
         }
     }

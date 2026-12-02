@@ -12,6 +12,7 @@
 #include <map>
 #include <string_view>
 #include <vector>
+#include <QCoreApplication>
 
 namespace gf::desktop
 {
@@ -91,7 +92,6 @@ namespace gf::desktop
         struct DecodedImage
         {
             QImage image;
-            QString format;
             int width = 0;
             int height = 0;
             int depth = 0;
@@ -153,15 +153,12 @@ namespace gf::desktop
             res.height = img.height();
             res.depth = img.depth();
             res.hasAlpha = img.hasAlphaChannel();
-            res.format = detectedFmt.isEmpty()
-                             ? QString::fromStdString(ext).toUpper()
-                             : QString::fromLatin1(detectedFmt);
             res.image = std::move(img);
             return res;
         }
 
         void computePixelDiff(const QImage& oldImg, const QImage& newImg,
-                              QImage& outDiff, double& outPercent, qint64& outChanged)
+                              QImage& outDiff, double& outPercent)
         {
             if (oldImg.isNull() || newImg.isNull()) return;
 
@@ -235,7 +232,6 @@ namespace gf::desktop
             }
 
             outDiff = std::move(diff);
-            outChanged = changed;
             outPercent = (total > 0) ? (100.0 * static_cast<double>(changed) / static_cast<double>(total)) : 0.0;
         }
 
@@ -244,7 +240,6 @@ namespace gf::desktop
         {
             std::uint32_t crc32 = 0;
             std::uint32_t uncompressedSize = 0;
-            std::uint32_t compressedSize = 0;
         };
 
         std::map<std::string, ZipEntryInfo> parseZipCentralDirectory(const std::string& bytes)
@@ -279,7 +274,6 @@ namespace gf::desktop
                 if (readLE32(bytes, cur) != 0x02014b50u) break;
 
                 const std::uint32_t crc = readLE32(bytes, cur + 16);
-                const std::uint32_t compSize = readLE32(bytes, cur + 20);
                 const std::uint32_t uncompSize = readLE32(bytes, cur + 24);
                 const std::uint16_t nameLen = readLE16(bytes, cur + 28);
                 const std::uint16_t extraLen = readLE16(bytes, cur + 30);
@@ -292,8 +286,7 @@ namespace gf::desktop
                 {
                     entries[std::move(name)] = ZipEntryInfo{
                         .crc32 = crc,
-                        .uncompressedSize = uncompSize,
-                        .compressedSize = compSize
+                        .uncompressedSize = uncompSize
                     };
                 }
                 cur = nameStart + nameLen + extraLen + commentLen;
@@ -428,8 +421,8 @@ namespace gf::desktop
             const QString encStr = (encoding == 1) ? QStringLiteral("UTF-8")
                                  : (encoding == 2) ? QStringLiteral("UTF-16le")
                                  : (encoding == 3) ? QStringLiteral("UTF-16be")
-                                                   : QStringLiteral("Standard");
-            return QStringLiteral("Page %1 B • %2 pagine • %3")
+                                                   : QCoreApplication::translate("DiffFileInspector", "Standard");
+            return QCoreApplication::translate("DiffFileInspector", "Page %1 B • %2 pages • %3")
                    .arg(pageSize)
                    .arg(pageCount)
                    .arg(encStr);
@@ -442,9 +435,9 @@ namespace gf::desktop
             const bool le = (bytes[5] == 1);
             const std::uint16_t type = le ? readLE16(bytes, 16) : readBE16(bytes, 16);
             const std::uint16_t mach = le ? readLE16(bytes, 18) : readBE16(bytes, 18);
-            const QString typeStr = (type == 2) ? QStringLiteral("Eseguibile")
+            const QString typeStr = (type == 2) ? QCoreApplication::translate("DiffFileInspector", "Executable")
                                   : (type == 3) ? QStringLiteral("Shared Object / PIE")
-                                  : (type == 1) ? QStringLiteral("Relocatable")
+                                  : (type == 1) ? QCoreApplication::translate("DiffFileInspector", "Relocatable")
                                                 : QStringLiteral("ELF");
             const QString machStr = (mach == 62)  ? QStringLiteral("x86_64")
                                   : (mach == 183) ? QStringLiteral("ARM64")
@@ -572,76 +565,76 @@ namespace gf::desktop
         FormatClassification classifyFile(const std::string& ext, const std::string& sampleBytes)
         {
             if (ext == "svg" || ext == "svgz")
-                return {QStringLiteral("image"), QStringLiteral("SVG"), QStringLiteral("Grafica vettoriale SVG"), false};
+                return {QStringLiteral("image"), QStringLiteral("SVG"), QCoreApplication::translate("DiffFileInspector", "SVG vector graphics"), false};
             if (ext == "png" || hasMagic(sampleBytes, "\x89PNG\r\n\x1a\n"))
-                return {QStringLiteral("image"), QStringLiteral("PNG"), QStringLiteral("Immagine PNG"), false};
+                return {QStringLiteral("image"), QStringLiteral("PNG"), QCoreApplication::translate("DiffFileInspector", "PNG image"), false};
             if (ext == "jpg" || ext == "jpeg" || ext == "jpe" || hasMagic(sampleBytes, "\xFF\xD8\xFF"))
-                return {QStringLiteral("image"), QStringLiteral("JPEG"), QStringLiteral("Immagine JPEG"), false};
+                return {QStringLiteral("image"), QStringLiteral("JPEG"), QCoreApplication::translate("DiffFileInspector", "JPEG image"), false};
             if (ext == "gif" || hasMagic(sampleBytes, "GIF87a") || hasMagic(sampleBytes, "GIF89a"))
-                return {QStringLiteral("image"), QStringLiteral("GIF"), QStringLiteral("Immagine GIF"), false};
+                return {QStringLiteral("image"), QStringLiteral("GIF"), QCoreApplication::translate("DiffFileInspector", "GIF image"), false};
             if (ext == "webp" || (hasMagic(sampleBytes, "RIFF", 0) && hasMagic(sampleBytes, "WEBP", 8)))
-                return {QStringLiteral("image"), QStringLiteral("WEBP"), QStringLiteral("Immagine WebP"), false};
+                return {QStringLiteral("image"), QStringLiteral("WEBP"), QCoreApplication::translate("DiffFileInspector", "WebP image"), false};
             if (ext == "ico" || ext == "cur")
-                return {QStringLiteral("image"), QStringLiteral("ICO"), QStringLiteral("Icona ICO"), false};
+                return {QStringLiteral("image"), QStringLiteral("ICO"), QCoreApplication::translate("DiffFileInspector", "ICO icon"), false};
             if (ext == "bmp" || hasMagic(sampleBytes, "BM"))
-                return {QStringLiteral("image"), QStringLiteral("BMP"), QStringLiteral("Immagine Bitmap"), false};
+                return {QStringLiteral("image"), QStringLiteral("BMP"), QCoreApplication::translate("DiffFileInspector", "Bitmap image"), false};
             if (ext == "tif" || ext == "tiff")
-                return {QStringLiteral("image"), QStringLiteral("TIFF"), QStringLiteral("Immagine TIFF"), false};
+                return {QStringLiteral("image"), QStringLiteral("TIFF"), QCoreApplication::translate("DiffFileInspector", "TIFF image"), false};
             if (ext == "avif" || ext == "heic" || ext == "heif" || ext == "qoi" || ext == "tga" || ext == "ppm" || ext == "pgm" || ext == "pbm")
-                return {QStringLiteral("image"), QString::fromStdString(ext).toUpper(), QStringLiteral("Immagine %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("image"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 image").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "pdf" || hasMagic(sampleBytes, "%PDF-"))
-                return {QStringLiteral("pdf"), QStringLiteral("PDF"), QStringLiteral("Documento PDF"), false};
+                return {QStringLiteral("pdf"), QStringLiteral("PDF"), QCoreApplication::translate("DiffFileInspector", "PDF document"), false};
 
             if (ext == "ttf" || ext == "otf" || ext == "ttc" ||
                 hasMagic(sampleBytes, "OTTO") || hasMagic(sampleBytes, "ttcf"))
-                return {QStringLiteral("font"), QString::fromStdString(ext.empty() ? "FONT" : ext).toUpper(), QStringLiteral("Font tipografico"), false};
+                return {QStringLiteral("font"), QString::fromStdString(ext.empty() ? "FONT" : ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "Font"), false};
             if (ext == "woff" || ext == "woff2")
-                return {QStringLiteral("font"), QString::fromStdString(ext).toUpper(), QStringLiteral("Web Font %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("font"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 web font").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "docx")
-                return {QStringLiteral("archive"), QStringLiteral("DOCX"), QStringLiteral("Documento Word (OpenXML)"), true};
+                return {QStringLiteral("archive"), QStringLiteral("DOCX"), QCoreApplication::translate("DiffFileInspector", "Word document (OpenXML)"), true};
             if (ext == "xlsx")
-                return {QStringLiteral("archive"), QStringLiteral("XLSX"), QStringLiteral("Foglio di calcolo Excel (OpenXML)"), true};
+                return {QStringLiteral("archive"), QStringLiteral("XLSX"), QCoreApplication::translate("DiffFileInspector", "Excel spreadsheet (OpenXML)"), true};
             if (ext == "pptx")
-                return {QStringLiteral("archive"), QStringLiteral("PPTX"), QStringLiteral("Presentazione PowerPoint (OpenXML)"), true};
+                return {QStringLiteral("archive"), QStringLiteral("PPTX"), QCoreApplication::translate("DiffFileInspector", "PowerPoint presentation (OpenXML)"), true};
             if (ext == "odt" || ext == "ods" || ext == "odp")
-                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QStringLiteral("Documento OpenDocument"), true};
+                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "OpenDocument document"), true};
             if (ext == "zip" || ext == "jar" || ext == "war" || ext == "apk" || ext == "epub" || ext == "whl" || ext == "nupkg" || ext == "xpi")
-                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QStringLiteral("Archivio %1").arg(QString::fromStdString(ext).toUpper()), true};
+                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 archive").arg(QString::fromStdString(ext).toUpper()), true};
             if (hasMagic(sampleBytes, "PK\x03\x04") || hasMagic(sampleBytes, "PK\x05\x06"))
-                return {QStringLiteral("archive"), ext.empty() ? QStringLiteral("ZIP") : QString::fromStdString(ext).toUpper(), QStringLiteral("Archivio ZIP"), true};
+                return {QStringLiteral("archive"), ext.empty() ? QStringLiteral("ZIP") : QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "ZIP archive"), true};
 
             if (ext == "tar" || ext == "gz" || ext == "tgz" || ext == "bz2" || ext == "xz" || ext == "zst" ||
                 ext == "7z" || ext == "rar" || ext == "deb" || ext == "rpm")
-                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QStringLiteral("Archivio / Pacchetto %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("archive"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 archive / package").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "wav" || (hasMagic(sampleBytes, "RIFF", 0) && hasMagic(sampleBytes, "WAVE", 8)))
-                return {QStringLiteral("audio"), QStringLiteral("WAV"), QStringLiteral("Audio WAV"), false};
+                return {QStringLiteral("audio"), QStringLiteral("WAV"), QCoreApplication::translate("DiffFileInspector", "WAV audio"), false};
             if (ext == "mp3" || ext == "ogg" || ext == "flac" || ext == "m4a" || ext == "aac" || ext == "opus" || ext == "wma")
-                return {QStringLiteral("audio"), QString::fromStdString(ext).toUpper(), QStringLiteral("Audio %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("audio"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 audio").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "mp4" || ext == "webm" || ext == "mkv" || ext == "mov" || ext == "avi" || ext == "m4v" || ext == "ogv")
-                return {QStringLiteral("video"), QString::fromStdString(ext).toUpper(), QStringLiteral("Video %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("video"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 video").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "sqlite" || ext == "sqlite3" || ext == "db" || hasMagic(sampleBytes, "SQLite format 3"))
-                return {QStringLiteral("database"), QStringLiteral("SQLITE"), QStringLiteral("Database SQLite"), false};
+                return {QStringLiteral("database"), QStringLiteral("SQLITE"), QCoreApplication::translate("DiffFileInspector", "SQLite database"), false};
 
             if (hasMagic(sampleBytes, "\x7f" "ELF") || ext == "so" || ext == "o" || ext == "a")
-                return {QStringLiteral("executable"), QStringLiteral("ELF"), QStringLiteral("Binario / Libreria ELF"), false};
+                return {QStringLiteral("executable"), QStringLiteral("ELF"), QCoreApplication::translate("DiffFileInspector", "ELF binary / library"), false};
             if (ext == "wasm" || hasMagic(sampleBytes, std::string_view("\0asm", 4)))
-                return {QStringLiteral("executable"), QStringLiteral("WASM"), QStringLiteral("Modulo WebAssembly"), false};
+                return {QStringLiteral("executable"), QStringLiteral("WASM"), QCoreApplication::translate("DiffFileInspector", "WebAssembly module"), false};
             if (ext == "exe" || ext == "dll" || (ext == "sys" && hasMagic(sampleBytes, "MZ")))
-                return {QStringLiteral("executable"), QString::fromStdString(ext).toUpper(), QStringLiteral("Eseguibile / Libreria Windows"), false};
+                return {QStringLiteral("executable"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "Windows executable / library"), false};
             if (ext == "dylib" || ext == "class" || ext == "pyc")
-                return {QStringLiteral("executable"), QString::fromStdString(ext).toUpper(), QStringLiteral("File compilato %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("executable"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "Compiled %1 file").arg(QString::fromStdString(ext).toUpper()), false};
 
             if (ext == "doc" || ext == "xls" || ext == "ppt" || ext == "rtf")
-                return {QStringLiteral("document"), QString::fromStdString(ext).toUpper(), QStringLiteral("Documento %1").arg(QString::fromStdString(ext).toUpper()), false};
+                return {QStringLiteral("document"), QString::fromStdString(ext).toUpper(), QCoreApplication::translate("DiffFileInspector", "%1 document").arg(QString::fromStdString(ext).toUpper()), false};
 
             return {QStringLiteral("binary"),
                     ext.empty() ? QStringLiteral("BINARY") : QString::fromStdString(ext).toUpper(),
-                    QStringLiteral("File binario"),
+                    QCoreApplication::translate("DiffFileInspector", "Binary file"),
                     false};
         }
     } // namespace
@@ -696,7 +689,7 @@ namespace gf::desktop
             return {};
         }
         const qint64 diff = newSize - oldSize;
-        if (diff == 0) return QStringLiteral("0 B (invariata)");
+        if (diff == 0) return QCoreApplication::translate("DiffFileInspector", "0 B (unchanged)");
         const QString sign = diff > 0 ? QStringLiteral("+") : QStringLiteral("-");
         if (oldSize > 0)
         {
@@ -708,137 +701,38 @@ namespace gf::desktop
         return sign + formatByteSize(std::abs(diff));
     }
 
-    DiffFileInspection DiffFileInspector::inspect(
-        const std::string& filePath,
-        const std::optional<gf::git::bo::FileBlob>& oldBlob,
-        const std::optional<gf::git::bo::FileBlob>& newBlob)
+    namespace
     {
-        DiffFileInspection out;
-        out.hasOldBlob = oldBlob.has_value();
-        out.hasNewBlob = newBlob.has_value();
-        if (!out.hasOldBlob && !out.hasNewBlob)
+        void assignDecodedImageSide(const bool hasBlob,
+                                    const bool truncated,
+                                    const std::string& bytes,
+                                    const std::string& ext,
+                                    QImage& outImg,
+                                    int& outW,
+                                    int& outH,
+                                    int& outDepth,
+                                    bool& outAlpha)
         {
-            return out;
+            if (!hasBlob || truncated) return;
+            auto dec = tryDecodeImage(bytes, ext);
+            if (dec.image.isNull()) return;
+            outImg = std::move(dec.image);
+            outW = dec.width;
+            outH = dec.height;
+            outDepth = dec.depth;
+            outAlpha = dec.hasAlpha;
         }
 
-        out.valid = true;
-        const std::string emptyStr;
-        const std::string& oldBytes = out.hasOldBlob ? oldBlob->bytes : emptyStr;
-        const std::string& newBytes = out.hasNewBlob ? newBlob->bytes : emptyStr;
-        out.oldFileSize = out.hasOldBlob ? static_cast<qint64>(oldBlob->totalSize) : 0;
-        out.newFileSize = out.hasNewBlob ? static_cast<qint64>(newBlob->totalSize) : 0;
-        out.oldTruncated = out.hasOldBlob && oldBlob->truncated;
-        out.newTruncated = out.hasNewBlob && newBlob->truncated;
-
-        if (out.hasOldBlob && !out.oldTruncated)
-        {
-            out.oldSha256 = computeSha256Hex(oldBytes);
-        }
-        if (out.hasNewBlob && !out.newTruncated)
-        {
-            out.newSha256 = computeSha256Hex(newBytes);
-        }
-
-        const std::string ext = lowercaseExtension(filePath);
-        const std::string& sample = !newBytes.empty() ? newBytes : oldBytes;
-        const auto cls = classifyFile(ext, sample);
-
-        out.fileKind = cls.kind;
-        out.formatBadge = cls.badge;
-        out.formatDescription = cls.description;
-        out.isSvg = (ext == "svg" || ext == "svgz");
-
-        if (out.oldTruncated || out.newTruncated)
-        {
-            out.notice = QStringLiteral("File superiore a %1 — anteprima limitata ai metadati e ai primi byte.")
-                         .arg(formatByteSize(static_cast<qint64>(kMaxBlobBytes)));
-        }
-
-        // 1. Try image decoding (images, SVG, or PDF page 1 if Qt PDF image plugin is available)
-        const bool tryDecode = (cls.kind == QLatin1String("image") || cls.kind == QLatin1String("pdf"));
-        if (tryDecode)
-        {
-            if (out.hasOldBlob && !out.oldTruncated)
-            {
-                auto dec = tryDecodeImage(oldBytes, ext);
-                if (!dec.image.isNull())
-                {
-                    out.oldImage = std::move(dec.image);
-                    out.oldImageWidth = dec.width;
-                    out.oldImageHeight = dec.height;
-                    out.oldImageDepth = dec.depth;
-                    out.oldImageHasAlpha = dec.hasAlpha;
-                    out.oldImageFormat = dec.format;
-                }
-            }
-            if (out.hasNewBlob && !out.newTruncated)
-            {
-                auto dec = tryDecodeImage(newBytes, ext);
-                if (!dec.image.isNull())
-                {
-                    out.newImage = std::move(dec.image);
-                    out.newImageWidth = dec.width;
-                    out.newImageHeight = dec.height;
-                    out.newImageDepth = dec.depth;
-                    out.newImageHasAlpha = dec.hasAlpha;
-                    out.newImageFormat = dec.format;
-                }
-            }
-
-            out.hasVisualPreview = !out.oldImage.isNull() || !out.newImage.isNull();
-            if (out.hasVisualPreview && cls.kind == QLatin1String("image"))
-            {
-                out.isImage = true;
-            }
-            if (!out.oldImage.isNull() && !out.newImage.isNull())
-            {
-                computePixelDiff(out.oldImage, out.newImage,
-                                 out.diffImage, out.imageDiffPercent, out.changedPixelsCount);
-            }
-        }
-
-        // 2. General metadata rows
-        appendMetaRow(out.metadataRows, QStringLiteral("Formato"),
-                      out.hasOldBlob ? out.formatDescription : QString(),
-                      out.hasNewBlob ? out.formatDescription : QString());
-        appendMetaRow(out.metadataRows, QStringLiteral("Dimensione"),
-                      out.hasOldBlob ? QStringLiteral("%1 (%2 B)").arg(formatByteSize(out.oldFileSize)).arg(out.oldFileSize) : QString(),
-                      out.hasNewBlob ? QStringLiteral("%1 (%2 B)").arg(formatByteSize(out.newFileSize)).arg(out.newFileSize) : QString());
-
-        if (out.hasVisualPreview)
-        {
-            appendMetaRow(out.metadataRows, QStringLiteral("Risoluzione"),
-                          out.oldImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.oldImageWidth).arg(out.oldImageHeight) : QString(),
-                          out.newImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.newImageWidth).arg(out.newImageHeight) : QString());
-            appendMetaRow(out.metadataRows, QStringLiteral("Profondità / Alpha"),
-                          out.oldImageDepth > 0
-                              ? QStringLiteral("%1-bit%2").arg(out.oldImageDepth).arg(out.oldImageHasAlpha ? QStringLiteral(" (con trasparenza)") : QString())
-                              : QString(),
-                          out.newImageDepth > 0
-                              ? QStringLiteral("%1-bit%2").arg(out.newImageDepth).arg(out.newImageHasAlpha ? QStringLiteral(" (con trasparenza)") : QString())
-                              : QString());
-        }
-
-        // 3. Format-specific deep inspection
-        if (cls.kind == QLatin1String("pdf"))
-        {
-            const PdfInfo oldPdf = out.hasOldBlob ? inspectPdf(oldBytes) : PdfInfo{};
-            const PdfInfo newPdf = out.hasNewBlob ? inspectPdf(newBytes) : PdfInfo{};
-            appendMetaRow(out.metadataRows, QStringLiteral("Versione PDF"), oldPdf.version, newPdf.version);
-            appendMetaRow(out.metadataRows, QStringLiteral("Pagine (stima)"),
-                          oldPdf.pages > 0 ? QString::number(oldPdf.pages) : QString(),
-                          newPdf.pages > 0 ? QString::number(newPdf.pages) : QString());
-            appendMetaRow(out.metadataRows, QStringLiteral("Titolo"), oldPdf.title, newPdf.title);
-            appendMetaRow(out.metadataRows, QStringLiteral("Autore"), oldPdf.author, newPdf.author);
-        }
-        else if (cls.isZipBased)
+        void inspectZipArchiveDiff(const std::string& oldBytes,
+                                   const std::string& newBytes,
+                                   DiffFileInspection& out)
         {
             const auto oldEntries = (out.hasOldBlob && !out.oldTruncated)
-                                        ? parseZipCentralDirectory(oldBytes)
-                                        : std::map<std::string, ZipEntryInfo>{};
+                ? parseZipCentralDirectory(oldBytes)
+                : std::map<std::string, ZipEntryInfo>{};
             const auto newEntries = (out.hasNewBlob && !out.newTruncated)
-                                        ? parseZipCentralDirectory(newBytes)
-                                        : std::map<std::string, ZipEntryInfo>{};
+                ? parseZipCentralDirectory(newBytes)
+                : std::map<std::string, ZipEntryInfo>{};
 
             std::vector<std::string> allNames;
             allNames.reserve(oldEntries.size() + newEntries.size());
@@ -847,7 +741,7 @@ namespace gf::desktop
             {
                 if (!oldEntries.contains(k)) allNames.push_back(k);
             }
-            std::sort(allNames.begin(), allNames.end());
+            std::ranges::sort(allNames);
 
             for (const auto& name : allNames)
             {
@@ -857,16 +751,8 @@ namespace gf::desktop
                 const bool inNew = itNew != newEntries.end();
 
                 QString status;
-                if (!inOld && inNew)
-                {
-                    status = QStringLiteral("added");
-                    ++out.archiveAddedCount;
-                }
-                else if (inOld && !inNew)
-                {
-                    status = QStringLiteral("removed");
-                    ++out.archiveRemovedCount;
-                }
+                if (!inOld && inNew) { status = QStringLiteral("added"); ++out.archiveAddedCount; }
+                else if (inOld && !inNew) { status = QStringLiteral("removed"); ++out.archiveRemovedCount; }
                 else if (itOld->second.crc32 != itNew->second.crc32 ||
                          itOld->second.uncompressedSize != itNew->second.uncompressedSize)
                 {
@@ -884,18 +770,42 @@ namespace gf::desktop
                 e[QStringLiteral("status")] = status;
                 e[QStringLiteral("oldSize")] = inOld ? static_cast<qint64>(itOld->second.uncompressedSize) : -1;
                 e[QStringLiteral("newSize")] = inNew ? static_cast<qint64>(itNew->second.uncompressedSize) : -1;
-                e[QStringLiteral("oldSizeText")] = inOld ? formatByteSize(static_cast<qint64>(itOld->second.uncompressedSize)) : QString();
-                e[QStringLiteral("newSizeText")] = inNew ? formatByteSize(static_cast<qint64>(itNew->second.uncompressedSize)) : QString();
+                e[QStringLiteral("oldSizeText")] = inOld
+                    ? DiffFileInspector::formatByteSize(static_cast<qint64>(itOld->second.uncompressedSize)) : QString();
+                e[QStringLiteral("newSizeText")] = inNew
+                    ? DiffFileInspector::formatByteSize(static_cast<qint64>(itNew->second.uncompressedSize)) : QString();
                 out.archiveEntries.append(e);
             }
 
-            appendMetaRow(out.metadataRows, QStringLiteral("File nell'archivio"),
+            appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Files in the archive"),
                           out.hasOldBlob ? QString::number(oldEntries.size()) : QString(),
                           out.hasNewBlob ? QString::number(newEntries.size()) : QString());
         }
-        else if (cls.kind == QLatin1String("font"))
+
+        void appendDeepFormatMetadata(const FormatClassification& cls,
+                                      const std::string& ext,
+                                      const std::string& oldBytes,
+                                      const std::string& newBytes,
+                                      DiffFileInspection& out)
         {
-            if (ext == "ttf" || ext == "otf" || ext == "ttc")
+            if (cls.kind == QLatin1String("pdf"))
+            {
+                const PdfInfo oldPdf = out.hasOldBlob ? inspectPdf(oldBytes) : PdfInfo{};
+                const PdfInfo newPdf = out.hasNewBlob ? inspectPdf(newBytes) : PdfInfo{};
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "PDF version"), oldPdf.version, newPdf.version);
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Pages (estimate)"),
+                              oldPdf.pages > 0 ? QString::number(oldPdf.pages) : QString(),
+                              newPdf.pages > 0 ? QString::number(newPdf.pages) : QString());
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Title"), oldPdf.title, newPdf.title);
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Author"), oldPdf.author, newPdf.author);
+                return;
+            }
+            if (cls.isZipBased)
+            {
+                inspectZipArchiveDiff(oldBytes, newBytes, out);
+                return;
+            }
+            if (cls.kind == QLatin1String("font") && (ext == "ttf" || ext == "otf" || ext == "ttc"))
             {
                 if (out.hasOldBlob && !out.oldTruncated && !oldBytes.empty())
                 {
@@ -905,56 +815,130 @@ namespace gf::desktop
                 {
                     out.newFontBytes = QByteArray(newBytes.data(), static_cast<qsizetype>(newBytes.size()));
                 }
+                return;
             }
-        }
-        else if (cls.kind == QLatin1String("audio"))
-        {
-            const WavInfo oldWav = out.hasOldBlob ? inspectWav(oldBytes) : WavInfo{};
-            const WavInfo newWav = out.hasNewBlob ? inspectWav(newBytes) : WavInfo{};
-            if (oldWav.valid || newWav.valid)
+            if (cls.kind == QLatin1String("audio"))
             {
+                const WavInfo oldWav = out.hasOldBlob ? inspectWav(oldBytes) : WavInfo{};
+                const WavInfo newWav = out.hasNewBlob ? inspectWav(newBytes) : WavInfo{};
+                if (!oldWav.valid && !newWav.valid) return;
                 auto fmtAudio = [](const WavInfo& w) -> QString
                 {
-                    if (!w.valid) return {};
-                    return QStringLiteral("%1 Hz • %2 ch • %3-bit")
-                           .arg(w.sampleRate)
-                           .arg(w.channels)
-                           .arg(w.bitsPerSample);
+                    return w.valid
+                        ? QStringLiteral("%1 Hz • %2 ch • %3-bit").arg(w.sampleRate).arg(w.channels).arg(w.bitsPerSample)
+                        : QString();
                 };
                 auto fmtDur = [](const WavInfo& w) -> QString
                 {
-                    if (!w.valid || w.durationSec <= 0.0) return {};
-                    return QStringLiteral("%1 s").arg(w.durationSec, 0, 'f', 2);
+                    return (w.valid && w.durationSec > 0.0) ? QStringLiteral("%1 s").arg(w.durationSec, 0, 'f', 2) : QString();
                 };
-                appendMetaRow(out.metadataRows, QStringLiteral("Stream audio"), fmtAudio(oldWav), fmtAudio(newWav));
-                appendMetaRow(out.metadataRows, QStringLiteral("Durata"), fmtDur(oldWav), fmtDur(newWav));
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Audio stream"), fmtAudio(oldWav), fmtAudio(newWav));
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Duration"), fmtDur(oldWav), fmtDur(newWav));
+                return;
+            }
+            if (cls.kind == QLatin1String("database"))
+            {
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "SQLite structure"),
+                              out.hasOldBlob ? inspectSqliteSummary(oldBytes) : QString(),
+                              out.hasNewBlob ? inspectSqliteSummary(newBytes) : QString());
+                return;
+            }
+            if (cls.kind == QLatin1String("executable"))
+            {
+                appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "ELF target"),
+                              out.hasOldBlob ? inspectElfSummary(oldBytes) : QString(),
+                              out.hasNewBlob ? inspectElfSummary(newBytes) : QString());
             }
         }
-        else if (cls.kind == QLatin1String("database"))
+    } // namespace
+
+    DiffFileInspection DiffFileInspector::inspect(
+        const std::string& filePath,
+        const std::optional<gf::git::bo::FileBlob>& oldBlob,
+        const std::optional<gf::git::bo::FileBlob>& newBlob)
+    {
+        DiffFileInspection out;
+        out.hasOldBlob = oldBlob.has_value();
+        out.hasNewBlob = newBlob.has_value();
+        if (!out.hasOldBlob && !out.hasNewBlob) return out;
+
+        out.valid = true;
+        const std::string emptyStr;
+        const std::string& oldBytes = out.hasOldBlob ? oldBlob->bytes : emptyStr;
+        const std::string& newBytes = out.hasNewBlob ? newBlob->bytes : emptyStr;
+        out.oldFileSize = out.hasOldBlob ? static_cast<qint64>(oldBlob->totalSize) : 0;
+        out.newFileSize = out.hasNewBlob ? static_cast<qint64>(newBlob->totalSize) : 0;
+        out.oldTruncated = out.hasOldBlob && oldBlob->truncated;
+        out.newTruncated = out.hasNewBlob && newBlob->truncated;
+
+        if (out.hasOldBlob && !out.oldTruncated) out.oldSha256 = computeSha256Hex(oldBytes);
+        if (out.hasNewBlob && !out.newTruncated) out.newSha256 = computeSha256Hex(newBytes);
+
+        const std::string ext = lowercaseExtension(filePath);
+        const std::string& sample = !newBytes.empty() ? newBytes : oldBytes;
+        const auto cls = classifyFile(ext, sample);
+
+        out.fileKind = cls.kind;
+        out.formatBadge = cls.badge;
+        out.formatDescription = cls.description;
+        out.isSvg = (ext == "svg" || ext == "svgz");
+
+        if (out.oldTruncated || out.newTruncated)
         {
-            appendMetaRow(out.metadataRows, QStringLiteral("Struttura SQLite"),
-                          out.hasOldBlob ? inspectSqliteSummary(oldBytes) : QString(),
-                          out.hasNewBlob ? inspectSqliteSummary(newBytes) : QString());
+            out.notice = QCoreApplication::translate("DiffFileInspector", "File larger than %1: the preview is limited to the metadata and the first bytes.")
+                         .arg(formatByteSize(static_cast<qint64>(kMaxBlobBytes)));
         }
-        else if (cls.kind == QLatin1String("executable"))
+
+        if (cls.kind == QLatin1String("image") || cls.kind == QLatin1String("pdf"))
         {
-            appendMetaRow(out.metadataRows, QStringLiteral("Target ELF"),
-                          out.hasOldBlob ? inspectElfSummary(oldBytes) : QString(),
-                          out.hasNewBlob ? inspectElfSummary(newBytes) : QString());
+            assignDecodedImageSide(out.hasOldBlob, out.oldTruncated, oldBytes, ext,
+                                   out.oldImage, out.oldImageWidth, out.oldImageHeight,
+                                   out.oldImageDepth, out.oldImageHasAlpha);
+            assignDecodedImageSide(out.hasNewBlob, out.newTruncated, newBytes, ext,
+                                   out.newImage, out.newImageWidth, out.newImageHeight,
+                                   out.newImageDepth, out.newImageHasAlpha);
+
+            out.hasVisualPreview = !out.oldImage.isNull() || !out.newImage.isNull();
+            if (out.hasVisualPreview && cls.kind == QLatin1String("image")) out.isImage = true;
+            if (!out.oldImage.isNull() && !out.newImage.isNull())
+            {
+                computePixelDiff(out.oldImage, out.newImage, out.diffImage, out.imageDiffPercent);
+            }
         }
+
+        appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Format"),
+                      out.hasOldBlob ? out.formatDescription : QString(),
+                      out.hasNewBlob ? out.formatDescription : QString());
+        appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Size"),
+                      out.hasOldBlob ? QStringLiteral("%1 (%2 B)").arg(formatByteSize(out.oldFileSize)).arg(out.oldFileSize) : QString(),
+                      out.hasNewBlob ? QStringLiteral("%1 (%2 B)").arg(formatByteSize(out.newFileSize)).arg(out.newFileSize) : QString());
+
+        if (out.hasVisualPreview)
+        {
+            appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Resolution"),
+                          out.oldImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.oldImageWidth).arg(out.oldImageHeight) : QString(),
+                          out.newImageWidth > 0 ? QStringLiteral("%1 × %2 px").arg(out.newImageWidth).arg(out.newImageHeight) : QString());
+            appendMetaRow(out.metadataRows, QCoreApplication::translate("DiffFileInspector", "Depth / Alpha"),
+                          out.oldImageDepth > 0
+                              ? QStringLiteral("%1-bit%2").arg(out.oldImageDepth).arg(out.oldImageHasAlpha ? QCoreApplication::translate("DiffFileInspector", " (with transparency)") : QString())
+                              : QString(),
+                          out.newImageDepth > 0
+                              ? QStringLiteral("%1-bit%2").arg(out.newImageDepth).arg(out.newImageHasAlpha ? QCoreApplication::translate("DiffFileInspector", " (with transparency)") : QString())
+                              : QString());
+        }
+
+        appendDeepFormatMetadata(cls, ext, oldBytes, newBytes, out);
 
         if (!out.oldSha256.isEmpty() || !out.newSha256.isEmpty())
         {
             appendMetaRow(out.metadataRows, QStringLiteral("SHA-256"),
-                          out.oldSha256.left(16),
-                          out.newSha256.left(16));
+                          out.oldSha256.left(16), out.newSha256.left(16));
         }
 
-        // 4. Build Hex dump / diff preview (skip for SVG text files since they have real text diff)
+        // Skip Hex dump for SVG text files since they have real text diff
         if (!out.isSvg)
         {
-            buildHexRows(oldBytes, out.hasOldBlob,
-                         newBytes, out.hasNewBlob,
+            buildHexRows(oldBytes, out.hasOldBlob, newBytes, out.hasNewBlob,
                          out.oldFileSize, out.newFileSize,
                          out.hexRows, out.hexTruncated, out.hexChangedRows);
         }

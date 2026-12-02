@@ -114,6 +114,34 @@ if ($Jobs -le 0) {
     if ($Jobs -le 0) { $Jobs = 4 }
 }
 
+function Get-VsGenerator {
+    # Override manuale: $env:GF_VS_GENERATOR = "Visual Studio 17 2022"
+    if ($env:GF_VS_GENERATOR) { return $env:GF_VS_GENERATOR }
+
+    $VsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $VsWhere)) { return $null }
+
+    # Ultima installazione con toolchain C++ (include Insiders/Preview)
+    $Info = & $VsWhere -latest -prerelease -products * `
+        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+        -format json | ConvertFrom-Json | Select-Object -First 1
+    if (-not $Info) { return $null }
+
+    $Major = [int]($Info.installationVersion.Split('.')[0])
+    $Generator = switch ($Major) {
+        18      { "Visual Studio 18 2026" }
+        17      { "Visual Studio 17 2022" }
+        16      { "Visual Studio 16 2019" }
+        default { $null }
+    }
+    if ($Generator) {
+        Write-Host "🔎 Detected $($Info.displayName) ($($Info.installationVersion)) -> '$Generator'" -ForegroundColor DarkGray
+    }
+    return $Generator
+}
+
+$VsGenerator = Get-VsGenerator
+
 function Build-Preset {
     param(
         [string]$TargetPreset
@@ -134,9 +162,22 @@ function Build-Preset {
         Remove-Item -Recurse -Force $BuildFolder
     }
 
+    # Una cache generata con un altro generatore non è riutilizzabile
+    $CachePath = Join-Path $BuildFolder "CMakeCache.txt"
+    if ($VsGenerator -and (Test-Path $CachePath)) {
+        $CachedGen = (Select-String -Path $CachePath -Pattern '^CMAKE_GENERATOR:INTERNAL=(.*)$' |
+            Select-Object -First 1).Matches.Groups[1].Value
+        if ($CachedGen -and $CachedGen -ne $VsGenerator) {
+            Write-Host "♻️ Generator changed ('$CachedGen' -> '$VsGenerator'), resetting $BuildFolder..." -ForegroundColor Yellow
+            Remove-Item -Recurse -Force $BuildFolder
+        }
+    }
+
     if ($Configure -or (-not (Test-Path $BuildFolder))) {
         Write-Host "⚙️ Configuring CMake with preset '$TargetPreset'..." -ForegroundColor Cyan
-        cmake --preset $TargetPreset
+        $ConfigureArgs = @("--preset", $TargetPreset)
+        if ($VsGenerator) { $ConfigureArgs += @("-G", $VsGenerator) }
+        & cmake $ConfigureArgs
         if ($LASTEXITCODE -ne 0) {
             throw "CMake configuration failed for preset '$TargetPreset' with exit code $LASTEXITCODE"
         }

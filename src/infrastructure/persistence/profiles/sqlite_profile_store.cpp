@@ -1,6 +1,7 @@
 #include "infrastructure/persistence/profiles/sqlite_profile_store.hpp"
 #include "infrastructure/persistence/sqlite/connection/sqlite_statement.hpp"
-#include <chrono>
+#include "infrastructure/persistence/sqlite/sqlite_store_helpers.hpp"
+#include "core/shared/time_utils.hpp"
 
 namespace gf::infra::persistence::profiles
 {
@@ -24,14 +25,6 @@ ON CONFLICT(id) DO UPDATE SET
     preferred_protocol = excluded.preferred_protocol,
     custom_api_url = excluded.custom_api_url,
     updated_at_ms = excluded.updated_at_ms;
-)";
-
-        constexpr std::string_view kSelectByIdSql = R"(
-SELECT id, provider_type, display_name, host, username,
-       encrypted_token, token_salt, token_iv, token_tag,
-       preferred_protocol, custom_api_url, created_at_ms, updated_at_ms
-FROM git_provider_profiles
-WHERE id = ?;
 )";
 
         constexpr std::string_view kSelectAllSql = R"(
@@ -78,8 +71,7 @@ DELETE FROM git_provider_profiles WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(m_conn, kUpsertSql);
         if (!stmtRes) return std::unexpected(stmtRes.error());
 
-        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
+        const auto now = core::currentUnixMs();
         const auto createdAt = profile.createdAtMs > 0 ? profile.createdAtMs : now;
 
         if (const auto b = stmtRes->bindText(1, profile.id); !b) return std::unexpected(b.error());
@@ -103,21 +95,6 @@ DELETE FROM git_provider_profiles WHERE id = ?;
         return {};
     }
 
-    std::expected<std::optional<core::git::bo::GitProviderProfile>, sqlite::SqliteError>
-    SqliteProfileStore::getProfile(const std::string& id) const
-    {
-        auto stmtRes = sqlite::SqliteStatement::prepare(m_conn, kSelectByIdSql);
-        if (!stmtRes) return std::unexpected(stmtRes.error());
-
-        if (const auto b = stmtRes->bindText(1, id); !b) return std::unexpected(b.error());
-
-        auto stepRes = stmtRes->step();
-        if (!stepRes) return std::unexpected(stepRes.error());
-        if (!*stepRes) return std::nullopt;
-
-        return mapProfileRow(*stmtRes);
-    }
-
     std::expected<std::vector<core::git::bo::GitProviderProfile>, sqlite::SqliteError>
     SqliteProfileStore::getAllProfiles() const
     {
@@ -138,11 +115,7 @@ DELETE FROM git_provider_profiles WHERE id = ?;
     std::expected<bool, sqlite::SqliteError>
     SqliteProfileStore::deleteProfile(const std::string& id) const
     {
-        auto stmtRes = sqlite::SqliteStatement::prepare(m_conn, kDeleteSql);
-        if (!stmtRes) return std::unexpected(stmtRes.error());
-
-        if (const auto b = stmtRes->bindText(1, id); !b) return std::unexpected(b.error());
-        if (const auto stepRes = stmtRes->step(); !stepRes) return std::unexpected(stepRes.error());
-        return m_conn.changes() > 0;
+        return sqlite::deleteRowById<sqlite::SqliteError>(
+            m_conn, kDeleteSql, id, [](const sqlite::SqliteError& e) { return e; });
     }
 } // namespace gf::infra::persistence::profiles

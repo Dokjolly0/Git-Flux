@@ -53,9 +53,6 @@ namespace gf::desktop
 
     Q_INVOKABLE void fetchGroup(const QString& groupId, const QString& remoteName = "origin");
     Q_INVOKABLE void fetchWorkspace(const QString& workspaceId, const QString& remoteName = "origin");
-    Q_INVOKABLE void fetchRepositories(const QStringList& repoIds, const QString& remoteName = "origin");
-    Q_INVOKABLE void pullRepositories(const QStringList& repoIds, const QString& remoteName = "origin");
-    Q_INVOKABLE void checkStatusRepositories(const QStringList& repoIds);
     Q_INVOKABLE bool cancelCurrentOperation();
 
         signals :
@@ -70,6 +67,7 @@ namespace gf::desktop
     private:
         void onProgressUpdate(const gf::git::bo::BatchProgressUpdate& update);
         void onReportCompleted(const gf::git::bo::BatchOperationReport& report);
+        void beginBatchOperation(const QString& operationName, const QString& statusMessage);
 
         /// Shared between this object and the callbacks handed to the coordinator, which run on
         /// background threads and may outlive this view model (e.g. a cancelled batch finishing

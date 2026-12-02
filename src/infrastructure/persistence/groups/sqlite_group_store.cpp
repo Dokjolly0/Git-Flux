@@ -1,5 +1,6 @@
 #include "infrastructure/persistence/groups/sqlite_group_store.hpp"
 #include "infrastructure/persistence/sqlite/connection/sqlite_statement.hpp"
+#include "infrastructure/persistence/sqlite/sqlite_store_helpers.hpp"
 
 #include <sqlite3.h>
 
@@ -12,12 +13,15 @@ namespace gf::infra::persistence::groups
 
     namespace
     {
-        GroupStoreError makeStorageError(const sqlite::SqliteError& err)
+        Group rowToGroup(const sqlite::SqliteStatement& stmt)
         {
-            return GroupStoreError{
-                .kind = GroupStoreError::Kind::StorageError,
-                .message = err.message
-            };
+            Group grp;
+            grp.id = GroupId(stmt.getText(0));
+            grp.name = stmt.getText(1);
+            grp.color = stmt.getText(2);
+            grp.createdAtUnixEpochMs = stmt.getInt64(3);
+            grp.updatedAtUnixEpochMs = stmt.getInt64(4);
+            return grp;
         }
     } // namespace
 
@@ -29,39 +33,10 @@ namespace gf::infra::persistence::groups
     std::expected<std::vector<RepositoryId>, GroupStoreError>
     SqliteGroupStore::loadRepositoryIds(const GroupId& groupId) const
     {
-        constexpr std::string_view kSql = R"(
-SELECT repository_id
-FROM group_repositories
-WHERE group_id = ?
-ORDER BY sort_order ASC;
-)";
-
-        auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
-        if (!stmtRes)
-        {
-            return std::unexpected(makeStorageError(stmtRes.error()));
-        }
-
-        if (const auto bindRes = stmtRes->bindText(1, groupId.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-
-        std::vector<RepositoryId> ids;
-        while (true)
-        {
-            auto stepRes = stmtRes->step();
-            if (!stepRes)
-            {
-                return std::unexpected(makeStorageError(stepRes.error()));
-            }
-            if (!*stepRes)
-            {
-                break;
-            }
-            ids.emplace_back(stmtRes->getText(0));
-        }
-        return ids;
+        return sqlite::loadOrderedRelationIds<RepositoryId, GroupStoreError>(
+            conn_,
+            "SELECT repository_id FROM group_repositories WHERE group_id = ? ORDER BY sort_order ASC;",
+            groupId.value());
     }
 
     std::expected<void, GroupStoreError>
@@ -71,14 +46,14 @@ ORDER BY sort_order ASC;
         {
             return std::unexpected(GroupStoreError{
                 .kind = GroupStoreError::Kind::StorageError,
-                .message = "Gruppo non valido (ID o nome vuoto)"
+                .message = "Invalid group (empty ID or name)"
             });
         }
 
         auto tx = sqlite::SqliteTransaction::begin(conn_);
         if (!tx)
         {
-            return std::unexpected(makeStorageError(tx.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(tx.error()));
         }
 
         constexpr std::string_view kUpsertGroupSql = R"(
@@ -93,28 +68,28 @@ ON CONFLICT(id) DO UPDATE SET
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kUpsertGroupSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, group.id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(2, group.name); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindText(3, group.color); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(4, group.createdAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         if (const auto bindRes = stmtRes->bindInt64(5, group.updatedAtUnixEpochMs); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
 
         if (const auto stepRes = stmtRes->step(); !stepRes)
@@ -123,66 +98,28 @@ ON CONFLICT(id) DO UPDATE SET
             {
                 return std::unexpected(GroupStoreError{
                     .kind = GroupStoreError::Kind::DuplicateName,
-                    .message = "Nome gruppo già esistente"
+                    .message = "Group name already exists"
                 });
             }
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stepRes.error()));
         }
 
         // Rebuild ordered repository associations
-        auto delStmtRes = sqlite::SqliteStatement::prepare(
-            conn_, "DELETE FROM group_repositories WHERE group_id = ?;");
-        if (!delStmtRes)
+        if (const auto relRes = sqlite::replaceOrderedRelationIds<RepositoryId, GroupStoreError>(
+                conn_,
+                "DELETE FROM group_repositories WHERE group_id = ?;",
+                "INSERT INTO group_repositories (group_id, repository_id, sort_order) VALUES (?, ?, ?);",
+                group.id.value(),
+                group.repositoryIds,
+                "Repository not present in the catalog or foreign key error");
+            !relRes)
         {
-            return std::unexpected(makeStorageError(delStmtRes.error()));
-        }
-        if (const auto bindRes = delStmtRes->bindText(1, group.id.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        if (const auto delStepRes = delStmtRes->step(); !delStepRes)
-        {
-            return std::unexpected(makeStorageError(delStepRes.error()));
-        }
-
-        if (!group.repositoryIds.empty())
-        {
-            auto insStmtRes = sqlite::SqliteStatement::prepare(
-                conn_, "INSERT INTO group_repositories (group_id, repository_id, sort_order) VALUES (?, ?, ?);");
-            if (!insStmtRes)
-            {
-                return std::unexpected(makeStorageError(insStmtRes.error()));
-            }
-
-            for (int i = 0; i < static_cast<int>(group.repositoryIds.size()); ++i)
-            {
-                insStmtRes->reset();
-                insStmtRes->clearBindings();
-                if (const auto bindRes = insStmtRes->bindText(1, group.id.value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insStmtRes->bindText(2, group.repositoryIds[static_cast<std::size_t>(i)].value()); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto bindRes = insStmtRes->bindInt(3, i); !bindRes)
-                {
-                    return std::unexpected(makeStorageError(bindRes.error()));
-                }
-                if (const auto insStep = insStmtRes->step(); !insStep)
-                {
-                    return std::unexpected(GroupStoreError{
-                        .kind = GroupStoreError::Kind::StorageError,
-                        .message = "Repository non presente nel catalogo o errore foreign key"
-                    });
-                }
-            }
+            return std::unexpected(relRes.error());
         }
 
         if (const auto commitRes = tx->commit(); !commitRes)
         {
-            return std::unexpected(makeStorageError(commitRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(commitRes.error()));
         }
 
         return {};
@@ -200,17 +137,17 @@ WHERE id = ?;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         auto stepRes = stmtRes->step();
         if (!stepRes)
         {
-            return std::unexpected(makeStorageError(stepRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stepRes.error()));
         }
 
         if (!*stepRes)
@@ -218,12 +155,7 @@ WHERE id = ?;
             return std::nullopt;
         }
 
-        Group grp;
-        grp.id = GroupId(stmtRes->getText(0));
-        grp.name = stmtRes->getText(1);
-        grp.color = stmtRes->getText(2);
-        grp.createdAtUnixEpochMs = stmtRes->getInt64(3);
-        grp.updatedAtUnixEpochMs = stmtRes->getInt64(4);
+        Group grp = rowToGroup(*stmtRes);
 
         auto reposRes = loadRepositoryIds(grp.id);
         if (!reposRes)
@@ -247,7 +179,7 @@ ORDER BY name COLLATE NOCASE ASC;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stmtRes.error()));
         }
 
         std::vector<Group> groups;
@@ -256,20 +188,14 @@ ORDER BY name COLLATE NOCASE ASC;
             auto stepRes = stmtRes->step();
             if (!stepRes)
             {
-                return std::unexpected(makeStorageError(stepRes.error()));
+                return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stepRes.error()));
             }
             if (!*stepRes)
             {
                 break;
             }
 
-            Group g;
-            g.id = GroupId(stmtRes->getText(0));
-            g.name = stmtRes->getText(1);
-            g.color = stmtRes->getText(2);
-            g.createdAtUnixEpochMs = stmtRes->getInt64(3);
-            g.updatedAtUnixEpochMs = stmtRes->getInt64(4);
-            groups.push_back(std::move(g));
+            groups.push_back(rowToGroup(*stmtRes));
         }
 
         for (auto& g : groups)
@@ -288,24 +214,8 @@ ORDER BY name COLLATE NOCASE ASC;
     std::expected<bool, GroupStoreError>
     SqliteGroupStore::remove(const GroupId& id)
     {
-        constexpr std::string_view kSql = "DELETE FROM groups WHERE id = ?;";
-
-        auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
-        if (!stmtRes)
-        {
-            return std::unexpected(makeStorageError(stmtRes.error()));
-        }
-
-        if (const auto bindRes = stmtRes->bindText(1, id.value()); !bindRes)
-        {
-            return std::unexpected(makeStorageError(bindRes.error()));
-        }
-        if (const auto stepRes = stmtRes->step(); !stepRes)
-        {
-            return std::unexpected(makeStorageError(stepRes.error()));
-        }
-
-        return conn_.changes() > 0;
+        return sqlite::deleteRowById<GroupStoreError>(
+            conn_, "DELETE FROM groups WHERE id = ?;", id.value(), sqlite::makeStorageError<GroupStoreError>);
     }
 
     std::expected<std::vector<Group>, GroupStoreError>
@@ -322,12 +232,12 @@ ORDER BY g.name COLLATE NOCASE ASC;
         auto stmtRes = sqlite::SqliteStatement::prepare(conn_, kSql);
         if (!stmtRes)
         {
-            return std::unexpected(makeStorageError(stmtRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stmtRes.error()));
         }
 
         if (const auto bindRes = stmtRes->bindText(1, repoId.value()); !bindRes)
         {
-            return std::unexpected(makeStorageError(bindRes.error()));
+            return std::unexpected(sqlite::makeStorageError<GroupStoreError>(bindRes.error()));
         }
         std::vector<Group> groups;
         while (true)
@@ -335,20 +245,14 @@ ORDER BY g.name COLLATE NOCASE ASC;
             auto stepRes = stmtRes->step();
             if (!stepRes)
             {
-                return std::unexpected(makeStorageError(stepRes.error()));
+                return std::unexpected(sqlite::makeStorageError<GroupStoreError>(stepRes.error()));
             }
             if (!*stepRes)
             {
                 break;
             }
 
-            Group g;
-            g.id = GroupId(stmtRes->getText(0));
-            g.name = stmtRes->getText(1);
-            g.color = stmtRes->getText(2);
-            g.createdAtUnixEpochMs = stmtRes->getInt64(3);
-            g.updatedAtUnixEpochMs = stmtRes->getInt64(4);
-            groups.push_back(std::move(g));
+            groups.push_back(rowToGroup(*stmtRes));
         }
 
         for (auto& g : groups)

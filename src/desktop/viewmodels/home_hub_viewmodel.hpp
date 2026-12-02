@@ -33,8 +33,15 @@ namespace gf::git::bl
     class GitCloneService;
 }
 
+namespace gf::settings::bo
+{
+    enum class HomeColumn;
+}
+
 namespace gf::desktop
 {
+    class SettingsViewModel;
+
     class HomeHubViewModel : public QObject
     {
         Q_OBJECT
@@ -49,7 +56,6 @@ namespace gf::desktop
         Q_PROPERTY(int workspacesCount READ workspacesCount NOTIFY workspacesChanged)
         Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
-        Q_PROPERTY(QString lastSuccessMessage READ lastSuccessMessage NOTIFY lastSuccessMessageChanged)
 
         Q_PROPERTY(bool isCloning READ isCloning NOTIFY isCloningChanged)
         Q_PROPERTY(QString cloneStatusMessage READ cloneStatusMessage NOTIFY cloneStatusMessageChanged)
@@ -87,7 +93,6 @@ namespace gf::desktop
         [[nodiscard]] int workspacesCount() const noexcept;
         [[nodiscard]] QString statusMessage() const noexcept;
         [[nodiscard]] QString lastError() const noexcept;
-        [[nodiscard]] QString lastSuccessMessage() const noexcept;
 
         [[nodiscard]] bool isCloning() const noexcept { return m_isCloning; }
         [[nodiscard]] QString cloneStatusMessage() const noexcept { return m_cloneStatusMessage; }
@@ -101,8 +106,16 @@ namespace gf::desktop
         using HttpsCredentialLoader = std::function<std::optional<gf::git::bl::HttpsCredential>()>;
         using HttpsCredentialResolver = std::function<HttpsCredentialLoader(const QString& remoteUrl)>;
         void setHttpsCredentialResolver(HttpsCredentialResolver resolver) { m_httpsCredentialResolver = std::move(resolver); }
+        /// Links the persisted preferences (Home columns visibility, default clone folder).
+        /// Optional: without it the values live in memory only.
+        void setSettingsViewModel(SettingsViewModel* settings);
+
         [[nodiscard]] QString lastCloneDestinationPath() const noexcept { return m_lastCloneDestinationPath; }
     Q_INVOKABLE void setLastCloneDestinationPath(const QString& path);
+        /// Clone destination folder as typed or picked (path or file:// URL) -> clean path with '/' separators.
+        /// A bare drive ("F:", "F:\\") becomes its root "F:/": on Windows "F:" alone means the current folder
+        /// of drive F, so "F:" + "repo" would land in the app's working directory.
+        [[nodiscard]] static QString normalizeCloneParentPath(const QString& rawParent);
 
         [[nodiscard]] bool showRepositories() const noexcept { return m_showRepositories; }
         void setShowRepositories(bool show);
@@ -120,7 +133,6 @@ namespace gf::desktop
 
     Q_INVOKABLE void openInFileManager(const QString& path);
     Q_INVOKABLE void openInTerminal(const QString& path);
-    Q_INVOKABLE void copyToClipboard(const QString& text);
 
     Q_INVOKABLE void resetCloneState();
     Q_INVOKABLE bool addRepository(const QString& path, const QString& displayName = QString());
@@ -159,8 +171,6 @@ namespace gf::desktop
     Q_INVOKABLE bool isRepositoryInGroup(const QString& groupId, const QString& repoId) const;
     Q_INVOKABLE bool isRepositoryInWorkspace(const QString& workspaceId, const QString& repoId) const;
     Q_INVOKABLE bool isGroupInWorkspace(const QString& workspaceId, const QString& groupId) const;
-    Q_INVOKABLE QStringList getRepositoryIdsForGroup(const QString& groupId) const;
-    Q_INVOKABLE QStringList getRepositoryIdsForWorkspace(const QString& workspaceId) const;
     Q_INVOKABLE QVariantList getAvailableRepositoriesForGroup(const QString& groupId) const;
     Q_INVOKABLE QVariantList getAvailableRepositoriesForWorkspace(const QString& workspaceId) const;
     Q_INVOKABLE QVariantList getAvailableGroupsForRepository(const QString& repoId) const;
@@ -195,12 +205,18 @@ namespace gf::desktop
         void workspaceOpened(const QString& workspaceId);
         void errorOccurred(const QString& message);
         void lastErrorChanged(const QString& error);
-        void lastSuccessMessageChanged(const QString& message);
 
     private:
         void setStatus(const QString& msg);
         void setLastError(const QString& error);
-        void setLastSuccessMessage(const QString& msg);
+        [[nodiscard]] QVariantMap buildAvailableRepoMap(const gf::repositories::bo::Repository& repo) const;
+        template <typename MemberId, typename VectorMemberFn>
+        bool addMemberToWorkspace(const QString& workspaceId,
+                                  const QString& memberIdStr,
+                                  VectorMemberFn memberVector,
+                                  const QString& invalidParamMsg,
+                                  const QString& alreadyPresentMsg,
+                                  const QString& addedMsgTemplate);
 
         gf::repositories::bl::RepositoryService& m_repoService;
         gf::groups::bl::GroupService& m_groupService;
@@ -214,7 +230,6 @@ namespace gf::desktop
         QString m_searchFilter;
         QString m_statusMessage;
         QString m_lastError;
-        QString m_lastSuccessMessage;
 
         bool m_isCloning{false};
         QString m_cloneStatusMessage;
@@ -225,6 +240,9 @@ namespace gf::desktop
         QString m_cloneErrorLog;
         void setCloneDiagnostics(const QString& issue, const QString& host, const QString& log);
         QString m_lastCloneDestinationPath;
+        SettingsViewModel* m_settings{nullptr};
+        void setColumnVisible(gf::settings::bo::HomeColumn column, bool show);
+        void applyColumnVisibility(gf::settings::bo::HomeColumn column, bool show);
         bool m_showRepositories{true};
         bool m_showGroups{true};
         bool m_showWorkspaces{true};

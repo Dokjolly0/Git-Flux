@@ -1,9 +1,11 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Templates as T
+import "../themes"
 
 T.Menu {
     id: control
+
+    readonly property FluxTheme theme: FluxTheme {}
 
     function computeMaxItemWidth() {
         let maxW = 220;
@@ -17,6 +19,9 @@ T.Menu {
     }
 
     property real calculatedContentWidth: 220
+
+    // True while the mouse is over the menu's items (for menus that open on hover and close when the mouse leaves)
+    readonly property bool pointerInside: menuHover.hovered
 
     function updateContentWidth() {
         calculatedContentWidth = computeMaxItemWidth();
@@ -91,14 +96,16 @@ T.Menu {
         currentIndex: control.currentIndex
         spacing: 1
         boundsBehavior: Flickable.StopAtBounds
+
+        HoverHandler { id: menuHover }
     }
 
     background: Rectangle {
         implicitWidth: 220
         implicitHeight: 36
-        color: "#111824"
+        color: control.theme.surface
         radius: 12
-        border.color: "#28374E"
+        border.color: control.theme.borderHighlight
         border.width: 1
 
         // Soft multi-layer ambient shadow (zero external shader module required)
@@ -109,7 +116,7 @@ T.Menu {
             anchors.topMargin: -8
             anchors.bottomMargin: -16
             radius: 22
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.16
         }
         Rectangle {
@@ -119,7 +126,7 @@ T.Menu {
             anchors.topMargin: -4
             anchors.bottomMargin: -9
             radius: 17
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.24
         }
         Rectangle {
@@ -129,7 +136,7 @@ T.Menu {
             anchors.topMargin: -1
             anchors.bottomMargin: -3
             radius: 14
-            color: "#000000"
+            color: control.theme.shadowBase
             opacity: 0.34
         }
 
@@ -142,7 +149,7 @@ T.Menu {
             anchors.leftMargin: 10
             anchors.rightMargin: 10
             height: 1
-            color: "#FFFFFF"
+            color: control.theme.selectionText
             opacity: 0.07
         }
     }

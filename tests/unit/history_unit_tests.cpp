@@ -442,35 +442,6 @@ TEST_CASE (
         CHECK(nonExist.error().kind == gf::git::ports::GitOpsError::Kind::PathNotFound);
     }
 
-    SECTION("getCommitDetails ritorna commit trovato o nullopt") {
-        mockOps.logToReturn = {
-            gf::git::bo::GitCommitLogItem{
-                .sha = "1234567890abcdef1234567890abcdef12345678",
-                .shortSha = "1234567",
-                .subject = "Test commit"
-            }
-        };
-
-        auto foundRes = historyService.getCommitDetails(validTempDir, "1234567");
-        REQUIRE(foundRes.has_value());
-        REQUIRE(foundRes->has_value());
-        CHECK((*foundRes)->shortSha == "1234567");
-        CHECK(mockOps.getCommitLogCalled);
-        CHECK(mockOps.lastLogOptions.maxCount == 1);
-        CHECK(mockOps.lastLogOptions.revisionRange == "1234567");
-
-        // Empty commit SHA
-        auto emptyShaRes = historyService.getCommitDetails(validTempDir, "");
-        REQUIRE_FALSE(emptyShaRes.has_value());
-        CHECK(emptyShaRes.error().kind == gf::git::ports::GitOpsError::Kind::InvalidOperation);
-
-        // Commit not found
-        mockOps.logToReturn.clear();
-        auto notFoundRes = historyService.getCommitDetails(validTempDir, "nonexistent");
-        REQUIRE(notFoundRes.has_value());
-        CHECK_FALSE(notFoundRes->has_value());
-    }
-
     SECTION("createTag valida il nome prima della delega") {
         auto invalidRes = historyService.createTag(validTempDir, gf::git::bo::CreateTagOptions{
             .name = "invalid..tag"

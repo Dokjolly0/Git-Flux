@@ -31,11 +31,9 @@ namespace gf::desktop::viewmodels
         Q_PROPERTY(QString activeProfileId READ activeProfileId WRITE selectProfile NOTIFY activeProfileChanged)
         Q_PROPERTY(QString activeProfileDisplayName READ activeProfileDisplayName NOTIFY activeProfileChanged)
         Q_PROPERTY(QString activeProfileHost READ activeProfileHost NOTIFY activeProfileChanged)
-        Q_PROPERTY(QString activeProfileType READ activeProfileType NOTIFY activeProfileChanged)
         Q_PROPERTY(QString activeProfileIconSource READ activeProfileIconSource NOTIFY activeProfileChanged)
         Q_PROPERTY(QString activeProfileUsername READ activeProfileUsername NOTIFY activeProfileChanged)
         Q_PROPERTY(bool activeProfileHasSsh READ activeProfileHasSsh NOTIFY activeProfileChanged)
-        Q_PROPERTY(QString activeProfileSshKeyPath READ activeProfileSshKeyPath NOTIFY activeProfileChanged)
         Q_PROPERTY(bool activeProfileHasToken READ activeProfileHasToken NOTIFY activeProfileChanged)
         Q_PROPERTY(
             QString selectedProtocol READ selectedProtocol WRITE setSelectedProtocol NOTIFY selectedProtocolChanged)
@@ -49,6 +47,9 @@ namespace gf::desktop::viewmodels
         Q_PROPERTY(QString sshCheckOutput READ sshCheckOutput NOTIFY sshCheckChanged)
         // True when the failed check switched the protocol from SSH to HTTPS on its own.
         Q_PROPERTY(bool sshAutoSwitchedToHttps READ sshAutoSwitchedToHttps NOTIFY sshCheckChanged)
+        // The SSH check matters while cloning over SSH, or when the app fell back to HTTPS because of it (the card
+        // explains why); not when the user picked HTTPS.
+        Q_PROPERTY(bool sshCheckRelevant READ sshCheckRelevant NOTIFY sshCheckChanged)
 
     public:
         explicit GitProfilesViewModel(
@@ -67,15 +68,16 @@ namespace gf::desktop::viewmodels
         [[nodiscard]] QString activeProfileId() const noexcept { return m_activeProfileId; }
         [[nodiscard]] QString activeProfileDisplayName() const;
         [[nodiscard]] QString activeProfileHost() const;
-        [[nodiscard]] QString activeProfileType() const;
         [[nodiscard]] QString activeProfileIconSource() const;
         [[nodiscard]] QString activeProfileUsername() const;
         [[nodiscard]] bool activeProfileHasSsh() const;
-        [[nodiscard]] QString activeProfileSshKeyPath() const;
         [[nodiscard]] bool activeProfileHasToken() const;
 
         [[nodiscard]] QString selectedProtocol() const noexcept { return m_selectedProtocol; }
     Q_INVOKABLE void setSelectedProtocol(const QString& proto);
+        /// Protocol picked by the user: unlike setSelectedProtocol (also used by the automatic SSH -> HTTPS
+        /// fallback), it sticks until another provider is selected, and the SSH check no longer switches it.
+        Q_INVOKABLE void chooseProtocol(const QString& proto);
 
         [[nodiscard]] bool isFetching() const noexcept { return m_isFetching; }
         [[nodiscard]] QString fetchError() const noexcept { return m_fetchError; }
@@ -86,6 +88,10 @@ namespace gf::desktop::viewmodels
         [[nodiscard]] QString sshCheckAccount() const noexcept { return m_sshCheckAccount; }
         [[nodiscard]] QString sshCheckOutput() const noexcept { return m_sshCheckOutput; }
         [[nodiscard]] bool sshAutoSwitchedToHttps() const noexcept { return m_sshAutoSwitched; }
+        [[nodiscard]] bool sshCheckRelevant() const noexcept
+        {
+            return m_selectedProtocol == QStringLiteral("ssh") || m_sshAutoSwitched;
+        }
 
         /// For an HTTP(S) remote URL, returns a loader of the saved provider token for that host
         /// (or the provider's environment token, e.g. GITHUB_TOKEN), to be called off the GUI
@@ -122,7 +128,6 @@ namespace gf::desktop::viewmodels
     Q_INVOKABLE QVariantMap troubleshootingGuide(const QString& issue, const QString& host = QString()) const;
     // Copies the public key matching the profile serving `host` (active profile when empty).
     Q_INVOKABLE bool copyPublicKey(const QString& host = QString());
-    Q_INVOKABLE void copyToClipboard(const QString& text);
 
         signals :
 
@@ -159,6 +164,7 @@ namespace gf::desktop::viewmodels
         QString m_sshCheckAccount;
         QString m_sshCheckOutput;
         bool m_sshAutoSwitched{false};
+        bool m_protocolChosenByUser{false};
 
         [[nodiscard]] const core::git::bo::GitProviderProfile* findProfile(const QString& id) const;
         [[nodiscard]] core::git::bo::GitProviderProfile* findProfileMut(const QString& id);

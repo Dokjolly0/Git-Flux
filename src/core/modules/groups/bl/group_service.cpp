@@ -1,9 +1,9 @@
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/shared/id_generator.hpp"
+#include "core/shared/time_utils.hpp"
 
 #include <algorithm>
-#include <chrono>
-#include <unordered_set>
+#include <unordered_map>
 
 namespace gf::groups::bl
 {
@@ -11,16 +11,7 @@ namespace gf::groups::bl
     using bo::GroupId;
     using repositories::bo::Repository;
     using repositories::bo::RepositoryId;
-
-    namespace
-    {
-        [[nodiscard]] std::int64_t currentUnixMs() noexcept
-        {
-            return std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now().time_since_epoch())
-                .count();
-        }
-    } // namespace
+    using core::currentUnixMs;
 
     GroupService::GroupService(ports::IGroupStore& groupStore,
                                repositories::ports::IRepositoryStore& repoStore) noexcept
@@ -36,7 +27,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidName,
-                .message = "Il nome del gruppo non può essere vuoto"
+                .message = "The group name cannot be empty"
             });
         }
 
@@ -44,7 +35,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidColor,
-                .message = "Colore gruppo non valido (atteso formato #RRGGBB)"
+                .message = "Invalid group color (expected #RRGGBB format)"
             });
         }
 
@@ -55,7 +46,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::RepositoryNotFound,
-                    .message = "Repository non trovato nel catalogo: " + rId.value()
+                    .message = "Repository not found in the catalog: " + rId.value()
                 });
             }
         }
@@ -76,7 +67,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un gruppo con questo nome"
+                    .message = "A group with this name already exists"
                 });
             }
             return std::unexpected(GroupServiceError{
@@ -95,7 +86,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidName,
-                .message = "Il nuovo nome non può essere vuoto"
+                .message = "The new name cannot be empty"
             });
         }
 
@@ -104,7 +95,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato: " + id.value()
+                .message = "Group not found: " + id.value()
             });
         }
 
@@ -118,7 +109,7 @@ namespace gf::groups::bl
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::DuplicateName,
-                    .message = "Esiste già un gruppo con questo nome"
+                    .message = "A group with this name already exists"
                 });
             }
             return std::unexpected(GroupServiceError{
@@ -137,7 +128,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::InvalidColor,
-                .message = "Colore gruppo non valido (atteso formato #RRGGBB)"
+                .message = "Invalid group color (expected #RRGGBB format)"
             });
         }
 
@@ -146,7 +137,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato: " + id.value()
+                .message = "Group not found: " + id.value()
             });
         }
 
@@ -172,7 +163,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::RepositoryNotFound,
-                .message = "Repository non esistente nel catalogo"
+                .message = "Repository does not exist in the catalog"
             });
         }
 
@@ -181,7 +172,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
+                .message = "Group not found"
             });
         }
 
@@ -210,7 +201,7 @@ namespace gf::groups::bl
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
+                .message = "Group not found"
             });
         }
 
@@ -226,33 +217,6 @@ namespace gf::groups::bl
                     .message = saveRes.error().message
                 });
             }
-        }
-
-        return g;
-    }
-
-    std::expected<Group, GroupServiceError>
-    GroupService::reorderRepositories(const GroupId& id, std::vector<RepositoryId> orderedIds) const
-    {
-        auto groupRes = groupStore_.getById(id);
-        if (!groupRes || !groupRes->has_value())
-        {
-            return std::unexpected(GroupServiceError{
-                .kind = GroupServiceError::Kind::NotFound,
-                .message = "Gruppo non trovato"
-            });
-        }
-
-        auto g = std::move(**groupRes);
-        g.repositoryIds = std::move(orderedIds);
-        g.updatedAtUnixEpochMs = currentUnixMs();
-
-        if (const auto saveRes = groupStore_.save(g); !saveRes)
-        {
-            return std::unexpected(GroupServiceError{
-                .kind = GroupServiceError::Kind::StorageError,
-                .message = saveRes.error().message
-            });
         }
 
         return g;
@@ -315,12 +279,36 @@ namespace gf::groups::bl
     }
 
     std::expected<QuickOpenContext, GroupServiceError>
-    GroupService::resolveQuickOpenContext(const std::vector<GroupId>& selectedGroupIds) const
+    GroupService::resolveQuickOpenContext(const std::vector<GroupId>& selectedGroupIds,
+                                          const std::vector<RepositoryId>& selectedRepositoryIds) const
     {
         QuickOpenContext ctx;
         ctx.selectedGroupIds = selectedGroupIds;
+        ctx.selectedRepositoryIds = selectedRepositoryIds;
 
-        std::unordered_set<RepositoryId> seenRepoIds;
+        // Repository id -> index in ctx.repositories (also acts as the "seen" set).
+        // Ids that could not be loaded map to npos so they are not looked up twice.
+        constexpr auto kUnresolved = static_cast<std::size_t>(-1);
+        std::unordered_map<RepositoryId, std::size_t> indexById;
+
+        const auto resolve = [&](const RepositoryId& rId) -> std::size_t
+        {
+            if (const auto it = indexById.find(rId); it != indexById.end())
+            {
+                return it->second;
+            }
+
+            std::size_t index = kUnresolved;
+            if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+            {
+                index = ctx.repositories.size();
+                ctx.repositories.push_back(std::move(**repoRes));
+                ctx.repositorySourceGroupIds.emplace_back();
+                ctx.repositoryExplicitlySelected.push_back(false);
+            }
+            indexById.emplace(rId, index);
+            return index;
+        };
 
         for (const auto& gId : selectedGroupIds)
         {
@@ -335,14 +323,23 @@ namespace gf::groups::bl
 
             for (const auto& rId : grp.repositoryIds)
             {
-                if (seenRepoIds.insert(rId).second)
+                if (const auto index = resolve(rId); index != kUnresolved)
                 {
-                    // First encounter of this repository: load complete entity
-                    if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+                    auto& sources = ctx.repositorySourceGroupIds[index];
+                    if (std::ranges::find(sources, gId) == sources.end())
                     {
-                        ctx.repositories.push_back(std::move(**repoRes));
+                        sources.push_back(gId);
                     }
                 }
+            }
+        }
+
+        for (const auto& rId : selectedRepositoryIds)
+        {
+            ++ctx.totalRepositoryReferences;
+            if (const auto index = resolve(rId); index != kUnresolved)
+            {
+                ctx.repositoryExplicitlySelected[index] = true;
             }
         }
 

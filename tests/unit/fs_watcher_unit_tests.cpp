@@ -51,15 +51,13 @@ TEST_CASE (
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".DS_Store") == FsChangeClassification::Ignored);
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "Thumbs.db") == FsChangeClassification::Ignored);
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "4913") == FsChangeClassification::Ignored);
-
-        CHECK(FsEventClassifier::isIgnored(repoRoot, repoRoot / ".git/objects/pack/pack-123.pack"));
+        CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".git/objects/pack/pack-123.pack") == FsChangeClassification::Ignored);
     }
 
     SECTION("Classifies user source code files as WorkingTreeModified") {
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "src" / "main.cpp") == FsChangeClassification::WorkingTreeModified);
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "CMakeLists.txt") == FsChangeClassification::WorkingTreeModified);
         CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "docs" / "readme.md") == FsChangeClassification::WorkingTreeModified);
-        CHECK_FALSE(FsEventClassifier::isIgnored(repoRoot, repoRoot / "src" / "main.cpp"));
     }
 
     SECTION("Supports relative paths directly") {

@@ -28,10 +28,12 @@ endfunction()
 # Helper to automatically copy runtime DLLs (e.g. Qt6Core.dll on Windows)
 function(gf_deploy_runtime_dlls target_name)
     if (WIN32 AND GF_BUILD_DESKTOP)
+        # Targets without shared-library dependencies expand TARGET_RUNTIME_DLLS to nothing: copying
+        # would then be invoked with the destination only and fail, so fall back to a no-op.
         add_custom_command(TARGET ${target_name} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_RUNTIME_DLLS:${target_name}>
-                $<TARGET_FILE_DIR:${target_name}>
+                COMMAND ${CMAKE_COMMAND} -E $<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>,copy_if_different,true>
+                $<$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>:$<TARGET_RUNTIME_DLLS:${target_name}>>
+                $<$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>:$<TARGET_FILE_DIR:${target_name}>>
                 COMMAND_EXPAND_LISTS
         )
         if (OPENSSL_RUNTIME_DLLS)
@@ -54,9 +56,9 @@ target_include_directories(gf_domain INTERFACE
 )
 
 add_library(gf_application STATIC
+        src/core/modules/git/bl/git_validation.cpp
         src/core/modules/git/bl/porcelain_status_parser.cpp
         src/core/modules/git/bl/unified_diff_parser.cpp
-        src/core/modules/git/bl/operation_coordinator.cpp
         src/core/modules/git/bl/git_working_tree_service.cpp
         src/core/modules/git/bl/git_staging_service.cpp
         src/core/modules/git/bl/git_diff_service.cpp
@@ -73,15 +75,25 @@ add_library(gf_application STATIC
         src/core/modules/git/bl/fs_event_classifier.cpp
         src/core/modules/git/bl/fs_event_debouncer.cpp
         src/core/modules/git/bl/git_repository_watcher_service.cpp
-        src/core/modules/git/bl/async_git_service.cpp
         src/core/modules/git/bl/multi_repo_batch_coordinator.cpp
         src/core/modules/tasks/bl/background_task_runner.cpp
         src/core/modules/repositories/bl/repository_service.cpp
         src/core/modules/groups/bl/group_service.cpp
         src/core/modules/workspaces/bl/workspace_service.cpp
+        src/core/modules/settings/bl/settings_service.cpp
+        src/core/modules/session/bl/session_state_service.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
+        src/core/modules/syntax/syntax_markdown_highlighter.cpp
         src/core/modules/syntax/markdown_parser.cpp
+        src/core/modules/syntax/markdown_inline_renderer.cpp
+        src/core/modules/syntax/markdown_diff_parser.cpp
+        src/core/modules/terminal/bl/ansi_parser.cpp
+        src/core/modules/terminal/bl/command_line_tokenizer.cpp
+        src/core/modules/terminal/bl/git_catalog_service.cpp
+        src/core/modules/terminal/bl/git_completion_engine.cpp
+        src/core/modules/terminal/bl/git_completion_helpers.cpp
+        src/core/modules/terminal/bl/script_parameter_analyzer.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -153,7 +165,19 @@ if (WIN32)
         endif ()
     endif ()
     if (OPENSSL_RUNTIME_DLLS)
-        list(REMOVE_DUPLICATES OPENSSL_RUNTIME_DLLS)
+        # The same DLL can be reached through differently spelled paths ("Library/bin" vs "Library/lib/../bin"),
+        # which REMOVE_DUPLICATES does not detect and makes copy_if_different fail. Keep one file per name.
+        set(_ssl_unique_dlls "")
+        set(_ssl_seen_names "")
+        foreach (_dll IN LISTS OPENSSL_RUNTIME_DLLS)
+            file(REAL_PATH "${_dll}" _dll_real)
+            get_filename_component(_dll_name "${_dll_real}" NAME)
+            if (NOT _dll_name IN_LIST _ssl_seen_names)
+                list(APPEND _ssl_seen_names "${_dll_name}")
+                list(APPEND _ssl_unique_dlls "${_dll_real}")
+            endif ()
+        endforeach ()
+        set(OPENSSL_RUNTIME_DLLS "${_ssl_unique_dlls}")
         message(STATUS "OpenSSL Windows runtime DLLs detected: ${OPENSSL_RUNTIME_DLLS}")
     endif ()
 endif ()
@@ -164,6 +188,7 @@ add_library(gf_persistence_sqlite STATIC
         src/infrastructure/persistence/sqlite/migrations/schema_migrator.cpp
         src/infrastructure/persistence/repositories/sqlite_repository_store.cpp
         src/infrastructure/persistence/groups/sqlite_group_store.cpp
+        src/infrastructure/persistence/settings/sqlite_settings_store.cpp
         src/infrastructure/persistence/workspaces/sqlite_workspace_store.cpp
         src/infrastructure/persistence/profiles/sqlite_profile_store.cpp
         src/infrastructure/security/crypto_vault.cpp
@@ -180,18 +205,31 @@ target_link_libraries(gf_persistence_sqlite PUBLIC
 gf_apply_compiler_warnings(gf_persistence_sqlite)
 
 # ==============================================================================
-# 3. INFRASTRUCTURE — Git CLI Adapter (Native OS vs Qt 6)
+# 3. INFRASTRUCTURE — Native OS Process Utils & Adapters
 # ==============================================================================
+add_library(gf_process_utils STATIC
+        src/infrastructure/process/native_process_utils.cpp
+)
+target_include_directories(gf_process_utils PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+gf_apply_compiler_warnings(gf_process_utils)
+
 add_library(gf_git_cli_native STATIC
         src/infrastructure/git/git_discovery.cpp
         src/infrastructure/git/native/native_git_executor.cpp
-        src/infrastructure/git/native/native_git_batch_session.cpp
-        src/infrastructure/git/native/native_repository_git_ops.cpp
+        src/infrastructure/git/native/native_git_status_staging_ops.cpp
+        src/infrastructure/git/native/native_git_diff_ops.cpp
+        src/infrastructure/git/native/native_git_history_ops.cpp
+        src/infrastructure/git/native/native_git_branch_ops.cpp
+        src/infrastructure/git/native/native_git_remote_ops.cpp
+        src/infrastructure/git/native/native_git_stash_rebase_conflict_ops.cpp
+        src/infrastructure/git/native/native_git_blob_ops.cpp
 )
 target_include_directories(gf_git_cli_native PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-target_link_libraries(gf_git_cli_native PUBLIC gf_application)
+target_link_libraries(gf_git_cli_native PUBLIC gf_application gf_process_utils)
 gf_apply_compiler_warnings(gf_git_cli_native)
 
 add_library(gf_watcher_native STATIC
@@ -202,6 +240,15 @@ target_include_directories(gf_watcher_native PUBLIC
 )
 target_link_libraries(gf_watcher_native PUBLIC gf_application)
 gf_apply_compiler_warnings(gf_watcher_native)
+
+add_library(gf_terminal_native STATIC
+        src/infrastructure/terminal/native_terminal_process_runner.cpp
+)
+target_include_directories(gf_terminal_native PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(gf_terminal_native PUBLIC gf_application gf_process_utils)
+gf_apply_compiler_warnings(gf_terminal_native)
 
 if (GF_BUILD_DESKTOP)
     set(CMAKE_AUTOMOC ON)
@@ -220,7 +267,7 @@ if (GF_BUILD_DESKTOP)
         endif ()
     endif ()
 
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network)
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
     if (GF_BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Test)
     endif ()
@@ -233,46 +280,66 @@ if (GF_BUILD_DESKTOP)
         endif ()
     endif ()
 
-    add_library(gf_git_cli_qt STATIC
-            src/infrastructure/git/qt/qt_git_executor.cpp
-            src/infrastructure/git/qt/qt_git_batch_session.cpp
-    )
-    target_include_directories(gf_git_cli_qt PUBLIC
-            "${CMAKE_CURRENT_SOURCE_DIR}/src"
-    )
-    target_link_libraries(gf_git_cli_qt PUBLIC
-            gf_application
-            Qt6::Core
-    )
-    gf_apply_compiler_warnings(gf_git_cli_qt)
-
     # MVVM ViewModels and Desktop Composition Root
     add_library(gf_desktop_viewmodels STATIC
             src/desktop/viewmodels/repository_list_model.cpp
             src/desktop/viewmodels/group_list_model.cpp
             src/desktop/viewmodels/workspace_list_model.cpp
-            src/desktop/viewmodels/working_tree_file_list_model.cpp
             src/desktop/viewmodels/diff_line_list_model.cpp
+            src/desktop/viewmodels/diff_rich_preview_builder.cpp
             src/desktop/viewmodels/diff_viewmodel.cpp
+            src/desktop/viewmodels/diff_viewmodel_loaders.cpp
             src/desktop/viewmodels/commit_box_viewmodel.cpp
             src/desktop/viewmodels/working_tree_viewmodel.cpp
             src/desktop/viewmodels/branch_list_model.cpp
+            src/desktop/viewmodels/commit_graph_layout_engine.cpp
             src/desktop/viewmodels/commit_history_list_model.cpp
+            src/desktop/viewmodels/commit_history_queries.cpp
+            src/desktop/viewmodels/branch_manager_selection.cpp
+            src/desktop/viewmodels/branch_manager_remotes.cpp
+            src/desktop/viewmodels/branch_manager_history.cpp
             src/desktop/viewmodels/branch_manager_viewmodel.cpp
             src/desktop/viewmodels/stash_list_model.cpp
             src/desktop/viewmodels/stash_manager_viewmodel.cpp
             src/desktop/viewmodels/conflict_hunk_list_model.cpp
             src/desktop/viewmodels/conflict_resolver_viewmodel.cpp
             src/desktop/viewmodels/workspace_session_viewmodel.cpp
+            src/desktop/viewmodels/workspace_session_operations.cpp
             src/desktop/viewmodels/batch_operations_viewmodel.cpp
             src/desktop/viewmodels/home_hub_viewmodel.cpp
+            src/desktop/viewmodels/home_hub_clone.cpp
+            src/desktop/viewmodels/home_hub_collections.cpp
+            src/desktop/viewmodels/home_hub_settings.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
+            src/desktop/viewmodels/settings_viewmodel.cpp
+            src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/ssh_connection_probe.cpp
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
+            src/desktop/services/author_avatar_helper.cpp
+            src/desktop/services/legacy_settings_importer.cpp
+            src/desktop/i18n/language_manager.cpp
+            src/desktop/i18n/core_message_catalog.cpp
+            src/desktop/i18n/core_message_translator.cpp
+            src/desktop/services/desktop_viewmodel_utils.hpp
             src/desktop/viewmodels/remote_repo_list_model.cpp
             src/desktop/viewmodels/git_profiles_viewmodel.cpp
+            src/desktop/viewmodels/git_profiles_diagnostics.cpp
+            src/desktop/viewmodels/terminal_completion_list_model.cpp
+            src/desktop/viewmodels/terminal_completion_pager.cpp
+            src/desktop/viewmodels/terminal_output_list_model.cpp
+            src/desktop/viewmodels/terminal_session_viewmodel.cpp
+            src/desktop/viewmodels/terminal_session_execution.cpp
+            src/desktop/theme/theme_palette.cpp
+            src/desktop/theme/flux_icon_provider.cpp
+            src/desktop/qml/circular_avatar_mask_item.cpp
+            src/desktop/qml/commit_graph_routes_item.cpp
+            src/desktop/qml/flux_icon_catalog.cpp
+            src/desktop/qml/flux_shortcut_catalog.cpp
+            src/desktop/qml/native_qml_types.cpp
+            src/desktop/qml/ui_utils.cpp
+            src/desktop/qml/smooth_scroll_registry.cpp
             src/desktop/bootstrap/app_bootstrap.cpp
     )
     target_include_directories(gf_desktop_viewmodels PUBLIC
@@ -283,6 +350,7 @@ if (GF_BUILD_DESKTOP)
             gf_persistence_sqlite
             gf_git_cli_native
             gf_watcher_native
+            gf_terminal_native
             Qt6::Core
             Qt6::Gui
             Qt6::Quick
@@ -290,6 +358,7 @@ if (GF_BUILD_DESKTOP)
             Qt6::QuickControls2
             Qt6::QuickTemplates2
             Qt6::Network
+            Qt6::Svg
     )
     gf_apply_compiler_warnings(gf_desktop_viewmodels)
 
@@ -313,20 +382,67 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/main.qml
             src/desktop/ui/qml/themes/FluxTheme.qml
             src/desktop/ui/qml/views/HomeHubView.qml
+            src/desktop/ui/qml/views/HomeHubColumnCard.qml
+            src/desktop/ui/qml/views/MultiGroupDots.qml
+            src/desktop/ui/qml/views/HomeTopBar.qml
+            src/desktop/ui/qml/views/RepoCardDelegate.qml
+            src/desktop/ui/qml/views/GroupCardDelegate.qml
+            src/desktop/ui/qml/views/WorkspaceCardDelegate.qml
+            src/desktop/ui/qml/views/HubCardIconButton.qml
+            src/desktop/ui/qml/views/HubCardShell.qml
+            src/desktop/ui/qml/views/HomeHubDialogs.qml
             src/desktop/ui/qml/views/QuickOpenModal.qml
+            src/desktop/ui/qml/views/QuickOpenGroupRow.qml
+            src/desktop/ui/qml/views/QuickOpenRepoRow.qml
             src/desktop/ui/qml/views/WorkspaceSessionView.qml
-            src/desktop/ui/qml/views/WorkingTreePanel.qml
-            src/desktop/ui/qml/views/CommitBox.qml
+            src/desktop/ui/qml/views/SessionTabBar.qml
             src/desktop/ui/qml/views/DiffViewerPanel.qml
             src/desktop/ui/qml/views/DiffOverviewScrollBar.qml
+            src/desktop/ui/qml/views/DiffCodeText.qml
+            src/desktop/ui/qml/views/DiffHScrollBar.qml
+            src/desktop/ui/qml/views/DiffHunkExpandActions.qml
+            src/desktop/ui/qml/views/DiffSelectableRow.qml
+            src/desktop/ui/qml/views/DiffListSelectionMouseArea.qml
+            src/desktop/ui/qml/views/DiffToolbar.qml
+            src/desktop/ui/qml/views/DiffInlineView.qml
+            src/desktop/ui/qml/views/DiffSplitView.qml
+            src/desktop/ui/qml/views/DiffHunkView.qml
+            src/desktop/ui/qml/views/DiffBlameView.qml
             src/desktop/ui/qml/views/MarkdownPreviewView.qml
+            src/desktop/ui/qml/views/MarkdownBlockDelegate.qml
+            src/desktop/ui/qml/views/MarkdownToolbar.qml
+            src/desktop/ui/qml/views/MarkdownTocSidebar.qml
             src/desktop/ui/qml/views/RichFilePreviewView.qml
+            src/desktop/ui/qml/views/RichPreviewPillButton.qml
+            src/desktop/ui/qml/views/ImageDiffPreview.qml
+            src/desktop/ui/qml/views/ArchiveDiffView.qml
+            src/desktop/ui/qml/views/BinaryMetadataView.qml
+            src/desktop/ui/qml/views/HexDiffView.qml
             src/desktop/ui/qml/views/BranchSwitcherDropdown.qml
             src/desktop/ui/qml/views/BranchManagerModal.qml
             src/desktop/ui/qml/views/CreateBranchModal.qml
             src/desktop/ui/qml/views/StashManagerModal.qml
             src/desktop/ui/qml/views/ConflictResolverModal.qml
             src/desktop/ui/qml/views/CommitHistoryPanel.qml
+            src/desktop/ui/qml/views/CommitDiffViewerPane.qml
+            src/desktop/ui/qml/views/CommitDragGhostOverlay.qml
+            src/desktop/ui/qml/views/CommitFilesPane.qml
+            src/desktop/ui/qml/views/WipSectionCard.qml
+            src/desktop/ui/qml/views/WipCommitBox.qml
+            src/desktop/ui/qml/views/CommitGraphTable.qml
+            src/desktop/ui/qml/views/CommitGraphSearchHeader.qml
+            src/desktop/ui/qml/views/CommitGraphColumnHeader.qml
+            src/desktop/ui/qml/views/CommitGraphRowDelegate.qml
+            src/desktop/ui/qml/views/CommitGraphRefCell.qml
+            src/desktop/ui/qml/views/CommitGraphLaneCell.qml
+            src/desktop/ui/qml/views/CommitInspectorPane.qml
+            src/desktop/ui/qml/views/CommitMultiSelectBanner.qml
+            src/desktop/ui/qml/views/CommitSingleHeader.qml
+            src/desktop/ui/qml/views/CommitFileFilterToolbar.qml
+            src/desktop/ui/qml/views/CommitMultiGroupsView.qml
+            src/desktop/ui/qml/views/CommitWipFilesSplitPane.qml
+            src/desktop/ui/qml/views/CommitGraphMenus.qml
+            src/desktop/ui/qml/views/FileHistoryModal.qml
             src/desktop/ui/qml/views/FluxScrollBar.qml
             src/desktop/ui/qml/views/FluxMenu.qml
             src/desktop/ui/qml/views/FluxMenuItem.qml
@@ -334,17 +450,57 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxCheckBox.qml
             src/desktop/ui/qml/views/FluxModalBackground.qml
             src/desktop/ui/qml/views/FluxModalHeader.qml
+            src/desktop/ui/qml/views/FluxModalFooter.qml
+            src/desktop/ui/qml/views/FluxConfirmDialog.qml
+            src/desktop/ui/qml/views/FluxTextField.qml
+            src/desktop/ui/qml/views/FluxAvatarBadge.qml
+            src/desktop/ui/qml/views/FluxSplitButton.qml
+            src/desktop/ui/qml/views/FluxColorSwatchRow.qml
+            src/desktop/ui/qml/views/DiffHorizontalWheelHandler.qml
             src/desktop/ui/qml/views/FluxActionButton.qml
+            src/desktop/ui/qml/views/FluxIconButton.qml
+            src/desktop/ui/qml/views/FluxSegmentedControl.qml
+            src/desktop/ui/qml/views/SettingsModal.qml
+            src/desktop/ui/qml/views/SettingsNavItem.qml
+            src/desktop/ui/qml/views/SettingsSection.qml
+            src/desktop/ui/qml/views/SettingsRow.qml
+            src/desktop/ui/qml/views/SettingsGeneralPage.qml
+            src/desktop/ui/qml/views/SettingsAppearancePage.qml
+            src/desktop/ui/qml/views/SettingsCommitsPage.qml
+            src/desktop/ui/qml/views/SettingsShortcutsPage.qml
+            src/desktop/ui/qml/views/FluxKeyChip.qml
+            src/desktop/ui/qml/views/FluxKeyRecorder.qml
+            src/desktop/ui/qml/views/ShortcutCheatSheet.qml
             src/desktop/ui/qml/views/FluxBranchOpWatcher.qml
             src/desktop/ui/qml/views/SmoothWheelScroller.qml
-            src/desktop/ui/qml/views/SmoothScrollRegistry.js
+            src/desktop/ui/qml/views/FluxUiUtils.js
+            src/desktop/ui/qml/views/FluxIcon.qml
+            src/desktop/ui/qml/views/FluxIconDuoImage.qml
+            src/desktop/ui/qml/views/FluxClipboard.qml
             src/desktop/ui/qml/views/CloneRepositoryModal.qml
+            src/desktop/ui/qml/views/CloneProviderHeaderCard.qml
+            src/desktop/ui/qml/views/CloneStatusSection.qml
+            src/desktop/ui/qml/views/RemoteAccessGuide.qml
+            src/desktop/ui/qml/views/CustomServerPopup.qml
+            src/desktop/ui/qml/views/ProviderSidebar.qml
+            src/desktop/ui/qml/views/TokenConfigCard.qml
+            src/desktop/ui/qml/views/RemoteRepoPicker.qml
             src/desktop/ui/qml/views/BatchProgressModal.qml
             src/desktop/ui/qml/views/PullRequestModal.qml
             src/desktop/ui/qml/views/CreateTagModal.qml
             src/desktop/ui/qml/views/CreateWorktreeModal.qml
             src/desktop/ui/qml/views/EditCommitMessageModal.qml
             src/desktop/ui/qml/views/ForcePushConfirmModal.qml
+            src/desktop/ui/qml/views/TerminalCompletionPopup.qml
+            src/desktop/ui/qml/views/TerminalTextPane.qml
+            src/desktop/ui/qml/views/TerminalTabDialogs.qml
+            src/desktop/ui/qml/views/TerminalTabMenus.qml
+            src/desktop/ui/qml/views/TerminalTabBar.qml
+            src/desktop/ui/qml/views/TerminalHeaderBar.qml
+            src/desktop/ui/qml/views/TerminalPagerFooter.qml
+            src/desktop/ui/qml/views/TerminalPromptBar.qml
+            src/desktop/ui/qml/views/TerminalDockContainer.qml
+            src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
             assets/logo.png
             assets/icons/providers/github.png
@@ -355,6 +511,134 @@ if (GF_BUILD_DESKTOP)
             assets/icons/providers/codeberg.png
             assets/icons/providers/server.png
             assets/icons/providers/url.png
+            # UI icons: Lucide v0.460.0 (ISC, see src/desktop/ui/qml/icons/LICENSE-lucide.txt)
+            src/desktop/ui/qml/icons/lucide-icons.ttf
+            src/desktop/ui/qml/icons/a-arrow-down.svg
+            src/desktop/ui/qml/icons/a-arrow-up.svg
+            src/desktop/ui/qml/icons/archive-restore.svg
+            src/desktop/ui/qml/icons/arrow-down-to-line.svg
+            src/desktop/ui/qml/icons/arrow-down.svg
+            src/desktop/ui/qml/icons/arrow-left-right.svg
+            src/desktop/ui/qml/icons/arrow-left.svg
+            src/desktop/ui/qml/icons/arrow-right-left.svg
+            src/desktop/ui/qml/icons/arrow-right.svg
+            src/desktop/ui/qml/icons/arrow-up-down.svg
+            src/desktop/ui/qml/icons/arrow-up-from-line.svg
+            src/desktop/ui/qml/icons/arrow-up-to-line.svg
+            src/desktop/ui/qml/icons/arrow-up.svg
+            src/desktop/ui/qml/icons/binary.svg
+            src/desktop/ui/qml/icons/braces.svg
+            src/desktop/ui/qml/icons/briefcase.svg
+            src/desktop/ui/qml/icons/check.svg
+            src/desktop/ui/qml/icons/cherry.svg
+            src/desktop/ui/qml/icons/chevron-down.svg
+            src/desktop/ui/qml/icons/chevron-left.svg
+            src/desktop/ui/qml/icons/chevron-right.svg
+            src/desktop/ui/qml/icons/chevron-up.svg
+            src/desktop/ui/qml/icons/circle-alert.svg
+            src/desktop/ui/qml/icons/circle-check.svg
+            src/desktop/ui/qml/icons/circle-dot.svg
+            src/desktop/ui/qml/icons/circle-x.svg
+            src/desktop/ui/qml/icons/circle.svg
+            src/desktop/ui/qml/icons/clipboard-paste.svg
+            src/desktop/ui/qml/icons/cloud-download.svg
+            src/desktop/ui/qml/icons/cloud.svg
+            src/desktop/ui/qml/icons/code-xml.svg
+            src/desktop/ui/qml/icons/columns-2.svg
+            src/desktop/ui/qml/icons/container.svg
+            src/desktop/ui/qml/icons/copy.svg
+            src/desktop/ui/qml/icons/database.svg
+            src/desktop/ui/qml/icons/delete.svg
+            src/desktop/ui/qml/icons/download.svg
+            src/desktop/ui/qml/icons/eraser.svg
+            src/desktop/ui/qml/icons/external-link.svg
+            src/desktop/ui/qml/icons/eye-off.svg
+            src/desktop/ui/qml/icons/eye.svg
+            src/desktop/ui/qml/icons/fast-forward.svg
+            src/desktop/ui/qml/icons/file-archive.svg
+            src/desktop/ui/qml/icons/file-audio.svg
+            src/desktop/ui/qml/icons/file-code-2.svg
+            src/desktop/ui/qml/icons/file-code.svg
+            src/desktop/ui/qml/icons/file-cog.svg
+            src/desktop/ui/qml/icons/file-image.svg
+            src/desktop/ui/qml/icons/file-json.svg
+            src/desktop/ui/qml/icons/file-minus.svg
+            src/desktop/ui/qml/icons/file-pen.svg
+            src/desktop/ui/qml/icons/file-plus.svg
+            src/desktop/ui/qml/icons/file-terminal.svg
+            src/desktop/ui/qml/icons/file-text.svg
+            src/desktop/ui/qml/icons/file-type.svg
+            src/desktop/ui/qml/icons/file-video.svg
+            src/desktop/ui/qml/icons/file.svg
+            src/desktop/ui/qml/icons/flame.svg
+            src/desktop/ui/qml/icons/folder-git-2.svg
+            src/desktop/ui/qml/icons/folder-open.svg
+            src/desktop/ui/qml/icons/folder-search.svg
+            src/desktop/ui/qml/icons/folder-tree.svg
+            src/desktop/ui/qml/icons/folder-x.svg
+            src/desktop/ui/qml/icons/folder.svg
+            src/desktop/ui/qml/icons/folders.svg
+            src/desktop/ui/qml/icons/git-branch-plus.svg
+            src/desktop/ui/qml/icons/git-branch.svg
+            src/desktop/ui/qml/icons/git-commit-horizontal.svg
+            src/desktop/ui/qml/icons/git-compare-arrows.svg
+            src/desktop/ui/qml/icons/git-merge.svg
+            src/desktop/ui/qml/icons/git-pull-request.svg
+            src/desktop/ui/qml/icons/globe.svg
+            src/desktop/ui/qml/icons/grid-2x2.svg
+            src/desktop/ui/qml/icons/grip-vertical.svg
+            src/desktop/ui/qml/icons/history.svg
+            src/desktop/ui/qml/icons/inbox.svg
+            src/desktop/ui/qml/icons/info.svg
+            src/desktop/ui/qml/icons/key-round.svg
+            src/desktop/ui/qml/icons/lightbulb.svg
+            src/desktop/ui/qml/icons/link.svg
+            src/desktop/ui/qml/icons/list-tree.svg
+            src/desktop/ui/qml/icons/list.svg
+            src/desktop/ui/qml/icons/loader-circle.svg
+            src/desktop/ui/qml/icons/lock.svg
+            src/desktop/ui/qml/icons/log-in.svg
+            src/desktop/ui/qml/icons/map-pin.svg
+            src/desktop/ui/qml/icons/maximize-2.svg
+            src/desktop/ui/qml/icons/minimize-2.svg
+            src/desktop/ui/qml/icons/minus.svg
+            src/desktop/ui/qml/icons/monitor.svg
+            src/desktop/ui/qml/icons/mouse-pointer-click.svg
+            src/desktop/ui/qml/icons/move-horizontal.svg
+            src/desktop/ui/qml/icons/package-open.svg
+            src/desktop/ui/qml/icons/package.svg
+            src/desktop/ui/qml/icons/palette.svg
+            src/desktop/ui/qml/icons/pencil.svg
+            src/desktop/ui/qml/icons/play.svg
+            src/desktop/ui/qml/icons/plus.svg
+            src/desktop/ui/qml/icons/refresh-cw.svg
+            src/desktop/ui/qml/icons/rotate-ccw.svg
+            src/desktop/ui/qml/icons/rows-3.svg
+            src/desktop/ui/qml/icons/save.svg
+            src/desktop/ui/qml/icons/search.svg
+            src/desktop/ui/qml/icons/settings.svg
+            src/desktop/ui/qml/icons/skip-forward.svg
+            src/desktop/ui/qml/icons/square-check-big.svg
+            src/desktop/ui/qml/icons/square-split-vertical.svg
+            src/desktop/ui/qml/icons/square-terminal.svg
+            src/desktop/ui/qml/icons/square.svg
+            src/desktop/ui/qml/icons/star.svg
+            src/desktop/ui/qml/icons/swords.svg
+            src/desktop/ui/qml/icons/tag.svg
+            src/desktop/ui/qml/icons/target.svg
+            src/desktop/ui/qml/icons/terminal.svg
+            src/desktop/ui/qml/icons/trash-2.svg
+            src/desktop/ui/qml/icons/triangle-alert.svg
+            src/desktop/ui/qml/icons/undo-2.svg
+            src/desktop/ui/qml/icons/unfold-vertical.svg
+            src/desktop/ui/qml/icons/upload.svg
+            src/desktop/ui/qml/icons/user-round.svg
+            src/desktop/ui/qml/icons/workflow.svg
+            src/desktop/ui/qml/icons/wrap-text.svg
+            src/desktop/ui/qml/icons/x.svg
+            src/desktop/ui/qml/icons/zap.svg
+            src/desktop/ui/qml/icons/zoom-in.svg
+            src/desktop/ui/qml/icons/zoom-out.svg
     )
     if (QT_SKIP_AUTO_QML_PLUGIN_INCLUSION)
         set_target_properties(git_flux PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN ON)
@@ -378,6 +662,16 @@ if (GF_BUILD_DESKTOP)
     target_compile_options(git_flux PRIVATE
             $<$<CXX_COMPILER_ID:MSVC>:/wd4702>
     )
+    # Translations: English is the source language (no .ts needed); Italian is embedded as :/i18n/git_flux_it.qm.
+    # Run the `update_translations` target to refresh the .ts files after changing qsTr()/tr() strings.
+    # lupdate scans the QML files, main.cpp and the C++ ViewModels/services (library gf_desktop_viewmodels).
+    get_target_property(GF_TR_CPP_SOURCES gf_desktop_viewmodels SOURCES)
+    file(GLOB_RECURSE GF_TR_QML_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/ui/qml/*.qml")
+    qt_add_translations(git_flux
+            TS_FILES src/desktop/translations/git_flux_it.ts
+            SOURCES ${GF_TR_CPP_SOURCES} ${GF_TR_QML_SOURCES} src/desktop/main.cpp
+    )
+
     gf_deploy_runtime_dlls(git_flux)
 
     # Installation rules
@@ -466,10 +760,15 @@ if (GF_BUILD_TESTING)
             tests/unit/batch_coordinator_unit_tests.cpp
             tests/unit/syntax_highlighter_unit_tests.cpp
             tests/unit/crypto_and_profiles_unit_tests.cpp
+            tests/unit/terminal_unit_tests.cpp
+            tests/unit/settings_unit_tests.cpp
+            tests/unit/settings_service_unit_tests.cpp
+            tests/unit/session_state_service_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native
             gf_watcher_native
+            gf_terminal_native
             gf_persistence_sqlite
             Catch2::Catch2WithMain
     )
@@ -480,6 +779,7 @@ if (GF_BUILD_TESTING)
     add_executable(gf_integration_tests
             tests/integration/suite_a_git_integration_tests.cpp
             tests/integration/sqlite_stores_integration_tests.cpp
+            tests/integration/sqlite_settings_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp
@@ -490,24 +790,61 @@ if (GF_BUILD_TESTING)
             tests/integration/rebase_integration_tests.cpp
             tests/integration/conflict_integration_tests.cpp
             tests/integration/fs_watcher_integration_tests.cpp
-            tests/integration/async_git_integration_tests.cpp
             tests/integration/batch_coordinator_integration_tests.cpp
+            tests/integration/terminal_integration_tests.cpp
     )
     target_link_libraries(gf_integration_tests PRIVATE
             gf_git_cli_native
             gf_watcher_native
+            gf_terminal_native
             gf_persistence_sqlite
             gf_fixture_gen_lib
             Catch2::Catch2WithMain
     )
     if (GF_BUILD_DESKTOP)
-        target_link_libraries(gf_integration_tests PRIVATE gf_git_cli_qt)
-        target_compile_definitions(gf_integration_tests PRIVATE GF_HAS_QT_ADAPTER=1)
         gf_deploy_runtime_dlls(gf_integration_tests)
 
         # MVVM Unit Tests (ViewModels & Models with Catch2 + QSignalSpy)
         add_executable(gf_viewmodels_tests
-                tests/unit/viewmodels_unit_tests.cpp
+                tests/unit/list_models_unit_tests.cpp
+                tests/unit/branch_commit_history_models_unit_tests.cpp
+                tests/unit/home_hub_viewmodel_unit_tests.cpp
+                tests/unit/quick_open_viewmodel_unit_tests.cpp
+                tests/unit/working_tree_commit_box_unit_tests.cpp
+                tests/unit/workspace_session_viewmodel_unit_tests.cpp
+                tests/unit/session_restore_unit_tests.cpp
+                tests/unit/branch_manager_async_unit_tests.cpp
+                tests/unit/edit_commit_message_modal_unit_tests.cpp
+                tests/unit/qml_viewmodel_api_unit_tests.cpp
+                tests/unit/diff_split_single_side_unit_tests.cpp
+                tests/unit/flux_icons_unit_tests.cpp
+                tests/unit/flux_shortcuts_unit_tests.cpp
+                tests/unit/remote_access_guide_qml_unit_tests.cpp
+                tests/unit/i18n_sources_unit_tests.cpp
+                tests/unit/session_tab_bar_qml_unit_tests.cpp
+                tests/unit/flux_icon_provider_unit_tests.cpp
+                tests/unit/ui_utils_unit_tests.cpp
+                tests/unit/branch_manager_operations_unit_tests.cpp
+                tests/unit/stash_manager_viewmodel_unit_tests.cpp
+                tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
+                tests/unit/batch_operations_viewmodel_unit_tests.cpp
+                tests/unit/diff_viewmodel_unit_tests.cpp
+                tests/unit/diff_preview_unit_tests.cpp
+                tests/unit/git_profiles_viewmodel_unit_tests.cpp
+                tests/unit/flux_ui_kit_qml_unit_tests.cpp
+                tests/unit/support/qt_app_cleanup_listener.cpp
+                tests/unit/terminal_session_viewmodel_unit_tests.cpp
+                tests/unit/terminal_dock_input_unit_tests.cpp
+                tests/unit/terminal_dock_tabs_unit_tests.cpp
+                tests/unit/terminal_dock_feedback_unit_tests.cpp
+                tests/unit/theme_manager_unit_tests.cpp
+                tests/unit/legacy_settings_importer_unit_tests.cpp
+                tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/home_hub_settings_unit_tests.cpp
+                tests/unit/language_manager_unit_tests.cpp
+                tests/unit/translations_catalog_unit_tests.cpp
+                tests/unit/core_message_translator_unit_tests.cpp
+                tests/unit/settings_qml_unit_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels
@@ -532,11 +869,21 @@ if (GF_BUILD_BENCHMARKS)
             Catch2::Catch2WithMain
     )
     if (GF_BUILD_DESKTOP)
-        target_link_libraries(gf_bench_suite_a PRIVATE gf_git_cli_qt)
-        target_compile_definitions(gf_bench_suite_a PRIVATE GF_HAS_QT_ADAPTER=1)
         gf_deploy_runtime_dlls(gf_bench_suite_a)
     endif ()
     gf_apply_compiler_warnings(gf_bench_suite_a)
+
+    if (GF_BUILD_DESKTOP)
+        # UI icon benchmark (one scenario per process, see tests/performance/ui_icon_bench.cpp)
+        add_executable(gf_bench_ui_icons
+                tests/performance/ui_icon_bench.cpp
+        )
+        target_link_libraries(gf_bench_ui_icons PRIVATE
+                gf_desktop_viewmodels
+        )
+        gf_deploy_runtime_dlls(gf_bench_ui_icons)
+        gf_apply_compiler_warnings(gf_bench_ui_icons)
+    endif ()
 endif ()
 
 # ==============================================================================

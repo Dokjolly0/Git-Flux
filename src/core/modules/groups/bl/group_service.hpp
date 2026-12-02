@@ -31,8 +31,13 @@ namespace gf::groups::bl
     struct QuickOpenContext
     {
         std::vector<bo::GroupId> selectedGroupIds;
-        std::vector<repositories::bo::Repository> repositories; // Deduplicated, ordered
-        std::size_t totalRepositoryReferences = 0; // Count before deduplication
+        std::vector<repositories::bo::RepositoryId> selectedRepositoryIds; // Requested individually
+        std::vector<repositories::bo::Repository> repositories; // Deduplicated, ordered: group repos first, then individual ones
+        // Parallel to `repositories`: the selected groups that contain each repository (empty when added only individually)
+        std::vector<std::vector<bo::GroupId>> repositorySourceGroupIds;
+        // Parallel to `repositories`: true when the repository was also requested individually
+        std::vector<bool> repositoryExplicitlySelected;
+        std::size_t totalRepositoryReferences = 0; // Count before deduplication (group members + individual picks)
     };
 
     class GroupService
@@ -58,9 +63,6 @@ namespace gf::groups::bl
         [[nodiscard]] std::expected<bo::Group, GroupServiceError>
         removeRepositoryFromGroup(const bo::GroupId& id, const repositories::bo::RepositoryId& repoId) const;
 
-        [[nodiscard]] std::expected<bo::Group, GroupServiceError>
-        reorderRepositories(const bo::GroupId& id, std::vector<repositories::bo::RepositoryId> orderedIds) const;
-
         [[nodiscard]] std::expected<bool, GroupServiceError>
         deleteGroup(const bo::GroupId& id) const;
 
@@ -74,7 +76,8 @@ namespace gf::groups::bl
         getGroupsForRepository(const repositories::bo::RepositoryId& repoId) const;
 
         [[nodiscard]] std::expected<QuickOpenContext, GroupServiceError>
-        resolveQuickOpenContext(const std::vector<bo::GroupId>& selectedGroupIds) const;
+        resolveQuickOpenContext(const std::vector<bo::GroupId>& selectedGroupIds,
+                                const std::vector<repositories::bo::RepositoryId>& selectedRepositoryIds = {}) const;
 
     private:
         ports::IGroupStore& groupStore_;

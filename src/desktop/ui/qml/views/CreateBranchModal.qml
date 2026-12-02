@@ -1,10 +1,12 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "../themes"
 
 Dialog {
     id: root
-    title: "Crea Nuovo Branch"
+    readonly property FluxTheme theme: FluxTheme {}
+    title: qsTr("Create new branch")
     modal: true
     width: 480
     height: 300
@@ -38,7 +40,8 @@ Dialog {
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
-        titleText: "🌿 Crea Nuovo Branch"
+        iconName: "branch-create"
+        titleText: qsTr("Create new branch")
         onCloseRequested: root.close()
     }
 
@@ -49,9 +52,9 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 36
-            color: "#0D131D"
+            color: root.theme.inputBg
             radius: 9
-            border.color: "#222F42"
+            border.color: root.theme.border
             border.width: 1
 
             RowLayout {
@@ -61,14 +64,14 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Punto di partenza:"
-                    color: "#94A3B8"
+                    text: qsTr("Starting point:")
+                    color: root.theme.textSecondary
                     font.pixelSize: 11
                 }
 
                 Text {
-                    text: root.startPoint.length > 0 ? root.startPoint : "HEAD (Branch attuale: " + (root.branchManager ? root.branchManager.currentBranch : "main") + ")"
-                    color: "#38BDF8"
+                    text: root.startPoint.length > 0 ? root.startPoint : qsTr("HEAD (Current branch: %1)").arg((root.branchManager ? root.branchManager.currentBranch : "main"))
+                    color: root.theme.borderFocus
                     font.bold: true
                     font.pixelSize: 11
                     font.family: root.startPoint.length > 0 ? "monospace" : "sans-serif"
@@ -84,33 +87,16 @@ Dialog {
             spacing: 5
 
             Text {
-                text: "Nome del branch:"
-                color: "#E2E8F0"
+                text: qsTr("Branch name:")
+                color: root.theme.textPrimary
                 font.bold: true
                 font.pixelSize: 11
             }
 
-            TextField {
+            FluxTextField {
                 id: branchNameField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                placeholderText: "es. feature/mia-funzionalita"
-                placeholderTextColor: "#64748B"
-                color: "#F8FAFC"
-                font.pixelSize: 12
-                selectByMouse: true
-                background: Rectangle {
-                    color: "#0A0E15"
-                    radius: 8
-                    border.color: branchNameField.activeFocus ? "#38BDF8" : "#222F42"
-                    border.width: 1
-
-                    Behavior on border.color {
-                        ColorAnimation {
-                            duration: 120
-                        }
-                    }
-                }
+                placeholderText: qsTr("e.g. feature/my-feature")
                 onAccepted: createBtn.clicked()
             }
         }
@@ -118,7 +104,7 @@ Dialog {
         // Checkout checkbox
         FluxCheckBox {
             id: checkoutCheckbox
-            text: "Passa al nuovo branch dopo la creazione (checkout)"
+            text: qsTr("Switch to the new branch after creating it (checkout)")
             checked: true
         }
 
@@ -126,7 +112,7 @@ Dialog {
         Text {
             id: branchErrorText
             text: ""
-            color: "#EF4444"
+            color: root.theme.danger
             font.pixelSize: 11
             visible: text.length > 0
             wrapMode: Text.WordWrap
@@ -147,22 +133,22 @@ Dialog {
             }
 
             FluxActionButton {
-                text: "Annulla"
+                text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 onClicked: root.close()
             }
 
             FluxActionButton {
                 id: createBtn
-                text: "✓ Crea branch"
+                text: qsTr("Create branch")
                 enabled: branchNameField.text.trim().length > 0
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16
-                baseColor: "#0284C7"
-                hoverColor: "#0EA5E9"
-                baseBorderColor: "#38BDF8"
-                textColor: "#FFFFFF"
+                baseColor: root.theme.accentBlue
+                hoverColor: root.theme.accentBlueHover
+                baseBorderColor: root.theme.borderFocus
+                textColor: root.theme.selectionText
                 fontBold: true
                 onClicked: {
                     const name = branchNameField.text.trim();

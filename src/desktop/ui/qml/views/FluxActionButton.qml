@@ -1,52 +1,113 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import "../themes"
 
 Button {
     id: control
 
-    property color baseColor: "#151E2C"
-    property color hoverColor: "#1E2B3E"
-    property color disabledColor: "#161F2E"
-    property color baseBorderColor: "#28374E"
+    property FluxTheme theme: FluxTheme {}
+
+    property string variant: "" // "", "primary", "danger", "success", "guide"
+    // App icon name (FluxIcons catalog) shown before the text
+    property string iconName: ""
+    property int iconSize: Math.max(12, fontPixelSize + 2)
+    property string iconText: ""
+    property int iconPixelSize: fontPixelSize
+    property color iconColor: textColor
+    property color hoverIconColor: iconColor
+    property string tooltipText: ""
+    property int contentSpacing: 5
+    property int borderWidth: 1
+
+    property color baseColor: variant === "primary" ? theme.accentBlue
+        : (variant === "danger" ? theme.dangerBg
+        : (variant === "success" ? theme.successBg
+        : (variant === "guide" ? theme.inputBg : theme.surfaceElevated)))
+    property color hoverColor: variant === "primary" ? theme.accentBlueHover
+        : (variant === "danger" ? theme.danger
+        : (variant === "success" ? theme.success
+        : (variant === "guide" ? theme.infoBg : theme.cardHover)))
+    property color downColor: hoverColor
+    property color disabledColor: theme.surface
+    property color baseBorderColor: variant === "primary" ? theme.borderFocus
+        : (variant === "danger" ? theme.danger
+        : (variant === "success" ? theme.success
+        : (variant === "guide" ? theme.accentCyan : theme.borderHighlight)))
     property color hoverBorderColor: baseBorderColor
-    property color disabledBorderColor: "#222F42"
-    property color textColor: "#CBD5E1"
-    property color hoverTextColor: textColor
-    property color disabledTextColor: "#475569"
-    property int cornerRadius: 8
-    property int fontPixelSize: 11
-    property bool fontBold: false
-    property int animDuration: 120
+    property color disabledBorderColor: theme.border
+    property color textColor: variant === "primary" ? theme.selectionText
+        : (variant === "danger" ? theme.dangerText
+        : (variant === "success" ? theme.successText
+        : (variant === "guide" ? theme.accentCyan : theme.textPrimary)))
+    property color hoverTextColor: variant === "guide" ? theme.textPrimary : textColor
+    property color disabledTextColor: theme.textPlaceholder
+    property int cornerRadius: variant === "guide" ? 4 : theme.radiusSm
+    property int fontPixelSize: theme.fontCaption
+    property bool fontBold: variant === "guide"
+    property int animDuration: theme.animFast
+
+    // Icon-only button: callers give it a small fixed width (24-32 px), which the text paddings would eat up
+    // entirely, leaving the icon off-center. No padding then, and the icon is centered.
+    readonly property bool iconOnly: iconName.length > 0 && text.length === 0 && iconText.length === 0
 
     hoverEnabled: true
-    leftPadding: 14
-    rightPadding: 14
+    horizontalPadding: iconOnly ? 0 : (variant === "guide" ? 10 : 14)
+
+    ToolTip.visible: control.hovered && control.tooltipText.length > 0
+    ToolTip.text: control.tooltipText
 
     background: Rectangle {
         color: control.enabled
-            ? (control.hovered ? control.hoverColor : control.baseColor)
+            ? (control.down ? control.downColor : (control.hovered ? control.hoverColor : control.baseColor))
             : control.disabledColor
         radius: control.cornerRadius
         border.color: control.enabled
             ? (control.hovered ? control.hoverBorderColor : control.baseBorderColor)
             : control.disabledBorderColor
-        border.width: 1
+        border.width: control.borderWidth
 
         Behavior on color {
-            ColorAnimation {
-                duration: control.animDuration
-            }
+            ColorAnimation { duration: control.animDuration }
         }
     }
 
-    contentItem: Text {
-        text: control.text
-        color: control.enabled
-            ? (control.hovered ? control.hoverTextColor : control.textColor)
-            : control.disabledTextColor
-        font.pixelSize: control.fontPixelSize
-        font.bold: control.fontBold
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+    contentItem: RowLayout {
+        spacing: control.contentSpacing
+
+        FluxIcon {
+            visible: control.iconName.length > 0
+            theme: control.theme
+            name: control.iconName
+            size: control.iconSize
+            color: control.enabled
+                ? (control.hovered ? control.hoverIconColor : control.iconColor)
+                : control.disabledTextColor
+            Layout.alignment: control.iconOnly ? Qt.AlignCenter : Qt.AlignVCenter
+        }
+
+        Text {
+            visible: control.iconText.length > 0 && control.iconName.length === 0
+            text: control.iconText
+            color: control.enabled
+                ? (control.hovered ? control.hoverIconColor : control.iconColor)
+                : control.disabledTextColor
+            font.pixelSize: control.iconPixelSize
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        Text {
+            visible: control.text.length > 0
+            text: control.text
+            color: control.enabled
+                ? (control.hovered ? control.hoverTextColor : control.textColor)
+                : control.disabledTextColor
+            font.pixelSize: control.fontPixelSize
+            font.bold: control.fontBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+        }
     }
 }

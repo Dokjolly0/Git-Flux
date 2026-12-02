@@ -42,15 +42,18 @@ namespace gf::core::syntax
     {
         Language language = Language::Unknown;
         std::string name = "Plain Text";
-        std::string icon = "📄";
+        // App icon name for the language family (resolved by the desktop icon catalog, flux_icon_catalog.cpp)
+        std::string icon = "file";
     };
 
     class LanguageDetector
     {
     public:
         [[nodiscard]] static LanguageInfo detect(std::string_view filePath) noexcept;
+        [[nodiscard]] static Language fromCodeFenceInfo(std::string_view infoString) noexcept;
+
+    private:
         [[nodiscard]] static Language fromExtension(std::string_view ext) noexcept;
         [[nodiscard]] static Language fromFileName(std::string_view fileName) noexcept;
-        [[nodiscard]] static Language fromCodeFenceInfo(std::string_view infoString) noexcept;
     };
 } // namespace gf::core::syntax

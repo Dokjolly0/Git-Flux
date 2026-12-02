@@ -24,11 +24,6 @@ namespace
         int exitCodeToReturn = 0;
         mutable GitCommand lastCommand;
 
-        [[nodiscard]] std::string_view adapterName() const noexcept override
-        {
-            return "mock-executor";
-        }
-
         using IGitCommandExecutor::execute;
 
         [[nodiscard]] std::expected<GitProcessResult, GitExecutionError>
@@ -409,10 +404,6 @@ TEST_CASE (
         CHECK(statusRes->branch.headName == "feature/phase2");
         CHECK(statusRes->branch.ahead == 2);
         CHECK(statusRes->branch.behind == 1);
-
-        auto cleanRes = service.isRepositoryClean(tempPath);
-        REQUIRE(cleanRes.has_value());
-        CHECK(*cleanRes == true);
 
         auto branchRes = service.getCurrentBranch(tempPath);
         REQUIRE(branchRes.has_value());

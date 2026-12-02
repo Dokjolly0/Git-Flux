@@ -1,0 +1,32 @@
+#pragma once
+
+#include <string_view>
+
+namespace gf::settings::bo::keys
+{
+    // Persistent identifiers of every application setting. Never rename an existing key:
+    // the value is the primary key in the `app_settings` table.
+    inline constexpr std::string_view kLanguage = "general.language";
+    inline constexpr std::string_view kCloneDefaultParentFolder = "general.clone_default_parent_folder";
+    inline constexpr std::string_view kRestoreLastSession = "general.restore_last_session";
+    inline constexpr std::string_view kTheme = "appearance.theme";
+    inline constexpr std::string_view kShowRepositories = "appearance.home.show_repositories";
+    inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";
+    inline constexpr std::string_view kShowWorkspaces = "appearance.home.show_workspaces";
+    inline constexpr std::string_view kMultiSelectScope = "commits.multi_select_scope";
+    inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
+    inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
+
+    // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
+    // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their
+    // default keys have no row.
+    inline constexpr std::string_view kShortcutPrefix = "shortcuts.";
+
+    // Internal bookkeeping flag (not part of AppSettings).
+    inline constexpr std::string_view kLegacyImportDone = "internal.legacy_qsettings_import_done";
+
+    // Application state kept between runs (not part of AppSettings, read and written by SessionStateService):
+    // the tabs open at the last exit and the window/panel layout.
+    inline constexpr std::string_view kLastSession = "internal.session.last";
+    inline constexpr std::string_view kSessionLayout = "internal.session.layout";
+} // namespace gf::settings::bo::keys

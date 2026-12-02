@@ -1,10 +1,12 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "../themes"
 
 Dialog {
     id: root
-    title: "Modifica Messaggio Commit"
+    readonly property FluxTheme theme: FluxTheme {}
+    title: qsTr("Edit commit message")
     modal: true
     width: Math.min(580, Overlay.overlay ? Overlay.overlay.width - 48 : 580)
     padding: 18
@@ -70,7 +72,7 @@ Dialog {
         if (root.branchManager.rewordCommit(root.targetSha, newMessage)) {
             opWatcher.pendingOperationId = root.branchManager.lastOperationId;
         } else {
-            errorText.text = root.branchManager.statusMessage || "Impossibile avviare la modifica del commit.";
+            errorText.text = root.branchManager.statusMessage || qsTr("Unable to start editing the commit.");
         }
     }
 
@@ -81,7 +83,7 @@ Dialog {
         onFailed: (message) => {
             errorText.text = message && message.length > 0
                 ? message
-                : "Errore durante la riscrittura del commit.";
+                : qsTr("Error while rewriting the commit.");
         }
     }
 
@@ -89,7 +91,8 @@ Dialog {
 
     header: FluxModalHeader {
         implicitHeight: 46
-        titleText: "✏️ Modifica Messaggio Commit"
+        iconName: "edit"
+        titleText: qsTr("Edit commit message")
         onCloseRequested: root.close()
     }
 
@@ -102,8 +105,8 @@ Dialog {
             Layout.preferredHeight: 44
             implicitHeight: 44
             radius: 10
-            color: "#0D131D"
-            border.color: "#222F42"
+            color: root.theme.inputBg
+            border.color: root.theme.border
             border.width: 1
 
             RowLayout {
@@ -116,16 +119,16 @@ Dialog {
                     Layout.preferredHeight: 22
                     implicitWidth: shaText.implicitWidth + 14
                     implicitHeight: 22
-                    radius: 6
-                    color: Qt.alpha("#A855F7", 0.16)
-                    border.color: Qt.alpha("#A855F7", 0.55)
+                    radius: root.theme.radiusXs
+                    color: Qt.alpha(root.theme.accentPurple, 0.16)
+                    border.color: Qt.alpha(root.theme.accentPurple, 0.55)
                     border.width: 1
 
                     Text {
                         id: shaText
                         anchors.centerIn: parent
                         text: root.targetSha.length > 0 ? root.targetSha.substring(0, 7) : "HEAD"
-                        color: "#D8B4FE"
+                        color: root.theme.accentPurple
                         font.pixelSize: 11
                         font.bold: true
                         font.family: "monospace"
@@ -136,16 +139,16 @@ Dialog {
                     Layout.preferredHeight: 22
                     implicitWidth: scopePillText.implicitWidth + 12
                     implicitHeight: 22
-                    radius: 6
-                    color: root.isHead ? Qt.alpha("#38BDF8", 0.14) : Qt.alpha("#F59E0B", 0.14)
-                    border.color: root.isHead ? Qt.alpha("#38BDF8", 0.45) : Qt.alpha("#F59E0B", 0.45)
+                    radius: root.theme.radiusXs
+                    color: root.isHead ? Qt.alpha(root.theme.info, 0.14) : Qt.alpha(root.theme.warning, 0.14)
+                    border.color: root.isHead ? Qt.alpha(root.theme.info, 0.45) : Qt.alpha(root.theme.warning, 0.45)
                     border.width: 1
 
                     Text {
                         id: scopePillText
                         anchors.centerIn: parent
                         text: root.isHead ? "HEAD (Amend)" : "Rebase Branch"
-                        color: root.isHead ? "#7DD3FC" : "#FCD34D"
+                        color: root.isHead ? root.theme.infoText : root.theme.warningText
                         font.pixelSize: 10
                         font.bold: true
                     }
@@ -155,7 +158,7 @@ Dialog {
                     text: root.authorName.length > 0
                         ? (root.authorName + (root.commitDate.length > 0 ? (" · " + root.commitDate) : ""))
                         : root.commitDate
-                    color: "#94A3B8"
+                    color: root.theme.textSecondary
                     font.pixelSize: 11
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -174,8 +177,8 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Titolo del commit"
-                    color: "#F8FAFC"
+                    text: qsTr("Commit title")
+                    color: root.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true
                 }
@@ -190,51 +193,38 @@ Dialog {
                     implicitHeight: 20
                     radius: 10
                     color: root.isOverRecommendedLength
-                        ? Qt.alpha("#F59E0B", 0.16)
-                        : Qt.alpha("#64748B", 0.16)
+                        ? Qt.alpha(root.theme.warning, 0.16)
+                        : Qt.alpha(root.theme.textMuted, 0.16)
                     border.color: root.isOverRecommendedLength
-                        ? Qt.alpha("#F59E0B", 0.55)
-                        : Qt.alpha("#64748B", 0.35)
+                        ? Qt.alpha(root.theme.warning, 0.55)
+                        : Qt.alpha(root.theme.textMuted, 0.35)
                     border.width: 1
 
                     Text {
                         id: charCountText
                         anchors.centerIn: parent
                         text: root.isOverRecommendedLength
-                            ? (subjectField.text.length + " / 72 (consigliati ≤ 72)")
-                            : (subjectField.text.length + " / 72 caratteri")
-                        color: root.isOverRecommendedLength ? "#FCD34D" : "#94A3B8"
+                            ? (qsTr("%1 / 72 (recommended ≤ 72)").arg(subjectField.text.length))
+                            : (qsTr("%1 / 72 characters").arg(subjectField.text.length))
+                        color: root.isOverRecommendedLength ? root.theme.warningText : root.theme.textSecondary
                         font.pixelSize: 10
                         font.bold: root.isOverRecommendedLength
                     }
                 }
             }
 
-            TextField {
+            FluxTextField {
                 id: subjectField
+                objectName: "editCommitSubjectField"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
                 implicitHeight: 38
-                color: "#F8FAFC"
                 font.pixelSize: 13
                 font.bold: true
-                placeholderText: "Es. feat(ui): migliora layout modale commit"
-                placeholderTextColor: "#64748B"
-                selectByMouse: true
+                placeholderText: qsTr("E.g. feat(ui): improve commit dialog layout")
+                focusBorderColor: root.theme.accentPurple
+                borderColor: root.isOverRecommendedLength ? Qt.alpha(root.theme.warning, 0.55) : root.theme.border
                 enabled: !root.isSaving
-
-                background: Rectangle {
-                    color: "#0A0E15"
-                    radius: 8
-                    border.color: subjectField.activeFocus
-                        ? "#A855F7"
-                        : (root.isOverRecommendedLength ? Qt.alpha("#F59E0B", 0.55) : "#222F42")
-                    border.width: 1
-
-                    Behavior on border.color {
-                        ColorAnimation { duration: 120 }
-                    }
-                }
 
                 Keys.onReturnPressed: bodyArea.forceActiveFocus()
                 Keys.onEnterPressed: bodyArea.forceActiveFocus()
@@ -251,15 +241,15 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Descrizione"
-                    color: "#F8FAFC"
+                    text: qsTr("Description")
+                    color: root.theme.textPrimary
                     font.pixelSize: 12
                     font.bold: true
                 }
 
                 Text {
-                    text: "(opzionale · dettagli e motivazione)"
-                    color: "#64748B"
+                    text: qsTr("(optional · details and rationale)")
+                    color: root.theme.textMuted
                     font.pixelSize: 11
                 }
             }
@@ -268,13 +258,13 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 144
                 implicitHeight: 144
-                color: "#0A0E15"
-                radius: 8
-                border.color: bodyArea.activeFocus ? "#A855F7" : "#222F42"
+                color: root.theme.inputBg
+                radius: root.theme.radiusSm
+                border.color: bodyArea.activeFocus ? root.theme.accentPurple : root.theme.border
                 border.width: 1
 
                 Behavior on border.color {
-                    ColorAnimation { duration: 120 }
+                    ColorAnimation { duration: root.theme.animFast }
                 }
 
                 ScrollView {
@@ -286,9 +276,11 @@ Dialog {
 
                     TextArea {
                         id: bodyArea
-                        placeholderText: "Aggiungi una descrizione estesa delle modifiche..."
-                        placeholderTextColor: "#64748B"
-                        color: "#E2E8F0"
+                        placeholderText: qsTr("Add a detailed description of the changes...")
+                        placeholderTextColor: root.theme.textMuted
+                        color: root.theme.textPrimary
+                        selectionColor: root.theme.selectionBg
+                        selectedTextColor: root.theme.selectionText
                         font.pixelSize: 12
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
@@ -313,8 +305,8 @@ Dialog {
             Layout.preferredHeight: warnRow.implicitHeight + 16
             implicitHeight: warnRow.implicitHeight + 16
             radius: 9
-            color: root.isHead ? "#131C2B" : "#251A09"
-            border.color: root.isHead ? "#263B59" : "#92400E"
+            color: root.isHead ? root.theme.infoBg : root.theme.warningBg
+            border.color: root.isHead ? root.theme.borderHighlight : root.theme.warning
             border.width: 1
 
             RowLayout {
@@ -323,9 +315,11 @@ Dialog {
                 anchors.margins: 10
                 spacing: 8
 
-                Text {
-                    text: root.isHead ? "ℹ️" : "⚠️"
-                    font.pixelSize: 13
+                FluxIcon {
+                    theme: root.theme
+                    name: root.isHead ? "info" : "warning"
+                    size: 15
+                    color: root.isHead ? root.theme.accentCyan : root.theme.warning
                     Layout.alignment: Qt.AlignTop
                 }
 
@@ -333,10 +327,10 @@ Dialog {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     font.pixelSize: 11
-                    color: root.isHead ? "#93C5FD" : "#FCD34D"
+                    color: root.isHead ? root.theme.infoText : root.theme.warningText
                     text: root.isHead
-                        ? "Questo è l'ultimo commit del branch (HEAD): verrà eseguito un amend generando un nuovo SHA. Se è già stato pushato servirà un force push."
-                        : "Questo commit precede altri commit del branch: verrà eseguito un rebase che aggiornerà gli SHA di questo commit e di tutti i successivi (i file non cambiano). Se già pushati servirà un force push."
+                        ? qsTr("This is the last commit of the branch (HEAD): an amend will be performed, generating a new SHA. If it has already been pushed, a force push will be required.")
+                        : qsTr("This commit precedes other commits on the branch: a rebase will be performed that updates the SHAs of this commit and all the following ones (files do not change). If they have already been pushed, a force push will be required.")
                 }
             }
         }
@@ -345,70 +339,47 @@ Dialog {
         Text {
             id: errorText
             Layout.fillWidth: true
-            color: "#F87171"
+            color: root.theme.dangerText
             font.pixelSize: 11
             wrapMode: Text.WordWrap
             visible: text.length > 0
         }
     }
 
-    footer: Rectangle {
-        color: "#161F2E"
-        implicitHeight: 54
-        height: 54
-        radius: 14
+    footer: FluxModalFooter {
+        footerHeight: 54
+        horizontalMargin: 18
+        buttonSpacing: 10
 
-        Rectangle {
-            anchors.top: parent.top
-            width: parent.width
-            height: 14
-            color: "#161F2E"
+        Text {
+            text: qsTr("Ctrl+Enter to save · Esc to cancel")
+            color: root.theme.textMuted
+            font.pixelSize: 11
+            Layout.fillWidth: true
+            elide: Text.ElideRight
         }
 
-        Rectangle {
-            anchors.top: parent.top
-            width: parent.width
-            height: 1
-            color: "#222F42"
+        FluxActionButton {
+            text: qsTr("Cancel")
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            enabled: !root.isSaving
+            onClicked: root.close()
         }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 18
-            anchors.rightMargin: 18
-            spacing: 10
-
-            Text {
-                text: "Ctrl+Invio per salvare · Esc per annullare"
-                color: "#64748B"
-                font.pixelSize: 11
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-            }
-
-            FluxActionButton {
-                text: "Annulla"
-                Layout.preferredHeight: 34
-                fontPixelSize: 12
-                enabled: !root.isSaving
-                onClicked: root.close()
-            }
-
-            FluxActionButton {
-                id: saveBtn
-                text: root.isSaving
-                    ? "Salvataggio..."
-                    : (root.isHead ? "✓ Salva Modifiche" : "✓ Salva e Riscrivi")
-                Layout.preferredHeight: 34
-                enabled: root.canSubmit
-                baseColor: "#7E22CE"
-                hoverColor: "#9333EA"
-                baseBorderColor: "#A855F7"
-                textColor: "#FFFFFF"
-                fontPixelSize: 12
-                fontBold: true
-                onClicked: root.submit()
-            }
+        FluxActionButton {
+            text: root.isSaving
+                ? qsTr("Saving...")
+                : (root.isHead ? qsTr("Save changes") : qsTr("Save and rewrite"))
+            Layout.preferredHeight: 34
+            enabled: root.canSubmit
+            baseColor: root.theme.accentPurple
+            hoverColor: Qt.lighter(root.theme.accentPurple, 1.15)
+            baseBorderColor: root.theme.accentPurple
+            textColor: root.theme.selectionText
+            fontPixelSize: 12
+            fontBold: true
+            onClicked: root.submit()
         }
     }
 }

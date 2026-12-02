@@ -58,13 +58,13 @@ namespace gf::infra::watcher
     {
         if (repoPath.empty())
         {
-            return std::unexpected(git::ports::FsWatcherError{"Percorso repository vuoto"});
+            return std::unexpected(git::ports::FsWatcherError{"Empty repository path"});
         }
 
         if (std::error_code ec; !std::filesystem::exists(repoPath, ec) || !std::filesystem::is_directory(repoPath, ec))
         {
             return std::unexpected(git::ports::FsWatcherError{
-                "Directory del repository inesistente: " + repoPath.string()
+                "Repository directory does not exist: " + repoPath.string()
             });
         }
 

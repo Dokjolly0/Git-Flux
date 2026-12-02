@@ -399,14 +399,14 @@ TEST_CASE (
         auto all = branchService.listBranches(validTempDir);
         REQUIRE(all.has_value());
         CHECK(all->size() == 3);
-
-        auto locals = branchService.getLocalBranches(validTempDir);
-        REQUIRE(locals.has_value());
-        CHECK(locals->size() == 2);
-
-        auto remotes = branchService.getRemoteBranches(validTempDir);
-        REQUIRE(remotes.has_value());
-        CHECK(remotes->size() == 1);
+        const auto localCount = std::count_if(all->begin(), all->end(), [](const auto& b) {
+            return b.type == gf::git::bo::BranchType::Local;
+        });
+        const auto remoteCount = std::count_if(all->begin(), all->end(), [](const auto& b) {
+            return b.type == gf::git::bo::BranchType::Remote;
+        });
+        CHECK(localCount == 2);
+        CHECK(remoteCount == 1);
 
         auto current = branchService.getCurrentBranch(validTempDir);
         REQUIRE(current.has_value());

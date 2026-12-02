@@ -1,7 +1,9 @@
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/persistence/sqlite/connection/sqlite_statement.hpp"
+#include "core/shared/time_utils.hpp"
 
-#include <chrono>
+#include <array>
+#include <string_view>
 
 namespace gf::infra::persistence::sqlite
 {
@@ -122,6 +124,30 @@ ALTER TABLE groups ADD COLUMN color TEXT NOT NULL DEFAULT '';
 ALTER TABLE workspaces ADD COLUMN color TEXT NOT NULL DEFAULT '';
 )";
 
+        constexpr std::string_view kMigrationV5Sql = R"(
+-- 11. Application settings (key/value)
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+);
+)";
+
+        struct MigrationStep
+        {
+            int version;
+            std::string_view sql;
+        };
+
+        // Ordered by version. Append new migrations here.
+        constexpr std::array<MigrationStep, 5> kMigrations{{
+            {1, kMigrationV1Sql},
+            {2, kMigrationV2Sql},
+            {3, kMigrationV3Sql},
+            {4, kMigrationV4Sql},
+            {5, kMigrationV5Sql},
+        }};
+
         std::expected<void, SqliteError> applyMigrationStep(SqliteConnection& conn,
                                                             const int version,
                                                             const std::string_view sql)
@@ -137,9 +163,7 @@ ALTER TABLE workspaces ADD COLUMN color TEXT NOT NULL DEFAULT '';
                 return std::unexpected(execRes.error());
             }
 
-            const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now().time_since_epoch())
-                .count();
+            const auto nowMs = core::currentUnixMs();
 
             auto recordStmt = SqliteStatement::prepare(
                 conn, "INSERT INTO schema_migrations (version, applied_at_ms) VALUES (?, ?);");
@@ -204,33 +228,13 @@ ALTER TABLE workspaces ADD COLUMN color TEXT NOT NULL DEFAULT '';
             return std::unexpected(curVer.error());
         }
 
-        if (*curVer < 1)
+        for (const auto& [version, sql] : kMigrations)
         {
-            if (const auto res = applyMigrationStep(conn, 1, kMigrationV1Sql); !res)
+            if (*curVer >= version)
             {
-                return std::unexpected(res.error());
+                continue;
             }
-        }
-
-        if (*curVer < 2)
-        {
-            if (const auto res = applyMigrationStep(conn, 2, kMigrationV2Sql); !res)
-            {
-                return std::unexpected(res.error());
-            }
-        }
-
-        if (*curVer < 3)
-        {
-            if (const auto res = applyMigrationStep(conn, 3, kMigrationV3Sql); !res)
-            {
-                return std::unexpected(res.error());
-            }
-        }
-
-        if (*curVer < 4)
-        {
-            if (const auto res = applyMigrationStep(conn, 4, kMigrationV4Sql); !res)
+            if (const auto res = applyMigrationStep(conn, version, sql); !res)
             {
                 return std::unexpected(res.error());
             }
