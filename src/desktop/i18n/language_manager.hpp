@@ -1,12 +1,19 @@
 #pragma once
 
-#include "core/modules/settings/bo/app_language.hpp"
-
 #include <QLocale>
 #include <QObject>
 
 #include <functional>
 #include <memory>
+
+#ifndef Q_MOC_RUN
+#include "core/modules/settings/bo/app_language.hpp"
+#else
+namespace gf::settings::bo
+{
+    enum class AppLanguage;
+}
+#endif
 
 class QQmlEngine;
 class QTranslator;

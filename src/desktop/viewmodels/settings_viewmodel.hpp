@@ -1,12 +1,25 @@
 #pragma once
 
-#include "core/modules/settings/bl/settings_service.hpp"
-#include "core/modules/settings/bo/app_settings.hpp"
-
 #include <QObject>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
+
+#ifndef Q_MOC_RUN
+#include "core/modules/settings/bl/settings_service.hpp"
+#include "core/modules/settings/bo/app_settings.hpp"
+#else
+namespace gf::settings::bl
+{
+    class SettingsService;
+    struct SettingsServiceError;
+}
+namespace gf::settings::bo
+{
+    struct AppSettings;
+    enum class HomeColumn;
+}
+#endif
 
 namespace gf::desktop
 {

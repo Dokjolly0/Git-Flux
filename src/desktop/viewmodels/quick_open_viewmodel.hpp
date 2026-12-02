@@ -1,8 +1,5 @@
 #pragma once
 
-#include "core/modules/groups/bo/group.hpp"
-#include "core/modules/repositories/bo/repository.hpp"
-
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -10,6 +7,21 @@
 #include <QVariantMap>
 
 #include <vector>
+
+#ifndef Q_MOC_RUN
+#include "core/modules/groups/bo/group.hpp"
+#include "core/modules/repositories/bo/repository.hpp"
+#else
+namespace gf::groups::bo
+{
+    struct Group;
+    class GroupId;
+}
+namespace gf::repositories::bo
+{
+    struct Repository;
+}
+#endif
 
 namespace gf::groups::bl
 {

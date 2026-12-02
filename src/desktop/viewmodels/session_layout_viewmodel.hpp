@@ -1,12 +1,20 @@
 #pragma once
 
-#include "core/modules/session/bo/session_layout.hpp"
-
 #include <QObject>
 #include <QRect>
 #include <QTimer>
 
 #include <optional>
+
+#ifndef Q_MOC_RUN
+#include "core/modules/session/bo/session_layout.hpp"
+#else
+namespace gf::session::bo
+{
+    struct WindowGeometry;
+    struct SessionLayout;
+}
+#endif
 
 namespace gf::session::bl
 {
