@@ -79,6 +79,12 @@ ApplicationWindow {
     }
 
     property string currentView: "home" // "home" or "session"
+    property bool sessionEverOpened: false
+    onCurrentViewChanged: {
+        if (currentView === "session") {
+            sessionEverOpened = true;
+        }
+    }
 
     // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
     readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
@@ -117,21 +123,28 @@ ApplicationWindow {
         }
     }
 
-    // Multi-Repo Session View (Working Tree, Staging, Diff Viewer)
-    WorkspaceSessionView {
+    // Multi-Repo Session View (Working Tree, Staging, Diff Viewer) — created lazily on first session open
+    Loader {
+        id: sessionViewLoader
         anchors.fill: parent
+        active: appWindow.sessionEverOpened || appWindow.currentView === "session"
         visible: appWindow.currentView === "session"
-        sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+        sourceComponent: Component {
+            WorkspaceSessionView {
+                anchors.fill: parent
+                sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
 
-        onReturnToHomeRequested: {
-            appWindow.currentView = "home";
+                onReturnToHomeRequested: {
+                    appWindow.currentView = "home";
+                }
+
+                onQuickOpenRequested: {
+                    quickOpenModal.open();
+                }
+
+                onSettingsRequested: settingsModal.open()
+            }
         }
-
-        onQuickOpenRequested: {
-            quickOpenModal.open();
-        }
-
-        onSettingsRequested: settingsModal.open()
     }
 
     // Whatever closed the last tab (tab close button, group close, shortcuts), the session view has nothing

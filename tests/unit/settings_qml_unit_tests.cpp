@@ -249,6 +249,10 @@ TEST_CASE("The settings modal is global and bound to the real SettingsViewModel"
     REQUIRE(dialogs != nullptr);
     CHECK(dialogs->findChild<QObject*>(QStringLiteral("settingsModal")) == nullptr);
 
+    // WorkspaceSessionView is loaded lazily on first session open, not while on the Home.
+    CHECK(window->findChild<QObject*>(QStringLiteral("sessionSettingsButton")) == nullptr);
+    window->setProperty("currentView", QStringLiteral("session"));
+
     // The session tab bar exposes a settings button that opens the same modal.
     auto* sessionButton = window->findChild<QObject*>(QStringLiteral("sessionSettingsButton"));
     REQUIRE(sessionButton != nullptr);

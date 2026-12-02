@@ -17,7 +17,9 @@ Item {
         visible = true;
         quickOpenVm.filterText = "";
         quickOpenVm.refreshCatalog();
-        filterField.forceActiveFocus();
+        if (contentLoader.item) {
+            contentLoader.item.focusFilter();
+        }
     }
 
     function close() {
@@ -35,23 +37,27 @@ Item {
     }
 
     function moveCursor(step) {
+        const view = contentLoader.item ? contentLoader.item.resultsView : null;
+        if (!view) return;
         const items = quickOpenVm.searchResults;
-        let i = searchResultsView.currentIndex;
+        let i = view.currentIndex;
         while (true) {
             i += step;
             if (i < 0 || i >= items.length)
                 return;
             if (items[i].kind !== "header") {
-                searchResultsView.currentIndex = i;
-                searchResultsView.positionViewAtIndex(i, ListView.Contain);
+                view.currentIndex = i;
+                view.positionViewAtIndex(i, ListView.Contain);
                 return;
             }
         }
     }
 
     function activateCursor() {
+        const view = contentLoader.item ? contentLoader.item.resultsView : null;
+        if (!view) return;
         const items = quickOpenVm.searchResults;
-        const i = searchResultsView.currentIndex;
+        const i = view.currentIndex;
         if (i < 0 || i >= items.length)
             return;
         const entry = items[i];
@@ -74,10 +80,6 @@ Item {
         target: quickOpenVm
         function onQuickSessionStarted(repoIds) {
             root.sessionStarted(repoIds);
-        }
-        // New results: put the cursor back on the first one
-        function onCatalogChanged() {
-            searchResultsView.currentIndex = root.firstResultIndex();
         }
     }
 
@@ -123,6 +125,21 @@ Item {
             highlighted: Boolean(parent && parent.isCurrent)
         }
     }
+
+    Loader {
+        id: contentLoader
+        anchors.fill: parent
+        active: root.visible
+
+        sourceComponent: Component {
+            Item {
+                id: modalContent
+                anchors.fill: parent
+                readonly property alias resultsView: searchResultsView
+
+                function focusFilter() {
+                    filterField.forceActiveFocus();
+                }
 
     // Darkened backdrop
     Rectangle {
@@ -425,6 +442,7 @@ Item {
                             ScrollBar.vertical: FluxScrollBar {
                             }
                             model: quickOpenVm.searchResults
+                            onModelChanged: currentIndex = root.firstResultIndex()
                             spacing: 6
 
                             delegate: Loader {
@@ -717,6 +735,9 @@ Item {
                     fontBold: true
                     onClicked: root.openSession()
                 }
+            }
+        }
+    }
             }
         }
     }

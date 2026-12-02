@@ -239,12 +239,12 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(bodyText.implicitHeight, 200)
         clip: true
-        contentWidth: availableWidth
+        contentWidth: width
         ScrollBar.vertical: FluxScrollBar {}
 
         TextEdit {
             id: bodyText
-            width: bodyScroll.availableWidth
+            width: Math.max(0, bodyScroll.width - 12)
             readOnly: true
             selectByMouse: true
             text: (header.selectedCommit && header.selectedCommit.body) ? header.selectedCommit.body.replace(/\s+$/, "") : ""

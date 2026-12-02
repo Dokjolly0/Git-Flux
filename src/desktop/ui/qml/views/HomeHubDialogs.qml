@@ -11,14 +11,17 @@ Item {
 
     property var hubVm: null
     property var profilesVm: null
-    readonly property bool isCloneVisible: cloneRepoModal.visible
+    readonly property bool isCloneVisible: Boolean(cloneModalLoader.item && cloneModalLoader.item.visible)
 
     function openAddRepoFolder() {
         repoFolderDialog.open();
     }
 
     function openClone(defaultFolder) {
-        cloneRepoModal.openWithDefaultFolder(defaultFolder || "");
+        cloneModalLoader.active = true;
+        if (cloneModalLoader.item) {
+            cloneModalLoader.item.openWithDefaultFolder(defaultFolder || "");
+        }
     }
 
     function openReconnectFolder(repoId) {
@@ -103,10 +106,15 @@ Item {
         associateDialog.open();
     }
 
-    CloneRepositoryModal {
-        id: cloneRepoModal
-        hubVm: dialogsRoot.hubVm
-        profilesVm: dialogsRoot.profilesVm
+    Loader {
+        id: cloneModalLoader
+        active: false
+        sourceComponent: Component {
+            CloneRepositoryModal {
+                hubVm: dialogsRoot.hubVm
+                profilesVm: dialogsRoot.profilesVm
+            }
+        }
     }
 
     FolderDialog {

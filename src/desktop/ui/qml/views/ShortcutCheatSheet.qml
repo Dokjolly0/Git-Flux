@@ -17,7 +17,8 @@ Dialog {
 
     signal customizeRequested()
 
-    readonly property string filterText: searchField.text.trim().toLowerCase()
+    property string rawFilterText: ""
+    readonly property string filterText: root.rawFilterText.trim().toLowerCase()
 
     readonly property var groups: {
         FluxShortcuts.revision;
@@ -49,8 +50,10 @@ Dialog {
     anchors.centerIn: Overlay.overlay
 
     onOpened: {
-        searchField.text = "";
-        searchField.forceActiveFocus();
+        root.rawFilterText = "";
+        if (contentLoader.item) {
+            contentLoader.item.resetAndFocusSearch();
+        }
     }
 
     background: FluxModalBackground {}
@@ -61,109 +64,121 @@ Dialog {
         onCloseRequested: root.close()
     }
 
-    contentItem: ColumnLayout {
-        spacing: 12
-
-        FluxTextField {
-            id: searchField
-            objectName: "cheatSheetSearchField"
-            Layout.fillWidth: true
-            Layout.topMargin: 16
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
-            Layout.preferredHeight: 32
-            placeholderText: qsTr("Search by command or key...")
-            showClearButton: true
-        }
-
-        Flickable {
-            id: listFlick
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: 18
-            Layout.rightMargin: 6
-            clip: true
-            contentWidth: width
-            contentHeight: groupsColumn.implicitHeight + 12
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: FluxScrollBar {}
-
+    contentItem: Loader {
+        id: contentLoader
+        active: root.visible
+        sourceComponent: Component {
             ColumnLayout {
-                id: groupsColumn
-                width: listFlick.width - 12
-                spacing: 14
+                spacing: 12
 
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.groups.length === 0
-                    text: qsTr("No command matches the search.")
-                    color: root.theme.textMuted
-                    font.pixelSize: root.theme.fontBody
+                function resetAndFocusSearch() {
+                    searchField.text = "";
+                    searchField.forceActiveFocus();
                 }
 
-                Repeater {
-                    model: root.groups
+                FluxTextField {
+                    id: searchField
+                    objectName: "cheatSheetSearchField"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 16
+                    Layout.leftMargin: 18
+                    Layout.rightMargin: 18
+                    Layout.preferredHeight: 32
+                    placeholderText: qsTr("Search by command or key...")
+                    showClearButton: true
+                    onTextChanged: root.rawFilterText = text
+                }
 
-                    delegate: ColumnLayout {
-                        id: group
-                        required property var modelData
+                Flickable {
+                    id: listFlick
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.leftMargin: 18
+                    Layout.rightMargin: 6
+                    clip: true
+                    contentWidth: width
+                    contentHeight: groupsColumn.implicitHeight + 12
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: FluxScrollBar {}
 
-                        Layout.fillWidth: true
-                        spacing: 4
+                    ColumnLayout {
+                        id: groupsColumn
+                        width: listFlick.width - 12
+                        spacing: 14
 
                         Text {
                             Layout.fillWidth: true
-                            text: group.modelData.title
-                            color: root.theme.textSecondary
-                            font.pixelSize: root.theme.fontCaption
-                            font.bold: true
-                            font.capitalization: Font.AllUppercase
+                            visible: root.groups.length === 0
+                            text: qsTr("No command matches the search.")
+                            color: root.theme.textMuted
+                            font.pixelSize: root.theme.fontBody
                         }
 
                         Repeater {
-                            model: group.modelData.ids
+                            model: root.groups
 
-                            delegate: Rectangle {
-                                id: line
-                                required property string modelData
-                                required property int index
+                            delegate: ColumnLayout {
+                                id: group
+                                required property var modelData
 
                                 Layout.fillWidth: true
-                                implicitHeight: 30
-                                radius: root.theme.radiusXs
-                                color: line.index % 2 === 0 ? "transparent" : root.theme.surface
+                                spacing: 4
 
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 8
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: group.modelData.title
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: root.theme.fontCaption
+                                    font.bold: true
+                                    font.capitalization: Font.AllUppercase
+                                }
 
-                                    Text {
+                                Repeater {
+                                    model: group.modelData.ids
+
+                                    delegate: Rectangle {
+                                        id: line
+                                        required property string modelData
+                                        required property int index
+
                                         Layout.fillWidth: true
-                                        text: FluxShortcuts.context(line.modelData) === "terminal"
-                                            ? qsTr("%1 (terminal focused)").arg(FluxShortcuts.title(line.modelData))
-                                            : FluxShortcuts.title(line.modelData)
-                                        color: root.theme.textPrimary
-                                        font.pixelSize: root.theme.fontBody
-                                        elide: Text.ElideRight
-                                    }
+                                        implicitHeight: 30
+                                        radius: root.theme.radiusXs
+                                        color: line.index % 2 === 0 ? "transparent" : root.theme.surface
 
-                                    Repeater {
-                                        model: { FluxShortcuts.revision; return FluxShortcuts.editableKeys(line.modelData); }
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8
+                                            anchors.rightMargin: 8
+                                            spacing: 8
 
-                                        delegate: FluxKeyChip {
-                                            required property string modelData
-                                            text: FluxShortcuts.keyLabel(modelData)
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: FluxShortcuts.context(line.modelData) === "terminal"
+                                                    ? qsTr("%1 (terminal focused)").arg(FluxShortcuts.title(line.modelData))
+                                                    : FluxShortcuts.title(line.modelData)
+                                                color: root.theme.textPrimary
+                                                font.pixelSize: root.theme.fontBody
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Repeater {
+                                                model: { FluxShortcuts.revision; return FluxShortcuts.editableKeys(line.modelData); }
+
+                                                delegate: FluxKeyChip {
+                                                    required property string modelData
+                                                    text: FluxShortcuts.keyLabel(modelData)
+                                                }
+                                            }
+
+                                            Text {
+                                                visible: { FluxShortcuts.revision; return FluxShortcuts.editableKeys(line.modelData).length === 0; }
+                                                text: qsTr("No key")
+                                                color: root.theme.textPlaceholder
+                                                font.pixelSize: root.theme.fontCaption
+                                                font.italic: true
+                                            }
                                         }
-                                    }
-
-                                    Text {
-                                        visible: { FluxShortcuts.revision; return FluxShortcuts.editableKeys(line.modelData).length === 0; }
-                                        text: qsTr("No key")
-                                        color: root.theme.textPlaceholder
-                                        font.pixelSize: root.theme.fontCaption
-                                        font.italic: true
                                     }
                                 }
                             }

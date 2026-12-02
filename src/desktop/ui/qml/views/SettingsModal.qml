@@ -43,57 +43,86 @@ Dialog {
         onCloseRequested: root.close()
     }
 
-    contentItem: RowLayout {
-        spacing: 0
+    Component {
+        id: generalPageComponent
+        SettingsGeneralPage { settingsVm: root.settingsVm }
+    }
 
-        Rectangle {
-            Layout.preferredWidth: 190
-            Layout.fillHeight: true
-            color: root.theme.surface
+    Component {
+        id: appearancePageComponent
+        SettingsAppearancePage { settingsVm: root.settingsVm }
+    }
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 4
+    Component {
+        id: commitsPageComponent
+        SettingsCommitsPage { settingsVm: root.settingsVm }
+    }
 
-                Repeater {
-                    model: root.areas
+    Component {
+        id: shortcutsPageComponent
+        SettingsShortcutsPage { settingsVm: root.settingsVm }
+    }
 
-                    delegate: SettingsNavItem {
-                        required property int index
-                        required property var modelData
+    contentItem: Loader {
+        id: contentLoader
+        active: root.visible
+        sourceComponent: Component {
+            RowLayout {
+                spacing: 0
 
-                        Layout.fillWidth: true
-                        iconName: modelData.iconName
-                        label: modelData.title
-                        selected: root.currentArea === index
-                        onClicked: root.currentArea = index
+                Rectangle {
+                    Layout.preferredWidth: 190
+                    Layout.fillHeight: true
+                    color: root.theme.surface
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 4
+
+                        Repeater {
+                            model: root.areas
+
+                            delegate: SettingsNavItem {
+                                required property int index
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                iconName: modelData.iconName
+                                label: modelData.title
+                                selected: root.currentArea === index
+                                onClicked: root.currentArea = index
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
                     }
                 }
 
-                Item { Layout.fillHeight: true }
-            }
-        }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    color: root.theme.border
+                }
 
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            color: root.theme.border
-        }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
 
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            StackLayout {
-                anchors.fill: parent
-                anchors.margins: 20
-                currentIndex: root.currentArea
-
-                SettingsGeneralPage { settingsVm: root.settingsVm }
-                SettingsAppearancePage { settingsVm: root.settingsVm }
-                SettingsCommitsPage { settingsVm: root.settingsVm }
-                SettingsShortcutsPage { settingsVm: root.settingsVm }
+                    Loader {
+                        anchors.fill: parent
+                        anchors.margins: 20
+                        sourceComponent: {
+                            switch (root.currentArea) {
+                            case 0: return generalPageComponent;
+                            case 1: return appearancePageComponent;
+                            case 2: return commitsPageComponent;
+                            case 3: return shortcutsPageComponent;
+                            default: return generalPageComponent;
+                            }
+                        }
+                    }
+                }
             }
         }
     }
