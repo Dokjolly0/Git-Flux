@@ -181,7 +181,7 @@ Item {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 width: hunkCardDelegate.wrapEnabled
                                                     ? hunkCardDelegate.hunkTextAreaWidth
-                                                    : Math.max(hunkCardDelegate.hunkTextAreaWidth, hunkRoot.panel ? hunkRoot.panel.maxCodeWidth : 0)
+                                                    : Math.max(hunkCardDelegate.hunkTextAreaWidth, implicitWidth)
                                                 height: implicitHeight
                                                 text: modelData.richContent || modelData.content || ""
                                                 color: modelData.fgColor || hunkRoot.theme.textPrimary

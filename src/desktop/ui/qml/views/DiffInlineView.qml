@@ -22,6 +22,8 @@ Item {
         anchors.bottomMargin: inlineHScrollBar.visible ? 12 : 0
         focus: true
         model: inlineRoot.visible && inlineRoot.diffViewer ? inlineRoot.diffViewer.linesModel : null
+        reuseItems: true
+        cacheBuffer: 400
         boundsBehavior: Flickable.StopAtBounds
         maximumFlickVelocity: 6000
         flickDeceleration: 1000
@@ -53,6 +55,14 @@ Item {
                 ? 28
                 : (wrapEnabled ? Math.max(20, inlineCodeText.implicitHeight + 6) : 20)
             color: model.bgColor
+
+            ListView.onPooled: {
+                inlineCodeText.clearSelectionForPool();
+            }
+
+            ListView.onReused: {
+                inlineCodeText.syncSelection();
+            }
 
             Item {
                 anchors.fill: parent
@@ -153,7 +163,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: (inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow)
                             ? Math.max(60, inlineRowDelegate.textAreaWidth - 14)
-                            : Math.max(inlineRowDelegate.textAreaWidth - 6, inlineRoot.panel ? inlineRoot.panel.maxCodeWidth : 0)
+                            : Math.max(inlineRowDelegate.textAreaWidth - 6, implicitWidth)
                         height: implicitHeight
                         text: model.richContent || model.content || ""
                         color: model.fgColor

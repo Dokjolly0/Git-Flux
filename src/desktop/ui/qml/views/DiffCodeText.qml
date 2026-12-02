@@ -1,9 +1,7 @@
 import QtQuick
-import "../themes"
 
 TextEdit {
     id: codeEdit
-    readonly property FluxTheme theme: FluxTheme {}
 
     property var panel: null
     property string selTargetName: ""
@@ -12,13 +10,15 @@ TextEdit {
     property bool rowDisabled: false
     property bool _syncingSelection: false
 
+    readonly property var theme: panel ? panel.theme : null
+
     readOnly: true
     selectByMouse: false
     activeFocusOnPress: false
     persistentSelection: true
     textFormat: TextEdit.RichText
-    selectionColor: theme.selectionBg
-    selectedTextColor: theme.selectionText
+    selectionColor: theme ? theme.selectionBg : "#264F78"
+    selectedTextColor: theme ? theme.selectionText : "#FFFFFF"
     leftPadding: 0
     rightPadding: 0
     topPadding: 0
@@ -33,6 +33,17 @@ TextEdit {
             panel.syncCodeSelection(codeEdit, selTargetName, rowIndex, rowDisabled, hunkIdx);
         } finally {
             _syncingSelection = false;
+        }
+    }
+
+    function clearSelectionForPool() {
+        if (codeEdit.selectionStart !== codeEdit.selectionEnd) {
+            _syncingSelection = true;
+            try {
+                codeEdit.deselect();
+            } finally {
+                _syncingSelection = false;
+            }
         }
     }
 
@@ -55,7 +66,7 @@ TextEdit {
         y: 0
         width: 6
         height: Math.max(14, codeEdit.implicitHeight)
-        color: codeEdit.theme.selectionBg
+        color: codeEdit.selectionColor
     }
 
     Connections {

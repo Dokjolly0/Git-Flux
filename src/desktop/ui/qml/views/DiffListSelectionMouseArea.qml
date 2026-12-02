@@ -161,10 +161,22 @@ MouseArea {
         panel.selectionStateChanged();
     }
 
+    function isHoveringHeaderOrGutter(mouseX, mouseY) {
+        if (!listView || listView.count <= 0) return true;
+        if (resolveTargetAt(mouseX) === "") return true;
+        const targetY = mouseY + listView.contentY;
+        const minY = listView.originY + 1;
+        const maxY = Math.max(minY, listView.originY + listView.contentHeight - 1);
+        const clampedY = Math.max(minY, Math.min(maxY, targetY));
+        const idx = listView.indexAt(Math.max(10, Math.min(width - 10, mouseX)), clampedY);
+        if (idx < 0) return true;
+        const rowItem = listView.itemAtIndex(idx) as DiffSelectableRow;
+        return !rowItem || rowItem.isHeaderRow === true;
+    }
+
     onPositionChanged: (mouse) => {
         if (!isSelecting) {
-            const h = hitTest(mouse.x, mouse.y, "");
-            hoveringHeader = (!h || h.isHeader || h.target === "");
+            hoveringHeader = isHoveringHeaderOrGutter(mouse.x, mouse.y);
             return;
         }
         if ((mouse.buttons & Qt.LeftButton) === 0) {
