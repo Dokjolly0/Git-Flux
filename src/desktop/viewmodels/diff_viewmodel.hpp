@@ -19,7 +19,9 @@
 #endif
 #include "desktop/services/diff_file_inspector.hpp"
 #include "desktop/services/serial_git_executor.hpp"
+#include "desktop/viewmodels/blame_line_list_model.hpp"
 #include "desktop/viewmodels/diff_line_list_model.hpp"
+#include "desktop/viewmodels/hunk_diff_list_model.hpp"
 #include "desktop/viewmodels/split_diff_list_model.hpp"
 
 namespace gf::git::bl
@@ -35,6 +37,8 @@ namespace gf::desktop
 
         Q_PROPERTY(DiffLineListModel* linesModel READ linesModel CONSTANT)
         Q_PROPERTY(SplitDiffListModel* splitModel READ splitModel CONSTANT)
+        Q_PROPERTY(HunkDiffListModel* hunksModel READ hunksModel CONSTANT)
+        Q_PROPERTY(BlameLineListModel* blameModel READ blameModel CONSTANT)
         Q_PROPERTY(QString filePath READ filePath NOTIFY diffLoaded)
         Q_PROPERTY(QString languageName READ languageName NOTIFY diffLoaded)
         Q_PROPERTY(QString languageIcon READ languageIcon NOTIFY diffLoaded)
@@ -51,11 +55,9 @@ namespace gf::desktop
         Q_PROPERTY(QString currentRevision READ currentRevision NOTIFY diffLoaded)
         Q_PROPERTY(int maxLineLength READ maxLineLength NOTIFY diffLoaded)
         Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
-        Q_PROPERTY(QVariantList hunks READ hunks NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList splitOverviewMarkers READ splitOverviewMarkers NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList inlineOverviewMarkers READ inlineOverviewMarkers NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList hunkOverviewMarkers READ hunkOverviewMarkers NOTIFY diffLoaded)
-        Q_PROPERTY(QVariantList blameLines READ blameLines NOTIFY blameLoaded)
         // A diff requested by loadDiff / loadCommitFileDiff is being read (the previous one stays
         // visible meanwhile).
         Q_PROPERTY(bool isLoading READ isLoading NOTIFY isLoadingChanged)
@@ -115,6 +117,8 @@ namespace gf::desktop
 
         [[nodiscard]] DiffLineListModel* linesModel() noexcept { return &m_linesModel; }
         [[nodiscard]] SplitDiffListModel* splitModel() noexcept { return &m_splitModel; }
+        [[nodiscard]] HunkDiffListModel* hunksModel() noexcept { return &m_hunkModel; }
+        [[nodiscard]] BlameLineListModel* blameModel() noexcept { return &m_blameModel; }
         [[nodiscard]] QString filePath() const noexcept { return m_filePath; }
         [[nodiscard]] QString oldPath() const noexcept { return m_oldPath; }
         [[nodiscard]] QString languageName() const noexcept { return m_languageName; }
@@ -132,11 +136,9 @@ namespace gf::desktop
         [[nodiscard]] QString currentRevision() const noexcept { return m_currentRevision; }
         [[nodiscard]] int maxLineLength() const noexcept { return m_maxLineLength; }
         [[nodiscard]] QString viewMode() const noexcept { return m_viewMode; }
-        [[nodiscard]] QVariantList hunks() const;
         [[nodiscard]] QVariantList splitOverviewMarkers() const noexcept { return m_splitOverviewMarkers; }
         [[nodiscard]] QVariantList inlineOverviewMarkers() const noexcept { return m_inlineOverviewMarkers; }
         [[nodiscard]] QVariantList hunkOverviewMarkers() const noexcept { return m_hunkOverviewMarkers; }
-        [[nodiscard]] QVariantList blameLines() const noexcept { return m_blameLines; }
         [[nodiscard]] bool isLoading() const noexcept { return m_isLoading; }
         [[nodiscard]] QString loadingFilePath() const noexcept { return m_loadingFilePath; }
 
@@ -250,31 +252,18 @@ namespace gf::desktop
             bool operator==(const DiffFingerprint&) const = default;
         };
 
-        struct HunkMeta
-        {
-            int oldStartLine = 0;
-            int oldCount = 0;
-            int newStartLine = 0;
-            int newCount = 0;
-            std::size_t flatHeaderIndex = 0;
-            std::size_t lineCount = 0;
-        };
-
         struct PreparedDiff;
         struct DiffFetch;
         struct BlameFetch;
 
 #ifndef Q_MOC_RUN
         static DiffFingerprint computeDiffFingerprint(const gf::git::bo::FileDiff& diff, int maxDiffLines) noexcept;
-        // Worker thread (pure functions of their inputs): builds what the view shows for a fetched
-        // diff, unless its fingerprint matches fetch.comparedFingerprint or `isCurrent` returns false.
         static void prepareFetch(DiffFetch& fetch, const std::function<bool()>& isCurrent = {});
         static void prepareFileDiff(const gf::git::bo::FileDiff& diff,
                                     int maxDiffLines,
                                     const std::vector<gf::core::syntax::MarkdownLineState>* newFileSeedStates,
                                     PreparedDiff& out,
                                     const std::function<bool()>& isCurrent = {});
-        // `contentRes` is the full file content, read on the worker (see DiffFetch).
         static void prepareMarkdown(const std::expected<std::string, gf::git::ports::GitOpsError>& contentRes,
                                     const std::string& deletedFallbackNotice,
                                     const gf::git::bo::FileDiff& diff,
@@ -286,12 +275,9 @@ namespace gf::desktop
 
         // GUI thread.
         bool reloadCurrentDiff();
-        void ensureHunksBuilt() const;
-        // Applies a diff read on the worker: dedup, prepared rows, blame.
         void applyFetchedDiff(const QString& repoPath, const QString& filePath, const QString& revision,
                               const QString& scope, int contextLines, int maxDiffLines, DiffFetch& fetch);
         void applyPreparedDiff(PreparedDiff& prepared);
-        // The view currently shows the diff of this file/revision/scope/context/limit.
         [[nodiscard]] bool isShowingDiff(const QString& repoPath, const QString& filePath, const QString& revision,
                                          const QString& scope, int contextLines, int maxDiffLines) const;
         void setLoading(bool loading);
@@ -305,6 +291,8 @@ namespace gf::desktop
         std::uint64_t m_instanceId = 0;
         DiffLineListModel m_linesModel;
         SplitDiffListModel m_splitModel;
+        HunkDiffListModel m_hunkModel;
+        BlameLineListModel m_blameModel;
 
         QString m_filePath;
         QString m_oldPath;
@@ -333,16 +321,11 @@ namespace gf::desktop
         bool m_showMarkdownRichDiff = true;
         int m_maxLineLength = 0;
         bool m_isBlameLoading = false;
-        // Lightweight fingerprint of the currently shown diff (no full FileDiff copy kept in RAM).
         std::optional<DiffFingerprint> m_lastFingerprint;
 
-        std::vector<HunkMeta> m_hunkMetas;
-        mutable QVariantList m_hunks;
-        mutable bool m_hunksDirty = false;
         QVariantList m_splitOverviewMarkers;
         QVariantList m_inlineOverviewMarkers;
         QVariantList m_hunkOverviewMarkers;
-        QVariantList m_blameLines;
         QVariantList m_markdownBlocks;
         QVariantList m_markdownToc;
         QString m_markdownSource;

@@ -37,6 +37,7 @@ namespace gf::desktop
             NewLineNumberRole,
             ContentRole,
             RichContentRole,
+            StyledContentRole,
             BgColorRole,
             FgColorRole
         };
@@ -70,6 +71,7 @@ namespace gf::desktop
         }
 
         [[nodiscard]] QString highlightedLineAt(std::size_t rowIdx) const;
+        [[nodiscard]] QString styledLineAt(std::size_t rowIdx) const;
 
     private:
         std::vector<gf::git::bo::DiffLine> m_lines;
@@ -78,5 +80,6 @@ namespace gf::desktop
         std::vector<gf::core::syntax::MarkdownLineState> m_mdStates;
 #endif
         mutable std::unordered_map<std::size_t, QString> m_richCache;
+        mutable std::unordered_map<std::size_t, QString> m_styledCache;
     };
 } // namespace gf::desktop

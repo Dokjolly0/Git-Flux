@@ -27,10 +27,10 @@ namespace gf::desktop
         return visualLen;
     }
 
-    /// Everything the view shows for a diff, built off the GUI thread: compact inline & split
-    /// rows (syntax highlighting is computed on demand in the models), overview markers,
-    /// hunk metadata (hunk cards are materialized lazily only when Hunk view is opened), and
-    /// for Markdown, the rendered document.
+    /// Everything the view shows for a diff, built off the GUI thread:
+    /// - Single `modelLines` backing store (zero string duplication across Inline, Split, and Hunk)
+    /// - Ultra-compact 12-byte index rows for Split and Hunk views
+    /// - Bounded resolution-merged overview markers
     struct DiffViewModel::PreparedDiff
     {
         bool prepared = false;
@@ -55,8 +55,8 @@ namespace gf::desktop
         std::vector<gf::git::bo::DiffLine> modelLines;
         std::vector<gf::core::syntax::MarkdownLineState> modelMdStates;
         std::vector<SplitDiffRow> splitRows;
-        std::vector<SplitMarkdownRowState> splitMdStates;
-        std::vector<HunkMeta> hunkMetas;
+        std::vector<HunkDiffRow> hunkRows;
+        int hunkCount = 0;
 
         QVariantList splitOverviewMarkers;
         QVariantList inlineOverviewMarkers;
@@ -88,12 +88,15 @@ namespace gf::desktop
         std::optional<PreparedDiff> prepared;
     };
 
-    /// Blame read and turned into view rows on the worker (highlighting included).
+    /// Compact interned blame rows built on the worker thread (syntax highlighting runs on demand in BlameLineListModel).
     struct DiffViewModel::BlameFetch
     {
         bool skipped = false;
         bool ok = false;
-        QVariantList lines;
+        std::vector<BlameCommitMeta> commits;
+        std::vector<BlameLineEntry> lines;
+        gf::core::syntax::Language language = gf::core::syntax::Language::Unknown;
+        std::vector<gf::core::syntax::MarkdownLineState> mdStates;
         int maxLineLength = 0;
         QString languageName;
         QString languageIcon;

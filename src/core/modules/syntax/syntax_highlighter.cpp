@@ -153,6 +153,53 @@ namespace gf::core::syntax
             html.append("</span>");
         }
 
+        void appendStyledTokenFont(std::string& html,
+                                   const TokenType type,
+                                   const std::string_view escaped)
+        {
+            if (type == TokenType::Whitespace || type == TokenType::PlainText)
+            {
+                html.append(escaped);
+                return;
+            }
+
+            const bool isBold = (type == TokenType::Keyword ||
+                                 type == TokenType::Type ||
+                                 type == TokenType::MarkdownHeading ||
+                                 type == TokenType::MarkdownMarker ||
+                                 type == TokenType::MarkdownBold);
+            const bool isItalic = (type == TokenType::Comment ||
+                                   type == TokenType::MarkdownItalic ||
+                                   type == TokenType::MarkdownQuote);
+
+            html.append("<font color=\"");
+            html.append(tokenColor(type));
+            html.append("\">");
+            if (isBold) html.append("<b>");
+            if (isItalic) html.append("<i>");
+            html.append(escaped);
+            if (isItalic) html.append("</i>");
+            if (isBold) html.append("</b>");
+            html.append("</font>");
+        }
+
+        std::string renderTokensToStyledText(const std::vector<Token>& tokens) noexcept
+        {
+            std::string html;
+            std::size_t estSize = 0;
+            for (const auto& [type, text] : tokens) estSize += text.size() * 2;
+            html.reserve(estSize + 32);
+
+            bool atLineStart = true;
+            for (const auto& [type, text] : tokens)
+            {
+                const std::string escaped = core::escapeHtmlWrapFriendly(text, atLineStart);
+                if (!text.empty()) atLineStart = false;
+                appendStyledTokenFont(html, type, escaped);
+            }
+            return html;
+        }
+
         std::string renderTokensToHtml(const std::vector<Token>& tokens) noexcept
         {
             std::string html;
@@ -662,6 +709,46 @@ namespace gf::core::syntax
                                 : tokenize(line, lang);
 
         return renderTokensToHtml(tokens);
+    }
+
+    std::string SyntaxHighlighter::highlightLineStyled(const std::string_view line, const Language lang) noexcept
+    {
+        MarkdownLineState localState{};
+        return highlightLineStyled(line, lang, localState);
+    }
+
+    std::string SyntaxHighlighter::highlightLineStyled(const std::string_view line,
+                                                       const Language lang,
+                                                       MarkdownLineState& mdState) noexcept
+    {
+        if (line.empty())
+        {
+            if (lang == Language::Markdown)
+            {
+                (void)tokenizeMarkdownLine(line, mdState);
+            }
+            return "";
+        }
+
+        if (constexpr std::size_t kMaxHighlightLineChars = 1024; line.size() > kMaxHighlightLineChars)
+        {
+            if (lang == Language::Markdown)
+            {
+                (void)tokenizeMarkdownLine(line, mdState);
+            }
+            if (constexpr std::size_t kMaxRenderLineChars = 4096; line.size() > kMaxRenderLineChars)
+            {
+                const std::size_t safeLen = clampUtf8Boundary(line, kMaxRenderLineChars);
+                return core::escapeHtmlWrapFriendly(line.substr(0, safeLen), true) + " \xE2\x80\xA6";
+            }
+            return core::escapeHtmlWrapFriendly(line, true);
+        }
+
+        const auto tokens = lang == Language::Markdown
+                                ? tokenizeMarkdownLine(line, mdState)
+                                : tokenize(line, lang);
+
+        return renderTokensToStyledText(tokens);
     }
 
     std::string SyntaxHighlighter::highlightCodeBlockHtml(const std::string_view codeText, const Language lang) noexcept

@@ -1,11 +1,10 @@
 #include "desktop/viewmodels/split_diff_list_model.hpp"
+#include "desktop/viewmodels/diff_line_list_model.hpp"
 
 namespace gf::desktop
 {
     namespace
     {
-        constexpr std::size_t kMaxCachedSplitRichCells = 512;
-
         [[nodiscard]] QString cellKindToString(const SplitCellKind kind)
         {
             switch (kind)
@@ -49,8 +48,9 @@ namespace gf::desktop
         }
     } // namespace
 
-    SplitDiffListModel::SplitDiffListModel(QObject* parent)
+    SplitDiffListModel::SplitDiffListModel(const DiffLineListModel* source, QObject* parent)
         : QAbstractListModel(parent)
+          , m_source(source)
     {
     }
 
@@ -63,52 +63,24 @@ namespace gf::desktop
         return static_cast<int>(m_rows.size());
     }
 
-    QString SplitDiffListModel::highlightCell(const std::size_t rowIdx, const bool isLeft) const
-    {
-        const auto& row = m_rows[rowIdx];
-        const SplitCellKind kind = isLeft ? row.leftKind : row.rightKind;
-        if (row.isHunkHeader || kind == SplitCellKind::Empty)
-        {
-            return {};
-        }
-
-        const bool sharedContext = (row.leftKind == SplitCellKind::Context && row.rightKind == SplitCellKind::Context);
-        const std::size_t cacheKey = (rowIdx << 1U) | (sharedContext || isLeft ? 0U : 1U);
-        if (const auto it = m_richCache.find(cacheKey); it != m_richCache.end())
-        {
-            return it->second;
-        }
-
-        const std::string& content = (sharedContext || isLeft) ? row.leftContent : row.rightContent;
-        std::string html;
-        if (m_language == gf::core::syntax::Language::Markdown && rowIdx < m_mdStates.size())
-        {
-            auto state = (sharedContext || isLeft) ? m_mdStates[rowIdx].leftState : m_mdStates[rowIdx].rightState;
-            html = gf::core::syntax::SyntaxHighlighter::highlightLine(content, m_language, state);
-        }
-        else
-        {
-            html = gf::core::syntax::SyntaxHighlighter::highlightLine(content, m_language);
-        }
-
-        if (m_richCache.size() >= kMaxCachedSplitRichCells)
-        {
-            m_richCache.clear();
-        }
-        QString result = QString::fromStdString(html);
-        m_richCache.emplace(cacheKey, result);
-        return result;
-    }
-
     QVariant SplitDiffListModel::data(const QModelIndex& index, int role) const
     {
-        if (!index.isValid() || index.row() < 0 || index.row() >= static_cast<int>(m_rows.size()))
+        if (!m_source || !index.isValid() || index.row() < 0 || index.row() >= static_cast<int>(m_rows.size()))
         {
             return {};
         }
 
-        const std::size_t rowIdx = static_cast<std::size_t>(index.row());
-        const auto& row = m_rows[rowIdx];
+        const auto& row = m_rows[static_cast<std::size_t>(index.row())];
+        const auto& flat = m_source->flatLines();
+
+        auto lineAt = [&](const int flatIdx) -> const gf::git::bo::DiffLine*
+        {
+            if (flatIdx < 0 || static_cast<std::size_t>(flatIdx) >= flat.size())
+            {
+                return nullptr;
+            }
+            return &flat[static_cast<std::size_t>(flatIdx)];
+        };
 
         switch (role)
         {
@@ -116,31 +88,51 @@ namespace gf::desktop
             return row.isHunkHeader;
 
         case HunkHeaderRole:
-            return row.isHunkHeader ? QString::fromStdString(row.leftContent) : QString{};
+            if (!row.isHunkHeader) return QString{};
+            if (const auto* l = lineAt(row.leftFlatIndex)) return QString::fromStdString(l->content);
+            return QString{};
 
         case LeftLineRole:
-            return (!row.isHunkHeader && row.leftLine > 0) ? QString::number(row.leftLine) : QString{};
+            if (row.isHunkHeader || row.leftKind == SplitCellKind::Empty) return QString{};
+            if (const auto* l = lineAt(row.leftFlatIndex); l && l->oldLineNumber.has_value())
+            {
+                return QString::number(*l->oldLineNumber);
+            }
+            return QString{};
 
         case RightLineRole:
-            return (!row.isHunkHeader && row.rightLine > 0) ? QString::number(row.rightLine) : QString{};
+            if (row.isHunkHeader || row.rightKind == SplitCellKind::Empty) return QString{};
+            if (const auto* l = lineAt(row.rightFlatIndex); l && l->newLineNumber.has_value())
+            {
+                return QString::number(*l->newLineNumber);
+            }
+            return QString{};
 
         case LeftContentRole:
             if (row.isHunkHeader || row.leftKind == SplitCellKind::Empty) return QString{};
-            return QString::fromStdString(row.leftContent);
+            if (const auto* l = lineAt(row.leftFlatIndex)) return QString::fromStdString(l->content);
+            return QString{};
 
         case RightContentRole:
             if (row.isHunkHeader || row.rightKind == SplitCellKind::Empty) return QString{};
-            if (row.leftKind == SplitCellKind::Context && row.rightKind == SplitCellKind::Context)
-            {
-                return QString::fromStdString(row.leftContent);
-            }
-            return QString::fromStdString(row.rightContent);
+            if (const auto* l = lineAt(row.rightFlatIndex)) return QString::fromStdString(l->content);
+            return QString{};
 
         case LeftRichContentRole:
-            return highlightCell(rowIdx, true);
+            if (row.isHunkHeader || row.leftKind == SplitCellKind::Empty || row.leftFlatIndex < 0) return QString{};
+            return m_source->highlightedLineAt(static_cast<std::size_t>(row.leftFlatIndex));
 
         case RightRichContentRole:
-            return highlightCell(rowIdx, false);
+            if (row.isHunkHeader || row.rightKind == SplitCellKind::Empty || row.rightFlatIndex < 0) return QString{};
+            return m_source->highlightedLineAt(static_cast<std::size_t>(row.rightFlatIndex));
+
+        case LeftStyledContentRole:
+            if (row.isHunkHeader || row.leftKind == SplitCellKind::Empty || row.leftFlatIndex < 0) return QString{};
+            return m_source->styledLineAt(static_cast<std::size_t>(row.leftFlatIndex));
+
+        case RightStyledContentRole:
+            if (row.isHunkHeader || row.rightKind == SplitCellKind::Empty || row.rightFlatIndex < 0) return QString{};
+            return m_source->styledLineAt(static_cast<std::size_t>(row.rightFlatIndex));
 
         case LeftKindRole:
             return row.isHunkHeader ? QStringLiteral("header") : cellKindToString(row.leftKind);
@@ -176,6 +168,8 @@ namespace gf::desktop
             {RightContentRole, "rightContent"},
             {LeftRichContentRole, "leftRichContent"},
             {RightRichContentRole, "rightRichContent"},
+            {LeftStyledContentRole, "leftStyledContent"},
+            {RightStyledContentRole, "rightStyledContent"},
             {LeftKindRole, "leftKind"},
             {RightKindRole, "rightKind"},
             {LeftBgColorRole, "leftBgColor"},
@@ -185,33 +179,24 @@ namespace gf::desktop
         };
     }
 
-    void SplitDiffListModel::setRows(std::vector<SplitDiffRow> rows,
-                                     gf::core::syntax::Language language,
-                                     std::vector<SplitMarkdownRowState> mdStates)
+    void SplitDiffListModel::setRows(std::vector<SplitDiffRow> rows)
     {
         beginResetModel();
-        m_richCache.clear();
         m_rows = std::move(rows);
-        m_language = language;
-        m_mdStates = std::move(mdStates);
         endResetModel();
     }
 
     void SplitDiffListModel::clear()
     {
         beginResetModel();
-        m_richCache.clear();
         m_rows.clear();
         m_rows.shrink_to_fit();
-        m_mdStates.clear();
-        m_mdStates.shrink_to_fit();
-        m_language = gf::core::syntax::Language::Unknown;
         endResetModel();
     }
 
     std::optional<QString> SplitDiffListModel::extractCellText(const int row, const bool isLeft) const
     {
-        if (row < 0 || row >= static_cast<int>(m_rows.size()))
+        if (!m_source || row < 0 || row >= static_cast<int>(m_rows.size()))
         {
             return std::nullopt;
         }
@@ -221,14 +206,16 @@ namespace gf::desktop
             return std::nullopt;
         }
         const SplitCellKind kind = isLeft ? r.leftKind : r.rightKind;
-        if (kind == SplitCellKind::Empty)
+        const int flatIdx = isLeft ? r.leftFlatIndex : r.rightFlatIndex;
+        if (kind == SplitCellKind::Empty || flatIdx < 0)
         {
             return std::nullopt;
         }
-        if (isLeft || (r.leftKind == SplitCellKind::Context && r.rightKind == SplitCellKind::Context))
+        const auto& flat = m_source->flatLines();
+        if (static_cast<std::size_t>(flatIdx) >= flat.size())
         {
-            return QString::fromStdString(r.leftContent);
+            return std::nullopt;
         }
-        return QString::fromStdString(r.rightContent);
+        return QString::fromStdString(flat[static_cast<std::size_t>(flatIdx)].content);
     }
 } // namespace gf::desktop

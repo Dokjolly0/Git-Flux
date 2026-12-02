@@ -56,8 +56,8 @@ TEST_CASE (
     CHECK(diffVm.isEmpty());
     CHECK_FALSE(diffVm.isBinary());
     CHECK(diffVm.splitModel()->rowCount() == 0);
-    CHECK(diffVm.hunks().isEmpty());
-    CHECK(diffVm.blameLines().isEmpty());
+    CHECK(diffVm.hunksModel()->rowCount() == 0);
+    CHECK(diffVm.blameModel()->rowCount() == 0);
 
     QSignalSpy modeSpy(&diffVm, &DiffViewModel::viewModeChanged);
 
@@ -298,17 +298,23 @@ TEST_CASE (
 
     auto* model = diffVm.linesModel();
     auto* splitModel = diffVm.splitModel();
-    CHECK(diffVm.hunks().size() == 50);
+    auto* hunkModel = diffVm.hunksModel();
+    CHECK(hunkModel->hunkCount() == 50);
+    CHECK(hunkModel->rowCount() == 5100); // 50 headers + 5000 lines + 50 footers
     CHECK(splitModel->rowCount() > 50);
     CHECK(model->rowCount() == 5050); // 50 headers + 5000 lines
     CHECK(model->data(model->index(0, 0), DiffLineListModel::LineKindRole).toString() == "header");
 
-    // Inline and split views produce the same highlighted text on demand
+    // Inline, split, and hunk views share the same on-demand highlighted text (both Rich HTML and StyledText)
     const auto inlineRich = model->data(model->index(1, 0), DiffLineListModel::RichContentRole).toString();
+    const auto inlineStyled = model->data(model->index(1, 0), DiffLineListModel::StyledContentRole).toString();
     CHECK(inlineRich.contains("<span"));
-    const auto firstHunkLines = diffVm.hunks().at(0).toMap().value("lines").toList();
-    CHECK(firstHunkLines.at(0).toMap().value("richContent").toString() == inlineRich);
+    CHECK(inlineStyled.contains("<font color="));
+    CHECK(hunkModel->data(hunkModel->index(0, 0), HunkDiffListModel::RowTypeRole).toString() == "cardHeader");
+    CHECK(hunkModel->data(hunkModel->index(1, 0), HunkDiffListModel::RichContentRole).toString() == inlineRich);
+    CHECK(hunkModel->data(hunkModel->index(1, 0), HunkDiffListModel::StyledContentRole).toString() == inlineStyled);
     CHECK(splitModel->data(splitModel->index(1, 0), SplitDiffListModel::LeftRichContentRole).toString() == inlineRich);
+    CHECK(splitModel->data(splitModel->index(1, 0), SplitDiffListModel::LeftStyledContentRole).toString() == inlineStyled);
     CHECK(diffVm.maxLineLength() > 50);
 
     SECTION("reloading an unchanged diff keeps the current view") {
@@ -326,7 +332,8 @@ TEST_CASE (
         REQUIRE(diffVm.waitForIdle());
         CHECK(loadedSpy.count() == 1);
         CHECK(model->rowCount() == 22);
-        CHECK(diffVm.hunks().size() == 2);
+        CHECK(hunkModel->hunkCount() == 2);
+        CHECK(hunkModel->rowCount() == 24); // 2 headers + 20 lines + 2 footers
     }
 
     SECTION("diffs over the render cap are truncated in every view") {
@@ -335,12 +342,14 @@ TEST_CASE (
         REQUIRE(diffVm.waitForIdle());
         CHECK(diffVm.isTruncated());
         CHECK(diffVm.totalDiffLines() == 6000);
-        CHECK(diffVm.hunks().size() == 50);
+        CHECK(hunkModel->hunkCount() == 50);
         CHECK(model->rowCount() == 5051); // + truncation notice
         const auto notice = model->data(model->index(5050, 0), DiffLineListModel::ContentRole).toString();
         CHECK(notice.contains("truncated"));
         const int lastSplitRow = splitModel->rowCount() - 1;
         CHECK(splitModel->data(splitModel->index(lastSplitRow, 0), SplitDiffListModel::HunkHeaderRole).toString().contains("truncated"));
+        const int lastHunkRow = hunkModel->rowCount() - 1;
+        CHECK(hunkModel->data(hunkModel->index(lastHunkRow, 0), HunkDiffListModel::HeaderTextRole).toString().contains("truncated"));
     }
 
     SECTION("custom and unlimited maxDiffLines control truncation dynamically") {
@@ -357,6 +366,36 @@ TEST_CASE (
         CHECK(diffVm.maxDiffLines() == 0);
         CHECK_FALSE(diffVm.isTruncated());
         CHECK(model->rowCount() == 6060); // 60 headers + 6000 lines
+        CHECK(hunkModel->hunkCount() == 60);
+    }
+
+    SECTION("blame uses virtualized BlameLineListModel and releases memory when leaving blame mode") {
+        mockOps.blameToReturn.clear();
+        mockOps.blameToReturn.reserve(250);
+        for (int i = 0; i < 250; ++i)
+        {
+            mockOps.blameToReturn.push_back(gf::git::bo::BlameLine{
+                .commitSha = (i % 2 == 0) ? "aaaa1111bbbb2222" : "cccc3333dddd4444",
+                .shortSha = (i % 2 == 0) ? "aaaa111" : "cccc333",
+                .author = (i % 2 == 0) ? "Alice" : "Bob",
+                .authorEmail = (i % 2 == 0) ? "alice@example.com" : "bob@example.com",
+                .date = "2026-01-01",
+                .lineNumber = i + 1,
+                .content = "int value_" + std::to_string(i) + " = 42;"
+            });
+        }
+        diffVm.setViewMode("blame");
+        REQUIRE(diffVm.waitForIdle());
+        auto* blameModel = diffVm.blameModel();
+        REQUIRE(blameModel->rowCount() == 250);
+        CHECK(blameModel->data(blameModel->index(0, 0), BlameLineListModel::AuthorRole).toString() == "Alice");
+        CHECK(blameModel->data(blameModel->index(1, 0), BlameLineListModel::AuthorRole).toString() == "Bob");
+        CHECK(blameModel->data(blameModel->index(0, 0), BlameLineListModel::StyledContentRole).toString().contains("<font color="));
+        CHECK(diffVm.extractSelectedText("blame", 0, 0, 0, 100) == "int value_0 = 42;");
+
+        // Leaving blame mode immediately frees blame rows
+        diffVm.setViewMode("split");
+        CHECK(blameModel->rowCount() == 0);
     }
 
     std::error_code ec;

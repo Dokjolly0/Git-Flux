@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace gf::desktop
 {
@@ -575,8 +576,7 @@ namespace gf::desktop
         {
             m_blameRequest.invalidate();
             m_isBlameLoading = false;
-            m_blameLines.clear();
-            m_blameLines.squeeze();
+            m_blameModel.clear();
             emit blameLoaded();
             return false;
         }
@@ -613,43 +613,71 @@ namespace gf::desktop
                                 const auto langInfo = gf::core::syntax::LanguageDetector::detect(path);
                                 fetch.languageName = QString::fromStdString(langInfo.name);
                                 fetch.languageIcon = QString::fromStdString(langInfo.icon);
+                                fetch.language = langInfo.language;
+                                const bool isMd = (langInfo.language == gf::core::syntax::Language::Markdown);
 
                                 const std::size_t lineCap = (maxDiffLines <= 0)
                                     ? std::numeric_limits<std::size_t>::max()
                                     : static_cast<std::size_t>(maxDiffLines);
                                 const std::size_t count = std::min(result->size(), lineCap);
-                                fetch.lines.reserve(static_cast<qsizetype>(count));
+                                fetch.lines.reserve(count);
+                                if (isMd)
+                                {
+                                    fetch.mdStates.reserve(count);
+                                }
+
+                                // Intern unique commit metadata once per commit SHA (~98% RAM reduction on large files).
+                                std::unordered_map<std::string, std::uint32_t> commitIndexBySha;
                                 gf::core::syntax::MarkdownLineState mdState{};
                                 for (std::size_t idx = 0; idx < count; ++idx)
                                 {
-                                    if ((idx & 63U) == 0 && !isCurrent())
+                                    if ((idx & 255U) == 0 && !isCurrent())
                                     {
                                         fetch.skipped = true;
+                                        fetch.commits.clear();
                                         fetch.lines.clear();
+                                        fetch.mdStates.clear();
                                         return fetch;
                                     }
-                                    const auto& bl = (*result)[idx];
+                                    auto& bl = (*result)[idx];
                                     fetch.maxLineLength = std::max(
                                         fetch.maxLineLength, computeVisualLineLength(bl.content));
 
-                                    QVariantMap map;
-                                    map[QStringLiteral("commitSha")] = QString::fromStdString(bl.commitSha);
-                                    map[QStringLiteral("shortSha")] = QString::fromStdString(bl.shortSha);
-                                    map[QStringLiteral("author")] = QString::fromStdString(bl.author);
-                                    map[QStringLiteral("authorEmail")] = QString::fromStdString(bl.authorEmail);
-                                    map[QStringLiteral("date")] = QString::fromStdString(bl.date);
-                                    map[QStringLiteral("lineNumber")] = bl.lineNumber;
-                                    map[QStringLiteral("content")] = QString::fromStdString(bl.content);
-                                    map[QStringLiteral("richContent")] = QString::fromStdString(
-                                        gf::core::syntax::SyntaxHighlighter::highlightLine(
-                                            bl.content, langInfo.language, mdState));
-                                    map[QStringLiteral("avatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(
-                                        QString::fromStdString(bl.author), QString::fromStdString(bl.authorEmail));
-                                    map[QStringLiteral("initials")] = AuthorAvatarHelper::computeInitials(
-                                        QString::fromStdString(bl.author));
-                                    map[QStringLiteral("color")] = AuthorAvatarHelper::computeColorForKey(
-                                        QString::fromStdString(bl.author));
-                                    fetch.lines.append(map);
+                                    std::uint32_t commitIdx = 0;
+                                    if (const auto it = commitIndexBySha.find(bl.commitSha); it != commitIndexBySha.end())
+                                    {
+                                        commitIdx = it->second;
+                                    }
+                                    else
+                                    {
+                                        commitIdx = static_cast<std::uint32_t>(fetch.commits.size());
+                                        commitIndexBySha.emplace(bl.commitSha, commitIdx);
+                                        const QString authorQ = QString::fromStdString(bl.author);
+                                        const QString emailQ = QString::fromStdString(bl.authorEmail);
+                                        fetch.commits.push_back(BlameCommitMeta{
+                                            .commitSha = QString::fromStdString(bl.commitSha),
+                                            .shortSha = QString::fromStdString(bl.shortSha),
+                                            .author = authorQ,
+                                            .authorEmail = emailQ,
+                                            .date = QString::fromStdString(bl.date),
+                                            .avatarUrl = AuthorAvatarHelper::computeAvatarUrl(authorQ, emailQ),
+                                            .initials = AuthorAvatarHelper::computeInitials(authorQ),
+                                            .color = AuthorAvatarHelper::computeColorForKey(authorQ)
+                                        });
+                                    }
+
+                                    if (isMd)
+                                    {
+                                        fetch.mdStates.push_back(mdState);
+                                        (void)gf::core::syntax::SyntaxHighlighter::tokenizeMarkdownLine(
+                                            bl.content, mdState);
+                                    }
+
+                                    fetch.lines.push_back(BlameLineEntry{
+                                        .commitIndex = commitIdx,
+                                        .lineNumber = bl.lineNumber,
+                                        .content = std::move(bl.content)
+                                    });
                                 }
                                 return fetch;
                             },
@@ -660,14 +688,19 @@ namespace gf::desktop
                                     return;
                                 }
                                 m_isBlameLoading = false;
-                                m_blameLines.clear();
-                                m_blameLines.squeeze();
                                 if (fetch.ok)
                                 {
                                     m_languageName = fetch.languageName;
                                     m_languageIcon = fetch.languageIcon;
-                                    m_blameLines = std::move(fetch.lines);
-                                    m_maxLineLength = fetch.maxLineLength;
+                                    m_blameModel.setRows(std::move(fetch.commits),
+                                                         std::move(fetch.lines),
+                                                         fetch.language,
+                                                         std::move(fetch.mdStates));
+                                    m_maxLineLength = std::max(m_maxLineLength, fetch.maxLineLength);
+                                }
+                                else
+                                {
+                                    m_blameModel.clear();
                                 }
                                 emit blameLoaded();
                             });

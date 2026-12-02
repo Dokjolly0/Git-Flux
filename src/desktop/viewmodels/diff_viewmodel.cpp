@@ -22,17 +22,9 @@ namespace gf::desktop
     {
         constexpr double kDiffRowHeight = 20.0;
         constexpr double kDiffHeaderHeight = 28.0;
-        constexpr double kHunkCardPadding = 8.0;
-        constexpr double kHunkCardHeaderHeight = 30.0;
-        constexpr double kHunkCardColSpacing = 4.0;
-        constexpr double kHunkCardListSpacing = 12.0;
-        constexpr std::size_t kMaxHunkCardLines = 300;
-
-        struct PreparedLineRef
-        {
-            const gf::git::bo::DiffLine* raw = nullptr;
-            gf::core::syntax::MarkdownLineState mdState{};
-        };
+        constexpr double kHunkCardHeaderRowHeight = 42.0;
+        constexpr double kHunkCardFooterRowHeight = 20.0;
+        constexpr double kOverviewResolutionBuckets = 800.0;
 
         struct OverviewSpan
         {
@@ -65,20 +57,45 @@ namespace gf::desktop
             {
                 return result;
             }
-            result.reserve(static_cast<qsizetype>(oldSpans.size() + newSpans.size()));
-            auto appendSide = [&](const std::vector<OverviewSpan>& spans, const QString& side)
+            // Coalesce sub-pixel spans so even 50,000-line alternating diffs stay bounded to ~800 markers.
+            const double minRatioGap = 1.0 / kOverviewResolutionBuckets;
+            auto appendMergedSide = [&](const std::vector<OverviewSpan>& spans, const QString& side)
             {
-                for (const auto& s : spans)
+                double curStart = -1.0;
+                double curEnd = -1.0;
+                auto flush = [&]()
                 {
+                    if (curStart < 0.0) return;
                     QVariantMap m;
-                    m[QStringLiteral("start")] = std::clamp(s.startPx / totalHeightPx, 0.0, 1.0);
-                    m[QStringLiteral("end")] = std::clamp(s.endPx / totalHeightPx, 0.0, 1.0);
+                    m[QStringLiteral("start")] = curStart;
+                    m[QStringLiteral("end")] = curEnd;
                     m[QStringLiteral("side")] = side;
                     result.append(m);
+                };
+                for (const auto& s : spans)
+                {
+                    const double st = std::clamp(s.startPx / totalHeightPx, 0.0, 1.0);
+                    const double en = std::clamp(s.endPx / totalHeightPx, st, 1.0);
+                    if (curStart < 0.0)
+                    {
+                        curStart = st;
+                        curEnd = en;
+                    }
+                    else if ((st - curEnd) <= minRatioGap)
+                    {
+                        curEnd = std::max(curEnd, en);
+                    }
+                    else
+                    {
+                        flush();
+                        curStart = st;
+                        curEnd = en;
+                    }
                 }
+                flush();
             };
-            appendSide(oldSpans, QStringLiteral("old"));
-            appendSide(newSpans, QStringLiteral("new"));
+            appendMergedSide(oldSpans, QStringLiteral("old"));
+            appendMergedSide(newSpans, QStringLiteral("new"));
             return result;
         }
 
@@ -201,43 +218,11 @@ namespace gf::desktop
             return before;
         }
 
-        void accumulateHunkOverview(const std::vector<PreparedLineRef>& preparedLines,
-                                    const bool hasExistingHunks,
-                                    double& hunkY,
-                                    std::vector<OverviewSpan>& hunkOldSpans,
-                                    std::vector<OverviewSpan>& hunkNewSpans)
-        {
-            if (hasExistingHunks) hunkY += kHunkCardListSpacing;
-            hunkY += kHunkCardPadding + kHunkCardHeaderHeight;
-
-            std::size_t hunkCardLineCount = 0;
-            for (const auto& prep : preparedLines)
-            {
-                if (hunkCardLineCount >= kMaxHunkCardLines)
-                {
-                    break;
-                }
-                const auto& line = *prep.raw;
-                hunkY += kHunkCardColSpacing;
-                if (line.kind == gf::git::bo::DiffLineKind::Deletion)
-                {
-                    appendOverviewSpan(hunkOldSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
-                }
-                else if (line.kind == gf::git::bo::DiffLineKind::Addition)
-                {
-                    appendOverviewSpan(hunkNewSpans, hunkY, hunkY + kDiffRowHeight, kHunkCardColSpacing + 0.01);
-                }
-                hunkY += kDiffRowHeight;
-                ++hunkCardLineCount;
-            }
-            hunkY += kHunkCardPadding;
-        }
-
-        void appendHunkSplitRows(const std::string& hunkHeader,
-                                 const std::vector<PreparedLineRef>& preparedLines,
-                                 const bool isMd,
+        void appendHunkSplitRows(const int flatHeaderIdx,
+                                 const std::vector<gf::git::bo::DiffLine>& flatLines,
+                                 const int firstLineIdx,
+                                 const int lineCount,
                                  std::vector<SplitDiffRow>& splitRows,
-                                 std::vector<SplitMarkdownRowState>& splitMdStates,
                                  double& splitY,
                                  std::vector<OverviewSpan>& splitOldSpans,
                                  std::vector<OverviewSpan>& splitNewSpans)
@@ -246,19 +231,13 @@ namespace gf::desktop
                 .isHunkHeader = true,
                 .leftKind = SplitCellKind::Empty,
                 .rightKind = SplitCellKind::Empty,
-                .leftLine = 0,
-                .rightLine = 0,
-                .leftContent = hunkHeader,
-                .rightContent = {}
+                .leftFlatIndex = flatHeaderIdx,
+                .rightFlatIndex = -1
             });
-            if (isMd)
-            {
-                splitMdStates.push_back(SplitMarkdownRowState{});
-            }
             splitY += kDiffHeaderHeight;
 
-            std::vector<const PreparedLineRef*> pendingDeletions;
-            std::vector<const PreparedLineRef*> pendingAdditions;
+            std::vector<int> pendingDeletions;
+            std::vector<int> pendingAdditions;
 
             auto flushPending = [&]()
             {
@@ -266,70 +245,47 @@ namespace gf::desktop
                 for (std::size_t i = 0; i < maxLen; ++i)
                 {
                     SplitDiffRow row{};
-                    SplitMarkdownRowState mdRow{};
-
                     if (i < pendingDeletions.size())
                     {
-                        const auto& del = *pendingDeletions[i];
                         row.leftKind = SplitCellKind::Deletion;
-                        row.leftLine = del.raw->oldLineNumber.value_or(0);
-                        row.leftContent = del.raw->content;
-                        mdRow.leftState = del.mdState;
+                        row.leftFlatIndex = pendingDeletions[i];
                         appendOverviewSpan(splitOldSpans, splitY, splitY + kDiffRowHeight);
                     }
-
                     if (i < pendingAdditions.size())
                     {
-                        const auto& add = *pendingAdditions[i];
                         row.rightKind = SplitCellKind::Addition;
-                        row.rightLine = add.raw->newLineNumber.value_or(0);
-                        row.rightContent = add.raw->content;
-                        mdRow.rightState = add.mdState;
+                        row.rightFlatIndex = pendingAdditions[i];
                         appendOverviewSpan(splitNewSpans, splitY, splitY + kDiffRowHeight);
                     }
-
-                    splitRows.push_back(std::move(row));
-                    if (isMd)
-                    {
-                        splitMdStates.push_back(mdRow);
-                    }
+                    splitRows.push_back(row);
                     splitY += kDiffRowHeight;
                 }
                 pendingDeletions.clear();
                 pendingAdditions.clear();
             };
 
-            for (const auto& prep : preparedLines)
+            for (int i = 0; i < lineCount; ++i)
             {
-                const auto& line = *prep.raw;
-                if (line.kind == gf::git::bo::DiffLineKind::Deletion)
+                const int flatIdx = firstLineIdx + i;
+                const auto kind = flatLines[static_cast<std::size_t>(flatIdx)].kind;
+                if (kind == gf::git::bo::DiffLineKind::Deletion)
                 {
-                    pendingDeletions.push_back(&prep);
+                    pendingDeletions.push_back(flatIdx);
                 }
-                else if (line.kind == gf::git::bo::DiffLineKind::Addition)
+                else if (kind == gf::git::bo::DiffLineKind::Addition)
                 {
-                    pendingAdditions.push_back(&prep);
+                    pendingAdditions.push_back(flatIdx);
                 }
-                else if (line.kind == gf::git::bo::DiffLineKind::Context)
+                else if (kind == gf::git::bo::DiffLineKind::Context)
                 {
                     flushPending();
-                    // Context rows store text once in leftContent; SplitDiffListModel serves it for both sides.
                     splitRows.push_back(SplitDiffRow{
                         .isHunkHeader = false,
                         .leftKind = SplitCellKind::Context,
                         .rightKind = SplitCellKind::Context,
-                        .leftLine = line.oldLineNumber.value_or(0),
-                        .rightLine = line.newLineNumber.value_or(0),
-                        .leftContent = line.content,
-                        .rightContent = {}
+                        .leftFlatIndex = flatIdx,
+                        .rightFlatIndex = flatIdx
                     });
-                    if (isMd)
-                    {
-                        splitMdStates.push_back(SplitMarkdownRowState{
-                            .leftState = prep.mdState,
-                            .rightState = prep.mdState
-                        });
-                    }
                     splitY += kDiffRowHeight;
                 }
             }
@@ -387,7 +343,9 @@ namespace gf::desktop
           , m_diffService(diffService)
           , m_instanceId(DiffImageStore::instance().allocateInstanceId())
           , m_linesModel(this)
-          , m_splitModel(this)
+          , m_splitModel(&m_linesModel, this)
+          , m_hunkModel(&m_linesModel, this)
+          , m_blameModel(this)
           , m_readExecutor(std::make_unique<SerialGitExecutor>())
     {
     }
@@ -432,105 +390,21 @@ namespace gf::desktop
         return waitUntilIdle(timeoutMs, [this]() { return !m_isLoading && !m_isBlameLoading; });
     }
 
-    QVariantList DiffViewModel::hunks() const
-    {
-        ensureHunksBuilt();
-        return m_hunks;
-    }
-
-    void DiffViewModel::ensureHunksBuilt() const
-    {
-        if (!m_hunksDirty)
-        {
-            return;
-        }
-        m_hunksDirty = false;
-        m_hunks.clear();
-
-        const auto& flat = m_linesModel.flatLines();
-        if (m_hunkMetas.empty() || flat.empty())
-        {
-            m_hunks.squeeze();
-            return;
-        }
-
-        m_hunks.reserve(static_cast<qsizetype>(m_hunkMetas.size()));
-        for (const auto& meta : m_hunkMetas)
-        {
-            if (meta.flatHeaderIndex >= flat.size())
-            {
-                continue;
-            }
-            QVariantMap hMap;
-            hMap[QStringLiteral("header")] = QString::fromStdString(flat[meta.flatHeaderIndex].content);
-            hMap[QStringLiteral("oldStartLine")] = meta.oldStartLine;
-            hMap[QStringLiteral("oldCount")] = meta.oldCount;
-            hMap[QStringLiteral("newStartLine")] = meta.newStartLine;
-            hMap[QStringLiteral("newCount")] = meta.newCount;
-
-            const std::size_t lineStart = meta.flatHeaderIndex + 1;
-            const std::size_t available = (lineStart < flat.size())
-                ? std::min(meta.lineCount, flat.size() - lineStart)
-                : 0;
-            const std::size_t capped = std::min(available, kMaxHunkCardLines);
-
-            QVariantList hLines;
-            hLines.reserve(static_cast<qsizetype>(capped));
-            for (std::size_t i = 0; i < capped; ++i)
-            {
-                const std::size_t flatIdx = lineStart + i;
-                const auto& line = flat[flatIdx];
-
-                QString kindStr = QStringLiteral("context");
-                QString bgCol = QStringLiteral("transparent");
-                QString fgCol = QStringLiteral("#E6EDF3");
-                if (line.kind == gf::git::bo::DiffLineKind::Addition)
-                {
-                    kindStr = QStringLiteral("addition");
-                    bgCol = QStringLiteral("#12261E");
-                    fgCol = QStringLiteral("#7EE787");
-                }
-                else if (line.kind == gf::git::bo::DiffLineKind::Deletion)
-                {
-                    kindStr = QStringLiteral("deletion");
-                    bgCol = QStringLiteral("#291518");
-                    fgCol = QStringLiteral("#FFA198");
-                }
-
-                QVariantMap lMap;
-                lMap[QStringLiteral("kind")] = kindStr;
-                lMap[QStringLiteral("oldLineNumber")] = line.oldLineNumber.has_value()
-                    ? QString::number(*line.oldLineNumber) : QString();
-                lMap[QStringLiteral("newLineNumber")] = line.newLineNumber.has_value()
-                    ? QString::number(*line.newLineNumber) : QString();
-                lMap[QStringLiteral("content")] = QString::fromStdString(line.content);
-                lMap[QStringLiteral("richContent")] = m_linesModel.highlightedLineAt(flatIdx);
-                lMap[QStringLiteral("bgColor")] = bgCol;
-                lMap[QStringLiteral("fgColor")] = fgCol;
-                hLines.append(lMap);
-            }
-            hMap[QStringLiteral("lines")] = hLines;
-            m_hunks.append(hMap);
-        }
-    }
-
     void DiffViewModel::setViewMode(const QString& mode)
     {
         if (m_viewMode == mode) return;
-        const bool wasHunk = (m_viewMode == QStringLiteral("hunk"));
+        const bool wasBlame = (m_viewMode == QStringLiteral("blame"));
         m_viewMode = mode;
 
-        if (wasHunk && m_viewMode != QStringLiteral("hunk"))
+        if (wasBlame && m_viewMode != QStringLiteral("blame"))
         {
-            // Release materialized hunk QVariantMaps as soon as the user leaves Hunk mode.
-            m_hunks.clear();
-            m_hunks.squeeze();
-            m_hunksDirty = !m_hunkMetas.empty();
+            cancelPendingBlame();
+            m_blameModel.clear();
         }
 
         emit viewModeChanged();
 
-        if (m_viewMode == QStringLiteral("blame") && m_blameLines.isEmpty() && !m_filePath.isEmpty())
+        if (m_viewMode == QStringLiteral("blame") && m_blameModel.rowCount() == 0 && !m_filePath.isEmpty())
         {
             loadBlame(m_currentRepoPath, m_currentRevision, m_filePath);
         }
@@ -646,34 +520,46 @@ namespace gf::desktop
         }
         if (target == QStringLiteral("hunk"))
         {
-            if (hunkIndex < 0 || static_cast<std::size_t>(hunkIndex) >= m_hunkMetas.size())
+            if (hunkIndex >= 0)
             {
-                return {};
-            }
-            const auto& meta = m_hunkMetas[static_cast<std::size_t>(hunkIndex)];
-            const auto& flat = m_linesModel.flatLines();
-            const std::size_t lineStart = meta.flatHeaderIndex + 1;
-            const std::size_t available = (lineStart < flat.size())
-                ? std::min(meta.lineCount, flat.size() - lineStart)
-                : 0;
-            const int cappedCount = static_cast<int>(std::min(available, kMaxHunkCardLines));
-            return extractRangeText(cappedCount, startRow, startCol, endRow, endCol,
-                                    [&flat, lineStart](int r) -> std::optional<QString>
-                                    {
-                                        const auto& line = flat[lineStart + static_cast<std::size_t>(r)];
-                                        if (line.kind == gf::git::bo::DiffLineKind::Header)
+                const auto& rows = m_hunkModel.rows();
+                int hunkFirstLineRow = -1;
+                int hunkLineCount = 0;
+                for (int i = 0; i < static_cast<int>(rows.size()); ++i)
+                {
+                    if (rows[static_cast<std::size_t>(i)].hunkIndex == hunkIndex &&
+                        rows[static_cast<std::size_t>(i)].type == HunkRowType::CodeLine)
+                    {
+                        if (hunkFirstLineRow < 0) hunkFirstLineRow = i;
+                        ++hunkLineCount;
+                    }
+                    else if (hunkFirstLineRow >= 0)
+                    {
+                        break;
+                    }
+                }
+                if (hunkFirstLineRow < 0 || hunkLineCount <= 0)
+                {
+                    return {};
+                }
+                return extractRangeText(hunkLineCount, startRow, startCol, endRow, endCol,
+                                        [this, hunkFirstLineRow](int r) -> std::optional<QString>
                                         {
-                                            return std::nullopt;
-                                        }
-                                        return QString::fromStdString(line.content);
+                                            return m_hunkModel.extractLineText(hunkFirstLineRow + r);
+                                        });
+            }
+            return extractRangeText(m_hunkModel.rowCount(), startRow, startCol, endRow, endCol,
+                                    [this](int r) -> std::optional<QString>
+                                    {
+                                        return m_hunkModel.extractLineText(r);
                                     });
         }
         if (target == QStringLiteral("blame"))
         {
-            return extractRangeText(static_cast<int>(m_blameLines.size()), startRow, startCol, endRow, endCol,
+            return extractRangeText(m_blameModel.rowCount(), startRow, startCol, endRow, endCol,
                                     [this](int r) -> std::optional<QString>
                                     {
-                                        return m_blameLines[r].toMap().value(QStringLiteral("content")).toString();
+                                        return m_blameModel.extractLineText(r);
                                     });
         }
         return {};
@@ -709,15 +595,15 @@ namespace gf::desktop
         const std::size_t expectedRows = std::min(totalAvailableLines, lineCap) + diff.hunks.size() + 1;
         out.modelLines.reserve(expectedRows);
         out.splitRows.reserve(expectedRows);
-        out.hunkMetas.reserve(diff.hunks.size());
+        out.hunkRows.reserve(expectedRows + diff.hunks.size());
         if (isMd)
         {
             out.modelMdStates.reserve(expectedRows);
-            out.splitMdStates.reserve(expectedRows);
         }
 
         std::size_t totalProcessedLines = 0;
         bool truncated = false;
+        int hunkIndex = 0;
 
         std::vector<OverviewSpan> splitOldSpans;
         std::vector<OverviewSpan> splitNewSpans;
@@ -732,9 +618,24 @@ namespace gf::desktop
             if (isCurrent && !isCurrent()) { out.prepared = false; return; }
             if (totalProcessedLines >= lineCap) { truncated = true; break; }
 
-            const std::size_t remaining = lineCap - totalProcessedLines;
-            std::vector<PreparedLineRef> preparedLines;
-            preparedLines.reserve(std::min(hunk.lines.size(), remaining));
+            const int flatHeaderIdx = static_cast<int>(out.modelLines.size());
+            out.modelLines.push_back(gf::git::bo::DiffLine{
+                .kind = gf::git::bo::DiffLineKind::Header,
+                .oldLineNumber = std::nullopt,
+                .newLineNumber = std::nullopt,
+                .content = hunk.header
+            });
+            if (isMd)
+            {
+                out.modelMdStates.push_back(gf::core::syntax::MarkdownLineState{});
+            }
+
+            out.hunkRows.push_back(HunkDiffRow{
+                .type = HunkRowType::CardHeader,
+                .hunkIndex = hunkIndex,
+                .flatIndex = flatHeaderIdx
+            });
+            hunkY += kHunkCardHeaderRowHeight;
 
             gf::core::syntax::MarkdownLineState oldMdState{};
             gf::core::syntax::MarkdownLineState newMdState{};
@@ -748,6 +649,9 @@ namespace gf::desktop
                 }
             }
 
+            const int firstLineIdx = static_cast<int>(out.modelLines.size());
+            int hunkProcessedCount = 0;
+
             for (const auto& line : hunk.lines)
             {
                 if (isCurrent && (totalProcessedLines & 255U) == 0 && !isCurrent())
@@ -758,54 +662,46 @@ namespace gf::desktop
                 if (totalProcessedLines >= lineCap) { truncated = true; break; }
 
                 out.maxLineLength = std::max(out.maxLineLength, computeVisualLineLength(line.content));
-                gf::core::syntax::MarkdownLineState stateBefore{};
+                const int flatLineIdx = static_cast<int>(out.modelLines.size());
+                out.modelLines.push_back(line);
                 if (isMd)
                 {
-                    stateBefore = advanceMarkdownLineState(line, newFileSeedStates, oldMdState, newMdState);
+                    out.modelMdStates.push_back(
+                        advanceMarkdownLineState(line, newFileSeedStates, oldMdState, newMdState));
                 }
 
-                preparedLines.push_back(PreparedLineRef{
-                    .raw = &line,
-                    .mdState = stateBefore
+                out.hunkRows.push_back(HunkDiffRow{
+                    .type = HunkRowType::CodeLine,
+                    .hunkIndex = hunkIndex,
+                    .flatIndex = flatLineIdx
                 });
+                if (line.kind == gf::git::bo::DiffLineKind::Deletion)
+                {
+                    appendOverviewSpan(hunkOldSpans, hunkY, hunkY + kDiffRowHeight);
+                }
+                else if (line.kind == gf::git::bo::DiffLineKind::Addition)
+                {
+                    appendOverviewSpan(hunkNewSpans, hunkY, hunkY + kDiffRowHeight);
+                }
+                hunkY += kDiffRowHeight;
+
+                ++hunkProcessedCount;
                 ++totalProcessedLines;
             }
 
-            const std::size_t flatHeaderIndex = out.modelLines.size();
-            out.modelLines.push_back(gf::git::bo::DiffLine{
-                .kind = gf::git::bo::DiffLineKind::Header,
-                .oldLineNumber = std::nullopt,
-                .newLineNumber = std::nullopt,
-                .content = hunk.header
+            out.hunkRows.push_back(HunkDiffRow{
+                .type = HunkRowType::CardFooter,
+                .hunkIndex = hunkIndex,
+                .flatIndex = -1
             });
-            if (isMd)
-            {
-                out.modelMdStates.push_back(gf::core::syntax::MarkdownLineState{});
-            }
-            for (const auto& prep : preparedLines)
-            {
-                out.modelLines.push_back(*prep.raw);
-                if (isMd)
-                {
-                    out.modelMdStates.push_back(prep.mdState);
-                }
-            }
+            hunkY += kHunkCardFooterRowHeight;
 
-            accumulateHunkOverview(preparedLines, !out.hunkMetas.empty(), hunkY, hunkOldSpans, hunkNewSpans);
-            out.hunkMetas.push_back(HunkMeta{
-                .oldStartLine = hunk.oldStartLine,
-                .oldCount = hunk.oldCount,
-                .newStartLine = hunk.newStartLine,
-                .newCount = hunk.newCount,
-                .flatHeaderIndex = flatHeaderIndex,
-                .lineCount = preparedLines.size()
-            });
-
-            appendHunkSplitRows(hunk.header, preparedLines, isMd,
-                                out.splitRows, out.splitMdStates,
-                                splitY, splitOldSpans, splitNewSpans);
+            appendHunkSplitRows(flatHeaderIdx, out.modelLines, firstLineIdx, hunkProcessedCount,
+                                out.splitRows, splitY, splitOldSpans, splitNewSpans);
+            ++hunkIndex;
         }
 
+        out.hunkCount = hunkIndex;
         out.isTruncated = truncated;
         if (truncated)
         {
@@ -814,21 +710,7 @@ namespace gf::desktop
                                             "... Diff truncated to %1 lines (change limit in Settings) ...")
                     .arg(maxDiffLines)
                     .toStdString();
-            out.splitRows.push_back(SplitDiffRow{
-                .isHunkHeader = true,
-                .leftKind = SplitCellKind::Empty,
-                .rightKind = SplitCellKind::Empty,
-                .leftLine = 0,
-                .rightLine = 0,
-                .leftContent = notice,
-                .rightContent = {}
-            });
-            if (isMd)
-            {
-                out.splitMdStates.push_back(SplitMarkdownRowState{});
-            }
-            splitY += kDiffHeaderHeight;
-
+            const int noticeIdx = static_cast<int>(out.modelLines.size());
             out.modelLines.push_back(gf::git::bo::DiffLine{
                 .kind = gf::git::bo::DiffLineKind::Header,
                 .oldLineNumber = std::nullopt,
@@ -839,6 +721,22 @@ namespace gf::desktop
             {
                 out.modelMdStates.push_back(gf::core::syntax::MarkdownLineState{});
             }
+
+            out.splitRows.push_back(SplitDiffRow{
+                .isHunkHeader = true,
+                .leftKind = SplitCellKind::Empty,
+                .rightKind = SplitCellKind::Empty,
+                .leftFlatIndex = noticeIdx,
+                .rightFlatIndex = -1
+            });
+            splitY += kDiffHeaderHeight;
+
+            out.hunkRows.push_back(HunkDiffRow{
+                .type = HunkRowType::CardHeader,
+                .hunkIndex = hunkIndex,
+                .flatIndex = noticeIdx
+            });
+            hunkY += kHunkCardHeaderRowHeight;
         }
 
         std::vector<OverviewSpan> inlineOldSpans;
@@ -907,15 +805,14 @@ namespace gf::desktop
                                        std::filesystem::exists(diskPath.parent_path(), ec);
         }
 
+        // Order matters: m_linesModel is the backing store referenced by m_splitModel and m_hunkModel.
+        m_splitModel.clear();
+        m_hunkModel.clear();
         m_linesModel.setRows(std::move(prepared.modelLines), prepared.language, std::move(prepared.modelMdStates));
-        m_splitModel.setRows(std::move(prepared.splitRows), prepared.language, std::move(prepared.splitMdStates));
-        m_hunkMetas = std::move(prepared.hunkMetas);
-        m_hunks.clear();
-        m_hunks.squeeze();
-        m_hunksDirty = !m_hunkMetas.empty();
+        m_splitModel.setRows(std::move(prepared.splitRows));
+        m_hunkModel.setRows(std::move(prepared.hunkRows), prepared.hunkCount);
 
-        m_blameLines.clear();
-        m_blameLines.squeeze();
+        m_blameModel.clear();
         m_maxLineLength = prepared.maxLineLength;
         m_splitOverviewMarkers = std::move(prepared.splitOverviewMarkers);
         m_inlineOverviewMarkers = std::move(prepared.inlineOverviewMarkers);
@@ -963,21 +860,16 @@ namespace gf::desktop
         m_maxLineLength = 0;
         m_isBlameLoading = false;
 
-        m_linesModel.clear();
         m_splitModel.clear();
-        m_hunkMetas.clear();
-        m_hunkMetas.shrink_to_fit();
-        m_hunks.clear();
-        m_hunks.squeeze();
-        m_hunksDirty = false;
+        m_hunkModel.clear();
+        m_linesModel.clear();
+        m_blameModel.clear();
         m_splitOverviewMarkers.clear();
         m_splitOverviewMarkers.squeeze();
         m_inlineOverviewMarkers.clear();
         m_inlineOverviewMarkers.squeeze();
         m_hunkOverviewMarkers.clear();
         m_hunkOverviewMarkers.squeeze();
-        m_blameLines.clear();
-        m_blameLines.squeeze();
         m_markdownBlocks.clear();
         m_markdownBlocks.squeeze();
         m_markdownToc.clear();
