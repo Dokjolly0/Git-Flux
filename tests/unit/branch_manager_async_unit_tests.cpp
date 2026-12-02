@@ -620,6 +620,40 @@ TEST_CASE (
         CHECK_FALSE(ffSpy.last().at(2).toBool());
     }
 
+    SECTION("switching repository clears stale file history path and commit search filter") {
+        gf::git::bl::GitBranchService branchService(mockOps);
+        gf::git::bl::GitHistoryService historyService(mockOps);
+        gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+        BranchManagerViewModel branchVm(branchService, historyService, remoteMergeService);
+
+        const auto repoA = std::filesystem::temp_directory_path() / "gf-switch-repo-a";
+        const auto repoB = std::filesystem::temp_directory_path() / "gf-switch-repo-b";
+        std::filesystem::create_directories(repoA);
+        std::filesystem::create_directories(repoB);
+
+        branchVm.setRepositoryPath(QString::fromStdString(repoA.string()));
+        REQUIRE(branchVm.waitForIdle());
+
+        // Activate a file history filter and a search filter on repoA
+        REQUIRE(branchVm.loadFileHistory("only-in-repo-a.cpp"));
+        REQUIRE(branchVm.waitForIdle());
+        REQUIRE(branchVm.fileHistoryPath() == "only-in-repo-a.cpp");
+        branchVm.commitHistory()->setSearchFilter("only-in-repo-a");
+        REQUIRE(branchVm.commitHistory()->searchFilter() == "only-in-repo-a");
+
+        // Switching to repoB must clear both so repoB's commits are not filtered out
+        QSignalSpy fileHistorySpy(&branchVm, &BranchManagerViewModel::fileHistoryPathChanged);
+        branchVm.setRepositoryPath(QString::fromStdString(repoB.string()));
+        CHECK(branchVm.fileHistoryPath().isEmpty());
+        CHECK(fileHistorySpy.count() >= 1);
+        CHECK(branchVm.commitHistory()->searchFilter().isEmpty());
+        REQUIRE(branchVm.waitForIdle());
+
+        std::error_code ecClean;
+        std::filesystem::remove_all(repoA, ecClean);
+        std::filesystem::remove_all(repoB, ecClean);
+    }
+
     std::error_code ec;
     std::filesystem::remove_all(repo, ec);
 }

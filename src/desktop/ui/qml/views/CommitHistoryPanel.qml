@@ -401,6 +401,9 @@ Rectangle {
         root.selectedFile = null;
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
+        if (root.sessionVm && root.sessionVm.commitDiffViewer) {
+            root.sessionVm.commitDiffViewer.clear();
+        }
     }
 
     Connections {
@@ -514,8 +517,8 @@ Rectangle {
         target: root.sessionVm
 
         function onActiveTabChanged() {
-            root.isDiffOpen = false;
-            root.selectedFile = null;
+            root.closeFileDiff();
+            commitGraphTable.clearFilterText();
             root.autoSelectFirstCommit();
         }
     }

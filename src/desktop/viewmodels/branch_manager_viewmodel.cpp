@@ -118,10 +118,17 @@ namespace gf::desktop
             m_remoteUrl.clear();
             m_remotes.clear();
             m_isDetached = false;
+            const bool hadFileHistory = !m_fileHistoryPath.isEmpty();
+            m_fileHistoryPath.clear();
+            m_commitHistoryModel.setSearchFilter({});
             m_branchListModel.setBranches({});
             m_commitHistoryModel.setKnownRemotes({});
             m_commitHistoryModel.setCommits({});
             resetMultiSelectionState();
+            if (hadFileHistory)
+            {
+                emit fileHistoryPathChanged();
+            }
             emit currentBranchChanged();
             emit remoteUrlChanged();
             return;
@@ -133,6 +140,10 @@ namespace gf::desktop
             // Results still in flight for the previous repository must be discarded.
             ++m_generation;
             m_repoPath = newPath;
+            const bool hadFileHistory = !m_fileHistoryPath.isEmpty();
+            m_fileHistoryPath.clear();
+            m_commitHistoryModel.setSearchFilter({});
+            m_commitHistoryModel.setCommits({});
             m_commitFilesRequest.invalidate();
             m_multiCommitFilesRequest.invalidate();
             m_fileHistoryRequest.invalidate();
@@ -141,6 +152,10 @@ namespace gf::desktop
             resetMultiSelectionState();
             m_headSha.clear(); // another repository's HEAD is not a "move"
             m_followHeadPending = false;
+            if (hadFileHistory)
+            {
+                emit fileHistoryPathChanged();
+            }
         }
         refresh();
     }

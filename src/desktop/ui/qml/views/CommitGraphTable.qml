@@ -328,10 +328,12 @@ ColumnLayout {
                 }
             }
 
-            // Empty state notice
+            // Empty / Loading state notice
             Rectangle {
+                id: emptyHistoryNotice
                 anchors.centerIn: parent
                 visible: commitTableListView.count === 0
+                readonly property bool isLoadingHistory: Boolean(graphCol.branchManager && graphCol.branchManager.isBusy)
                 color: "transparent"
                 width: 320
                 height: 140
@@ -341,13 +343,15 @@ ColumnLayout {
                     spacing: 10
                     FluxIcon {
                         theme: graphCol.theme
-                        name: "history"
+                        name: emptyHistoryNotice.isLoadingHistory ? "loading" : "history"
                         size: 34
                         color: graphCol.theme.textMuted
                         Layout.alignment: Qt.AlignHCenter
                     }
                     Text {
-                        text: qsTr("No commits found for this repository.")
+                        text: emptyHistoryNotice.isLoadingHistory
+                            ? qsTr("Loading commit history...")
+                            : qsTr("No commits found for this repository.")
                         color: graphCol.theme.textPrimary
                         font.pixelSize: 13
                         font.bold: true
@@ -355,6 +359,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter
                     }
                     FluxActionButton {
+                        visible: !emptyHistoryNotice.isLoadingHistory
                         Layout.alignment: Qt.AlignHCenter
                         iconName: "refresh"
                         text: qsTr("Reload history")

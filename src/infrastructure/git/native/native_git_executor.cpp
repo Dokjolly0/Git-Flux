@@ -2,6 +2,7 @@
 #include "infrastructure/process/native_process_utils.hpp"
 #include "core/shared/utf8_path.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <format>
@@ -142,10 +143,16 @@ namespace gf::infra::git
                 return true;
             }
 
-            void pumpReads()
+            void pumpReads(const std::chrono::steady_clock::time_point deadline,
+                           const std::atomic<bool>& cancelled)
             {
                 while (!eof && !pending)
                 {
+                    if (cancelled.load(std::memory_order_acquire) ||
+                        std::chrono::steady_clock::now() >= deadline)
+                    {
+                        break;
+                    }
                     ResetEvent(event.h);
                     DWORD bytesRead = 0;
                     if (const BOOL ok = ReadFile(pipe, buffer, sizeof(buffer), &bytesRead, &ov))
@@ -177,7 +184,8 @@ namespace gf::infra::git
                 }
             }
 
-            void completePending()
+            void completePending(const std::chrono::steady_clock::time_point deadline,
+                                 const std::atomic<bool>& cancelled)
             {
                 if (!pending)
                 {
@@ -196,31 +204,27 @@ namespace gf::infra::git
                 {
                     onChunk(std::string_view(buffer, bytesTransferred));
                 }
-                pumpReads();
+                pumpReads(deadline, cancelled);
             }
 
-            void drainAfterProcessExit()
+            void cancelPendingRead()
             {
-                while (pending && WaitForSingleObject(event.h, 0) == WAIT_OBJECT_0)
+                if (!pending)
                 {
-                    completePending();
+                    return;
                 }
-                if (pending)
+                CancelIoEx(pipe, &ov);
+                DWORD bytesTransferred = 0;
+                if (GetOverlappedResult(pipe, &ov, &bytesTransferred, TRUE) && bytesTransferred > 0)
                 {
-                    CancelIoEx(pipe, &ov);
-                    DWORD bytesTransferred = 0;
-                    GetOverlappedResult(pipe, &ov, &bytesTransferred, TRUE);
-                    if (bytesTransferred > 0)
+                    destination->append(buffer, bytesTransferred);
+                    if (onChunk)
                     {
-                        destination->append(buffer, bytesTransferred);
-                        if (onChunk)
-                        {
-                            onChunk(std::string_view(buffer, bytesTransferred));
-                        }
+                        onChunk(std::string_view(buffer, bytesTransferred));
                     }
-                    pending = false;
-                    eof = true;
                 }
+                pending = false;
+                eof = true;
             }
         };
 #endif
@@ -265,19 +269,26 @@ namespace gf::infra::git
         }
 
         void drainWin32AsyncPipes(const HANDLE procHandle,
-                                  const OverlappedPipePair& stdoutPipe,
-                                  const OverlappedPipePair& stderrPipe,
                                   AsyncPipeChannel& outCh,
                                   AsyncPipeChannel& errCh,
                                   const std::chrono::steady_clock::time_point deadline,
+                                  const std::atomic<bool>& cancelled,
                                   gf::git::bo::GitProcessResult& result)
         {
-            outCh.pumpReads();
-            errCh.pumpReads();
+            outCh.pumpReads(deadline, cancelled);
+            errCh.pumpReads(deadline, cancelled);
 
             bool procExited = false;
+            auto postExitDeadline = deadline;
             while (!outCh.eof || !errCh.eof)
             {
+                if (cancelled.load(std::memory_order_acquire))
+                {
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
+                    break;
+                }
+
                 HANDLE waitHandles[3]{};
                 AsyncPipeChannel* waitChannels[3]{};
                 DWORD handleCount = 0;
@@ -302,44 +313,60 @@ namespace gf::infra::git
                 }
 
                 const auto now = std::chrono::steady_clock::now();
-                if (now >= deadline)
+                const auto effectiveDeadline = procExited ? postExitDeadline : deadline;
+                if (now >= effectiveDeadline)
                 {
-                    result.timedOut = true;
-                    TerminateProcess(procHandle, 124);
-                    CancelIo(stdoutPipe.parentRead.h);
-                    CancelIo(stderrPipe.parentRead.h);
+                    if (!procExited)
+                    {
+                        result.timedOut = true;
+                        TerminateProcess(procHandle, 124);
+                    }
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
+                    break;
+                }
+
+                if (handleCount == 0)
+                {
                     break;
                 }
 
                 const auto remainingMs =
-                    std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+                    std::chrono::duration_cast<std::chrono::milliseconds>(effectiveDeadline - now).count();
                 const DWORD waitRc = WaitForMultipleObjects(
-                    handleCount, waitHandles, FALSE, static_cast<DWORD>(remainingMs));
+                    handleCount, waitHandles, FALSE, static_cast<DWORD>(std::max<long long>(1, remainingMs)));
 
                 if (waitRc == WAIT_TIMEOUT)
                 {
-                    result.timedOut = true;
-                    TerminateProcess(procHandle, 124);
-                    CancelIo(stdoutPipe.parentRead.h);
-                    CancelIo(stderrPipe.parentRead.h);
+                    if (!procExited)
+                    {
+                        result.timedOut = true;
+                        TerminateProcess(procHandle, 124);
+                    }
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
                     break;
                 }
                 if (waitRc < WAIT_OBJECT_0 || waitRc >= WAIT_OBJECT_0 + handleCount)
                 {
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
                     break;
                 }
 
                 const DWORD signaledIdx = waitRc - WAIT_OBJECT_0;
                 if (signaledIdx == procHandleIndex)
                 {
+                    // Process exited: keep draining both pipes until ERROR_BROKEN_PIPE (eof) so
+                    // buffered stdout/stderr is never truncated by a kernel completion race.
+                    // Bound post-exit waiting only in case a grandchild unexpectedly held the pipe.
                     procExited = true;
-                    outCh.drainAfterProcessExit();
-                    errCh.drainAfterProcessExit();
-                    break;
+                    postExitDeadline = std::min(deadline, std::chrono::steady_clock::now() + std::chrono::milliseconds{500});
+                    continue;
                 }
                 if (waitChannels[signaledIdx])
                 {
-                    waitChannels[signaledIdx]->completePending();
+                    waitChannels[signaledIdx]->completePending(effectiveDeadline, cancelled);
                 }
             }
         }
@@ -355,6 +382,16 @@ namespace gf::infra::git
             using gf::git::bo::GitErrorKind;
             using gf::git::bo::GitExecutionError;
             using gf::git::bo::GitProcessResult;
+
+            if (stopToken.stop_requested())
+            {
+                GitProcessResult cancelledResult;
+                cancelledResult.exitCode = 130;
+                cancelledResult.cancelled = true;
+                cancelledResult.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return cancelledResult;
+            }
 
             OverlappedPipePair stdoutPipe;
             OverlappedPipePair stderrPipe;
@@ -449,6 +486,8 @@ namespace gf::infra::git
             {
                 cancelledFlag.store(true, std::memory_order_release);
                 TerminateProcess(procHandle.h, 130);
+                CancelIoEx(stdoutPipe.parentRead.h, nullptr);
+                CancelIoEx(stderrPipe.parentRead.h, nullptr);
             });
 
             AsyncPipeChannel outCh;
@@ -463,8 +502,8 @@ namespace gf::infra::git
                 });
             }
 
-            drainWin32AsyncPipes(procHandle.h, stdoutPipe, stderrPipe, outCh, errCh,
-                                 startClock + command.timeout, result);
+            drainWin32AsyncPipes(procHandle.h, outCh, errCh,
+                                 startClock + command.timeout, cancelledFlag, result);
 
             WaitForSingleObject(procHandle.h, 5000);
             DWORD exitCode = 0;
@@ -511,6 +550,16 @@ namespace gf::infra::git
             using gf::git::bo::GitErrorKind;
             using gf::git::bo::GitExecutionError;
             using gf::git::bo::GitProcessResult;
+
+            if (stopToken.stop_requested())
+            {
+                GitProcessResult cancelledResult;
+                cancelledResult.exitCode = 130;
+                cancelledResult.cancelled = true;
+                cancelledResult.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return cancelledResult;
+            }
 
             int outPipe[2]{-1, -1};
             int errPipe[2]{-1, -1};
