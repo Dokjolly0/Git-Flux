@@ -1,9 +1,20 @@
 #include "desktop/qml/ui_utils.hpp"
 
+#include <QPixmapCache>
 #include <QRegularExpression>
 #include <QUrl>
 
 #include <algorithm>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <malloc.h>
+#include <windows.h>
+#elif defined(__GLIBC__)
+#include <malloc.h>
+#endif
 
 namespace gf::desktop
 {
@@ -84,6 +95,17 @@ namespace gf::desktop
             return clean(a) == clean(b);
         }
 
+        void reclaimMemory()
+        {
+            QPixmapCache::clear();
+#ifdef _WIN32
+            (void)_heapmin();
+            (void)HeapCompact(GetProcessHeap(), 0);
+#elif defined(__GLIBC__)
+            (void)malloc_trim(0);
+#endif
+        }
+
     } // namespace ui_utils
 
     QmlUiUtils::QmlUiUtils(QObject* parent)
@@ -101,4 +123,5 @@ namespace gf::desktop
     QString QmlUiUtils::getFilename(const QString& path) const { return ui_utils::getFilename(path); }
     int QmlUiUtils::resolveStashIndex(const QString& selector) const { return ui_utils::resolveStashIndex(selector); }
     bool QmlUiUtils::isSameBranchRef(const QString& a, const QString& b) const { return ui_utils::isSameBranchRef(a, b); }
+    void QmlUiUtils::reclaimMemory() const { ui_utils::reclaimMemory(); }
 } // namespace gf::desktop

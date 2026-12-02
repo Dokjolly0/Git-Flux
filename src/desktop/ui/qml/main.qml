@@ -157,6 +157,7 @@ ApplicationWindow {
             if (appWindow.currentView === "home"
                 && (typeof workspaceSessionVm === "undefined" || !workspaceSessionVm || !workspaceSessionVm.hasOpenTabs)) {
                 gc();
+                UiUtils.reclaimMemory();
             }
         }
     }

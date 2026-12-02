@@ -236,6 +236,7 @@ Rectangle {
     }
 
     function selectCommit(commit) {
+        const wasDiffOpen = root.isDiffOpen;
         root.selectedCommit = commit;
         root.selectedFile = null;
         root.isDiffOpen = false;
@@ -247,6 +248,12 @@ Rectangle {
         commitInspectorPane.resetForCommitSelection();
         if (root.branchManager) {
             root.branchManager.setSelectionAnchorSha(commit ? commit.sha : "");
+        }
+        if (wasDiffOpen) {
+            if (root.sessionVm && root.sessionVm.commitDiffViewer) {
+                root.sessionVm.commitDiffViewer.clear();
+            }
+            memoryReclaimTimer.restart();
         }
         if (!commit || !root.branchManager) {
             if (root.sessionVm && root.sessionVm.commitDiffViewer) {
@@ -396,13 +403,27 @@ Rectangle {
         root.sessionVm.commitBox.executeCommit(root.sessionVm.activeRepoPath);
     }
 
+    Timer {
+        id: memoryReclaimTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            gc();
+            UiUtils.reclaimMemory();
+        }
+    }
+
     function closeFileDiff() {
+        const wasOpen = root.isDiffOpen;
         root.isDiffOpen = false;
         root.selectedFile = null;
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
         if (root.sessionVm && root.sessionVm.commitDiffViewer) {
             root.sessionVm.commitDiffViewer.clear();
+        }
+        if (wasOpen) {
+            memoryReclaimTimer.restart();
         }
     }
 
@@ -520,6 +541,7 @@ Rectangle {
             root.closeFileDiff();
             commitGraphTable.clearFilterText();
             root.autoSelectFirstCommit();
+            memoryReclaimTimer.restart();
         }
     }
 
@@ -685,21 +707,27 @@ Rectangle {
                         }
                     }
 
-                    // 1B. FULL-SIZE DIFF & BLAME VIEWER
-                    CommitDiffViewerPane {
+                    // 1B. FULL-SIZE DIFF & BLAME VIEWER (loaded lazily so closing releases delegates and GPU/heap RAM)
+                    Loader {
+                        id: diffPaneLoader
                         anchors.fill: parent
-                        visible: root.isDiffOpen
-                        theme: root.theme
-                        sessionVm: root.sessionVm
-                        branchManager: root.branchManager
-                        isMultiSelectMode: root.isMultiSelectMode
-                        selectedFile: root.selectedFile
-                        activeDiffCommitSha: root.activeDiffCommitSha
-                        activeDiffFileCommits: root.activeDiffFileCommits
-                        onOpenMultiCommitFileDiffRequested: function (file, sha) {
-                            root.openMultiCommitFileDiff(file, sha);
+                        active: root.isDiffOpen
+                        visible: active
+                        sourceComponent: Component {
+                            CommitDiffViewerPane {
+                                theme: root.theme
+                                sessionVm: root.sessionVm
+                                branchManager: root.branchManager
+                                isMultiSelectMode: root.isMultiSelectMode
+                                selectedFile: root.selectedFile
+                                activeDiffCommitSha: root.activeDiffCommitSha
+                                activeDiffFileCommits: root.activeDiffFileCommits
+                                onOpenMultiCommitFileDiffRequested: function (file, sha) {
+                                    root.openMultiCommitFileDiff(file, sha);
+                                }
+                                onBackRequested: root.closeFileDiff()
+                            }
                         }
-                        onBackRequested: root.closeFileDiff()
                     }
                 }
 

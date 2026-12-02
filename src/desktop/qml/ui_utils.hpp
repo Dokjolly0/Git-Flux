@@ -22,6 +22,8 @@ namespace gf::desktop
         [[nodiscard]] int resolveStashIndex(const QString& selector);
         /// Same branch, ignoring an "origin/" prefix on either side.
         [[nodiscard]] bool isSameBranchRef(const QString& a, const QString& b);
+        /// Clears Qt's pixmap cache and returns freed heap pages to the OS allocator.
+        void reclaimMemory();
 
     } // namespace ui_utils
 
@@ -40,5 +42,6 @@ namespace gf::desktop
         Q_INVOKABLE [[nodiscard]] QString getFilename(const QString& path) const;
         Q_INVOKABLE [[nodiscard]] int resolveStashIndex(const QString& selector) const;
         Q_INVOKABLE [[nodiscard]] bool isSameBranchRef(const QString& a, const QString& b) const;
+        Q_INVOKABLE void reclaimMemory() const;
     };
 } // namespace gf::desktop
