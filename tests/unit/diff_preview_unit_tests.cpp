@@ -6,6 +6,8 @@
 #include "desktop/services/diff_image_provider.hpp"
 #include "desktop/services/external_open_policy.hpp"
 #include <QBuffer>
+#include <QQmlContext>
+#include <QTest>
 #include <QImage>
 
 namespace
@@ -573,4 +575,60 @@ TEST_CASE("Only passive document formats are opened with the system application"
                         QStringLiteral("tools/setup.exe"), QStringLiteral("unstaged")));
     REQUIRE(vm.waitForIdle());
     CHECK_FALSE(vm.canOpenExternally());
+}
+
+TEST_CASE("Rich preview creates only the view on screen", "[viewmodel][diff][qml]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    MockBlobGitOps mockOps;
+    mockOps.diffToReturn.oldPath = "assets/banner.png";
+    mockOps.diffToReturn.newPath = "assets/banner.png";
+    mockOps.diffToReturn.isBinary = true;
+    const std::string oldPng = makeTestPngBytes(16, 16, QColor(15, 23, 42, 255), false);
+    const std::string newPng = makeTestPngBytes(16, 16, QColor(15, 23, 42, 255), true);
+    mockOps.blobsByRev[":0"] = gf::git::bo::FileBlob{.bytes = oldPng, .totalSize = oldPng.size()};
+    mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = newPng, .totalSize = newPng.size()};
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    REQUIRE(vm.loadDiff(QString::fromStdString(std::filesystem::temp_directory_path().string()),
+                        QStringLiteral("assets/banner.png"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("testDiff"), &vm);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+    QQmlComponent component(&engine);
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 900; height: 600; visible: true
+    V.RichFilePreviewView { objectName: "preview"; anchors.fill: parent; diffViewer: testDiff } })")
+                          .arg(QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString())
+                          .toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* preview = window->findChild<QObject*>(QStringLiteral("preview"));
+    REQUIRE(preview != nullptr);
+
+    const auto countViews = [&](const char* typePrefix)
+    {
+        int n = 0;
+        for (auto* obj : preview->findChildren<QObject*>())
+        {
+            if (QString::fromLatin1(obj->metaObject()->className()).startsWith(QLatin1String(typePrefix))) ++n;
+        }
+        return n;
+    };
+    QTest::qWait(50);
+    CHECK(countViews("ImageDiffPreview") == 1);
+    CHECK(countViews("HexDiffView") == 0);
+    CHECK(countViews("ArchiveDiffView") == 0);
+
+    preview->setProperty("activeTab", QStringLiteral("hex"));
+    QTest::qWait(50);
+    CHECK(countViews("ImageDiffPreview") == 0); // released while the hex dump is shown
+    CHECK(countViews("HexDiffView") == 1);
 }

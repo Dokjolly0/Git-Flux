@@ -41,11 +41,15 @@ Rectangle {
         function onDiffLoaded() {
             root.activeTab = "preview";
             root.zoomFactor = 0;
-            imagePreview.swipeRatio = 0.5;
-            imagePreview.onionOpacity = 0.5;
-            archivePreview.archiveFilterText = "";
-            archivePreview.archiveOnlyChanged = false;
-            hexPreview.hexOnlyChanged = false;
+            if (imagePreview.item) {
+                imagePreview.item.swipeRatio = 0.5;
+                imagePreview.item.onionOpacity = 0.5;
+            }
+            if (archivePreview.item) {
+                archivePreview.item.archiveFilterText = "";
+                archivePreview.item.archiveOnlyChanged = false;
+            }
+            if (hexPreview.item) hexPreview.item.hexOnlyChanged = false;
             if (!root.hasBothImgs) {
                 root.imageMode = "side";
             }
@@ -387,87 +391,110 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
 
+            // Each view is created only while it is the one shown (Loader.active): the image view alone held
+            // several decoded copies of the images and its canvases, also while the hex dump was on screen
+
             // A. VISUAL IMAGE / SVG / PDF-PAGE PREVIEW & DIFF
-            ImageDiffPreview {
+            Loader {
                 id: imagePreview
                 anchors.fill: parent
-                visible: root.activeTab === "preview" && root.hasVisual
-                diffViewer: root.diffViewer
-                imageMode: root.imageMode
-                backdropMode: root.backdropMode
-                zoomFactor: root.zoomFactor
-                onZoomStepRequested: function(mult) { root.stepZoom(mult); }
+                active: root.activeTab === "preview" && root.hasVisual
+                sourceComponent: Component {
+                    ImageDiffPreview {
+                        diffViewer: root.diffViewer
+                        imageMode: root.imageMode
+                        backdropMode: root.backdropMode
+                        zoomFactor: root.zoomFactor
+                        onZoomStepRequested: function(mult) { root.stepZoom(mult); }
+                    }
+                }
             }
 
             // B. ARCHIVE CONTENTS DIFF VIEW (ZIP, JAR, APK, DOCX...)
-            ArchiveDiffView {
+            Loader {
                 id: archivePreview
                 anchors.fill: parent
                 anchors.margins: 16
-                visible: root.activeTab === "preview" && !root.hasVisual && root.hasArchive
-                diffViewer: root.diffViewer
-                monoFont: root.monoFont
+                active: root.activeTab === "preview" && !root.hasVisual && root.hasArchive
+                sourceComponent: Component {
+                    ArchiveDiffView {
+                        diffViewer: root.diffViewer
+                        monoFont: root.monoFont
+                    }
+                }
             }
 
             // C. FONT SPECIMEN PREVIEW (TTF / OTF / TTC)
-            ColumnLayout {
+            Loader {
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 12
-                visible: root.activeTab === "preview" && !root.hasVisual && !root.hasArchive && root.hasFont
+                active: root.activeTab === "preview" && !root.hasVisual && !root.hasArchive && root.hasFont
+                sourceComponent: Component {
+                    ColumnLayout {
+                        spacing: 12
 
-                FluxTextField {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 34
-                    text: root.fontSampleText
-                    onTextChanged: root.fontSampleText = text
-                    font.pixelSize: 12
-                    placeholderText: qsTr("Font preview text...")
-                }
+                        FluxTextField {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            text: root.fontSampleText
+                            onTextChanged: root.fontSampleText = text
+                            font.pixelSize: 12
+                            placeholderText: qsTr("Font preview text...")
+                        }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 12
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 12
 
-                    FontSpecimenPane {
-                        visible: root.hasViewer && root.diffViewer.oldFontFamily && root.diffViewer.oldFontFamily.length > 0
-                        border.color: theme.danger
-                        headerText: qsTr("BEFORE — %1").arg((root.hasViewer ? root.diffViewer.oldFontFamily : ""))
-                        headerColor: theme.dangerText
-                        fontFamily: root.hasViewer ? root.diffViewer.oldFontFamily : ""
-                    }
+                            FontSpecimenPane {
+                                visible: root.hasViewer && root.diffViewer.oldFontFamily && root.diffViewer.oldFontFamily.length > 0
+                                border.color: theme.danger
+                                headerText: qsTr("BEFORE — %1").arg((root.hasViewer ? root.diffViewer.oldFontFamily : ""))
+                                headerColor: theme.dangerText
+                                fontFamily: root.hasViewer ? root.diffViewer.oldFontFamily : ""
+                            }
 
-                    FontSpecimenPane {
-                        visible: root.hasViewer && root.diffViewer.newFontFamily && root.diffViewer.newFontFamily.length > 0
-                        border.color: theme.success
-                        headerText: ((root.hasViewer && root.diffViewer.oldFontFamily.length > 0) ? qsTr("AFTER — ") : "FONT — ") +
-                                    (root.hasViewer ? root.diffViewer.newFontFamily : "")
-                        headerColor: theme.successText
-                        fontFamily: root.hasViewer ? root.diffViewer.newFontFamily : ""
+                            FontSpecimenPane {
+                                visible: root.hasViewer && root.diffViewer.newFontFamily && root.diffViewer.newFontFamily.length > 0
+                                border.color: theme.success
+                                headerText: ((root.hasViewer && root.diffViewer.oldFontFamily.length > 0) ? qsTr("AFTER — ") : "FONT — ") +
+                                            (root.hasViewer ? root.diffViewer.newFontFamily : "")
+                                headerColor: theme.successText
+                                fontFamily: root.hasViewer ? root.diffViewer.newFontFamily : ""
+                            }
+                        }
                     }
                 }
             }
 
             // D. RICH METADATA INSPECTOR CARD (PDF, Audio, Video, DB, ELF, Binary)
-            BinaryMetadataView {
+            Loader {
                 anchors.fill: parent
-                visible: root.activeTab === "preview" && !root.hasVisual && !root.hasArchive && !root.hasFont
-                diffViewer: root.diffViewer
-                monoFont: root.monoFont
-                fileKindIconName: root.kindIconName(root.fileKind)
-                hasHex: root.hasHex
-                onSwitchToHexRequested: root.activeTab = "hex"
+                active: root.activeTab === "preview" && !root.hasVisual && !root.hasArchive && !root.hasFont
+                sourceComponent: Component {
+                    BinaryMetadataView {
+                        diffViewer: root.diffViewer
+                        monoFont: root.monoFont
+                        fileKindIconName: root.kindIconName(root.fileKind)
+                        hasHex: root.hasHex
+                        onSwitchToHexRequested: root.activeTab = "hex"
+                    }
+                }
             }
 
             // E. HEX & ASCII DUMP / DIFF VIEW
-            HexDiffView {
+            Loader {
                 id: hexPreview
                 anchors.fill: parent
                 anchors.margins: 12
-                visible: root.activeTab === "hex" && root.hasHex
-                diffViewer: root.diffViewer
-                monoFont: root.monoFont
+                active: root.activeTab === "hex" && root.hasHex
+                sourceComponent: Component {
+                    HexDiffView {
+                        diffViewer: root.diffViewer
+                        monoFont: root.monoFont
+                    }
+                }
             }
         }
     }
