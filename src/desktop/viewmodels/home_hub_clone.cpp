@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 
 #include "core/modules/git/bl/git_clone_service.hpp"
 #include "core/modules/git/bl/remote_access_diagnostics.hpp"
@@ -240,13 +241,9 @@ namespace gf::desktop
     QString HomeHubViewModel::normalizeCloneParentPath(const QString& rawParent)
     {
         QString cleanParent = rawParent.trimmed();
-        if (const QUrl parentUrl(cleanParent); parentUrl.isLocalFile())
+        if (cleanParent.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
         {
-            cleanParent = parentUrl.toLocalFile();
-        }
-        else if (cleanParent.startsWith(QLatin1String("file://")))
-        {
-            cleanParent = cleanParent.sliced(7);
+            cleanParent = ui_utils::urlToLocalPath(cleanParent);
         }
         if (cleanParent.isEmpty())
         {

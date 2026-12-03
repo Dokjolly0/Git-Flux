@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../themes"
+import GitFlux.Native
 
 Dialog {
     id: root
@@ -187,15 +188,12 @@ Dialog {
         id: cloneParentFolderDialog
         title: qsTr("Select the local destination folder")
         currentFolder: destFolderField.text.length > 0
-            ? ("file://" + destFolderField.text)
+            ? UiUtils.localPathToUrl(destFolderField.text)
             : (root.effectiveHubVm && root.effectiveHubVm.lastCloneDestinationPath && root.effectiveHubVm.lastCloneDestinationPath.length > 0
-                ? ("file://" + root.effectiveHubVm.lastCloneDestinationPath)
+                ? UiUtils.localPathToUrl(root.effectiveHubVm.lastCloneDestinationPath)
                 : "")
         onAccepted: {
-            let selected = cloneParentFolderDialog.selectedFolder.toString();
-            if (selected.startsWith("file://")) {
-                selected = selected.substring(7);
-            }
+            const selected = UiUtils.urlToLocalPath(cloneParentFolderDialog.selectedFolder);
             destFolderField.text = selected;
             root.destFolderMissing = false;
             if (root.effectiveHubVm) {

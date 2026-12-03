@@ -32,22 +32,20 @@ namespace gf::desktop
 
         QString urlToLocalPath(const QString& url)
         {
-            QString p = url;
-            if (p.startsWith(QLatin1String("file:///")))
+            // QUrl handles drives ("file:///D:/x" -> "D:/x"), POSIX roots, UNC hosts
+            // ("file://server/share" -> "//server/share") and percent-encoding.
+            if (url.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
             {
-                p = p.mid(8);
-                // Windows drive paths ("D:/x") have no leading slash; POSIX absolute paths keep theirs
-                static const QRegularExpression drive(QStringLiteral("^[A-Za-z]:"));
-                if (!drive.match(p).hasMatch())
+                // Tolerate the malformed "file://D:/x" (drive taken as host by QUrl)
+                static const QRegularExpression driveAfterTwoSlashes(QStringLiteral(R"(^file://[A-Za-z]:[/\\])"),
+                                                                     QRegularExpression::CaseInsensitiveOption);
+                if (driveAfterTwoSlashes.match(url).hasMatch())
                 {
-                    p.prepend(QLatin1Char('/'));
+                    return QUrl::fromPercentEncoding(url.mid(7).toUtf8());
                 }
+                return QUrl(url).toLocalFile();
             }
-            else if (p.startsWith(QLatin1String("file://")))
-            {
-                p = p.mid(7);
-            }
-            return QUrl::fromPercentEncoding(p.toUtf8());
+            return QUrl::fromPercentEncoding(url.toUtf8());
         }
 
         QString localPathToUrl(const QString& path)
@@ -58,7 +56,8 @@ namespace gf::desktop
             }
             QString p = path;
             p.replace(QLatin1Char('\\'), QLatin1Char('/'));
-            return p.startsWith(QLatin1Char('/')) ? (QStringLiteral("file://") + p) : (QStringLiteral("file:///") + p);
+            // Percent-encodes '#', '%', spaces... so the URL round-trips through urlToLocalPath
+            return QUrl::fromLocalFile(p).toString(QUrl::FullyEncoded);
         }
 
         QString getDirectory(const QString& path)

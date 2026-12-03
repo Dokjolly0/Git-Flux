@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/repositories/bo/repository.hpp"
@@ -220,31 +221,10 @@ namespace gf::desktop
             return false;
         }
 
-        // Convert QUrl if needed (e.g. from QML FolderDialog file:///path)
+        // QML FolderDialog hands over a URL (file:///D:/x, file://server/share)
         if (cleanPath.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
         {
-            const QUrl url(cleanPath);
-            if (url.isValid() && url.isLocalFile() && !url.toLocalFile().startsWith(QLatin1String("//")))
-            {
-                cleanPath = url.toLocalFile();
-            }
-            else
-            {
-                if (cleanPath.startsWith(QLatin1String("file:///"), Qt::CaseInsensitive))
-                {
-                    cleanPath = cleanPath.sliced(8);
-                }
-                else if (cleanPath.startsWith(QLatin1String("file://"), Qt::CaseInsensitive))
-                {
-                    cleanPath = cleanPath.sliced(7);
-                }
-#ifndef _WIN32
-                if (!cleanPath.startsWith(QLatin1Char('/')))
-                {
-                    cleanPath.prepend(QLatin1Char('/'));
-                }
-#endif
-            }
+            cleanPath = ui_utils::urlToLocalPath(cleanPath);
         }
 
         while (cleanPath.length() > 1 && (cleanPath.endsWith(QLatin1Char('/')) || cleanPath.
@@ -312,14 +292,9 @@ namespace gf::desktop
         }
 
         QString cleanPath = newPath.trimmed();
-        const QUrl url(cleanPath);
-        if (url.isLocalFile())
+        if (cleanPath.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
         {
-            cleanPath = url.toLocalFile();
-        }
-        else if (cleanPath.startsWith(QLatin1String("file://")))
-        {
-            cleanPath = cleanPath.sliced(7);
+            cleanPath = ui_utils::urlToLocalPath(cleanPath);
         }
         while (cleanPath.length() > 1 && (cleanPath.endsWith(QLatin1Char('/')) || cleanPath.
             endsWith(QLatin1Char('\\'))))
