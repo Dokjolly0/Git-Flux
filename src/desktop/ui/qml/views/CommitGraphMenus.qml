@@ -257,9 +257,7 @@ Item {
             destructive: true
             text: qsTr("Discard all local changes")
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.sessionVm) menusRoot.sessionVm.discardAllWorkingTreeChanges();
-            }
+            onClicked: discardAllConfirmDialog.open()
         }
 
         FluxMenuItem {
@@ -691,6 +689,25 @@ Item {
 
         onConfirmed: {
             if (menusRoot.branchManager) menusRoot.branchManager.deleteBranch(targetBranch, false);
+            close();
+        }
+    }
+
+    // ==========================================
+    // DISCARD ALL LOCAL CHANGES CONFIRM DIALOG
+    // ==========================================
+    FluxConfirmDialog {
+        id: discardAllConfirmDialog
+        objectName: "discardAllConfirmDialog"
+        title: qsTr("Confirm discard")
+        headerText: qsTr("Discard all local changes")
+        messageText: qsTr("Every uncommitted change in the working tree is lost, including untracked files.")
+        confirmText: qsTr("Discard all")
+        destructive: true
+
+        onConfirmed: {
+            const vm = menusRoot.sessionVm;
+            if (vm && vm.workingTree && vm.activeRepoPath !== "") vm.workingTree.discardAll(vm.activeRepoPath);
             close();
         }
     }

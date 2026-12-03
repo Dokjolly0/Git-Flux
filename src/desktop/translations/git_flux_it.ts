@@ -913,18 +913,18 @@ Autore: %1</translation>
     <name>CommitGraphMenus</name>
     <message>
         <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+112"/>
-        <location line="+237"/>
+        <location line="+235"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-225"/>
-        <location line="+237"/>
+        <location line="-223"/>
+        <location line="+235"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-221"/>
+        <location line="-219"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
@@ -980,22 +980,23 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location line="+88"/>
+        <location line="+86"/>
         <source>Copy SHA (%1)</source>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="-81"/>
+        <location line="-79"/>
         <source>Copy commit message</source>
         <translation>Copia messaggio del commit</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location line="+445"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-438"/>
         <source>Save changes to stash...</source>
         <translation>Salva modifiche in Stash...</translation>
     </message>
@@ -1116,12 +1117,27 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+24"/>
+        <location line="+43"/>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
     <message>
-        <location line="-2"/>
+        <location line="-21"/>
+        <source>Confirm discard</source>
+        <translation>Conferma annullamento modifiche</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Every uncommitted change in the working tree is lost, including untracked files.</source>
+        <translation>Tutte le modifiche non committate nel working tree andranno perse, inclusi i file non tracciati.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard all</source>
+        <translation>Annulla tutto</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Delete tag</source>
         <translation>Elimina Tag</translation>
     </message>
@@ -1136,7 +1152,7 @@ Autore: %1</translation>
         <translation>Copia percorso file</translation>
     </message>
     <message>
-        <location line="-100"/>
+        <location line="-119"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -1151,7 +1167,7 @@ Autore: %1</translation>
         <translation>Sei sicuro di voler eliminare definitivamente il branch &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+41"/>
         <source>Confirm tag deletion</source>
         <translation>Conferma Eliminazione Tag</translation>
     </message>
