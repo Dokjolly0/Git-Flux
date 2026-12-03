@@ -97,6 +97,37 @@ TEST_CASE (
         CHECK(*decrypted == "second-token");
     }
 
+    SECTION("clearing a token while it is still being encrypted keeps it cleared") {
+        vm.selectProfile("custom_gitea.local");
+        REQUIRE(waitUntil([&] { return !vm.isFetching(); }));
+        vm.saveProfileToken("custom_gitea.local", "late-token", QString());
+        vm.clearProfileToken("custom_gitea.local"); // before the encryption above finishes
+        REQUIRE(vm.waitForIdle());
+        waitUntil([] { return false; }, 200);
+
+        auto stored = store.getAllProfiles();
+        REQUIRE(stored.has_value());
+        const auto it = std::find_if(stored->begin(), stored->end(),
+                                     [](const auto& p) { return p.id == "custom_gitea.local"; });
+        REQUIRE(it != stored->end());
+        CHECK_FALSE(it->hasToken);
+        CHECK_FALSE(vm.activeProfileHasToken());
+    }
+
+    SECTION("an answer for a superseded listing is ignored") {
+        vm.selectProfile("custom_gitea.local");
+        REQUIRE(waitUntil([&] { return !vm.isFetching(); }));
+        const int rows = vm.remoteReposModel()->rowCount();
+
+        // Late answers of earlier requests (plain profile id, or an old request key)
+        emit apiClient.fetchFailed(QStringLiteral("custom_gitea.local"), QStringLiteral("stale failure"));
+        emit apiClient.fetchFailed(QStringLiteral("custom_gitea.local") + QChar(0x1F) + QStringLiteral("1"),
+                                   QStringLiteral("stale failure"));
+        emit apiClient.repositoriesFetched(QStringLiteral("custom_gitea.local"), {});
+        CHECK(vm.fetchError().isEmpty());
+        CHECK(vm.remoteReposModel()->rowCount() == rows);
+    }
+
     SECTION("a custom profile with a token is added once the token is encrypted") {
         vm.addCustomProfile("git.example.org", "Example Git", "third-token", server.url());
         REQUIRE(vm.waitForIdle());

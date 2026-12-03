@@ -90,3 +90,12 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   right after the process is created.
 - Tests: `tests/unit/core_git_unit_tests.cpp` ("Per-command environment variables...") and, on POSIX,
   `tests/integration/remote_merge_integration_tests.cpp` ("applyHttpsCredential feeds the token...").
+
+## Provider profiles: late answers and token writes
+
+- A repository listing carries a request key (`<profileId><US><request id>`) that the API client echoes back;
+  `GitProfilesViewModel` drops any answer whose key is not the one in flight (profile switched A -> B -> A, a
+  new token saved meanwhile).
+- Saving and clearing a token bump a per-profile generation: an encryption that finishes after a later save or
+  clear does not write its token back.
+- Tests: `tests/unit/git_profiles_viewmodel_unit_tests.cpp`.

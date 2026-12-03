@@ -84,9 +84,12 @@ namespace gf::desktop::viewmodels
         if (m_apiClient)
         {
             connect(m_apiClient, &services::GitProviderApiClient::repositoriesFetched,
-                    this, [this](const QString& profileId,
+                    this, [this](const QString& fetchKey,
                                  const std::vector<core::git::bo::RemoteRepositoryItem>& repos)
                     {
+                        if (fetchKey.isEmpty() || fetchKey != m_fetchKey) return; // superseded answer
+                        m_fetchKey.clear();
+                        const QString profileId = fetchKey.section(QChar(0x1F), 0, 0);
                         if (profileId == m_activeProfileId)
                         {
                             m_isFetching = false;
@@ -107,8 +110,11 @@ namespace gf::desktop::viewmodels
                     });
 
             connect(m_apiClient, &services::GitProviderApiClient::fetchFailed,
-                    this, [this](const QString& profileId, const QString& errorMessage)
+                    this, [this](const QString& fetchKey, const QString& errorMessage)
                     {
+                        if (fetchKey.isEmpty() || fetchKey != m_fetchKey) return; // superseded answer
+                        m_fetchKey.clear();
+                        const QString profileId = fetchKey.section(QChar(0x1F), 0, 0);
                         if (profileId == m_activeProfileId)
                         {
                             m_isFetching = false;
@@ -467,6 +473,7 @@ namespace gf::desktop::viewmodels
         if (m_activeProfileId == QStringLiteral("url"))
         {
             m_tokenRequest.invalidate();
+            m_fetchKey.clear();
             m_repoModel->clear();
             m_isFetching = false;
             emit isFetchingChanged();
@@ -477,6 +484,7 @@ namespace gf::desktop::viewmodels
         if (!p || !m_apiClient) return;
 
         m_isFetching = true;
+        m_fetchKey.clear(); // the answer of an earlier listing no longer applies
         m_fetchError.clear();
         emit isFetchingChanged();
         emit fetchErrorChanged();
@@ -548,7 +556,8 @@ namespace gf::desktop::viewmodels
                     emit profilesChanged();
                     emit activeProfileChanged();
                 }
-                m_apiClient->fetchRepositories(profileId, *profile, resolution.token);
+                m_fetchKey = profileId + QChar(0x1F) + QString::number(requestId);
+                m_apiClient->fetchRepositories(m_fetchKey, *profile, resolution.token);
             });
     }
 
@@ -578,9 +587,13 @@ namespace gf::desktop::viewmodels
             p->username = username.trimmed().toStdString();
         }
 
+        const quint64 generation = ++m_tokenWriteGeneration[profileId];
+
         // Stores the profile (with the new secret, if any) and reloads its repositories.
-        auto store = [this, profileId](std::optional<core::git::bo::EncryptedSecret> secret)
+        auto store = [this, profileId, generation](std::optional<core::git::bo::EncryptedSecret> secret)
         {
+            // A later save or clear of this profile wins over this (slower) one
+            if (m_tokenWriteGeneration.value(profileId) != generation) return;
             auto* profile = findProfileMut(profileId);
             if (!profile) return;
             if (secret)
@@ -631,6 +644,7 @@ namespace gf::desktop::viewmodels
         auto* p = findProfileMut(profileId);
         if (!p) return;
 
+        ++m_tokenWriteGeneration[profileId]; // an encryption still running for this profile is dropped
         p->tokenSecret = core::git::bo::EncryptedSecret{};
         p->hasToken = false;
         (void)m_store.saveProfile(*p);
