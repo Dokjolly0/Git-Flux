@@ -538,10 +538,226 @@ namespace gf::desktop
             {
                 return loadCommitRangeFileDiff(m_currentRepoPath, m_lastScope.mid(6), m_currentRevision, m_filePath);
             }
+            if (isLineRangeDiff())
+            {
+                const auto bounds = m_lastScope.mid(6).split(QLatin1Char(','));
+                if (bounds.size() == 2)
+                {
+                    return loadCommitLineRangeDiff(m_currentRepoPath, m_currentRevision, m_filePath,
+                                                   bounds[0].toInt(), bounds[1].toInt());
+                }
+            }
             return loadCommitFileDiff(m_currentRepoPath, m_currentRevision, m_filePath);
         }
         const QString scope = m_lastScope.isEmpty() ? QStringLiteral("unstaged") : m_lastScope;
         return loadDiff(m_currentRepoPath, m_filePath, scope);
+    }
+
+    std::pair<int, int> DiffViewModel::hunkCodeRows(const int hunkIndex) const
+    {
+        const auto& rows = m_hunkModel.rows();
+        int first = -1;
+        int count = 0;
+        for (int i = 0; i < static_cast<int>(rows.size()); ++i)
+        {
+            const auto& row = rows[static_cast<std::size_t>(i)];
+            if (row.hunkIndex == hunkIndex && row.type == HunkRowType::CodeLine)
+            {
+                if (first < 0) first = i;
+                ++count;
+            }
+            else if (first >= 0)
+            {
+                break;
+            }
+        }
+        return {first, count};
+    }
+
+    int DiffViewModel::flatIndexForRow(const QString& target, const int row, const int hunkIndex) const
+    {
+        if (row < 0) return -1;
+        if (target == QLatin1String("inline"))
+        {
+            return row < static_cast<int>(m_linesModel.flatLines().size()) ? row : -1;
+        }
+        if (target == QLatin1String("split-left") || target == QLatin1String("split-right"))
+        {
+            const auto& rows = m_splitModel.rows();
+            if (row >= static_cast<int>(rows.size())) return -1;
+            const auto& r = rows[static_cast<std::size_t>(row)];
+            if (r.isHunkHeader) return -1;
+            return target == QLatin1String("split-left") ? r.leftFlatIndex : r.rightFlatIndex;
+        }
+        if (target == QLatin1String("hunk"))
+        {
+            int hunkRow = row;
+            if (hunkIndex >= 0)
+            {
+                const auto [first, count] = hunkCodeRows(hunkIndex);
+                if (first < 0 || row >= count) return -1;
+                hunkRow = first + row;
+            }
+            const auto& rows = m_hunkModel.rows();
+            if (hunkRow >= static_cast<int>(rows.size())) return -1;
+            const auto& r = rows[static_cast<std::size_t>(hunkRow)];
+            return r.type == HunkRowType::CodeLine ? r.flatIndex : -1;
+        }
+        return -1;
+    }
+
+    void DiffViewModel::setHighlightRange(int startLine, int endLine)
+    {
+        if (startLine <= 0 || endLine < startLine)
+        {
+            startLine = 0;
+            endLine = 0;
+        }
+        if (m_highlightStartLine == startLine && m_highlightEndLine == endLine) return;
+        m_highlightStartLine = startLine;
+        m_highlightEndLine = endLine;
+        emit highlightRangeChanged();
+    }
+
+    int DiffViewModel::firstHighlightedRow(const QString& viewMode) const
+    {
+        if (m_highlightStartLine <= 0) return -1;
+        const auto& flat = m_linesModel.flatLines();
+        // Row -> new line number of that row (or nullopt)
+        const auto newLineOf = [&flat](const int flatIndex) -> std::optional<int>
+        {
+            if (flatIndex < 0 || flatIndex >= static_cast<int>(flat.size())) return std::nullopt;
+            return flat[static_cast<std::size_t>(flatIndex)].newLineNumber;
+        };
+        int rowCount = 0;
+        std::function<int(int)> flatAt;
+        if (viewMode == QLatin1String("split"))
+        {
+            rowCount = static_cast<int>(m_splitModel.rows().size());
+            flatAt = [this](const int r) { return flatIndexForRow(QStringLiteral("split-right"), r, -1); };
+        }
+        else if (viewMode == QLatin1String("hunk"))
+        {
+            rowCount = static_cast<int>(m_hunkModel.rows().size());
+            flatAt = [this](const int r) { return flatIndexForRow(QStringLiteral("hunk"), r, -1); };
+        }
+        else
+        {
+            rowCount = static_cast<int>(flat.size());
+            flatAt = [](const int r) { return r; };
+        }
+        int nearest = -1; // first row past the block start (the block may have no new lines, e.g. deleted)
+        for (int r = 0; r < rowCount; ++r)
+        {
+            const auto line = newLineOf(flatAt(r));
+            if (!line) continue;
+            if (*line >= m_highlightStartLine && *line <= m_highlightEndLine) return r;
+            if (nearest < 0 && *line > m_highlightEndLine) nearest = r;
+        }
+        return nearest;
+    }
+
+    QVariantMap DiffViewModel::selectionLineRange(const QString& target, int startRow, int endRow,
+                                                  const int hunkIndex) const
+    {
+        const auto failure = [](const QString& error, const QString& message)
+        {
+            return QVariantMap{{QStringLiteral("error"), error}, {QStringLiteral("message"), message}};
+        };
+        const auto unsupported = [&failure]()
+        {
+            return failure(QStringLiteral("unsupported"),
+                           QCoreApplication::translate("DiffViewModel", "The history of this selection is not available"));
+        };
+        const auto noHistory = [&failure]()
+        {
+            return failure(QStringLiteral("noHistory"),
+                           QCoreApplication::translate("DiffViewModel", "These lines have no history yet"));
+        };
+
+        if (m_filePath.isEmpty() || m_currentRepoPath.isEmpty() || m_isBinary || isMarkdownRendered() ||
+            isRichPreviewRendered())
+        {
+            return unsupported();
+        }
+        if (startRow > endRow) std::swap(startRow, endRow);
+
+        const auto result = [this](const QString& path, const int first, const int last, const QString& revision)
+        {
+            return QVariantMap{{QStringLiteral("path"), path},
+                               {QStringLiteral("startLine"), first},
+                               {QStringLiteral("endLine"), last},
+                               {QStringLiteral("revision"), revision}};
+        };
+
+        // Blame: the lines of the file at the blamed commit
+        if (target == QLatin1String("blame"))
+        {
+            if (m_currentRevision.isEmpty()) return unsupported();
+            int first = 0;
+            int last = 0;
+            for (int r = startRow; r <= endRow && r < m_blameModel.rowCount(); ++r)
+            {
+                const int line = m_blameModel.data(m_blameModel.index(r, 0), BlameLineListModel::LineNumberRole).toInt();
+                if (line <= 0) continue;
+                first = first == 0 ? line : std::min(first, line);
+                last = std::max(last, line);
+            }
+            if (first == 0) return unsupported();
+            return result(m_filePath, first, last, m_currentRevision);
+        }
+
+        // New and old line numbers of the selected rows
+        const auto& flat = m_linesModel.flatLines();
+        int newFirst = 0, newLast = 0, oldFirst = 0, oldLast = 0;
+        const auto widen = [](int& first, int& last, const int line)
+        {
+            first = first == 0 ? line : std::min(first, line);
+            last = std::max(last, line);
+        };
+        for (int r = startRow; r <= endRow; ++r)
+        {
+            const int fi = flatIndexForRow(target, r, hunkIndex);
+            if (fi < 0 || fi >= static_cast<int>(flat.size())) continue;
+            const auto& line = flat[static_cast<std::size_t>(fi)];
+            if (line.kind == gf::git::bo::DiffLineKind::Header || line.kind == gf::git::bo::DiffLineKind::NoNewline)
+            {
+                continue;
+            }
+            if (line.newLineNumber) widen(newFirst, newLast, *line.newLineNumber);
+            if (line.oldLineNumber) widen(oldFirst, oldLast, *line.oldLineNumber);
+        }
+        const bool leftSide = target == QLatin1String("split-left");
+        const bool hasNew = !leftSide && newFirst > 0;
+        const bool hasOld = oldFirst > 0;
+        const QString oldPath = m_oldPath.isEmpty() ? m_filePath : m_oldPath;
+
+        if (m_currentRevision.isEmpty())
+        {
+            // Working tree. Unstaged: the old side is the index; staged: new = index, old = HEAD.
+            if (m_lastScope.compare(QLatin1String("staged"), Qt::CaseInsensitive) == 0)
+            {
+                if (hasNew) return result(m_filePath, newFirst, newLast, QStringLiteral("INDEX"));
+                if (hasOld) return result(oldPath, oldFirst, oldLast, QStringLiteral("HEAD"));
+                return noHistory();
+            }
+            if (m_lastScope.compare(QLatin1String("unstaged"), Qt::CaseInsensitive) == 0 && hasOld)
+            {
+                return result(m_filePath, oldFirst, oldLast, QStringLiteral("INDEX"));
+            }
+            return noHistory(); // untracked, or only lines not in the index yet
+        }
+
+        if (hasNew) return result(m_filePath, newFirst, newLast, m_currentRevision);
+        if (!hasOld) return noHistory();
+        if (m_lastScope.startsWith(QLatin1String("range:")))
+        {
+            constexpr QLatin1String kEmptyTree("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+            const QString base = m_lastScope.mid(6);
+            if (base == kEmptyTree) return noHistory();
+            return result(oldPath, oldFirst, oldLast, base);
+        }
+        return result(oldPath, oldFirst, oldLast, m_currentRevision + QLatin1Char('^'));
     }
 
     QString DiffViewModel::extractSelectedText(const QString& target,
@@ -576,22 +792,7 @@ namespace gf::desktop
         {
             if (hunkIndex >= 0)
             {
-                const auto& rows = m_hunkModel.rows();
-                int hunkFirstLineRow = -1;
-                int hunkLineCount = 0;
-                for (int i = 0; i < static_cast<int>(rows.size()); ++i)
-                {
-                    if (rows[static_cast<std::size_t>(i)].hunkIndex == hunkIndex &&
-                        rows[static_cast<std::size_t>(i)].type == HunkRowType::CodeLine)
-                    {
-                        if (hunkFirstLineRow < 0) hunkFirstLineRow = i;
-                        ++hunkLineCount;
-                    }
-                    else if (hunkFirstLineRow >= 0)
-                    {
-                        break;
-                    }
-                }
+                const auto [hunkFirstLineRow, hunkLineCount] = hunkCodeRows(hunkIndex);
                 if (hunkFirstLineRow < 0 || hunkLineCount <= 0)
                 {
                     return {};
@@ -901,6 +1102,12 @@ namespace gf::desktop
         m_currentRevision.clear();
         m_lastScope.clear();
         m_lastFingerprint.reset();
+        if (m_highlightStartLine != 0 || m_highlightEndLine != 0)
+        {
+            m_highlightStartLine = 0;
+            m_highlightEndLine = 0;
+            emit highlightRangeChanged();
+        }
         m_contextTargetKey.clear(); // the next file, even the same one reopened, starts from the default context
         m_additionsCount = 0;
         m_deletionsCount = 0;

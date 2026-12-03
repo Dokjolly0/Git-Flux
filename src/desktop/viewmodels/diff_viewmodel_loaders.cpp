@@ -163,7 +163,7 @@ namespace gf::desktop
     bool DiffViewModel::isShowingDiff(const QString& repoPath, const QString& filePath, const QString& revision,
                                       const QString& scope, int contextLines, int maxDiffLines) const
     {
-        const bool sameScope = revision.isEmpty() ? (m_lastScope.compare(scope, Qt::CaseInsensitive) == 0) : true;
+        const bool sameScope = m_lastScope.compare(scope, Qt::CaseInsensitive) == 0;
         return m_lastFingerprint.has_value() &&
             m_currentRepoPath == repoPath &&
             m_filePath == filePath &&
@@ -346,7 +346,7 @@ namespace gf::desktop
         m_currentRepoPath = repoPath;
         m_currentRevision = revision;
         m_filePath = filePath;
-        m_lastScope = revision.isEmpty() ? scope : QString();
+        m_lastScope = scope; // "staged"..., "range:<base>", "lines:<start>,<end>", or empty for a commit
         m_lastContextLines = contextLines;
         m_lastMaxDiffLines = maxDiffLines;
 
@@ -456,6 +456,60 @@ namespace gf::desktop
                                     return;
                                 }
                                 applyFetchedDiff(repoPath, filePath, commitSha, QString(), contextLines, maxDiffLines, fetch);
+                            });
+        return true;
+    }
+
+    bool DiffViewModel::loadCommitLineRangeDiff(const QString& repoPath, const QString& commitSha,
+                                                const QString& filePath, const int startLine, const int endLine)
+    {
+        if (repoPath.isEmpty() || commitSha.isEmpty() || filePath.isEmpty() || startLine <= 0 || endLine < startLine)
+        {
+            clear();
+            return false;
+        }
+
+        const QString scope = QStringLiteral("lines:%1,%2").arg(startLine).arg(endLine);
+        resetContextForTarget(repoPath + QLatin1Char('\n') + commitSha + QLatin1Char('\n') + filePath + QLatin1Char('\n') + scope);
+        const auto id = m_diffRequest.next();
+        cancelPendingBlame();
+        setLoadingFilePath(filePath);
+        setLoading(true);
+
+        auto& service = m_diffService;
+        const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
+        const std::string fPath = filePath.toStdString();
+        const std::string shaStr = commitSha.toStdString();
+        const int contextLines = m_contextLines;
+        const int maxDiffLines = m_maxDiffLines;
+        const auto comparedFp = isShowingDiff(repoPath, filePath, commitSha, scope, contextLines, maxDiffLines)
+                                    ? m_lastFingerprint
+                                    : std::nullopt;
+        m_readExecutor->run(this,
+                            [&service, isCurrent = m_diffRequest.guard(id), rPath, fPath, shaStr, startLine, endLine,
+                                maxDiffLines, comparedFp]()
+                            {
+                                DiffFetch fetch;
+                                fetch.maxDiffLines = maxDiffLines;
+                                fetch.comparedFingerprint = comparedFp;
+                                if (!isCurrent())
+                                {
+                                    fetch.skipped = true;
+                                    return fetch;
+                                }
+                                // Text only: no Markdown document or rich preview for a piece of a file
+                                fetch.diff = service.getCommitLineRangeDiff(rPath, shaStr, fPath, startLine, endLine);
+                                prepareFetch(fetch, isCurrent);
+                                if (fetch.prepared) fetch.prepared->isMarkdown = false;
+                                return fetch;
+                            },
+                            [this, id, repoPath, commitSha, filePath, scope, contextLines, maxDiffLines](DiffFetch fetch)
+                            {
+                                if (!m_diffRequest.isCurrent(id) || fetch.skipped)
+                                {
+                                    return;
+                                }
+                                applyFetchedDiff(repoPath, filePath, commitSha, scope, contextLines, maxDiffLines, fetch);
                             });
         return true;
     }

@@ -402,3 +402,117 @@ TEST_CASE (
     std::filesystem::remove_all(repo, ec);
 }
 
+
+TEST_CASE("DiffViewModel - selection to line history range, restricted diff and highlight", "[desktop][viewmodels][linehistory]")
+{
+    ensureQtApp();
+    MockFullGitOps mockOps;
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel diffVm(diffService);
+    const QString repoPath = QString::fromStdString(std::filesystem::temp_directory_path().string());
+
+    gf::git::bo::DiffHunk hunk;
+    hunk.header = "@@ -1,3 +1,4 @@";
+    hunk.oldStartLine = 1;
+    hunk.oldCount = 3;
+    hunk.newStartLine = 1;
+    hunk.newCount = 4;
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 1, .newLineNumber = 1, .content = "a"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 2, .content = "old"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 2, .content = "new1"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 3, .content = "new2"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 3, .newLineNumber = 4, .content = "z"});
+    mockOps.diffToReturn = gf::git::bo::FileDiff{.oldPath = "old.cpp", .newPath = "main.cpp", .isRenamed = true, .hunks = {hunk}};
+
+    const auto range = [](const QVariantMap& m)
+    {
+        return m.value("path").toString() + ":" + m.value("startLine").toString() + "-" + m.value("endLine").toString()
+            + "@" + m.value("revision").toString();
+    };
+
+    SECTION("a commit's diff: new lines from the commit, removed lines from its parent")
+    {
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        // Inline rows: 0 header, 1 a, 2 old, 3 new1, 4 new2, 5 z
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 4)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("inline", 4, 2)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@abc^");
+        CHECK(range(diffVm.selectionLineRange("split-left", 1, 4)) == "old.cpp:1-3@abc^");
+        CHECK(range(diffVm.selectionLineRange("split-right", 2, 3)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("hunk", 2, 3, 0)) == "main.cpp:2-3@abc");
+        CHECK(diffVm.selectionLineRange("inline", 0, 0).value("error").toString() == "noHistory"); // header only
+
+        mockOps.blameToReturn = {
+            {.commitSha = "1", .shortSha = "1", .lineNumber = 7, .content = "x"},
+            {.commitSha = "1", .shortSha = "1", .lineNumber = 8, .content = "y"}};
+        REQUIRE(diffVm.loadBlame(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("blame", 0, 1)) == "main.cpp:7-8@abc");
+    }
+
+    SECTION("a range diff: removed lines come from the range base")
+    {
+        REQUIRE(diffVm.loadCommitRangeFileDiff(repoPath, "base", "head", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@base");
+        CHECK(range(diffVm.selectionLineRange("inline", 3, 3)) == "main.cpp:2-2@head");
+    }
+
+    SECTION("working tree: index line numbers, uncommitted lines have no history")
+    {
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 1, 4)) == "main.cpp:1-2@INDEX");
+        CHECK(diffVm.selectionLineRange("inline", 3, 4).value("error").toString() == "noHistory");
+
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "staged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 3, 4)) == "main.cpp:2-3@INDEX");
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@HEAD");
+
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "untracked"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.selectionLineRange("inline", 1, 4).value("error").toString() == "noHistory");
+    }
+
+    SECTION("restricted diff: kept by reloads, no context lines asked")
+    {
+        REQUIRE(diffVm.loadCommitLineRangeDiff(repoPath, "abc", "main.cpp", 10, 20));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isLineRangeDiff());
+        CHECK(mockOps.lastLineRangeStart == 10);
+        CHECK(mockOps.lastLineRangeEnd == 20);
+        CHECK(diffVm.currentRevision() == "abc");
+
+        diffVm.setMaxDiffLines(4000); // reloads the current diff
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isLineRangeDiff());
+        CHECK(mockOps.lineRangeDiffCalls == 2);
+        CHECK(mockOps.commitFileDiffCalls == 0);
+
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK_FALSE(diffVm.isLineRangeDiff());
+    }
+
+    SECTION("highlighted block: first row in every view, cleared with the diff")
+    {
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        QSignalSpy spy(&diffVm, &DiffViewModel::highlightRangeChanged);
+        CHECK(diffVm.firstHighlightedRow("inline") == -1);
+        diffVm.setHighlightRange(3, 4);
+        CHECK(spy.count() == 1);
+        CHECK(diffVm.highlightStartLine() == 3);
+        CHECK(diffVm.firstHighlightedRow("inline") == 4);  // new2
+        CHECK(diffVm.firstHighlightedRow("split") == 3);   // row of (filler | new2)
+        CHECK(diffVm.firstHighlightedRow("hunk") >= 0);
+        diffVm.setHighlightRange(2, 1); // invalid: cleared
+        CHECK(diffVm.highlightStartLine() == 0);
+        diffVm.setHighlightRange(3, 4);
+        diffVm.clear();
+        CHECK(diffVm.highlightStartLine() == 0);
+        CHECK(diffVm.firstHighlightedRow("inline") == -1);
+    }
+}
