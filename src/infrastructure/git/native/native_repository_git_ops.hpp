@@ -279,6 +279,10 @@ namespace gf::infra::git
         cloneRepository(const gf::git::bo::CloneRepositoryOptions& options) override;
 
     private:
+        /// Fills the empty bases of `hunks` from the index stages (git merge-file --diff3).
+        void fillBasesFromStages(const std::filesystem::path& repoPath, const std::string& filePath,
+                                 std::vector<gf::git::bo::ConflictHunk>& hunks);
+
         gf::git::ports::IGitCommandExecutor& m_executor;
     };
 } // namespace gf::infra::git

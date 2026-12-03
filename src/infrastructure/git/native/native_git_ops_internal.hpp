@@ -13,12 +13,28 @@
 #include <filesystem>
 #include <initializer_list>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gf::infra::git::detail
 {
+    /// Random 64-bit hex token for unique scratch names (not a secret).
+    [[nodiscard]] inline std::string randomHexToken()
+    {
+        static thread_local std::mt19937_64 engine{std::random_device{}()};
+        constexpr char kDigits[] = "0123456789abcdef";
+        auto value = engine();
+        std::string token(16, '0');
+        for (auto& c : token)
+        {
+            c = kDigits[value & 0xF];
+            value >>= 4;
+        }
+        return token;
+    }
+
     /// Argument-injection guard. Refs, remote names, URLs, revisions and other values that end up where
     /// git parses options must not start with '-': "--upload-pack=<cmd>" as a URL or "--exec=<cmd>" as a
     /// branch would be read as an option and could run a command. Git itself never produces such names

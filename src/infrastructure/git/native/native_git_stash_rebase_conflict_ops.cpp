@@ -451,11 +451,13 @@ namespace gf::infra::git
 
         if (execResult->exitCode != 0)
         {
+            // Only "this stage does not exist" (file added on one side, no common base...) means empty
+            // content; any other failure (bad repository, lock, I/O) is an error, not an empty side.
+            // Git runs with LC_ALL=C, so its messages are English.
             if (const std::string& err = execResult->stderrBytes;
                 err.find("does not exist") != std::string::npos ||
-                err.find("non esiste") != std::string::npos ||
-                err.find("Path '") != std::string::npos ||
-                err.find("fatal:") != std::string::npos)
+                err.find("but not at stage") != std::string::npos ||
+                err.find("but not in the index") != std::string::npos)
             {
                 return std::string{};
             }
@@ -469,6 +471,78 @@ namespace gf::infra::git
         }
 
         return execResult->stdoutBytes;
+    }
+
+    void NativeRepositoryGitOps::fillBasesFromStages(const std::filesystem::path& repoPath,
+                                                     const std::string& filePath,
+                                                     std::vector<gf::git::bo::ConflictHunk>& hunks)
+    {
+        auto base = getFileStageContent(repoPath, filePath, 1);
+        auto ours = getFileStageContent(repoPath, filePath, 2);
+        auto theirs = getFileStageContent(repoPath, filePath, 3);
+        if (!base || !ours || !theirs || base->empty()) return;
+
+        std::error_code ec;
+        const auto scratch = std::filesystem::temp_directory_path(ec) / ("gitflux-merge-" + detail::randomHexToken());
+        if (ec || !std::filesystem::create_directories(scratch, ec)) return;
+        const auto writeStage = [&scratch](const char* name, const std::string& content)
+        {
+            std::ofstream out(scratch / name, std::ios::binary | std::ios::trunc);
+            out.write(content.data(), static_cast<std::streamsize>(content.size()));
+            return static_cast<bool>(out);
+        };
+        if (writeStage("ours", *ours) && writeStage("base", *base) && writeStage("theirs", *theirs))
+        {
+            // Exit code = number of conflicts (>= 0), stdout = merged content with diff3 markers
+            auto merged = m_executor.execute(gf::git::bo::GitCommand{
+                .args = {"merge-file", "-p", "--diff3", "-L", "ours", "-L", "base", "-L", "theirs",
+                         core::pathToUtf8(scratch / "ours"), core::pathToUtf8(scratch / "base"),
+                         core::pathToUtf8(scratch / "theirs")},
+                .workingDirectory = repoPath,
+                .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+                .timeout = std::chrono::milliseconds{15'000}
+            });
+            if (merged && merged->exitCode > 0)
+            {
+                const auto rebuilt = gf::git::bl::ConflictMarkerParser::parseHunks(merged->stdoutBytes);
+                // The stages are LF; the working file may be CRLF (core.autocrlf): compare without CRs
+                const auto noCr = [](std::string text)
+                {
+                    std::erase(text, '\r');
+                    return text;
+                };
+                // Same conflicts as the file (not edited by hand): copy each base to its hunk
+                const bool sameConflicts = rebuilt.size() == hunks.size() &&
+                    std::ranges::equal(rebuilt, hunks, [&noCr](const auto& a, const auto& b)
+                    {
+                        return noCr(a.oursContent) == noCr(b.oursContent) &&
+                               noCr(a.theirsContent) == noCr(b.theirsContent);
+                    });
+                if (sameConflicts)
+                {
+                    for (std::size_t i = 0; i < hunks.size(); ++i)
+                    {
+                        if (!hunks[i].baseContent.empty()) continue;
+                        std::string baseText = noCr(rebuilt[i].baseContent);
+                        const bool crlf = (hunks[i].oursContent + hunks[i].theirsContent).find("\r\n") !=
+                                          std::string::npos;
+                        if (crlf)
+                        {
+                            std::string withCr;
+                            withCr.reserve(baseText.size() + baseText.size() / 16);
+                            for (const char c : baseText)
+                            {
+                                if (c == '\n') withCr.push_back('\r');
+                                withCr.push_back(c);
+                            }
+                            baseText = std::move(withCr);
+                        }
+                        hunks[i].baseContent = std::move(baseText);
+                    }
+                }
+            }
+        }
+        std::filesystem::remove_all(scratch, ec);
     }
 
     std::expected<gf::git::bo::ConflictFile, gf::git::ports::GitOpsError>
@@ -525,16 +599,10 @@ namespace gf::infra::git
         }
         if (hasMissingBase)
         {
-            if (const auto stage1 = getFileStageContent(repoPath, filePath, 1); stage1 && !stage1->empty())
-            {
-                for (auto& h : file.hunks)
-                {
-                    if (h.baseContent.empty())
-                    {
-                        h.baseContent = *stage1;
-                    }
-                }
-            }
+            // The markers have no base section (merge.conflictStyle=merge): rebuild the conflicts with
+            // the base of each hunk (diff3 style) from the three index stages, and take the base of the
+            // matching hunk. The whole stage-1 file is never used as the base of a single hunk.
+            fillBasesFromStages(repoPath, filePath, file.hunks);
         }
 
         return file;

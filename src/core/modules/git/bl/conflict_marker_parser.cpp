@@ -1,6 +1,8 @@
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
 #include "core/shared/string_utils.hpp"
 
+#include <vector>
+
 namespace gf::git::bl
 {
     namespace
@@ -13,6 +15,31 @@ namespace gf::git::bl
             InTheirs
         };
 
+        /// A git conflict marker: exactly seven `ch` followed by the end of the line or a space
+        /// ("<<<<<<< HEAD"); "==========" or "<<<<<<<<" are ordinary content.
+        [[nodiscard]] bool isMarker(const std::string_view line, const char ch, const bool allowLabel = true)
+        {
+            if (line.size() < 7) return false;
+            for (std::size_t i = 0; i < 7; ++i)
+            {
+                if (line[i] != ch) return false;
+            }
+            if (line.size() == 7) return true;
+            return allowLabel && line[7] == ' ';
+        }
+
+        struct BufferedLine
+        {
+            ParseState state;
+            std::string_view text;
+            bool isMarker;
+        };
+
+        /// Calls onHunkStart(startLine) then onContentLine(state, line, false) for the lines of every
+        /// complete conflict, and onContentLine(Normal, line, closed) for everything else. A conflict
+        /// is buffered until its ">>>>>>>": one still open at the end of the content is not a conflict,
+        /// its lines (markers included) are passed on as plain content, so parsing and reconstruction
+        /// agree and nothing after it is lost.
         template <typename OnMarkerLine, typename OnContentLine>
         std::expected<void, std::string> scanConflictLines(const std::string_view content,
                                                            OnMarkerLine&& onHunkStart,
@@ -20,6 +47,8 @@ namespace gf::git::bl
         {
             auto state = ParseState::Normal;
             std::size_t currentLineNum = 1;
+            std::size_t hunkStartLine = 0;
+            std::vector<BufferedLine> buffered;
             std::size_t startPos = 0;
 
             while (startPos < content.size())
@@ -30,27 +59,41 @@ namespace gf::git::bl
                                                       : content.substr(startPos, endPos - startPos + 1);
                 const std::string_view trimmedLine = core::trimTrailingNewlines(fullLine);
 
-                if (trimmedLine.starts_with("<<<<<<<"))
+                if (state == ParseState::Normal && isMarker(trimmedLine, '<'))
                 {
                     state = ParseState::InOurs;
-                    if (auto res = onHunkStart(currentLineNum); !res)
+                    hunkStartLine = currentLineNum;
+                    buffered.clear();
+                    buffered.push_back({state, fullLine, true});
+                }
+                else if (state == ParseState::InOurs && isMarker(trimmedLine, '|'))
+                {
+                    state = ParseState::InBase;
+                    buffered.push_back({state, fullLine, true});
+                }
+                else if ((state == ParseState::InOurs || state == ParseState::InBase) &&
+                         isMarker(trimmedLine, '=', false))
+                {
+                    state = ParseState::InTheirs;
+                    buffered.push_back({state, fullLine, true});
+                }
+                else if (state == ParseState::InTheirs && isMarker(trimmedLine, '>'))
+                {
+                    if (auto res = onHunkStart(hunkStartLine); !res)
                     {
                         return res;
                     }
-                }
-                else if (state == ParseState::InOurs && trimmedLine.starts_with("|||||||"))
-                {
-                    state = ParseState::InBase;
-                }
-                else if ((state == ParseState::InOurs || state == ParseState::InBase) &&
-                    trimmedLine.starts_with("======="))
-                {
-                    state = ParseState::InTheirs;
-                }
-                else if (state == ParseState::InTheirs && trimmedLine.starts_with(">>>>>>>"))
-                {
+                    for (const auto& b : buffered)
+                    {
+                        if (!b.isMarker) onContentLine(b.state, b.text, false);
+                    }
+                    buffered.clear();
                     state = ParseState::Normal;
                     onContentLine(state, fullLine, true);
+                }
+                else if (state != ParseState::Normal)
+                {
+                    buffered.push_back({state, fullLine, false});
                 }
                 else
                 {
@@ -63,6 +106,12 @@ namespace gf::git::bl
                 }
                 startPos = endPos + 1;
                 ++currentLineNum;
+            }
+
+            // Unterminated conflict: plain content
+            for (const auto& b : buffered)
+            {
+                onContentLine(ParseState::Normal, b.text, false);
             }
             return {};
         }

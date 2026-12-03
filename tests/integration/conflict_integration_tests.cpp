@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 namespace
 {
@@ -205,4 +206,64 @@ TEST_CASE (
     auto cleanStatus = gitOps.getWorkingTreeStatus(sandbox.root);
     REQUIRE(cleanStatus.has_value());
     CHECK(cleanStatus->isClean());
+}
+
+TEST_CASE("Conflict hunks get their own base when the markers have none", "[git][conflict][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    ConflictTestSandbox sandbox;
+    const auto& repo = sandbox.root;
+    const auto git = [&](std::vector<std::string> args, const bool mustSucceed = true)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = repo});
+        REQUIRE(res.has_value());
+        if (mustSucceed)
+        {
+            INFO(res->stderrBytes);
+            REQUIRE(res->exitCode == 0);
+        }
+    };
+    const auto write = [&](const std::string& text)
+    {
+        std::ofstream(repo / "f.txt", std::ios::binary | std::ios::trunc) << text;
+    };
+    git({"init", "-b", "main"});
+    git({"config", "user.name", "GitFlux TestBot"});
+    git({"config", "user.email", "testbot@gitflux.local"});
+    git({"config", "merge.conflictStyle", "merge"}); // markers without the base section
+    write("top-base\n1\n2\n3\n4\n5\n6\n7\n8\nbottom-base\n");
+    git({"add", "f.txt"});
+    git({"commit", "-m", "base"});
+    git({"checkout", "-b", "feature"});
+    write("top-theirs\n1\n2\n3\n4\n5\n6\n7\n8\nbottom-theirs\n");
+    git({"commit", "-am", "theirs"});
+    git({"checkout", "main"});
+    write("top-ours\n1\n2\n3\n4\n5\n6\n7\n8\nbottom-ours\n");
+    git({"commit", "-am", "ours"});
+    git({"merge", "feature"}, false); // conflicts
+
+    auto file = ops.getConflictFile(repo, "f.txt");
+    REQUIRE(file.has_value());
+    REQUIRE(file->hunks.size() == 2);
+    // The working file may use CRLF (core.autocrlf): the base follows the file's line endings
+    const auto noCr = [](std::string text)
+    {
+        std::erase(text, '\r');
+        return text;
+    };
+    const bool crlf = file->hunks[0].oursContent.ends_with("\r\n");
+    CHECK(noCr(file->hunks[0].oursContent) == "top-ours\n");
+    CHECK(noCr(file->hunks[0].baseContent) == "top-base\n");
+    CHECK(noCr(file->hunks[1].baseContent) == "bottom-base\n"); // not the whole stage-1 file
+    CHECK(noCr(file->hunks[1].theirsContent) == "bottom-theirs\n");
+    CHECK(file->hunks[1].baseContent.ends_with("\r\n") == crlf);
+
+    // A missing stage is empty content; a broken repository is an error, not an empty side
+    CHECK(ops.getFileStageContent(repo, "no-such-file.txt", 1).value_or("x").empty());
 }
