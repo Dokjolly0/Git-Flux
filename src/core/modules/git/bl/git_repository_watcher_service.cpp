@@ -17,6 +17,8 @@ namespace gf::git::bl
 
     GitRepositoryWatcherService::~GitRepositoryWatcherService()
     {
+        // The port outlives this service: stop its events first (waits for a call in flight)
+        m_watcherPort.setEventCallback(nullptr);
         stopAutoFlush();
     }
 
@@ -39,6 +41,7 @@ namespace gf::git::bl
 
     void GitRepositoryWatcherService::setBatchCallback(DebouncedBatchCallback callback)
     {
+        std::lock_guard invokeLock(m_callbackInvokeMutex);
         std::lock_guard lock(m_callbackMutex);
         m_batchCallback = std::move(callback);
     }
@@ -65,6 +68,9 @@ namespace gf::git::bl
             return;
         }
 
+        // Invoked under m_callbackInvokeMutex: setBatchCallback(nullptr) from the receiver's destructor
+        // waits for this call instead of letting it run on a destroyed receiver
+        std::lock_guard invokeLock(m_callbackInvokeMutex);
         DebouncedBatchCallback cbCopy;
         {
             std::lock_guard lock(m_callbackMutex);
@@ -89,6 +95,9 @@ namespace gf::git::bl
             return;
         }
 
+        // Invoked under m_callbackInvokeMutex: setBatchCallback(nullptr) from the receiver's destructor
+        // waits for this call instead of letting it run on a destroyed receiver
+        std::lock_guard invokeLock(m_callbackInvokeMutex);
         DebouncedBatchCallback cbCopy;
         {
             std::lock_guard lock(m_callbackMutex);
@@ -106,6 +115,7 @@ namespace gf::git::bl
 
     void GitRepositoryWatcherService::startAutoFlush(const std::chrono::milliseconds checkInterval)
     {
+        std::lock_guard lock(m_autoFlushMutex);
         if (m_autoFlushRunning.exchange(true))
         {
             return;
@@ -116,15 +126,21 @@ namespace gf::git::bl
 
     void GitRepositoryWatcherService::stopAutoFlush()
     {
-        if (!m_autoFlushRunning.exchange(false))
+        std::thread worker;
         {
-            return;
+            // Under the mutex: no lost wakeup, and start/stop never race on the thread object
+            std::lock_guard lock(m_autoFlushMutex);
+            if (!m_autoFlushRunning.exchange(false))
+            {
+                return;
+            }
+            worker = std::move(m_autoFlushThread);
         }
 
         m_autoFlushCv.notify_all();
-        if (m_autoFlushThread.joinable())
+        if (worker.joinable())
         {
-            m_autoFlushThread.join();
+            worker.join();
         }
     }
 
@@ -144,7 +160,10 @@ namespace gf::git::bl
                 break;
             }
 
+            // Not under m_autoFlushMutex: the callback must not block stop/start
+            lock.unlock();
             flushPending();
+            lock.lock();
         }
     }
 } // namespace gf::git::bl

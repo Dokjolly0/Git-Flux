@@ -112,6 +112,16 @@ namespace gf::desktop
         }
     }
 
+    WorkspaceSessionViewModel::~WorkspaceSessionViewModel()
+    {
+        // The watcher service outlives this view model: unregister (waits for a batch in flight) so its
+        // thread never calls into a destroyed object
+        if (m_watcherService)
+        {
+            m_watcherService->setBatchCallback(nullptr);
+        }
+    }
+
     void WorkspaceSessionViewModel::setTerminalViewModel(TerminalSessionViewModel* terminalVm)
     {
         if (m_terminalVm == terminalVm)

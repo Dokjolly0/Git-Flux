@@ -62,6 +62,9 @@ namespace gf::infra::watcher
         Milliseconds m_pollInterval{300};
         gf::git::ports::FsRawEventCallback m_callback{};
         mutable std::mutex m_mutex;
+        // Held while the callback runs: setEventCallback() waits for a call in flight, so once it returns
+        // (e.g. with nullptr from the owner's destructor) the old callback is never running
+        std::mutex m_callbackInvokeMutex;
 
         std::unordered_map<std::string, RepoSnapshots> m_watched;
 

@@ -24,3 +24,17 @@ Cyrillic, emoji) are corrupted, and some conversions throw `std::system_error`.
 A function marked `noexcept` that lets an exception escape terminates the application. Path conversions,
 allocations and `std::filesystem` calls without `std::error_code` can throw: either catch inside the function
 (`FsEventClassifier::classify` falls back to "refresh") or do not mark it `noexcept`.
+
+## Threads and lifetimes
+
+- No detached threads: a thread that captures `this` is a member (`std::jthread`) stopped and joined by the
+  destructor (e.g. the clone thread of `HomeHubViewModel`, which also kills the running `git clone`).
+- A callback registered on an object that outlives the receiver is unregistered by the receiver's destructor.
+  The setters wait for a call in flight (`NativePollingFsWatcher::setEventCallback`,
+  `GitRepositoryWatcherService::setBatchCallback`): after they return the old callback never runs again.
+- `AppBootstrap` tears down explicitly: event sources stopped, then the view models (which wait for their workers),
+  then services, vault and stores.
+- Git processes run in a job object: a cancel or a timeout ends git and the helpers it started
+  (`git-remote-https`, ssh), not only `git.exe`.
+- Tests: `tests/unit/fs_watcher_unit_tests.cpp` ("unregisters and waits for callbacks in flight"),
+  `tests/unit/home_hub_viewmodel_unit_tests.cpp` ("A clone in progress is single and stopped...").

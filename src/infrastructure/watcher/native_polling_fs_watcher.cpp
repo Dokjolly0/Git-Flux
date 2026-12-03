@@ -111,6 +111,7 @@ namespace gf::infra::watcher
 
     void NativePollingFsWatcher::setEventCallback(git::ports::FsRawEventCallback callback)
     {
+        std::lock_guard invokeLock(m_callbackInvokeMutex);
         std::lock_guard lock(m_mutex);
         m_callback = std::move(callback);
     }
@@ -127,9 +128,13 @@ namespace gf::infra::watcher
 
     void NativePollingFsWatcher::stop()
     {
-        if (!m_running.exchange(false))
         {
-            return;
+            // Under the mutex: the worker cannot miss the change between its check and its wait
+            std::lock_guard lock(m_mutex);
+            if (!m_running.exchange(false))
+            {
+                return;
+            }
         }
 
         m_cv.notify_all();
@@ -220,11 +225,20 @@ namespace gf::infra::watcher
             }
         }
 
-        if (cb)
+        if (cb && !eventsToEmit.empty())
         {
-            for (const auto& ev : eventsToEmit)
+            std::lock_guard invokeLock(m_callbackInvokeMutex);
+            std::function<void(const git::bo::FsRawEvent&)> current;
             {
-                cb(ev);
+                std::lock_guard lock(m_mutex);
+                current = m_callback; // may have been replaced or cleared meanwhile
+            }
+            if (current)
+            {
+                for (const auto& ev : eventsToEmit)
+                {
+                    current(ev);
+                }
             }
         }
     }

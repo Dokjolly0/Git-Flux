@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <thread>
+#include <atomic>
 
 using namespace gf::git::bl;
 using namespace gf::git::bo;
@@ -305,4 +307,35 @@ TEST_CASE("getEnvVar returns UTF-8 values", "[unit][utf8]")
     (void)_wputenv_s(L"GF_TEST_UTF8_ENV", L"");
 #endif
     CHECK_FALSE(gf::core::getEnvVar("GF_TEST_SURELY_NOT_SET_VARIABLE").has_value());
+}
+
+TEST_CASE("GitRepositoryWatcherService unregisters and waits for callbacks in flight", "[watcher][service][lifetime]")
+{
+    using namespace std::chrono_literals;
+    MockFsWatcherPort mockPort;
+    {
+        GitRepositoryWatcherService service(mockPort, 10ms, 50ms);
+        REQUIRE(static_cast<bool>(mockPort.callback));
+    }
+    // Destroyed: the port no longer holds a callback into it
+    CHECK_FALSE(static_cast<bool>(mockPort.callback));
+
+    // setBatchCallback(nullptr) returns only after a batch callback in flight has finished
+    GitRepositoryWatcherService service(mockPort, 1ms, 5ms);
+    const std::filesystem::path repo = "/repos/lifetime";
+    std::atomic<bool> inCallback{false};
+    std::atomic<bool> callbackDone{false};
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        inCallback = true;
+        std::this_thread::sleep_for(200ms);
+        callbackDone = true;
+    });
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "a.txt",
+                                 .changeType = FsChangeType::Modified});
+    std::thread flusher([&] { service.flushAll(); });
+    while (!inCallback) std::this_thread::yield();
+    service.setBatchCallback(nullptr);
+    CHECK(callbackDone);
+    flusher.join();
 }

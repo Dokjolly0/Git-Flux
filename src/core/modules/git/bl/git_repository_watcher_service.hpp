@@ -59,6 +59,8 @@ namespace gf::git::bl
         FsEventDebouncer m_debouncer;
         DebouncedBatchCallback m_batchCallback{};
         std::mutex m_callbackMutex;
+        // Held while the batch callback runs; setBatchCallback() waits for a call in flight
+        std::mutex m_callbackInvokeMutex;
 
         std::atomic<bool> m_autoFlushRunning{false};
         std::thread m_autoFlushThread{};
