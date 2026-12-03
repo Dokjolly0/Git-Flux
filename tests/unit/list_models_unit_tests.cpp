@@ -263,3 +263,31 @@ TEST_CASE (
     CHECK(model.searchFilter().isEmpty());
 }
 
+
+TEST_CASE("RemoteRepoListModel replaces its data inside the model reset", "[unit][models][lifetime]")
+{
+    ensureQtApp();
+    using namespace gf::desktop::viewmodels;
+    RemoteRepoListModel model;
+    std::vector<gf::core::git::bo::RemoteRepositoryItem> many;
+    for (int i = 0; i < 5; ++i)
+    {
+        many.push_back({.name = "repo" + std::to_string(i), .fullName = "team/repo" + std::to_string(i)});
+    }
+    model.setRepositories(many);
+    REQUIRE(model.rowCount() == 5);
+
+    // A view reads the rows it still has when the reset starts: they must be the old, valid ones
+    int readsBeforeReset = 0;
+    QObject::connect(&model, &QAbstractItemModel::modelAboutToBeReset, &model, [&]()
+    {
+        for (int row = 0; row < 5; ++row)
+        {
+            const auto map = model.getRepoAt(row);
+            if (map.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("repo"))) ++readsBeforeReset;
+        }
+    });
+    model.setRepositories({{.name = "only", .fullName = "team/only"}});
+    CHECK(readsBeforeReset == 5);
+    CHECK(model.rowCount() == 1);
+}
