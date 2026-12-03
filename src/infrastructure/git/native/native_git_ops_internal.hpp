@@ -2,6 +2,7 @@
 
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
 #include "core/modules/git/bl/https_credential.hpp"
+#include "core/modules/git/bl/git_path_quoting.hpp"
 #include "core/modules/git/bl/unified_diff_parser.hpp"
 #include "core/modules/git/bo/git_command.hpp"
 #include "core/shared/string_utils.hpp"
@@ -313,7 +314,7 @@ namespace gf::infra::git::detail
         if (tab2 == std::string_view::npos) return false;
         const std::string_view addStr = nline.substr(0, tab1);
         const std::string_view delStr = nline.substr(tab1 + 1, tab2 - tab1 - 1);
-        outPath = std::string(nline.substr(tab2 + 1));
+        outPath = gf::git::bl::unquoteGitPath(nline.substr(tab2 + 1));
         outEntry = {};
         if (addStr == "-" || delStr == "-")
         {
@@ -349,17 +350,17 @@ namespace gf::infra::git::detail
         {
             if (const auto tab2 = rest.find('\t'); tab2 != std::string_view::npos)
             {
-                outChange.oldPath = std::string(rest.substr(0, tab2));
-                outChange.path = std::string(rest.substr(tab2 + 1));
+                outChange.oldPath = gf::git::bl::unquoteGitPath(rest.substr(0, tab2));
+                outChange.path = gf::git::bl::unquoteGitPath(rest.substr(tab2 + 1));
             }
             else
             {
-                outChange.path = std::string(rest);
+                outChange.path = gf::git::bl::unquoteGitPath(rest);
             }
         }
         else
         {
-            outChange.path = std::string(rest);
+            outChange.path = gf::git::bl::unquoteGitPath(rest);
         }
         return !outChange.path.empty();
     }
@@ -388,7 +389,7 @@ namespace gf::infra::git::detail
             line = core::trimTrailingNewlines(line);
             if (!line.empty())
             {
-                files.emplace_back(line);
+                files.push_back(gf::git::bl::unquoteGitPath(line));
             }
         }
         return files;

@@ -695,7 +695,11 @@ namespace gf::infra::git
 
         std::vector<std::string> fullArgs;
         const bool noOptLocks = command.lockPolicy == GitLockPolicy::NoOptionalLocks;
-        fullArgs.reserve(command.args.size() + (noOptLocks ? 1 : 0));
+        fullArgs.reserve(command.args.size() + 3);
+        // Non-ASCII names printed as UTF-8, not as octal escapes ("caff\303\250.txt"); names with quotes,
+        // backslashes or control characters are still quoted and decoded by unquoteGitPath
+        fullArgs.emplace_back("-c");
+        fullArgs.emplace_back("core.quotepath=false");
         if (noOptLocks) fullArgs.emplace_back("--no-optional-locks");
         fullArgs.insert(fullArgs.end(), command.args.begin(), command.args.end());
 

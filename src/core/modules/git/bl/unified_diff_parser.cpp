@@ -169,9 +169,16 @@ namespace gf::git::bl
                 file.isBinary = true;
                 return true;
             }
+            // Git ends the name with a TAB when it contains a space ("+++ b/my file.txt\t")
+            const auto headerPath = [&line]()
+            {
+                std::string_view p = line.substr(4);
+                while (!p.empty() && p.back() == '\t') p.remove_suffix(1);
+                return p;
+            };
             if (line.starts_with("--- "))
             {
-                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
+                if (const std::string_view pathPart = headerPath(); pathPart != "/dev/null")
                 {
                     file.oldPath = stripPrefix(pathPart);
                 }
@@ -179,7 +186,7 @@ namespace gf::git::bl
             }
             if (line.starts_with("+++ "))
             {
-                if (const std::string_view pathPart = line.substr(4); pathPart != "/dev/null")
+                if (const std::string_view pathPart = headerPath(); pathPart != "/dev/null")
                 {
                     file.newPath = stripPrefix(pathPart);
                 }

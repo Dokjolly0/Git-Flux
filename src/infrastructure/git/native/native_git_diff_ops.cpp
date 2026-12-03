@@ -21,9 +21,10 @@ namespace gf::infra::git
 
         constexpr std::string_view kCommitMarker = "__GF_COMMIT__";
 
+        /// Drops the CR of a CRLF line end. Spaces stay: a file name may end with one.
         void trimTrailingLineWhitespace(std::string& line)
         {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            while (!line.empty() && line.back() == '\r')
             {
                 line.pop_back();
             }

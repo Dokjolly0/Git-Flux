@@ -44,13 +44,15 @@ namespace gf::infra::git
             std::string nline;
             while (std::getline(nss, nline))
             {
-                while (!nline.empty() && (nline.back() == '\r' || nline.back() == ' ')) nline.pop_back();
+                // Only the CR: a trailing space can be part of a file name
+                while (!nline.empty() && nline.back() == '\r') nline.pop_back();
                 if (nline.empty()) continue;
                 std::string pathStr;
                 detail::NumStatEntry entry;
                 if (detail::parseNumstatLine(nline, pathStr, entry))
                 {
-                    numstatMap[pathStr] = entry;
+                    // Renames are "{old => new}" in numstat: key by the new path, like name-status
+                    numstatMap[detail::normalizeNumstatPath(pathStr)] = entry;
                 }
             }
         }
@@ -61,7 +63,7 @@ namespace gf::infra::git
         std::string dline;
         while (std::getline(dss, dline))
         {
-            while (!dline.empty() && (dline.back() == '\r' || dline.back() == ' ')) dline.pop_back();
+            while (!dline.empty() && dline.back() == '\r') dline.pop_back();
             if (dline.empty()) continue;
 
             gf::git::bo::CommitFileChange change;
@@ -333,7 +335,7 @@ namespace gf::infra::git
             if (end == std::string_view::npos) end = out.size();
             std::string_view line = out.substr(start, end - start);
             if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-            if (!line.empty()) files.emplace_back(line);
+            if (!line.empty()) files.push_back(gf::git::bl::unquoteGitPath(line));
             start = end + 1;
         }
         return files;
