@@ -33,13 +33,12 @@ namespace gf::infra::watcher
                                                                   ec), end;
                  it != end && !ec; it.increment(ec))
             {
-                if (!ec && it->is_regular_file(ec))
+                // Folders too: deleting a ref (branch delete) changes only its folder's time
+                if (const auto t = it->last_write_time(ec); !ec && t > maxTime)
                 {
-                    if (const auto t = it->last_write_time(ec); !ec && t > maxTime)
-                    {
-                        maxTime = t;
-                    }
+                    maxTime = t;
                 }
+                ec.clear();
             }
             return maxTime;
         }
@@ -149,18 +148,49 @@ namespace gf::infra::watcher
         git::ports::FsRawEventCallback cb;
         std::vector<git::bo::FsRawEvent> eventsToEmit;
 
+        // 1. What to look at, copied under the lock
+        struct Probe
+        {
+            std::string key;
+            std::filesystem::path repoPath, gitDir, commonDir;
+            std::filesystem::file_time_type head, index, refs, packedRefs, root;
+        };
+        std::vector<Probe> probes;
+        {
+            std::lock_guard lock(m_mutex);
+            probes.reserve(m_watched.size());
+            for (const auto& [key, snap] : m_watched)
+            {
+                probes.push_back(Probe{.key = key, .repoPath = snap.repoPath, .gitDir = snap.gitDir,
+                                       .commonDir = snap.commonDir});
+            }
+        }
+        // 2. The file system scan (recursive refs walk) without the lock: watch/unwatch/isWatching, called
+        //    from the GUI thread, no longer wait for it
+        for (auto& probe : probes)
+        {
+            probe.head = safeGetMtime(probe.gitDir / "HEAD");
+            probe.index = safeGetMtime(probe.gitDir / "index");
+            probe.refs = safeGetMaxRefsMtime(probe.commonDir / "refs");
+            probe.packedRefs = safeGetMtime(probe.commonDir / "packed-refs");
+            probe.root = safeGetMtime(probe.repoPath);
+        }
+        // 3. Compare and update under the lock (a repository unwatched meanwhile is skipped)
         {
             std::lock_guard lock(m_mutex);
             cb = m_callback;
 
-            for (auto& snap : m_watched | std::views::values)
+            for (const auto& probe : probes)
             {
+                const auto found = m_watched.find(probe.key);
+                if (found == m_watched.end()) continue;
+                auto& snap = found->second;
                 // Events still name ".git/..." under the working tree: the classifier only needs the role
-                auto currentHead = safeGetMtime(snap.gitDir / "HEAD");
-                auto currentIndex = safeGetMtime(snap.gitDir / "index");
-                auto currentRefs = safeGetMaxRefsMtime(snap.commonDir / "refs");
-                auto currentPackedRefs = safeGetMtime(snap.commonDir / "packed-refs");
-                auto currentRoot = safeGetMtime(snap.repoPath);
+                const auto currentHead = probe.head;
+                const auto currentIndex = probe.index;
+                const auto currentRefs = probe.refs;
+                const auto currentPackedRefs = probe.packedRefs;
+                const auto currentRoot = probe.root;
 
                 if (!snap.initialized)
                 {

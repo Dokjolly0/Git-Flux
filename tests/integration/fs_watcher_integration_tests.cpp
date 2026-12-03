@@ -3,6 +3,7 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -164,4 +165,31 @@ TEST_CASE (
 
         CHECK_FALSE(batches.empty());
     }
+}
+
+TEST_CASE("NativePollingFsWatcher sees a deleted branch", "[watcher][integration]")
+{
+    using namespace std::chrono_literals;
+    IntegrationTestRepo repo;
+    const std::string git = "git -C \"" + repo.path.string() + "\" ";
+    REQUIRE(std::system((git + "branch feature/gone" + kQuietRedirect).c_str()) == 0);
+
+    NativePollingFsWatcher watcher(50ms);
+    std::vector<FsRawEvent> events;
+    watcher.setEventCallback([&](const FsRawEvent& e) { events.push_back(e); });
+    REQUIRE(watcher.watchRepository(repo.path).has_value());
+    watcher.pollOnce(); // baseline
+    events.clear();
+
+    std::this_thread::sleep_for(20ms);
+    // A loose ref removed: no file in refs/ gets newer, only its folder does
+    REQUIRE(std::system((git + "branch -D feature/gone" + kQuietRedirect).c_str()) == 0);
+    watcher.pollOnce();
+
+    const bool refsEvent = std::ranges::any_of(events, [](const FsRawEvent& e)
+    {
+        return e.changedPath.filename() == "refs";
+    });
+    CHECK(refsEvent);
+    watcher.setEventCallback(nullptr);
 }
