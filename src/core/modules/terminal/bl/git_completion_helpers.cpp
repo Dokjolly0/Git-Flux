@@ -288,9 +288,13 @@ namespace gf::terminal::bl::detail
         constexpr std::size_t kMaxEntries = 80;
         std::size_t added = 0;
 
-        for (const auto& entry : std::filesystem::directory_iterator(
-                 searchDir, std::filesystem::directory_options::skip_permission_denied, ec))
+        // Explicit increment(ec): the range-for operator++ throws on I/O errors (network share, folder removed
+        // while listing), and this runs on a background thread
+        std::filesystem::directory_iterator it(searchDir, std::filesystem::directory_options::skip_permission_denied,
+                                               ec);
+        for (; !ec && it != std::filesystem::directory_iterator{}; it.increment(ec))
         {
+            const auto& entry = *it;
             if (added >= kMaxEntries) break;
 
             const std::string name = gf::core::pathToUtf8(entry.path().filename());

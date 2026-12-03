@@ -582,7 +582,9 @@ namespace gf::terminal::bl
 
         gf::git::bo::GitCommand cmd;
         cmd.args = {"config", "--get-regexp", "^alias\\."};
-        if (!repoPath.empty() && std::filesystem::exists(repoPath))
+        // error_code overload: on a network share or a denied folder exists() throws, and on a task
+        // runner thread that ended the app
+        if (std::error_code existsEc; !repoPath.empty() && std::filesystem::exists(repoPath, existsEc))
         {
             cmd.workingDirectory = repoPath;
         }
