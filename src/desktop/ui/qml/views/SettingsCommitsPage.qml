@@ -204,8 +204,8 @@ ColumnLayout {
         SettingsRow {
             Layout.fillWidth: true
             title: qsTr("Sidebar position")
-            description: qsTr("While a diff is open, the commit list and the files of the commit form a sidebar next to it. "
-                              + "Drag the dividers to resize it: the sizes are kept.")
+            description: qsTr("In the history of a file or of a selection, the commit list and the commit details form a "
+                              + "sidebar next to the open diff. Drag the dividers to resize it: the sizes are kept.")
 
             FluxSegmentedControl {
                 objectName: "diffSidebarSideControl"

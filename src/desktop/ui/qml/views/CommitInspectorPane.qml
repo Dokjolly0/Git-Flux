@@ -14,6 +14,8 @@ Rectangle {
     property var commitFiles: []
     property var selectedFile: null
     property bool isDiffOpen: false
+    // Part of the diff sidebar (file/line history): the commit header is compacted to leave room
+    property bool isSidebarLayout: false
     // Line history: the commit details take the place of the file list (the diff shows the one file)
     property bool isLineHistoryMode: false
     property bool isWipSelected: false
@@ -231,7 +233,7 @@ Rectangle {
             selectedCommit: inspector.selectedCommit
             isStashSelected: inspector.isStashSelected
             isMultiSelectMode: inspector.isMultiSelectMode
-            compact: inspector.isDiffOpen && !inspector.isLineHistoryMode
+            compact: inspector.isSidebarLayout && !inspector.isLineHistoryMode
             onStartMessageEditRequested: inspector.startMessageEditRequested()
             onCreateBranchRequested: function (sha) { inspector.createBranchRequested(sha); }
         }

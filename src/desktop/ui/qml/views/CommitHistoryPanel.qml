@@ -26,7 +26,10 @@ Rectangle {
     property string pendingDiffPath: ""
     // Selection made by the panel itself (list reloaded or filtered), not by the user
     property bool autoSelecting: false
-    // While a diff is open the commit list and the commit files form a sidebar next to it
+    // In a file history or a line history, an open diff sits next to a sidebar (commit list over the commit
+    // details/files). Elsewhere a diff takes the place of the graph and the inspector stays aside.
+    readonly property bool useDiffSidebar: root.isDiffOpen && Boolean(root.branchManager
+        && (root.branchManager.fileHistoryPath !== "" || root.branchManager.lineHistoryActive))
     readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
     readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
     readonly property bool isMultiSelectMode: Boolean(root.branchManager && root.branchManager.hasRawMultiSelection)
@@ -275,11 +278,10 @@ Rectangle {
         }
         const wasDiffOpen = root.isDiffOpen;
         const historyPath = (root.branchManager && root.branchManager.fileHistoryPath) ? root.branchManager.fileHistoryPath : "";
-        const previousPath = (wasDiffOpen && root.selectedFile) ? root.selectedFile.path : "";
-        // The diff stays open across commits: the new commit shows the same file (in file history mode,
-        // always the history file), so the sidebar layout does not collapse back to the full graph.
+        // File history: the diff stays open across commits on the history file, so the sidebar layout does
+        // not collapse back to the full graph. Elsewhere selecting another commit closes the diff.
         const followPath = (!commit || commit.sha === "WIP" || root.isMultiSelectMode) ? ""
-            : ((historyPath !== "" && (wasDiffOpen || !root.autoSelecting)) ? historyPath : previousPath);
+            : ((historyPath !== "" && (wasDiffOpen || !root.autoSelecting)) ? historyPath : "");
         root.selectedCommit = commit;
         root.selectedFile = followPath !== "" ? {path: followPath, isStaged: false} : null;
         root.isDiffOpen = followPath !== "";
@@ -722,8 +724,9 @@ Rectangle {
         }
     }
 
+    onUseDiffSidebarChanged: root.applySidebarLayout()
+
     onIsDiffOpenChanged: {
-        root.applySidebarLayout();
         if (isDiffOpen) {
             root.clearBranchDrag();
         }
@@ -749,14 +752,15 @@ Rectangle {
 
     onSidebarOnRightChanged: root.applySidebarLayout()
 
-    // Diff closed: [full graph | inspector]. Diff open: [sidebar (commit list over commit files) | diff],
-    // with the sidebar on the side chosen in the settings. Sizes come from the last run.
+    // Default: [full graph, or the diff in its place | inspector]. File/line history with a diff open:
+    // [sidebar (commit list over the commit details) | diff], with the sidebar on the side chosen in the
+    // settings. Sizes come from the last run.
     function applySidebarLayout() {
-        const sideFirst = root.isDiffOpen && !root.sidebarOnRight;
+        const sideFirst = root.useDiffSidebar && !root.sidebarOnRight;
         if ((mainSplit.itemAt(0) === sideColumn) !== sideFirst) {
             mainSplit.moveItem(1, 0);
         }
-        if (root.isDiffOpen) {
+        if (root.useDiffSidebar) {
             const saved = root.layoutVm ? root.layoutVm.diffSidebarWidth : 0;
             const width = saved > 0 ? saved : Math.round(mainSplit.width / 3);
             sideColumn.SplitView.preferredWidth = Math.max(360, Math.min(width, mainSplit.width - 420));
@@ -846,7 +850,7 @@ Rectangle {
         // The widths the user dragged to are kept for the next run (inspector and diff sidebar separately)
         onResizingChanged: {
             if (resizing || !root.layoutVm) return;
-            if (root.isDiffOpen) root.layoutVm.setDiffSidebarWidth(sideColumn.width);
+            if (root.useDiffSidebar) root.layoutVm.setDiffSidebarWidth(sideColumn.width);
             else root.layoutVm.setInspectorWidth(sideColumn.width);
         }
 
@@ -891,7 +895,9 @@ Rectangle {
                         id: commitGraphTable
                         // Moves into the sidebar while a diff is open (one instance: selection, scroll and
                         // search survive the switch)
-                        parent: root.isDiffOpen ? sidebarGraphHolder : mainGraphHolder
+                        parent: root.useDiffSidebar ? sidebarGraphHolder : mainGraphHolder
+                        // Covered by the diff when it takes the place of the graph
+                        visible: !root.isDiffOpen || root.useDiffSidebar
                         anchors.fill: parent
                         branchManager: root.branchManager
                         selectedCommit: root.selectedCommit
@@ -991,11 +997,11 @@ Rectangle {
         SplitView {
             id: sideColumn
             orientation: Qt.Vertical
-            SplitView.minimumWidth: root.isDiffOpen ? 360 : 350
-            SplitView.maximumWidth: root.isDiffOpen ? Math.max(360, mainSplit.width - 420) : 650
+            SplitView.minimumWidth: root.useDiffSidebar ? 360 : 350
+            SplitView.maximumWidth: root.useDiffSidebar ? Math.max(360, mainSplit.width - 420) : 650
 
             onResizingChanged: {
-                if (!resizing && root.isDiffOpen && root.layoutVm) {
+                if (!resizing && root.useDiffSidebar && root.layoutVm) {
                     root.layoutVm.setDiffSidebarListHeight(sidebarGraphHolder.height, sideColumn.height);
                 }
             }
@@ -1015,7 +1021,7 @@ Rectangle {
 
             Rectangle {
                 id: sidebarGraphHolder
-                visible: root.isDiffOpen
+                visible: root.useDiffSidebar
                 SplitView.minimumHeight: 140
                 color: root.theme.surface
                 radius: 12
@@ -1035,6 +1041,7 @@ Rectangle {
                 commitFiles: root.commitFiles
                 selectedFile: root.selectedFile
                 isDiffOpen: root.isDiffOpen
+                isSidebarLayout: root.useDiffSidebar
                 isLineHistoryMode: root.isLineHistoryMode
                 isWipSelected: root.isWipSelected
                 isStashSelected: root.isStashSelected

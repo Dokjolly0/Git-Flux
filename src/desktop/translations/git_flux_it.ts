@@ -1345,7 +1345,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+46"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+49"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -1363,7 +1363,7 @@ Autore: %1</translation>
 <context>
     <name>CommitInspectorPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+199"/>
+        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+201"/>
         <source>Select a commit to see its details and changed files.</source>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
@@ -5694,8 +5694,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>While a diff is open, the commit list and the files of the commit form a sidebar next to it. Drag the dividers to resize it: the sizes are kept.</source>
-        <translation>Con un diff aperto, la lista dei commit e i file del commit formano una sidebar accanto. Trascina i divisori per ridimensionarla: le dimensioni vengono ricordate.</translation>
+        <source>In the history of a file or of a selection, the commit list and the commit details form a sidebar next to the open diff. Drag the dividers to resize it: the sizes are kept.</source>
+        <translation>Nella cronologia di un file o di una selezione, la lista dei commit e i dettagli del commit formano una sidebar accanto al diff aperto. Trascina i divisori per ridimensionarla: le dimensioni vengono ricordate.</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -5873,7 +5873,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+95"/>
+        <location line="+114"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>

@@ -86,6 +86,8 @@ TEST_CASE("Escape closes the diff, clears the search and leaves the file history
         QMetaObject::invokeMethod(panel, "openFileDiff",
                                   Q_ARG(QVariant, panel->property("commitFiles").toList().front()));
         REQUIRE(waitUntil(isDiffOpen));
+        // Outside a file/line history the diff takes the place of the graph: no sidebar
+        CHECK_FALSE(panel->property("useDiffSidebar").toBool());
         QTest::qWait(200);
         escape();
         CHECK_FALSE(isDiffOpen());
@@ -96,6 +98,7 @@ TEST_CASE("Escape closes the diff, clears the search and leaves the file history
         session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
         REQUIRE(waitUntil([&]() { return !session.branchManager()->fileHistoryPath().isEmpty(); }));
         REQUIRE(waitUntil(isDiffOpen)); // the history opens on its file's diff
+        CHECK(panel->property("useDiffSidebar").toBool());
         QTest::qWait(200);
         escape();
         CHECK(session.branchManager()->fileHistoryPath().isEmpty());
