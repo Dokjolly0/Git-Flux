@@ -31,6 +31,12 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
 | `commits.multi_select_scope` | `single_branch` / `cross_branch` | `single_branch` | Commits |
+| `diff.default_view_mode` | `inline` / `split` / `hunk` | `split` | Commits |
+| `diff.default_context_lines` | int (negative = whole file) | `10` | Commits |
+| `diff.wrap_code` / `diff.wrap_markdown` | bool | `false` / `true` | Commits |
+| `diff.markdown_preview` / `diff.svg_preview` | bool | `false` | Commits |
+| `diff.sidebar_side` | `left` / `right` | `left` | Commits |
+| `history.online_avatars` | bool | `false` | Commits. Privacy: when on, author e-mail addresses are sent to `api.github.com` to find their avatars |
 | `tabs.multi_digit_numbers` | bool | `false` | Shortcuts (Repository tabs) |
 | `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | Shortcuts (Repository tabs) |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |

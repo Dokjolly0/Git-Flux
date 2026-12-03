@@ -21,6 +21,7 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kDiffWrapMarkdown = "diff.wrap_markdown";
     inline constexpr std::string_view kDiffMarkdownPreview = "diff.markdown_preview";
     inline constexpr std::string_view kDiffSvgPreview = "diff.svg_preview";
+    inline constexpr std::string_view kOnlineAvatarLookup = "history.online_avatars";
     inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";

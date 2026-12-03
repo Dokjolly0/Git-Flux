@@ -77,6 +77,8 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     REQUIRE(service.setDiffMarkdownPreview(true));
     REQUIRE(service.setDiffSvgPreview(true));
     REQUIRE(service.setDiffSidebarOnRight(true));
+    CHECK_FALSE(service.loadAll()->onlineAvatarLookup); // privacy: off until the user turns it on
+    REQUIRE(service.setOnlineAvatarLookup(true));
 
     auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
@@ -87,6 +89,8 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     CHECK(loaded->diffMarkdownPreview);
     CHECK(loaded->diffSvgPreview);
     CHECK(loaded->diffSidebarOnRight);
+    CHECK(loaded->onlineAvatarLookup);
+    CHECK(store.data.at("history.online_avatars") == "true");
     CHECK(store.data.at("diff.sidebar_side") == "right");
     CHECK(store.data.at("diff.default_view_mode") == "hunk");
 

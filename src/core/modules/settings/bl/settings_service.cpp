@@ -145,6 +145,10 @@ namespace gf::settings::bl
         {
             settings.diffSvgPreview = parseBool(*v, settings.diffSvgPreview);
         }
+        if (const auto* v = find(values, keys::kOnlineAvatarLookup))
+        {
+            settings.onlineAvatarLookup = parseBool(*v, settings.onlineAvatarLookup);
+        }
         if (const auto* v = find(values, keys::kDiffSidebarSide))
         {
             if (*v == "left") settings.diffSidebarOnRight = false;
@@ -286,6 +290,11 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setDiffSvgPreview(const bool enabled) const
     {
         return put(keys::kDiffSvgPreview, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setOnlineAvatarLookup(const bool enabled) const
+    {
+        return put(keys::kOnlineAvatarLookup, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setDiffSidebarOnRight(const bool onRight) const

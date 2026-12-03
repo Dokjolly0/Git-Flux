@@ -358,6 +358,19 @@ ColumnLayout {
                 onToggled: if (page.settingsVm) page.settingsVm.diffSvgPreview = checked
             }
         }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Author avatars from GitHub")
+            description: qsTr("Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.")
+
+            FluxCheckBox {
+                objectName: "onlineAvatarLookupCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.onlineAvatarLookup : false
+                onToggled: if (page.settingsVm) page.settingsVm.onlineAvatarLookup = checked
+            }
+        }
     }
 
     Item { Layout.fillHeight: true }

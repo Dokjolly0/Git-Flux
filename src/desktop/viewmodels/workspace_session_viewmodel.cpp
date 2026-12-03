@@ -875,6 +875,11 @@ namespace gf::desktop
             connect(m_settings, &SettingsViewModel::diffWrapMarkdownChanged, this, applyWrap);
             connect(m_settings, &SettingsViewModel::diffMarkdownPreviewChanged, this, applyMarkdownPreview);
             connect(m_settings, &SettingsViewModel::diffSvgPreviewChanged, this, applySvgPreview);
+            m_branchManager.commitHistory()->setOnlineAvatarLookup(m_settings->onlineAvatarLookup());
+            connect(m_settings, &SettingsViewModel::onlineAvatarLookupChanged, this, [this](const bool on)
+            {
+                m_branchManager.commitHistory()->setOnlineAvatarLookup(on);
+            });
         }
         emit tabNumberModeChanged();
     }

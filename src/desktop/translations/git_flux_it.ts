@@ -113,12 +113,12 @@
         <translation>File binario</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+21"/>
         <source>Before</source>
         <translation>Prima</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+7"/>
         <source>After</source>
         <translation>Dopo</translation>
     </message>
@@ -162,7 +162,7 @@
         <translation>Converti l&apos;URL in formato SSH (git@...) per autenticarti senza prompt di password</translation>
     </message>
     <message>
-        <location line="+242"/>
+        <location line="+239"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -637,13 +637,13 @@
 <context>
     <name>CloneRepositoryModal</name>
     <message>
-        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+11"/>
-        <location line="+230"/>
+        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+12"/>
+        <location line="+227"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-190"/>
         <source>Key copied to the clipboard</source>
         <translation>Chiave copiata negli appunti</translation>
     </message>
@@ -668,7 +668,7 @@
         <translation>Seleziona cartella di destinazione locale</translation>
     </message>
     <message>
-        <location line="+216"/>
+        <location line="+213"/>
         <source>Enter the URL of the remote repository to clone.</source>
         <translation>Inserisci l&apos;URL del repository remoto da clonare.</translation>
     </message>
@@ -991,12 +991,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+445"/>
+        <location line="+444"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-438"/>
+        <location line="-437"/>
         <source>Save changes to stash...</source>
         <translation>Salva modifiche in Stash...</translation>
     </message>
@@ -1117,12 +1117,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+43"/>
+        <location line="+41"/>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
     <message>
-        <location line="-21"/>
+        <location line="-20"/>
         <source>Confirm discard</source>
         <translation>Conferma annullamento modifiche</translation>
     </message>
@@ -1137,12 +1137,12 @@ Autore: %1</translation>
         <translation>Annulla tutto</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+15"/>
         <source>Delete tag</source>
         <translation>Elimina Tag</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+26"/>
         <source>File history (%1)</source>
         <translation>Cronologia file (%1)</translation>
     </message>
@@ -1152,7 +1152,7 @@ Autore: %1</translation>
         <translation>Copia percorso file</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-116"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -1167,7 +1167,7 @@ Autore: %1</translation>
         <translation>Sei sicuro di voler eliminare definitivamente il branch &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+39"/>
         <source>Confirm tag deletion</source>
         <translation>Conferma Eliminazione Tag</translation>
     </message>
@@ -1647,7 +1647,7 @@ Autore: %1</translation>
         <translation>Ours (Locale / HEAD)</translation>
     </message>
     <message>
-        <location line="+63"/>
+        <location line="+64"/>
         <source>Theirs (Incoming / Remote)</source>
         <translation>Theirs (In arrivo / Remote)</translation>
     </message>
@@ -1667,7 +1667,7 @@ Autore: %1</translation>
         <translation>Salva come Risoluzione Personalizzata</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="+57"/>
         <source>Stage automatically (git add) after saving</source>
         <translation>Esegui Stage automatico (git add) dopo il salvataggio</translation>
     </message>
@@ -2709,18 +2709,18 @@ Autore: %1</translation>
 <context>
     <name>CreateWorktreeModal</name>
     <message>
-        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+10"/>
-        <location line="+47"/>
+        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+11"/>
+        <location line="+41"/>
         <source>Create Git worktree</source>
         <translation>Crea Git Worktree</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-8"/>
         <source>Select the folder for the new worktree</source>
         <translation>Seleziona cartella per il nuovo worktree</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+31"/>
         <source>Starting point:</source>
         <translation>Punto di partenza:</translation>
     </message>
@@ -3047,7 +3047,7 @@ Autore: %1</translation>
         <translation> (con trasparenza)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+216"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+220"/>
         <location filename="../services/diff_file_inspector.cpp" line="-289"/>
         <source>Binary file</source>
         <translation>File binario</translation>
@@ -3207,7 +3207,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewModel</name>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+215"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+250"/>
         <source>Unable to load the full file (%1) — partial preview.</source>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
@@ -3693,12 +3693,12 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+535"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+543"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+65"/>
         <source>Error while saving to SQLite: %1</source>
         <translation>Errore durante il salvataggio su SQLite: %1</translation>
     </message>
@@ -4428,12 +4428,12 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
 <context>
     <name>HomeHubViewModel</name>
     <message>
-        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+216"/>
+        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+217"/>
         <source>The repository path cannot be empty</source>
         <translation>Il percorso del repository non può essere vuoto</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+33"/>
         <source>Path not found: %1
 Check that the folder exists on disk.</source>
         <translation>Percorso non trovato: %1
@@ -4467,7 +4467,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Parametri non validi per la riconnessione</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+29"/>
         <source>New path not found on the filesystem: %1</source>
         <translation>Nuovo percorso non trovato sul filesystem: %1</translation>
     </message>
@@ -4512,7 +4512,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository non trovato</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_clone.cpp" line="+41"/>
+        <location filename="../viewmodels/home_hub_clone.cpp" line="+42"/>
         <source>Clone failed: the SSH key is not accepted by %1.</source>
         <translation>Clone non riuscito: la chiave SSH non è accettata da %1.</translation>
     </message>
@@ -4603,7 +4603,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
     <message>
-        <location line="+83"/>
+        <location line="+79"/>
         <source>Opened in the file manager: %1</source>
         <translation>Aperto nel gestore file: %1</translation>
     </message>
@@ -5427,12 +5427,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Bianco</translation>
     </message>
     <message>
-        <location line="+58"/>
+        <location line="+60"/>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
     <message>
-        <location line="-56"/>
+        <location line="-58"/>
         <source>Change transparency background</source>
         <translation>Cambia sfondo trasparenza</translation>
     </message>
@@ -5457,7 +5457,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Dettagli</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>Open with the system default application</source>
         <translation>Apri con l&apos;applicazione predefinita di sistema</translation>
     </message>
@@ -5758,11 +5758,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+13"/>
         <location line="+13"/>
         <location line="+13"/>
+        <location line="+13"/>
         <source>Enabled</source>
         <translation>Attivo</translation>
     </message>
     <message>
-        <location line="-31"/>
+        <location line="-44"/>
         <source>Wrap Markdown lines</source>
         <translation>A capo automatico nel Markdown</translation>
     </message>
@@ -5790,6 +5791,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+1"/>
         <source>SVG files open in the image preview instead of the code diff.</source>
         <translation>I file SVG si aprono nell&apos;anteprima immagine invece che nel diff del codice.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Author avatars from GitHub</source>
+        <translation>Avatar degli autori da GitHub</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.</source>
+        <translation>Cerca l'avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
     </message>
 </context>
 <context>
@@ -5938,12 +5949,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+371"/>
+        <location line="+372"/>
         <source>Reset all</source>
         <translation>Ripristina tutto</translation>
     </message>
     <message>
-        <location line="-321"/>
+        <location line="-322"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
@@ -6034,7 +6045,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Importa le scorciatoie da tastiera</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>Reset all shortcuts</source>
         <translation>Ripristina tutte le scorciatoie</translation>
     </message>
@@ -6140,7 +6151,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>(nessun messaggio)</translation>
     </message>
     <message>
-        <location line="+105"/>
+        <location line="+102"/>
         <source>No stashes saved for this repository</source>
         <translation>Nessuno stash salvato per questo repository</translation>
     </message>
@@ -6754,7 +6765,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
     <message>
-        <location line="+157"/>
+        <location line="+178"/>
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -6764,7 +6775,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Continua Rebase</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+19"/>
         <source>Skip commit</source>
         <translation>Salta Commit</translation>
     </message>
@@ -6774,12 +6785,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-296"/>
+        <location line="-318"/>
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+257"/>
+        <location line="+278"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
     </message>

@@ -165,6 +165,13 @@ namespace gf::desktop
 
         void indexAvatarsFromCommits();
         void resolveMissingAvatarsFromGitHub();
+        bool m_onlineAvatarLookup = false;
+
+    public:
+        /// Allows the GitHub avatar lookup (sends author e-mail addresses to api.github.com). Off by default.
+        void setOnlineAvatarLookup(bool enabled);
+
+    private:
         void applyWipAndRebuild();
         void rebuildGraph();
         void recomputePreferredColumnWidths();

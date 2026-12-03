@@ -191,6 +191,14 @@ namespace gf::desktop
         emit diffSvgPreviewChanged(enabled);
     }
 
+    void SettingsViewModel::setOnlineAvatarLookup(const bool enabled)
+    {
+        if (enabled == m_settings.onlineAvatarLookup) return;
+        if (!report(m_service.setOnlineAvatarLookup(enabled))) return;
+        m_settings.onlineAvatarLookup = enabled;
+        emit onlineAvatarLookupChanged(enabled);
+    }
+
     void SettingsViewModel::setDiffSidebarSide(const QString& side)
     {
         const QString normalized = side.trimmed().toLower();

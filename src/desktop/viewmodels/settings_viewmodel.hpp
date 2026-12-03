@@ -59,6 +59,9 @@ namespace gf::desktop
         Q_PROPERTY(bool diffMarkdownPreview READ diffMarkdownPreview WRITE setDiffMarkdownPreview
                        NOTIFY diffMarkdownPreviewChanged)
         Q_PROPERTY(bool diffSvgPreview READ diffSvgPreview WRITE setDiffSvgPreview NOTIFY diffSvgPreviewChanged)
+        // Off by default: looking up an avatar sends the author's e-mail address to api.github.com
+        Q_PROPERTY(bool onlineAvatarLookup READ onlineAvatarLookup WRITE setOnlineAvatarLookup
+                       NOTIFY onlineAvatarLookupChanged)
         // "left" | "right": side of the sidebar (commit list + files) next to an open diff
         Q_PROPERTY(QString diffSidebarSide READ diffSidebarSide WRITE setDiffSidebarSide NOTIFY diffSidebarSideChanged)
 
@@ -90,6 +93,7 @@ namespace gf::desktop
         [[nodiscard]] bool diffWrapMarkdown() const noexcept { return m_settings.diffWrapMarkdown; }
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
+        [[nodiscard]] bool onlineAvatarLookup() const noexcept { return m_settings.onlineAvatarLookup; }
         [[nodiscard]] QString diffSidebarSide() const
         {
             return m_settings.diffSidebarOnRight ? QStringLiteral("right") : QStringLiteral("left");
@@ -120,6 +124,7 @@ namespace gf::desktop
         void setDiffWrapMarkdown(bool enabled);
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
+        void setOnlineAvatarLookup(bool enabled);
         /// Values other than "left" / "right" are ignored.
         void setDiffSidebarSide(const QString& side);
         void setMultiDigitTabNumbers(bool enabled);
@@ -147,6 +152,7 @@ namespace gf::desktop
         void diffWrapMarkdownChanged(bool enabled);
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
+        void onlineAvatarLookupChanged(bool enabled);
         void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
