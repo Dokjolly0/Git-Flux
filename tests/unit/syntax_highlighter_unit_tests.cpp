@@ -693,3 +693,36 @@ TEST_CASE (
     }
     CHECK(foundNumber);
 }
+
+TEST_CASE("Markdown rich diff keeps removed blocks where they were (-U0 hunks)", "[unit][syntax][markdown]")
+{
+    using gf::core::syntax::MarkdownParser;
+    using gf::core::syntax::MarkdownBlockKind;
+
+    // Old file: "# A", "", "removed para", "", "# B", "", "tail". The paragraph between A and B is gone.
+    const std::string newMd = "# A\n\n# B\n\ntail\n";
+    gf::git::bo::FileDiff diff;
+    diff.oldPath = diff.newPath = "doc.md";
+    gf::git::bo::DiffHunk hunk;
+    hunk.oldStartLine = 3;
+    hunk.oldCount = 2;
+    hunk.newStartLine = 2; // -U0: no new lines, the removal follows new line 2
+    hunk.newCount = 0;
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 3, .content = "removed para"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 4, .content = ""});
+    diff.hunks.push_back(hunk);
+
+    const auto doc = MarkdownParser::parseWithDiff(newMd, &diff);
+    std::vector<MarkdownBlockKind> kinds;
+    int deletedIndex = -1;
+    for (std::size_t i = 0; i < doc.blocks.size(); ++i)
+    {
+        kinds.push_back(doc.blocks[i].kind);
+        if (doc.blocks[i].kind == MarkdownBlockKind::DeletedSnippet) deletedIndex = static_cast<int>(i);
+    }
+    REQUIRE(deletedIndex >= 0);
+    // Between "# A" and "# B", not after "tail"
+    CHECK(deletedIndex == 1);
+    CHECK(doc.blocks.back().kind != MarkdownBlockKind::DeletedSnippet);
+    CHECK(doc.blocks[static_cast<std::size_t>(deletedIndex)].deletedLines.front() == "removed para");
+}
