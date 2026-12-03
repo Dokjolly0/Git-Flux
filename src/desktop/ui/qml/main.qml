@@ -342,13 +342,16 @@ ApplicationWindow {
     // Keys handler, so an always-enabled one swallowed every Escape (diff, search, file history...).
     Shortcut {
         sequence: "Escape"
+        // The terminal pager / completions count only while the terminal is shown: a pager left open in a
+        // hidden terminal took Escape away from the settings and the dialogs
         enabled: quickOpenModal.visible
-            || (typeof terminalSessionVm !== "undefined" && terminalSessionVm
+            || (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
                 && (terminalSessionVm.pagerActive || terminalSessionVm.hasCompletions))
         onActivated: {
             if (quickOpenModal.visible) {
                 quickOpenModal.close();
-            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.pagerActive) {
+            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
+                       && terminalSessionVm.pagerActive) {
                 terminalSessionVm.closePager();
             } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.hasCompletions) {
                 terminalSessionVm.dismissCompletions();

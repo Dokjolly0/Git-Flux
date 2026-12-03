@@ -79,6 +79,30 @@ TEST_CASE("Escape closes the diff, clears the search and leaves the file history
         QTest::qWait(50);
     };
 
+    SECTION("history shortcuts do nothing while the Home hub is shown")
+    {
+        // The file history picker (a Dialog, so a QObject child of the panel)
+        const auto pickerOpen = [&]()
+        {
+            for (auto* obj : panel->findChildren<QObject*>())
+            {
+                if (QString::fromLatin1(obj->metaObject()->className()).startsWith(QLatin1String("FileHistoryModal")))
+                    return obj->property("visible").toBool();
+            }
+            return false;
+        };
+        window->setProperty("currentView", QStringLiteral("home"));
+        QTest::qWait(100);
+        QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+        QTest::qWait(100);
+        CHECK_FALSE(pickerOpen());
+
+        window->setProperty("currentView", QStringLiteral("session"));
+        QTest::qWait(100);
+        QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+        CHECK(waitUntil(pickerOpen, 2000)); // on the session view the shortcut still works
+    }
+
     SECTION("arrow keys in a text field do not change the selected commit")
     {
         QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 1));

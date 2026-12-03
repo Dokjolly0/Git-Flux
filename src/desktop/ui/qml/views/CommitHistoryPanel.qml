@@ -807,17 +807,21 @@ Rectangle {
         }
     }
 
+    // Window-wide shortcuts: only while this panel is on screen (the session view stays loaded behind the
+    // Home hub, where Ctrl+H used to open the file history picker over the Home)
     Shortcut {
         sequences: FluxShortcuts.keys["history.search"]
+        enabled: root.visible
         onActivated: root.focusCommitSearch()
     }
     Shortcut {
         sequences: FluxShortcuts.keys["history.fileHistory"]
+        enabled: root.visible
         onActivated: root.openFileHistoryPicker()
     }
     Shortcut {
         sequences: FluxShortcuts.keys["history.selectionHistory"]
-        enabled: root.isDiffOpen && diffPaneLoader.item !== null
+        enabled: root.visible && root.isDiffOpen && diffPaneLoader.item !== null
         onActivated: diffPaneLoader.item.requestSelectionHistory()
     }
 
