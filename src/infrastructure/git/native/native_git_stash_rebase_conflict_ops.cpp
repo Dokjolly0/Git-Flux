@@ -1,4 +1,5 @@
 #include "infrastructure/git/native/native_git_ops_internal.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
 
 #include <filesystem>
@@ -56,8 +57,11 @@ namespace gf::infra::git
                 catch (...) { return 0; }
             };
 
-            const auto rebaseMergeDir = repoPath / ".git" / "rebase-merge";
-            const auto rebaseApplyDir = repoPath / ".git" / "rebase-apply";
+            // Worktrees and submodules keep their rebase state in their own gitdir
+            const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+            const auto gitDir = dirs ? dirs->gitDir : repoPath / ".git";
+            const auto rebaseMergeDir = gitDir / "rebase-merge";
+            const auto rebaseApplyDir = gitDir / "rebase-apply";
 
             if (std::error_code ec; std::filesystem::exists(rebaseMergeDir, ec))
             {
@@ -354,9 +358,12 @@ namespace gf::infra::git
     std::expected<bool, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::isRebaseInProgress(const std::filesystem::path& repoPath)
     {
+        // ".git" is a file in a linked worktree or a submodule: look in the gitdir it points to
+        const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+        if (!dirs) return false;
         std::error_code ec;
-        return std::filesystem::exists(repoPath / ".git" / "rebase-merge", ec) ||
-               std::filesystem::exists(repoPath / ".git" / "rebase-apply", ec);
+        return std::filesystem::exists(dirs->gitDir / "rebase-merge", ec) ||
+               std::filesystem::exists(dirs->gitDir / "rebase-apply", ec);
     }
 
     std::expected<gf::git::bo::RebaseResult, gf::git::ports::GitOpsError>

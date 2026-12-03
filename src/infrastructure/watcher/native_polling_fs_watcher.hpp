@@ -45,6 +45,10 @@ namespace gf::infra::watcher
         struct RepoSnapshots
         {
             std::filesystem::path repoPath;
+            // Resolved once when watching starts (".git" may be a "gitdir:" file): HEAD and index live
+            // in gitDir, refs and packed-refs in commonDir
+            std::filesystem::path gitDir;
+            std::filesystem::path commonDir;
             std::filesystem::file_time_type headMtime{};
             std::filesystem::file_time_type indexMtime{};
             std::filesystem::file_time_type refsMtime{};

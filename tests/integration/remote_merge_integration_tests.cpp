@@ -1,4 +1,6 @@
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
@@ -687,4 +689,50 @@ TEST_CASE("Git operations refuse values that git would read as options", "[git][
 
     // "--all" stays allowed as a log range (used by the commit graph)
     CHECK(ops.getCommitLog(repo, {.revisionRange = "--all"}).has_value());
+}
+
+TEST_CASE("Worktrees and submodules: the gitdir behind a .git file is used", "[git][worktree][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    RemoteMergeSandbox sandbox;
+    const auto main = sandbox.localRepoA;
+    const auto linked = sandbox.root / "linked worktree";
+    const auto git = [&](const std::filesystem::path& dir, std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = dir});
+        REQUIRE(res.has_value());
+        INFO(res->stderrBytes);
+        REQUIRE(res->exitCode == 0);
+    };
+    git(main, {"init", "-b", "main"});
+    git(main, {"config", "user.name", "GitFlux TestBot"});
+    git(main, {"config", "user.email", "testbot@gitflux.local"});
+    RemoteMergeSandbox::writeFile(main, "a.txt", "a\n");
+    git(main, {"add", "a.txt"});
+    git(main, {"commit", "-m", "init"});
+    git(main, {"worktree", "add", "-b", "feature", gf::core::pathToUtf8(linked)});
+
+    const auto dirs = gf::git::bl::resolveGitDirs(linked);
+    REQUIRE(dirs.has_value());
+    CHECK(std::filesystem::is_regular_file(linked / ".git"));
+    CHECK(std::filesystem::exists(dirs->gitDir / "HEAD"));
+    CHECK(std::filesystem::equivalent(dirs->commonDir, main / ".git"));
+    const auto mainDirs = gf::git::bl::resolveGitDirs(main);
+    REQUIRE(mainDirs.has_value());
+    CHECK(mainDirs->gitDir == main / ".git");
+    CHECK(mainDirs->commonDir == main / ".git");
+    CHECK_FALSE(gf::git::bl::resolveGitDirs(sandbox.root).has_value());
+
+    // A rebase stopped in the linked worktree is seen there (and only there)
+    CHECK_FALSE(ops.isRebaseInProgress(linked).value());
+    std::filesystem::create_directories(dirs->gitDir / "rebase-merge");
+    CHECK(ops.isRebaseInProgress(linked).value());
+    CHECK_FALSE(ops.isRebaseInProgress(main).value());
+    std::filesystem::remove_all(dirs->gitDir / "rebase-merge");
 }

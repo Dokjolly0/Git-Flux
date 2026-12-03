@@ -1,4 +1,5 @@
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
 
 #include <ranges>
 #include <system_error>
@@ -75,10 +76,13 @@ namespace gf::infra::watcher
         {
             RepoSnapshots snap;
             snap.repoPath = repoPath;
-            snap.headMtime = safeGetMtime(repoPath / ".git" / "HEAD");
-            snap.indexMtime = safeGetMtime(repoPath / ".git" / "index");
-            snap.refsMtime = safeGetMaxRefsMtime(repoPath / ".git" / "refs");
-            snap.packedRefsMtime = safeGetMtime(repoPath / ".git" / "packed-refs");
+            const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+            snap.gitDir = dirs ? dirs->gitDir : repoPath / ".git";
+            snap.commonDir = dirs ? dirs->commonDir : snap.gitDir;
+            snap.headMtime = safeGetMtime(snap.gitDir / "HEAD");
+            snap.indexMtime = safeGetMtime(snap.gitDir / "index");
+            snap.refsMtime = safeGetMaxRefsMtime(snap.commonDir / "refs");
+            snap.packedRefsMtime = safeGetMtime(snap.commonDir / "packed-refs");
             snap.rootMtime = safeGetMtime(repoPath);
             snap.initialized = true;
 
@@ -145,10 +149,11 @@ namespace gf::infra::watcher
 
             for (auto& snap : m_watched | std::views::values)
             {
-                auto currentHead = safeGetMtime(snap.repoPath / ".git" / "HEAD");
-                auto currentIndex = safeGetMtime(snap.repoPath / ".git" / "index");
-                auto currentRefs = safeGetMaxRefsMtime(snap.repoPath / ".git" / "refs");
-                auto currentPackedRefs = safeGetMtime(snap.repoPath / ".git" / "packed-refs");
+                // Events still name ".git/..." under the working tree: the classifier only needs the role
+                auto currentHead = safeGetMtime(snap.gitDir / "HEAD");
+                auto currentIndex = safeGetMtime(snap.gitDir / "index");
+                auto currentRefs = safeGetMaxRefsMtime(snap.commonDir / "refs");
+                auto currentPackedRefs = safeGetMtime(snap.commonDir / "packed-refs");
                 auto currentRoot = safeGetMtime(snap.repoPath);
 
                 if (!snap.initialized)
