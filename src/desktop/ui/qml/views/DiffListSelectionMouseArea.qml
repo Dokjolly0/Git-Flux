@@ -65,7 +65,8 @@ MouseArea {
         else if (t === "split-right") ce = rowItem.rightCodeEdit;
         else ce = rowItem.codeEdit;
 
-        if (!ce) return { index: idx, isHeader: false, col: 0, codeEdit: null, target: t };
+        // A disabled cell (the empty side of a split row, a header) holds no text to select
+        if (!ce || ce.rowDisabled === true) return { index: idx, isHeader: false, col: 0, codeEdit: null, target: t };
 
         const pt = mapToItem(ce, mouseX, mouseY);
         const cx = Math.max(0, Math.min(ce.width, pt.x));
