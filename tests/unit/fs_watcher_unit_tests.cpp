@@ -4,6 +4,8 @@
 #include "core/modules/git/bl/fs_event_debouncer.hpp"
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/git/ports/fs_watcher_port.hpp"
+#include "core/shared/env_var.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -269,4 +271,38 @@ TEST_CASE (
     auto resUnwatch = service.stopWatching(repo);
     REQUIRE(resUnwatch.has_value());
     CHECK_FALSE(service.isWatching(repo));
+}
+
+TEST_CASE("FsEventClassifier: lock files, names starting with '..', non-ASCII names", "[unit][watcher][utf8]")
+{
+    using gf::git::bl::FsEventClassifier;
+    using gf::git::bo::FsChangeClassification;
+    const std::filesystem::path repoRoot = std::filesystem::temp_directory_path() / "gf_classifier_repo";
+
+    // Lock files of package managers are working-tree changes; git's own locks are transient
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "Cargo.lock") == FsChangeClassification::WorkingTreeModified);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "web" / "yarn.lock") ==
+          FsChangeClassification::WorkingTreeModified);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".git" / "index.lock") == FsChangeClassification::Ignored);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".git" / "refs" / "heads" / "main.lock") ==
+          FsChangeClassification::Ignored);
+
+    // "..notes.md" is a file of the repository, not a path outside it
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "..notes.md") == FsChangeClassification::WorkingTreeModified);
+
+    // Names outside the ANSI code page (CJK, emoji) must not throw out of these noexcept functions
+    const auto cjk = repoRoot / gf::core::utf8ToPath("\xE6\x96\x87\xE6\xA1\xA3 \xF0\x9F\x93\x84.md"); // "文档 📄.md"
+    CHECK(FsEventClassifier::classify(repoRoot, cjk) == FsChangeClassification::WorkingTreeModified);
+}
+
+TEST_CASE("getEnvVar returns UTF-8 values", "[unit][utf8]")
+{
+#ifdef _WIN32
+    REQUIRE(_wputenv_s(L"GF_TEST_UTF8_ENV", L"C:\\Users\\Jos\u00e9 \u6587") == 0);
+    const auto value = gf::core::getEnvVar("GF_TEST_UTF8_ENV");
+    REQUIRE(value.has_value());
+    CHECK(*value == "C:\\Users\\Jos\xC3\xA9 \xE6\x96\x87");
+    (void)_wputenv_s(L"GF_TEST_UTF8_ENV", L"");
+#endif
+    CHECK_FALSE(gf::core::getEnvVar("GF_TEST_SURELY_NOT_SET_VARIABLE").has_value());
 }

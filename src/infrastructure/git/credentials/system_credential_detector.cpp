@@ -1,4 +1,5 @@
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "core/shared/env_var.hpp"
 #include "core/shared/string_utils.hpp"
 
@@ -105,7 +106,7 @@ namespace gf::infra::git::credentials
             if (keyExists)
             {
                 profile.hasSshKey = true;
-                profile.sshKeyPath = keyPath.string();
+                profile.sshKeyPath = core::pathToUtf8(keyPath);
                 profile.preferredProtocol = "ssh";
             }
             // First block wins (ssh itself applies the first match), so don't override.
@@ -303,7 +304,7 @@ namespace gf::infra::git::credentials
                 if (const auto path = sshDir / name; std::filesystem::exists(path, ec))
                 {
                     it->hasSshKey = true;
-                    it->sshKeyPath = path.string();
+                    it->sshKeyPath = core::pathToUtf8(path);
                     it->preferredProtocol = "ssh";
                     break;
                 }

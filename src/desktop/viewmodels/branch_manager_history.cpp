@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_branch_service.hpp"
@@ -232,7 +233,7 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         runOperation(
             QCoreApplication::translate("BranchManagerViewModel", "Creating the worktree in %1...").arg(targetPath),
-            [&service, repoPath, path = targetPath.toStdString(), ref = commitOrBranch.trimmed().toStdString()]()
+            [&service, repoPath, path = qStringToPath(targetPath), ref = commitOrBranch.trimmed().toStdString()]()
             {
                 return service.createWorktree(repoPath, path, ref);
             },

@@ -24,7 +24,7 @@ namespace gf::git::bl
             return std::unexpected(ports::GitOpsError{
                 .kind = ports::GitOpsError::Kind::PathNotFound,
                 .exitCode = -1,
-                .message = "The repository directory does not exist: " + repoPath.string(),
+                .message = "The repository directory does not exist: " + core::pathToUtf8(repoPath),
                 .command = std::string(commandContext)
             });
         }

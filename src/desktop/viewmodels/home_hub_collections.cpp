@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/groups/bl/group_service.hpp"
@@ -416,7 +417,7 @@ namespace gf::desktop
         const QString rIdQStr = QString::fromStdString(repo.id.value());
         map[QStringLiteral("id")] = rIdQStr;
         map[QStringLiteral("displayName")] = QString::fromStdString(repo.displayName);
-        map[QStringLiteral("localPath")] = QString::fromStdString(repo.localPath.string());
+        map[QStringLiteral("localPath")] = pathToQString(repo.localPath);
         const auto cached = m_repoModel ? m_repoModel->findById(rIdQStr) : std::nullopt;
         map[QStringLiteral("branch")] = cached ? cached->branch : QString();
         map[QStringLiteral("isMissing")] = (repo.pathStatus == gf::repositories::bo::RepositoryPathStatus::Missing);

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/qml/ui_utils.hpp"
 
@@ -61,7 +62,7 @@ namespace gf::desktop
             {
             case gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists:
                 return QCoreApplication::translate("HomeHubViewModel", "The destination folder already exists and is not empty: %1")
-                    .arg(QString::fromStdString(targetPath.string()));
+                    .arg(pathToQString(targetPath));
             case gf::git::ports::GitOpsError::Kind::NetworkAuthenticationFailed:
                 return QCoreApplication::translate("HomeHubViewModel", "Authentication failed or host unreachable during the clone:\n%1")
                     .arg(translateCoreMessage(error.message));
@@ -133,7 +134,7 @@ namespace gf::desktop
         QString finalDirName = directoryName.trimmed();
         if (finalDirName.isEmpty()) finalDirName = extractRepoNameFromUrl(cleanUrl);
         const std::filesystem::path targetPath =
-            std::filesystem::path(cleanParent.toStdString()) / finalDirName.toStdString();
+            qStringToPath(cleanParent) / qStringToPath(finalDirName);
 
         m_isCloning = true;
         m_cloneProgressPercent = 0;
@@ -222,7 +223,7 @@ namespace gf::desktop
                 }
 
                 const QString repoName = QString::fromStdString(result->displayName);
-                const QString repoSavedPath = QString::fromStdString(result->localPath.string());
+                const QString repoSavedPath = pathToQString(result->localPath);
                 const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' cloned successfully!").arg(repoName);
 
                 m_cloneStatusMessage = successMsg;

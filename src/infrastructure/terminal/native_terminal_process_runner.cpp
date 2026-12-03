@@ -572,13 +572,13 @@ namespace gf::infra::terminal
                     {
                         if (existing.executablePath == p) return;
                     }
-                    shells.push_back({tbo::TerminalShellKind::PosixShell, p.filename().string(), label, p});
+                    shells.push_back({tbo::TerminalShellKind::PosixShell, core::pathToUtf8(p.filename()), label, p});
                 }
             };
             if (const char* envShell = std::getenv("SHELL"); envShell && *envShell)
             {
                 const std::filesystem::path sp(envShell);
-                addIfExists(sp, sp.filename().string());
+                addIfExists(sp, core::pathToUtf8(sp.filename()));
             }
             addIfExists("/bin/bash", "bash");
             addIfExists("/usr/bin/zsh", "zsh");

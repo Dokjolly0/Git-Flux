@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/qml/ui_utils.hpp"
 
@@ -33,7 +34,7 @@ namespace gf::desktop
         if (allRepos.has_value() && !allRepos->empty())
         {
             m_lastCloneDestinationPath = normalizeCloneParentPath(
-                QString::fromStdString(allRepos->front().localPath.parent_path().string()));
+                pathToQString(allRepos->front().localPath.parent_path()));
         }
         refreshAll();
     }
@@ -140,7 +141,7 @@ namespace gf::desktop
                 else
                 {
                     const QString name = QString::fromStdString(repo.displayName);
-                    const QString path = QString::fromStdString(repo.localPath.string());
+                    const QString path = pathToQString(repo.localPath);
                     if (name.contains(m_searchFilter, Qt::CaseInsensitive) ||
                         path.contains(m_searchFilter, Qt::CaseInsensitive))
                     {
@@ -234,7 +235,7 @@ namespace gf::desktop
         }
 
         gf::repositories::bl::RegisterRepositoryRequest req;
-        req.localPath = std::filesystem::path(cleanPath.toStdString());
+        req.localPath = qStringToPath(cleanPath);
         if (!displayName.trimmed().isEmpty())
         {
             req.displayName = displayName.trimmed().toStdString();
@@ -269,7 +270,7 @@ namespace gf::desktop
         }
 
         const QString repoName = QString::fromStdString(result->displayName);
-        const QString repoSavedPath = QString::fromStdString(result->localPath.string());
+        const QString repoSavedPath = pathToQString(result->localPath);
         const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' added successfully!").arg(repoName);
 
         setStatus(successMsg);
@@ -304,7 +305,7 @@ namespace gf::desktop
 
         auto result = m_repoService.reconnectRepositoryPath(
             gf::repositories::bo::RepositoryId{repoId.toStdString()},
-            std::filesystem::path(cleanPath.toStdString())
+            qStringToPath(cleanPath)
         );
 
         if (!result)
@@ -389,6 +390,6 @@ namespace gf::desktop
         const auto& repo = **repoResult;
         (void)m_repoService.touchLastAccessed(repo.id);
         emit repositoryOpened(repoId, QString::fromStdString(repo.displayName),
-                              QString::fromStdString(repo.localPath.string()));
+                              pathToQString(repo.localPath));
     }
 } // namespace gf::desktop

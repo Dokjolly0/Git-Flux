@@ -1,4 +1,5 @@
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "core/modules/git/bl/git_dir_resolver.hpp"
 
 #include <ranges>
@@ -65,12 +66,12 @@ namespace gf::infra::watcher
         if (std::error_code ec; !std::filesystem::exists(repoPath, ec) || !std::filesystem::is_directory(repoPath, ec))
         {
             return std::unexpected(git::ports::FsWatcherError{
-                "Repository directory does not exist: " + repoPath.string()
+                "Repository directory does not exist: " + core::pathToUtf8(repoPath)
             });
         }
 
         std::lock_guard lock(m_mutex);
-        std::string key = repoPath.lexically_normal().string();
+        std::string key = core::pathToUtf8(repoPath.lexically_normal());
 
         if (!m_watched.contains(key))
         {
@@ -96,7 +97,7 @@ namespace gf::infra::watcher
     NativePollingFsWatcher::unwatchRepository(const std::filesystem::path& repoPath)
     {
         std::lock_guard lock(m_mutex);
-        const std::string key = repoPath.lexically_normal().string();
+        const std::string key = core::pathToUtf8(repoPath.lexically_normal());
         m_watched.erase(key);
         return {};
     }
@@ -104,7 +105,7 @@ namespace gf::infra::watcher
     bool NativePollingFsWatcher::isWatching(const std::filesystem::path& repoPath) const
     {
         std::lock_guard lock(m_mutex);
-        const std::string key = repoPath.lexically_normal().string();
+        const std::string key = core::pathToUtf8(repoPath.lexically_normal());
         return m_watched.contains(key);
     }
 

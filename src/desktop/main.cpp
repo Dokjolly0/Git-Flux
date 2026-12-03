@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/services/qt_path.hpp"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -215,7 +216,7 @@ namespace
         opts.smokeTest = parser.isSet(smokeTestOption);
         if (parser.isSet(dbOption))
         {
-            opts.dbPath = std::filesystem::path(parser.value(dbOption).toStdString());
+            opts.dbPath = gf::desktop::qStringToPath(parser.value(dbOption));
         }
         else if (opts.smokeTest)
         {
@@ -330,7 +331,7 @@ int main(int argc, char* argv[])
         if (cli.debug)
         {
             std::cout << "[DEBUG] Main window loaded in " << startupTimer.elapsed() << " ms"
-                << (cli.dbPath.empty() ? std::string() : " (database: " + cli.dbPath.string() + ")")
+                << (cli.dbPath.empty() ? std::string() : " (database: " + gf::core::pathToUtf8(cli.dbPath) + ")")
                 << ". Warnings and logs follow; close the window or press Ctrl+C to stop." << std::endl;
         }
 

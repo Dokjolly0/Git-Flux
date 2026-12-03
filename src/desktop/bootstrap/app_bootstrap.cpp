@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/services/qt_path.hpp"
 
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/native_qml_types.hpp"
@@ -398,7 +399,7 @@ namespace gf::desktop
         if (!appData.isEmpty())
         {
             const QDir dir(appData);
-            auto targetPath = std::filesystem::path(dir.absolutePath().toStdString()) / "gitflux.db";
+            auto targetPath = qStringToPath(dir.absolutePath()) / "gitflux.db";
             std::error_code ec;
             if (std::filesystem::exists(targetPath, ec) && std::filesystem::file_size(targetPath, ec) > 0)
             {
@@ -408,9 +409,9 @@ namespace gf::desktop
             // Automatic discovery and migration of existing database across folder name variations
             const QString home = QDir::homePath();
             const std::vector<std::filesystem::path> candidates = {
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/GitFlux/gitflux.db",
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/git_flux/gitflux.db",
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/gitflux.db"
+                qStringToPath(home) / ".local/share/GitFlux/GitFlux/gitflux.db",
+                qStringToPath(home) / ".local/share/GitFlux/git_flux/gitflux.db",
+                qStringToPath(home) / ".local/share/GitFlux/gitflux.db"
             };
             for (const auto& candidate : candidates)
             {

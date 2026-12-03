@@ -1,4 +1,5 @@
 #include "support/viewmodel_test_prelude.hpp"
+#include "desktop/services/qt_path.hpp"
 
 TEST_CASE (
 "HomeHubViewModel orchestrates catalog operations and search filtering"
@@ -467,4 +468,23 @@ TEST_CASE("HomeHubViewModel: clone destination folders keep drive roots and must
     CHECK_FALSE(hub.isCloning());
     CHECK(hub.lastError().contains(QStringLiteral("full path")));
     CHECK_FALSE(std::filesystem::exists(std::filesystem::current_path() / "repos"));
+}
+
+TEST_CASE("HomeHubViewModel keeps non-ASCII repository paths and names", "[desktop][mvvm][utf8]")
+{
+    TestContext ctx;
+    HomeHubViewModel vm(*ctx.repoService, *ctx.groupService, *ctx.workspaceService);
+
+    // A folder name outside the Windows ANSI code page ("progetto è 文档")
+    const QString folderName = QStringLiteral("progetto è 文档");
+    const auto repoPath = ctx.tempDir / gf::desktop::qStringToPath(folderName);
+    std::filesystem::create_directories(repoPath / ".git");
+
+    REQUIRE(vm.addRepository(gf::desktop::pathToQString(repoPath)));
+    const auto repos = ctx.repoService->getAllRepositories();
+    REQUIRE(repos.has_value());
+    const auto it = std::ranges::find_if(*repos, [&](const auto& r) { return r.localPath == repoPath; });
+    REQUIRE(it != repos->end());
+    CHECK(QString::fromStdString(it->displayName) == folderName); // name from the folder, as UTF-8
+    CHECK(gf::desktop::pathToQString(it->localPath).endsWith(folderName));
 }

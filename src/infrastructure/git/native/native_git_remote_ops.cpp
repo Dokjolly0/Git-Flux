@@ -43,7 +43,7 @@ namespace gf::infra::git
                     .kind = gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists,
                     .exitCode = -1,
                     .message = "The destination folder already exists and is not empty: " +
-                               options.destinationPath.string(),
+                               core::pathToUtf8(options.destinationPath),
                     .command = "git clone"
                 };
             }
@@ -522,7 +522,7 @@ namespace gf::infra::git
 
         return gf::git::bo::CloneRepositoryResult{
             .repositoryPath = options.destinationPath,
-            .displayName = options.destinationPath.filename().string(),
+            .displayName = core::pathToUtf8(options.destinationPath.filename()),
             .initialBranch = std::move(branchName)
         };
     }

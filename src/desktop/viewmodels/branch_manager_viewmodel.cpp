@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 
@@ -148,7 +149,7 @@ namespace gf::desktop
             return;
         }
 
-        const std::filesystem::path newPath(path.toStdString());
+        const std::filesystem::path newPath = qStringToPath(path);
         if (newPath != m_repoPath)
         {
             // Results still in flight for the previous repository must be discarded.

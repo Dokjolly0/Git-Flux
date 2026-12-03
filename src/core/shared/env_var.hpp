@@ -15,13 +15,17 @@ namespace gf::core
     [[nodiscard]] inline std::optional<std::string> getEnvVar(const char* name)
     {
 #if defined(_MSC_VER)
-        char* buffer = nullptr;
+        // Wide variant: _dupenv_s returns the value in the ANSI code page, which mangles a home folder like
+        // "C:\Users\José" or any non-Latin name; the result is UTF-8
+        std::wstring wideName;
+        for (const char* p = name; *p != '\0'; ++p) wideName.push_back(static_cast<wchar_t>(static_cast<unsigned char>(*p)));
+        wchar_t* buffer = nullptr;
         size_t size = 0;
-        if (_dupenv_s(&buffer, &size, name) != 0 || !buffer)
+        if (_wdupenv_s(&buffer, &size, wideName.c_str()) != 0 || !buffer)
         {
             return std::nullopt;
         }
-        std::string value(buffer);
+        std::string value = pathToUtf8(std::filesystem::path(std::wstring(buffer)));
         free(buffer);
         return value;
 #else

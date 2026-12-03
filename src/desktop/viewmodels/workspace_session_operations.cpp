@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 #include "core/shared/utf8_path.hpp"
@@ -42,7 +43,7 @@ namespace gf::desktop
             }
 
             const QString rId = QString::fromStdString((*repoRes)->id.value());
-            const QString rPath = QString::fromStdString((*repoRes)->localPath.string());
+            const QString rPath = pathToQString((*repoRes)->localPath);
             const QString rName = QString::fromStdString((*repoRes)->displayName);
 
             bool alreadyOpen = false;
@@ -486,7 +487,7 @@ namespace gf::desktop
             return;
         }
 
-        auto inProg = m_rebaseService.isRebaseInProgress(std::filesystem::path(path.toStdString()));
+        auto inProg = m_rebaseService.isRebaseInProgress(qStringToPath(path));
         const bool status = inProg ? *inProg : false;
         if (m_isRebaseInProgress != status)
         {
@@ -612,7 +613,7 @@ namespace gf::desktop
                 return;
             }
 
-            if (std::filesystem::path(currentActive.toStdString()) == batch.repositoryPath)
+            if (qStringToPath(currentActive) == batch.repositoryPath)
             {
                 if (batch.requiresWorkingTreeRefresh() || batch.requiresBranchRefresh())
                 {

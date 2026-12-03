@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
@@ -531,7 +532,7 @@ namespace gf::desktop
                 resolvedName = QString::fromStdString((*repoRes)->displayName);
                 if (resolvedPath.isEmpty())
                 {
-                    resolvedPath = QString::fromStdString((*repoRes)->localPath.string());
+                    resolvedPath = pathToQString((*repoRes)->localPath);
                 }
             }
         }
@@ -539,7 +540,7 @@ namespace gf::desktop
         if (resolvedName.isEmpty() && !resolvedPath.isEmpty())
         {
             resolvedName =
-                QString::fromStdString(std::filesystem::path(resolvedPath.toStdString()).filename().string());
+                pathToQString(qStringToPath(resolvedPath).filename());
         }
 
         SessionTabItem newItem{
@@ -555,7 +556,7 @@ namespace gf::desktop
         if (m_watcherService && !resolvedPath.isEmpty())
         {
             [[maybe_unused]] auto res = m_watcherService->startWatching(
-                std::filesystem::path(resolvedPath.toStdString()));
+                qStringToPath(resolvedPath));
         }
     }
 
@@ -582,7 +583,7 @@ namespace gf::desktop
     {
         if (m_watcherService && !tab.path.isEmpty())
         {
-            [[maybe_unused]] auto res = m_watcherService->stopWatching(std::filesystem::path(tab.path.toStdString()));
+            [[maybe_unused]] auto res = m_watcherService->stopWatching(qStringToPath(tab.path));
         }
         if (m_terminalVm)
         {
@@ -982,7 +983,7 @@ namespace gf::desktop
                 if (!tab.path.isEmpty())
                 {
                     [[maybe_unused]] auto res = m_watcherService->stopWatching(
-                        std::filesystem::path(tab.path.toStdString()));
+                        qStringToPath(tab.path));
                 }
             }
         }

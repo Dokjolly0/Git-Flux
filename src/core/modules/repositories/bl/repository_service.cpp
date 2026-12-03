@@ -99,7 +99,7 @@ namespace gf::repositories::bl
         }
         else
         {
-            displayName = targetRepoPath.filename().string();
+            displayName = core::pathToUtf8(targetRepoPath.filename());
             if (displayName.empty())
             {
                 displayName = "Repository";
@@ -334,7 +334,7 @@ namespace gf::repositories::bl
         }
 
         auto repo = std::move(**repoRes);
-        repo.displayName = newDisplayName.empty() ? repo.localPath.filename().string() : newDisplayName;
+        repo.displayName = newDisplayName.empty() ? core::pathToUtf8(repo.localPath.filename()) : newDisplayName;
         if (const auto saveRes = store_.save(repo); !saveRes)
         {
             return std::unexpected(RepositoryServiceError{

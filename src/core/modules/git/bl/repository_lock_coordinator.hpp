@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include "core/shared/utf8_path.hpp"
 #include <memory>
 #include <mutex>
 #include <string>
@@ -25,7 +26,7 @@ namespace gf::git::bl
         {
             std::error_code ec;
             const auto canonicalPath = std::filesystem::weakly_canonical(repoPath, ec);
-            std::string key = ec ? repoPath.lexically_normal().string() : canonicalPath.string();
+            std::string key = core::pathToUtf8(ec ? repoPath.lexically_normal() : canonicalPath);
 
             std::shared_ptr<std::mutex> repoMutex;
             {
