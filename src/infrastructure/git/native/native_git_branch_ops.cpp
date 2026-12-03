@@ -372,6 +372,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::createBranch(const std::filesystem::path& repoPath,
                                          const gf::git::bo::CreateBranchOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.name, options.startPoint.value_or(std::string{})}, "git branch")) return std::unexpected(*bad);
         std::vector<std::string> args = options.checkoutAfterCreate
             ? std::vector<std::string>{"checkout", "-b", options.name}
             : std::vector<std::string>{"branch", options.name};
@@ -407,6 +408,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::checkoutBranch(const std::filesystem::path& repoPath,
                                            const gf::git::bo::CheckoutOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.branchOrCommit}, "git checkout")) return std::unexpected(*bad);
         // A remote-tracking name ("origin/foo") passed to `git checkout` would detach HEAD.
         // Resolve it to the matching local branch, or create a local tracking branch for it.
         std::string checkoutTarget = options.branchOrCommit;
@@ -492,6 +494,7 @@ namespace gf::infra::git
                                          const std::string& branchName,
                                          const bool force)
     {
+        if (auto bad = detail::rejectOptionLike({branchName}, "git branch -d")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"branch", force ? "-D" : "-d", branchName},
             "delete the branch", "git branch -d",
@@ -522,6 +525,7 @@ namespace gf::infra::git
                                          const std::string& oldName,
                                          const std::string& newName)
     {
+        if (auto bad = detail::rejectOptionLike({oldName, newName}, "git branch -m")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"branch", "-m", oldName, newName},
             "rename the branch", "git branch -m",
@@ -550,6 +554,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::cherryPick(const std::filesystem::path& repoPath,
                                        const gf::git::bo::CherryPickOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.commitSha}, "git cherry-pick")) return std::unexpected(*bad);
         std::vector<std::string> args = {"-c", "core.editor=true", "cherry-pick"};
         if (options.noCommit) args.emplace_back("-n");
         args.emplace_back(options.commitSha);
@@ -656,6 +661,7 @@ namespace gf::infra::git
                                         const std::string& commitSha,
                                         const std::string& mode)
     {
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git reset")) return std::unexpected(*bad);
         std::string flag = "--mixed";
         if (mode == "soft") flag = "--soft";
         else if (mode == "hard") flag = "--hard";
@@ -666,6 +672,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::revertCommit(const std::filesystem::path& repoPath,
                                          const std::string& commitSha)
     {
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git revert")) return std::unexpected(*bad);
         return detail::runGitVoid(m_executor, repoPath, {"-c", "core.editor=true", "revert", "--no-edit", commitSha},
                                   "eseguire revert", "git revert");
     }
@@ -677,6 +684,7 @@ namespace gf::infra::git
     {
         using gf::git::ports::GitOpsError;
 
+        if (auto bad = detail::rejectOptionLike({commitSha}, "reword")) return std::unexpected(*bad);
         auto message = normalizeRewordMessage(newMessage);
         if (!message) return std::unexpected(message.error());
 
@@ -876,7 +884,9 @@ namespace gf::infra::git
                                            const std::filesystem::path& worktreePath,
                                            const std::string& commitOrBranch)
     {
-        std::vector<std::string> args = {"worktree", "add", worktreePath.string()};
+        const std::string worktreeArg = core::pathToUtf8(worktreePath);
+        if (auto bad = detail::rejectOptionLike({worktreeArg, commitOrBranch}, "git worktree add")) return std::unexpected(*bad);
+        std::vector<std::string> args = {"worktree", "add", worktreeArg};
         if (!commitOrBranch.empty()) args.push_back(commitOrBranch);
         return detail::runGitVoid(m_executor, repoPath, std::move(args), "create the worktree", "git worktree");
     }

@@ -20,6 +20,7 @@ namespace gf::infra::git
             return std::vector<gf::git::bo::CommitFileChange>{};
         }
 
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git show")) return std::unexpected(*bad);
         // 1. Run git show -m --first-parent --name-status --format="" <commitSha>
         auto diffTreeRes = detail::runGitChecked(
             m_executor, repoPath,
@@ -87,6 +88,7 @@ namespace gf::infra::git
             return std::vector<gf::git::bo::BlameLine>{};
         }
 
+        if (auto bad = detail::rejectOptionLike({revision}, "git blame")) return std::unexpected(*bad);
         std::vector<std::string> args = {"blame", "--line-porcelain"};
         if (!revision.empty())
         {
@@ -217,6 +219,11 @@ namespace gf::infra::git
         }
         if (options.revisionRange.has_value() && !options.revisionRange->empty())
         {
+            // "--all" is the one option the callers pass as a range
+            if (*options.revisionRange != "--all")
+            {
+                if (auto bad = detail::rejectOptionLike({*options.revisionRange}, "git log")) return std::unexpected(*bad);
+            }
             args.push_back(*options.revisionRange);
         }
 
@@ -409,6 +416,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::createTag(const std::filesystem::path& repoPath,
                                       const gf::git::bo::CreateTagOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.name, options.targetCommit.value_or(std::string{})}, "git tag")) return std::unexpected(*bad);
         std::vector<std::string> args{"tag"};
         if (options.force) args.emplace_back("-f");
         if (options.message.has_value())
@@ -452,6 +460,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::deleteTag(const std::filesystem::path& repoPath,
                                       const std::string& tagName)
     {
+        if (auto bad = detail::rejectOptionLike({tagName}, "git tag -d")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"tag", "-d", tagName}, "delete the tag", "git tag -d",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
@@ -503,6 +512,7 @@ namespace gf::infra::git
             });
         }
 
+        if (auto bad = detail::rejectOptionLike({options.startRevision}, "git log -L")) return std::unexpected(*bad);
         gf::git::bl::LineLogParser parser(options.path, [&onCommit](gf::git::bo::LineHistoryCommit&& c)
         {
             if (onCommit) onCommit(std::move(c));
@@ -552,6 +562,7 @@ namespace gf::infra::git
                                                     const std::stop_token stopToken)
     {
         if (filePath.empty()) return std::vector<gf::git::bo::FileHistoryCommit>{};
+        if (auto bad = detail::rejectOptionLike({startRevision}, "git log --follow")) return std::unexpected(*bad);
 
         const gf::git::bo::GitCommand cmd{
             .args = {

@@ -126,6 +126,8 @@ namespace gf::infra::git
         std::string normPath = filePath;
         std::ranges::replace(normPath, '\\', '/');
         const std::string targetRev = revision == "INDEX" ? std::string(":0") : revision;
+        if (auto bad = detail::rejectOptionLike({targetRev}, "git cat-file")) return std::unexpected(*bad);
+
         const std::string spec = targetRev + ":" + normPath;
 
         // First probe exact blob size with `git cat-file -s` so oversized objects never OOM.

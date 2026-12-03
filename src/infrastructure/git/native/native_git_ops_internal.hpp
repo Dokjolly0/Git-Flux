@@ -5,16 +5,41 @@
 #include "core/modules/git/bl/unified_diff_parser.hpp"
 #include "core/modules/git/bo/git_command.hpp"
 #include "core/shared/string_utils.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <expected>
 #include <filesystem>
+#include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gf::infra::git::detail
 {
+    /// Argument-injection guard. Refs, remote names, URLs, revisions and other values that end up where
+    /// git parses options must not start with '-': "--upload-pack=<cmd>" as a URL or "--exec=<cmd>" as a
+    /// branch would be read as an option and could run a command. Git itself never produces such names
+    /// (check-ref-format refuses them), so a value like that is hostile or a bug.
+    [[nodiscard]] inline std::optional<gf::git::ports::GitOpsError>
+    rejectOptionLike(const std::initializer_list<std::string_view> values, const std::string_view command)
+    {
+        for (const auto value : values)
+        {
+            if (!value.empty() && value.front() == '-')
+            {
+                return gf::git::ports::GitOpsError{
+                    .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
+                    .exitCode = -1,
+                    .message = "Refusing an argument that looks like an option: " + std::string(value),
+                    .command = std::string(command)
+                };
+            }
+        }
+        return std::nullopt;
+    }
+
     [[nodiscard]] inline std::string trimString(const std::string_view str)
     {
         return std::string(core::trim(str));

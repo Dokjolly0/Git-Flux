@@ -26,3 +26,19 @@ files outside the repository. Each rule names the code that enforces it and its 
   entries, which also resolve against the current directory, are skipped; a directory named `git` is not taken
   for the executable on POSIX.
 - Test: `tests/unit/core_git_unit_tests.cpp` ("GitDiscovery searches only absolute PATH entries...").
+
+## Arguments passed to git
+
+Branch, tag and remote names, URLs and revisions reach git as command-line arguments. A value starting with `-`
+would be parsed as an option: `--upload-pack=<cmd>` as a URL or remote runs a command, `--output=<file>` as a
+revision makes `git diff`/`git show` write a file.
+
+- Every `NativeRepositoryGitOps` operation that receives such a value calls `detail::rejectOptionLike(...)`
+  (`src/infrastructure/git/native/native_git_ops_internal.hpp`) before running git and fails with
+  `InvalidOperation`. The only option accepted as a value is `--all` as a `git log` range.
+- `clone`, `fetch`, `pull`, `push` and `merge` also put `--` before their positional arguments.
+- File paths always follow `--` (they may legitimately start with `-`).
+- Validation in the services matches git's rules: `isValidRefName` follows `git check-ref-format` (no
+  component starting with `.` or ending in `.lock`, no leading `-`), `isValidRemoteName` refuses a leading `-`.
+- Tests: `tests/integration/remote_merge_integration_tests.cpp` ("Git operations refuse values that git would read
+  as options") and `tests/unit/core_git_unit_tests.cpp` ("Ref and remote names follow git check-ref-format").

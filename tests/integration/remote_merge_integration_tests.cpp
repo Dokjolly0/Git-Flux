@@ -619,3 +619,56 @@ TEST_CASE (
     }
 }
 #endif
+
+TEST_CASE("Git operations refuse values that git would read as options", "[git][security][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    RemoteMergeSandbox sandbox;
+    const auto repo = sandbox.localRepoA;
+    REQUIRE(executor.execute(gf::git::bo::GitCommand{.args = {"init", "-b", "main"}, .workingDirectory = repo})
+                ->exitCode == 0);
+
+    // Each payload would run a command or write a file if git parsed it as an option
+    const auto marker = sandbox.root / "pwned";
+    const std::string upload = "--upload-pack=touch " + marker.generic_string();
+    const std::string output = "--output=" + marker.generic_string();
+    using Kind = gf::git::ports::GitOpsError::Kind;
+    const auto refused = [&](const auto& result)
+    {
+        return !result.has_value() && result.error().kind == Kind::InvalidOperation;
+    };
+
+    CHECK(refused(ops.fetchRemote(repo, {.remoteName = upload})));
+    CHECK(refused(ops.pullRemote(repo, {.remoteName = "origin", .branchName = upload})));
+    CHECK(refused(ops.pushRemote(repo, {.remoteName = "--receive-pack=touch x"})));
+    CHECK(refused(ops.addRemote(repo, "evil", upload)));
+    CHECK(refused(ops.setRemoteUrl(repo, "origin", upload)));
+    CHECK(refused(ops.mergeBranch(repo, {.sourceBranchOrCommit = "--exec=touch x"})));
+    CHECK(refused(ops.createBranch(repo, {.name = "--track"})));
+    CHECK(refused(ops.checkoutBranch(repo, {.branchOrCommit = "--orphan=x"})));
+    CHECK(refused(ops.deleteBranch(repo, "--all", true)));
+    CHECK(refused(ops.renameBranch(repo, "main", "-x")));
+    CHECK(refused(ops.createTag(repo, {.name = "--sort=x"})));
+    CHECK(refused(ops.deleteTag(repo, "-l")));
+    CHECK(refused(ops.startRebase(repo, {.upstream = "--exec=touch x"})));
+    CHECK(refused(ops.cherryPick(repo, {.commitSha = "--continue"})));
+    CHECK(refused(ops.resetCommit(repo, "--hard", "mixed")));
+    CHECK(refused(ops.revertCommit(repo, "--quit")));
+    CHECK(refused(ops.getCommitFiles(repo, output)));
+    CHECK(refused(ops.getCommitFileDiffWithContext(repo, output, "a.txt", 3)));
+    CHECK(refused(ops.getCommitRangeFileDiffWithContext(repo, output, "HEAD", "a.txt", 3)));
+    CHECK(refused(ops.getCommitLog(repo, {.revisionRange = output})));
+    CHECK(refused(ops.getFileBlob(repo, output, "a.txt", 1024)));
+    CHECK(refused(ops.createWorktree(repo, sandbox.root / "wt", "--detach")));
+    CHECK(refused(ops.cloneRepository({.remoteUrl = upload, .destinationPath = sandbox.root / "clone"})));
+    CHECK_FALSE(std::filesystem::exists(marker));
+
+    // "--all" stays allowed as a log range (used by the commit graph)
+    CHECK(ops.getCommitLog(repo, {.revisionRange = "--all"}).has_value());
+}

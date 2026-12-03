@@ -4,6 +4,8 @@
 #include "core/modules/repositories/bo/repository_id.hpp"
 #include "core/shared/strong_id.hpp"
 #include "core/shared/utf8_path.hpp"
+#include "core/modules/git/bl/git_remote_merge_service.hpp"
+#include "core/modules/git/bl/git_validation.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 
@@ -156,4 +158,23 @@ TEST_CASE("GitDiscovery searches only absolute PATH entries, never the current d
     CHECK(GitDiscovery::findInPath(L"\"" + trusted.native() + L"\"", exe).has_value());
 #endif
     fs::remove_all(root);
+}
+
+TEST_CASE("Ref and remote names follow git check-ref-format", "[unit][git][security]")
+{
+    using gf::git::bl::isValidRefName;
+    for (const char* ok : {"main", "feature/login", "release-1.2", "a/b/c", "fix_x", "v1.0"})
+    {
+        INFO(ok);
+        CHECK(isValidRefName(ok));
+    }
+    for (const char* bad : {"-x", "--exec=sh", "a/.hidden", ".hidden", "a.lock/b", "a.lock", "a//b", "a/", "/a",
+                            "a..b", "a b", "a:b", "a@{1}", "@", ""})
+    {
+        INFO(bad);
+        CHECK_FALSE(isValidRefName(bad));
+    }
+    CHECK(gf::git::bl::GitRemoteMergeService::isValidRemoteName("origin"));
+    CHECK_FALSE(gf::git::bl::GitRemoteMergeService::isValidRemoteName("--upload-pack=x"));
+    CHECK_FALSE(gf::git::bl::GitRemoteMergeService::isValidRemoteName("-x"));
 }

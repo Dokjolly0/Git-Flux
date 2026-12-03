@@ -1,5 +1,7 @@
 #include "core/modules/git/bl/git_validation.hpp"
 
+#include <algorithm>
+
 namespace gf::git::bl
 {
     std::expected<void, ports::GitOpsError>
@@ -127,6 +129,19 @@ namespace gf::git::bl
         if (name.find("@{") != std::string_view::npos)
         {
             return false;
+        }
+
+        // git check-ref-format: no path component may start with '.' or end with ".lock"
+        std::size_t start = 0;
+        while (start <= name.size())
+        {
+            const std::size_t end = std::min(name.find('/', start), name.size());
+            const std::string_view component = name.substr(start, end - start);
+            if (component.empty() || component.front() == '.' || component.ends_with(".lock"))
+            {
+                return false;
+            }
+            start = end + 1;
         }
 
         return true;

@@ -418,6 +418,7 @@ namespace gf::infra::git
         {
             return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
         }
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git show")) return std::unexpected(*bad);
         const int effectiveContext = contextLines < 0 ? 999999 : contextLines;
         return detail::parseSingleFileDiff(
             m_executor, repoPath,
@@ -441,6 +442,11 @@ namespace gf::infra::git
             return summary;
         }
 
+        if (auto bad = detail::rejectOptionLike({baseRevision, headSha}, "git show")) return std::unexpected(*bad);
+        for (const auto& sha : commitShas)
+        {
+            if (auto bad = detail::rejectOptionLike({sha}, "git show")) return std::unexpected(*bad);
+        }
         summary.isContiguousRange = isContiguousRange && !baseRevision.empty() && !headSha.empty();
         if (summary.isContiguousRange)
         {
@@ -514,6 +520,7 @@ namespace gf::infra::git
         {
             return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
         }
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git log -L")) return std::unexpected(*bad);
         // -L ignores -U<n>: the hunk is exactly the block, as it was in this commit
         return detail::parseSingleFileDiff(
             m_executor, repoPath,
@@ -536,6 +543,7 @@ namespace gf::infra::git
         {
             return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
         }
+        if (auto bad = detail::rejectOptionLike({baseRevision, headSha}, "git diff")) return std::unexpected(*bad);
         const int effectiveContext = contextLines < 0 ? 999999 : contextLines;
         return detail::parseSingleFileDiff(
             m_executor, repoPath,

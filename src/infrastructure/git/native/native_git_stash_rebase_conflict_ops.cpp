@@ -363,6 +363,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::startRebase(const std::filesystem::path& repoPath,
                                         const gf::git::bo::RebaseOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.upstream, options.onto.value_or(std::string{}), options.branch.value_or(std::string{})}, "git rebase")) return std::unexpected(*bad);
         std::vector<std::string> args = {"rebase"};
         if (options.autostash) args.emplace_back("--autostash");
         if (options.onto && !options.onto->empty())
