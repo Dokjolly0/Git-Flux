@@ -54,12 +54,12 @@ namespace gf::core::git::bo
     {
         std::string id; // e.g. "github", "bitbucket", "gitlab", "custom_alexgit"
         GitProviderType providerType{GitProviderType::GitHub};
-        std::string displayName; // e.g. "GitHub", "Bitbucket", "GitLab", "git.alexviolatto.dev"
-        std::string host; // e.g. "github.com", "bitbucket.org", "gitlab.com", "git.alexviolatto.dev"
-        std::string username; // e.g. "Dokjolly0"
+        std::string displayName; // e.g. "GitHub", "Bitbucket", "GitLab", "git.example.com"
+        std::string host; // e.g. "github.com", "bitbucket.org", "gitlab.com", "git.example.com"
+        std::string username; // e.g. "octocat"
         EncryptedSecret tokenSecret; // Argon2id + AES-256-GCM encrypted secret
         std::string preferredProtocol{"ssh"}; // "ssh" or "https"
-        std::string customApiUrl; // e.g. "https://git.alexviolatto.dev/api/v1"
+        std::string customApiUrl; // e.g. "https://git.example.com/api/v1"
         std::string sshKeyPath; // detected ~/.ssh/id_ed25519_...
         bool hasSshKey{false};
         // From the matching ~/.ssh/config block (re-detected at every start, never persisted):
@@ -73,12 +73,12 @@ namespace gf::core::git::bo
     struct RemoteRepositoryItem
     {
         std::string name; // e.g. "Git-Flux"
-        std::string fullName; // e.g. "Dokjolly0/Git-Flux"
+        std::string fullName; // e.g. "octocat/hello-world"
         std::string description; // repository description
         bool isPrivate{false};
         std::string defaultBranch{"main"};
-        std::string httpsUrl; // e.g. "https://github.com/Dokjolly0/Git-Flux.git"
-        std::string sshUrl; // e.g. "git@github.com:Dokjolly0/Git-Flux.git"
+        std::string httpsUrl; // e.g. "https://github.com/octocat/hello-world.git"
+        std::string sshUrl; // e.g. "git@github.com:octocat/hello-world.git"
         std::string updatedAt; // formatted date / ISO string
         int starsCount{0};
         int forksCount{0};

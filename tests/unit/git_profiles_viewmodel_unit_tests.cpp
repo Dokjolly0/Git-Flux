@@ -495,16 +495,16 @@ TEST_CASE (
     vm.initialize();
     REQUIRE(vm.waitForIdle());
 
-    vm.saveProfileToken("github", "ghp_saved", "Dokjolly0");
+    vm.saveProfileToken("github", "ghp_saved", "octocat");
     vm.addCustomProfile("git.example.dev", "Forgejo", "forgejo-token", server.url(), "alex");
     REQUIRE(vm.waitForIdle());
 
     SECTION("GitHub: saved token with the account name") {
-        const auto loader = vm.httpsCredentialLoader("https://github.com/Dokjolly0/RemoteViewer.git");
+        const auto loader = vm.httpsCredentialLoader("https://github.com/octocat/hello-world.git");
         REQUIRE(loader);
         const auto cred = loader();
         REQUIRE(cred.has_value());
-        CHECK(cred->username == "Dokjolly0");
+        CHECK(cred->username == "octocat");
         CHECK(cred->password == "ghp_saved");
     }
 
@@ -518,7 +518,7 @@ TEST_CASE (
     }
 
     SECTION("no token for SSH URLs or unknown hosts") {
-        CHECK_FALSE(vm.httpsCredentialLoader("git@github.com:Dokjolly0/RemoteViewer.git"));
+        CHECK_FALSE(vm.httpsCredentialLoader("git@github.com:octocat/hello-world.git"));
         CHECK_FALSE(vm.httpsCredentialLoader("https://example.org/a/b.git"));
     }
 

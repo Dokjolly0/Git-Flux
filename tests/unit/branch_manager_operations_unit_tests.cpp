@@ -12,10 +12,10 @@ TEST_CASE (
 
     MockFullGitOps mockOps;
     mockOps.remotesToReturn = {
-        {.name = "origin", .fetchUrl = "https://github.com/Dokjolly0/RemoteViewer.git",
-         .pushUrl = "https://github.com/Dokjolly0/RemoteViewer.git"},
-        {.name = "lan", .fetchUrl = "http://192.168.1.122:3000/Dokjolly/FileHub.git",
-         .pushUrl = "git@git.alexviolatto.dev:Dokjolly/FileHub.git"},
+        {.name = "origin", .fetchUrl = "https://github.com/octocat/hello-world.git",
+         .pushUrl = "https://github.com/octocat/hello-world.git"},
+        {.name = "lan", .fetchUrl = "http://192.168.1.122:3000/octocat/hello-world.git",
+         .pushUrl = "git@git.example.com:octocat/hello-world.git"},
         {.name = "plain", .fetchUrl = "https://example.org/x.git", .pushUrl = "https://example.org/x.git"},
     };
     gf::git::bl::GitBranchService branchService(mockOps);
@@ -65,7 +65,7 @@ TEST_CASE (
         "fetch:x-access-token/ghp_saved@github.com",
     };
     CHECK(mockOps.takeCredentialsSeen() == expected);
-    CHECK(resolvedOnGuiThread.contains("git@git.alexviolatto.dev:Dokjolly/FileHub.git"));
+    CHECK(resolvedOnGuiThread.contains("git@git.example.com:octocat/hello-world.git"));
 
     std::error_code ec;
     std::filesystem::remove_all(repo, ec);
@@ -146,17 +146,17 @@ TEST_CASE (
     REQUIRE(branchVm.waitForIdle());
 
     // Remote URL manipulation and SSH conversion
-    CHECK(branchVm.setRemoteUrl("origin", "https://github.com/Dokjolly0/Git-Flux.git"));
+    CHECK(branchVm.setRemoteUrl("origin", "https://github.com/octocat/Git-Flux.git"));
     REQUIRE(branchVm.waitForIdle());
-    CHECK(branchVm.remoteUrl() == "https://github.com/Dokjolly0/Git-Flux.git");
+    CHECK(branchVm.remoteUrl() == "https://github.com/octocat/Git-Flux.git");
 
     CHECK(branchVm.convertRemoteToSsh("origin"));
     REQUIRE(branchVm.waitForIdle());
-    CHECK(branchVm.remoteUrl() == "git@github.com:Dokjolly0/Git-Flux.git");
+    CHECK(branchVm.remoteUrl() == "git@github.com:octocat/Git-Flux.git");
 
     // Pull Request URL Generation
     QString githubPrUrl = branchVm.buildPullRequestUrl("feature/drag-and-drop", "main", "Feature PR", "PR Description");
-    CHECK(githubPrUrl.contains("https://github.com/Dokjolly0/Git-Flux/compare/main...feature/drag-and-drop"));
+    CHECK(githubPrUrl.contains("https://github.com/octocat/Git-Flux/compare/main...feature/drag-and-drop"));
     CHECK(githubPrUrl.contains("expand=1"));
     CHECK(githubPrUrl.contains("title=Feature"));
 
@@ -395,8 +395,8 @@ TEST_CASE("BranchManagerViewModel supports push and pull for any local branch an
 
     MockFullGitOps mockOps;
     mockOps.remotesToReturn = {
-        {.name = "origin", .fetchUrl = "https://github.com/Dokjolly0/Git-Flux.git",
-         .pushUrl = "https://github.com/Dokjolly0/Git-Flux.git"},
+        {.name = "origin", .fetchUrl = "https://github.com/octocat/Git-Flux.git",
+         .pushUrl = "https://github.com/octocat/Git-Flux.git"},
         {.name = "nas", .fetchUrl = "git@nas:Git-Flux.git", .pushUrl = "git@nas:Git-Flux.git"},
     };
     mockOps.branchesToReturn = {

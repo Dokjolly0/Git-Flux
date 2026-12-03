@@ -178,7 +178,7 @@ TEST_CASE (
     profile.providerType = gf::core::git::bo::GitProviderType::GitHub;
     profile.displayName = "GitHub";
     profile.host = "github.com";
-    profile.username = "Dokjolly0";
+    profile.username = "octocat";
     profile.tokenSecret.ciphertextHex = "abcdef123456";
     profile.tokenSecret.saltHex = "112233445566";
     profile.tokenSecret.ivHex = "aabbccddeeff";
@@ -197,20 +197,20 @@ TEST_CASE (
     CHECK(loaded.id == "github");
     CHECK(loaded.displayName == "GitHub");
     CHECK(loaded.host == "github.com");
-    CHECK(loaded.username == "Dokjolly0");
+    CHECK(loaded.username == "octocat");
     CHECK(loaded.tokenSecret.ciphertextHex == "abcdef123456");
     CHECK(loaded.hasToken == true);
     CHECK(loaded.preferredProtocol == "ssh");
 
     // 3. Update profile
     profile.preferredProtocol = "https";
-    profile.username = "DokjollyUpdated";
+    profile.username = "octocatUpdated";
     REQUIRE(store.saveProfile(profile).has_value());
 
     auto allUpdatedRes = store.getAllProfiles();
     REQUIRE(allUpdatedRes.has_value());
     REQUIRE(allUpdatedRes->size() == 1);
-    CHECK(allUpdatedRes->front().username == "DokjollyUpdated");
+    CHECK(allUpdatedRes->front().username == "octocatUpdated");
     CHECK(allUpdatedRes->front().preferredProtocol == "https");
 
     // 4. Delete profile
@@ -403,14 +403,14 @@ TEST_CASE (
     using namespace gf::core::git::bl;
 
     SECTION("ssh -T greetings are successes with the account name") {
-        const std::string github = "Hi Dokjolly0! You've successfully authenticated, but GitHub does not provide shell access.";
+        const std::string github = "Hi octocat! You've successfully authenticated, but GitHub does not provide shell access.";
         CHECK(classifyRemoteAccessOutput(github) == RemoteAccessIssue::None);
-        CHECK(extractSshGreetingAccount(github) == "Dokjolly0");
+        CHECK(extractSshGreetingAccount(github) == "octocat");
 
-        const std::string forgejo = "Hi there, Dokjolly! You've successfully authenticated with the key named pc, "
+        const std::string forgejo = "Hi there, octocat! You've successfully authenticated with the key named pc, "
                                     "but Forgejo does not provide shell access.";
         CHECK(classifyRemoteAccessOutput(forgejo) == RemoteAccessIssue::None);
-        CHECK(extractSshGreetingAccount(forgejo) == "Dokjolly");
+        CHECK(extractSshGreetingAccount(forgejo) == "octocat");
 
         const std::string gitlab = "Welcome to GitLab, @jane.doe!";
         CHECK(classifyRemoteAccessOutput(gitlab) == RemoteAccessIssue::None);
@@ -439,7 +439,7 @@ TEST_CASE (
     }
 
     SECTION("remote URL helpers") {
-        CHECK(extractRemoteHost("git@GitHub.com:Dokjolly0/Git-Flux.git") == "github.com");
+        CHECK(extractRemoteHost("git@GitHub.com:octocat/Git-Flux.git") == "github.com");
         CHECK(extractRemoteHost("ssh://git@git.example.dev:2222/a/b.git") == "git.example.dev");
         CHECK(extractRemoteHost("https://user:tok@gitlab.com/a/b.git") == "gitlab.com");
         CHECK(extractRemoteHost("mygitea:a/b.git") == "mygitea");

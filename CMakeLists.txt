@@ -384,6 +384,7 @@ if (GF_BUILD_DESKTOP)
     if (WIN32)
         set_target_properties(git_flux PROPERTIES WIN32_EXECUTABLE TRUE)
     endif ()
+    target_compile_definitions(git_flux PRIVATE GF_APP_VERSION="${PROJECT_VERSION}")
     # One shared theme object for every view (see src/desktop/ui/qml/themes/Theme.qml)
     set_source_files_properties(src/desktop/ui/qml/themes/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     qt_add_qml_module(git_flux

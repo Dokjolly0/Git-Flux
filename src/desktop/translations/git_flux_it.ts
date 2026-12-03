@@ -65,7 +65,7 @@
 <context>
     <name>BatchProgressModal</name>
     <message>
-        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+13"/>
         <source>Batch operation</source>
         <translation>Operazione Batch</translation>
     </message>
@@ -75,7 +75,7 @@
         <translation>Operazione Multi-Repository</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+44"/>
         <source>Progress (%1 of %2 repositories)</source>
         <translation>Avanzamento (%1 di %2 repository)</translation>
     </message>
@@ -471,12 +471,13 @@
         <translation>Checkout di %1 in corso...</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+39"/>
         <source>Checkout of %1 completed (HEAD detached)</source>
         <translation>Checkout di %1 completato (HEAD detached)</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-13"/>
+        <location line="+14"/>
         <source>Switched to branch %1</source>
         <translation>Passato al branch %1</translation>
     </message>
@@ -638,7 +639,7 @@
     <name>CloneRepositoryModal</name>
     <message>
         <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+12"/>
-        <location line="+227"/>
+        <location line="+233"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
@@ -668,7 +669,7 @@
         <translation>Seleziona cartella di destinazione locale</translation>
     </message>
     <message>
-        <location line="+213"/>
+        <location line="+220"/>
         <source>Enter the URL of the remote repository to clone.</source>
         <translation>Inserisci l&apos;URL del repository remoto da clonare.</translation>
     </message>
@@ -1197,7 +1198,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+86"/>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+530"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+557"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
@@ -1582,7 +1583,7 @@ Autore: %1</translation>
         <translation>Risolutore Conflitti a 3 Vie</translation>
     </message>
     <message>
-        <location line="+70"/>
+        <location line="+71"/>
         <source>0 / 0 resolved</source>
         <translation>0 / 0 risolti</translation>
     </message>
@@ -3289,7 +3290,7 @@ Autore: %1</translation>
     <name>EditCommitMessageModal</name>
     <message>
         <location filename="../ui/qml/views/EditCommitMessageModal.qml" line="+9"/>
-        <location line="+86"/>
+        <location line="+88"/>
         <source>Edit commit message</source>
         <translation>Modifica Messaggio Commit</translation>
     </message>
@@ -3304,7 +3305,7 @@ Autore: %1</translation>
         <translation>Errore durante la riscrittura del commit.</translation>
     </message>
     <message>
-        <location line="+94"/>
+        <location line="+95"/>
         <source>Commit title</source>
         <translation>Titolo del commit</translation>
     </message>
@@ -4421,8 +4422,8 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
     </message>
     <message>
         <location line="+8"/>
-        <source>Git Flux v0.2.0 • C++23 Local-First architecture</source>
-        <translation>Git Flux v0.2.0 • Architettura C++23 Local-First</translation>
+        <source>Git Flux v%1 • C++23 Local-First architecture</source>
+        <translation>Git Flux v%1 • Architettura C++23 local-first</translation>
     </message>
 </context>
 <context>
@@ -4603,7 +4604,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
     <message>
-        <location line="+79"/>
+        <location line="+81"/>
         <source>Opened in the file manager: %1</source>
         <translation>Aperto nel gestore file: %1</translation>
     </message>
@@ -4613,12 +4614,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impossibile aprire il gestore file per: %1</translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+15"/>
         <source>Terminal started in: %1</source>
         <translation>Terminale avviato in: %1</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+69"/>
         <source>No terminal emulator found on the system.</source>
         <translation>Nessun emulatore di terminale trovato nel sistema.</translation>
     </message>
@@ -4894,7 +4895,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>MarkdownBlockDelegate</name>
     <message>
-        <location filename="../ui/qml/views/MarkdownBlockDelegate.qml" line="+281"/>
+        <location filename="../ui/qml/views/MarkdownBlockDelegate.qml" line="+299"/>
         <source>Source diagram</source>
         <translation>Diagramma sorgente</translation>
     </message>
@@ -4909,7 +4910,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Copiato</translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+109"/>
         <source>Note</source>
         <translation>Nota</translation>
     </message>
@@ -4934,7 +4935,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Attenzione</translation>
     </message>
     <message>
-        <location line="+208"/>
+        <location line="+225"/>
         <source>− Removed (%1%2</source>
         <translation>− Rimosso (%1%2</translation>
     </message>
@@ -5282,8 +5283,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+56"/>
-        <source>Search your repositories (e.g. FinancialManager, FileHub)...</source>
-        <translation>Cerca tra i tuoi repository (es. FinancialManager, FileHub)...</translation>
+        <source>Search your repositories...</source>
+        <translation>Cerca nei tuoi repository...</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -5377,7 +5378,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>RichFilePreviewView</name>
     <message>
-        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+172"/>
+        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+176"/>
         <source>Binary file</source>
         <translation>File binario</translation>
     </message>
@@ -5467,7 +5468,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri cartella contenitore</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+94"/>
         <source>Font preview text...</source>
         <translation>Testo di anteprima del font...</translation>
     </message>
@@ -6414,7 +6415,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalTabDialogs</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+88"/>
+        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+102"/>
         <source>Command running</source>
         <translation>Comando in esecuzione</translation>
     </message>
@@ -6589,17 +6590,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+41"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+59"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+12"/>
         <source>Detailed description (optional)...</source>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+44"/>
         <source>Create commit (%1 staged files)</source>
         <translation>Crea commit (%1 file in staging)</translation>
     </message>

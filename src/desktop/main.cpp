@@ -112,7 +112,8 @@ namespace
     {
         QCoreApplication::setOrganizationName(QStringLiteral("GitFlux"));
         QCoreApplication::setApplicationName(QStringLiteral("GitFlux"));
-        QCoreApplication::setApplicationVersion(QStringLiteral("0.2.0"));
+        // From project(GitFlux VERSION ...) in CMakeLists.txt; shown on the Home hub (Qt.application.version)
+        QCoreApplication::setApplicationVersion(QStringLiteral(GF_APP_VERSION));
         QGuiApplication::setApplicationDisplayName(QStringLiteral("Git Flux"));
         // Set desktopFileName before constructing QGuiApplication so xdg-desktop-portal
         // registers the canonical "git-flux" app ID once instead of failing on a second registration.
@@ -164,8 +165,7 @@ namespace
         for (const QString& candidate : {
                  QStringLiteral(":/qt/qml/GitFlux/Desktop/assets/logo.png"),
                  QStringLiteral("assets/logo.png"),
-                 QStringLiteral("../assets/logo.png"),
-                 QStringLiteral("/projects/GitFlux/assets/logo.png")
+                 QStringLiteral("../assets/logo.png")
              })
         {
             if (QIcon icon(candidate); !icon.isNull())

@@ -350,9 +350,8 @@ namespace gf::desktop
                 }
                 return false;
             }
-            return prefix == QLatin1String("origin") ||
-                   prefix == QLatin1String("upstream") ||
-                   prefix == QLatin1String("nas");
+            // Without the configured remotes (not loaded yet): the usual names only
+            return prefix == QLatin1String("origin") || prefix == QLatin1String("upstream");
         }
 
         [[nodiscard]] QStringView remoteBranchShortName(const QString& remoteRef)

@@ -166,7 +166,7 @@ Dialog {
 
         if (root.profilesVm) {
             if (!root.profilesVm.activeProfileId || root.profilesVm.activeProfileId.length === 0 || root.profilesVm.activeProfileId === "url") {
-                root.profilesVm.selectProfile("bitbucket");
+                root.profilesVm.selectProfile("github");
             } else {
                 root.profilesVm.refreshRepositories();
             }

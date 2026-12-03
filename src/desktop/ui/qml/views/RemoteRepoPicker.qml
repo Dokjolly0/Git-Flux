@@ -189,7 +189,7 @@ ColumnLayout {
                     id: searchField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
-                    placeholderText: qsTr("Search your repositories (e.g. FinancialManager, FileHub)...")
+                    placeholderText: qsTr("Search your repositories...")
                     showClearButton: true
                     onTextChanged: {
                         if (pickerRoot.profilesVm && pickerRoot.profilesVm.remoteReposModel) {

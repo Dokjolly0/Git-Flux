@@ -117,10 +117,10 @@ TEST_CASE (
                 .shortSha = "24b15a7",
                 .parents = {"parent1"},
                 .authorName = "Alex Violatto",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-10-28T14:29:51+01:00",
-                .committerName = "Dokjolly0",
-                .committerEmail = "alexviolattolibero.it@gmail.com",
+                .committerName = "octocat",
+                .committerEmail = "octocat@example.com",
                 .committerDateIso = "2026-10-31T23:33:08+01:00",
                 .subject = "perf(transfer): pace data-channel sender",
                 .body = "benchmark details",
@@ -133,10 +133,10 @@ TEST_CASE (
 
         auto idx = model.index(0);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorNameRole).toString() == "Alex Violatto");
-        CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "Dokjolly0");
-        // Avatar should resolve to Dokjolly0's GitHub avatar because authorName has spaces while committerName is a GitHub handle
-        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
-        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "octocat");
+        // Avatar should resolve to octocat's GitHub avatar because authorName has spaces while committerName is a GitHub handle
+        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
 
         std::vector<gf::git::bo::GitCommitLogItem> fullNameCommits = {
             gf::git::bo::GitCommitLogItem{
@@ -144,10 +144,10 @@ TEST_CASE (
                 .shortSha = "1e4ae7a",
                 .parents = {"parent1"},
                 .authorName = "Alex Violatto",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-10T09:56:48+01:00",
                 .committerName = "Alex Violatto",
-                .committerEmail = "alexviolattolibero.it@gmail.com",
+                .committerEmail = "octocat@example.com",
                 .committerDateIso = "2026-11-10T09:56:48+01:00",
                 .subject = "fix(desktop,git): prevent main-thread UI freeze",
                 .body = "",
@@ -157,8 +157,8 @@ TEST_CASE (
         model.setCommits(fullNameCommits);
         REQUIRE(model.rowCount() == 1);
         auto idxFull = model.index(0);
-        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
-        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
+        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
+        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
         CHECK(model.data(idx, CommitHistoryListModel::IsMergeRole).toBool() == false);
     }
 
@@ -254,8 +254,8 @@ TEST_CASE (
                 .sha = "46be7d4111112222333344445555666677778888",
                 .shortSha = "46be7d4",
                 .parents = {"94b5697d5d17b77ba65be7b14767ea07e35347c8"},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T18:00:44Z",
                 .subject = "feat(git): implement remote clone engine",
                 .refDecorations = {"HEAD -> develop"}
@@ -274,8 +274,8 @@ TEST_CASE (
                 .sha = "94b5697d5d17b77ba65be7b14767ea07e35347c8",
                 .shortSha = "94b5697",
                 .parents = {"root111122223333444455556666777788889999"},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T16:41:20Z",
                 .subject = "feat(windows): add console for debugging",
                 .refDecorations = {"origin/main"}
@@ -284,8 +284,8 @@ TEST_CASE (
                 .sha = "root111122223333444455556666777788889999",
                 .shortSha = "root111",
                 .parents = {},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T10:00:00Z",
                 .subject = "Initial commit",
                 .refDecorations = {}
