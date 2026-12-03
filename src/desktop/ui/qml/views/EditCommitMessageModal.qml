@@ -13,7 +13,9 @@ Dialog {
     topPadding: 16
     bottomPadding: 16
     anchors.centerIn: Overlay.overlay
-    closePolicy: Popup.CloseOnEscape
+    // Not while saving: a result arriving after closing (and maybe reopening on another commit) would close
+    // or report on the wrong dialog
+    closePolicy: root.isSaving ? Popup.NoAutoClose : Popup.CloseOnEscape
 
     property var branchManager: null
     property string targetSha: ""
@@ -93,6 +95,7 @@ Dialog {
         implicitHeight: 46
         iconName: "edit"
         titleText: qsTr("Edit commit message")
+        enabled: !root.isSaving
         onCloseRequested: root.close()
     }
 
