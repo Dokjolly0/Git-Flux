@@ -177,10 +177,12 @@ namespace gf::desktop
     Q_INVOKABLE bool rebaseBranch(const QString& sourceBranch, const QString& targetBranch);
     Q_INVOKABLE bool abortMerge();
 
-    Q_INVOKABLE bool fetchRemote(const QString& remoteName = "origin", bool allRemotes = false);
-    Q_INVOKABLE bool pullRemote(const QString& remoteName = "origin", const QString& strategy = "default",
+    // An empty remote name means the branch's upstream remote, else "origin", else the first remote
+    // (resolveRemoteName)
+    Q_INVOKABLE bool fetchRemote(const QString& remoteName = QString(), bool allRemotes = false);
+    Q_INVOKABLE bool pullRemote(const QString& remoteName = QString(), const QString& strategy = "default",
                                 const QString& branchName = QString());
-    Q_INVOKABLE bool pushRemote(const QString& remoteName = "origin", bool setUpstream = false, bool force = false,
+    Q_INVOKABLE bool pushRemote(const QString& remoteName = QString(), bool setUpstream = false, bool force = false,
                                 bool tags = false, bool forceUnconditional = false,
                                 const QString& branchName = QString());
     bool setRemoteUrl(const QString& remoteName, const QString& newUrl);

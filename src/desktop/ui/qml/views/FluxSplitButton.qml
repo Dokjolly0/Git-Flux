@@ -84,6 +84,8 @@ Rectangle {
             Layout.preferredHeight: 30
             Layout.preferredWidth: 24
             hoverEnabled: true
+            // The menu runs the same kind of action: not while the main one is disabled (operation running)
+            enabled: root.mainEnabled
             background: Rectangle {
                 color: (arrowBtn.down || splitMenu.opened)
                     ? theme.cardHover

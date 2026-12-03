@@ -750,3 +750,31 @@ TEST_CASE("Line history: a slow git log -L is stopped, never waited for", "[view
         CHECK(f.mockOps.lineHistoryWasStopped);
     }
 }
+
+TEST_CASE("Toolbar remote operations use the repository's default remote", "[viewmodel][branch][remote]")
+{
+    ensureQtApp();
+    MockFullGitOps mockOps;
+    // No "origin": the only remote is "gitea", and the current branch tracks it
+    mockOps.remotesToReturn = {gf::git::bo::GitRemote{.name = "gitea", .fetchUrl = "x", .pushUrl = "x"}};
+    mockOps.branchesToReturn = {gf::git::bo::GitBranch{.name = "main", .upstream = "gitea/main", .isCurrent = true}};
+    gf::git::bl::GitBranchService branchSvc(mockOps);
+    gf::git::bl::GitHistoryService histSvc(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteSvc(mockOps);
+    gf::desktop::BranchManagerViewModel vm(branchSvc, histSvc, remoteSvc);
+    vm.setRepositoryPath(QString::fromStdString(std::filesystem::temp_directory_path().string()));
+    REQUIRE(vm.waitForIdle());
+
+    REQUIRE(vm.fetchRemote(QString(), false));
+    REQUIRE(vm.waitForIdle());
+    {
+        std::lock_guard lock(mockOps.remoteOptsMutex);
+        REQUIRE_FALSE(mockOps.remoteOpsLog.empty());
+        CHECK(mockOps.remoteOpsLog.back().starts_with("fetch:gitea:"));
+    }
+    // A named remote is used as given
+    REQUIRE(vm.fetchRemote(QStringLiteral("other"), false));
+    REQUIRE(vm.waitForIdle());
+    std::lock_guard lock(mockOps.remoteOptsMutex);
+    CHECK(mockOps.remoteOpsLog.back().starts_with("fetch:other:"));
+}

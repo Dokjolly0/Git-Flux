@@ -94,7 +94,7 @@ Rectangle {
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.branchManager) {
-                            root.sessionVm.branchManager.pullRemote("origin", "default");
+                            root.sessionVm.branchManager.pullRemote("", "default");
                         }
                     }
 
@@ -104,7 +104,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pullRemote("origin", "default");
+                                root.sessionVm.branchManager.pullRemote("", "default");
                             }
                         }
                     }
@@ -114,7 +114,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pullRemote("origin", "rebase");
+                                root.sessionVm.branchManager.pullRemote("", "rebase");
                             }
                         }
                     }
@@ -124,7 +124,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pullRemote("origin", "ff-only");
+                                root.sessionVm.branchManager.pullRemote("", "ff-only");
                             }
                         }
                     }
@@ -135,7 +135,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.fetchRemote("origin", true);
+                                root.sessionVm.branchManager.fetchRemote("", true);
                             }
                         }
                     }
@@ -148,7 +148,7 @@ Rectangle {
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
                         if (root.sessionVm && root.sessionVm.branchManager) {
-                            root.sessionVm.branchManager.pushRemote("origin", false, false, false);
+                            root.sessionVm.branchManager.pushRemote("", false, false, false);
                         }
                     }
 
@@ -158,7 +158,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pushRemote("origin", false, false, false);
+                                root.sessionVm.branchManager.pushRemote("", false, false, false);
                             }
                         }
                     }
@@ -168,7 +168,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pushRemote("origin", true, false, false);
+                                root.sessionVm.branchManager.pushRemote("", true, false, false);
                             }
                         }
                     }
@@ -178,7 +178,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pushRemote("origin", false, true, false);
+                                root.sessionVm.branchManager.pushRemote("", false, true, false);
                             }
                         }
                     }
@@ -188,7 +188,7 @@ Rectangle {
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
-                                root.sessionVm.branchManager.pushRemote("origin", false, false, true);
+                                root.sessionVm.branchManager.pushRemote("", false, false, true);
                             }
                         }
                     }
