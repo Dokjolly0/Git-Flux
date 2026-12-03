@@ -433,7 +433,7 @@ Dialog {
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16
-                enabled: root.conflictResolver && root.conflictResolver.allResolved
+                enabled: root.conflictResolver && root.conflictResolver.allResolved && !root.conflictResolver.isBusy
                 baseColor: root.theme.successBg
                 hoverColor: root.theme.success
                 disabledColor: root.theme.surface

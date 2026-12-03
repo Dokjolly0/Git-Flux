@@ -11,6 +11,10 @@ Dialog {
     readonly property FluxClipboard clipboard: FluxClipboard {}
     title: qsTr("Clone repository")
     modal: true
+    // While cloning the dialog stays open (no Escape, no click outside): closing it reset the clone state
+    // under the running clone
+    closePolicy: (root.effectiveHubVm && root.effectiveHubVm.isCloning)
+        ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
     width: 820
     header: null
     anchors.centerIn: Overlay.overlay

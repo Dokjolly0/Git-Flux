@@ -284,6 +284,8 @@ namespace gf::desktop
 
     void HomeHubViewModel::resetCloneState()
     {
+        // The clone thread still runs and will report: its state is not the form's to reset
+        if (m_isCloning) return;
         m_isCloning = false;
         m_cloneProgressPercent = 0;
         m_cloneStatusMessage.clear();

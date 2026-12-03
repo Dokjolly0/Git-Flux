@@ -508,6 +508,8 @@ TEST_CASE("A clone in progress is single and stopped when the app closes", "[des
         hub.cloneRepositoryAsync(url, gf::desktop::pathToQString(parent), QStringLiteral("one"));
         REQUIRE(hub.isCloning());
         hub.cloneRepositoryAsync(url, gf::desktop::pathToQString(parent), QStringLiteral("two")); // ignored
+        hub.resetCloneState(); // closing the dialog must not reset a running clone
+        CHECK(hub.isCloning());
         CHECK(started.count() == 1);
         closing.start(); // the bootstrap (and the hub) are destroyed while git is connecting
     }
