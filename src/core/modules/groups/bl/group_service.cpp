@@ -42,7 +42,16 @@ namespace gf::groups::bl
         // Verify existence of all provided repositories
         for (const auto& rId : repoIds)
         {
-            if (const auto r = repoStore_.getById(rId); !r || !r->has_value())
+            const auto r = repoStore_.getById(rId);
+            if (!r)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(GroupServiceError{
+                    .kind = GroupServiceError::Kind::StorageError,
+                    .message = r.error().message
+                });
+            }
+            if (!r->has_value())
             {
                 return std::unexpected(GroupServiceError{
                     .kind = GroupServiceError::Kind::RepositoryNotFound,
@@ -91,7 +100,15 @@ namespace gf::groups::bl
         }
 
         auto existing = groupStore_.getById(id);
-        if (!existing || !existing->has_value())
+        if (!existing)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(GroupServiceError{
+                .kind = GroupServiceError::Kind::StorageError,
+                .message = existing.error().message
+            });
+        }
+        if (!existing->has_value())
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
@@ -133,7 +150,15 @@ namespace gf::groups::bl
         }
 
         auto existing = groupStore_.getById(id);
-        if (!existing || !existing->has_value())
+        if (!existing)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(GroupServiceError{
+                .kind = GroupServiceError::Kind::StorageError,
+                .message = existing.error().message
+            });
+        }
+        if (!existing->has_value())
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
@@ -159,7 +184,16 @@ namespace gf::groups::bl
     std::expected<Group, GroupServiceError>
     GroupService::addRepositoryToGroup(const GroupId& id, const RepositoryId& repoId) const
     {
-        if (const auto repoRes = repoStore_.getById(repoId); !repoRes || !repoRes->has_value())
+        const auto repoRes = repoStore_.getById(repoId);
+        if (!repoRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(GroupServiceError{
+                .kind = GroupServiceError::Kind::StorageError,
+                .message = repoRes.error().message
+            });
+        }
+        if (!repoRes->has_value())
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::RepositoryNotFound,
@@ -168,7 +202,15 @@ namespace gf::groups::bl
         }
 
         auto groupRes = groupStore_.getById(id);
-        if (!groupRes || !groupRes->has_value())
+        if (!groupRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(GroupServiceError{
+                .kind = GroupServiceError::Kind::StorageError,
+                .message = groupRes.error().message
+            });
+        }
+        if (!groupRes->has_value())
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
@@ -197,7 +239,15 @@ namespace gf::groups::bl
     GroupService::removeRepositoryFromGroup(const GroupId& id, const RepositoryId& repoId) const
     {
         auto groupRes = groupStore_.getById(id);
-        if (!groupRes || !groupRes->has_value())
+        if (!groupRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(GroupServiceError{
+                .kind = GroupServiceError::Kind::StorageError,
+                .message = groupRes.error().message
+            });
+        }
+        if (!groupRes->has_value())
         {
             return std::unexpected(GroupServiceError{
                 .kind = GroupServiceError::Kind::NotFound,
@@ -313,7 +363,15 @@ namespace gf::groups::bl
         for (const auto& gId : selectedGroupIds)
         {
             auto gRes = groupStore_.getById(gId);
-            if (!gRes || !gRes->has_value())
+            if (!gRes)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(GroupServiceError{
+                    .kind = GroupServiceError::Kind::StorageError,
+                    .message = gRes.error().message
+                });
+            }
+            if (!gRes->has_value())
             {
                 continue; // Skip missing groups
             }

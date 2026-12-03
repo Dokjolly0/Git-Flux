@@ -447,3 +447,82 @@ TEST_CASE(
     REQUIRE((*reloaded)->color == "#A78BFA");
     REQUIRE((*reloaded)->resolvedColor() == "#A78BFA");
 }
+
+namespace
+{
+    /// Real store whose reads can be made to fail like a busy or broken database.
+    class FlakyWorkspaceStore final : public gf::workspaces::ports::IWorkspaceStore
+    {
+    public:
+        explicit FlakyWorkspaceStore(gf::workspaces::ports::IWorkspaceStore& inner) : m_inner(inner) {}
+        bool failReads = false;
+        int sessionSaves = 0;
+
+        std::expected<void, gf::workspaces::ports::WorkspaceStoreError> save(const gf::workspaces::bo::Workspace& w) override
+        {
+            return m_inner.save(w);
+        }
+        std::expected<std::optional<gf::workspaces::bo::Workspace>, gf::workspaces::ports::WorkspaceStoreError>
+        getById(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            if (failReads) return std::unexpected(gf::workspaces::ports::WorkspaceStoreError{.message = "database is locked"});
+            return m_inner.getById(id);
+        }
+        std::expected<std::vector<gf::workspaces::bo::Workspace>, gf::workspaces::ports::WorkspaceStoreError> getAll() override
+        {
+            return m_inner.getAll();
+        }
+        std::expected<bool, gf::workspaces::ports::WorkspaceStoreError> remove(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            return m_inner.remove(id);
+        }
+        std::expected<void, gf::workspaces::ports::WorkspaceStoreError>
+        saveSession(const gf::workspaces::bo::WorkspaceSession& s) override
+        {
+            ++sessionSaves;
+            return m_inner.saveSession(s);
+        }
+        std::expected<std::optional<gf::workspaces::bo::WorkspaceSession>, gf::workspaces::ports::WorkspaceStoreError>
+        getSession(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            if (failReads) return std::unexpected(gf::workspaces::ports::WorkspaceStoreError{.message = "database is locked"});
+            return m_inner.getSession(id);
+        }
+
+    private:
+        gf::workspaces::ports::IWorkspaceStore& m_inner;
+    };
+} // namespace
+
+TEST_CASE("WorkspaceService reports store failures instead of 'not found' or a default session",
+          "[unit][services][workspace]")
+{
+    auto conn = createMemoryDb();
+    SqliteRepositoryStore repoStore(conn);
+    SqliteGroupStore groupStore(conn);
+    SqliteWorkspaceStore realStore(conn);
+    FlakyWorkspaceStore wsStore(realStore);
+    WorkspaceService wsService(wsStore, groupStore, repoStore);
+
+    auto ws = wsService.createWorkspace("Daily");
+    REQUIRE(ws.has_value());
+    gf::workspaces::bo::WorkspaceSession session{.workspaceId = ws->id, .customStateJson = R"({"keep":true})"};
+    REQUIRE(wsService.saveSession(session).has_value());
+    const int savesBefore = wsStore.sessionSaves;
+
+    wsStore.failReads = true;
+    auto loaded = wsService.loadOrCreateSession(ws->id);
+    REQUIRE_FALSE(loaded.has_value());
+    CHECK(loaded.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(wsStore.sessionSaves == savesBefore); // the saved session was not overwritten
+
+    auto renamed = wsService.renameWorkspace(ws->id, "Other");
+    REQUIRE_FALSE(renamed.has_value());
+    CHECK(renamed.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(renamed.error().message == "database is locked");
+
+    wsStore.failReads = false;
+    auto again = wsService.loadOrCreateSession(ws->id);
+    REQUIRE(again.has_value());
+    CHECK(again->customStateJson == R"({"keep":true})");
+}

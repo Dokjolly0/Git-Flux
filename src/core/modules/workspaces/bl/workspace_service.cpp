@@ -49,7 +49,16 @@ namespace gf::workspaces::bl
         // Validate included groups
         for (const auto& gId : groupIds)
         {
-            if (const auto g = groupStore_.getById(gId); !g || !g->has_value())
+            const auto g = groupStore_.getById(gId);
+            if (!g)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(WorkspaceServiceError{
+                    .kind = WorkspaceServiceError::Kind::StorageError,
+                    .message = g.error().message
+                });
+            }
+            if (!g->has_value())
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::GroupNotFound,
@@ -61,7 +70,16 @@ namespace gf::workspaces::bl
         // Validate direct repositories
         for (const auto& rId : directRepoIds)
         {
-            if (const auto r = repoStore_.getById(rId); !r || !r->has_value())
+            const auto r = repoStore_.getById(rId);
+            if (!r)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(WorkspaceServiceError{
+                    .kind = WorkspaceServiceError::Kind::StorageError,
+                    .message = r.error().message
+                });
+            }
+            if (!r->has_value())
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::RepositoryNotFound,
@@ -116,7 +134,15 @@ namespace gf::workspaces::bl
         }
 
         auto existing = wsStore_.getById(id);
-        if (!existing || !existing->has_value())
+        if (!existing)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(WorkspaceServiceError{
+                .kind = WorkspaceServiceError::Kind::StorageError,
+                .message = existing.error().message
+            });
+        }
+        if (!existing->has_value())
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
@@ -158,7 +184,15 @@ namespace gf::workspaces::bl
         }
 
         auto existing = wsStore_.getById(id);
-        if (!existing || !existing->has_value())
+        if (!existing)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(WorkspaceServiceError{
+                .kind = WorkspaceServiceError::Kind::StorageError,
+                .message = existing.error().message
+            });
+        }
+        if (!existing->has_value())
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
@@ -187,7 +221,15 @@ namespace gf::workspaces::bl
                                                  std::vector<RepositoryId> directRepoIds) const
     {
         auto wsRes = wsStore_.getById(id);
-        if (!wsRes || !wsRes->has_value())
+        if (!wsRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(WorkspaceServiceError{
+                .kind = WorkspaceServiceError::Kind::StorageError,
+                .message = wsRes.error().message
+            });
+        }
+        if (!wsRes->has_value())
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
@@ -198,7 +240,16 @@ namespace gf::workspaces::bl
         // Validate groups
         for (const auto& gId : groupIds)
         {
-            if (const auto g = groupStore_.getById(gId); !g || !g->has_value())
+            const auto g = groupStore_.getById(gId);
+            if (!g)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(WorkspaceServiceError{
+                    .kind = WorkspaceServiceError::Kind::StorageError,
+                    .message = g.error().message
+                });
+            }
+            if (!g->has_value())
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::GroupNotFound,
@@ -210,7 +261,16 @@ namespace gf::workspaces::bl
         // Validate direct repositories
         for (const auto& rId : directRepoIds)
         {
-            if (const auto r = repoStore_.getById(rId); !r || !r->has_value())
+            const auto r = repoStore_.getById(rId);
+            if (!r)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(WorkspaceServiceError{
+                    .kind = WorkspaceServiceError::Kind::StorageError,
+                    .message = r.error().message
+                });
+            }
+            if (!r->has_value())
             {
                 return std::unexpected(WorkspaceServiceError{
                     .kind = WorkspaceServiceError::Kind::RepositoryNotFound,
@@ -281,7 +341,15 @@ namespace gf::workspaces::bl
     WorkspaceService::resolveWorkspaceRepositories(const WorkspaceId& id) const
     {
         auto wsRes = wsStore_.getById(id);
-        if (!wsRes || !wsRes->has_value())
+        if (!wsRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(WorkspaceServiceError{
+                .kind = WorkspaceServiceError::Kind::StorageError,
+                .message = wsRes.error().message
+            });
+        }
+        if (!wsRes->has_value())
         {
             return std::unexpected(WorkspaceServiceError{
                 .kind = WorkspaceServiceError::Kind::NotFound,
@@ -297,7 +365,15 @@ namespace gf::workspaces::bl
         for (const auto& gId : ws.groupIds)
         {
             auto gRes = groupStore_.getById(gId);
-            if (!gRes || !gRes->has_value())
+            if (!gRes)
+            {
+                // A store failure is not "not found": report it as such
+                return std::unexpected(WorkspaceServiceError{
+                    .kind = WorkspaceServiceError::Kind::StorageError,
+                    .message = gRes.error().message
+                });
+            }
+            if (!gRes->has_value())
             {
                 continue;
             }
@@ -361,7 +437,17 @@ namespace gf::workspaces::bl
     std::expected<WorkspaceSession, WorkspaceServiceError>
     WorkspaceService::loadOrCreateSession(const WorkspaceId& id) const
     {
-        if (auto existing = wsStore_.getSession(id); existing && existing->has_value())
+        auto existing = wsStore_.getSession(id);
+        if (!existing)
+        {
+            // A read failure (locked or busy database, I/O) must not be answered with a default session:
+            // saving it would overwrite the user's tabs and layout
+            return std::unexpected(WorkspaceServiceError{
+                .kind = WorkspaceServiceError::Kind::StorageError,
+                .message = existing.error().message
+            });
+        }
+        if (existing->has_value())
         {
             return std::move(**existing);
         }

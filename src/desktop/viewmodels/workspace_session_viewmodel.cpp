@@ -438,15 +438,13 @@ namespace gf::desktop
 
         const workspaces::bo::WorkspaceId wsId{m_currentWorkspaceId.toStdString()};
         auto sessionRes = m_workspaceService.loadOrCreateSession(wsId);
-        workspaces::bo::WorkspaceSession session{};
-        if (sessionRes)
+        if (!sessionRes)
         {
-            session = *sessionRes;
+            // The stored session could not be read (busy database...): writing a fresh one would drop its
+            // other state; the next save tries again
+            return;
         }
-        else
-        {
-            session.schemaVersion = 1;
-        }
+        workspaces::bo::WorkspaceSession session = std::move(*sessionRes);
 
         session.workspaceId = wsId;
         session.openedRepositoryIds.clear();

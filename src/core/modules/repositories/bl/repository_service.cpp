@@ -222,7 +222,15 @@ namespace gf::repositories::bl
         }
 
         auto reloaded = store_.getById(id);
-        if (!reloaded || !reloaded->has_value())
+        if (!reloaded)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(RepositoryServiceError{
+                .kind = RepositoryServiceError::Kind::StorageError,
+                .message = reloaded.error().message
+            });
+        }
+        if (!reloaded->has_value())
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::StorageError,
@@ -237,7 +245,15 @@ namespace gf::repositories::bl
     RepositoryService::touchLastAccessed(const RepositoryId& id) const
     {
         auto repoRes = store_.getById(id);
-        if (!repoRes || !repoRes->has_value())
+        if (!repoRes)
+        {
+            // A store failure is not "not found": report it as such
+            return std::unexpected(RepositoryServiceError{
+                .kind = RepositoryServiceError::Kind::StorageError,
+                .message = repoRes.error().message
+            });
+        }
+        if (!repoRes->has_value())
         {
             return std::unexpected(RepositoryServiceError{
                 .kind = RepositoryServiceError::Kind::NotFound,
