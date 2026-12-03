@@ -440,11 +440,19 @@ Item {
                                 onClicked: function (mouse) {
                                     if (mouse.button === Qt.RightButton && extraRefBadge.modelData.type) {
                                         extraRefsPopup.close();
-                                        refCell.badgeContextMenuRequested(
-                                            extraRefBadge.modelData.name || "",
-                                            extraRefBadge.modelData.type || "local",
-                                            extraRefBadge.modelData.isHead || false,
-                                            refCell.sha);
+                                        // Same menus as the badges in the row: a stash gets Pop / Apply / Drop,
+                                        // not the branch menu (Checkout, Merge, Rebase...)
+                                        if (extraRefBadge.modelData.type === "stash") {
+                                            refCell.stashContextMenuRequested(
+                                                refCell.sha, refCell.subject,
+                                                extraRefBadge.modelData.name || refCell.stashSelector || "stash@{0}");
+                                        } else {
+                                            refCell.badgeContextMenuRequested(
+                                                extraRefBadge.modelData.name || "",
+                                                extraRefBadge.modelData.type || "local",
+                                                extraRefBadge.modelData.isHead || false,
+                                                refCell.sha);
+                                        }
                                     }
                                 }
                                 onDoubleClicked: function (mouse) {
