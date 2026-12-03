@@ -332,6 +332,35 @@ namespace gf::desktop
             return;
         }
 
+        const auto reportStarted = [this, &path]()
+        {
+            setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
+        };
+#if defined(Q_OS_WIN)
+        // Windows Terminal when installed, else PowerShell in its own console window
+        const QString nativePath = QDir::toNativeSeparators(path);
+        if (!QStandardPaths::findExecutable(QStringLiteral("wt")).isEmpty() &&
+            QProcess::startDetached(QStringLiteral("wt"), {QStringLiteral("-d"), nativePath}))
+        {
+            reportStarted();
+            return;
+        }
+        for (const auto& shell : {QStringLiteral("pwsh"), QStringLiteral("powershell"), QStringLiteral("cmd")})
+        {
+            if (!QStandardPaths::findExecutable(shell).isEmpty() && QProcess::startDetached(shell, {}, nativePath))
+            {
+                reportStarted();
+                return;
+            }
+        }
+#elif defined(Q_OS_MACOS)
+        if (QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-a"), QStringLiteral("Terminal"), path}))
+        {
+            reportStarted();
+            return;
+        }
+#endif
+
         const QStringList terminals = {
             QString::fromLocal8Bit(qgetenv("TERMINAL")),
             QStringLiteral("x-terminal-emulator"),
@@ -368,7 +397,7 @@ namespace gf::desktop
                 }
                 if (started)
                 {
-                    setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
+                    reportStarted();
                     return;
                 }
             }
