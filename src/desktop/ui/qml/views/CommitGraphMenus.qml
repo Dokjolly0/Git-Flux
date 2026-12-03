@@ -600,6 +600,10 @@ Item {
 
         property string targetBranch: ""
 
+        // A rename whose result never arrives (the tab switched, the branch manager moved to another
+        // repository) must not block every later rename: closing the dialog forgets it
+        onClosed: menusRoot.pendingRenameOperationId = 0
+
         function openRenameBranch(name) {
             targetBranch = name;
             newBranchNameField.text = name;

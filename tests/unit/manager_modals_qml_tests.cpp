@@ -117,3 +117,38 @@ TEST_CASE("Stash Manager row buttons receive clicks", "[qml][ui][stash]")
     REQUIRE(vm.waitForIdle());
     REQUIRE(mockOps.stashDropCalled);
 }
+
+TEST_CASE("Closing the rename dialog forgets a rename whose result never came", "[qml][ui][branch]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(viewsDir().generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 800; height: 600; visible: true
+    V.CommitGraphMenus { id: menus; objectName: "menus"; anchors.fill: parent } })").arg(url).toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* menus = window->findChild<QObject*>(QStringLiteral("menus"));
+    REQUIRE(menus != nullptr);
+
+    QObject* renameModal = nullptr;
+    for (auto* obj : menus->findChildren<QObject*>())
+    {
+        if (obj->property("targetBranch").isValid() && obj->metaObject()->indexOfMethod("openRenameBranch(QVariant)") >= 0)
+        {
+            renameModal = obj;
+            break;
+        }
+    }
+    REQUIRE(renameModal != nullptr);
+    QMetaObject::invokeMethod(renameModal, "openRenameBranch", Q_ARG(QVariant, QStringLiteral("feature")));
+    menus->setProperty("pendingRenameOperationId", 42); // a rename in flight
+    QMetaObject::invokeMethod(renameModal, "close");
+    REQUIRE(gf::tests::waitUntil([&] { return !renameModal->property("visible").toBool(); }, 2000));
+    CHECK(menus->property("pendingRenameOperationId").toInt() == 0);
+}
