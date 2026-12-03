@@ -139,6 +139,7 @@ GitFlux/
 │   ├── phase5-performance.md   # Watchers, debouncing, task runner, batch coordinator
 │   ├── security.md             # Rules for untrusted repository input (shell, git args, paths, secrets)
 │   ├── coding-rules.md         # Cross-cutting C++ rules (UTF-8 paths, noexcept, lifetimes)
+│   ├── audit-remediation.md    # Status of every finding of the December 2026 code audit
 │   └── ui/ui-kit.md            # UI kit conventions (Flux* controls, readability, URL helpers)
 ├── scripts/
 │   └── linux/                  # Developer utilities (build.sh, test.sh, run.sh, clean.sh, check.sh)
