@@ -1,0 +1,119 @@
+// Real mouse clicks on the row actions of the Branch Manager and Stash Manager modals.
+
+#include "support/viewmodel_test_prelude.hpp"
+#include "support/mock_full_git_ops.hpp"
+#include "support/qml_window_test_support.hpp"
+
+#include <QQmlContext>
+#include <QTest>
+
+namespace
+{
+    std::filesystem::path viewsDir()
+    {
+        return std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+            / "src" / "desktop" / "ui" / "qml" / "views";
+    }
+
+    /// Window hosting one modal (`<type> { id: modal; <vmProperty>: vm }`), opened at once.
+    std::unique_ptr<QQuickWindow> openModalWindow(QQmlEngine& engine, const QString& type, const QString& vmProperty,
+                                                  QObject* vm)
+    {
+        engine.rootContext()->setContextProperty(QStringLiteral("testVm"), vm);
+        QQmlComponent component(&engine);
+        const QString url = QUrl::fromLocalFile(QString::fromStdString(viewsDir().generic_string())).toString();
+        component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window {
+    width: 900; height: 700; visible: true
+    V.%2 { id: modal; objectName: "modal"; %3: testVm; Component.onCompleted: open() }
+})").arg(url, type, vmProperty).toUtf8(), QUrl());
+        INFO(component.errorString().toStdString());
+        auto* window = qobject_cast<QQuickWindow*>(component.create());
+        REQUIRE(window != nullptr);
+        REQUIRE(QTest::qWaitForWindowExposed(window));
+        return std::unique_ptr<QQuickWindow>(window);
+    }
+
+    /// First visible item of the tree with this objectName.
+    QQuickItem* findVisibleByName(QQuickItem* root, const QString& name)
+    {
+        if (root->objectName() == name && root->isVisible() && root->width() > 0) return root;
+        for (auto* child : root->childItems())
+        {
+            if (auto* found = findVisibleByName(child, name)) return found;
+        }
+        return nullptr;
+    }
+
+    void clickCenter(QQuickWindow* window, QQuickItem* item)
+    {
+        const QPoint center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        QTest::mouseMove(window, center);
+        QTest::qWait(30);
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+    }
+} // namespace
+
+TEST_CASE("Branch Manager row buttons receive hover and clicks", "[qml][ui][branch]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    MockFullGitOps mockOps;
+    mockOps.branchesToReturn = {
+        gf::git::bo::GitBranch{.name = "develop", .isCurrent = true},
+        gf::git::bo::GitBranch{.name = "feat-x", .isCurrent = false},
+    };
+    gf::git::bl::GitBranchService branchSvc(mockOps);
+    gf::git::bl::GitHistoryService histSvc(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteSvc(mockOps);
+    gf::desktop::BranchManagerViewModel vm(branchSvc, histSvc, remoteSvc);
+    vm.setRepositoryPath(QString::fromStdString(std::filesystem::temp_directory_path().string()));
+    REQUIRE(vm.waitForIdle());
+
+    QQmlEngine engine;
+    auto window = openModalWindow(engine, QStringLiteral("BranchManagerModal"), QStringLiteral("branchManager"), &vm);
+
+    QQuickItem* deleteButton = nullptr;
+    REQUIRE(gf::tests::waitUntil([&] {
+        return (deleteButton = findVisibleByName(window->contentItem(), QStringLiteral("branchDeleteButton"))) != nullptr;
+    }));
+
+    // A MouseArea over the row used to swallow hover and presses before the buttons
+    const QPoint center = deleteButton->mapToScene(QPointF(deleteButton->width() / 2, deleteButton->height() / 2)).toPoint();
+    QTest::mouseMove(window.get(), center);
+    REQUIRE(gf::tests::waitUntil([&] { return deleteButton->property("hovered").toBool(); }, 2000));
+
+    clickCenter(window.get(), deleteButton);
+    REQUIRE(vm.waitForIdle());
+    REQUIRE(mockOps.deletedBranches == std::vector<std::string>{"feat-x"});
+}
+
+TEST_CASE("Stash Manager row buttons receive clicks", "[qml][ui][stash]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    MockFullGitOps mockOps;
+    mockOps.stashesToReturn = {gf::git::bo::GitStashItem{
+        .index = 0, .selector = "stash@{0}", .commitSha = "1111", .dateIso = "2026-11-07T12:00:00Z",
+        .message = "Stash #1", .branchName = "main"}};
+    gf::git::bl::GitStashService stashService(mockOps);
+    StashManagerViewModel vm(stashService);
+    vm.setRepoPath(QString::fromStdString(std::filesystem::temp_directory_path().string()));
+    vm.refresh();
+    REQUIRE(vm.waitForIdle());
+
+    QQmlEngine engine;
+    auto window = openModalWindow(engine, QStringLiteral("StashManagerModal"), QStringLiteral("stashManager"), &vm);
+
+    QQuickItem* dropButton = nullptr;
+    REQUIRE(gf::tests::waitUntil([&] {
+        return (dropButton = findVisibleByName(window->contentItem(), QStringLiteral("stashDropButton"))) != nullptr;
+    }));
+    clickCenter(window.get(), dropButton);
+    REQUIRE(vm.waitForIdle());
+    REQUIRE(mockOps.stashDropCalled);
+}

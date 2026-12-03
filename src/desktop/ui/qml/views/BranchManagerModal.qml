@@ -163,10 +163,10 @@ Dialog {
                     radius: root.theme.radiusSm
                     color: model.isCurrent
                         ? root.theme.infoBg
-                        : (listMouse.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated)
+                        : (rowHover.hovered ? root.theme.cardHover : root.theme.surfaceElevated)
                     border.color: model.isCurrent
                         ? root.theme.accentBlue
-                        : (listMouse.containsMouse ? root.theme.borderHighlight : root.theme.borderSubtle)
+                        : (rowHover.hovered ? root.theme.borderHighlight : root.theme.borderSubtle)
                     border.width: 1
 
                     Behavior on color {
@@ -262,6 +262,7 @@ Dialog {
 
                         // Delete button
                         FluxActionButton {
+                            objectName: "branchDeleteButton"
                             visible: !model.isCurrent
                             iconName: "delete"
                             Layout.preferredHeight: 26
@@ -280,12 +281,8 @@ Dialog {
                         }
                     }
 
-                    MouseArea {
-                        id: listMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        propagateComposedEvents: true
-                    }
+                    // Passive: row hover only, the action buttons keep their clicks and hover
+                    HoverHandler { id: rowHover }
                 }
             }
         }

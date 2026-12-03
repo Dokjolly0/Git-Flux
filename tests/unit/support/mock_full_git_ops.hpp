@@ -12,6 +12,7 @@ public:
     std::mutex threadMutex;
     std::thread::id lastListBranchesThread{};
     std::vector<gf::git::bo::GitBranch> branchesToReturn{};
+    std::vector<std::string> deletedBranches{};
     std::mutex commitLogMutex;
     std::vector<gf::git::bo::GitCommitLogItem> commitLogToReturn{};
     // When set, returned instead of commitLogToReturn for a path-filtered log (file history)
@@ -231,8 +232,9 @@ public:
     }
 
     std::expected<void, gf::git::ports::GitOpsError>
-    deleteBranch(const std::filesystem::path&, const std::string&, bool) override
+    deleteBranch(const std::filesystem::path&, const std::string& name, bool) override
     {
+        deletedBranches.push_back(name);
         return {};
     }
 

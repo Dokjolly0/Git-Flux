@@ -191,8 +191,8 @@ Dialog {
                         x: 6
                         height: 54
                         radius: root.theme.radiusSm
-                        color: itemMouseArea.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated
-                        border.color: itemMouseArea.containsMouse ? root.theme.borderHighlight : root.theme.borderSubtle
+                        color: rowHover.hovered ? root.theme.cardHover : root.theme.surfaceElevated
+                        border.color: rowHover.hovered ? root.theme.borderHighlight : root.theme.borderSubtle
                         border.width: 1
 
                         Behavior on color {
@@ -302,6 +302,7 @@ Dialog {
                             }
 
                             FluxActionButton {
+                                objectName: "stashDropButton"
                                 iconName: "delete"
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: 28
@@ -321,12 +322,8 @@ Dialog {
                             }
                         }
 
-                        MouseArea {
-                            id: itemMouseArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            propagateComposedEvents: true
-                        }
+                        // Passive: row hover only, the action buttons keep their clicks and hover
+                        HoverHandler { id: rowHover }
                     }
                 }
 
