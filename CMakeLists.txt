@@ -855,6 +855,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/commit_history_escape_qml_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
+                tests/unit/theme_contrast_qml_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels

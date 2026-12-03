@@ -42,6 +42,12 @@ Button {
         : (variant === "guide" ? theme.accentCyan : theme.textPrimary)))
     property color hoverTextColor: variant === "guide" ? theme.textPrimary : textColor
     property color disabledTextColor: theme.textPlaceholder
+    // Colors actually drawn: the requested ones, swapped for white / near-black when they would not read
+    // on the background of that state (e.g. dangerText on a solid danger hover, white on a pale tint).
+    readonly property color shownTextColor: theme.readableOn(textColor, baseColor)
+    readonly property color shownHoverTextColor: theme.readableOn(hoverTextColor, hoverColor)
+    readonly property color shownIconColor: theme.readableOn(iconColor, baseColor)
+    readonly property color shownHoverIconColor: theme.readableOn(hoverIconColor, hoverColor)
     property int cornerRadius: variant === "guide" ? 4 : theme.radiusSm
     property int fontPixelSize: theme.fontCaption
     property bool fontBold: variant === "guide"
@@ -81,7 +87,7 @@ Button {
             name: control.iconName
             size: control.iconSize
             color: control.enabled
-                ? (control.hovered ? control.hoverIconColor : control.iconColor)
+                ? ((control.hovered || control.down) ? control.shownHoverIconColor : control.shownIconColor)
                 : control.disabledTextColor
             Layout.alignment: control.iconOnly ? Qt.AlignCenter : Qt.AlignVCenter
         }
@@ -90,7 +96,7 @@ Button {
             visible: control.iconText.length > 0 && control.iconName.length === 0
             text: control.iconText
             color: control.enabled
-                ? (control.hovered ? control.hoverIconColor : control.iconColor)
+                ? ((control.hovered || control.down) ? control.shownHoverIconColor : control.shownIconColor)
                 : control.disabledTextColor
             font.pixelSize: control.iconPixelSize
             Layout.alignment: Qt.AlignVCenter
@@ -100,7 +106,7 @@ Button {
             visible: control.text.length > 0
             text: control.text
             color: control.enabled
-                ? (control.hovered ? control.hoverTextColor : control.textColor)
+                ? ((control.hovered || control.down) ? control.shownHoverTextColor : control.shownTextColor)
                 : control.disabledTextColor
             font.pixelSize: control.fontPixelSize
             font.bold: control.fontBold

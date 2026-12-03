@@ -87,7 +87,8 @@ Dialog {
             disabledColor: theme.surface
             baseBorderColor: root.destructive ? theme.danger : theme.borderFocus
             hoverBorderColor: root.destructive ? theme.dangerText : theme.borderFocus
-            textColor: theme.selectionText
+            textColor: root.destructive ? theme.dangerText : theme.selectionText
+            hoverTextColor: theme.selectionText
             onClicked: {
                 root._confirmedThisTime = true;
                 root.close();

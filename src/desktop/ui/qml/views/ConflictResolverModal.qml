@@ -232,7 +232,8 @@ Dialog {
                                             baseColor: root.theme.successBg
                                             hoverColor: root.theme.success
                                             baseBorderColor: root.theme.successText
-                                            textColor: root.theme.selectionText
+                                            textColor: root.theme.successText
+                                            hoverTextColor: root.theme.selectionText
                                             animDuration: 110
                                             onClicked: {
                                                 if (root.conflictResolver) {
@@ -361,7 +362,8 @@ Dialog {
                                         baseColor: root.theme.warningBg
                                         hoverColor: root.theme.warning
                                         baseBorderColor: root.theme.warningText
-                                        textColor: root.theme.selectionText
+                                        textColor: root.theme.warningText
+                                        hoverTextColor: root.theme.selectionText
                                         onClicked: {
                                             if (root.conflictResolver) {
                                                 root.conflictResolver.resolveHunk(model.hunkIndex, 3, customInput.text);
@@ -437,7 +439,8 @@ Dialog {
                 disabledColor: root.theme.surface
                 baseBorderColor: root.theme.successText
                 disabledBorderColor: root.theme.border
-                textColor: root.theme.selectionText
+                textColor: root.theme.successText
+                hoverTextColor: root.theme.selectionText
                 fontBold: true
                 onClicked: {
                     if (root.conflictResolver) {

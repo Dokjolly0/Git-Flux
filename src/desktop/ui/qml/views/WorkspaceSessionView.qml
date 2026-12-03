@@ -535,7 +535,8 @@ Rectangle {
                     baseColor: root.theme.successBg
                     hoverColor: root.theme.success
                     baseBorderColor: root.theme.successText
-                    textColor: root.theme.selectionText
+                    textColor: root.theme.successText
+                    hoverTextColor: root.theme.selectionText
                     fontBold: true
                     animDuration: 110
                     onClicked: {
@@ -566,7 +567,8 @@ Rectangle {
                     baseColor: root.theme.dangerBg
                     hoverColor: root.theme.danger
                     baseBorderColor: root.theme.dangerText
-                    textColor: root.theme.selectionText
+                    textColor: root.theme.dangerText
+                    hoverTextColor: root.theme.selectionText
                     fontBold: true
                     animDuration: 110
                     onClicked: {
