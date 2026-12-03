@@ -596,6 +596,22 @@ TEST_CASE (
         INFO(other);
         CHECK(exitCode != 0);
         CHECK(other.find("forgejo-token") == std::string::npos);
+
+        // Host names are case-insensitive; IPv6 literals keep their brackets and lose only the port
+        gf::git::bo::GitCommand mixedCase{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(mixedCase, {.username = "u", .password = "-n -e back\\slash",
+                                                      .host = "Git.Example.COM"});
+        const auto upper = credentialFill(mixedCase, "GIT.example.com", exitCode);
+        INFO(upper);
+        CHECK(exitCode == 0);
+        CHECK(upper.find("password=-n -e back\\slash\n") != std::string::npos);
+
+        gf::git::bo::GitCommand ipv6{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(ipv6, {.username = "u", .password = "v6-token", .host = "[::1]"});
+        const auto v6 = credentialFill(ipv6, "[::1]:8443", exitCode);
+        INFO(v6);
+        CHECK(exitCode == 0);
+        CHECK(v6.find("password=v6-token\n") != std::string::npos);
     }
 
     SECTION("a loader is only applied when it returns a token")

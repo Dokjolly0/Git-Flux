@@ -7,11 +7,14 @@
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
 #include "core/modules/git/bl/git_validation.hpp"
 #include "infrastructure/git/git_discovery.hpp"
+#include "infrastructure/process/native_process_utils.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
 #include <string>
+#include <vector>
 #include <unordered_set>
 
 TEST_CASE (
@@ -177,4 +180,50 @@ TEST_CASE("Ref and remote names follow git check-ref-format", "[unit][git][secur
     CHECK(gf::git::bl::GitRemoteMergeService::isValidRemoteName("origin"));
     CHECK_FALSE(gf::git::bl::GitRemoteMergeService::isValidRemoteName("--upload-pack=x"));
     CHECK_FALSE(gf::git::bl::GitRemoteMergeService::isValidRemoteName("-x"));
+}
+
+TEST_CASE("Per-command environment variables replace inherited ones and stay well formed", "[unit][process][security]")
+{
+    using gf::infra::process::isValidEnvironmentEntry;
+    CHECK(isValidEnvironmentEntry("GF_GIT_PASSWORD", "tok=en with spaces"));
+    CHECK_FALSE(isValidEnvironmentEntry("", "x"));
+    CHECK_FALSE(isValidEnvironmentEntry("A=B", "x"));
+    CHECK_FALSE(isValidEnvironmentEntry(std::string_view("A\0B", 3), "x"));
+    CHECK_FALSE(isValidEnvironmentEntry("A", std::string_view("x\0PATH=evil", 11)));
+
+#ifdef _WIN32
+    // Cached base block (sorted) with an inherited GF_GIT_PASSWORD and a drive-cwd entry
+    std::wstring base;
+    for (const wchar_t* e : {L"=C:=C:\\x", L"GF_GIT_PASSWORD=old", L"Path=C:\\bin", L"ZED=1"})
+    {
+        base.append(e);
+        base.push_back(L'\0');
+    }
+    base.push_back(L'\0');
+
+    const auto merged = gf::infra::process::mergeWindowsEnvironmentBlock(
+        base, {{"gf_git_password", "new"}, {"AAA", "first"}, {"BAD=NAME", "x"}});
+    std::vector<std::wstring> entries;
+    for (std::size_t pos = 0; pos < merged.size() && merged[pos] != L'\0';)
+    {
+        const auto end = merged.find(L'\0', pos);
+        entries.emplace_back(merged.substr(pos, end - pos));
+        pos = end + 1;
+    }
+    CHECK(merged.size() >= 2);
+    CHECK(merged.back() == L'\0');
+    CHECK(merged[merged.size() - 2] == L'\0');
+    // One password entry (replaced, case-insensitive), the invalid name dropped, sorted by name
+    CHECK(entries == std::vector<std::wstring>{L"=C:=C:\\x", L"AAA=first", L"gf_git_password=new", L"Path=C:\\bin",
+                                               L"ZED=1"});
+#else
+    const auto env = gf::infra::process::buildPosixEnvironment({{"GF_X", "1"}, {"GF_X", "2"}, {"BAD=NAME", "x"}});
+    CHECK(std::ranges::count_if(env, [](const std::string& e) { return e.starts_with("GF_X="); }) == 1);
+    CHECK(std::ranges::find(env, std::string("GF_X=2")) != env.end());
+    CHECK(std::ranges::none_of(env, [](const std::string& e) { return e.starts_with("BAD"); }));
+#endif
+
+    std::string secret = "password";
+    gf::infra::process::secureWipe(secret);
+    CHECK(secret == std::string(8, '\0'));
 }

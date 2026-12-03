@@ -18,6 +18,30 @@ extern char** environ;
 
 namespace gf::infra::process
 {
+    bool isValidEnvironmentEntry(const std::string_view name, const std::string_view value) noexcept
+    {
+        return !name.empty() && name.find('=') == std::string_view::npos &&
+               name.find('\0') == std::string_view::npos && value.find('\0') == std::string_view::npos;
+    }
+
+    namespace
+    {
+        template <typename Char>
+        void wipeChars(std::basic_string<Char>& buffer) noexcept
+        {
+            if (buffer.empty()) return;
+#ifdef _WIN32
+            SecureZeroMemory(buffer.data(), buffer.size() * sizeof(Char));
+#else
+            volatile Char* p = buffer.data();
+            for (std::size_t i = 0; i < buffer.size(); ++i) p[i] = Char{};
+#endif
+        }
+    } // namespace
+
+    void secureWipe(std::string& buffer) noexcept { wipeChars(buffer); }
+    void secureWipe(std::wstring& buffer) noexcept { wipeChars(buffer); }
+
 #ifdef _WIN32
     std::wstring utf8ToWide(const std::string_view utf8)
     {
@@ -140,6 +164,7 @@ namespace gf::infra::process
 
         for (const auto& [k, v] : overrides)
         {
+            if (!isValidEnvironmentEntry(k, v)) continue;
             std::wstring wk = utf8ToWide(k);
             std::wstring wv = utf8ToWide(v);
             const std::wstring upper = toUpperW(wk);
@@ -170,6 +195,55 @@ namespace gf::infra::process
         block.push_back(L'\0');
         return block;
     }
+
+    std::wstring mergeWindowsEnvironmentBlock(const std::wstring_view block,
+                                              const std::vector<std::pair<std::string, std::string>>& overrides)
+    {
+        const auto upper = [](const std::wstring_view s)
+        {
+            std::wstring out(s);
+            for (auto& c : out) c = static_cast<wchar_t>(std::towupper(c));
+            return out;
+        };
+        std::vector<std::wstring> entries;
+        std::size_t pos = 0;
+        while (pos < block.size() && block[pos] != L'\0')
+        {
+            const std::size_t end = block.find(L'\0', pos);
+            const std::size_t stop = end == std::wstring_view::npos ? block.size() : end;
+            entries.emplace_back(block.substr(pos, stop - pos));
+            pos = stop + 1;
+        }
+        const auto nameOf = [](const std::wstring& entry)
+        {
+            // "=C:=C:\x" style entries keep their leading '=' as part of the name
+            const std::size_t eq = entry.find(L'=', 1);
+            return std::wstring_view(entry).substr(0, eq == std::wstring::npos ? entry.size() : eq);
+        };
+        for (const auto& [k, v] : overrides)
+        {
+            if (!isValidEnvironmentEntry(k, v)) continue;
+            const std::wstring name = utf8ToWide(k);
+            const std::wstring key = upper(name);
+            std::wstring entry = name + L"=" + utf8ToWide(v);
+            const auto it = std::ranges::find_if(entries, [&](const std::wstring& e) { return upper(nameOf(e)) == key; });
+            if (it != entries.end()) *it = std::move(entry);
+            else entries.push_back(std::move(entry));
+        }
+        std::ranges::sort(entries, [&](const std::wstring& a, const std::wstring& b)
+        {
+            return upper(nameOf(a)) < upper(nameOf(b));
+        });
+        std::wstring result;
+        for (auto& e : entries)
+        {
+            result.append(e);
+            result.push_back(L'\0');
+            wipeChars(e);
+        }
+        result.push_back(L'\0');
+        return result;
+    }
 #else
     std::vector<std::string> buildPosixEnvironment(
         const std::vector<std::pair<std::string, std::string>>& overrides,
@@ -194,7 +268,7 @@ namespace gf::infra::process
         }
         for (const auto& [k, v] : overrides)
         {
-            envMap[k] = v;
+            if (isValidEnvironmentEntry(k, v)) envMap[k] = v;
         }
 
         std::vector<std::string> result;

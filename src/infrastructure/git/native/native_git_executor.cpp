@@ -252,21 +252,6 @@ namespace gf::infra::git
                 {L"GIT_TERMINAL_PROMPT", L"GCM_INTERACTIVE", L"GIT_OPTIONAL_LOCKS", L"GIT_EDITOR", L"LC_ALL"});
         }
 
-        [[nodiscard]] std::wstring appendExtraEnvironment(std::wstring envBlock,
-                                                          const std::vector<std::pair<std::string, std::string>>& extra)
-        {
-            if (extra.empty()) return envBlock;
-            if (!envBlock.empty()) envBlock.pop_back();
-            for (const auto& [name, value] : extra)
-            {
-                envBlock.append(process::utf8ToWide(name));
-                envBlock.push_back(L'=');
-                envBlock.append(process::utf8ToWide(value));
-                envBlock.push_back(L'\0');
-            }
-            envBlock.push_back(L'\0');
-            return envBlock;
-        }
 
         void drainWin32AsyncPipes(const HANDLE procHandle,
                                   AsyncPipeChannel& outCh,
@@ -455,7 +440,12 @@ namespace gf::infra::git
             const std::wstring workDirWide = command.workingDirectory.empty()
                                                  ? std::wstring{}
                                                  : command.workingDirectory.wstring();
-            std::wstring envBlock = appendExtraEnvironment(baseEnvBlock, command.extraEnvironment);
+            // Per-command variables (HTTPS credential helper) replace inherited ones and keep the block
+            // sorted; the copy holding them is wiped once the child has its own environment.
+            const bool hasExtraEnv = !command.extraEnvironment.empty();
+            std::wstring envBlock = hasExtraEnv
+                ? process::mergeWindowsEnvironmentBlock(baseEnvBlock, command.extraEnvironment)
+                : baseEnvBlock;
 
             PROCESS_INFORMATION pi{};
             const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT |
@@ -465,6 +455,7 @@ namespace gf::infra::git
                 workDirWide.empty() ? nullptr : workDirWide.c_str(), &siEx.StartupInfo, &pi);
 
             if (hasAttrList) DeleteProcThreadAttributeList(attrList);
+            if (hasExtraEnv) process::secureWipe(envBlock);
             stdoutPipe.childWrite.reset();
             stderrPipe.childWrite.reset();
             nulInput.reset();
@@ -516,11 +507,15 @@ namespace gf::infra::git
             return result;
         }
 #else
-        [[nodiscard]] std::vector<std::string> buildLinuxEnvironment(const bool noOptionalLocks)
+        /// Per-command variables go through the same map as the defaults: a duplicate replaces the inherited
+        /// value (getenv reads the first occurrence, so an appended override would be ignored).
+        [[nodiscard]] std::vector<std::string> buildLinuxEnvironment(
+            const bool noOptionalLocks, const std::vector<std::pair<std::string, std::string>>& extra)
         {
+            auto overrides = gitEnvOverrides(noOptionalLocks);
+            overrides.insert(overrides.end(), extra.begin(), extra.end());
             return process::buildPosixEnvironment(
-                gitEnvOverrides(noOptionalLocks),
-                {"GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_OPTIONAL_LOCKS", "GIT_EDITOR", "LC_ALL"});
+                overrides, {"GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_OPTIONAL_LOCKS", "GIT_EDITOR", "LC_ALL"});
         }
 
         void drainPosixPipe(const int fd,
@@ -597,11 +592,7 @@ namespace gf::infra::git
             for (auto& s : argvStorage) argvPtrs.push_back(s.data());
             argvPtrs.push_back(nullptr);
 
-            std::vector<std::string> envStorage = buildLinuxEnvironment(noOptionalLocks);
-            for (const auto& [name, value] : command.extraEnvironment)
-            {
-                envStorage.emplace_back(name + "=" + value);
-            }
+            std::vector<std::string> envStorage = buildLinuxEnvironment(noOptionalLocks, command.extraEnvironment);
             std::vector<char*> envPtrs;
             envPtrs.reserve(envStorage.size() + 1);
             for (auto& s : envStorage) envPtrs.push_back(s.data());
@@ -611,6 +602,10 @@ namespace gf::infra::git
             const int spawnRc = ::posix_spawn(&pid, gitExecutablePath.c_str(), &actions, nullptr,
                                               argvPtrs.data(), envPtrs.data());
             ::posix_spawn_file_actions_destroy(&actions);
+            if (!command.extraEnvironment.empty())
+            {
+                for (auto& entry : envStorage) process::secureWipe(entry);
+            }
             ::close(outPipe[1]);
             ::close(errPipe[1]);
 

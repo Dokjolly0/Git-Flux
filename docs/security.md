@@ -76,3 +76,17 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   vault is destroyed.
 - Tests: `tests/unit/crypto_and_profiles_unit_tests.cpp` (key persistence, legacy migration, corrupted file kept,
   truncated GCM components, strict hex).
+
+## HTTPS credentials for git
+
+- The token reaches git only through the environment of that one git process (`GF_GIT_USERNAME`,
+  `GF_GIT_PASSWORD`, `GF_GIT_HOST`) and a one-shot `credential.helper` given with `-c` (never written to the
+  repository config, never on the command line). See `core/modules/git/bl/https_credential.hpp`.
+- The helper answers only for the bound host: names compare case-insensitively, with or without the port,
+  IPv6 literals included. It writes with `printf '%s\n'` (an `echo` mangles `-n`, `-e` or backslashes).
+- The per-command variables are merged into the environment block: an inherited variable with the same name is
+  replaced (Windows blocks stay sorted as `CreateProcess` requires; on POSIX `getenv` would read the first
+  duplicate). Names with `=` or NUL and values with NUL are dropped. The block holding the password is wiped
+  right after the process is created.
+- Tests: `tests/unit/core_git_unit_tests.cpp` ("Per-command environment variables...") and, on POSIX,
+  `tests/integration/remote_merge_integration_tests.cpp` ("applyHttpsCredential feeds the token...").
