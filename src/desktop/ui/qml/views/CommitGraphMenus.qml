@@ -689,7 +689,6 @@ Item {
 
         onConfirmed: {
             if (menusRoot.branchManager) menusRoot.branchManager.deleteBranch(targetBranch, false);
-            close();
         }
     }
 
@@ -708,7 +707,6 @@ Item {
         onConfirmed: {
             const vm = menusRoot.sessionVm;
             if (vm && vm.workingTree && vm.activeRepoPath !== "") vm.workingTree.discardAll(vm.activeRepoPath);
-            close();
         }
     }
 
@@ -732,7 +730,6 @@ Item {
 
         onConfirmed: {
             if (menusRoot.branchManager) menusRoot.branchManager.deleteTag(targetTag);
-            close();
         }
     }
 

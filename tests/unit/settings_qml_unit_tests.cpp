@@ -6,7 +6,10 @@
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
+
+#include <QSignalSpy>
 
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -468,10 +471,18 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
     QTest::qWait(20);
     CHECK(currentKeys(catalog, closeAll) == QStringList{QStringLiteral("Ctrl+Shift+W")});
     CHECK(storedShortcuts(fx).keys() == QStringList{QStringLiteral("tabs.closeActive")});
-    QString resetError;
-    QMetaObject::invokeMethod(catalog, "resetAll", Q_RETURN_ARG(QString, resetError));
-    CHECK(resetError.isEmpty());
-    QTest::qWait(20);
+
+    // "Reset all" asks first; confirming resets everything and closes the dialog
+    auto* resetDialog = page->findChild<QObject*>(QStringLiteral("resetAllShortcutsDialog"));
+    REQUIRE(resetDialog != nullptr);
+    QSignalSpy cancelledSpy(resetDialog, SIGNAL(cancelled()));
+    SettingsUiFixture::click(fx.window, resetAll);
+    REQUIRE(gf::tests::waitUntil([&] { return resetDialog->property("opened").toBool(); }, 2000));
+    auto* confirm = findItemByObjectName(fx.window.contentItem(), QStringLiteral("confirmDialogConfirmButton"));
+    REQUIRE(confirm != nullptr);
+    SettingsUiFixture::click(fx.window, confirm);
+    CHECK(gf::tests::waitUntil([&] { return !resetDialog->property("visible").toBool(); }, 2000));
+    CHECK(cancelledSpy.isEmpty());
     CHECK(storedShortcuts(fx).isEmpty());
     CHECK_FALSE(resetAll->isEnabled());
 }

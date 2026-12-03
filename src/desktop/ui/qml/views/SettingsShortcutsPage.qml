@@ -539,6 +539,7 @@ ColumnLayout {
 
     FluxConfirmDialog {
         id: resetAllDialog
+        objectName: "resetAllShortcutsDialog"
         headerText: qsTr("Reset all shortcuts")
         messageText: qsTr("Every command goes back to its default keys. Your customizations are lost unless you exported them.")
         confirmText: qsTr("Reset all")
