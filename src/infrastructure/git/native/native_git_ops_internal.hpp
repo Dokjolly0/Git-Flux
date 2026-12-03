@@ -40,6 +40,51 @@ namespace gf::infra::git::detail
         return std::nullopt;
     }
 
+    /// `relativePath` (UTF-8, '/' or '\') resolved under `repoPath`, or an error when it would leave the
+    /// repository: absolute or rooted paths, ".." components, or a symlinked directory pointing elsewhere
+    /// (existing parts of the path are resolved with weakly_canonical). Used before any direct file access
+    /// (read, write, delete) with a path that came from the UI or from git output.
+    [[nodiscard]] inline std::expected<std::filesystem::path, gf::git::ports::GitOpsError>
+    resolveInsideRepo(const std::filesystem::path& repoPath, const std::string_view relativePath,
+                      const std::string_view command)
+    {
+        namespace fs = std::filesystem;
+        const auto fail = [&](const std::string& why)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::InvalidRepositoryPath,
+                .exitCode = -1,
+                .message = why + ": " + std::string(relativePath),
+                .command = std::string(command)
+            });
+        };
+        const fs::path rel = core::utf8ToPath(relativePath);
+        if (relativePath.empty() || rel.has_root_name() || rel.has_root_directory())
+        {
+            return fail("The file path must be relative to the repository");
+        }
+        for (const auto& part : rel)
+        {
+            if (part == "..") return fail("Illegal path traversal attempt detected");
+        }
+
+        std::error_code ec;
+        const fs::path root = fs::weakly_canonical(repoPath, ec);
+        if (ec) return fail("Unable to resolve the repository path");
+        const fs::path full = fs::weakly_canonical(root / rel, ec);
+        if (ec) return fail("Unable to resolve the file path");
+
+        // Component-wise prefix check (a plain string prefix would accept "repo2" for "repo")
+        auto fullIt = full.begin();
+        for (auto rootIt = root.begin(); rootIt != root.end(); ++rootIt, ++fullIt)
+        {
+            if (rootIt->empty() && std::next(rootIt) == root.end()) break; // trailing separator
+            if (fullIt == full.end() || *fullIt != *rootIt) return fail("The file is outside the repository");
+        }
+        if (fullIt == full.end()) return fail("The path is the repository itself");
+        return full;
+    }
+
     [[nodiscard]] inline std::string trimString(const std::string_view str)
     {
         return std::string(core::trim(str));

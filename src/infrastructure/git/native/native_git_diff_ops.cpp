@@ -332,12 +332,15 @@ namespace gf::infra::git
         else
         {
             std::error_code ec;
-            if (filePath.ends_with('/') || std::filesystem::is_directory(repoPath / filePath, ec))
+            // --no-index reads any path: keep it inside the repository
+            const auto inside = detail::resolveInsideRepo(repoPath, filePath, "git diff --no-index");
+            if (!inside) return std::unexpected(inside.error());
+            const auto& untrackedFullPath = *inside;
+            if (filePath.ends_with('/') || std::filesystem::is_directory(untrackedFullPath, ec))
             {
                 return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
             }
             // Untracked: use --no-index against /dev/null
-            const auto untrackedFullPath = repoPath / core::utf8ToPath(filePath);
             if (const auto fileSize = std::filesystem::file_size(untrackedFullPath, ec);
                 !ec && fileSize > 2 * 1024 * 1024)
             {

@@ -75,7 +75,9 @@ namespace gf::infra::git
 
         if (revision.empty() || revision == "WORKTREE")
         {
-            const auto fullPath = repoPath / core::utf8ToPath(filePath);
+            const auto inside = detail::resolveInsideRepo(repoPath, filePath, "read file");
+            if (!inside) return std::unexpected(inside.error());
+            const auto& fullPath = *inside;
             std::error_code ec;
             if (!std::filesystem::exists(fullPath, ec) || !std::filesystem::is_regular_file(fullPath, ec))
             {

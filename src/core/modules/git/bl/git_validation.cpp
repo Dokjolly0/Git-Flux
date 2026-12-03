@@ -1,4 +1,5 @@
 #include "core/modules/git/bl/git_validation.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 
@@ -45,7 +46,7 @@ namespace gf::git::bl
             });
         }
 
-        const std::filesystem::path p(filePath);
+        const std::filesystem::path p = gf::core::utf8ToPath(filePath);
         if (p.is_absolute() || p.has_root_path())
         {
             return std::unexpected(ports::GitOpsError{

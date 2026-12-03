@@ -255,52 +255,58 @@ namespace gf::infra::git
             return {};
         }
 
-        for (const auto& path : filePaths)
+        const auto failure = [](const std::string& path, const int exitCode, const std::string& details)
         {
-            // 1. Try restoring tracked file (modified or deleted in working tree)
-            const gf::git::bo::GitCommand restoreCmd{
-                .args = {"restore", "--", path},
-                .workingDirectory = repoPath,
-                .lockPolicy = gf::git::bo::GitLockPolicy::Standard,
-                .timeout = std::chrono::milliseconds{30'000}
-            };
-
-            auto restoreRes = m_executor.execute(restoreCmd);
-            if (restoreRes && restoreRes->exitCode == 0)
-            {
-                continue;
-            }
-
-            // 2. If restore fails (untracked file), attempt git clean
-            const gf::git::bo::GitCommand cleanCmd{
-                .args = {"clean", "-f", "-d", "-q", "--", path},
-                .workingDirectory = repoPath,
-                .lockPolicy = gf::git::bo::GitLockPolicy::Standard,
-                .timeout = std::chrono::milliseconds{30'000}
-            };
-
-            if (const auto cleanRes = m_executor.execute(cleanCmd); cleanRes && cleanRes->exitCode == 0)
-            {
-                continue;
-            }
-
-            // 3. Fallback to direct filesystem removal if untracked file still exists
-            if (std::error_code fsEc; std::filesystem::exists(repoPath / path, fsEc))
-            {
-                const auto targetPath = repoPath / path;
-                std::filesystem::remove_all(targetPath, fsEc);
-                if (!fsEc && !std::filesystem::exists(targetPath, fsEc))
-                {
-                    continue;
-                }
-            }
-
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
-                .exitCode = restoreRes ? restoreRes->exitCode : -1,
-                .message = "Unable to discard the changes for: " + path,
+                .exitCode = exitCode,
+                .message = "Unable to discard the changes for: " + path + (details.empty() ? std::string{} : "\n" + details),
                 .command = "discard"
             });
+        };
+        const auto run = [this, &repoPath](std::vector<std::string> args)
+        {
+            // Literal pathspecs: a file named "*.txt" or "[a].c" is that file, not a pattern
+            args.insert(args.begin(), "--literal-pathspecs");
+            return m_executor.execute(gf::git::bo::GitCommand{
+                .args = std::move(args),
+                .workingDirectory = repoPath,
+                .lockPolicy = gf::git::bo::GitLockPolicy::Standard,
+                .timeout = std::chrono::milliseconds{30'000}
+            });
+        };
+
+        for (const auto& path : filePaths)
+        {
+            // Every direct file access below stays inside the repository
+            const auto fullPath = detail::resolveInsideRepo(repoPath, path, "discard");
+            if (!fullPath) return std::unexpected(fullPath.error());
+
+            // 1. Tracked file (modified or deleted in the working tree): restore it from the index
+            const auto restoreRes = run({"restore", "--", path});
+            if (restoreRes && restoreRes->exitCode == 0) continue;
+
+            // A tracked file that restore could not handle (index.lock, permissions...) is a failure:
+            // `git clean` ignores tracked files and would report success without touching it, and deleting
+            // it would lose the committed content.
+            const auto lsRes = run({"ls-files", "--error-unmatch", "--", path});
+            if (!lsRes) return failure(path, -1, lsRes.error().message);
+            if (lsRes->exitCode == 0)
+            {
+                return failure(path, restoreRes ? restoreRes->exitCode : -1,
+                               restoreRes ? detail::pickErrorMessage(*restoreRes) : restoreRes.error().message);
+            }
+
+            // 2. Untracked file or folder: git clean, then check that it is really gone (clean succeeds
+            //    without removing ignored or nested-repository content)
+            (void)run({"clean", "-f", "-d", "-q", "--", path});
+            std::error_code fsEc;
+            if (!std::filesystem::exists(*fullPath, fsEc) && !fsEc) continue;
+
+            // 3. Last resort for untracked content: remove it from disk
+            std::filesystem::remove_all(*fullPath, fsEc);
+            if (!fsEc && !std::filesystem::exists(*fullPath, fsEc)) continue;
+            return failure(path, -1, fsEc ? fsEc.message() : std::string{});
         }
 
         return {};

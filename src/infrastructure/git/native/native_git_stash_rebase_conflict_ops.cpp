@@ -471,13 +471,15 @@ namespace gf::infra::git
         gf::git::bo::ConflictFile file;
         file.filePath = filePath;
 
-        const auto fullPath = repoPath / filePath;
+        const auto inside = detail::resolveInsideRepo(repoPath, filePath, "conflict");
+        if (!inside) return std::unexpected(inside.error());
+        const auto& fullPath = *inside;
         if (std::error_code ec; !std::filesystem::exists(fullPath, ec))
         {
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::PathNotFound,
                 .exitCode = -1,
-                .message = "File not found: " + fullPath.string(),
+                .message = "File not found: " + filePath,
                 .command = "conflict"
             });
         }
@@ -488,7 +490,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                 .exitCode = -1,
-                .message = "Unable to open the conflicted file: " + fullPath.string(),
+                .message = "Unable to open the conflicted file: " + filePath,
                 .command = "conflict"
             });
         }
@@ -535,22 +537,28 @@ namespace gf::infra::git
     NativeRepositoryGitOps::applyConflictResolution(const std::filesystem::path& repoPath,
                                                     const gf::git::bo::ApplyConflictResolutionOptions& options)
     {
-        const auto fullPath = repoPath / options.filePath;
+        const auto inside = detail::resolveInsideRepo(repoPath, options.filePath, "conflict-resolve");
+        if (!inside) return std::unexpected(inside.error());
+        const auto& fullPath = *inside;
         std::error_code ec;
         std::filesystem::create_directories(fullPath.parent_path(), ec);
 
         {
-            std::ofstream ofs(fullPath, std::ios::binary | std::ios::trunc);
-            if (!ofs)
+            const auto storageError = [&options]()
             {
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                     .exitCode = -1,
-                    .message = "Unable to save the resolution to the file: " + fullPath.string(),
+                    .message = "Unable to save the resolution to the file: " + options.filePath,
                     .command = "conflict-resolve"
                 });
-            }
-            ofs << options.resolvedContent;
+            };
+            std::ofstream ofs(fullPath, std::ios::binary | std::ios::trunc);
+            if (!ofs) return storageError();
+            ofs.write(options.resolvedContent.data(), static_cast<std::streamsize>(options.resolvedContent.size()));
+            ofs.close();
+            // A full disk or a lost handle must not be staged as "resolved"
+            if (!ofs) return storageError();
         }
 
         if (options.autoStage)

@@ -3,6 +3,7 @@
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -249,5 +250,72 @@ TEST_CASE (
         REQUIRE(logRes.has_value());
         REQUIRE(logRes->exitCode == 0);
         CHECK(logRes->stdoutBytes.starts_with('1'));
+    }
+}
+
+TEST_CASE("Discard and conflict writes never fake success nor leave the repository", "[git][staging][security][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+    gf::git::bl::GitStagingService staging(ops);
+
+    StagingTestSandbox sandbox;
+    const auto repo = sandbox.root / "repo";
+    std::filesystem::create_directories(repo);
+    const auto git = [&](std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = repo});
+        REQUIRE(res.has_value());
+        REQUIRE(res->exitCode == 0);
+    };
+    git({"init", "-b", "main"});
+    git({"config", "user.name", "GitFlux TestBot"});
+    git({"config", "user.email", "testbot@gitflux.local"});
+    sandbox.writeFile("repo/tracked.txt", "committed\n");
+    sandbox.writeFile("repo/*.txt", "literal star\n");
+    git({"add", "--", "tracked.txt"});
+    git({"commit", "-m", "init"});
+    sandbox.writeFile("outside.txt", "keep me\n");
+
+    SECTION("A tracked file that cannot be restored is reported, not silently kept")
+    {
+        sandbox.writeFile("repo/tracked.txt", "local edit\n");
+        sandbox.writeFile("repo/.git/index.lock", "");
+        auto res = ops.discardFiles(repo, {"tracked.txt"});
+        CHECK_FALSE(res.has_value());
+        CHECK(sandbox.readFile("repo/tracked.txt") == "local edit\n");
+        std::filesystem::remove(repo / ".git" / "index.lock");
+
+        REQUIRE(ops.discardFiles(repo, {"tracked.txt"}).has_value());
+        CHECK(sandbox.readFile("repo/tracked.txt") == "committed\n");
+    }
+
+    SECTION("Untracked files are removed; a name with '*' is not a pattern")
+    {
+        sandbox.writeFile("repo/scratch.txt", "untracked\n");
+        REQUIRE(ops.discardFiles(repo, {"*.txt"}).has_value());
+        CHECK_FALSE(std::filesystem::exists(repo / "*.txt"));
+        CHECK(std::filesystem::exists(repo / "scratch.txt"));
+        CHECK(std::filesystem::exists(repo / "tracked.txt"));
+    }
+
+    SECTION("Paths leaving the repository are refused by ops and services")
+    {
+        const std::vector<std::string> badPaths{"../outside.txt", "sub/../../outside.txt",
+                                                gf::core::pathToUtf8(sandbox.root / "outside.txt")};
+        for (const auto& bad : badPaths)
+        {
+            INFO(bad);
+            CHECK_FALSE(ops.discardFiles(repo, {bad}).has_value());
+            CHECK_FALSE(staging.discardFiles(repo, {bad}).has_value());
+            CHECK_FALSE(ops.applyConflictResolution(repo, {.filePath = bad, .resolvedContent = "pwned"}).has_value());
+            CHECK_FALSE(ops.getConflictFile(repo, bad).has_value());
+            CHECK_FALSE(ops.getFileBlob(repo, "WORKTREE", bad, 1024).has_value());
+        }
+        CHECK(sandbox.readFile("outside.txt") == "keep me\n");
     }
 }

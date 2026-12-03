@@ -42,3 +42,16 @@ revision makes `git diff`/`git show` write a file.
   component starting with `.` or ending in `.lock`, no leading `-`), `isValidRemoteName` refuses a leading `-`.
 - Tests: `tests/integration/remote_merge_integration_tests.cpp` ("Git operations refuse values that git would read
   as options") and `tests/unit/core_git_unit_tests.cpp` ("Ref and remote names follow git check-ref-format").
+
+## File paths from the UI and from git output
+
+- Every direct file access with a repository-relative path (discard fallback, conflict file read and write,
+  working-tree blob read, untracked diff with `--no-index`) goes through `detail::resolveInsideRepo`: absolute
+  or rooted paths and `..` components are refused, and the resolved path (`weakly_canonical`, so symlinked
+  folders are followed) must stay under the repository.
+- The services validate the same paths first (`validateRelativeFilePath`), including `GitConflictService`.
+- `discardFiles` uses literal pathspecs (a file named `*.txt` is not a pattern). When `git restore` fails on a
+  tracked file (for example because of `index.lock`) the error is returned: `git clean` and the direct removal are
+  used only for untracked content, and a removal counts as done only when the path is really gone.
+- Tests: `tests/integration/staging_integration_tests.cpp` ("Discard and conflict writes never fake success nor
+  leave the repository").
