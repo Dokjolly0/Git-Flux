@@ -853,6 +853,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/core_message_translator_unit_tests.cpp
                 tests/unit/settings_qml_unit_tests.cpp
                 tests/unit/commit_history_escape_qml_tests.cpp
+                tests/unit/commit_history_line_history_qml_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels

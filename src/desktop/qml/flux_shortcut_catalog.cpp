@@ -86,6 +86,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Filter commits"), {{"Ctrl+F"}}},
             {"history.fileHistory", "history", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "File history"), {{"Ctrl+H"}}},
+            {"history.selectionHistory", "history", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "History of the selected lines"), {{"Ctrl+Shift+H"}}},
 
             // ---- Integrated terminal
             {"terminal.toggle", "terminal", "window",

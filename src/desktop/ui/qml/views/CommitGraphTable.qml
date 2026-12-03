@@ -21,6 +21,7 @@ ColumnLayout {
 
     signal openFileHistoryRequested()
     signal clearFileHistoryRequested()
+    signal clearLineHistoryRequested()
     signal createBranchRequested(string startPoint)
     signal selectCommitByIndexRequested(int rowIndex)
     signal handleCommitRowClickRequested(int rowIndex, int modifiers)
@@ -120,15 +121,17 @@ ColumnLayout {
     property string activeResizingCol: ""
 
     readonly property real commitTableTotalWidth: Math.max(480, commitTableListView.width)
+    // Line history: a linear list of the commits of one block, the graph column says nothing there
+    readonly property bool hideGraphColumn: Boolean(graphCol.branchManager && graphCol.branchManager.lineHistoryActive)
     readonly property var effectiveColWidths: {
         const minBranch = 90;
         const maxAutoBranch = 480;
-        const minGraph = 48;
+        const minGraph = graphCol.hideGraphColumn ? 0 : 48;
         const minMsg = 140;
         const minAuthor = 70;
         const minDate = 95;
         const availFixed = Math.max(minBranch + minGraph + minAuthor + minDate, graphCol.commitTableTotalWidth - minMsg);
-        const wantGraph = Math.max(minGraph, graphCol.graphColWidth);
+        const wantGraph = graphCol.hideGraphColumn ? 0 : Math.max(minGraph, graphCol.graphColWidth);
         const wantAuthor = Math.max(minAuthor, graphCol.authorColWidth);
         const wantDate = Math.max(minDate, graphCol.dateColWidth);
 
@@ -187,6 +190,7 @@ ColumnLayout {
         isMultiSelectMode: graphCol.isMultiSelectMode
         onOpenFileHistoryRequested: graphCol.openFileHistoryRequested()
         onClearFileHistoryRequested: graphCol.clearFileHistoryRequested()
+        onClearLineHistoryRequested: graphCol.clearLineHistoryRequested()
         onCreateBranchRequested: function (sp) { graphCol.createBranchRequested(sp); }
         onEscapePressedRequested: commitTableListView.forceActiveFocus()
     }

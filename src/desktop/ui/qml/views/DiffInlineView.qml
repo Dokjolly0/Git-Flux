@@ -48,6 +48,10 @@ Item {
             id: inlineRowDelegate
             width: inlineListView.width
             isHeaderRow: model.lineKind === "header"
+            isBlockLine: Boolean(inlineRoot.diffViewer && inlineRoot.diffViewer.highlightStartLine > 0 && !isHeaderRow
+                && (model.newLineNumber || 0) >= inlineRoot.diffViewer.highlightStartLine
+                && (model.newLineNumber || 0) <= inlineRoot.diffViewer.highlightEndLine)
+            blockMarkerColor: inlineRoot.theme.accentCyan
             readonly property real textAreaWidth: Math.max(60, inlineRowDelegate.width - 108)
             codeEdit: inlineCodeText
             readonly property bool wrapEnabled: Boolean(inlineRoot.panel && inlineRoot.panel.effectiveWrap)
@@ -174,7 +178,7 @@ Item {
                     }
 
                     DiffHunkExpandActions {
-                        visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext
+                        visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext && !inlineRoot.diffViewer.isLineRangeDiff
                         diffViewer: inlineRoot.diffViewer
                         anchors.right: parent.right
                         anchors.rightMargin: 16

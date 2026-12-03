@@ -134,8 +134,9 @@ Rectangle {
             }
         }
 
-        // Col 2: GRAPH
+        // Col 2: GRAPH (hidden in a line history)
         Item {
+            visible: headerBar.effGraphWidth > 0
             Layout.preferredWidth: headerBar.effGraphWidth
             Layout.minimumWidth: headerBar.effGraphWidth
             Layout.maximumWidth: headerBar.effGraphWidth

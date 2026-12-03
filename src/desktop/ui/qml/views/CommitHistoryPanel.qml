@@ -30,6 +30,23 @@ Rectangle {
     readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
     readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
     readonly property bool isMultiSelectMode: Boolean(root.branchManager && root.branchManager.hasRawMultiSelection)
+    // Line history (history of a selection): the list holds the commits that changed a block of lines; each
+    // opens straight on that block (no commit files needed), or on the whole file when lineHistoryFullFile
+    readonly property bool isLineHistoryMode: Boolean(root.branchManager && root.branchManager.lineHistoryActive)
+    property bool lineHistoryFullFile: false
+    readonly property int selectedCommitRow: (root.selectedCommit && root.branchManager && root.branchManager.commitHistory)
+        ? root.branchManager.commitHistory.indexOfSha(root.selectedCommit.sha) : -1
+    readonly property string lineHistoryLabel: {
+        if (!root.isLineHistoryMode || !root.branchManager) return "";
+        const c = root.selectedCommit;
+        const known = c && c.touchesSelection === true && c.lineRangeStart > 0;
+        const path = (c && c.historyPath) ? c.historyPath : root.branchManager.lineHistoryPath;
+        const first = known ? c.lineRangeStart : root.branchManager.lineHistoryStartLine;
+        const last = known ? c.lineRangeEnd : root.branchManager.lineHistoryEndLine;
+        if (c && c.touchesSelection !== true) return qsTr("%1 · this commit did not change the selected lines").arg(path);
+        if (c && c.lineBlockDeleted === true) return qsTr("%1 · the selected lines were removed here").arg(path);
+        return qsTr("%1 · lines %2–%3").arg(path).arg(first).arg(last);
+    }
     readonly property string multiSelectViewMode: (root.branchManager && root.branchManager.multiSelectViewMode) ? root.branchManager.multiSelectViewMode : "total"
     property var multiCommitSummary: null
     property var multiCommitGroups: []
@@ -45,6 +62,8 @@ Rectangle {
     signal stashModalRequested()
     // A conflicted WIP file was opened: the session view shows the 3-way resolver.
     signal conflictResolveRequested(string filePath)
+    // Short message for the session banner (e.g. "These lines have no history yet")
+    signal noticeRequested(string message)
 
     property string draggingBranchName: ""
     property string hoveredTargetBranch: ""
@@ -211,8 +230,9 @@ Rectangle {
 
     function handleCommitRowClick(rowIndex, modifiers) {
         if (!root.branchManager || !root.branchManager.commitHistory) return;
-        const isShift = (modifiers & Qt.ShiftModifier) !== 0;
-        const isCtrl = (modifiers & Qt.ControlModifier) !== 0;
+        // No multi-selection in a line history: there is no commit file list to compare
+        const isShift = !root.inLineHistory() && (modifiers & Qt.ShiftModifier) !== 0;
+        const isCtrl = !root.inLineHistory() && (modifiers & Qt.ControlModifier) !== 0;
 
         if (isShift && root.branchManager.commitHistory.isSelectableCommitRow(rowIndex)) {
             if (root.branchManager.selectCommitRangeTo(rowIndex)) {
@@ -243,7 +263,16 @@ Rectangle {
         root.selectCommitByIndex(rowIndex);
     }
 
+    // Read from the viewmodel, not the isLineHistoryMode binding: the list is reset before the mode signal
+    function inLineHistory() {
+        return Boolean(root.branchManager && root.branchManager.lineHistoryActive);
+    }
+
     function selectCommit(commit) {
+        if (root.inLineHistory() && commit && commit.sha !== "WIP") {
+            root.selectLineHistoryCommit(commit);
+            return;
+        }
         const wasDiffOpen = root.isDiffOpen;
         const historyPath = (root.branchManager && root.branchManager.fileHistoryPath) ? root.branchManager.fileHistoryPath : "";
         const previousPath = (wasDiffOpen && root.selectedFile) ? root.selectedFile.path : "";
@@ -284,6 +313,69 @@ Rectangle {
 
         // The file to show (followPath) is resolved when the commit files arrive.
         root.branchManager.requestCommitFiles(commit.sha);
+    }
+
+    // Line history: a commit opens straight on the followed block (its metadata comes with the list row), so
+    // no `git show` is spent on the commit files, which the sidebar does not show in this mode.
+    function selectLineHistoryCommit(commit) {
+        root.selectedCommit = commit;
+        root.commitFiles = [];
+        root.pendingDiffPath = "";
+        root.multiCommitSummary = null;
+        root.multiCommitGroups = [];
+        root.activeDiffCommitSha = "";
+        root.activeDiffFileCommits = [];
+        commitInspectorPane.resetForCommitSelection();
+        if (root.branchManager) root.branchManager.setSelectionAnchorSha(commit.sha);
+        root.showLineHistoryDiff(commit);
+    }
+
+    function showLineHistoryDiff(commit) {
+        if (!commit || !root.branchManager || !root.sessionVm || !root.sessionVm.commitDiffViewer) return;
+        const viewer = root.sessionVm.commitDiffViewer;
+        const path = commit.historyPath || root.branchManager.lineHistoryPath;
+        const hasBlock = commit.touchesSelection === true && commit.lineRangeStart > 0;
+        root.selectedFile = {path: path, isStaged: false};
+        root.isDiffOpen = true;
+        // A merge (combined diff) or a commit that removed the whole block has no restricted diff to show
+        const restricted = hasBlock && !root.lineHistoryFullFile && commit.isMerge !== true && commit.lineBlockDeleted !== true;
+        if (restricted) {
+            viewer.setHighlightRange(0, 0);
+            viewer.loadCommitLineRangeDiff(root.sessionVm.activeRepoPath, commit.sha, path,
+                                           commit.lineRangeStart, commit.lineRangeEnd);
+        } else {
+            viewer.setHighlightRange(hasBlock ? commit.lineRangeStart : 0, hasBlock ? commit.lineRangeEnd : 0);
+            viewer.loadCommitFileDiff(root.sessionVm.activeRepoPath, commit.sha, path);
+        }
+    }
+
+    function setLineHistoryFullFile(fullFile) {
+        if (root.lineHistoryFullFile === fullFile) return;
+        root.lineHistoryFullFile = fullFile;
+        if (root.isLineHistoryMode && root.selectedCommit) root.showLineHistoryDiff(root.selectedCommit);
+    }
+
+    // step -1: newer commit that changed the block, 1: older one (rows between them may not touch it)
+    function selectAdjacentBlockCommit(step) {
+        if (!root.branchManager || !root.branchManager.commitHistory) return;
+        const row = root.branchManager.commitHistory.nextRowTouchingSelection(root.selectedCommitRow, step);
+        if (row >= 0) root.selectCommitByIndex(row);
+    }
+
+    // `range` from DiffViewModel::selectionLineRange: start the history of those lines, or explain why not
+    function openSelectionHistory(range) {
+        if (!range || !root.branchManager) return;
+        if (range.error) {
+            root.noticeRequested(range.message || "");
+            return;
+        }
+        root.branchManager.loadLineHistory(range.path, range.startLine, range.endLine, range.revision);
+    }
+
+    function leaveLineHistory() {
+        if (root.isDiffOpen) root.closeFileDiff();
+        if (root.branchManager) root.branchManager.clearLineHistory();
+        root.lineHistoryFullFile = false;
     }
 
     // Opens `file` of the selected (non-WIP) commit; unlike openFileDiff it never toggles the diff closed.
@@ -537,6 +629,22 @@ Rectangle {
             if (root.branchManager && root.branchManager.fileHistoryPath !== "") root.autoSelectFirstCommit();
         }
 
+        function onLineHistoryChanged() {
+            if (!root.branchManager || !root.branchManager.lineHistoryActive) {
+                root.lineHistoryFullFile = false;
+                return;
+            }
+            // A new history (or the "all file commits" switch) reloaded the list: keep the selected commit
+            // when it is still listed, else start from the newest one
+            if (!root.selectedCommit || !root.selectCommitBySha(root.selectedCommit.sha)) {
+                root.autoSelectFirstCommit();
+            }
+        }
+
+        function onLineHistoryUnavailable(message) {
+            root.noticeRequested(message);
+        }
+
         function onCommitReworded(oldSha, newSha) {
             root.rewordedSelectSha = newSha;
             if (!root.selectCommitBySha(newSha)) {
@@ -563,6 +671,8 @@ Rectangle {
 
         function onModelReset() {
             root.clearBranchDrag();
+            // A line history list is followed by lineHistoryChanged, which selects the commit
+            if (root.inLineHistory()) return;
             root.preserveOrAutoSelect();
         }
 
@@ -665,6 +775,14 @@ Rectangle {
         } else if (fileHistoryModal.visible) {
             fileHistoryModal.close();
             event.accepted = true;
+        } else if (root.inLineHistory()) {
+            // Like the file history: a search is cleared first, then the mode is left in one go
+            if (commitGraphTable.filterTextLength > 0) {
+                commitGraphTable.clearFilterText();
+            } else {
+                root.leaveLineHistory();
+            }
+            event.accepted = true;
         } else if (root.branchManager && root.branchManager.fileHistoryPath !== "") {
             // In a file history the file's diff is the content itself: Escape clears a search first,
             // then leaves the history in one go (diff included).
@@ -692,6 +810,11 @@ Rectangle {
     Shortcut {
         sequences: FluxShortcuts.keys["history.fileHistory"]
         onActivated: root.openFileHistoryPicker()
+    }
+    Shortcut {
+        sequences: FluxShortcuts.keys["history.selectionHistory"]
+        enabled: root.isDiffOpen && diffPaneLoader.item !== null
+        onActivated: diffPaneLoader.item.requestSelectionHistory()
     }
 
     Keys.onUpPressed: function (event) {
@@ -784,6 +907,7 @@ Rectangle {
                                 root.autoSelectFirstCommit();
                             }
                         }
+                        onClearLineHistoryRequested: root.leaveLineHistory()
                         onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
                         onSelectCommitByIndexRequested: function (rowIndex) { root.selectCommitByIndex(rowIndex); }
                         onHandleCommitRowClickRequested: function (rowIndex, modifiers) { root.handleCommitRowClick(rowIndex, modifiers); }
@@ -825,10 +949,23 @@ Rectangle {
                                 selectedFile: root.selectedFile
                                 activeDiffCommitSha: root.activeDiffCommitSha
                                 activeDiffFileCommits: root.activeDiffFileCommits
+                                isLineHistoryMode: root.isLineHistoryMode
+                                lineHistoryFullFile: root.lineHistoryFullFile
+                                lineHistoryLabel: root.lineHistoryLabel
+                                hasPreviousBlockCommit: root.isLineHistoryMode && root.branchManager.commitHistory
+                                    .nextRowTouchingSelection(root.selectedCommitRow, -1) >= 0
+                                hasNextBlockCommit: root.isLineHistoryMode && root.branchManager.commitHistory
+                                    .nextRowTouchingSelection(root.selectedCommitRow, 1) >= 0
                                 onOpenMultiCommitFileDiffRequested: function (file, sha) {
                                     root.openMultiCommitFileDiff(file, sha);
                                 }
-                                onBackRequested: root.closeFileDiff()
+                                onBackRequested: {
+                                    if (root.isLineHistoryMode) root.leaveLineHistory();
+                                    else root.closeFileDiff();
+                                }
+                                onSelectionHistoryRequested: function (range) { root.openSelectionHistory(range); }
+                                onLineHistoryFullFileRequested: function (fullFile) { root.setLineHistoryFullFile(fullFile); }
+                                onAdjacentBlockCommitRequested: function (step) { root.selectAdjacentBlockCommit(step); }
                             }
                         }
                     }
@@ -898,6 +1035,7 @@ Rectangle {
                 commitFiles: root.commitFiles
                 selectedFile: root.selectedFile
                 isDiffOpen: root.isDiffOpen
+                isLineHistoryMode: root.isLineHistoryMode
                 isWipSelected: root.isWipSelected
                 isStashSelected: root.isStashSelected
                 isMultiSelectMode: root.isMultiSelectMode

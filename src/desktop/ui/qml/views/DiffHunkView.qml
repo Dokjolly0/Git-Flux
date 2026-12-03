@@ -52,6 +52,10 @@ Item {
             readonly property bool isCardFooter: rowType === "cardFooter"
             readonly property bool isCodeLine: rowType === "codeLine"
             isHeaderRow: !isCodeLine
+            isBlockLine: Boolean(hunkRoot.diffViewer && hunkRoot.diffViewer.highlightStartLine > 0 && !isHeaderRow
+                && (model.newLineNumber || 0) >= hunkRoot.diffViewer.highlightStartLine
+                && (model.newLineNumber || 0) <= hunkRoot.diffViewer.highlightEndLine)
+            blockMarkerColor: hunkRoot.theme.accentCyan
             codeEdit: hunkCodeText
             readonly property bool wrapEnabled: Boolean(hunkRoot.panel && hunkRoot.panel.effectiveWrap)
             readonly property real cardWidth: Math.max(120, hunkRow.width - 24)
@@ -133,7 +137,7 @@ Item {
 
                     DiffHunkExpandActions {
                         id: hunkExpandActions
-                        visible: hunkRow.isCardHeader && hunkRoot.diffViewer && !hunkRoot.diffViewer.isFullContext
+                        visible: hunkRow.isCardHeader && hunkRoot.diffViewer && !hunkRoot.diffViewer.isFullContext && !hunkRoot.diffViewer.isLineRangeDiff
                         diffViewer: hunkRoot.diffViewer
                         anchors.right: parent.right
                         anchors.rightMargin: 8

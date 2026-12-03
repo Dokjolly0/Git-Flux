@@ -583,6 +583,12 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             sessionVm: root.sessionVm
+            onNoticeRequested: function (message) {
+                if (!message) return;
+                notificationBanner.bannerIsError = true;
+                bannerText.text = message;
+                bannerTimer.restart();
+            }
             onCreateBranchRequested: function (startPoint) {
                 createBranchModal.openWithStartPoint(startPoint);
             }

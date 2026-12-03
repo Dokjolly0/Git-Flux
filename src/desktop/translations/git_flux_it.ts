@@ -466,12 +466,12 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+390"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+490"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+31"/>
         <source>Checkout of %1 completed (HEAD detached)</source>
         <translation>Checkout di %1 completato (HEAD detached)</translation>
     </message>
@@ -555,6 +555,11 @@
         <location line="+1"/>
         <source>Merge aborted successfully</source>
         <translation>Merge annullato con successo</translation>
+    </message>
+    <message>
+        <location filename="../viewmodels/branch_manager_line_history.cpp" line="+38"/>
+        <source>These lines have no history yet</source>
+        <translation>Queste righe non hanno ancora una storia</translation>
     </message>
 </context>
 <context>
@@ -770,7 +775,7 @@
 <context>
     <name>CommitDiffViewerPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+47"/>
+        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+57"/>
         <source>Compare:</source>
         <translation>Confronto:</translation>
     </message>
@@ -785,6 +790,26 @@
 Author: %1</source>
         <translation>
 Autore: %1</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Block</source>
+        <translation>Blocco</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Whole file</source>
+        <translation>File intero</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Newer commit that changed these lines</source>
+        <translation>Commit più recente che ha modificato queste righe</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Older commit that changed these lines</source>
+        <translation>Commit precedente che ha modificato queste righe</translation>
     </message>
 </context>
 <context>
@@ -874,7 +899,7 @@ Autore: %1</translation>
         <translation>Trascina per ridimensionare • Doppio click per ripristinare</translation>
     </message>
     <message>
-        <location line="+129"/>
+        <location line="+130"/>
         <source>Drag to resize the graph • Double-click to auto-fit</source>
         <translation>Trascina per ridimensionare il grafo • Doppio click per auto-adattare</translation>
     </message>
@@ -1156,7 +1181,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+86"/>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+494"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+530"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
@@ -1184,7 +1209,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRowDelegate</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+218"/>
+        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+251"/>
         <source>(No message)</source>
         <translation>(Nessun messaggio)</translation>
     </message>
@@ -1202,7 +1227,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphSearchHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+161"/>
+        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+162"/>
         <source>History active</source>
         <translation>Cronologia attiva</translation>
     </message>
@@ -1223,16 +1248,37 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location line="+93"/>
         <source>(%1 commits found)</source>
         <translation>(%1 commit trovati)</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="-77"/>
         <source>Close file history</source>
         <translation>Chiudi cronologia file</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+41"/>
+        <source>%1 · lines %2–%3</source>
+        <translation>%1 · righe %2–%3</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Close the history of the selection (Esc)</source>
+        <translation>Chiudi la storia della selezione (Esc)</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Only these lines</source>
+        <translation>Solo queste righe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>All file commits</source>
+        <translation>Tutti i commit del file</translation>
+    </message>
+    <message>
+        <location line="+46"/>
         <source>HEAD detached: you are not on any branch</source>
         <translation>HEAD detached: non sei su nessun branch</translation>
     </message>
@@ -1255,7 +1301,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphTable</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+354"/>
+        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+362"/>
         <source>No commits found for this repository.</source>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
@@ -1279,27 +1325,45 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+89"/>
+        <location line="+147"/>
         <source>modified file</source>
         <translation>file modificato</translation>
     </message>
     <message>
-        <location line="-88"/>
-        <location line="+89"/>
+        <location line="-146"/>
+        <location line="+147"/>
         <source>modified files</source>
         <translation>file modificati</translation>
     </message>
     <message>
-        <location line="-87"/>
+        <location line="-145"/>
         <location line="+3"/>
         <source>Local changes</source>
         <translation>Modifiche locali</translation>
     </message>
 </context>
 <context>
+    <name>CommitHistoryPanel</name>
+    <message>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+46"/>
+        <source>%1 · this commit did not change the selected lines</source>
+        <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · the selected lines were removed here</source>
+        <translation>%1 · qui le righe selezionate sono state rimosse</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · lines %2–%3</source>
+        <translation>%1 · righe %2–%3</translation>
+    </message>
+</context>
+<context>
     <name>CommitInspectorPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+197"/>
+        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+199"/>
         <source>Select a commit to see its details and changed files.</source>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
@@ -1309,7 +1373,7 @@ Autore: %1</translation>
         <translation>Modifiche locali non committate nell&apos;area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto.</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+61"/>
         <source>No net changes in the selected commits</source>
         <translation>Nessuna modifica netta nei commit selezionati</translation>
     </message>
@@ -3059,7 +3123,7 @@ Autore: %1</translation>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+27"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
@@ -3132,7 +3196,17 @@ Autore: %1</translation>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_viewmodel.cpp" line="+763"/>
+        <location filename="../viewmodels/diff_viewmodel.cpp" line="+670"/>
+        <source>The history of this selection is not available</source>
+        <translation>La storia di questa selezione non è disponibile</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>These lines have no history yet</source>
+        <translation>Queste righe non hanno ancora una storia</translation>
+    </message>
+    <message>
+        <location line="+289"/>
         <source>... Diff truncated to %1 lines (change limit in Settings) ...</source>
         <translation>... Diff troncato a %1 righe (modifica il limite nelle Impostazioni) ...</translation>
     </message>
@@ -3152,7 +3226,7 @@ Autore: %1</translation>
         <translation>File eliminato in questo commit — visualizzata la versione del commit precedente.</translation>
     </message>
     <message>
-        <location line="+114"/>
+        <location line="+168"/>
         <source>File deleted in the selected range — showing the previous version.</source>
         <translation>File eliminato nell&apos;intervallo selezionato — visualizzata la versione precedente.</translation>
     </message>
@@ -3160,7 +3234,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+308"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+342"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -3171,6 +3245,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+11"/>
+        <source>History of the selection (%1)</source>
+        <translation>Storia della selezione (%1)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Select all</source>
         <translation>Seleziona tutto</translation>
     </message>
@@ -3490,6 +3569,11 @@ Autore: %1</translation>
         <location line="+2"/>
         <source>File history</source>
         <translation>Cronologia file</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>History of the selected lines</source>
+        <translation>Storia delle righe selezionate</translation>
     </message>
     <message>
         <location line="+4"/>

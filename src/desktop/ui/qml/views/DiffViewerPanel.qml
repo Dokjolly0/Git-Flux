@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: root
@@ -14,6 +15,9 @@ Rectangle {
     property bool showBackButton: false
 
     signal backRequested()
+    // Line history of the selected lines: `range` comes from DiffViewModel::selectionLineRange
+    // ({path, startLine, endLine, revision} or {error, message})
+    signal selectionHistoryRequested(var range)
 
     readonly property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "Consolas"
     // Start from the settings defaults; the toolbar toggle overrides them until the defaults change again.
@@ -137,6 +141,17 @@ Rectangle {
         root.selectionStateChanged();
     }
 
+    // A text selection in a code diff (or in a commit's blame) can be followed back through history
+    readonly property bool canShowSelectionHistory: Boolean(root.hasSelection && root.diffViewer && root.showingCodeDiff
+        && (root.selTarget !== "blame" || root.diffViewer.currentRevision !== ""))
+
+    function requestSelectionHistory() {
+        if (!root.canShowSelectionHistory) return false;
+        root.selectionHistoryRequested(root.diffViewer.selectionLineRange(
+            root.selTarget, root.selStartRow, root.selEndRow, root.selHunkIndex));
+        return true;
+    }
+
     function copySelection() {
         if (!root.diffViewer || !root.hasSelection) return;
         const text = root.diffViewer.extractSelectedText(
@@ -237,6 +252,16 @@ Rectangle {
         return rev + "::" + file;
     }
 
+    function scrollToHighlightedBlock() {
+        if (!root.diffViewer || root.diffViewer.highlightStartLine <= 0) return;
+        Qt.callLater(function () {
+            if (!root.diffViewer || root.activeViewMode === "blame") return;
+            const row = root.diffViewer.firstHighlightedRow(root.activeViewMode);
+            const lv = root.activeVerticalListView();
+            if (lv && row >= 0 && row < lv.count) lv.positionViewAtIndex(row, ListView.Center);
+        });
+    }
+
     function activeVerticalListView() {
         if (!root.diffViewer || root.showingMarkdownPreview) return null;
         const mode = root.activeViewMode;
@@ -265,6 +290,7 @@ Rectangle {
 
         function onDiffLoaded() {
             root.clearSelection();
+            root.scrollToHighlightedBlock();
             const key = root.currentFileKey();
             if (key !== root.lastLoadedFileKey) {
                 root.lastLoadedFileKey = key;
@@ -274,7 +300,9 @@ Rectangle {
                 if (root.horizontalScrollX > root.currentMaxScroll) {
                     root.horizontalScrollX = root.currentMaxScroll;
                 }
-                if (root.pendingScrollRestore && key === root.savedScrollFileKey) {
+                if (root.diffViewer.highlightStartLine > 0) {
+                    root.pendingScrollRestore = false;
+                } else if (root.pendingScrollRestore && key === root.savedScrollFileKey) {
                     const ratio = root.savedScrollRatio;
                     root.pendingScrollRestore = false;
                     Qt.callLater(function () {
@@ -287,6 +315,11 @@ Rectangle {
             }
         }
 
+        // Line history: bring the followed block into view in a full diff
+        function onHighlightRangeChanged() {
+            root.scrollToHighlightedBlock();
+        }
+
         function onBlameLoaded() {
             if (root.selTarget === "blame") {
                 root.clearSelection();
@@ -296,6 +329,7 @@ Rectangle {
         function onViewModeChanged() {
             root.clearSelection();
             root.horizontalScrollX = 0;
+            root.scrollToHighlightedBlock();
         }
     }
 
@@ -314,6 +348,11 @@ Rectangle {
                     root.copyLine(root.contextMenuTarget, root.contextMenuRow, root.contextMenuHunkIndex);
                 }
             }
+        }
+        FluxMenuItem {
+            text: qsTr("History of the selection (%1)").arg(FluxShortcuts.labels["history.selectionHistory"])
+            visible: root.canShowSelectionHistory
+            onTriggered: root.requestSelectionHistory()
         }
         FluxMenuItem {
             text: qsTr("Select all")

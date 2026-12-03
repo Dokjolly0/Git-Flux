@@ -291,7 +291,8 @@ Rectangle {
             id: contextBtn
             readonly property bool isFull: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isFullContext)
             visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary &&
-                !toolbarRoot.showingMarkdownPreview && !toolbarRoot.showingRichPreview && toolbarRoot.diffViewer.viewMode !== "blame")
+                !toolbarRoot.showingMarkdownPreview && !toolbarRoot.showingRichPreview && toolbarRoot.diffViewer.viewMode !== "blame" &&
+                !toolbarRoot.diffViewer.isLineRangeDiff) // a block of a line history has no context lines
             Layout.preferredHeight: 28
             horizontalPadding: 10
             contentSpacing: 4

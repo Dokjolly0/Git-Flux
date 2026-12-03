@@ -15,6 +15,7 @@ ColumnLayout {
 
     signal openFileHistoryRequested()
     signal clearFileHistoryRequested()
+    signal clearLineHistoryRequested()
     signal createBranchRequested(string startPoint)
     signal escapePressedRequested()
 
@@ -225,6 +226,83 @@ ColumnLayout {
                 baseBorderColor: searchHeader.theme.borderHighlight
                 textColor: searchHeader.theme.textPrimary
                 onClicked: searchHeader.clearFileHistoryRequested()
+            }
+        }
+    }
+
+    // Line history banner (two slim rows: it also fits the narrow diff sidebar)
+    Rectangle {
+        objectName: "lineHistoryBanner"
+        readonly property bool active: Boolean(searchHeader.branchManager && searchHeader.branchManager.lineHistoryActive)
+        Layout.fillWidth: true
+        Layout.preferredHeight: visible ? lineHistoryColumn.implicitHeight + 12 : 0
+        visible: active
+        color: searchHeader.theme.infoBg
+        border.color: searchHeader.theme.accentCyan
+        border.width: 1
+
+        ColumnLayout {
+            id: lineHistoryColumn
+            anchors.fill: parent
+            anchors.margins: 6
+            anchors.leftMargin: 12
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                FluxIcon {
+                    theme: searchHeader.theme
+                    name: "history"
+                    size: 14
+                    color: searchHeader.theme.accentCyan
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: searchHeader.branchManager
+                        ? qsTr("%1 · lines %2–%3").arg(searchHeader.branchManager.lineHistoryPath)
+                            .arg(searchHeader.branchManager.lineHistoryStartLine)
+                            .arg(searchHeader.branchManager.lineHistoryEndLine)
+                        : ""
+                    color: searchHeader.theme.accentCyan
+                    font.bold: true
+                    font.pixelSize: 11
+                    elide: Text.ElideMiddle
+                }
+                FluxIconButton {
+                    theme: searchHeader.theme
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    iconName: "close"
+                    iconSize: 12
+                    tooltipText: qsTr("Close the history of the selection (Esc)")
+                    onClicked: searchHeader.clearLineHistoryRequested()
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                FluxSegmentedControl {
+                    objectName: "lineHistoryScopeControl"
+                    options: [
+                        { value: "block", label: qsTr("Only these lines") },
+                        { value: "file", label: qsTr("All file commits") }
+                    ]
+                    currentValue: (searchHeader.branchManager && searchHeader.branchManager.lineHistoryShowAll) ? "file" : "block"
+                    onActivated: function (value) {
+                        if (searchHeader.branchManager) searchHeader.branchManager.setLineHistoryShowAll(value === "file");
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("(%1 commits found)").arg((searchHeader.branchManager && searchHeader.branchManager.commitHistory)
+                        ? searchHeader.branchManager.commitHistory.totalCommitsCount : 0)
+                    color: searchHeader.theme.textMuted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
             }
         }
     }

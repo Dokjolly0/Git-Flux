@@ -151,6 +151,10 @@ ColumnLayout {
                 id: splitRow
                 width: splitListView.width
                 isHeaderRow: model.isHunkHeader === true
+                isBlockLine: Boolean(splitRoot.diffViewer && splitRoot.diffViewer.highlightStartLine > 0 && !isHeaderRow
+                    && (model.rightLine || 0) >= splitRoot.diffViewer.highlightStartLine
+                    && (model.rightLine || 0) <= splitRoot.diffViewer.highlightEndLine)
+                blockMarkerColor: splitRoot.theme.accentCyan
                 readonly property int halfWidth: Math.floor(splitRow.width / 2)
                 readonly property real leftColWidth: splitRoot.singleSide === "left" ? splitRow.width : halfWidth
                 readonly property real rightColX: splitRoot.singleSide === "right" ? 0 : (halfWidth + 1)
@@ -202,7 +206,7 @@ ColumnLayout {
 
                     DiffHunkExpandActions {
                         id: splitExpandActions
-                        visible: splitRow.isHeaderRow && splitRoot.diffViewer && !splitRoot.diffViewer.isFullContext
+                        visible: splitRow.isHeaderRow && splitRoot.diffViewer && !splitRoot.diffViewer.isFullContext && !splitRoot.diffViewer.isLineRangeDiff
                         diffViewer: splitRoot.diffViewer
                         anchors.right: parent.right
                         anchors.rightMargin: 16

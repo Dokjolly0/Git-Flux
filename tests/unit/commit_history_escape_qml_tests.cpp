@@ -6,6 +6,7 @@
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
 #include "desktop/viewmodels/commit_history_list_model.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <QDir>
@@ -23,50 +24,12 @@
 
 namespace
 {
-    std::filesystem::path mainQmlPath()
-    {
-        return std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
-            / "src" / "desktop" / "ui" / "qml" / "main.qml";
-    }
+    using gf::tests::mainQmlPath;
+    using gf::tests::waitUntil;
 
-    void git(const QString& repo, const QStringList& args)
-    {
-        QProcess p;
-        p.setWorkingDirectory(repo);
-        p.start(QStringLiteral("git"), args);
-        REQUIRE(p.waitForFinished(30000));
-        INFO("git " << args.join(' ').toStdString() << ": " << p.readAllStandardError().toStdString());
-        REQUIRE(p.exitCode() == 0);
-    }
-
-    void writeFile(const QString& path, const QString& text)
-    {
-        QFile f(path);
-        REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
-        f.write(text.toUtf8());
-    }
-
-    bool waitUntil(const std::function<bool()>& condition, int timeoutMs = 10000)
-    {
-        QElapsedTimer timer;
-        timer.start();
-        while (!condition())
-        {
-            if (timer.elapsed() > timeoutMs) return false;
-            QTest::qWait(20);
-        }
-        return true;
-    }
-
-    QQuickItem* findByType(QQuickItem* root, const char* prefix)
-    {
-        if (QString::fromLatin1(root->metaObject()->className()).startsWith(QLatin1String(prefix))) return root;
-        for (auto* child : root->childItems())
-        {
-            if (auto* found = findByType(child, prefix)) return found;
-        }
-        return nullptr;
-    }
+    void git(const QString& repo, const QStringList& args) { gf::tests::runGit(repo, args); }
+    void writeFile(const QString& path, const QString& text) { gf::tests::writeTextFile(path, text); }
+    QQuickItem* findByType(QQuickItem* root, const char* prefix) { return gf::tests::findItemByType(root, prefix); }
 } // namespace
 
 TEST_CASE("Escape closes the diff, clears the search and leaves the file history", "[desktop][qml][history]")
