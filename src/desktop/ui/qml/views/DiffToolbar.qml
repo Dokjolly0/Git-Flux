@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: toolbarRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
     property bool showBackButton: false

@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var branchManager: null
     property string currentBranch: branchManager ? branchManager.currentBranch : ""

@@ -4,7 +4,7 @@ import "../themes"
 
 Button {
     id: pillRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property bool active: false
     property string iconName: "" // the FluxIcons catalog

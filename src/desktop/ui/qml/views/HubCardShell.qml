@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: cardShell
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
 
     // Card framing & theme accent
     property color accentColor: fluxTheme.accentCyan

@@ -4,7 +4,7 @@ import "../themes"
 
 ColumnLayout {
     id: tokenRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var profilesVm: null
     property bool showTokenConfig: false

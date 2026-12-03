@@ -5,7 +5,7 @@ import "../themes"
 
 Item {
     id: root
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
 
     readonly property var homeHubVmRef: (typeof homeHubVm !== "undefined") ? homeHubVm : null
 

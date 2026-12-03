@@ -5,7 +5,7 @@ import "../themes"
 TextField {
     id: control
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
 
     property color backgroundColor: theme.inputBg
     property color borderColor: theme.border

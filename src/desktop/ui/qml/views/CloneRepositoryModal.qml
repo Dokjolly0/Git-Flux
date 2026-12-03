@@ -7,7 +7,7 @@ import GitFlux.Native
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
     title: qsTr("Clone repository")
     modal: true

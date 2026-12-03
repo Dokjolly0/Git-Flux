@@ -51,9 +51,7 @@ ApplicationWindow {
         }
     }
 
-    FluxTheme {
-        id: fluxTheme
-    }
+    readonly property FluxTheme fluxTheme: Theme
 
     Item {
         visible: false

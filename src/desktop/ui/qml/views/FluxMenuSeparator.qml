@@ -4,7 +4,7 @@ import "../themes"
 
 MenuSeparator {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     padding: 0
     topPadding: 4

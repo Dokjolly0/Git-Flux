@@ -7,7 +7,7 @@ import GitFlux.Native
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Create Git worktree")
     modal: true
     width: 500

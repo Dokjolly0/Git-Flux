@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: commitBox
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var sessionVm: null
     property int totalFilesCount: 0

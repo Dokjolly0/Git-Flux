@@ -6,7 +6,7 @@ import "../themes"
 Button {
     id: control
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
 
     property string variant: "" // "", "primary", "danger", "success", "guide"
     // App icon name (FluxIcons catalog) shown before the text

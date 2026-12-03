@@ -10,7 +10,7 @@ import GitFlux.Native
 ColumnLayout {
     id: page
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
 

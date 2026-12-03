@@ -5,7 +5,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: Theme
 
     property int footerHeight: 50
     property int horizontalMargin: 16

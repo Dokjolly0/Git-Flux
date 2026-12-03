@@ -5,6 +5,7 @@
 #include "desktop/theme/theme_palette.hpp"
 
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 
 #include <cmath>
@@ -113,4 +114,24 @@ TEST_CASE("Action buttons stay readable in the dark and light themes", "[qml][ui
         }
         CHECK(offenders.empty());
     }
+}
+
+TEST_CASE("Views share the Theme singleton instead of creating FluxTheme objects", "[qml][ui][theme]")
+{
+    // Every `FluxTheme {}` carried ~50 bindings to gfTheme; buttons, cards and delegates each made one
+    const auto qmlDir = viewsDir().parent_path();
+    int scanned = 0;
+    QDirIterator it(QString::fromStdString(qmlDir.string()), {QStringLiteral("*.qml")}, QDir::Files,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        if (path.contains(QLatin1String("/themes/"))) continue;
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        ++scanned;
+        INFO(path.toStdString());
+        CHECK_FALSE(QString::fromUtf8(file.readAll()).contains(QLatin1String("FluxTheme {")));
+    }
+    CHECK(scanned > 50);
 }

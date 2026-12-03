@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Item {
     id: menusRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var sessionVm: null

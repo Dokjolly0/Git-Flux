@@ -6,7 +6,7 @@ import "../themes"
 ColumnLayout {
     id: page
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
     property bool customLimitExpanded: false

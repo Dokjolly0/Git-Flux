@@ -11,7 +11,7 @@ import GitFlux.Native
 Dialog {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     // Followed only to re-translate the command titles when the language changes
     property var settingsVm: null

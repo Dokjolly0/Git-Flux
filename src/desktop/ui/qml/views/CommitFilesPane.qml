@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Item {
     id: pane
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var pathFiles: []
     property var treeModel: []

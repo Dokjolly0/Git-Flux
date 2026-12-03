@@ -7,7 +7,7 @@ Rectangle {
     id: root
     color: theme.canvas
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
     property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "monospace"

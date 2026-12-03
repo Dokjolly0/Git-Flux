@@ -6,7 +6,7 @@ import "../themes"
 ColumnLayout {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property string title: ""
 

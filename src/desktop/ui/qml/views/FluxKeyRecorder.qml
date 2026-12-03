@@ -9,7 +9,7 @@ import GitFlux.Native
 Rectangle {
     id: root
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
 
     property string heldModifiers: ""
     property bool canClear: false

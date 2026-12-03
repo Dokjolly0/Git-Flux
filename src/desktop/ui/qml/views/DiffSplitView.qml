@@ -4,7 +4,7 @@ import "../themes"
 
 ColumnLayout {
     id: splitRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var panel: null
     readonly property var diffViewer: panel ? panel.diffViewer : null

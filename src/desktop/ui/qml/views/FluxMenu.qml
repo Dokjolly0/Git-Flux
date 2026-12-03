@@ -5,7 +5,7 @@ import "../themes"
 T.Menu {
     id: control
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     function computeMaxItemWidth() {
         let maxW = 220;

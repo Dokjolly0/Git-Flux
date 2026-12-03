@@ -7,7 +7,7 @@ import "../themes"
 // `guide` is GitProfilesViewModel.troubleshootingGuide(); `logText` is the raw ssh/git output.
 ColumnLayout {
     id: guideRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var guide: ({})

@@ -6,7 +6,7 @@ import "../themes"
 Dialog {
     id: root
 
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: Theme
 
     property string headerText: ""
     property string headerIconName: destructive ? "warning" : "" // the FluxIcons catalog

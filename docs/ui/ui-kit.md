@@ -48,3 +48,10 @@ it caused a bug; the test that guards it is named next to it.
   `conflictResolver` and `homeHubVm`.
 - `Connections` may use a property-change handler (`onActiveTabIndexChanged`) even when the C++ `NOTIFY` signal has
   another name (`activeTabChanged`): QML maps it to the property's notify signal.
+
+## Theme object
+
+- Views use the `Theme` singleton (`src/desktop/ui/qml/themes/Theme.qml`, declared in `themes/qmldir`):
+  `readonly property FluxTheme theme: Theme`. Never create `FluxTheme {}`: each instance carried ~50 bindings to
+  `gfTheme`, and every button, card and list delegate used to make its own.
+- Test: `tests/unit/theme_contrast_qml_tests.cpp` ("Views share the Theme singleton...").

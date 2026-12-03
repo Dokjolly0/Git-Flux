@@ -5,7 +5,7 @@ import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Edit commit message")
     modal: true
     width: Math.min(580, Overlay.overlay ? Overlay.overlay.width - 48 : 580)

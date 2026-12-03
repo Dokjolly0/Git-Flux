@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: tocRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
 

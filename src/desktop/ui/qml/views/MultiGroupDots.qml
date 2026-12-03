@@ -3,7 +3,7 @@ import "../themes"
 
 Row {
     id: dotsRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var colors: []
     property color borderColor: theme.card

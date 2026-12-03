@@ -5,7 +5,7 @@ import "../themes"
 
 Popup {
     id: customServerPopup
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var profilesVm: null
     property bool showToken: false

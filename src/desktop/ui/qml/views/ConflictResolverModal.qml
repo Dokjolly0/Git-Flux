@@ -5,7 +5,7 @@ import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("3-way conflict resolver")
     modal: true
     // Never taller (or wider) than the window: the window's minimum height is 640

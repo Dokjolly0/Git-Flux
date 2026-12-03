@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Rectangle {
     id: panelRoot
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
     FluxClipboard { id: clipboardBridge }
 
     color: fluxTheme.inputBg

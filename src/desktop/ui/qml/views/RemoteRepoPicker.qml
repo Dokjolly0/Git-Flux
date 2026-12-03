@@ -5,7 +5,7 @@ import "../themes"
 
 ColumnLayout {
     id: pickerRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var profilesVm: null
     property string selectedRepoFullName: ""

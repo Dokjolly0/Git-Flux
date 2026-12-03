@@ -6,7 +6,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property string text: ""
     property string iconName: "" // the FluxIcons catalog, shown before the main label

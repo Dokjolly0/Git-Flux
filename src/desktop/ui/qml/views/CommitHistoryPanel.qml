@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Rectangle {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     color: theme.canvas
     implicitWidth: 1000
     implicitHeight: 700

@@ -5,7 +5,7 @@ import "../themes"
 
 Item {
     id: dialogsRoot
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
 
     property var terminalVm: null
     property color defaultTabAccent: fluxTheme.defaultTabAccent

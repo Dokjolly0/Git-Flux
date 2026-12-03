@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Rectangle {
     id: tabBarRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var sessionVm: null
     property string hoveredGroupId: ""

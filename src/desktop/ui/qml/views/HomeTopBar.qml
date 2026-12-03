@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: topBarRoot
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
 
     property var hubVm: null
 

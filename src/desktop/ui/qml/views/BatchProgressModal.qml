@@ -9,7 +9,7 @@ Dialog {
     readonly property var batchVm: (typeof batchOperationsVm !== "undefined") ? batchOperationsVm : null
     // Stays open while the batch runs: closing it hid the progress of an operation still going on
     closePolicy: (root.batchVm && root.batchVm.isRunning) ? Popup.NoAutoClose : Popup.CloseOnEscape
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: root.batchVm ? root.batchVm.currentOperationName : qsTr("Batch operation")
     modal: true
     width: 620

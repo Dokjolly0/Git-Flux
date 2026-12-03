@@ -5,7 +5,7 @@ import "../themes"
 RowLayout {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var paletteColors: theme.accentPalette
     property string selectedColor: ""

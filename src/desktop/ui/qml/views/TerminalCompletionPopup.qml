@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: popupRoot
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
 
     property var completionModel: null
     property int selectedIndex: 0

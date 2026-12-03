@@ -6,7 +6,7 @@ import GitFlux.Native
 Flickable {
     id: flickRoot
 
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
 
     property var terminalVm: null
     property bool pagerMode: false

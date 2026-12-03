@@ -6,7 +6,7 @@ import "FluxUiUtils.js" as UiUtils
 
 Rectangle {
     id: inspector
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var sessionVm: null
     property var branchManager: null

@@ -5,7 +5,7 @@ import "../themes"
 
 Item {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     visible: false
 
     signal sessionStarted(var repoIds)

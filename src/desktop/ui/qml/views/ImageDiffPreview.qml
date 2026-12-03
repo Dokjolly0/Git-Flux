@@ -5,7 +5,7 @@ import "../themes"
 
 Item {
     id: imgPreviewRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
     property string imageMode: "side"

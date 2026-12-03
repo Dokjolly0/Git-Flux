@@ -3,7 +3,7 @@ import "../themes"
 
 Rectangle {
     id: hbar
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property real contentWidth: 0
     property real viewWidth: 0

@@ -7,7 +7,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     // [{ value: "en", label: "English" }, ...]
     property var options: []

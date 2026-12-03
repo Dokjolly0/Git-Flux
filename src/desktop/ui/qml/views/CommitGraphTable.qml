@@ -6,7 +6,7 @@ import GitFlux.Native
 
 ColumnLayout {
     id: graphCol
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var branchManager: null
     property var selectedCommit: null

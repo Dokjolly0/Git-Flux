@@ -384,6 +384,8 @@ if (GF_BUILD_DESKTOP)
     if (WIN32)
         set_target_properties(git_flux PROPERTIES WIN32_EXECUTABLE TRUE)
     endif ()
+    # One shared theme object for every view (see src/desktop/ui/qml/themes/Theme.qml)
+    set_source_files_properties(src/desktop/ui/qml/themes/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     qt_add_qml_module(git_flux
             URI "GitFlux.Desktop"
             VERSION 1.0
@@ -391,6 +393,7 @@ if (GF_BUILD_DESKTOP)
             QML_FILES
             src/desktop/ui/qml/main.qml
             src/desktop/ui/qml/themes/FluxTheme.qml
+            src/desktop/ui/qml/themes/Theme.qml
             src/desktop/ui/qml/views/HomeHubView.qml
             src/desktop/ui/qml/views/HomeHubColumnCard.qml
             src/desktop/ui/qml/views/MultiGroupDots.qml
@@ -512,6 +515,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalDockContainer.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
+            # qmldir of the themes folder (relative `import "../themes"`): declares the Theme singleton
+            src/desktop/ui/qml/themes/qmldir
             assets/logo.png
             assets/icons/providers/github.png
             assets/icons/providers/bitbucket.png

@@ -7,7 +7,7 @@ Rectangle {
     id: root
     color: theme.canvas
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var diffViewer: null

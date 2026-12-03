@@ -5,7 +5,7 @@ import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Branch management & remote sync")
     modal: true
     width: 660
