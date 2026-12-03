@@ -1,5 +1,6 @@
 #include "core/modules/git/bl/git_diff_service.hpp"
 #include "core/modules/git/bl/unified_diff_parser.hpp"
+#include "core/modules/git/bl/git_path_quoting.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -549,4 +550,54 @@ TEST_CASE (
         auto okCommitDiff = service.getCommitFileDiff(validTempDir, "HEAD", "README.md", 10);
         REQUIRE(okCommitDiff.has_value());
     }
+}
+
+TEST_CASE("UnifiedDiffParser keeps lines starting with --- or +++ inside a hunk", "[unit][diff][parser]")
+{
+    // Front matter removed ("---" -> removed line "----"), a "+++" line added, a SQL comment removed
+    const std::string_view diffText =
+        "diff --git a/post.md b/post.md\n"
+        "index 1111111..2222222 100644\n"
+        "--- a/post.md\n"
+        "+++ b/post.md\n"
+        "@@ -1,4 +1,4 @@\n"
+        "----\n"
+        "-title: Old\n"
+        "+++ added heading\n"
+        " body\n"
+        "--- a comment\n";
+    auto diff = gf::git::bl::UnifiedDiffParser::parseSingle(diffText);
+    REQUIRE(diff.has_value());
+    CHECK(diff->oldPath == "post.md");
+    CHECK(diff->newPath == "post.md");
+    REQUIRE(diff->hunks.size() == 1);
+    const auto& lines = diff->hunks[0].lines;
+    REQUIRE(lines.size() == 5);
+    CHECK(lines[0].kind == gf::git::bo::DiffLineKind::Deletion);
+    CHECK(lines[0].content == "---");
+    CHECK(lines[2].kind == gf::git::bo::DiffLineKind::Addition);
+    CHECK(lines[2].content == "++ added heading");
+    CHECK(lines[4].kind == gf::git::bo::DiffLineKind::Deletion);
+    CHECK(lines[4].content == "-- a comment");
+    CHECK(diff->deletionsCount == 3);
+    CHECK(diff->additionsCount == 1);
+}
+
+TEST_CASE("UnifiedDiffParser decodes quoted paths before removing a/ and b/", "[unit][diff][parser]")
+{
+    const std::string_view diffText =
+        "diff --git \"a/caff\\303\\250 \\\"x\\\".txt\" \"b/caff\\303\\250 \\\"x\\\".txt\"\n"
+        "new file mode 100644\n"
+        "--- /dev/null\n"
+        "+++ \"b/caff\\303\\250 \\\"x\\\".txt\"\n"
+        "@@ -0,0 +1 @@\n"
+        "+hello\n";
+    auto diff = gf::git::bl::UnifiedDiffParser::parseSingle(diffText);
+    REQUIRE(diff.has_value());
+    CHECK(diff->newPath == "caff\xC3\xA8 \"x\".txt");
+    CHECK(diff->oldPath == "caff\xC3\xA8 \"x\".txt");
+
+    CHECK(gf::git::bl::unquoteGitPath("plain/name.txt") == "plain/name.txt");
+    CHECK(gf::git::bl::unquoteGitPath("\"tab\\there\"") == "tab\there");
+    CHECK(gf::git::bl::unquoteGitPath("\"back\\\\slash\"") == "back\\slash");
 }

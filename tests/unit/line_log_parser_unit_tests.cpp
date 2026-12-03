@@ -212,3 +212,20 @@ TEST_CASE("mapIndexLineToHead: index line numbers back to HEAD", "[unit][git][li
     CHECK(range->second == 4);
     CHECK_FALSE(gf::git::bl::mapIndexRangeToHead(*staged, 3, 4));
 }
+
+TEST_CASE("LineLogParser: '+++' and '---' content lines inside a hunk are not headers", "[unit][git][linehistory]")
+{
+    const std::string patch =
+        "\n\ndiff --cc docs/a.md\n"
+        "index 1,2..3\n"
+        "--- a/docs/a.md\n"
+        "+++ b/docs/a.md\n"
+        "@@@ -1,2 -1,2 +1,3 @@@\n"
+        "  same\n"
+        "+++ plus heading\n"
+        "  same\n";
+    const auto commits = parseAll(header("aaaaaaa1111", "bbbbbbb2222 ccccccc3333", "Merge") + patch, 5);
+    REQUIRE(commits.size() == 1);
+    CHECK(commits[0].path == "docs/a.md");
+    CHECK(commits[0].additions == 1);
+}

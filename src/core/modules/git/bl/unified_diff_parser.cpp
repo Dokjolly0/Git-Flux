@@ -1,4 +1,5 @@
 #include "core/modules/git/bl/unified_diff_parser.hpp"
+#include "core/modules/git/bl/git_path_quoting.hpp"
 #include "core/shared/string_utils.hpp"
 
 #include <charconv>
@@ -8,18 +9,27 @@ namespace gf::git::bl
 {
     namespace
     {
-        [[nodiscard]] std::string stripPrefix(std::string_view path)
+        /// Path of a "diff --git" / "---" / "+++" line: unquoted first (git quotes the whole "a/name"),
+        /// then without its "a/" or "b/" side prefix.
+        [[nodiscard]] std::string stripPrefix(const std::string_view raw)
         {
+            std::string path = unquoteGitPath(raw);
             if (path.starts_with("a/") || path.starts_with("b/"))
             {
-                path.remove_prefix(2);
+                path.erase(0, 2);
             }
-            if (path.size() >= 2 && path.front() == '"' && path.back() == '"')
+            return path;
+        }
+
+        /// Index of the '"' closing the quoted path that opens at `open`, skipping escaped characters.
+        [[nodiscard]] std::size_t findClosingQuote(const std::string_view text, const std::size_t open)
+        {
+            for (std::size_t i = open + 1; i < text.size(); ++i)
             {
-                path.remove_prefix(1);
-                path.remove_suffix(1);
+                if (text[i] == '\\') ++i;
+                else if (text[i] == '"') return i;
             }
-            return std::string(path);
+            return std::string_view::npos;
         }
 
         void parseDiffGitHeader(const std::string_view line, bo::FileDiff& file)
@@ -34,13 +44,13 @@ namespace gf::git::bl
             // Handle quoted paths or spaces
             if (rest.starts_with('"'))
             {
-                if (const auto closeQuote = rest.find('"', 1); closeQuote != std::string_view::npos)
+                if (const auto closeQuote = findClosingQuote(rest, 0); closeQuote != std::string_view::npos)
                 {
                     file.oldPath = stripPrefix(rest.substr(0, closeQuote + 1));
                     if (const auto secondStart = rest.find('"', closeQuote + 1);
                         secondStart != std::string_view::npos)
                     {
-                        if (const auto secondClose = rest.find('"', secondStart + 1);
+                        if (const auto secondClose = findClosingQuote(rest, secondStart);
                             secondClose != std::string_view::npos)
                         {
                             file.newPath = stripPrefix(rest.substr(secondStart, secondClose - secondStart + 1));
@@ -144,13 +154,13 @@ namespace gf::git::bl
             }
             if (line.starts_with("rename from "))
             {
-                file.oldPath = std::string(line.substr(12));
+                file.oldPath = unquoteGitPath(line.substr(12));
                 file.isRenamed = true;
                 return true;
             }
             if (line.starts_with("rename to "))
             {
-                file.newPath = std::string(line.substr(10));
+                file.newPath = unquoteGitPath(line.substr(10));
                 file.isRenamed = true;
                 return true;
             }
@@ -289,7 +299,10 @@ namespace gf::git::bl
                 parseDiffGitHeader(line, currentFile);
                 continue;
             }
-            if (applyFileMetadataLine(line, currentFile))
+            // Metadata ("--- a/x", "+++ b/x", "rename from"...) only precede the first hunk of a file:
+            // inside a hunk, "--- x" is a removed line starting with "--" (YAML / Markdown "---", SQL
+            // comments) and "+++ x" an added one starting with "++".
+            if (!inHunk && applyFileMetadataLine(line, currentFile))
             {
                 continue;
             }

@@ -1,6 +1,7 @@
 #include "core/modules/git/bl/line_log_parser.hpp"
 
 #include "core/modules/git/bl/commit_log_parser.hpp"
+#include "core/modules/git/bl/git_path_quoting.hpp"
 #include "core/modules/git/bl/unified_diff_parser.hpp"
 #include "core/shared/string_utils.hpp"
 
@@ -30,14 +31,9 @@ namespace gf::git::bl
             }
         }
 
-        [[nodiscard]] std::string unquotePath(std::string_view path)
+        [[nodiscard]] std::string unquotePath(const std::string_view path)
         {
-            if (path.size() >= 2 && path.front() == '"' && path.back() == '"')
-            {
-                path.remove_prefix(1);
-                path.remove_suffix(1);
-            }
-            return std::string(path);
+            return unquoteGitPath(path);
         }
 
         /// "start[,count]" → {start, count}; count defaults to 1.
@@ -99,13 +95,14 @@ namespace gf::git::bl
                     prefixColumns = 0;
                     return true;
                 }
-                if (line.starts_with("+++ "))
+                // Before the first hunk only: inside one, "+++ x" is an added line starting with "++"
+                if (prefixColumns == 0 && line.starts_with("+++ "))
                 {
-                    auto p = line.substr(4);
+                    auto p = unquotePath(line.substr(4));
                     if (p != "/dev/null")
                     {
-                        if (p.starts_with("b/")) p.remove_prefix(2);
-                        stats.path = unquotePath(p);
+                        if (p.starts_with("b/")) p.erase(0, 2);
+                        stats.path = std::move(p);
                     }
                     return true;
                 }
