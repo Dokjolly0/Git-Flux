@@ -60,6 +60,11 @@ namespace gf::git::bl
 
         /// `requestedPath` is used when a patch does not name the file.
         LineLogParser(std::string requestedPath, CommitCallback onCommit);
+        // m_stream's callback captures `this`: a copy or a move would call into the old object
+        LineLogParser(const LineLogParser&) = delete;
+        LineLogParser& operator=(const LineLogParser&) = delete;
+        LineLogParser(LineLogParser&&) = delete;
+        LineLogParser& operator=(LineLogParser&&) = delete;
 
         void feed(std::string_view chunk) { m_stream.feed(chunk); }
         void finish() { m_stream.finish(); }

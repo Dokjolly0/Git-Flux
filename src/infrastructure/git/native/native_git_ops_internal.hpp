@@ -142,6 +142,17 @@ namespace gf::infra::git::detail
                 .command = std::string(commandLabel)
             });
         }
+        // A killed or timed-out git produced partial output: never parse it as a result
+        if (exec->timedOut || exec->cancelled)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
+                .exitCode = exec->exitCode,
+                .message = "Unable to " + std::string(errorVerb) + ": " +
+                           (exec->timedOut ? std::string("git did not answer in time") : std::string("cancelled")),
+                .command = std::string(commandLabel)
+            });
+        }
         return std::move(*exec);
     }
 
@@ -255,7 +266,8 @@ namespace gf::infra::git::detail
         auto exec = runGitRaw(executor, repoPath, std::move(args), errorVerb, commandLabel,
                               gf::git::bo::GitLockPolicy::NoOptionalLocks);
         if (!exec) return std::unexpected(exec.error());
-        if ((allowExitCode1 && exec->exitCode > 1) || (!allowExitCode1 && exec->exitCode != 0))
+        // Negative exit codes (signal, crash) are failures too: "-1 > 1" is false
+        if (exec->exitCode < 0 || (allowExitCode1 && exec->exitCode > 1) || (!allowExitCode1 && exec->exitCode != 0))
         {
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,

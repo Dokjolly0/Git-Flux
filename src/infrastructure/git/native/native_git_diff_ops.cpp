@@ -396,7 +396,7 @@ namespace gf::infra::git
             gf::git::bo::GitLockPolicy::NoOptionalLocks);
         if (!execResult) return std::unexpected(execResult.error());
 
-        if (execResult->exitCode > 1)
+        if (execResult->exitCode < 0 || execResult->exitCode > 1) // negative: killed by a signal
         {
             return std::unexpected(detail::defaultGitFailure(*execResult, "git diff"));
         }

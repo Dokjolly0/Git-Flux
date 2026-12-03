@@ -9,6 +9,7 @@
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/process/native_process_utils.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
+#include "infrastructure/git/native/native_repository_git_ops.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -226,4 +227,44 @@ TEST_CASE("Per-command environment variables replace inherited ones and stay wel
     std::string secret = "password";
     gf::infra::process::secureWipe(secret);
     CHECK(secret == std::string(8, '\0'));
+}
+
+namespace
+{
+    /// Executor answering every command with one canned result.
+    class CannedExecutor final : public gf::git::ports::IGitCommandExecutor
+    {
+    public:
+        gf::git::bo::GitProcessResult result;
+        std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
+        execute(const gf::git::bo::GitCommand&, std::stop_token) override
+        {
+            return result;
+        }
+    };
+} // namespace
+
+TEST_CASE("Killed or timed-out git output is never parsed as a result", "[unit][git][executor]")
+{
+    CannedExecutor executor;
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+    const auto repo = std::filesystem::temp_directory_path();
+    // Partial diff text, as a killed git leaves it
+    executor.result.stdoutBytes = "diff --git a/x.txt b/x.txt\n--- a/x.txt\n+++ b/x.txt\n@@ -1 +1 @@\n-a\n";
+
+    executor.result.exitCode = 0;
+    executor.result.timedOut = true;
+    CHECK_FALSE(ops.getFileDiff(repo, "x.txt", gf::git::bo::DiffScope::Unstaged).has_value());
+
+    executor.result.timedOut = false;
+    executor.result.cancelled = true;
+    CHECK_FALSE(ops.getFileDiff(repo, "x.txt", gf::git::bo::DiffScope::Unstaged).has_value());
+
+    executor.result.cancelled = false;
+    executor.result.exitCode = -1; // signal / crash
+    CHECK_FALSE(ops.getFileDiff(repo, "x.txt", gf::git::bo::DiffScope::Unstaged).has_value());
+    CHECK_FALSE(ops.getAllDiffs(repo, gf::git::bo::DiffScope::Unstaged).has_value());
+
+    executor.result.exitCode = 0;
+    CHECK(ops.getFileDiff(repo, "x.txt", gf::git::bo::DiffScope::Unstaged).has_value());
 }
