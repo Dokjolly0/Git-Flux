@@ -152,3 +152,46 @@ Window { width: 800; height: 600; visible: true
     REQUIRE(gf::tests::waitUntil([&] { return !renameModal->property("visible").toBool(); }, 2000));
     CHECK(menus->property("pendingRenameOperationId").toInt() == 0);
 }
+
+TEST_CASE("The WIP commit draft belongs to its repository", "[qml][ui][commit]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(viewsDir().generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 400; height: 300; visible: true
+    property alias box: box
+    QtObject { id: fakeSession; objectName: "session"; property string activeRepoPath: "A" }
+    V.WipCommitBox { id: box; objectName: "box"; anchors.fill: parent; sessionVm: fakeSession } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* session = window->findChild<QObject*>(QStringLiteral("session"));
+    auto* box = window->findChild<QQuickItem*>(QStringLiteral("box"));
+    REQUIRE(session != nullptr);
+    REQUIRE(box != nullptr);
+    const auto field = [&](const char* placeholderStart) -> QObject*
+    {
+        for (auto* obj : box->findChildren<QObject*>())
+        {
+            if (obj->property("placeholderText").toString().startsWith(QLatin1String(placeholderStart))) return obj;
+        }
+        return nullptr;
+    };
+    auto* summary = field("Commit summary");
+    REQUIRE(summary != nullptr);
+
+    summary->setProperty("text", QStringLiteral("feat: work on A"));
+    session->setProperty("activeRepoPath", QStringLiteral("B"));
+    CHECK(summary->property("text").toString().isEmpty()); // B has no draft
+    summary->setProperty("text", QStringLiteral("fix: work on B"));
+    session->setProperty("activeRepoPath", QStringLiteral("A"));
+    CHECK(summary->property("text").toString() == QStringLiteral("feat: work on A"));
+    session->setProperty("activeRepoPath", QStringLiteral("B"));
+    CHECK(summary->property("text").toString() == QStringLiteral("fix: work on B"));
+}

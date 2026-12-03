@@ -27,6 +27,24 @@ Rectangle {
         }
     }
 
+    // The draft belongs to its repository: switching tab keeps it for that repository and shows the draft of
+    // the new one (it used to stay on screen, ready to be committed into the other repository)
+    property var draftsByRepo: ({})
+    property string draftRepoPath: (commitBox.sessionVm && commitBox.sessionVm.activeRepoPath)
+        ? commitBox.sessionVm.activeRepoPath : ""
+    property string shownDraftRepoPath: ""
+    onDraftRepoPathChanged: {
+        if (commitBox.shownDraftRepoPath.length > 0) {
+            commitBox.draftsByRepo[commitBox.shownDraftRepoPath] = {
+                summary: wipSummaryField.text, description: wipDescriptionField.text
+            };
+        }
+        const draft = commitBox.draftsByRepo[commitBox.draftRepoPath];
+        wipSummaryField.text = draft ? draft.summary : "";
+        wipDescriptionField.text = draft ? draft.description : "";
+        commitBox.shownDraftRepoPath = commitBox.draftRepoPath;
+    }
+
     ColumnLayout {
         id: commitBoxCol
         anchors.fill: parent
@@ -42,25 +60,29 @@ Rectangle {
             font.pixelSize: 11
         }
 
-        // Commit Description (multiline optional)
-        TextArea {
-            id: wipDescriptionField
+        // Commit Description (multiline optional): scrolls inside its box instead of drawing over the button
+        ScrollView {
             Layout.fillWidth: true
             Layout.preferredHeight: 52
-            placeholderText: qsTr("Detailed description (optional)...")
-            placeholderTextColor: commitBox.theme.textMuted
-            color: commitBox.theme.textSecondary
-            font.pixelSize: 10
-            wrapMode: Text.Wrap
-            selectByMouse: true
-            background: Rectangle {
-                color: commitBox.theme.card
-                radius: 8
-                border.color: wipDescriptionField.activeFocus ? commitBox.theme.accentCyan : commitBox.theme.border
-                border.width: 1
-                Behavior on border.color {
-                    ColorAnimation {
-                        duration: commitBox.theme.animFast
+            clip: true
+
+            TextArea {
+                id: wipDescriptionField
+                placeholderText: qsTr("Detailed description (optional)...")
+                placeholderTextColor: commitBox.theme.textMuted
+                color: commitBox.theme.textSecondary
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+                selectByMouse: true
+                background: Rectangle {
+                    color: commitBox.theme.card
+                    radius: 8
+                    border.color: wipDescriptionField.activeFocus ? commitBox.theme.accentCyan : commitBox.theme.border
+                    border.width: 1
+                    Behavior on border.color {
+                        ColorAnimation {
+                            duration: commitBox.theme.animFast
+                        }
                     }
                 }
             }
@@ -84,7 +106,9 @@ Rectangle {
             hoverBorderColor: commitBox.theme.accentTeal
             textColor: commitBox.theme.selectionText
             animDuration: commitBox.theme.animFast
+            // Not while a commit is running (a second click started a second commit)
             enabled: wipSummaryField.text.trim().length > 0 && commitBox.totalFilesCount > 0
+                && !(commitBox.sessionVm && commitBox.sessionVm.commitBox && commitBox.sessionVm.commitBox.isBusy)
             text: {
                 const staged = (commitBox.sessionVm && commitBox.sessionVm.workingTree) ? commitBox.sessionVm.workingTree.stagedCount : 0;
                 if (staged > 0) {
