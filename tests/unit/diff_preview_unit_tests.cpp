@@ -6,6 +6,8 @@
 #include "desktop/services/diff_image_provider.hpp"
 #include "desktop/services/external_open_policy.hpp"
 #include <QBuffer>
+#include <iostream>
+#include <fstream>
 #include <QQmlContext>
 #include <QTest>
 #include <QImage>
@@ -631,4 +633,78 @@ Window { width: 900; height: 600; visible: true
     QTest::qWait(50);
     CHECK(countViews("ImageDiffPreview") == 0); // released while the hex dump is shown
     CHECK(countViews("HexDiffView") == 1);
+}
+
+TEST_CASE("Markdown preview builds only the subtree of each block kind", "[viewmodel][diff][qml][perf]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    const std::string md =
+        "# Title\n\nA paragraph with **bold** and `code`.\n\n```cpp\nint main() { return 0; }\n```\n\n"
+        "> A quote\n\n- item one\n- item two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\nEnd paragraph.\n";
+    const auto mdRepo = std::filesystem::temp_directory_path() / "gf_md_probe";
+    std::filesystem::create_directories(mdRepo);
+    { std::ofstream(mdRepo / "README.md", std::ios::binary) << md; }
+    MockBlobGitOps mockOps;
+    mockOps.diffToReturn.oldPath = "README.md";
+    mockOps.diffToReturn.newPath = "README.md";
+    {
+        gf::git::bo::DiffHunk h;
+        h.oldStartLine = 0; h.oldCount = 0; h.newStartLine = 1;
+        int n = 0;
+        std::size_t pos = 0;
+        while (pos < md.size())
+        {
+            const auto nl = md.find('\n', pos);
+            const auto line = md.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+            h.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = ++n, .content = line});
+            pos = nl == std::string::npos ? md.size() : nl + 1;
+        }
+        h.newCount = n;
+        mockOps.diffToReturn.hunks.push_back(h);
+    }
+    mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = md, .totalSize = md.size()};
+    mockOps.blobsByRev[":0"] = gf::git::bo::FileBlob{.bytes = md, .totalSize = md.size()};
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    vm.setDefaultMarkdownRendered(true);
+    REQUIRE(vm.loadDiff(QString::fromStdString(mdRepo.string()),
+                        QStringLiteral("README.md"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+    vm.setMarkdownRendered(true);
+    QTest::qWait(100);
+    REQUIRE(vm.markdownBlocks().size() == 9); // heading, paragraph, code, quote, 2 list items, table, rule, paragraph
+
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("testDiff"), &vm);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+    QQmlComponent component(&engine);
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 900; height: 900; visible: true; color: "#080B10"
+    V.MarkdownPreviewView { objectName: "md"; anchors.fill: parent; diffViewer: testDiff } })")
+                          .arg(QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString())
+                          .toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(QTest::qWaitForWindowExposed(quickWindow));
+    QTest::qWait(300);
+    int items = 0;
+    int richTexts = 0;
+    std::function<void(QQuickItem*)> walk = [&](QQuickItem* it)
+    {
+        ++items;
+        if (it->property("textFormat").isValid() && it->property("textFormat").toInt() == Qt::RichText) ++richTexts;
+        for (auto* c : it->childItems()) walk(c);
+    };
+    walk(quickWindow->contentItem());
+    // Every block used to build the subtrees of all nine kinds (49 rich text documents and 659 items for
+    // this document); now only its own (11 and 309, same rendering)
+    INFO("items " << items << ", rich texts " << richTexts);
+    CHECK(richTexts <= 15);
+    CHECK(items <= 400);
 }
