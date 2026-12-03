@@ -13,21 +13,35 @@ Item {
 
     signal focusInputRequested()
 
+    // The dialogs remember the tab by its stable id, not by its position: tabs closed or reordered while a
+    // dialog is open would otherwise make it rename, recolor or close another tab
+    function tabIdAt(index) {
+        const tabs = dialogsRoot.terminalVm ? dialogsRoot.terminalVm.tabs : [];
+        return (index >= 0 && index < tabs.length) ? tabs[index].id : -1;
+    }
+    function indexOfTabId(tabId) {
+        const tabs = dialogsRoot.terminalVm ? dialogsRoot.terminalVm.tabs : [];
+        for (let i = 0; i < tabs.length; ++i) {
+            if (tabs[i].id === tabId) return i;
+        }
+        return -1;
+    }
+
     function openCloseRunning(index, title) {
-        closeRunningTabDialog.pendingTabIndex = index;
+        closeRunningTabDialog.pendingTabId = dialogsRoot.tabIdAt(index);
         closeRunningTabDialog.pendingTabTitle = title || "Terminal";
         closeRunningTabDialog.open();
     }
 
     function openRename(index, title, color) {
-        renameTabDialog.targetTabIndex = index;
+        renameTabDialog.targetTabId = dialogsRoot.tabIdAt(index);
         renameTabDialog.initialTitle = title || "Terminal";
         renameTabDialog.initialColor = color || "";
         renameTabDialog.open();
     }
 
     function openColorPicker(index, title, color) {
-        tabColorDialog.targetTabIndex = index;
+        tabColorDialog.targetTabId = dialogsRoot.tabIdAt(index);
         tabColorDialog.targetTabTitle = title || "Terminal";
         tabColorDialog.selectedColor = color || "";
         tabColorDialog.open();
@@ -36,7 +50,7 @@ Item {
     Dialog {
         id: closeRunningTabDialog
         objectName: "closeRunningTabDialog"
-        property int pendingTabIndex: -1
+        property int pendingTabId: -1
         property string pendingTabTitle: ""
 
         anchors.centerIn: Overlay.overlay
@@ -48,7 +62,7 @@ Item {
 
         onOpened: cancelCloseTabBtn.forceActiveFocus()
         onClosed: {
-            pendingTabIndex = -1;
+            pendingTabId = -1;
             if (dialogsRoot.terminalVm && dialogsRoot.terminalVm.isVisible) {
                 dialogsRoot.focusInputRequested();
             }
@@ -127,7 +141,7 @@ Item {
                     hoverTextColor: dialogsRoot.fluxTheme.selectionText
                     fontBold: true
                     onClicked: {
-                        const idx = closeRunningTabDialog.pendingTabIndex;
+                        const idx = dialogsRoot.indexOfTabId(closeRunningTabDialog.pendingTabId);
                         closeRunningTabDialog.close();
                         if (dialogsRoot.terminalVm && idx >= 0 && idx < dialogsRoot.terminalVm.tabs.length) {
                             dialogsRoot.terminalVm.closeTab(idx);
@@ -144,7 +158,7 @@ Item {
     Dialog {
         id: renameTabDialog
         objectName: "renameTabDialog"
-        property int targetTabIndex: -1
+        property int targetTabId: -1
         property string initialTitle: ""
         property string initialColor: ""
 
@@ -158,7 +172,7 @@ Item {
         function submitRename() {
             const trimmed = renameTabInput.text.trim();
             if (trimmed.length === 0) return;
-            const idx = targetTabIndex;
+            const idx = dialogsRoot.indexOfTabId(targetTabId);
             const nextColor = renameColorSwatches.selectedColor;
             close();
             if (dialogsRoot.terminalVm && idx >= 0) {
@@ -174,7 +188,7 @@ Item {
             renameTabInput.selectAll();
         }
         onClosed: {
-            targetTabIndex = -1;
+            targetTabId = -1;
             if (dialogsRoot.terminalVm && dialogsRoot.terminalVm.isVisible) {
                 dialogsRoot.focusInputRequested();
             }
@@ -276,7 +290,7 @@ Item {
     Dialog {
         id: tabColorDialog
         objectName: "tabColorDialog"
-        property int targetTabIndex: -1
+        property int targetTabId: -1
         property string targetTabTitle: ""
         property string selectedColor: ""
 
@@ -289,7 +303,7 @@ Item {
 
         onOpened: colorPickerSwatches.selectedColor = selectedColor
         onClosed: {
-            targetTabIndex = -1;
+            targetTabId = -1;
             if (dialogsRoot.terminalVm && dialogsRoot.terminalVm.isVisible) {
                 dialogsRoot.focusInputRequested();
             }
@@ -319,7 +333,7 @@ Item {
                     : dialogsRoot.defaultColorPalette
                 objectNamePrefix: "quickTabSwatch_"
                 onColorPicked: function (hexColor) {
-                    const idx = tabColorDialog.targetTabIndex;
+                    const idx = dialogsRoot.indexOfTabId(tabColorDialog.targetTabId);
                     tabColorDialog.close();
                     if (dialogsRoot.terminalVm && idx >= 0) {
                         dialogsRoot.terminalVm.setTabColor(idx, hexColor);

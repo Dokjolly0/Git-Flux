@@ -500,6 +500,8 @@ Rectangle {
     TerminalCompletionPopup {
         id: completionPopup
         completionModel: panelRoot.terminalVm ? panelRoot.terminalVm.completionModel : null
+        // Never over the pager, which owns the keyboard while open
+        visible: totalCount > 0 && !(panelRoot.terminalVm && panelRoot.terminalVm.pagerActive)
         enterWillComplete: Boolean(
             panelRoot.terminalVm &&
             panelRoot.terminalVm.hasCompletions &&
