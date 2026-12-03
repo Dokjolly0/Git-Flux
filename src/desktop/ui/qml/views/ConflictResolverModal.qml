@@ -8,8 +8,9 @@ Dialog {
     readonly property FluxTheme theme: FluxTheme {}
     title: qsTr("3-way conflict resolver")
     modal: true
-    width: 920
-    height: 650
+    // Never taller (or wider) than the window: the window's minimum height is 640
+    width: Math.min(920, Overlay.overlay ? Overlay.overlay.width - 32 : 920)
+    height: Math.min(650, Overlay.overlay ? Overlay.overlay.height - 32 : 650)
     padding: 16
     header: null
     anchors.centerIn: Overlay.overlay

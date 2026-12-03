@@ -235,3 +235,55 @@ Window { width: 600; height: 400; visible: true
     archive->setProperty("archiveFilterText", QString()); // another archive opens: the filter is reset
     CHECK(field->property("text").toString().isEmpty());
 }
+
+TEST_CASE("The clone dialog fits a window of the minimum height", "[qml][ui][layout]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+    QQmlApplicationEngine engine;
+    bootstrap.registerWithQml(engine);
+    engine.load(QUrl::fromLocalFile(QString::fromStdString(gf::tests::mainQmlPath().string())));
+    REQUIRE_FALSE(engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().front());
+    REQUIRE(window != nullptr);
+    window->resize(1000, 640);
+    window->show();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+
+    QQuickItem* hub = nullptr;
+    REQUIRE(gf::tests::waitUntil([&] { return (hub = gf::tests::findItemByType(window->contentItem(), "HomeHubView")) != nullptr; }));
+    QMetaObject::invokeMethod(hub, "openCloneModal");
+    QObject* modal = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]
+    {
+        for (auto* obj : window->findChildren<QObject*>())
+        {
+            if (QString::fromLatin1(obj->metaObject()->className()).startsWith(QLatin1String("CloneRepositoryModal")) &&
+                obj->property("visible").toBool())
+            {
+                modal = obj;
+                return true;
+            }
+        }
+        return false;
+    }));
+    // The tallest state: token editor, repository picker and SSH guide open
+    modal->setProperty("showTokenConfig", true);
+    modal->setProperty("showRepoPicker", true);
+    modal->setProperty("sshGuideExpanded", true);
+    QTest::qWait(300); // enter transition and layout
+    INFO("dialog height " << modal->property("height").toDouble());
+    CHECK(modal->property("height").toDouble() <= 640.0);
+    CHECK(modal->property("y").toDouble() >= 0.0);
+    // What does not fit scrolls instead of being squeezed or cut off
+    QObject* panel = nullptr;
+    for (auto* obj : window->findChildren<QObject*>())
+    {
+        if (obj->objectName() == QLatin1String("cloneRightPanel")) panel = obj;
+    }
+    REQUIRE(panel != nullptr);
+    INFO("panel " << panel->property("height").toDouble() << " content " << panel->property("contentHeight").toDouble());
+    CHECK(panel->property("contentHeight").toDouble() > panel->property("height").toDouble());
+}

@@ -11,6 +11,8 @@ Dialog {
     readonly property FluxClipboard clipboard: FluxClipboard {}
     title: qsTr("Clone repository")
     modal: true
+    // Fits the window (minimum height 640): the right panel scrolls when its content is taller
+    height: Math.min(implicitHeight, Overlay.overlay ? Overlay.overlay.height - 32 : implicitHeight)
     // While cloning the dialog stays open (no Escape, no click outside): closing it reset the clone state
     // under the running clone
     closePolicy: (root.effectiveHubVm && root.effectiveHubVm.isCloning)
@@ -253,6 +255,7 @@ Dialog {
         // ==========================================
         RowLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             spacing: 0
 
             // LEFT SIDEBAR: Stacked list of Git Servers/Providers
@@ -275,17 +278,23 @@ Dialog {
             // -------------------------------------------------------------
             // RIGHT MAIN CONTENT: Provider Details, Repositories & Path
             // -------------------------------------------------------------
-            Item {
+            Flickable {
+                id: rightContentFlick
+                objectName: "cloneRightPanel"
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 implicitHeight: rightContentLayout.implicitHeight + 24
+                contentWidth: width
+                contentHeight: rightContentLayout.implicitHeight + 24
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: FluxScrollBar {}
 
                 ColumnLayout {
                     id: rightContentLayout
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    anchors.topMargin: 12
-                    anchors.bottomMargin: 12
+                    x: 16
+                    y: 12
+                    width: rightContentFlick.width - 32
                     spacing: 10
 
                     CloneProviderHeaderCard {
