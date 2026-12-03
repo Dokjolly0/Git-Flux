@@ -10,6 +10,7 @@
 
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
+#include "support/qml_window_test_support.hpp"
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -123,6 +124,34 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
     CHECK(modal->property("areas").toList().size() == 4);
+}
+
+TEST_CASE("A settings page taller than the dialog scrolls inside it", "[unit][settings][qml]")
+{
+    // The Commits page outgrew the dialog: without a scrolling host its rows were squeezed together and
+    // drawn past the dialog
+    SettingsUiFixture fx;
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("commits")));
+
+    QQuickItem* flick = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        flick = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("settingsPageFlick"));
+        return flick != nullptr && flick->height() > 0 && flick->property("contentHeight").toReal() > 0;
+    }));
+    QTest::qWait(100);
+    CHECK(flick->clip());
+    // The page keeps its natural height (no squeezed rows) and the rest is reached by scrolling
+    CHECK(flick->property("contentHeight").toReal() > flick->height());
+    CHECK(flick->property("interactive").toBool());
 }
 
 TEST_CASE("Settings General page changes and persists the language", "[unit][settings][qml][i18n]")

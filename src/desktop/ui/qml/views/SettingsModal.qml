@@ -110,16 +110,35 @@ Dialog {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    Loader {
+                    // A page taller than the dialog scrolls instead of being squeezed (rows overlapping) or
+                    // drawn past the dialog. The shortcuts page scrolls its own list, so it fills the view.
+                    Flickable {
+                        id: pageFlick
+                        objectName: "settingsPageFlick"
                         anchors.fill: parent
                         anchors.margins: 20
-                        sourceComponent: {
-                            switch (root.currentArea) {
-                            case 0: return generalPageComponent;
-                            case 1: return appearancePageComponent;
-                            case 2: return commitsPageComponent;
-                            case 3: return shortcutsPageComponent;
-                            default: return generalPageComponent;
+                        clip: true
+                        contentWidth: width
+                        contentHeight: pageLoader.height
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentHeight > height
+                        ScrollBar.vertical: FluxScrollBar {}
+
+                        Loader {
+                            id: pageLoader
+                            readonly property bool scrollsItself: root.currentArea === 3
+                            width: pageFlick.width
+                            height: scrollsItself ? pageFlick.height
+                                : Math.max(pageFlick.height, item ? item.implicitHeight : 0)
+                            onSourceComponentChanged: pageFlick.contentY = 0
+                            sourceComponent: {
+                                switch (root.currentArea) {
+                                case 0: return generalPageComponent;
+                                case 1: return appearancePageComponent;
+                                case 2: return commitsPageComponent;
+                                case 3: return shortcutsPageComponent;
+                                default: return generalPageComponent;
+                                }
                             }
                         }
                     }
