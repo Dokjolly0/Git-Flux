@@ -80,13 +80,15 @@ Flickable {
                 RowLayout {
                     spacing: 6
                     RichPreviewPillButton {
-                        visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
+                        visible: metaRoot.hasViewer && metaRoot.diffViewer.canOpenExternally
+                            && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
                         iconName: "open-external"
                         text: qsTr("Before")
                         onClicked: if (metaRoot.diffViewer) metaRoot.diffViewer.openPreviewExternally("old")
                     }
                     RichPreviewPillButton {
-                        visible: metaRoot.hasViewer && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
+                        visible: metaRoot.hasViewer && metaRoot.diffViewer.canOpenExternally
+                            && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
                         iconName: "open-external"
                         text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? qsTr("After") : qsTr("Open in system")
                         active: true

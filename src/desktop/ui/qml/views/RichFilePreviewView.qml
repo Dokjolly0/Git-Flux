@@ -324,7 +324,9 @@ Rectangle {
 
                 // Open externally & reveal in folder
                 RichPreviewPillButton {
-                    visible: root.hasViewer && (root.diffViewer.hasNewBlob || root.diffViewer.hasOldBlob)
+                    // Executables and scripts are never handed to the shell (canOpenExternally)
+                    visible: root.hasViewer && root.diffViewer.canOpenExternally
+                        && (root.diffViewer.hasNewBlob || root.diffViewer.hasOldBlob)
                     iconName: "open-external"
                     text: qsTr("Open")
                     ToolTip.visible: hovered

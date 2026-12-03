@@ -107,6 +107,8 @@ namespace gf::desktop
         Q_PROPERTY(double imageDiffPercent READ imageDiffPercent NOTIFY diffLoaded)
         Q_PROPERTY(bool hasOldBlob READ hasOldBlob NOTIFY diffLoaded)
         Q_PROPERTY(bool hasNewBlob READ hasNewBlob NOTIFY diffLoaded)
+        /// Passive document format the OS may open (see services/external_open_policy.hpp)
+        Q_PROPERTY(bool canOpenExternally READ canOpenExternally NOTIFY diffLoaded)
         Q_PROPERTY(QString oldFileSizeText READ oldFileSizeText NOTIFY diffLoaded)
         Q_PROPERTY(QString newFileSizeText READ newFileSizeText NOTIFY diffLoaded)
         Q_PROPERTY(QString fileSizeDeltaText READ fileSizeDeltaText NOTIFY diffLoaded)
@@ -201,6 +203,7 @@ namespace gf::desktop
         [[nodiscard]] double imageDiffPercent() const noexcept { return m_imageDiffPercent; }
         [[nodiscard]] bool hasOldBlob() const noexcept { return m_hasOldBlob; }
         [[nodiscard]] bool hasNewBlob() const noexcept { return m_hasNewBlob; }
+        [[nodiscard]] bool canOpenExternally() const;
         [[nodiscard]] QString oldFileSizeText() const noexcept { return m_oldFileSizeText; }
         [[nodiscard]] QString newFileSizeText() const noexcept { return m_newFileSizeText; }
         [[nodiscard]] QString fileSizeDeltaText() const noexcept { return m_fileSizeDeltaText; }

@@ -1,6 +1,7 @@
 #include "desktop/viewmodels/diff_viewmodel_internal.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/diff_image_provider.hpp"
+#include "desktop/services/external_open_policy.hpp"
 
 #include "core/shared/utf8_path.hpp"
 #include "core/modules/git/bl/git_diff_service.hpp"
@@ -14,9 +15,12 @@
 #include <QFontDatabase>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QDateTime>
 #include <QUrl>
+#include <QUuid>
 #include <QVariantMap>
 #include <filesystem>
+#include <mutex>
 #include <QCoreApplication>
 
 namespace gf::desktop
@@ -217,6 +221,30 @@ namespace gf::desktop
         }
     }
 
+    namespace
+    {
+        /// Removes the extraction folders of earlier sessions (older than a day), once per process.
+        void purgeStalePreviewFolders(const QDir& root)
+        {
+            static std::once_flag once;
+            std::call_once(once, [&root]()
+            {
+                const QDateTime limit = QDateTime::currentDateTime().addDays(-1);
+                for (const QFileInfo& entry : root.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot))
+                {
+                    if (entry.lastModified() >= limit) continue;
+                    if (entry.isDir()) QDir(entry.absoluteFilePath()).removeRecursively();
+                    else QFile::remove(entry.absoluteFilePath());
+                }
+            });
+        }
+    } // namespace
+
+    bool DiffViewModel::canOpenExternally() const
+    {
+        return !m_filePath.isEmpty() && services::isSafeToOpenExternally(m_filePath.toStdString());
+    }
+
     void DiffViewModel::openPreviewExternally(const QString& side)
     {
         if (m_currentRepoPath.isEmpty() || m_filePath.isEmpty()) return;
@@ -225,6 +253,8 @@ namespace gf::desktop
         const std::string targetPath = wantOld
             ? (m_oldPath.isEmpty() ? m_filePath.toStdString() : m_oldPath.toStdString())
             : m_filePath.toStdString();
+        // The shell would run an executable or a script: only passive formats leave the app
+        if (!services::isSafeToOpenExternally(targetPath)) return;
         const auto repoFs = gf::core::utf8ToPath(m_currentRepoPath.toStdString());
 
         if (!wantOld && m_currentRevision.isEmpty() &&
@@ -245,7 +275,11 @@ namespace gf::desktop
         std::string fallbackRev;
         if (!m_currentRevision.isEmpty())
         {
-            primaryRev = wantOld ? (m_currentRevision.toStdString() + "^") : m_currentRevision.toStdString();
+            // A multi-commit diff ("range:<base>") compares with its base, not with the parent of the head
+            const std::string oldRev = m_lastScope.startsWith(QLatin1String("range:"))
+                ? m_lastScope.mid(6).toStdString()
+                : m_currentRevision.toStdString() + "^";
+            primaryRev = wantOld ? oldRev : m_currentRevision.toStdString();
         }
         else if (m_lastScope.compare(QStringLiteral("staged"), Qt::CaseInsensitive) == 0)
         {
@@ -272,15 +306,20 @@ namespace gf::desktop
                 if (!res || res->truncated) return {};
 
                 const QString tempBase = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-                QDir dir(tempBase + QStringLiteral("/git-flux-preview"));
-                if (!dir.exists()) (void)dir.mkpath(QStringLiteral("."));
+                const QDir root(tempBase + QStringLiteral("/git-flux-preview"));
+                purgeStalePreviewFolders(root);
+                // One folder per extraction: no clash between files of the same name from different
+                // revisions or repositories, and nothing predictable to pre-create
+                QDir dir(root.filePath(QUuid::createUuid().toString(QUuid::Id128)));
+                if (!dir.mkpath(QStringLiteral("."))) return {};
 
                 const QFileInfo fi(QString::fromUtf8(targetPath.data(), static_cast<qsizetype>(targetPath.size())));
                 const QString safeName = fi.fileName().isEmpty() ? QStringLiteral("preview.bin") : fi.fileName();
                 const QString outPath = dir.filePath(tag + QLatin1Char('_') + safeName);
                 QFile f(outPath);
-                if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return {};
-                f.write(res->bytes.data(), static_cast<qint64>(res->bytes.size()));
+                if (!f.open(QIODevice::NewOnly | QIODevice::WriteOnly)) return {};
+                const auto size = static_cast<qint64>(res->bytes.size());
+                if (f.write(res->bytes.data(), size) != size) return {};
                 f.close();
                 return outPath;
             },

@@ -4,6 +4,7 @@
 
 #include "desktop/services/diff_file_inspector.hpp"
 #include "desktop/services/diff_image_provider.hpp"
+#include "desktop/services/external_open_policy.hpp"
 #include <QBuffer>
 #include <QImage>
 
@@ -541,3 +542,35 @@ TEST_CASE("DiffViewModel and DiffFileInspector preview images, archives, and bin
     }
 }
 
+
+TEST_CASE("Only passive document formats are opened with the system application", "[viewmodel][diff][security]")
+{
+    using gf::desktop::services::isSafeToOpenExternally;
+
+    for (const char* ok : {"a/b/photo.PNG", "doc.pdf", "notes.md", "deck.pptx", "song.mp3", "font.woff2", "x.zip",
+                           R"(C:\repo\img.jpeg)"})
+    {
+        INFO(ok);
+        CHECK(isSafeToOpenExternally(ok));
+    }
+    // Executables, scripts, shortcuts, runnable archives, active documents, no or odd extension
+    for (const char* bad : {"setup.exe", "run.bat", "run.cmd", "x.ps1", "x.vbs", "x.js", "x.wsf", "x.hta", "x.lnk",
+                            "x.url", "x.scr", "x.msi", "x.jar", "x.apk", "x.reg", "x.cpl", "x.chm", "page.html",
+                            "macro.docm", "legacy.xls", "x.sh", "x.py", "x.appref-ms", "Makefile", "run.exe.",
+                            "run.exe ", "x.png:evil.exe", "dir.png/run.exe", ""})
+    {
+        INFO(bad);
+        CHECK_FALSE(isSafeToOpenExternally(bad));
+    }
+
+    MockBlobGitOps mockOps;
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    mockOps.diffToReturn.oldPath = "tools/setup.exe";
+    mockOps.diffToReturn.newPath = "tools/setup.exe";
+    mockOps.diffToReturn.isBinary = true;
+    REQUIRE(vm.loadDiff(QString::fromStdString(std::filesystem::temp_directory_path().string()),
+                        QStringLiteral("tools/setup.exe"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+    CHECK_FALSE(vm.canOpenExternally());
+}
