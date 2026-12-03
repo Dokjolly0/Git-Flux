@@ -13,6 +13,8 @@
 #include <fstream>
 #include <mutex>
 #include <thread>
+#include <vector>
+#include <cstddef>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -269,9 +271,11 @@ namespace gf::infra::terminal
                 res.finalWorkingDirectory = readAndCleanupCwdFile(m_cwdFilePath, !res.wasCancelled);
                 m_cwdFilePath.clear();
 
-                if (m_callbacks.onFinished)
+                // Called through a copy: the callback may drop the last reference to this handle, which
+                // destroys m_callbacks while the function would still be running
+                if (const auto onFinished = m_callbacks.onFinished)
                 {
-                    m_callbacks.onFinished(res);
+                    onFinished(res);
                 }
             }
 
@@ -383,11 +387,17 @@ namespace gf::infra::terminal
 
             [[nodiscard]] int waitForExitCode() const
             {
-                DWORD exitCode = 1;
-                if (m_process && m_process != INVALID_HANDLE_VALUE)
+                // Read under the lock like terminate() and closeOsHandles(), wait without holding it
+                HANDLE process = nullptr;
                 {
-                    WaitForSingleObject(m_process, INFINITE);
-                    GetExitCodeProcess(m_process, &exitCode);
+                    std::scoped_lock procLock(m_procMutex);
+                    process = m_process;
+                }
+                DWORD exitCode = 1;
+                if (process && process != INVALID_HANDLE_VALUE)
+                {
+                    WaitForSingleObject(process, INFINITE);
+                    GetExitCodeProcess(process, &exitCode);
                 }
                 return static_cast<int>(exitCode);
             }
@@ -410,7 +420,7 @@ namespace gf::infra::terminal
             HANDLE m_stdinWrite{nullptr};
             HANDLE m_stdoutRead{nullptr};
             HANDLE m_stderrRead{nullptr};
-            std::mutex m_procMutex;
+            mutable std::mutex m_procMutex;
         };
 #else
         class PosixTerminalProcessHandle final : public TerminalProcessHandleBase<PosixTerminalProcessHandle>
@@ -725,12 +735,36 @@ namespace gf::infra::terminal
                 SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info));
             }
 
-            STARTUPINFOW si{};
-            si.cb = sizeof(STARTUPINFOW);
-            si.dwFlags = STARTF_USESTDHANDLES;
-            si.hStdInput = stdinRead;
-            si.hStdOutput = stdoutWrite;
-            si.hStdError = stderrWrite;
+            STARTUPINFOEXW siEx{};
+            siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+            siEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+            siEx.StartupInfo.hStdInput = stdinRead;
+            siEx.StartupInfo.hStdOutput = stdoutWrite;
+            siEx.StartupInfo.hStdError = stderrWrite;
+
+            // Inherit only these three ends: without a handle list the shell also inherited every other
+            // inheritable handle of the app (pipes of git commands spawned at the same time), whose readers
+            // then never saw EOF while the shell lived
+            HANDLE inheritList[] = {stdinRead, stdoutWrite, stderrWrite};
+            SIZE_T attrListSize = 0;
+            InitializeProcThreadAttributeList(nullptr, 1, 0, &attrListSize);
+            std::vector<std::byte> attrListStorage(attrListSize);
+            auto* attrList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrListStorage.data());
+            bool hasAttrList = false;
+            if (attrListSize > 0 && InitializeProcThreadAttributeList(attrList, 1, 0, &attrListSize))
+            {
+                if (UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritList,
+                                              sizeof(inheritList), nullptr, nullptr))
+                {
+                    siEx.lpAttributeList = attrList;
+                    hasAttrList = true;
+                }
+                else
+                {
+                    DeleteProcThreadAttributeList(attrList);
+                }
+            }
+            if (!hasAttrList) siEx.StartupInfo.cb = sizeof(STARTUPINFOW);
 
             PROCESS_INFORMATION pi{};
             std::wstring envBlock = process::buildWindowsEnvironmentBlock(withTerminalEnvDefaults(extraEnv));
@@ -738,8 +772,11 @@ namespace gf::infra::terminal
 
             const BOOL created = CreateProcessW(
                 applicationPath.empty() ? nullptr : applicationPath.c_str(), cmdLine.data(),
-                nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
-                envBlock.data(), workDirW.c_str(), &si, &pi);
+                nullptr, nullptr, TRUE,
+                CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
+                    (hasAttrList ? EXTENDED_STARTUPINFO_PRESENT : 0),
+                envBlock.data(), workDirW.c_str(), &siEx.StartupInfo, &pi);
+            if (hasAttrList) DeleteProcThreadAttributeList(attrList);
 
             CloseHandle(stdinRead);
             CloseHandle(stdoutWrite);
@@ -758,7 +795,11 @@ namespace gf::infra::terminal
                                        std::to_string(err) + ").");
             }
 
-            if (job) AssignProcessToJobObject(job, pi.hProcess);
+            if (job && !AssignProcessToJobObject(job, pi.hProcess))
+            {
+                CloseHandle(job);
+                job = nullptr; // terminate() falls back to TerminateProcess
+            }
             ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
 
