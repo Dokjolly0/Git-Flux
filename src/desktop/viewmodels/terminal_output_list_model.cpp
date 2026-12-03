@@ -15,9 +15,12 @@ namespace gf::desktop
 {
     namespace
     {
-        std::unordered_map<QTextDocument*, TerminalOutputListModel*>& docOwnerRegistry()
+        /// Which model currently renders into each QML text document (one owner per document). Entries are
+        /// removed when the document or the model goes away, and owners are QPointers: a document reallocated
+        /// at the address of a destroyed one can never reach a dead model.
+        std::unordered_map<QTextDocument*, QPointer<TerminalOutputListModel>>& docOwnerRegistry()
         {
-            static std::unordered_map<QTextDocument*, TerminalOutputListModel*> registry;
+            static std::unordered_map<QTextDocument*, QPointer<TerminalOutputListModel>> registry;
             return registry;
         }
 
@@ -113,18 +116,22 @@ namespace gf::desktop
 
         m_attachedDoc = doc;
         reg[doc] = this;
+        m_docDestroyedConnection = connect(doc, &QObject::destroyed, this, [doc]()
+        {
+            docOwnerRegistry().erase(doc);
+        });
         doc->setDocumentMargin(4.0);
         syncFullDocument();
     }
 
     void TerminalOutputListModel::detachTextDocument()
     {
-        if (!m_attachedDoc) return;
-        auto& reg = docOwnerRegistry();
-        if (const auto it = reg.find(m_attachedDoc.data()); it != reg.end() && it->second == this)
+        disconnect(m_docDestroyedConnection);
+        // Also when m_attachedDoc is already null (document destroyed first): drop every entry of this model
+        std::erase_if(docOwnerRegistry(), [this](const auto& entry)
         {
-            reg.erase(it);
-        }
+            return entry.second.isNull() || entry.second.data() == this;
+        });
         m_attachedDoc = nullptr;
     }
 

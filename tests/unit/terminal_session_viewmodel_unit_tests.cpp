@@ -1,4 +1,8 @@
 #include "support/terminal_test_prelude.hpp"
+#include <QQuickTextDocument>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
 
 TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, completion chaining and git execution", "[viewmodels][terminal]")
 {
@@ -482,4 +486,45 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             REQUIRE(execRes.value(QStringLiteral("executeNow")).toBool());
         }
     }
+}
+
+TEST_CASE("TerminalOutputListModel forgets documents destroyed before it", "[viewmodel][terminal][lifetime]")
+{
+    ensureTerminalTestQtApp();
+    QQmlEngine engine;
+    const auto makeEdit = [&engine]()
+    {
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }", QUrl());
+        auto* edit = qobject_cast<QQuickItem*>(component.create());
+        REQUIRE(edit != nullptr);
+        return edit;
+    };
+    const auto docOf = [](QQuickItem* edit)
+    {
+        return edit->property("textDocument").value<QQuickTextDocument*>();
+    };
+
+    // The document dies first (QML deleted the view), then the model
+    auto* first = makeEdit();
+    auto modelA = std::make_unique<gf::desktop::TerminalOutputListModel>();
+    modelA->attachTextDocument(docOf(first));
+    delete first;
+    modelA.reset();
+
+    // Many new documents (one may reuse the old address) attach to new models: no stale owner is called
+    std::vector<std::unique_ptr<gf::desktop::TerminalOutputListModel>> models;
+    std::vector<QQuickItem*> edits;
+    for (int i = 0; i < 20; ++i)
+    {
+        edits.push_back(makeEdit());
+        models.push_back(std::make_unique<gf::desktop::TerminalOutputListModel>());
+        models.back()->attachTextDocument(docOf(edits.back()));
+    }
+    // A second model taking a document over detaches the first one
+    gf::desktop::TerminalOutputListModel takeover;
+    takeover.attachTextDocument(docOf(edits.front()));
+    models.clear();
+    for (auto* e : edits) delete e;
+    SUCCEED("no access to destroyed models or documents");
 }
