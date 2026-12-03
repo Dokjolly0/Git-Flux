@@ -55,3 +55,24 @@ revision makes `git diff`/`git show` write a file.
   used only for untracked content, and a removal counts as done only when the path is really gone.
 - Tests: `tests/integration/staging_integration_tests.cpp` ("Discard and conflict writes never fake success nor
   leave the repository").
+
+## Saved provider tokens (`CryptoVault`)
+
+Tokens are stored in SQLite encrypted with AES-256-GCM; the key is derived (PBKDF2-HMAC-SHA256, Argon2id
+accepted on decryption) from a per-user master secret kept in `~/.local/share/GitFlux/.vault_key`.
+
+- Windows: the master secret is encrypted with DPAPI for the current user (`dpapi:<hex>` in the file); a key file
+  written in clear by an older version is protected in place on first use. Other platforms: the file is created
+  with mode `0600` from the first byte (`O_EXCL`), no window where it is readable by others. (macOS Keychain and
+  Linux Secret Service are not used yet.)
+- The key file is never truncated or regenerated when it exists but cannot be read or parsed (antivirus lock,
+  corruption, another user): encryption and decryption fail with an error instead, so saved tokens are not lost.
+  A new key is created exclusively; if another instance created one meanwhile, that one is used. An empty file
+  (a creation that never completed) is replaced.
+- Decryption requires the exact sizes (salt 16, IV 12, tag 16 bytes): OpenSSL alone accepts GCM tags down to 4
+  bytes. Hex parsing is strict. Random bytes come only from OpenSSL (`RAND_bytes`); there is no fallback to
+  `std::random_device`.
+- Derived keys and decrypted buffers are wiped with `OPENSSL_cleanse`; the cached master secret is wiped when the
+  vault is destroyed.
+- Tests: `tests/unit/crypto_and_profiles_unit_tests.cpp` (key persistence, legacy migration, corrupted file kept,
+  truncated GCM components, strict hex).

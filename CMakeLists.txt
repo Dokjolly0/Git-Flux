@@ -203,6 +203,10 @@ target_link_libraries(gf_persistence_sqlite PUBLIC
         gf_sqlite3
         OpenSSL::Crypto
 )
+if (WIN32)
+    # CryptoVault protects the master key with DPAPI (CryptProtectData)
+    target_link_libraries(gf_persistence_sqlite PRIVATE crypt32)
+endif ()
 gf_apply_compiler_warnings(gf_persistence_sqlite)
 
 # ==============================================================================

@@ -6,6 +6,8 @@
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 TEST_CASE (
 "CryptoVault: Argon2id KDF + AES-256-GCM encryption and decryption"
@@ -39,6 +41,94 @@ TEST_CASE (
     tamperedSecret.ciphertextHex[0] = tamperedSecret.ciphertextHex[0] == 'a' ? 'b' : 'a';
     auto tamperedRes = gf::infra::security::CryptoVault::decryptWithMasterSecret(tamperedSecret, masterSecret);
     CHECK(!tamperedRes.has_value());
+}
+
+TEST_CASE("CryptoVault keeps its master key safe and never replaces an unreadable one", "[crypto][security]")
+{
+    namespace fs = std::filesystem;
+    using gf::infra::security::CryptoVault;
+    const fs::path dir = fs::temp_directory_path() / "gf_vault_key_test";
+    fs::remove_all(dir);
+    const fs::path keyFile = dir / ".vault_key";
+    const auto readKeyFile = [&]
+    {
+        std::ifstream in(keyFile, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+
+    SECTION("A new key is created once and decrypts across instances")
+    {
+        gf::core::git::bo::EncryptedSecret secret;
+        {
+            CryptoVault vault(dir);
+            auto enc = vault.encrypt("ghp_token");
+            REQUIRE(enc.has_value());
+            secret = *enc;
+        }
+        const std::string stored = readKeyFile();
+        REQUIRE_FALSE(stored.empty());
+#ifdef _WIN32
+        CHECK(stored.starts_with("dpapi:")); // not readable by another user or machine
+#endif
+        CryptoVault again(dir);
+        auto dec = again.decrypt(secret);
+        REQUIRE(dec.has_value());
+        CHECK(*dec == "ghp_token");
+        CHECK(readKeyFile() == stored);
+    }
+
+    SECTION("A key written in clear by an older version still works (and is protected on Windows)")
+    {
+        const std::string legacy(64, 'a');
+        fs::create_directories(dir);
+        std::ofstream(keyFile, std::ios::binary) << legacy;
+        auto secret = CryptoVault::encryptWithMasterSecret("old token", legacy);
+        REQUIRE(secret.has_value());
+
+        CryptoVault vault(dir);
+        auto dec = vault.decrypt(*secret);
+        REQUIRE(dec.has_value());
+        CHECK(*dec == "old token");
+#ifdef _WIN32
+        CHECK(readKeyFile().starts_with("dpapi:"));
+        CryptoVault after(dir);
+        CHECK(after.decrypt(*secret).value_or("") == "old token");
+#endif
+    }
+
+    SECTION("A corrupted key file is an error, not a reason to overwrite it")
+    {
+        fs::create_directories(dir);
+        std::ofstream(keyFile, std::ios::binary) << "dpapi:zz-not-a-key";
+        CryptoVault vault(dir);
+        CHECK_FALSE(vault.encrypt("x").has_value());
+        CHECK(readKeyFile() == "dpapi:zz-not-a-key");
+    }
+    fs::remove_all(dir);
+}
+
+TEST_CASE("CryptoVault rejects truncated GCM components and loose hex", "[crypto][security]")
+{
+    using gf::infra::security::CryptoVault;
+    const std::string master = "vault-master-secret-for-tests-0001";
+    auto enc = CryptoVault::encryptWithMasterSecret("secret value", master);
+    REQUIRE(enc.has_value());
+
+    auto shortTag = *enc;
+    shortTag.tagHex = shortTag.tagHex.substr(0, 8); // 4-byte tag, accepted by OpenSSL itself
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(shortTag, master).has_value());
+    auto longIv = *enc;
+    longIv.ivHex += "00000000";
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(longIv, master).has_value());
+    auto shortSalt = *enc;
+    shortSalt.saltHex = shortSalt.saltHex.substr(0, 16);
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(shortSalt, master).has_value());
+
+    CHECK(CryptoVault::fromHex("+a").empty());
+    CHECK(CryptoVault::fromHex("-1").empty());
+    CHECK(CryptoVault::fromHex(" a").empty());
+    CHECK(CryptoVault::fromHex("zz").empty());
+    CHECK(CryptoVault::fromHex("0aFf") == std::vector<unsigned char>{0x0a, 0xff});
 }
 
 TEST_CASE (
