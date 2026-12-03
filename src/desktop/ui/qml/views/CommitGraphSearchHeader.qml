@@ -83,7 +83,7 @@ ColumnLayout {
                     }
                 }
                 // Escape clears the search; on an empty field it goes on to the panel
-                // (closes the diff, then leaves the file history).
+                // (closes the diff, or leaves the file history).
                 Keys.onEscapePressed: function (event) {
                     const hadText = text.length > 0;
                     text = "";

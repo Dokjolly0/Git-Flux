@@ -665,15 +665,22 @@ Rectangle {
         } else if (fileHistoryModal.visible) {
             fileHistoryModal.close();
             event.accepted = true;
+        } else if (root.branchManager && root.branchManager.fileHistoryPath !== "") {
+            // In a file history the file's diff is the content itself: Escape clears a search first,
+            // then leaves the history in one go (diff included).
+            if (commitGraphTable.filterTextLength > 0) {
+                commitGraphTable.clearFilterText();
+            } else {
+                if (root.isDiffOpen) root.closeFileDiff();
+                root.branchManager.clearFileHistory();
+                root.autoSelectFirstCommit();
+            }
+            event.accepted = true;
         } else if (root.isDiffOpen) {
             root.closeFileDiff();
             event.accepted = true;
         } else if (commitGraphTable.filterTextLength > 0) {
             commitGraphTable.clearFilterText();
-            event.accepted = true;
-        } else if (root.branchManager && root.branchManager.fileHistoryPath !== "") {
-            root.branchManager.clearFileHistory();
-            root.autoSelectFirstCommit();
             event.accepted = true;
         }
     }

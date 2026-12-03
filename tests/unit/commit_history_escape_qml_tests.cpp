@@ -1,4 +1,4 @@
-// Escape in the real main window: closes the diff, clears the search, leaves the file history.
+// Escape in the real main window: closes the diff, clears the search, leaves the file history (with its diff).
 // A window-level Shortcut or a Keys handler accepting the key by default once swallowed every Escape.
 #include <catch2/catch_test_macros.hpp>
 
@@ -128,26 +128,57 @@ TEST_CASE("Escape closes the diff, clears the search and leaves the file history
         CHECK_FALSE(isDiffOpen());
     }
 
-    SECTION("file history: diff, then search, then the history")
+    SECTION("file history: one Escape leaves the history and its diff")
     {
         session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
         REQUIRE(waitUntil([&]() { return !session.branchManager()->fileHistoryPath().isEmpty(); }));
         REQUIRE(waitUntil(isDiffOpen)); // the history opens on its file's diff
         QTest::qWait(200);
         escape();
+        CHECK(session.branchManager()->fileHistoryPath().isEmpty());
         CHECK_FALSE(isDiffOpen());
+        QTest::qWait(200);
+        CHECK_FALSE(isDiffOpen()); // nothing reopens it once out of the history
+    }
+
+    SECTION("file history: Escape clears the search first, then leaves the history")
+    {
+        session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
+        REQUIRE(waitUntil([&]() { return !session.branchManager()->fileHistoryPath().isEmpty(); }));
+        REQUIRE(waitUntil(isDiffOpen));
+        QTest::qWait(200);
 
         QMetaObject::invokeMethod(panel, "focusCommitSearch");
         QTest::qWait(100);
         for (const char c : {'c', 'o', 'm'}) QTest::keyClick(window, c);
         REQUIRE(waitUntil([&]() { return !history->property("searchFilter").toString().isEmpty(); }));
         QTest::qWait(100);
-        CHECK_FALSE(isDiffOpen()); // typing does not reopen the diff
         escape();
         CHECK(history->property("searchFilter").toString().isEmpty());
         CHECK_FALSE(session.branchManager()->fileHistoryPath().isEmpty());
 
         escape(); // empty search field: Escape goes on to the panel
         CHECK(session.branchManager()->fileHistoryPath().isEmpty());
+        CHECK_FALSE(isDiffOpen());
+    }
+
+    SECTION("file history: a search is cleared first even with the focus in the diff")
+    {
+        session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
+        REQUIRE(waitUntil([&]() { return !session.branchManager()->fileHistoryPath().isEmpty(); }));
+        REQUIRE(waitUntil(isDiffOpen));
+        QTest::qWait(200);
+        QMetaObject::invokeMethod(panel, "focusCommitSearch");
+        QTest::qWait(50);
+        for (const char c : {'c', 'o', 'm'}) QTest::keyClick(window, c);
+        REQUIRE(waitUntil([&]() { return !history->property("searchFilter").toString().isEmpty(); }));
+        QMetaObject::invokeMethod(panel, "forceActiveFocus"); // as after a click in the diff
+        QTest::qWait(100);
+        escape();
+        CHECK(history->property("searchFilter").toString().isEmpty());
+        CHECK_FALSE(session.branchManager()->fileHistoryPath().isEmpty());
+        escape();
+        CHECK(session.branchManager()->fileHistoryPath().isEmpty());
+        CHECK_FALSE(isDiffOpen());
     }
 }
