@@ -5,8 +5,12 @@ import "../themes"
 
 Dialog {
     id: root
+    // The context property is absent where the dialog is loaded on its own (tests, previews): no ReferenceError
+    readonly property var batchVm: (typeof batchOperationsVm !== "undefined") ? batchOperationsVm : null
+    // Stays open while the batch runs: closing it hid the progress of an operation still going on
+    closePolicy: (root.batchVm && root.batchVm.isRunning) ? Popup.NoAutoClose : Popup.CloseOnEscape
     readonly property FluxTheme theme: FluxTheme {}
-    title: batchOperationsVm ? batchOperationsVm.currentOperationName : qsTr("Batch operation")
+    title: root.batchVm ? root.batchVm.currentOperationName : qsTr("Batch operation")
     modal: true
     width: 620
     height: 490
@@ -30,21 +34,21 @@ Dialog {
                 width: 38
                 height: 38
                 radius: 12
-                color: batchOperationsVm && batchOperationsVm.isRunning
+                color: root.batchVm && root.batchVm.isRunning
                     ? root.theme.surfaceGlass
-                    : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? root.theme.dangerBg : root.theme.successBg)
-                border.color: batchOperationsVm && batchOperationsVm.isRunning
+                    : (root.batchVm && root.batchVm.failedCount > 0 ? root.theme.dangerBg : root.theme.successBg)
+                border.color: root.batchVm && root.batchVm.isRunning
                     ? root.theme.borderFocus
-                    : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? root.theme.danger : root.theme.success)
+                    : (root.batchVm && root.batchVm.failedCount > 0 ? root.theme.danger : root.theme.success)
 
                 FluxIcon {
                     anchors.centerIn: parent
                     theme: root.theme
-                    name: batchOperationsVm && batchOperationsVm.isRunning ? "loading"
-                        : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? "warning" : "success")
+                    name: root.batchVm && root.batchVm.isRunning ? "loading"
+                        : (root.batchVm && root.batchVm.failedCount > 0 ? "warning" : "success")
                     size: 20
-                    color: batchOperationsVm && batchOperationsVm.isRunning ? root.theme.borderFocus
-                        : (batchOperationsVm && batchOperationsVm.failedCount > 0 ? root.theme.danger : root.theme.success)
+                    color: root.batchVm && root.batchVm.isRunning ? root.theme.borderFocus
+                        : (root.batchVm && root.batchVm.failedCount > 0 ? root.theme.danger : root.theme.success)
                 }
             }
 
@@ -53,14 +57,14 @@ Dialog {
                 spacing: 2
 
                 Text {
-                    text: batchOperationsVm ? batchOperationsVm.currentOperationName : qsTr("Multi-repository operation")
+                    text: root.batchVm ? root.batchVm.currentOperationName : qsTr("Multi-repository operation")
                     color: root.theme.textPrimary
                     font.bold: true
                     font.pixelSize: 15
                 }
 
                 Text {
-                    text: batchOperationsVm ? batchOperationsVm.statusMessage : ""
+                    text: root.batchVm ? root.batchVm.statusMessage : ""
                     color: root.theme.textSecondary
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -81,6 +85,7 @@ Dialog {
                 textColor: root.theme.textSecondary
                 hoverTextColor: root.theme.textPrimary
                 fontBold: true
+                enabled: !(root.batchVm && root.batchVm.isRunning)
                 onClicked: root.close()
             }
         }
@@ -95,9 +100,9 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: batchOperationsVm && batchOperationsVm.isRunning
-                        ? qsTr("Progress (%1 of %2 repositories)").arg(batchOperationsVm.completedRepos).arg(batchOperationsVm.totalRepos)
-                        : qsTr("Completed: %1 succeeded, %2 failed").arg((batchOperationsVm ? batchOperationsVm.succeededCount : 0)).arg((batchOperationsVm ? batchOperationsVm.failedCount : 0))
+                    text: root.batchVm && root.batchVm.isRunning
+                        ? qsTr("Progress (%1 of %2 repositories)").arg(root.batchVm.completedRepos).arg(root.batchVm.totalRepos)
+                        : qsTr("Completed: %1 succeeded, %2 failed").arg((root.batchVm ? root.batchVm.succeededCount : 0)).arg((root.batchVm ? root.batchVm.failedCount : 0))
                     color: root.theme.textSecondary
                     font.pixelSize: 12
                 }
@@ -105,7 +110,7 @@ Dialog {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: (batchOperationsVm ? batchOperationsVm.progressPercentage : 0) + "%"
+                    text: (root.batchVm ? root.batchVm.progressPercentage : 0) + "%"
                     color: root.theme.borderFocus
                     font.bold: true
                     font.pixelSize: 12
@@ -117,7 +122,7 @@ Dialog {
                 Layout.fillWidth: true
                 from: 0
                 to: 100
-                value: batchOperationsVm ? batchOperationsVm.progressPercentage : 0
+                value: root.batchVm ? root.batchVm.progressPercentage : 0
 
                 background: Rectangle {
                     implicitHeight: 8
@@ -168,7 +173,7 @@ Dialog {
                 flickDeceleration: 1000
                 ScrollBar.vertical: FluxScrollBar {
                 }
-                model: batchOperationsVm ? batchOperationsVm.lastReportItems : []
+                model: root.batchVm ? root.batchVm.lastReportItems : []
 
                 delegate: Rectangle {
                     width: resultsList.width
@@ -220,7 +225,7 @@ Dialog {
                 Text {
                     anchors.centerIn: parent
                     visible: resultsList.count === 0
-                    text: batchOperationsVm && batchOperationsVm.isRunning ? qsTr("Processing...") : qsTr("No recent operations.")
+                    text: root.batchVm && root.batchVm.isRunning ? qsTr("Processing...") : qsTr("No recent operations.")
                     color: root.theme.textMuted
                     font.pixelSize: 12
                 }
@@ -239,7 +244,7 @@ Dialog {
             }
 
             FluxActionButton {
-                visible: batchOperationsVm && batchOperationsVm.isRunning
+                visible: root.batchVm && root.batchVm.isRunning
                 text: qsTr("Cancel")
                 Layout.preferredHeight: 34
                 baseColor: root.theme.dangerBg
@@ -250,14 +255,14 @@ Dialog {
                 fontPixelSize: 12
                 fontBold: true
                 onClicked: {
-                    if (batchOperationsVm) {
-                        batchOperationsVm.cancelCurrentOperation()
+                    if (root.batchVm) {
+                        root.batchVm.cancelCurrentOperation()
                     }
                 }
             }
 
             FluxActionButton {
-                visible: !batchOperationsVm || !batchOperationsVm.isRunning
+                visible: !root.batchVm || !root.batchVm.isRunning
                 text: qsTr("Close")
                 Layout.preferredHeight: 34
                 leftPadding: 16
