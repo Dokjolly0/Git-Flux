@@ -5,6 +5,8 @@
 
 #include <expected>
 #include <filesystem>
+#include <optional>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +25,28 @@ namespace gf::git::bl
         /// Returns commit history with pagination and filtering options.
         [[nodiscard]] std::expected<std::vector<bo::GitCommitLogItem>, ports::GitOpsError>
         getCommitHistory(const std::filesystem::path& repoPath, const bo::CommitLogOptions& options = {}) const;
+
+        /// History of a block of lines (`git log -L`), streamed to `onCommit` newest first (see the port).
+        [[nodiscard]] std::expected<void, ports::GitOpsError>
+        getLineHistory(const std::filesystem::path& repoPath,
+                       const bo::LineHistoryOptions& options,
+                       const std::function<void(bo::LineHistoryCommit&&)>& onCommit,
+                       std::stop_token stopToken = {}) const;
+
+        /// Lines `startLine`-`endLine` of the index version of `filePath`, as lines of the HEAD version (through
+        /// the staged diff). nullopt: none of them exists in HEAD (added in the index or the working tree).
+        [[nodiscard]] std::expected<std::optional<std::pair<int, int>>, ports::GitOpsError>
+        mapIndexRangeToHead(const std::filesystem::path& repoPath,
+                            const std::string& filePath,
+                            int startLine,
+                            int endLine) const;
+
+        /// File history from `startRevision` with the file's path in each commit (renames followed).
+        [[nodiscard]] std::expected<std::vector<bo::FileHistoryCommit>, ports::GitOpsError>
+        getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                const std::string& startRevision,
+                                const std::string& filePath,
+                                std::stop_token stopToken = {}) const;
 
         /// Returns the list of files modified, added, deleted, or renamed by a commit.
         [[nodiscard]] std::expected<std::vector<bo::CommitFileChange>, ports::GitOpsError>

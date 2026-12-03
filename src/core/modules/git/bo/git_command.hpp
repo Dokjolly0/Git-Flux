@@ -30,6 +30,9 @@ namespace gf::git::bo
         /// Extra environment variables for this process only (e.g. one-shot credentials read by
         /// a credential helper, so secrets never appear on the command line).
         std::vector<std::pair<std::string, std::string>> extraEnvironment{};
+        /// False: stdout goes only to `onStdoutChunk` and GitProcessResult::stdoutBytes stays empty, so a
+        /// large output parsed on the fly (e.g. `git log -L` patches) is never held in memory as a whole.
+        bool captureStdout = true;
     };
 
     struct GitProcessResult

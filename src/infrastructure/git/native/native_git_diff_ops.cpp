@@ -504,6 +504,28 @@ namespace gf::infra::git
     }
 
     std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                                                   const std::string& commitSha,
+                                                   const std::string& filePath,
+                                                   const int startLine,
+                                                   const int endLine)
+    {
+        if (commitSha.empty() || filePath.empty() || startLine <= 0 || endLine < startLine)
+        {
+            return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
+        }
+        // -L ignores -U<n>: the hunk is exactly the block, as it was in this commit
+        return detail::parseSingleFileDiff(
+            m_executor, repoPath,
+            {
+                "log", "-n", "1",
+                "-L" + std::to_string(startLine) + "," + std::to_string(endLine) + ":" + filePath,
+                "--format=", "--no-color", "--no-ext-diff", "--no-textconv", commitSha
+            },
+            filePath, "git log -L", "git log -L");
+    }
+
+    std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::getCommitRangeFileDiffWithContext(const std::filesystem::path& repoPath,
                                                               const std::string& baseRevision,
                                                               const std::string& headSha,

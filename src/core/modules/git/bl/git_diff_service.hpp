@@ -67,6 +67,15 @@ namespace gf::git::bl
                           const std::string& filePath,
                           int contextLines) const;
 
+        /// Diff of a commit restricted to the block `startLine`-`endLine` of `filePath` in that commit
+        /// (`git log -L -n 1`; exact block, no context lines).
+        [[nodiscard]] std::expected<bo::FileDiff, ports::GitOpsError>
+        getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                               const std::string& commitSha,
+                               const std::string& filePath,
+                               int startLine,
+                               int endLine) const;
+
         /// Extracts the cumulative diff for a single file across a revision range (`baseRevision..headSha`).
         [[nodiscard]] std::expected<bo::FileDiff, ports::GitOpsError>
         getCommitRangeFileDiff(const std::filesystem::path& repoPath,

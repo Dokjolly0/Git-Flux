@@ -13,6 +13,8 @@
 
 #include <expected>
 #include <filesystem>
+#include <functional>
+#include <stop_token>
 #include <string>
 #include <vector>
 
@@ -147,6 +149,22 @@ namespace gf::git::ports
             return getCommitFileDiff(repoPath, commitSha, filePath);
         }
 
+        /// Diff of `commitSha` restricted to the block `startLine`-`endLine` of `filePath` in that commit
+        /// (`git log -L -n 1`). The block is exact: `-L` takes no context lines.
+        [[nodiscard]] virtual std::expected<bo::FileDiff, GitOpsError>
+        getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                               const std::string& commitSha,
+                               const std::string& filePath,
+                               const int startLine,
+                               const int endLine)
+        {
+            (void)repoPath;
+            (void)commitSha;
+            (void)startLine;
+            (void)endLine;
+            return bo::FileDiff{.oldPath = filePath, .newPath = filePath};
+        }
+
         /// Retrieves aggregated and per-commit file changes across multiple selected commits.
         /// When `isContiguousRange` is true and `baseRevision`/`headSha` are non-empty, aggregated
         /// files reflect the net diff `baseRevision..headSha` while still populating per-commit attribution.
@@ -263,6 +281,37 @@ namespace gf::git::ports
         [[nodiscard]] virtual std::expected<std::vector<bo::GitCommitLogItem>, GitOpsError>
         getCommitLog(const std::filesystem::path& repoPath,
                      const bo::CommitLogOptions& options) = 0;
+
+        /// History of a block of lines (`git log -L`), newest first. `onCommit` runs on the calling thread
+        /// as each commit is parsed: the patches are never held in memory. Stopping `stopToken` ends git
+        /// (the result is then an error of kind ExecutionFailed, which callers that stopped ignore).
+        [[nodiscard]] virtual std::expected<void, GitOpsError>
+        getLineHistory(const std::filesystem::path& repoPath,
+                       const bo::LineHistoryOptions& options,
+                       const std::function<void(bo::LineHistoryCommit&&)>& onCommit,
+                       std::stop_token stopToken)
+        {
+            (void)repoPath;
+            (void)options;
+            (void)onCommit;
+            (void)stopToken;
+            return {};
+        }
+
+        /// File history from `startRevision` (`git log --follow --date-order --name-only`), newest first,
+        /// with the file's path in each commit.
+        [[nodiscard]] virtual std::expected<std::vector<bo::FileHistoryCommit>, GitOpsError>
+        getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                const std::string& startRevision,
+                                const std::string& filePath,
+                                std::stop_token stopToken)
+        {
+            (void)repoPath;
+            (void)startRevision;
+            (void)filePath;
+            (void)stopToken;
+            return std::vector<bo::FileHistoryCommit>{};
+        }
 
         /// Returns the list of tracked files in the repository (`git ls-files`).
         [[nodiscard]] virtual std::expected<std::vector<std::string>, GitOpsError>

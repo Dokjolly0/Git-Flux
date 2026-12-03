@@ -5,7 +5,9 @@
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <chrono>
+#include <stop_token>
 #include <filesystem>
 #include <fstream>
 
@@ -395,5 +397,144 @@ TEST_CASE("Multi-commit changes summary and range diff across real Git repositor
         }
         CHECK(foundFeat);
         CHECK(foundShared);
+    }
+}
+
+TEST_CASE("Line history follows a block through moves, renames and merges", "[integration][history][linehistory]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    const auto gitExe = gitDiscovery->directBinaryPath.empty()
+                            ? gitDiscovery->discoveredInPath
+                            : gitDiscovery->directBinaryPath;
+    gf::infra::git::NativeGitCommandExecutor executor(gitExe);
+    gf::infra::git::NativeRepositoryGitOps gitOps(executor);
+    gf::git::bl::GitHistoryService historyService(gitOps);
+    gf::git::bl::GitDiffService diffService(gitOps);
+    HistoryTestSandbox sandbox;
+
+    const auto git = [&](std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = sandbox.root});
+        REQUIRE(res.has_value());
+        REQUIRE(res->exitCode == 0);
+        return res->stdoutBytes;
+    };
+    const auto lines = [](const std::vector<std::string>& l)
+    {
+        std::string s;
+        for (const auto& x : l) s += x + "\n";
+        return s;
+    };
+    std::vector<std::string> content{"line1", "line2", "line3", "line4", "line5", "line6", "line7", "line8"};
+
+    git({"init", "-b", "main"});
+    git({"config", "user.name", "Tester Bot"});
+    git({"config", "user.email", "tester@gitflux.local"});
+    git({"config", "core.autocrlf", "false"});
+
+    sandbox.writeFile("a.txt", lines(content));
+    git({"add", "."});
+    git({"commit", "-m", "c1 create"});
+    content[4] = "line5-v2";
+    sandbox.writeFile("a.txt", lines(content));
+    git({"commit", "-am", "c2 inside the block"});
+    content.insert(content.begin(), {"top1", "top2", "top3"}); // block 4-6 moves to 7-9
+    sandbox.writeFile("a.txt", lines(content));
+    git({"commit", "-am", "c3 above the block"});
+    content[8] = "line6-v2";
+    sandbox.writeFile("a.txt", lines(content));
+    git({"commit", "-am", "c4 inside the block"});
+    git({"mv", "a.txt", "b.txt"});
+    git({"commit", "-m", "c5 rename"});
+    sandbox.writeFile("other.txt", "x\n");
+    git({"add", "."});
+    git({"commit", "-m", "c6 other file"});
+
+    std::vector<gf::git::bo::LineHistoryCommit> commits;
+    const auto collect = [&commits](gf::git::bo::LineHistoryCommit&& c) { commits.push_back(std::move(c)); };
+
+    SECTION("only the commits that touched the block, with its position in each")
+    {
+        const auto res = historyService.getLineHistory(sandbox.root, {.path = "b.txt", .startLine = 7, .endLine = 9, .startRevision = "HEAD"}, collect);
+        REQUIRE(res.has_value());
+        REQUIRE(commits.size() == 3);
+        CHECK(commits[0].commit.subject == "c4 inside the block");
+        CHECK(commits[0].path == "a.txt"); // before the rename
+        CHECK(commits[0].startLine == 7);
+        CHECK(commits[0].endLine == 9);
+        CHECK(commits[0].additions == 1);
+        CHECK(commits[0].deletions == 1);
+        CHECK(commits[1].commit.subject == "c2 inside the block");
+        CHECK(commits[1].startLine == 4); // before the lines inserted above
+        CHECK(commits[1].endLine == 6);
+        CHECK(commits[2].commit.subject == "c1 create");
+        CHECK(commits[2].additions == 3);
+
+        // The restricted diff of one commit is exactly the block
+        const auto diff = diffService.getCommitLineRangeDiff(sandbox.root, commits[0].commit.sha, "a.txt", 7, 9);
+        REQUIRE(diff.has_value());
+        REQUIRE(diff->hunks.size() == 1);
+        CHECK(diff->hunks[0].newStartLine == 7);
+        CHECK(diff->hunks[0].newCount == 3);
+        CHECK(diff->additionsCount == 1);
+    }
+
+    SECTION("a merge that touched the block is listed")
+    {
+        git({"checkout", "-b", "feat", "HEAD~1"});
+        auto feat = content;
+        feat[6] = "line4-feat";
+        sandbox.writeFile("b.txt", lines(feat));
+        git({"commit", "-am", "f1 on a branch"});
+        git({"checkout", "main"});
+        content[8] = "line6-main";
+        sandbox.writeFile("b.txt", lines(content));
+        git({"commit", "-am", "c7 on main"});
+        git({"merge", "--no-edit", "feat"});
+
+        const auto res = historyService.getLineHistory(sandbox.root, {.path = "b.txt", .startLine = 7, .endLine = 9, .startRevision = "HEAD"}, collect);
+        REQUIRE(res.has_value());
+        std::vector<std::string> subjects;
+        for (const auto& c : commits) subjects.push_back(c.commit.subject);
+        CHECK(std::find(subjects.begin(), subjects.end(), "f1 on a branch") != subjects.end());
+        CHECK(std::find(subjects.begin(), subjects.end(), "c7 on main") != subjects.end());
+        CHECK(std::find(subjects.begin(), subjects.end(), "c3 above the block") == subjects.end());
+        CHECK(std::find(subjects.begin(), subjects.end(), "c6 other file") == subjects.end());
+    }
+
+    SECTION("file history with the path of each commit")
+    {
+        const auto res = historyService.getFileHistoryWithPaths(sandbox.root, "HEAD", "b.txt");
+        REQUIRE(res.has_value());
+        REQUIRE(res->size() == 5);
+        CHECK(res->front().path == "b.txt");
+        CHECK(res->front().commit.subject == "c5 rename");
+        CHECK(res->back().path == "a.txt");
+        CHECK(res->back().commit.subject == "c1 create");
+    }
+
+    SECTION("a stopped request ends git and reports nothing")
+    {
+        std::stop_source stop;
+        stop.request_stop();
+        const auto res = historyService.getLineHistory(sandbox.root, {.path = "b.txt", .startLine = 7, .endLine = 9, .startRevision = "HEAD"}, collect, stop.get_token());
+        CHECK_FALSE(res.has_value());
+        CHECK(commits.empty());
+    }
+
+    SECTION("captureStdout = false streams the output without keeping it")
+    {
+        std::string streamed;
+        const auto res = executor.execute(gf::git::bo::GitCommand{
+            .args = {"log", "--format=%s"},
+            .workingDirectory = sandbox.root,
+            .onStdoutChunk = [&streamed](std::string_view chunk) { streamed.append(chunk); },
+            .captureStdout = false
+        });
+        REQUIRE(res.has_value());
+        CHECK(res->exitCode == 0);
+        CHECK(res->stdoutBytes.empty());
+        CHECK(streamed.find("c1 create") != std::string::npos);
     }
 }

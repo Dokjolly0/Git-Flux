@@ -1,5 +1,6 @@
 #include "infrastructure/git/native/native_git_ops_internal.hpp"
 #include "core/modules/git/bl/commit_log_parser.hpp"
+#include "core/modules/git/bl/line_log_parser.hpp"
 
 #include <ctime>
 #include <sstream>
@@ -465,5 +466,118 @@ namespace gf::infra::git
             });
         if (!res) return std::unexpected(res.error());
         return {};
+    }
+    namespace
+    {
+        /// `git log` on a revision that does not exist (yet): no history rather than an error.
+        [[nodiscard]] bool isMissingHistory(const std::string& stderrBytes)
+        {
+            return stderrBytes.find("does not have any commits yet") != std::string::npos ||
+                stderrBytes.find("non ha ancora alcun commit") != std::string::npos ||
+                stderrBytes.find("unknown revision or path not in the working tree") != std::string::npos;
+        }
+
+        [[nodiscard]] gf::git::ports::GitOpsError logError(const int exitCode, std::string message)
+        {
+            return gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
+                .exitCode = exitCode,
+                .message = std::move(message),
+                .command = "git log"
+            };
+        }
+    } // namespace
+
+    std::expected<void, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getLineHistory(const std::filesystem::path& repoPath,
+                                           const gf::git::bo::LineHistoryOptions& options,
+                                           const std::function<void(gf::git::bo::LineHistoryCommit&&)>& onCommit,
+                                           const std::stop_token stopToken)
+    {
+        if (options.path.empty() || options.startLine <= 0 || options.endLine < options.startLine)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
+                .message = "Invalid line range",
+                .command = "git log"
+            });
+        }
+
+        gf::git::bl::LineLogParser parser(options.path, [&onCommit](gf::git::bo::LineHistoryCommit&& c)
+        {
+            if (onCommit) onCommit(std::move(c));
+        });
+        const gf::git::bo::GitCommand cmd{
+            .args = {
+                "log",
+                "-L" + std::to_string(options.startLine) + "," + std::to_string(options.endLine) + ":" + options.path,
+                "--format=" + std::string(gf::git::bl::MarkedLogStream::kFormat),
+                "--no-color", "--no-ext-diff", "--no-textconv",
+                options.startRevision.empty() ? std::string("HEAD") : options.startRevision
+            },
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+            // -L diffs every commit that touches the file: slow on long histories; stopToken ends it sooner
+            .timeout = std::chrono::minutes{5},
+            .onStdoutChunk = [&parser](const std::string_view chunk) { parser.feed(chunk); },
+            .captureStdout = false
+        };
+
+        auto exec = m_executor.execute(cmd, stopToken);
+        if (!exec)
+        {
+            return std::unexpected(logError(-1, "Unable to retrieve the line history: " + exec.error().message));
+        }
+        if (exec->cancelled || stopToken.stop_requested())
+        {
+            return std::unexpected(logError(exec->exitCode, "Line history cancelled"));
+        }
+        if (exec->timedOut)
+        {
+            return std::unexpected(logError(exec->exitCode, "Line history timed out"));
+        }
+        if (exec->exitCode != 0)
+        {
+            if (isMissingHistory(exec->stderrBytes)) return {};
+            return std::unexpected(logError(exec->exitCode, exec->stderrBytes));
+        }
+        parser.finish();
+        return {};
+    }
+
+    std::expected<std::vector<gf::git::bo::FileHistoryCommit>, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                                    const std::string& startRevision,
+                                                    const std::string& filePath,
+                                                    const std::stop_token stopToken)
+    {
+        if (filePath.empty()) return std::vector<gf::git::bo::FileHistoryCommit>{};
+
+        const gf::git::bo::GitCommand cmd{
+            .args = {
+                "log", "--follow", "--date-order", "--name-only", "--no-color",
+                "--format=" + std::string(gf::git::bl::MarkedLogStream::kFormat),
+                startRevision.empty() ? std::string("HEAD") : startRevision,
+                "--", filePath
+            },
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+            .timeout = std::chrono::milliseconds{60'000}
+        };
+        auto exec = m_executor.execute(cmd, stopToken);
+        if (!exec)
+        {
+            return std::unexpected(logError(-1, "Unable to retrieve the file history: " + exec.error().message));
+        }
+        if (exec->cancelled || stopToken.stop_requested())
+        {
+            return std::unexpected(logError(exec->exitCode, "File history cancelled"));
+        }
+        if (exec->exitCode != 0)
+        {
+            if (isMissingHistory(exec->stderrBytes)) return std::vector<gf::git::bo::FileHistoryCommit>{};
+            return std::unexpected(logError(exec->exitCode, exec->stderrBytes));
+        }
+        return gf::git::bl::parseFileHistoryWithPaths(exec->stdoutBytes, filePath);
     }
 } // namespace gf::infra::git

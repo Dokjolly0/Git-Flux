@@ -163,7 +163,7 @@ namespace gf::infra::git
                         }
                         else
                         {
-                            destination->append(buffer, bytesRead);
+                            if (destination) destination->append(buffer, bytesRead);
                             if (onChunk)
                             {
                                 onChunk(std::string_view(buffer, bytesRead));
@@ -199,7 +199,7 @@ namespace gf::infra::git
                     eof = true;
                     return;
                 }
-                destination->append(buffer, bytesTransferred);
+                if (destination) destination->append(buffer, bytesTransferred);
                 if (onChunk)
                 {
                     onChunk(std::string_view(buffer, bytesTransferred));
@@ -217,7 +217,7 @@ namespace gf::infra::git
                 DWORD bytesTransferred = 0;
                 if (GetOverlappedResult(pipe, &ov, &bytesTransferred, TRUE) && bytesTransferred > 0)
                 {
-                    destination->append(buffer, bytesTransferred);
+                    if (destination) destination->append(buffer, bytesTransferred);
                     if (onChunk)
                     {
                         onChunk(std::string_view(buffer, bytesTransferred));
@@ -492,7 +492,8 @@ namespace gf::infra::git
 
             AsyncPipeChannel outCh;
             AsyncPipeChannel errCh;
-            if (!outCh.init(stdoutPipe.parentRead.h, &result.stdoutBytes, command.onStdoutChunk) ||
+            if (!outCh.init(stdoutPipe.parentRead.h, command.captureStdout ? &result.stdoutBytes : nullptr,
+                            command.onStdoutChunk) ||
                 !errCh.init(stderrPipe.parentRead.h, &result.stderrBytes, command.onStderrChunk))
             {
                 TerminateProcess(procHandle.h, 1);
@@ -523,14 +524,14 @@ namespace gf::infra::git
         }
 
         void drainPosixPipe(const int fd,
-                            std::string& target,
+                            std::string* target,
                             const std::function<void(std::string_view)>& onChunk)
         {
             char buf[8192];
             ssize_t n = 0;
             while ((n = ::read(fd, buf, sizeof(buf))) > 0)
             {
-                target.append(buf, static_cast<std::size_t>(n));
+                if (target) target->append(buf, static_cast<std::size_t>(n));
                 if (onChunk)
                 {
                     onChunk(std::string_view(buf, static_cast<std::size_t>(n)));
@@ -633,9 +634,9 @@ namespace gf::infra::git
 
             std::jthread errThread([fd = errPipe[0], &result, &onChunk = command.onStderrChunk]()
             {
-                drainPosixPipe(fd, result.stderrBytes, onChunk);
+                drainPosixPipe(fd, &result.stderrBytes, onChunk);
             });
-            drainPosixPipe(outPipe[0], result.stdoutBytes, command.onStdoutChunk);
+            drainPosixPipe(outPipe[0], command.captureStdout ? &result.stdoutBytes : nullptr, command.onStdoutChunk);
             errThread.join();
 
             int status = 0;

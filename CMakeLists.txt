@@ -64,6 +64,7 @@ add_library(gf_application STATIC
         src/core/modules/git/bl/git_diff_service.cpp
         src/core/modules/git/bl/git_branch_service.cpp
         src/core/modules/git/bl/commit_log_parser.cpp
+        src/core/modules/git/bl/line_log_parser.cpp
         src/core/modules/git/bl/git_history_service.cpp
         src/core/modules/git/bl/git_remote_merge_service.cpp
         src/core/modules/git/bl/git_clone_service.cpp
@@ -754,6 +755,7 @@ if (GF_BUILD_TESTING)
             tests/unit/diff_unit_tests.cpp
             tests/unit/branch_unit_tests.cpp
             tests/unit/history_unit_tests.cpp
+            tests/unit/line_log_parser_unit_tests.cpp
             tests/unit/remote_merge_unit_tests.cpp
             tests/unit/clone_unit_tests.cpp
             tests/unit/stash_unit_tests.cpp
