@@ -821,13 +821,23 @@ Rectangle {
         onActivated: diffPaneLoader.item.requestSelectionHistory()
     }
 
+    // Arrow keys move through the commits only when no text field has the focus: in the commit message
+    // (WipCommitBox) or a filter, Up / Down on the first or last line reached this handler and switched
+    // commit, closing the WIP box with the draft in it
+    function textInputHasFocus() {
+        const focused = root.Window.activeFocusItem;
+        return focused !== null && (focused instanceof TextInput || focused instanceof TextEdit);
+    }
+
     Keys.onUpPressed: function (event) {
+        if (root.textInputHasFocus()) return;
         if (!root.isDiffOpen && commitGraphTable.currentCommitIndex > 0) {
             root.selectCommitByIndex(commitGraphTable.currentCommitIndex - 1);
             event.accepted = true;
         }
     }
     Keys.onDownPressed: function (event) {
+        if (root.textInputHasFocus()) return;
         if (!root.isDiffOpen && commitGraphTable.currentCommitIndex < commitGraphTable.commitCount - 1) {
             root.selectCommitByIndex(commitGraphTable.currentCommitIndex + 1);
             event.accepted = true;

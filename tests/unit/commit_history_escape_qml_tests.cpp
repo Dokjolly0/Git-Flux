@@ -79,6 +79,25 @@ TEST_CASE("Escape closes the diff, clears the search and leaves the file history
         QTest::qWait(50);
     };
 
+    SECTION("arrow keys in a text field do not change the selected commit")
+    {
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 1));
+        REQUIRE(waitUntil([&]() { return panel->property("selectedCommitRow").toInt() == 1; }));
+        QMetaObject::invokeMethod(panel, "focusCommitSearch");
+        QTest::qWait(100);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTest::qWait(100);
+        CHECK(panel->property("selectedCommitRow").toInt() == 1);
+
+        // With the focus on the panel itself the arrows still move through the list
+        QMetaObject::invokeMethod(panel, "forceActiveFocus");
+        QTest::qWait(50);
+        QTest::keyClick(window, Qt::Key_Down);
+        CHECK(waitUntil([&]() { return panel->property("selectedCommitRow").toInt() == 2; }, 2000));
+    }
+
     SECTION("a diff opened from the commit files")
     {
         QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 1));
