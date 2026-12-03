@@ -59,6 +59,17 @@ namespace gf::desktop
         return m_searchFilter;
     }
 
+    HomeHubViewModel::~HomeHubViewModel()
+    {
+        // std::jthread: request_stop() kills a running `git clone`, then join; queued results posted to
+        // this object meanwhile are dropped with it
+        if (m_cloneThread.joinable())
+        {
+            m_cloneThread.request_stop();
+            m_cloneThread.join();
+        }
+    }
+
     void HomeHubViewModel::setSearchFilter(const QString& filter)
     {
         if (m_searchFilter != filter)

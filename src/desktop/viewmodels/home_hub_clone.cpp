@@ -101,6 +101,12 @@ namespace gf::desktop
             emit cloneCompleted(false, err);
         };
 
+        // One clone at a time: a double click must not start a second thread on the same state
+        if (m_isCloning)
+        {
+            return;
+        }
+
         if (!m_cloneService)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Clone service not available");
@@ -149,12 +155,14 @@ namespace gf::desktop
         HttpsCredentialLoader credentialLoader =
             m_httpsCredentialResolver ? m_httpsCredentialResolver(cleanUrl) : HttpsCredentialLoader{};
 
-        std::thread([this,
+        // The previous clone has finished (m_isCloning is false): reclaim its thread before starting one
+        if (m_cloneThread.joinable()) m_cloneThread.join();
+        m_cloneThread = std::jthread([this,
                 credentialLoader = std::move(credentialLoader),
                 cleanUrlStd = cleanUrl.toStdString(),
                 targetPath,
                 dispNameStd = displayName.trimmed().toStdString(),
-                cleanParent]()
+                cleanParent](const std::stop_token stopToken)
         {
             gf::git::bo::CloneRepositoryOptions opts{
                 .remoteUrl = cleanUrlStd,
@@ -180,6 +188,8 @@ namespace gf::desktop
                         }, Qt::QueuedConnection);
                 }
             };
+
+            opts.stopToken = stopToken;
 
             if (credentialLoader)
             {
@@ -236,7 +246,7 @@ namespace gf::desktop
                 setLastCloneDestinationPath(cleanParent);
                 refreshAll();
             }, Qt::QueuedConnection);
-        }).detach();
+        });
     }
 
     QString HomeHubViewModel::normalizeCloneParentPath(const QString& rawParent)

@@ -13,6 +13,8 @@
 #include "desktop/viewmodels/repository_list_model.hpp"
 #include "desktop/viewmodels/workspace_list_model.hpp"
 
+#include <thread>
+
 namespace gf::repositories::bl
 {
     class RepositoryService;
@@ -79,7 +81,8 @@ namespace gf::desktop
                                   gf::workspaces::bl::WorkspaceService& workspaceService,
                                   gf::git::bl::GitCloneService* cloneService = nullptr,
                                   QObject* parent = nullptr);
-        ~HomeHubViewModel() override = default;
+        /// Stops a running clone (kills git) and waits for its thread.
+        ~HomeHubViewModel() override;
 
         [[nodiscard]] RepositoryListModel* repositoryModel() noexcept;
         [[nodiscard]] GroupListModel* groupModel() noexcept;
@@ -232,6 +235,9 @@ namespace gf::desktop
         QString m_lastError;
 
         bool m_isCloning{false};
+        // The clone runs here (never detached): the destructor stops it and joins, so the thread cannot
+        // outlive this object or the services, the vault and the clone service it uses
+        std::jthread m_cloneThread;
         QString m_cloneStatusMessage;
         int m_cloneProgressPercent{0};
         QString m_cloneIssue;

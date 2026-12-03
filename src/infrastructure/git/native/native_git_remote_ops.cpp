@@ -498,7 +498,7 @@ namespace gf::infra::git
             });
         }
 
-        auto execResult = m_executor.execute(cmd);
+        auto execResult = m_executor.execute(cmd, options.stopToken);
         if (!execResult)
         {
             return std::unexpected(gf::git::ports::GitOpsError{

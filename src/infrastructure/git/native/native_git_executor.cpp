@@ -253,7 +253,18 @@ namespace gf::infra::git
         }
 
 
-        void drainWin32AsyncPipes(const HANDLE procHandle,
+        /// Ends git and everything it started (git-remote-https, ssh, credential helpers): TerminateProcess
+        /// alone left those running until their own timeout, holding the folder and the network.
+        void terminateGitTree(const HANDLE jobHandle, const HANDLE procHandle, const UINT exitCode) noexcept
+        {
+            if (jobHandle == nullptr || !TerminateJobObject(jobHandle, exitCode))
+            {
+                TerminateProcess(procHandle, exitCode);
+            }
+        }
+
+        void drainWin32AsyncPipes(const HANDLE jobHandle,
+                                  const HANDLE procHandle,
                                   AsyncPipeChannel& outCh,
                                   AsyncPipeChannel& errCh,
                                   const std::chrono::steady_clock::time_point deadline,
@@ -304,7 +315,7 @@ namespace gf::infra::git
                     if (!procExited)
                     {
                         result.timedOut = true;
-                        TerminateProcess(procHandle, 124);
+                        terminateGitTree(jobHandle, procHandle, 124);
                     }
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
@@ -326,7 +337,7 @@ namespace gf::infra::git
                     if (!procExited)
                     {
                         result.timedOut = true;
-                        TerminateProcess(procHandle, 124);
+                        terminateGitTree(jobHandle, procHandle, 124);
                     }
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
@@ -448,7 +459,11 @@ namespace gf::infra::git
                 : baseEnvBlock;
 
             PROCESS_INFORMATION pi{};
-            const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT |
+            // Started suspended and put in its own job before it runs, so that a cancel or a timeout can end
+            // the whole tree. No KILL_ON_JOB_CLOSE: daemons git starts on purpose (fsmonitor) survive a
+            // normal exit.
+            ScopedHandle job(CreateJobObjectW(nullptr, nullptr));
+            const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED |
                 (hasAttrList ? EXTENDED_STARTUPINFO_PRESENT : 0);
             const BOOL spawned = CreateProcessW(
                 exeWide.c_str(), cmdLine.data(), nullptr, nullptr, TRUE, creationFlags, envBlock.data(),
@@ -470,13 +485,16 @@ namespace gf::infra::git
 
             ScopedHandle procHandle(pi.hProcess);
             ScopedHandle threadHandle(pi.hThread);
+            // Nested jobs may be refused (old Windows, a parent job without nesting): then only git is killed
+            if (job.h != nullptr && !AssignProcessToJobObject(job.h, procHandle.h)) job.reset();
+            ResumeThread(threadHandle.h);
 
             GitProcessResult result;
             std::atomic cancelledFlag{false};
             std::stop_callback stopCb(stopToken, [&]() noexcept
             {
                 cancelledFlag.store(true, std::memory_order_release);
-                TerminateProcess(procHandle.h, 130);
+                terminateGitTree(job.h, procHandle.h, 130);
                 CancelIoEx(stdoutPipe.parentRead.h, nullptr);
                 CancelIoEx(stderrPipe.parentRead.h, nullptr);
             });
@@ -487,14 +505,14 @@ namespace gf::infra::git
                             command.onStdoutChunk) ||
                 !errCh.init(stderrPipe.parentRead.h, &result.stderrBytes, command.onStderrChunk))
             {
-                TerminateProcess(procHandle.h, 1);
+                terminateGitTree(job.h, procHandle.h, 1);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
                     .message = "Overlapped events initialization failed"
                 });
             }
 
-            drainWin32AsyncPipes(procHandle.h, outCh, errCh,
+            drainWin32AsyncPipes(job.h, procHandle.h, outCh, errCh,
                                  startClock + command.timeout, cancelledFlag, result);
 
             WaitForSingleObject(procHandle.h, 5000);
