@@ -1281,3 +1281,30 @@ TEST_CASE("Commit graph: an orphan merged as second parent leaves no ghost lane"
         CHECK(r.toMap().value("type").toInt() != 0);
     }
 }
+
+TEST_CASE("Commit history notifies its properties after the model reset", "[unit][graph][models]")
+{
+    ensureQtApp();
+    CommitHistoryListModel model;
+    bool inReset = false;
+    bool notifiedDuringReset = false;
+    QObject::connect(&model, &QAbstractItemModel::modelAboutToBeReset, &model, [&] { inReset = true; });
+    QObject::connect(&model, &QAbstractItemModel::modelReset, &model, [&] { inReset = false; });
+    QObject::connect(&model, &CommitHistoryListModel::maxLanesChanged, &model, [&] { notifiedDuringReset |= inReset; });
+    QObject::connect(&model, &CommitHistoryListModel::preferredColumnWidthsChanged, &model,
+                     [&] { notifiedDuringReset |= inReset; });
+    QSignalSpy countSpy(&model, &CommitHistoryListModel::filteredCommitsCountChanged);
+
+    gf::git::bo::GitCommitLogItem a;
+    a.sha = "a000000000000000000000000000000000000000";
+    a.shortSha = "a000000";
+    a.subject = "a very long commit subject that changes the preferred message column width";
+    a.authorName = "Test";
+    a.authorEmail = "test@example.com";
+    a.authorDateIso = "2026-11-08T10:00:00Z";
+    a.refDecorations = {"HEAD -> main"};
+    model.setCommits({a});
+    CHECK_FALSE(notifiedDuringReset);
+    CHECK(countSpy.count() >= 1); // a binding on filteredCommitsCount sees the new rows (no search involved)
+    CHECK(model.property("filteredCommitsCount").toInt() == 1);
+}

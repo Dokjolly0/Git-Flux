@@ -510,7 +510,15 @@ namespace gf::desktop
                     completeOperation(id, false, outcome.error);
                     return;
                 }
-                if (sameRepo && generation == m_generation && outcome.snapshot)
+                if (!sameRepo || generation != m_generation)
+                {
+                    // The tab changed meanwhile: m_currentBranch belongs to the other repository now, and
+                    // branchSwitched would act on it
+                    completeOperation(id, true, QCoreApplication::translate("BranchManagerViewModel",
+                                                                            "Switched to branch %1").arg(branchName));
+                    return;
+                }
+                if (outcome.snapshot)
                 {
                     m_followHeadPending = true;
                     applySnapshot(*outcome.snapshot);

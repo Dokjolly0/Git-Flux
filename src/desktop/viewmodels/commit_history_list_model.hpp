@@ -45,7 +45,8 @@ namespace gf::desktop
         Q_PROPERTY(int preferredMessageColWidth READ preferredMessageColWidth NOTIFY preferredColumnWidthsChanged)
         Q_PROPERTY(QString searchFilter READ searchFilter WRITE setSearchFilter NOTIFY searchFilterChanged)
         Q_PROPERTY(int totalCommitsCount READ totalCommitsCount NOTIFY totalCommitsCountChanged)
-        Q_PROPERTY(int filteredCommitsCount READ rowCount NOTIFY searchFilterChanged)
+        // Every model reset changes the row count (new commits, WIP row, filter): not only the search
+        Q_PROPERTY(int filteredCommitsCount READ rowCount NOTIFY filteredCommitsCountChanged)
 
     public:
         enum Roles
@@ -158,6 +159,7 @@ namespace gf::desktop
         void maxLanesChanged();
         void preferredColumnWidthsChanged();
         void searchFilterChanged(const QString& filter);
+        void filteredCommitsCountChanged();
         void totalCommitsCountChanged();
 
     private:
@@ -165,6 +167,15 @@ namespace gf::desktop
 
         void indexAvatarsFromCommits();
         void resolveMissingAvatarsFromGitHub();
+        // Model resets that defer property notifications to after endResetModel(): QML must not read the
+        // properties (or the rows) of a model that is half-way through a reset
+        void beginReset();
+        void endReset();
+        void notifyMaxLanes();
+        void notifyColumnWidths();
+        int m_resetDepth = 0;
+        bool m_pendingMaxLanes = false;
+        bool m_pendingColumnWidths = false;
         bool m_onlineAvatarLookup = false;
 
     public:

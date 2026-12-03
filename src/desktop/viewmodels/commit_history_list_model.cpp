@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QVariantMap>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -422,12 +423,38 @@ namespace gf::desktop
         return remoteCandidate;
     }
 
+    void CommitHistoryListModel::beginReset()
+    {
+        if (m_resetDepth++ == 0) beginResetModel();
+    }
+
+    void CommitHistoryListModel::endReset()
+    {
+        if (--m_resetDepth > 0) return;
+        endResetModel();
+        if (std::exchange(m_pendingMaxLanes, false)) emit maxLanesChanged();
+        if (std::exchange(m_pendingColumnWidths, false)) emit preferredColumnWidthsChanged();
+        emit filteredCommitsCountChanged();
+    }
+
+    void CommitHistoryListModel::notifyMaxLanes()
+    {
+        if (m_resetDepth > 0) m_pendingMaxLanes = true;
+        else emit maxLanesChanged();
+    }
+
+    void CommitHistoryListModel::notifyColumnWidths()
+    {
+        if (m_resetDepth > 0) m_pendingColumnWidths = true;
+        else emit preferredColumnWidthsChanged();
+    }
+
     void CommitHistoryListModel::rebuildGraph()
     {
         auto layout = CommitGraphLayoutEngine::buildGraphLayout(m_commits);
         m_graphItems = std::move(layout.items);
         m_maxLanes = layout.maxLanes;
-        emit maxLanesChanged();
+        notifyMaxLanes();
         recomputePreferredColumnWidths();
     }
 
@@ -562,7 +589,7 @@ namespace gf::desktop
         {
             m_preferredBranchColWidth = nextBranchWidth;
             m_preferredMessageColWidth = nextMessageWidth;
-            emit preferredColumnWidthsChanged();
+            notifyColumnWidths();
         }
     }
 
@@ -590,10 +617,10 @@ namespace gf::desktop
         {
             return;
         }
-        beginResetModel();
+        beginReset();
         m_searchFilter = trimmed;
         applyWipAndRebuild();
-        endResetModel();
+        endReset();
         emit searchFilterChanged(m_searchFilter);
     }
 
@@ -736,7 +763,7 @@ namespace gf::desktop
 
     void CommitHistoryListModel::setCommits(std::vector<gf::git::bo::GitCommitLogItem> commits, bool isFullDag)
     {
-        beginResetModel();
+        beginReset();
         m_isFullDag = isFullDag;
         m_inferredBranchesExternal = false;
         m_lineHistoryInfo.clear();
@@ -757,7 +784,7 @@ namespace gf::desktop
             m_reachableCountCache.rehash(0);
             m_reachableVisitStamp.shrink_to_fit();
         }
-        endResetModel();
+        endReset();
         indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
         resolveMissingAvatarsFromGitHub();
@@ -837,10 +864,10 @@ namespace gf::desktop
             emit dataChanged(index(0, 0), index(0, 0), {SubjectRole});
             return;
         }
-        beginResetModel();
+        beginReset();
         m_hasWip = hasWip;
         m_wipCount = changedFilesCount;
         applyWipAndRebuild();
-        endResetModel();
+        endReset();
     }
 } // namespace gf::desktop
