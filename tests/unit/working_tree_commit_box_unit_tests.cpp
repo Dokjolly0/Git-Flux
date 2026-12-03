@@ -158,5 +158,27 @@ TEST_CASE (
         // Upon commit completion, message is reset so a repeat executeCommit refuses to start
         CHECK_FALSE(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
     }
+
+    SECTION("A refused commit is reported and keeps the message") {
+        CommitBoxViewModel commitVm(stagingService);
+        mockOps.commitError = gf::git::ports::GitOpsError{
+            .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed, .exitCode = 1,
+            .message = "pre-commit hook failed: lint errors", .command = "git commit"};
+        commitVm.setCommitMessage("feat: blocked by the hook");
+
+        QSignalSpy successSpy(&commitVm, &CommitBoxViewModel::commitSucceeded);
+        QSignalSpy failedSpy(&commitVm, &CommitBoxViewModel::commitFailed);
+        REQUIRE(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
+        REQUIRE(commitVm.waitForIdle());
+        CHECK(successSpy.isEmpty());
+        REQUIRE(failedSpy.count() == 1);
+        CHECK(failedSpy.at(0).at(0).toString().contains(QStringLiteral("pre-commit hook failed")));
+        // The message is kept: committing again (after fixing the cause) starts right away
+        mockOps.commitError.reset();
+        CHECK(commitVm.executeCommit(QString::fromStdString(validTempDir.string())));
+        REQUIRE(commitVm.waitForIdle());
+        CHECK(successSpy.count() == 1);
+        mockOps.commitError.reset();
+    }
 }
 

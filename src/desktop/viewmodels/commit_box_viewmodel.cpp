@@ -3,6 +3,7 @@
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/serial_git_executor.hpp"
 
 #include <expected>
@@ -64,6 +65,8 @@ namespace gf::desktop
 
                             if (!result)
                             {
+                                // Keep the message: the user fixes the cause and commits again
+                                emit commitFailed(translateCoreMessage(result.error().message));
                                 return;
                             }
 

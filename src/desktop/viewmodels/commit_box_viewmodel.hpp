@@ -45,6 +45,8 @@ namespace gf::desktop
         void isBusyChanged();
 
         void commitSucceeded(const QString& commitSha, const QString& summary);
+        /// The commit was refused (hook, missing identity, index.lock...): `message` is translated.
+        void commitFailed(const QString& message);
 
     private:
         gf::git::bl::GitStagingService& m_stagingService;

@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 
 #include "viewmodel_test_prelude.hpp"
 
@@ -13,6 +14,8 @@ public:
     std::thread::id lastListBranchesThread{};
     std::vector<gf::git::bo::GitBranch> branchesToReturn{};
     std::vector<std::string> deletedBranches{};
+    std::optional<gf::git::ports::GitOpsError> commitError{}; // createCommit fails with it when set
+    std::optional<gf::git::ports::GitOpsError> rebaseError{}; // startRebase fails with it when set
     std::mutex commitLogMutex;
     std::vector<gf::git::bo::GitCommitLogItem> commitLogToReturn{};
     // When set, returned instead of commitLogToReturn for a path-filtered log (file history)
@@ -112,6 +115,7 @@ public:
     {
         commitCalled = true;
         commitOrder = ++operationCounter;
+        if (commitError) return std::unexpected(*commitError);
         return gf::git::bo::CommitResult{
             .commitSha = "1234567890123456789012345678901234567890",
             .shortSha = "12345678",
@@ -536,6 +540,7 @@ public:
     startRebase(const std::filesystem::path&, const gf::git::bo::RebaseOptions&) override
     {
         startRebaseCalled = true;
+        if (rebaseError) return std::unexpected(*rebaseError);
         return gf::git::bo::RebaseResult{.status = gf::git::bo::RebaseStatus::Applied, .message = "Rebase started"};
     }
 

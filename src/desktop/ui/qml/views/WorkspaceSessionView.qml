@@ -473,6 +473,27 @@ Rectangle {
             }
         }
 
+        // Commit and rebase failures (hooks, identity, index.lock, rebase errors) reach the banner
+        Connections {
+            target: (root.sessionVm && root.sessionVm.commitBox) ? root.sessionVm.commitBox : null
+
+            function onCommitFailed(message) {
+                notificationBanner.bannerIsError = true;
+                bannerText.text = message;
+                bannerTimer.restart();
+            }
+        }
+
+        Connections {
+            target: root.sessionVm
+
+            function onRebaseFailed(message) {
+                notificationBanner.bannerIsError = true;
+                bannerText.text = message;
+                bannerTimer.restart();
+            }
+        }
+
         Connections {
             target: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
 

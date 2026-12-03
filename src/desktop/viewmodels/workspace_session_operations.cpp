@@ -1,5 +1,7 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include "core/modules/git/bl/git_rebase_service.hpp"
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
@@ -504,12 +506,15 @@ namespace gf::desktop
 
         ++m_pendingOperations;
         m_gitExecutor.run(this,
-                          [work, repoPath = std::filesystem::path(path.toStdString())]() { return work(repoPath); },
+                          [work, repoPath = gf::core::utf8ToPath(path.toStdString())]() { return work(repoPath); },
                           [this, path, reportOutcome](auto res)
                           {
                               --m_pendingOperations;
                               if (!res)
                               {
+                                  // The repository may have changed anyway (partial rebase, autostash)
+                                  if (path == activeRepoPath()) refreshActiveTab();
+                                  emit rebaseFailed(translateCoreMessage(res.error().message));
                                   return;
                               }
                               if (path == activeRepoPath())
