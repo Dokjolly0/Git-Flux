@@ -1248,3 +1248,36 @@ TEST_CASE("CommitGraphTable adaptively expands and shrinks the branch column and
 
 
 
+
+TEST_CASE("Commit graph: an orphan merged as second parent leaves no ghost lane", "[unit][graph]")
+{
+    ensureQtApp();
+    CommitHistoryListModel model;
+    const auto commit = [](std::string sha, std::vector<std::string> parents, std::vector<std::string> refs)
+    {
+        gf::git::bo::GitCommitLogItem c;
+        c.sha = sha;
+        c.shortSha = sha.substr(0, 7);
+        c.parents = std::move(parents);
+        c.authorName = "Test";
+        c.authorEmail = "test@example.com";
+        c.authorDateIso = "2026-11-08T10:00:00Z";
+        c.subject = sha;
+        c.refDecorations = std::move(refs);
+        return c;
+    };
+    // main: M merges the unrelated gh-pages history (G) into A (--allow-unrelated-histories)
+    const std::string m = "m000000000000000000000000000000000000000";
+    const std::string g = "g000000000000000000000000000000000000000";
+    const std::string a = "a000000000000000000000000000000000000000";
+    model.setCommits({commit(m, {a, g}, {"HEAD -> main"}), commit(g, {}, {"origin/gh-pages"}), commit(a, {}, {})});
+    REQUIRE(model.rowCount() == 3);
+
+    // Last row: nothing passes through anymore (the merge's second-parent lane was a ghost down to the end)
+    const auto lastRoutes = model.data(model.index(2), CommitHistoryListModel::GraphRoutesRole).toList();
+    for (const auto& r : lastRoutes)
+    {
+        INFO("route " << r.toMap().value("fromLane").toInt() << "->" << r.toMap().value("toLane").toInt());
+        CHECK(r.toMap().value("type").toInt() != 0);
+    }
+}

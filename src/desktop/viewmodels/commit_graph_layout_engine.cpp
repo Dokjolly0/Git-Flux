@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace gf::desktop
@@ -110,22 +111,20 @@ namespace gf::desktop
                 }
             }
 
-            bool expanded = true;
-            while (expanded)
+            // Walk down the parents once (it used to rescan every commit until nothing changed: O(N^2))
+            std::unordered_map<std::string_view, const git::bo::GitCommitLogItem*> bySha;
+            bySha.reserve(commits.size());
+            for (const auto& c : commits) bySha.emplace(c.sha, &c);
+            std::vector<std::string> stack(orphanShas.begin(), orphanShas.end());
+            while (!stack.empty())
             {
-                expanded = false;
-                for (const auto& c : commits)
+                const std::string sha = std::move(stack.back());
+                stack.pop_back();
+                const auto it = bySha.find(sha);
+                if (it == bySha.end()) continue;
+                for (const auto& p : it->second->parents)
                 {
-                    if (orphanShas.contains(c.sha))
-                    {
-                        for (const auto& p : c.parents)
-                        {
-                            if (!headReachable.contains(p) && orphanShas.insert(p).second)
-                            {
-                                expanded = true;
-                            }
-                        }
-                    }
+                    if (!headReachable.contains(p) && orphanShas.insert(p).second) stack.push_back(p);
                 }
             }
             return orphanShas;
@@ -160,6 +159,7 @@ namespace gf::desktop
 
             [[nodiscard]] int findExpectedLane(const std::string& sha, const bool isOrphan) const
             {
+                // A lane on the commit's own side of the trunk first...
                 for (int l = 0; l < static_cast<int>(activeLanes.size()); ++l)
                 {
                     if (laneIsStash[l] || activeLanes[l] != sha) continue;
@@ -167,7 +167,10 @@ namespace gf::desktop
                     if (!isOrphan && l < mainTrunkLane) continue;
                     return l;
                 }
-                return -1;
+                // ...else any lane waiting for it: an orphan reached as the second parent of a merge (gh-pages,
+                // --allow-unrelated-histories) waits on the right of the trunk; skipping it left that lane
+                // reserved down to the end of the history (a ghost vertical line)
+                return findParentLane(sha);
             }
 
             [[nodiscard]] int findParentLane(const std::string& sha) const
@@ -210,8 +213,13 @@ namespace gf::desktop
             }
             if (isOrphan)
             {
+                // Left of the trunk when there is room; never lane 0 by default (a second orphan branch
+                // overwrote the first one's line)
                 commitLane = state.findFreeLane(0, state.mainTrunkLane);
-                return commitLane != -1 ? commitLane : 0;
+                if (commitLane != -1) return commitLane;
+                commitLane = state.findFreeLane(state.mainTrunkLane + 1, static_cast<int>(state.activeLanes.size()));
+                return commitLane != -1 ? commitLane
+                    : std::max(state.mainTrunkLane + 1, static_cast<int>(state.activeLanes.size()));
             }
 
             const bool preferMain = (commit.sha == headSha || headReachable.contains(commit.sha) || commit.sha == "WIP") &&
