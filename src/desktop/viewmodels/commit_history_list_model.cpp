@@ -685,7 +685,7 @@ namespace gf::desktop
             return;
         }
         m_knownRemotes = std::move(remotes);
-        if (!m_rawCommits.empty())
+        if (!m_rawCommits.empty() && !m_inferredBranchesExternal)
         {
             computeInferredBranches();
         }
@@ -702,6 +702,7 @@ namespace gf::desktop
     {
         beginResetModel();
         m_isFullDag = isFullDag;
+        m_inferredBranchesExternal = false;
         m_rawCommits = std::move(commits);
         m_headSha = findHeadSha(m_rawCommits);
         computeBranchCommitCounts();
@@ -723,6 +724,18 @@ namespace gf::desktop
         indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
         resolveMissingAvatarsFromGitHub();
+    }
+
+    void CommitHistoryListModel::setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred)
+    {
+        m_inferredBranches = std::move(inferred);
+        m_inferredBranchesExternal = true;
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0, 0),
+                             index(static_cast<int>(m_commits.size()) - 1, 0),
+                             {InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});
+        }
     }
 
     void CommitHistoryListModel::setWip(bool hasWip, int changedFilesCount)

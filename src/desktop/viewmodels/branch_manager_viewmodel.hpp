@@ -234,6 +234,12 @@ namespace gf::desktop
         void startBackgroundRefresh();
         [[nodiscard]] RefreshSnapshot loadSnapshot(const std::filesystem::path& repoPath,
                                                    const std::string& fileHistoryPath) const;
+        /// Worker thread. Branch of each commit of a filtered (file history) list, inferred on the full
+        /// graph of the repository like the hover badge of the normal graph.
+        [[nodiscard]] std::unordered_map<std::string, InferredBranchInfo>
+        inferFileHistoryBranches(const std::filesystem::path& repoPath,
+                                 const std::vector<git::bo::GitCommitLogItem>& filtered,
+                                 const QStringList& knownRemotes) const;
         void applySnapshot(RefreshSnapshot& snapshot);
         void updateBusy();
 

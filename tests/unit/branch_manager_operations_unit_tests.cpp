@@ -445,3 +445,54 @@ TEST_CASE("BranchManagerViewModel supports push and pull for any local branch an
 }
 
 
+
+TEST_CASE("File history: every commit gets the branch inferred on the full graph", "[viewmodel][branch][history]")
+{
+    ensureQtApp();
+
+    // Full graph: main = m1 <- m2 <- m3, feature = m1 <- f1 (not merged)
+    using Item = gf::git::bo::GitCommitLogItem;
+    MockFullGitOps mockOps;
+    mockOps.setCommitLog({
+        Item{.sha = "m3", .parents = {"m2"}, .subject = "m3", .refDecorations = {"HEAD -> main"}},
+        Item{.sha = "f1", .parents = {"m1"}, .subject = "f1", .refDecorations = {"feature"}},
+        Item{.sha = "m2", .parents = {"m1"}, .subject = "m2"},
+        Item{.sha = "m1", .subject = "m1"},
+    });
+    // The file was touched by f1, m2 and m1: none of them is a branch tip in the filtered list
+    mockOps.pathFilteredCommitLog = std::vector<Item>{
+        Item{.sha = "f1", .parents = {"m1"}, .subject = "f1"},
+        Item{.sha = "m2", .parents = {"m1"}, .subject = "m2"},
+        Item{.sha = "m1", .subject = "m1"},
+    };
+
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    BranchManagerViewModel branchVm(branchService, historyService, remoteMergeService);
+    const auto tempDir = std::filesystem::temp_directory_path() / "gf_file_history_branches";
+    std::filesystem::create_directories(tempDir);
+    branchVm.setRepositoryPath(QString::fromStdString(tempDir.string()));
+    REQUIRE(branchVm.waitForIdle());
+
+    const auto branchOf = [&](const QString& sha)
+    {
+        auto* model = branchVm.commitHistory();
+        const int row = model->indexOfSha(sha);
+        REQUIRE(row >= 0);
+        return model->data(model->index(row, 0), CommitHistoryListModel::InferredBranchRole).toString();
+    };
+
+    REQUIRE(branchVm.loadFileHistory("a.txt"));
+    REQUIRE(branchVm.waitForIdle());
+    REQUIRE(branchVm.commitHistory()->rowCount() == 3);
+    CHECK(branchOf("f1") == "feature");
+    CHECK(branchOf("m2") == "main");
+    CHECK(branchOf("m1") == "main");
+
+    // A refresh in file history mode keeps them
+    branchVm.refresh();
+    REQUIRE(branchVm.waitForIdle());
+    CHECK(branchOf("f1") == "feature");
+    CHECK(branchOf("m2") == "main");
+}

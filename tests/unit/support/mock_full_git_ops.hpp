@@ -14,6 +14,8 @@ public:
     std::vector<gf::git::bo::GitBranch> branchesToReturn{};
     std::mutex commitLogMutex;
     std::vector<gf::git::bo::GitCommitLogItem> commitLogToReturn{};
+    // When set, returned instead of commitLogToReturn for a path-filtered log (file history)
+    std::optional<std::vector<gf::git::bo::GitCommitLogItem>> pathFilteredCommitLog{};
     gf::git::bo::RepoWorkingTreeStatus statusToReturn;
     gf::git::bo::FileDiff diffToReturn;
     std::vector<gf::git::bo::BlameLine> blameToReturn;
@@ -220,9 +222,13 @@ public:
     }
 
     std::expected<std::vector<gf::git::bo::GitCommitLogItem>, gf::git::ports::GitOpsError>
-    getCommitLog(const std::filesystem::path&, const gf::git::bo::CommitLogOptions&) override
+    getCommitLog(const std::filesystem::path&, const gf::git::bo::CommitLogOptions& options) override
     {
         std::lock_guard lock(commitLogMutex);
+        if (pathFilteredCommitLog && options.pathFilter.has_value() && !options.pathFilter->empty())
+        {
+            return *pathFilteredCommitLog;
+        }
         return commitLogToReturn;
     }
 

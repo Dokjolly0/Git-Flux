@@ -24,6 +24,8 @@ Rectangle {
     property bool isDiffOpen: false
     // Path to show again once the files of a newly selected commit arrive (diff kept open across commits)
     property string pendingDiffPath: ""
+    // Selection made by the panel itself (list reloaded or filtered), not by the user
+    property bool autoSelecting: false
     // While a diff is open the commit list and the commit files form a sidebar next to it
     readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
     readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
@@ -110,10 +112,8 @@ Rectangle {
         return true;
     }
 
+    // The search box stays visible in the diff sidebar: no need to close the diff
     function focusCommitSearch() {
-        if (root.isDiffOpen) {
-            root.closeFileDiff();
-        }
         commitGraphTable.focusCommitSearch();
     }
 
@@ -203,7 +203,10 @@ Rectangle {
             }
         }
 
+        // A reload or a search filter must not open the file history diff by itself
+        root.autoSelecting = true;
         root.autoSelectFirstCommit();
+        root.autoSelecting = false;
     }
 
     function handleCommitRowClick(rowIndex, modifiers) {
@@ -247,7 +250,7 @@ Rectangle {
         // The diff stays open across commits: the new commit shows the same file (in file history mode,
         // always the history file), so the sidebar layout does not collapse back to the full graph.
         const followPath = (!commit || commit.sha === "WIP" || root.isMultiSelectMode) ? ""
-            : (historyPath !== "" ? historyPath : previousPath);
+            : ((historyPath !== "" && (wasDiffOpen || !root.autoSelecting)) ? historyPath : previousPath);
         root.selectedCommit = commit;
         root.selectedFile = followPath !== "" ? {path: followPath, isStaged: false} : null;
         root.isDiffOpen = followPath !== "";
@@ -613,14 +616,25 @@ Rectangle {
         root.applySidebarLayout();
         if (isDiffOpen) {
             root.clearBranchDrag();
-            // The diff hides the commit list: if the list held the focus, nothing would receive
-            // Escape any more. Keep it on the panel, whose handler closes the diff.
-            root.forceActiveFocus();
-        } else {
-            Qt.callLater(function () {
-                if (!root.isDiffOpen) commitGraphTable.focusCommitList();
-            });
         }
+        // The layout switch can hide or move the item holding the focus: then nothing would receive
+        // Escape. Give it back to the panel (or the commit list) unless the user is typing somewhere.
+        Qt.callLater(function () {
+            if (root.hasVisibleFocusInside()) return;
+            if (root.isDiffOpen) root.forceActiveFocus();
+            else commitGraphTable.focusCommitList();
+        });
+    }
+
+    // True when the keyboard focus is on a visible item of this panel (its Keys handlers get Escape).
+    function hasVisibleFocusInside() {
+        let item = root.Window.activeFocusItem;
+        if (!item || !item.visible) return false;
+        while (item) {
+            if (item === root) return true;
+            item = item.parent;
+        }
+        return false;
     }
 
     onSidebarOnRightChanged: root.applySidebarLayout()

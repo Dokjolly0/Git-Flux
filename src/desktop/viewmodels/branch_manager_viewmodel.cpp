@@ -21,6 +21,8 @@ namespace gf::desktop
         std::optional<std::vector<git::bo::GitBranch>> branches;
         std::optional<std::vector<git::bo::GitCommitLogItem>> commits;
         std::optional<std::vector<git::bo::GitRemote>> remotes;
+        // File history only: branch of each listed commit, inferred on the full graph
+        std::optional<std::unordered_map<std::string, InferredBranchInfo>> inferredBranches;
     };
 
     BranchManagerViewModel::BranchManagerViewModel(git::bl::GitBranchService& branchService,
@@ -251,7 +253,47 @@ namespace gf::desktop
             snapshot.remotes = std::move(*remotesRes);
         }
 
+        if (!fileHistoryPath.empty() && snapshot.commits && !snapshot.commits->empty())
+        {
+            QStringList remoteNames;
+            if (snapshot.remotes)
+            {
+                for (const auto& r : *snapshot.remotes)
+                {
+                    if (!r.name.empty()) remoteNames.append(QString::fromStdString(r.name));
+                }
+            }
+            snapshot.inferredBranches = inferFileHistoryBranches(repoPath, *snapshot.commits, remoteNames);
+        }
+
         return snapshot;
+    }
+
+    std::unordered_map<std::string, InferredBranchInfo>
+    BranchManagerViewModel::inferFileHistoryBranches(const std::filesystem::path& repoPath,
+                                                     const std::vector<git::bo::GitCommitLogItem>& filtered,
+                                                     const QStringList& knownRemotes) const
+    {
+        std::unordered_map<std::string, InferredBranchInfo> result;
+        git::bo::CommitLogOptions fullOpts;
+        fullOpts.maxCount = 0;
+        fullOpts.revisionRange = std::string("--all");
+        fullOpts.dateOrder = true;
+        auto fullRes = m_historyService.getCommitHistory(repoPath, fullOpts);
+        if (!fullRes)
+        {
+            return result;
+        }
+        auto all = CommitGraphLayoutEngine::computeInferredBranches(*fullRes, knownRemotes);
+        result.reserve(filtered.size());
+        for (const auto& c : filtered)
+        {
+            if (auto it = all.find(c.sha); it != all.end())
+            {
+                result.emplace(c.sha, std::move(it->second));
+            }
+        }
+        return result;
     }
 
     void BranchManagerViewModel::applySnapshot(RefreshSnapshot& snapshot)
@@ -317,6 +359,10 @@ namespace gf::desktop
         {
             m_commitHistoryModel.setCommits(std::move(*snapshot.commits), m_fileHistoryPath.isEmpty());
             snapshot.commits.reset();
+            if (snapshot.inferredBranches && !m_fileHistoryPath.isEmpty())
+            {
+                m_commitHistoryModel.setInferredBranches(std::move(*snapshot.inferredBranches));
+            }
 
             if (!m_selectedCommitShas.isEmpty())
             {

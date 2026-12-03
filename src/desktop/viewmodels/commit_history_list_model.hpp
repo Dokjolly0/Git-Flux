@@ -78,6 +78,10 @@ namespace gf::desktop
         [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
         void setCommits(std::vector<git::bo::GitCommitLogItem> commits, bool isFullDag = true);
+        /// Filtered history (file history): the branch of each commit, inferred on the full graph by the
+        /// caller (the filtered list has no parent chains to infer it from). Kept until the next setCommits.
+        void setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred);
+        [[nodiscard]] QStringList knownRemotes() const { return m_knownRemotes; }
         void setKnownRemotes(QStringList remotes);
         void setWip(bool hasWip, int changedFilesCount = 0);
 
@@ -150,6 +154,7 @@ namespace gf::desktop
         std::vector<GraphItem> m_graphItems;
         std::unordered_map<std::string, int> m_branchCommitCounts;
         std::unordered_map<std::string, InferredBranchInfo> m_inferredBranches;
+        bool m_inferredBranchesExternal = false; // set by setInferredBranches: not recomputed locally
         std::unordered_map<std::string, int> m_rawShaToIdx;
         std::vector<std::vector<int>> m_rawParentsIdx;
         mutable std::unordered_map<std::string, int> m_reachableCountCache;

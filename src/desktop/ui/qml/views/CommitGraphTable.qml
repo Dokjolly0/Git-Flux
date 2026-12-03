@@ -255,10 +255,14 @@ ColumnLayout {
                 }
                 event.accepted = true;
             }
+            // Keys handlers accept the event by default: hand Escape on to the panel when unused
+            // (it closes the diff, clears the search, leaves the file history).
             Keys.onEscapePressed: function (event) {
                 if (graphCol.isMultiSelectMode) {
                     graphCol.multiSelectionClearRequested();
                     event.accepted = true;
+                } else {
+                    event.accepted = false;
                 }
             }
 

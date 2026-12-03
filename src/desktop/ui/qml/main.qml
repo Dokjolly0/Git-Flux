@@ -337,9 +337,14 @@ ApplicationWindow {
         }
     }
 
-    // Global Escape: a convention, not an app command, so it stays out of the catalog
+    // Global Escape: a convention, not an app command, so it stays out of the catalog.
+    // Enabled only when it has something to close: a window-level Shortcut takes the key before any
+    // Keys handler, so an always-enabled one swallowed every Escape (diff, search, file history...).
     Shortcut {
         sequence: "Escape"
+        enabled: quickOpenModal.visible
+            || (typeof terminalSessionVm !== "undefined" && terminalSessionVm
+                && (terminalSessionVm.pagerActive || terminalSessionVm.hasCompletions))
         onActivated: {
             if (quickOpenModal.visible) {
                 quickOpenModal.close();

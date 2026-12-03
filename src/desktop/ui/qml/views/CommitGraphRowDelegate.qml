@@ -80,13 +80,15 @@ Rectangle {
         ? commitRow.isMultiEffSelected
         : (commitRow.selectedCommit && commitRow.selectedCommit.sha === commitRow.sha)
     property bool isHoveredTargetRow: (commitRow.draggingBranchName !== "" && commitRow.hoveredTargetBranch !== "" && commitRow.structuredDecorations && commitRow.structuredDecorations.length > 0 && commitRow.hasBranchDecoration(commitRow.structuredDecorations, commitRow.hoveredTargetBranch))
-    readonly property bool showHoverBranchBadge: rowHover.hovered
+    // File history: the list is filtered, lanes and branch tips say little, so every commit shows its branch
+    readonly property bool isFileHistory: Boolean(commitRow.branchManager && commitRow.branchManager.fileHistoryPath !== "")
+    readonly property bool showHoverBranchBadge: (rowHover.hovered || commitRow.isFileHistory)
         && commitRow.draggingBranchName === ""
         && commitRow.sha !== "WIP"
         && !commitRow.isStash
         && commitRow.inferredBranch !== ""
         && !refCell.hasBranchBadge
-    readonly property int hoverCommitCount: (commitRow.showHoverBranchBadge
+    readonly property int hoverCommitCount: (commitRow.showHoverBranchBadge && !commitRow.isFileHistory
         && commitRow.branchManager && commitRow.branchManager.commitHistory
         && commitRow.branchManager.commitHistory.reachableCommitCount)
         ? commitRow.branchManager.commitHistory.reachableCommitCount(commitRow.sha)
