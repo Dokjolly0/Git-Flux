@@ -195,3 +195,43 @@ Window { width: 400; height: 300; visible: true
     session->setProperty("activeRepoPath", QStringLiteral("B"));
     CHECK(summary->property("text").toString() == QStringLiteral("fix: work on B"));
 }
+
+TEST_CASE("Filter fields follow their property after the user typed", "[qml][ui][filters]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(viewsDir().generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 600; height: 400; visible: true
+    V.ArchiveDiffView { objectName: "archive"; anchors.fill: parent } })").arg(url).toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* archive = window->findChild<QObject*>(QStringLiteral("archive"));
+    REQUIRE(archive != nullptr);
+    QObject* field = nullptr;
+    for (auto* obj : archive->findChildren<QObject*>())
+    {
+        if (obj->property("placeholderText").toString().startsWith(QLatin1String("Filter files in the archive")))
+        {
+            field = obj;
+            break;
+        }
+    }
+    REQUIRE(field != nullptr);
+
+    // The user types (real key events: an assignment from C++ would keep the QML binding)
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(QTest::qWaitForWindowExposed(quickWindow));
+    QMetaObject::invokeMethod(field, "forceActiveFocus");
+    QTest::qWait(30);
+    for (const char c : std::string("readme")) QTest::keyClick(quickWindow, c);
+    QTest::qWait(30);
+    CHECK(archive->property("archiveFilterText").toString() == QStringLiteral("readme"));
+    archive->setProperty("archiveFilterText", QString()); // another archive opens: the filter is reset
+    CHECK(field->property("text").toString().isEmpty());
+}
