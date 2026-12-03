@@ -215,7 +215,7 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+89"/>
+        <location line="+91"/>
         <source>Fetching from all remotes...</source>
         <translation>Fetch da tutti i remote...</translation>
     </message>
@@ -235,7 +235,7 @@
         <translation>Fetch da %1 completato</translation>
     </message>
     <message>
-        <location line="+59"/>
+        <location line="+60"/>
         <source> with rebase</source>
         <translation> con rebase</translation>
     </message>
@@ -265,7 +265,7 @@
         <translation>Pull di &apos;%1&apos; da %2 completato con successo</translation>
     </message>
     <message>
-        <location line="+80"/>
+        <location line="+81"/>
         <source>Pushing &apos;%1&apos; to %2%3...</source>
         <translation>Push di &apos;%1&apos; su %2%3 in corso...</translation>
     </message>
@@ -330,7 +330,7 @@
         <translation>L&apos;URL remoto non è in formato HTTP/HTTPS valido da convertire: %1</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_history.cpp" line="+31"/>
+        <location filename="../viewmodels/branch_manager_history.cpp" line="+32"/>
         <source>Resetting to commit %1 (%2)...</source>
         <translation>Reset al commit %1 (%2) in corso...</translation>
     </message>
@@ -466,7 +466,7 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+490"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+491"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
@@ -991,12 +991,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+444"/>
+        <location line="+448"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-437"/>
+        <location line="-441"/>
         <source>Save changes to stash...</source>
         <translation>Salva modifiche in Stash...</translation>
     </message>
@@ -1101,7 +1101,7 @@ Autore: %1</translation>
         <translation>Rinomina Branch</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+27"/>
         <source>Rename branch: %1</source>
         <translation>Rinomina Branch: %1</translation>
     </message>
@@ -1191,7 +1191,7 @@ Autore: %1</translation>
         <translation>Riferimenti (%1)</translation>
     </message>
     <message>
-        <location line="+122"/>
+        <location line="+130"/>
         <source>Double-click: checkout · Right-click: actions</source>
         <translation>Doppio clic: checkout · Clic destro: azioni</translation>
     </message>
@@ -1685,7 +1685,7 @@ Autore: %1</translation>
 <context>
     <name>ConflictResolverViewModel</name>
     <message>
-        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+115"/>
+        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+116"/>
         <source>No repository selected</source>
         <translation>Nessun repository selezionato</translation>
     </message>
@@ -4428,7 +4428,7 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
 <context>
     <name>HomeHubViewModel</name>
     <message>
-        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+217"/>
+        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+229"/>
         <source>The repository path cannot be empty</source>
         <translation>Il percorso del repository non può essere vuoto</translation>
     </message>
@@ -4512,7 +4512,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository non trovato</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_clone.cpp" line="+42"/>
+        <location filename="../viewmodels/home_hub_clone.cpp" line="+43"/>
         <source>Clone failed: the SSH key is not accepted by %1.</source>
         <translation>Clone non riuscito: la chiave SSH non è accettata da %1.</translation>
     </message>
@@ -4573,7 +4573,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 %1</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+39"/>
         <source>Clone service not available</source>
         <translation>Servizio di clonazione non disponibile</translation>
     </message>
@@ -4598,7 +4598,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Avvio clonazione da %1...</translation>
     </message>
     <message>
-        <location line="+84"/>
+        <location line="+88"/>
         <source>Repository &apos;%1&apos; cloned successfully!</source>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
@@ -4623,7 +4623,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun emulatore di terminale trovato nel sistema.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_collections.cpp" line="+47"/>
+        <location filename="../viewmodels/home_hub_collections.cpp" line="+48"/>
         <location line="+172"/>
         <source>The group name cannot be empty</source>
         <translation>Il nome del gruppo non può essere vuoto</translation>
@@ -5204,7 +5204,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenViewModel</name>
     <message>
-        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+403"/>
+        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+404"/>
         <source>Select at least one group or repository to open a quick session</source>
         <translation>Seleziona almeno un gruppo o un repository per aprire una sessione rapida</translation>
     </message>
@@ -5657,18 +5657,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+14"/>
-        <location line="+138"/>
+        <location line="+137"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
     <message>
-        <location line="-137"/>
-        <location line="+138"/>
+        <location line="-136"/>
+        <location line="+137"/>
         <source>Custom</source>
         <translation>Personalizzato</translation>
     </message>
     <message>
-        <location line="-115"/>
+        <location line="-114"/>
         <source>Custom line limit</source>
         <translation>Limite personalizzato righe</translation>
     </message>
@@ -5678,13 +5678,13 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Intervallo consentito: 100 – 1.000.000 righe.</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <location line="+138"/>
+        <location line="+20"/>
+        <location line="+137"/>
         <source>Apply</source>
         <translation>Applica</translation>
     </message>
     <message>
-        <location line="-127"/>
+        <location line="-126"/>
         <source>Diff defaults</source>
         <translation>Impostazioni predefinite dei diff</translation>
     </message>
@@ -5744,7 +5744,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Intervallo consentito: 0 – 5.000 righe.</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+30"/>
         <source>Wrap code lines</source>
         <translation>A capo automatico nel codice</translation>
     </message>
@@ -5800,7 +5800,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+1"/>
         <source>Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.</source>
-        <translation>Cerca l'avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
+        <translation>Cerca l&apos;avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
     </message>
 </context>
 <context>
@@ -6304,7 +6304,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalOutputListModel</name>
     <message>
-        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+335"/>
+        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+342"/>
         <source>… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).</source>
         <translation>… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).</translation>
     </message>
@@ -6541,17 +6541,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Email Atlassian</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Username (e.g. Dokjolly0)</source>
-        <translation>Username (es. Dokjolly0)</translation>
-    </message>
-    <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Personal Access Token (ghp_... or API token)</source>
         <translation>Personal Access Token (ghp_... o API token)</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+17"/>
         <source>Save and load</source>
         <translation>Salva e Carica</translation>
     </message>
@@ -6571,7 +6566,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Consultazione pubblica: visualizzazione limitata ai soli repository pubblici</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-88"/>
+        <source>Username</source>
+        <translation>Nome utente</translation>
+    </message>
+    <message>
+        <location line="+94"/>
         <source>Git Flux is connected to your account, but without a GitHub Personal Access Token (PAT) it only returns public repos. To also show private and company repositories, enter a token.</source>
         <translation>Git Flux è collegato al tuo account, ma senza un Personal Access Token (PAT) GitHub restituisce solo le repo pubbliche. Per mostrare anche i repository privati e aziendali, inserisci un token.</translation>
     </message>

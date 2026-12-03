@@ -62,9 +62,9 @@ ColumnLayout {
                     Layout.preferredHeight: 32
                     placeholderText: tokenRoot.profilesVm && tokenRoot.profilesVm.activeProfileId === "bitbucket"
                         ? qsTr("Atlassian email")
-                        : qsTr("Username (e.g. Dokjolly0)")
+                        : qsTr("Username")
                     text: tokenRoot.profilesVm ? tokenRoot.profilesVm.activeProfileUsername : ""
-                    Keys.onReturnPressed: tokenSecretInput.forceActiveFocus()
+                    // accepted() covers Return and Enter: a second Keys handler ran the action twice
                     onAccepted: tokenSecretInput.forceActiveFocus()
                 }
 
@@ -76,8 +76,9 @@ ColumnLayout {
                         ? "Atlassian Scoped API Token (ATATT...)"
                         : qsTr("Personal Access Token (ghp_... or API token)")
                     echoMode: tokenRoot.showTokenText ? TextInput.Normal : TextInput.Password
-                    Keys.onReturnPressed: saveTokenBtn.clicked()
-                    onAccepted: saveTokenBtn.clicked()
+                    // Once: a Keys.onReturnPressed next to it saved twice, the second time with the token
+                    // already cleared (a write with an empty token and a 401 request)
+                    onAccepted: if (saveTokenBtn.enabled) saveTokenBtn.clicked()
                 }
 
                 FluxActionButton {

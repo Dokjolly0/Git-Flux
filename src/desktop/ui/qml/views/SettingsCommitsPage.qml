@@ -148,7 +148,6 @@ ColumnLayout {
                     Layout.preferredWidth: 130
                     placeholderText: "10000"
                     validator: IntValidator { bottom: 100; top: 1000000 }
-                    onAccepted: page.applyCustomDiffLimit()
                     onEditingFinished: page.applyCustomDiffLimit()
 
                     Binding {
@@ -286,7 +285,6 @@ ColumnLayout {
                     Layout.preferredWidth: 130
                     placeholderText: "10"
                     validator: IntValidator { bottom: 0; top: 5000 }
-                    onAccepted: page.applyCustomContext()
                     onEditingFinished: page.applyCustomContext()
 
                     Binding {
