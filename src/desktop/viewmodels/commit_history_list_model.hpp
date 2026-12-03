@@ -24,6 +24,18 @@ namespace gf::git::bo
 
 namespace gf::desktop
 {
+    /// Line history (history of a selection): what one listed commit did to the tracked block.
+    struct LineHistoryInfo
+    {
+        QString path;           // the file's path in this commit
+        int startLine = 0;      // block lines in this commit's version (0 = unknown, e.g. a clean merge)
+        int endLine = 0;
+        int additions = 0;
+        int deletions = 0;
+        bool touchesBlock = false; // false: a commit of the file that left the block alone ("all file commits")
+        bool blockDeleted = false; // the commit removed every line of the block
+    };
+
     class CommitHistoryListModel final : public QAbstractListModel
     {
         Q_OBJECT
@@ -67,7 +79,14 @@ namespace gf::desktop
             BranchCommitCountRole,
             InferredBranchRole,
             InferredBranchColorRole,
-            InferredBranchBgColorRole
+            InferredBranchBgColorRole,
+            LineRangeStartRole,
+            LineRangeEndRole,
+            LineAdditionsRole,
+            LineDeletionsRole,
+            TouchesSelectionRole,
+            HistoryPathRole,
+            LineBlockDeletedRole
         };
 
         explicit CommitHistoryListModel(QObject* parent = nullptr);
@@ -81,6 +100,11 @@ namespace gf::desktop
         /// Filtered history (file history): the branch of each commit, inferred on the full graph by the
         /// caller (the filtered list has no parent chains to infer it from). Kept until the next setCommits.
         void setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred);
+        /// Line history: per-commit block info, kept until the next setCommits. Commits without an entry
+        /// report no block (TouchesSelectionRole false).
+        void setLineHistoryInfo(std::unordered_map<std::string, LineHistoryInfo> info);
+        /// SHAs of the listed commits (WIP excluded), in list order.
+        [[nodiscard]] std::vector<std::string> commitShas() const;
         [[nodiscard]] QStringList knownRemotes() const { return m_knownRemotes; }
         void setKnownRemotes(QStringList remotes);
         void setWip(bool hasWip, int changedFilesCount = 0);
@@ -95,6 +119,8 @@ namespace gf::desktop
         Q_INVOKABLE [[nodiscard]] QString findTargetBranchAt(int index, const QString& excludeBranch) const;
         // Total reachable commits up to `sha` on the full DAG (matches `git rev-list --count <sha>`), or 0 when unavailable.
         Q_INVOKABLE [[nodiscard]] int reachableCommitCount(const QString& sha) const;
+        // Line history: the nearest row after (`step` 1) or before (-1) `fromRow` whose commit touched the block, or -1.
+        Q_INVOKABLE [[nodiscard]] int nextRowTouchingSelection(int fromRow, int step) const;
         // Row of the commit with this SHA in the (filtered) list, or -1.
         Q_INVOKABLE [[nodiscard]] int indexOfSha(const QString& sha) const;
         // SHA of the commit HEAD points to (attached or detached), empty when it isn't in the list.
@@ -146,6 +172,7 @@ namespace gf::desktop
         void computeInferredBranches();
         [[nodiscard]] int branchCommitCountForCommit(const git::bo::GitCommitLogItem& commit) const noexcept;
         [[nodiscard]] const InferredBranchInfo* inferredBranchForCommit(const git::bo::GitCommitLogItem& commit) const noexcept;
+        [[nodiscard]] const LineHistoryInfo* lineInfoForCommit(const git::bo::GitCommitLogItem& commit) const noexcept;
 
         QString m_searchFilter;
         QStringList m_knownRemotes;
@@ -155,6 +182,7 @@ namespace gf::desktop
         std::unordered_map<std::string, int> m_branchCommitCounts;
         std::unordered_map<std::string, InferredBranchInfo> m_inferredBranches;
         bool m_inferredBranchesExternal = false; // set by setInferredBranches: not recomputed locally
+        std::unordered_map<std::string, LineHistoryInfo> m_lineHistoryInfo;
         std::unordered_map<std::string, int> m_rawShaToIdx;
         std::vector<std::vector<int>> m_rawParentsIdx;
         mutable std::unordered_map<std::string, int> m_reachableCountCache;

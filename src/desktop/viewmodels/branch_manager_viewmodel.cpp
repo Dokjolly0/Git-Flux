@@ -64,8 +64,13 @@ namespace gf::desktop
     }
 
     // The owned executor (declared last) is destroyed first and waits for the running tasks;
-    // a shared executor is destroyed by its owner before this object.
-    BranchManagerViewModel::~BranchManagerViewModel() = default;
+    // a shared executor is destroyed by its owner before this object. A `git log -L` on a long
+    // history is stopped first, so closing the tab never waits for it.
+    BranchManagerViewModel::~BranchManagerViewModel()
+    {
+        m_lineHistoryStop.request_stop(); // no signal from here: only end the git process
+        m_lineHistoryRequest.invalidate();
+    }
 
     void BranchManagerViewModel::completeOperation(int operationId, bool success, const QString& message,
                                                    const QString& statusMessage)
@@ -122,6 +127,9 @@ namespace gf::desktop
             m_isDetached = false;
             const bool hadFileHistory = !m_fileHistoryPath.isEmpty();
             m_fileHistoryPath.clear();
+            const bool hadLineHistory = lineHistoryActive();
+            stopLineHistoryWork();
+            resetLineHistoryState();
             m_commitHistoryModel.setSearchFilter({});
             m_branchListModel.setBranches({});
             m_commitHistoryModel.setKnownRemotes({});
@@ -130,6 +138,10 @@ namespace gf::desktop
             if (hadFileHistory)
             {
                 emit fileHistoryPathChanged();
+            }
+            if (hadLineHistory)
+            {
+                emit lineHistoryChanged();
             }
             emit currentBranchChanged();
             emit remoteUrlChanged();
@@ -144,6 +156,9 @@ namespace gf::desktop
             m_repoPath = newPath;
             const bool hadFileHistory = !m_fileHistoryPath.isEmpty();
             m_fileHistoryPath.clear();
+            const bool hadLineHistory = lineHistoryActive();
+            stopLineHistoryWork();
+            resetLineHistoryState();
             m_commitHistoryModel.setSearchFilter({});
             m_commitHistoryModel.setCommits({});
             m_commitFilesRequest.invalidate();
@@ -157,6 +172,10 @@ namespace gf::desktop
             if (hadFileHistory)
             {
                 emit fileHistoryPathChanged();
+            }
+            if (hadLineHistory)
+            {
+                emit lineHistoryChanged();
             }
         }
         refresh();
@@ -198,12 +217,18 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         const auto fileHistoryPath = m_fileHistoryPath.toStdString();
         const auto generation = m_generation;
+        // Line history: the list comes from `git log -L` and stays; only branches are refreshed
+        std::optional<std::vector<std::string>> lineHistoryShas;
+        if (lineHistoryActive())
+        {
+            lineHistoryShas = m_commitHistoryModel.commitShas();
+        }
 
         m_executor->run(this,
-                        [this, repoPath, fileHistoryPath]()
+                        [this, repoPath, fileHistoryPath, lineHistoryShas = std::move(lineHistoryShas)]()
                         {
                             // Worker thread: loadSnapshot only reads through the services.
-                            return loadSnapshot(repoPath, fileHistoryPath);
+                            return loadSnapshot(repoPath, fileHistoryPath, lineHistoryShas);
                         },
                         [this, generation](RefreshSnapshot snapshot)
                         {
@@ -223,7 +248,8 @@ namespace gf::desktop
 
     BranchManagerViewModel::RefreshSnapshot
     BranchManagerViewModel::loadSnapshot(const std::filesystem::path& repoPath,
-                                         const std::string& fileHistoryPath) const
+                                         const std::string& fileHistoryPath,
+                                         const std::optional<std::vector<std::string>>& lineHistoryShas) const
     {
         // Runs on the worker thread: only git reads here, no Qt model access.
         RefreshSnapshot snapshot;
@@ -243,9 +269,12 @@ namespace gf::desktop
             logOpts.followRenames = true;
             logOpts.pathFilter = fileHistoryPath;
         }
-        if (auto logRes = m_historyService.getCommitHistory(repoPath, logOpts))
+        if (!lineHistoryShas)
         {
-            snapshot.commits = std::move(*logRes);
+            if (auto logRes = m_historyService.getCommitHistory(repoPath, logOpts))
+            {
+                snapshot.commits = std::move(*logRes);
+            }
         }
 
         if (auto remotesRes = m_remoteMergeService.listRemotes(repoPath))
@@ -253,16 +282,23 @@ namespace gf::desktop
             snapshot.remotes = std::move(*remotesRes);
         }
 
-        if (!fileHistoryPath.empty() && snapshot.commits && !snapshot.commits->empty())
+        QStringList remoteNames;
+        if (snapshot.remotes)
         {
-            QStringList remoteNames;
-            if (snapshot.remotes)
+            for (const auto& r : *snapshot.remotes)
             {
-                for (const auto& r : *snapshot.remotes)
-                {
-                    if (!r.name.empty()) remoteNames.append(QString::fromStdString(r.name));
-                }
+                if (!r.name.empty()) remoteNames.append(QString::fromStdString(r.name));
             }
+        }
+        if (lineHistoryShas)
+        {
+            if (!lineHistoryShas->empty())
+            {
+                snapshot.inferredBranches = inferFileHistoryBranches(repoPath, *lineHistoryShas, remoteNames);
+            }
+        }
+        else if (!fileHistoryPath.empty() && snapshot.commits && !snapshot.commits->empty())
+        {
             snapshot.inferredBranches = inferFileHistoryBranches(repoPath, *snapshot.commits, remoteNames);
         }
 
@@ -272,6 +308,17 @@ namespace gf::desktop
     std::unordered_map<std::string, InferredBranchInfo>
     BranchManagerViewModel::inferFileHistoryBranches(const std::filesystem::path& repoPath,
                                                      const std::vector<git::bo::GitCommitLogItem>& filtered,
+                                                     const QStringList& knownRemotes) const
+    {
+        std::vector<std::string> shas;
+        shas.reserve(filtered.size());
+        for (const auto& c : filtered) shas.push_back(c.sha);
+        return inferFileHistoryBranches(repoPath, shas, knownRemotes);
+    }
+
+    std::unordered_map<std::string, InferredBranchInfo>
+    BranchManagerViewModel::inferFileHistoryBranches(const std::filesystem::path& repoPath,
+                                                     const std::vector<std::string>& filteredShas,
                                                      const QStringList& knownRemotes) const
     {
         std::unordered_map<std::string, InferredBranchInfo> result;
@@ -285,12 +332,12 @@ namespace gf::desktop
             return result;
         }
         auto all = CommitGraphLayoutEngine::computeInferredBranches(*fullRes, knownRemotes);
-        result.reserve(filtered.size());
-        for (const auto& c : filtered)
+        result.reserve(filteredShas.size());
+        for (const auto& sha : filteredShas)
         {
-            if (auto it = all.find(c.sha); it != all.end())
+            if (auto it = all.find(sha); it != all.end())
             {
-                result.emplace(c.sha, std::move(it->second));
+                result.emplace(sha, std::move(it->second));
             }
         }
         return result;
@@ -354,7 +401,14 @@ namespace gf::desktop
             }
         }
 
-        // 3. Commit history
+        // 3. Line history: the list stays, its branches follow the repository
+        if (lineHistoryActive() && snapshot.inferredBranches)
+        {
+            m_lineHistoryBranches = std::move(*snapshot.inferredBranches);
+            m_commitHistoryModel.setInferredBranches(m_lineHistoryBranches);
+        }
+
+        // 4. Commit history
         if (snapshot.commits)
         {
             m_commitHistoryModel.setCommits(std::move(*snapshot.commits), m_fileHistoryPath.isEmpty());
@@ -434,7 +488,8 @@ namespace gf::desktop
         // Checkout + reload run on the worker thread so the UI never blocks on git.
         runOperation(
             QCoreApplication::translate("BranchManagerViewModel", "Checking out %1...").arg(branchName),
-            [this, &branchService, repoPath, fileHistoryPath, opts]()
+            [this, &branchService, repoPath, fileHistoryPath, opts,
+                lineHistoryShas = lineHistoryActive() ? std::optional{m_commitHistoryModel.commitShas()} : std::nullopt]()
             {
                 Outcome outcome;
                 if (auto res = branchService.checkoutBranch(repoPath, opts); !res)
@@ -443,7 +498,7 @@ namespace gf::desktop
                 }
                 else
                 {
-                    outcome.snapshot = loadSnapshot(repoPath, fileHistoryPath);
+                    outcome.snapshot = loadSnapshot(repoPath, fileHistoryPath, lineHistoryShas);
                 }
                 return outcome;
             },
@@ -701,7 +756,7 @@ namespace gf::desktop
 
     void BranchManagerViewModel::setWipStatus(bool hasWip, int changedFilesCount)
     {
-        if (!m_fileHistoryPath.isEmpty())
+        if (!m_fileHistoryPath.isEmpty() || lineHistoryActive())
         {
             m_commitHistoryModel.setWip(false, 0);
         }

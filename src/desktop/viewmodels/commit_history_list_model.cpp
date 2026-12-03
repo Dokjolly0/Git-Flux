@@ -225,6 +225,27 @@ namespace gf::desktop
         case InferredBranchBgColorRole:
             if (const auto* info = inferredBranchForCommit(c)) return info->bgColor;
             return QString{};
+        case LineRangeStartRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->startLine;
+            return 0;
+        case LineRangeEndRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->endLine;
+            return 0;
+        case LineAdditionsRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->additions;
+            return 0;
+        case LineDeletionsRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->deletions;
+            return 0;
+        case TouchesSelectionRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->touchesBlock;
+            return false;
+        case HistoryPathRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->path;
+            return QString{};
+        case LineBlockDeletedRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->blockDeleted;
+            return false;
         default:
             return {};
         }
@@ -262,7 +283,14 @@ namespace gf::desktop
             {BranchCommitCountRole, "branchCommitCount"},
             {InferredBranchRole, "inferredBranch"},
             {InferredBranchColorRole, "inferredBranchColor"},
-            {InferredBranchBgColorRole, "inferredBranchBgColor"}
+            {InferredBranchBgColorRole, "inferredBranchBgColor"},
+            {LineRangeStartRole, "lineRangeStart"},
+            {LineRangeEndRole, "lineRangeEnd"},
+            {LineAdditionsRole, "lineAdditions"},
+            {LineDeletionsRole, "lineDeletions"},
+            {TouchesSelectionRole, "touchesSelection"},
+            {HistoryPathRole, "historyPath"},
+            {LineBlockDeletedRole, "lineBlockDeleted"}
         };
     }
 
@@ -338,6 +366,14 @@ namespace gf::desktop
             map[QStringLiteral("inferredBranchColor")] = QString{};
             map[QStringLiteral("inferredBranchBgColor")] = QString{};
         }
+        const auto* line = lineInfoForCommit(c);
+        map[QStringLiteral("lineRangeStart")] = line ? line->startLine : 0;
+        map[QStringLiteral("lineRangeEnd")] = line ? line->endLine : 0;
+        map[QStringLiteral("lineAdditions")] = line ? line->additions : 0;
+        map[QStringLiteral("lineDeletions")] = line ? line->deletions : 0;
+        map[QStringLiteral("touchesSelection")] = line ? line->touchesBlock : false;
+        map[QStringLiteral("historyPath")] = line ? line->path : QString{};
+        map[QStringLiteral("lineBlockDeleted")] = line ? line->blockDeleted : false;
         if (c.sha == "WIP")
         {
             QVariantMap wipDec;
@@ -703,6 +739,7 @@ namespace gf::desktop
         beginResetModel();
         m_isFullDag = isFullDag;
         m_inferredBranchesExternal = false;
+        m_lineHistoryInfo.clear();
         m_rawCommits = std::move(commits);
         m_headSha = findHeadSha(m_rawCommits);
         computeBranchCommitCounts();
@@ -736,6 +773,50 @@ namespace gf::desktop
                              index(static_cast<int>(m_commits.size()) - 1, 0),
                              {InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});
         }
+    }
+
+    void CommitHistoryListModel::setLineHistoryInfo(std::unordered_map<std::string, LineHistoryInfo> info)
+    {
+        m_lineHistoryInfo = std::move(info);
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0, 0),
+                             index(static_cast<int>(m_commits.size()) - 1, 0),
+                             {LineRangeStartRole, LineRangeEndRole, LineAdditionsRole, LineDeletionsRole,
+                              TouchesSelectionRole, HistoryPathRole, LineBlockDeletedRole});
+        }
+    }
+
+    int CommitHistoryListModel::nextRowTouchingSelection(const int fromRow, const int step) const
+    {
+        if (step == 0 || m_lineHistoryInfo.empty()) return -1;
+        const int direction = step > 0 ? 1 : -1;
+        for (int row = fromRow + direction; row >= 0 && row < static_cast<int>(m_commits.size()); row += direction)
+        {
+            if (const auto* line = lineInfoForCommit(m_commits[static_cast<std::size_t>(row)]); line && line->touchesBlock)
+            {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    std::vector<std::string> CommitHistoryListModel::commitShas() const
+    {
+        std::vector<std::string> shas;
+        shas.reserve(m_rawCommits.size());
+        for (const auto& c : m_rawCommits)
+        {
+            if (c.sha != "WIP") shas.push_back(c.sha);
+        }
+        return shas;
+    }
+
+    const LineHistoryInfo* CommitHistoryListModel::lineInfoForCommit(const git::bo::GitCommitLogItem& commit) const noexcept
+    {
+        if (m_lineHistoryInfo.empty()) return nullptr;
+        const auto it = m_lineHistoryInfo.find(commit.sha);
+        return it == m_lineHistoryInfo.end() ? nullptr : &it->second;
     }
 
     void CommitHistoryListModel::setWip(bool hasWip, int changedFilesCount)

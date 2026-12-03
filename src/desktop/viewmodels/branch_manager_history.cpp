@@ -479,6 +479,8 @@ namespace gf::desktop
         logOpts.pathFilter = cleanPath.toStdString();
         logOpts.dateOrder = true;
 
+        // Exclusive with the line history: a running `git log -L` is useless now
+        stopLineHistoryWork();
         const auto id = m_fileHistoryRequest.next();
         ++m_pendingOperations;
         updateBusy();
@@ -514,10 +516,13 @@ namespace gf::desktop
                                     if (logRes)
                                     {
                                         ++m_generation;
+                                        const bool hadLineHistory = lineHistoryActive();
+                                        resetLineHistoryState();
                                         m_fileHistoryPath = cleanPath;
                                         m_commitHistoryModel.setWip(false, 0);
                                         m_commitHistoryModel.setCommits(std::move(*logRes), false);
                                         m_commitHistoryModel.setInferredBranches(std::move(fetched->branches));
+                                        if (hadLineHistory) emit lineHistoryChanged();
                                         emit fileHistoryPathChanged();
                                     }
                                     else

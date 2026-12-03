@@ -302,6 +302,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/branch_manager_selection.cpp
             src/desktop/viewmodels/branch_manager_remotes.cpp
             src/desktop/viewmodels/branch_manager_history.cpp
+            src/desktop/viewmodels/branch_manager_line_history.cpp
             src/desktop/viewmodels/branch_manager_viewmodel.cpp
             src/desktop/viewmodels/stash_list_model.cpp
             src/desktop/viewmodels/stash_manager_viewmodel.cpp

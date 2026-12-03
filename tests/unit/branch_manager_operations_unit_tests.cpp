@@ -1,5 +1,6 @@
 #include "support/viewmodel_test_prelude.hpp"
 #include "support/mock_full_git_ops.hpp"
+#include "core/modules/git/bl/unified_diff_parser.hpp"
 
 TEST_CASE (
 "BranchManagerViewModel passes the saved token of each remote to fetch, pull and push"
@@ -495,4 +496,257 @@ TEST_CASE("File history: every commit gets the branch inferred on the full graph
     REQUIRE(branchVm.waitForIdle());
     CHECK(branchOf("f1") == "feature");
     CHECK(branchOf("m2") == "main");
+}
+
+namespace
+{
+    gf::git::bo::GitCommitLogItem lineItem(const std::string& sha, const std::string& date,
+                                           std::vector<std::string> parents = {})
+    {
+        return gf::git::bo::GitCommitLogItem{.sha = sha, .shortSha = sha, .parents = std::move(parents),
+                                             .committerDateIso = date, .subject = sha};
+    }
+
+    struct LineHistoryFixture
+    {
+        MockFullGitOps mockOps;
+        gf::git::bl::GitBranchService branchService{mockOps};
+        gf::git::bl::GitHistoryService historyService{mockOps};
+        gf::git::bl::GitRemoteMergeService remoteMergeService{mockOps};
+        std::unique_ptr<BranchManagerViewModel> vm;
+
+        LineHistoryFixture()
+        {
+            ensureQtApp();
+            // Full graph: main = c1 <- c2 <- c3 <- c4 (HEAD), plus a merge m1 of a branch b1 into c3
+            auto head = lineItem("c4", "2026-01-04T10:00:00+00:00", {"m1"});
+            head.refDecorations = {"HEAD -> main"};
+            mockOps.setCommitLog({
+                head,
+                lineItem("m1", "2026-01-03T12:00:00+00:00", {"c3", "b1"}),
+                lineItem("b1", "2026-01-03T11:00:00+00:00", {"c2"}),
+                lineItem("c3", "2026-01-03T10:00:00+00:00", {"c2"}),
+                lineItem("c2", "2026-01-02T10:00:00+00:00", {"c1"}),
+                lineItem("c1", "2026-01-01T10:00:00+00:00"),
+            });
+            // The block was changed by m1 (a merge), c2 and c1
+            mockOps.lineHistoryToReturn = {
+                {.commit = lineItem("m1", "2026-01-03T12:00:00+00:00", {"c3", "b1"}), .path = "src/a.cpp"},
+                {.commit = lineItem("c2", "2026-01-02T10:00:00+00:00", {"c1"}), .path = "src/a.cpp", .startLine = 10,
+                 .endLine = 14, .additions = 2, .deletions = 1},
+                {.commit = lineItem("c1", "2026-01-01T10:00:00+00:00"), .path = "old/a.cpp", .startLine = 8,
+                 .endLine = 12, .additions = 5},
+            };
+            // Every commit of the file (--follow leaves the merge out), with the path in each
+            mockOps.fileHistoryWithPathsToReturn = {
+                {.commit = lineItem("c4", "2026-01-04T10:00:00+00:00", {"m1"}), .path = "src/a.cpp"},
+                {.commit = lineItem("c3", "2026-01-03T10:00:00+00:00", {"c2"}), .path = "src/a.cpp"},
+                {.commit = lineItem("c2", "2026-01-02T10:00:00+00:00", {"c1"}), .path = "src/a.cpp"},
+                {.commit = lineItem("c1", "2026-01-01T10:00:00+00:00"), .path = "old/a.cpp"},
+            };
+            vm = std::make_unique<BranchManagerViewModel>(branchService, historyService, remoteMergeService);
+            const auto tempDir = std::filesystem::temp_directory_path() / "gf_line_history_vm";
+            std::filesystem::create_directories(tempDir);
+            vm->setRepositoryPath(QString::fromStdString(tempDir.string()));
+            REQUIRE(vm->waitForIdle());
+        }
+
+        [[nodiscard]] QStringList listedShas() const
+        {
+            QStringList shas;
+            auto* model = vm->commitHistory();
+            for (int i = 0; i < model->rowCount(); ++i)
+            {
+                shas << model->data(model->index(i, 0), CommitHistoryListModel::ShaRole).toString();
+            }
+            return shas;
+        }
+
+        [[nodiscard]] QVariant role(const QString& sha, const int role) const
+        {
+            auto* model = vm->commitHistory();
+            const int row = model->indexOfSha(sha);
+            REQUIRE(row >= 0);
+            return model->data(model->index(row, 0), role);
+        }
+    };
+} // namespace
+
+TEST_CASE("Line history: lists the block's commits and keeps them across refreshes", "[viewmodel][branch][linehistory]")
+{
+    LineHistoryFixture f;
+    QSignalSpy changed(f.vm.get(), &BranchManagerViewModel::lineHistoryChanged);
+
+    REQUIRE(f.vm->loadLineHistory("src\\a.cpp", 10, 14, "HEAD"));
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(changed.count() == 1);
+    CHECK(f.vm->lineHistoryActive());
+    CHECK(f.vm->lineHistoryPath() == "src/a.cpp");
+    CHECK(f.vm->lineHistoryStartLine() == 10);
+    CHECK(f.vm->lineHistoryEndLine() == 14);
+    CHECK(f.vm->lineHistoryRevision() == "HEAD");
+    CHECK(f.mockOps.lastLineHistoryOptions.startRevision == "HEAD");
+    CHECK(f.mockOps.lastLineHistoryOptions.path == "src/a.cpp");
+    CHECK(f.listedShas() == QStringList{"m1", "c2", "c1"});
+
+    CHECK(f.role("c2", CommitHistoryListModel::LineRangeStartRole).toInt() == 10);
+    CHECK(f.role("c2", CommitHistoryListModel::LineRangeEndRole).toInt() == 14);
+    CHECK(f.role("c2", CommitHistoryListModel::LineAdditionsRole).toInt() == 2);
+    CHECK(f.role("c2", CommitHistoryListModel::LineDeletionsRole).toInt() == 1);
+    CHECK(f.role("c2", CommitHistoryListModel::TouchesSelectionRole).toBool());
+    CHECK(f.role("c1", CommitHistoryListModel::HistoryPathRole).toString() == "old/a.cpp");
+    CHECK(f.role("m1", CommitHistoryListModel::IsMergeRole).toBool());
+    CHECK(f.role("m1", CommitHistoryListModel::InferredBranchRole).toString() == "main");
+
+    const auto commit = f.vm->commitHistory()->getCommit(f.vm->commitHistory()->indexOfSha("c1"));
+    CHECK(commit.value("historyPath").toString() == "old/a.cpp");
+    CHECK(commit.value("lineRangeStart").toInt() == 8);
+    CHECK(commit.value("touchesSelection").toBool());
+    CHECK_FALSE(commit.value("lineBlockDeleted").toBool());
+
+    // A refresh (file watcher, terminal...) neither reloads the full history nor reruns git log -L
+    const int calls = f.mockOps.lineHistoryCalls;
+    f.vm->refresh();
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(f.listedShas() == QStringList{"m1", "c2", "c1"});
+    CHECK(f.mockOps.lineHistoryCalls == calls);
+    CHECK(f.role("c2", CommitHistoryListModel::LineRangeStartRole).toInt() == 10);
+    CHECK(f.role("c2", CommitHistoryListModel::InferredBranchRole).toString() == "main");
+
+    // No WIP row in this mode
+    f.vm->setWipStatus(true, 3);
+    CHECK(f.listedShas() == QStringList{"m1", "c2", "c1"});
+
+    // Leaving it reloads the full history
+    f.vm->clearLineHistory();
+    REQUIRE(f.vm->waitForIdle());
+    CHECK_FALSE(f.vm->lineHistoryActive());
+    CHECK(f.vm->commitHistory()->indexOfSha("c4") >= 0);
+    CHECK(f.vm->commitHistory()->indexOfSha("b1") >= 0);
+}
+
+TEST_CASE("Line history: all file commits, with the block's ones marked", "[viewmodel][branch][linehistory]")
+{
+    LineHistoryFixture f;
+    REQUIRE(f.vm->loadLineHistory("src/a.cpp", 10, 14, "abc123"));
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(f.mockOps.lastLineHistoryOptions.startRevision == "abc123");
+
+    f.vm->setLineHistoryShowAll(true);
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(f.vm->lineHistoryShowAll());
+    // The merge that --follow left out is placed by date
+    CHECK(f.listedShas() == QStringList{"c4", "m1", "c3", "c2", "c1"});
+    CHECK_FALSE(f.role("c4", CommitHistoryListModel::TouchesSelectionRole).toBool());
+    CHECK_FALSE(f.role("c3", CommitHistoryListModel::TouchesSelectionRole).toBool());
+    CHECK(f.role("m1", CommitHistoryListModel::TouchesSelectionRole).toBool());
+    CHECK(f.role("c2", CommitHistoryListModel::TouchesSelectionRole).toBool());
+    CHECK(f.role("c3", CommitHistoryListModel::HistoryPathRole).toString() == "src/a.cpp");
+    CHECK(f.role("c1", CommitHistoryListModel::HistoryPathRole).toString() == "old/a.cpp");
+    CHECK(f.role("c4", CommitHistoryListModel::InferredBranchRole).toString() == "main");
+
+    // Back and forth: the file list is loaded once
+    f.vm->setLineHistoryShowAll(false);
+    CHECK(f.listedShas() == QStringList{"m1", "c2", "c1"});
+    f.vm->setLineHistoryShowAll(true);
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(f.listedShas().size() == 5);
+    CHECK(f.mockOps.fileHistoryWithPathsCalls == 1);
+}
+
+TEST_CASE("Line history: exclusive with the file history", "[viewmodel][branch][linehistory]")
+{
+    LineHistoryFixture f;
+    f.mockOps.pathFilteredCommitLog = std::vector<gf::git::bo::GitCommitLogItem>{
+        lineItem("c2", "2026-01-02T10:00:00+00:00", {"c1"}), lineItem("c1", "2026-01-01T10:00:00+00:00")};
+
+    REQUIRE(f.vm->loadFileHistory("src/a.cpp"));
+    REQUIRE(f.vm->waitForIdle());
+    REQUIRE(f.vm->fileHistoryPath() == "src/a.cpp");
+
+    QSignalSpy fileChanged(f.vm.get(), &BranchManagerViewModel::fileHistoryPathChanged);
+    REQUIRE(f.vm->loadLineHistory("src/a.cpp", 10, 14, "HEAD"));
+    REQUIRE(f.vm->waitForIdle());
+    CHECK(f.vm->lineHistoryActive());
+    CHECK(f.vm->fileHistoryPath().isEmpty());
+    CHECK(fileChanged.count() == 1);
+
+    QSignalSpy lineChanged(f.vm.get(), &BranchManagerViewModel::lineHistoryChanged);
+    REQUIRE(f.vm->loadFileHistory("src/a.cpp"));
+    REQUIRE(f.vm->waitForIdle());
+    CHECK_FALSE(f.vm->lineHistoryActive());
+    CHECK(f.vm->fileHistoryPath() == "src/a.cpp");
+    CHECK(lineChanged.count() == 1);
+    CHECK(f.listedShas() == QStringList{"c2", "c1"});
+    CHECK_FALSE(f.role("c2", CommitHistoryListModel::TouchesSelectionRole).toBool());
+}
+
+TEST_CASE("Line history: staged line numbers are moved to HEAD first", "[viewmodel][branch][linehistory]")
+{
+    LineHistoryFixture f;
+    // HEAD -> index: two lines added at the top
+    f.mockOps.diffToReturn = gf::git::bl::UnifiedDiffParser::parseSingle(
+        "diff --git a/src/a.cpp b/src/a.cpp\n--- a/src/a.cpp\n+++ b/src/a.cpp\n"
+        "@@ -1,1 +1,3 @@\n+new1\n+new2\n first\n").value();
+
+    SECTION("lines that exist in HEAD")
+    {
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 12, 16, "INDEX"));
+        REQUIRE(f.vm->waitForIdle());
+        CHECK(f.mockOps.lastLineHistoryOptions.startLine == 10);
+        CHECK(f.mockOps.lastLineHistoryOptions.endLine == 14);
+        CHECK(f.mockOps.lastLineHistoryOptions.startRevision == "HEAD");
+        CHECK(f.vm->lineHistoryActive());
+        CHECK(f.vm->lineHistoryStartLine() == 10);
+    }
+
+    SECTION("lines added in the index have no history")
+    {
+        QSignalSpy unavailable(f.vm.get(), &BranchManagerViewModel::lineHistoryUnavailable);
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 1, 2, "INDEX"));
+        REQUIRE(f.vm->waitForIdle());
+        CHECK(unavailable.count() == 1);
+        CHECK_FALSE(f.vm->lineHistoryActive());
+        CHECK(f.mockOps.lineHistoryCalls == 0);
+        CHECK(f.vm->commitHistory()->indexOfSha("c4") >= 0); // the normal history stays
+    }
+}
+
+TEST_CASE("Line history: a slow git log -L is stopped, never waited for", "[viewmodel][branch][linehistory]")
+{
+    LineHistoryFixture f;
+    f.mockOps.lineHistoryDelayMs = 20'000;
+
+    SECTION("by a newer request (latest wins)")
+    {
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 1, 2, "HEAD"));
+        QTest::qWait(50);
+        f.mockOps.lineHistoryDelayMs = 0;
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 10, 14, "HEAD"));
+        REQUIRE(f.vm->waitForIdle(5000));
+        CHECK(f.mockOps.lineHistoryWasStopped);
+        CHECK(f.vm->lineHistoryStartLine() == 10);
+    }
+
+    SECTION("by leaving the mode")
+    {
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 1, 2, "HEAD"));
+        QTest::qWait(50);
+        f.vm->clearLineHistory();
+        REQUIRE(f.vm->waitForIdle(5000));
+        CHECK(f.mockOps.lineHistoryWasStopped);
+        CHECK_FALSE(f.vm->lineHistoryActive());
+        CHECK_FALSE(f.vm->isLoadingLineHistory());
+    }
+
+    SECTION("by closing the view")
+    {
+        REQUIRE(f.vm->loadLineHistory("src/a.cpp", 1, 2, "HEAD"));
+        QTest::qWait(50);
+        QElapsedTimer timer;
+        timer.start();
+        f.vm.reset();
+        CHECK(timer.elapsed() < 5000);
+        CHECK(f.mockOps.lineHistoryWasStopped);
+    }
 }
