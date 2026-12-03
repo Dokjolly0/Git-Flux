@@ -4,8 +4,11 @@
 #include "core/modules/repositories/bo/repository_id.hpp"
 #include "core/shared/strong_id.hpp"
 #include "core/shared/utf8_path.hpp"
+#include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <unordered_set>
 
@@ -106,3 +109,51 @@ TEST_CASE ("Quoting command-line Windows gestisce spazi, virgolette e backslash 
     REQUIRE(cmd == expected);
 }
 #endif
+
+TEST_CASE("GitDiscovery searches only absolute PATH entries, never the current directory", "[unit][git][security]")
+{
+    namespace fs = std::filesystem;
+    using gf::infra::git::GitDiscovery;
+#ifdef _WIN32
+    const fs::path exe = L"git.exe";
+    const auto sep = fs::path::string_type(L";");
+#else
+    const fs::path exe = "git";
+    const auto sep = fs::path::string_type(":");
+#endif
+    const fs::path root = fs::temp_directory_path() / "gf_discovery_test";
+    fs::remove_all(root);
+    const fs::path trusted = root / "trusted";
+    const fs::path planted = root / "repo";
+    fs::create_directories(trusted);
+    fs::create_directories(planted / "sub");
+    for (const auto& dir : {trusted, planted, planted / "sub"})
+    {
+        std::ofstream(dir / exe) << "x";
+#ifndef _WIN32
+        fs::permissions(dir / exe, fs::perms::owner_exec, fs::perm_options::add);
+#endif
+    }
+
+    // A repository opened as the current directory plants its own git
+    const fs::path previous = fs::current_path();
+    fs::current_path(planted);
+    const fs::path::string_type value = fs::path::string_type() + sep + fs::path(".").native() + sep
+        + fs::path("sub").native() + sep + trusted.native();
+    const auto found = GitDiscovery::findInPath(value, exe);
+    const auto none = GitDiscovery::findInPath(fs::path(".").native() + sep + fs::path("sub").native(), exe);
+    fs::current_path(previous);
+
+    REQUIRE(found.has_value());
+    CHECK(*found == (trusted / exe).lexically_normal());
+    CHECK_FALSE(none.has_value());
+
+    // A directory named like the executable is not the executable
+    fs::create_directories(root / "dironly" / exe);
+    CHECK_FALSE(GitDiscovery::findInPath((root / "dironly").native(), exe).has_value());
+#ifdef _WIN32
+    // Quoted entries are accepted
+    CHECK(GitDiscovery::findInPath(L"\"" + trusted.native() + L"\"", exe).has_value());
+#endif
+    fs::remove_all(root);
+}

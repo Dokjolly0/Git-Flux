@@ -17,3 +17,12 @@ files outside the repository. Each rule names the code that enforces it and its 
 - Older revisions are extracted to `%TEMP%/git-flux-preview/<random>/`, created exclusively; folders older than a
   day are removed the first time a preview is extracted.
 - Test: `tests/unit/diff_preview_unit_tests.cpp` ("Only passive document formats...").
+
+## Finding the git executable
+
+- `GitDiscovery::findInPath` walks `PATH` itself and accepts only absolute directories and regular files. It
+  replaced `SearchPathW(nullptr, ...)`, which looks in the current directory first: with a repository as the
+  current directory, a `git.exe` committed into it would have been run (CWE-427). Relative and empty `PATH`
+  entries, which also resolve against the current directory, are skipped; a directory named `git` is not taken
+  for the executable on POSIX.
+- Test: `tests/unit/core_git_unit_tests.cpp` ("GitDiscovery searches only absolute PATH entries...").

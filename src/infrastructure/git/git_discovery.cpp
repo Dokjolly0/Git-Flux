@@ -1,5 +1,6 @@
 #include "infrastructure/git/git_discovery.hpp"
 #include "core/shared/string_utils.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -11,7 +12,6 @@
 #include <windows.h>
 #else
 #include <cstdlib>
-#include <sstream>
 #include <unistd.h>
 #endif
 
@@ -22,6 +22,43 @@
 
 namespace gf::infra::git
 {
+    std::optional<std::filesystem::path>
+    GitDiscovery::findInPath(const std::filesystem::path::string_type& pathValue, const std::filesystem::path& fileName)
+    {
+        namespace fs = std::filesystem;
+#ifdef _WIN32
+        constexpr auto kSeparator = L';';
+#else
+        constexpr auto kSeparator = ':';
+#endif
+        std::size_t start = 0;
+        while (start <= pathValue.size())
+        {
+            const std::size_t end = std::min(pathValue.find(kSeparator, start), pathValue.size());
+            auto entry = pathValue.substr(start, end - start);
+            start = end + 1;
+#ifdef _WIN32
+            // PATH entries may be quoted ("C:\Program Files\Git\cmd")
+            if (entry.size() >= 2 && entry.front() == L'"' && entry.back() == L'"')
+            {
+                entry = entry.substr(1, entry.size() - 2);
+            }
+#endif
+            if (entry.empty()) continue;
+            const fs::path dir(entry);
+            if (!dir.is_absolute()) continue;
+
+            const fs::path candidate = (dir / fileName).lexically_normal();
+            std::error_code ec;
+            if (!fs::is_regular_file(candidate, ec) || ec) continue;
+#ifndef _WIN32
+            if (::access(candidate.c_str(), X_OK) != 0) continue;
+#endif
+            return candidate;
+        }
+        return std::nullopt;
+    }
+
     std::expected<gf::git::bo::GitExecutableInfo, gf::git::bo::GitExecutionError>
     GitDiscovery::discover()
     {
@@ -33,12 +70,16 @@ namespace gf::infra::git
         GitExecutableInfo info;
 
 #ifdef _WIN32
-        constexpr DWORD kBufferSize = MAX_PATH * 4;
-        wchar_t buffer[kBufferSize]{};
-        wchar_t* filePart = nullptr;
-        const DWORD len = SearchPathW(nullptr, L"git.exe", nullptr,
-                                      kBufferSize, buffer, &filePart);
-        if (len == 0 || len >= kBufferSize)
+        // Not SearchPathW(nullptr, ...): it looks in the current directory before PATH
+        std::wstring pathValue;
+        if (const DWORD needed = GetEnvironmentVariableW(L"PATH", nullptr, 0); needed > 0)
+        {
+            pathValue.resize(needed);
+            const DWORD written = GetEnvironmentVariableW(L"PATH", pathValue.data(), needed);
+            pathValue.resize(written < needed ? written : 0);
+        }
+        const auto found = findInPath(pathValue, L"git.exe");
+        if (!found)
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
@@ -46,12 +87,12 @@ namespace gf::infra::git
             });
         }
 
-        info.discoveredInPath = fs::path(std::wstring_view(buffer, len)).lexically_normal();
+        info.discoveredInPath = *found;
         info.directBinaryPath = info.discoveredInPath;
 
         // Check if path points to "...\Git\cmd\git.exe" (Git for Windows wrapper shim)
         if (const fs::path parentDir = info.discoveredInPath.parent_path();
-            gf::core::toLowerAscii(parentDir.filename().string()) == "cmd")
+            gf::core::toLowerAscii(gf::core::pathToUtf8(parentDir.filename())) == "cmd")
         {
             const fs::path gitRoot = parentDir.parent_path();
             const fs::path candidates[] = {
@@ -72,36 +113,16 @@ namespace gf::infra::git
         }
 #else
         const char* pathEnv = std::getenv("PATH");
-        if (!pathEnv)
-        {
-            return std::unexpected(GitExecutionError{
-                .kind = GitErrorKind::ExecutableNotFound,
-                .message = "PATH variable not defined"
-            });
-        }
-        std::stringstream ss(pathEnv);
-        std::string dir;
-        while (std::getline(ss, dir, ':'))
-        {
-            if (dir.empty())
-            {
-                continue;
-            }
-            fs::path candidate = fs::path(dir) / "git";
-            if (::access(candidate.c_str(), X_OK) == 0)
-            {
-                info.discoveredInPath = candidate;
-                info.directBinaryPath = candidate;
-                break;
-            }
-        }
-        if (info.discoveredInPath.empty())
+        const auto found = pathEnv ? findInPath(pathEnv, "git") : std::nullopt;
+        if (!found)
         {
             return std::unexpected(GitExecutionError{
                 .kind = GitErrorKind::ExecutableNotFound,
                 .message = "Unable to find the git executable in the PATH"
             });
         }
+        info.discoveredInPath = *found;
+        info.directBinaryPath = *found;
 #endif
 
         return info;
