@@ -3355,6 +3355,10 @@ Autore: %1</translation>
         <translation>Ctrl+Invio per salvare · Esc per annullare</translation>
     </message>
     <message>
+        <source>No changes to save · Esc to cancel</source>
+        <translation>Nessuna modifica da salvare · Esc per annullare</translation>
+    </message>
+    <message>
         <location line="+8"/>
         <source>Cancel</source>
         <translation>Annulla</translation>

@@ -29,7 +29,16 @@ Dialog {
     readonly property string trimmedSubject: subjectField.text.trim()
     readonly property string normalizedBody: bodyArea.text.replace(/\s+$/, "")
     readonly property bool isOverRecommendedLength: subjectField.text.length > 72
+    readonly property string composedMessage: normalizedBody.length > 0
+        ? (trimmedSubject + "\n\n" + normalizedBody)
+        : trimmedSubject
+    readonly property string originalMessage: originalBody.length > 0
+        ? (originalSubject + "\n\n" + originalBody)
+        : originalSubject
+    // Rewriting history to store the same message is pointless (and a rebase still changes the SHAs)
+    readonly property bool hasChanges: composedMessage !== originalMessage
     readonly property bool canSubmit: trimmedSubject.length > 0
+                                      && hasChanges
                                       && !isSaving
                                       && !(branchManager && branchManager.isBusy)
 
@@ -49,8 +58,10 @@ Dialog {
         errorText.text = "";
 
         root.open();
+        // Caret at the end of the title, nothing selected: editing usually tweaks the message, and a
+        // selected title would be replaced by the first key typed
         subjectField.forceActiveFocus();
-        subjectField.selectAll();
+        subjectField.cursorPosition = subjectField.text.length;
     }
 
     function submit() {
@@ -58,20 +69,8 @@ Dialog {
             return;
         }
 
-        const newMessage = root.normalizedBody.length > 0
-            ? (root.trimmedSubject + "\n\n" + root.normalizedBody)
-            : root.trimmedSubject;
-        const origMessage = root.originalBody.length > 0
-            ? (root.originalSubject + "\n\n" + root.originalBody)
-            : root.originalSubject;
-
-        if (newMessage === origMessage) {
-            root.close();
-            return;
-        }
-
         errorText.text = "";
-        if (root.branchManager.rewordCommit(root.targetSha, newMessage)) {
+        if (root.branchManager.rewordCommit(root.targetSha, root.composedMessage)) {
             opWatcher.pendingOperationId = root.branchManager.lastOperationId;
         } else {
             errorText.text = root.branchManager.statusMessage || qsTr("Unable to start editing the commit.");
@@ -279,6 +278,7 @@ Dialog {
 
                     TextArea {
                         id: bodyArea
+                        objectName: "editCommitBodyArea"
                         placeholderText: qsTr("Add a detailed description of the changes...")
                         placeholderTextColor: root.theme.textMuted
                         color: root.theme.textPrimary
@@ -355,7 +355,9 @@ Dialog {
         buttonSpacing: 10
 
         Text {
-            text: qsTr("Ctrl+Enter to save · Esc to cancel")
+            text: root.hasChanges || root.isSaving
+                ? qsTr("Ctrl+Enter to save · Esc to cancel")
+                : qsTr("No changes to save · Esc to cancel")
             color: root.theme.textMuted
             font.pixelSize: 11
             Layout.fillWidth: true
