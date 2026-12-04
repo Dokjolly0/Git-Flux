@@ -451,6 +451,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/CommitGraphLaneCell.qml
             src/desktop/ui/qml/views/CommitInspectorPane.qml
             src/desktop/ui/qml/views/CommitMultiSelectBanner.qml
+            src/desktop/ui/qml/views/OperationToast.qml
             src/desktop/ui/qml/views/CommitSingleHeader.qml
             src/desktop/ui/qml/views/CommitFileFilterToolbar.qml
             src/desktop/ui/qml/views/CommitMultiGroupsView.qml

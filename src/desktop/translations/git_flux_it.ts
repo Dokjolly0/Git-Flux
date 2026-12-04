@@ -4992,6 +4992,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>OperationToast</name>
+    <message>
+        <location filename="../ui/qml/views/OperationToast.qml" line="+108"/>
+        <source>Copy message</source>
+        <translation>Copia messaggio</translation>
+    </message>
+</context>
+<context>
     <name>ProviderSidebar</name>
     <message>
         <location filename="../ui/qml/views/ProviderSidebar.qml" line="+29"/>
@@ -6686,7 +6694,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+113"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+144"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -6701,7 +6709,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Fetch da tutti i remote (--all)</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+35"/>
         <source>Push &amp; set upstream (-u)</source>
         <translation>Push &amp; Imposta Upstream (-u)</translation>
     </message>
@@ -6766,7 +6774,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
     <message>
-        <location line="+178"/>
+        <location line="+149"/>
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -6786,12 +6794,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-318"/>
+        <location line="-289"/>
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+278"/>
+        <location line="+249"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
     </message>

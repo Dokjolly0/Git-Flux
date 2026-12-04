@@ -19,6 +19,34 @@ Rectangle {
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     readonly property bool isTerminalVisible: Boolean(terminalVm && terminalVm.isVisible)
 
+    // Network operation just completed ("pull", "fetch", "push" or ""): its toolbar button shows
+    // a check for a moment instead of a banner. Failures go to the floating toast.
+    property string remoteDoneKind: ""
+    property string remoteDoneMessage: ""
+    readonly property bool pullDone: remoteOperation === "" && (remoteDoneKind === "pull" || remoteDoneKind === "fetch")
+    readonly property bool pushDone: remoteOperation === "" && remoteDoneKind === "push"
+    // Operation id -> network kind, until the operation finishes
+    property var remoteOperationKinds: ({})
+    // operationCompleted outcome waiting for its operationFinished (which carries the id)
+    property var pendingOutcome: null
+
+    function showOutcome(outcome) {
+        if (outcome.success) {
+            operationToast.showSuccess(outcome.message);
+        } else {
+            operationToast.showError(outcome.message);
+        }
+    }
+
+    // Outcome reported without an operation id (no operationFinished followed it)
+    function flushPendingOutcome() {
+        if (pendingOutcome) {
+            const outcome = pendingOutcome;
+            pendingOutcome = null;
+            showOutcome(outcome);
+        }
+    }
+
     signal returnToHomeRequested()
 
     signal quickOpenRequested()
@@ -58,6 +86,7 @@ Rectangle {
         // 1.1 MAIN GIT ACTIONS TOOLBAR (Modern Floating Capsule Controls)
         // ==========================================
         Rectangle {
+            id: actionsToolbar
             Layout.fillWidth: true
             Layout.preferredHeight: 48
             color: root.theme.surface
@@ -89,7 +118,9 @@ Rectangle {
 
                 // 1. PULL CAPSULE SPLIT BUTTON
                 FluxSplitButton {
-                    iconName: (root.remoteOperation === "pull" || root.remoteOperation === "fetch") ? "loading" : "pull"
+                    iconName: (root.remoteOperation === "pull" || root.remoteOperation === "fetch") ? "loading" : (root.pullDone ? "check" : "pull")
+                    textColor: root.pullDone ? root.theme.success : root.theme.textPrimary
+                    tooltipText: root.pullDone ? root.remoteDoneMessage : ""
                     text: root.remoteOperation === "pull" ? "Pull..." : (root.remoteOperation === "fetch" ? "Fetch..." : "Pull")
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
@@ -143,7 +174,9 @@ Rectangle {
 
                 // 2. PUSH CAPSULE SPLIT BUTTON
                 FluxSplitButton {
-                    iconName: root.remoteOperation === "push" ? "loading" : "push"
+                    iconName: root.remoteOperation === "push" ? "loading" : (root.pushDone ? "check" : "push")
+                    textColor: root.pushDone ? root.theme.success : root.theme.textPrimary
+                    tooltipText: root.pushDone ? root.remoteDoneMessage : ""
                     text: root.remoteOperation === "push" ? "Push..." : "Push"
                     mainEnabled: root.remoteOperation === ""
                     onMainClicked: {
@@ -411,76 +444,12 @@ Rectangle {
             }
         }
 
-        // ==========================================
-        // 1.05. OPERATION NOTIFICATION TOAST BANNER (Push, Pull, etc.)
-        // ==========================================
-        Rectangle {
-            id: notificationBanner
-            Layout.fillWidth: true
-            Layout.leftMargin: visible ? 8 : 0
-            Layout.rightMargin: visible ? 8 : 0
-            Layout.topMargin: visible ? 6 : 0
-            Layout.preferredHeight: visible ? 36 : 0
-            visible: bannerText.text !== ""
-            radius: 10
-            color: bannerIsError ? root.theme.dangerBg : root.theme.successBg
-            border.color: bannerIsError ? root.theme.danger : root.theme.success
-            border.width: 1
-            clip: true
-
-            property bool bannerIsError: false
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 8
-
-                FluxIcon {
-                    theme: root.theme
-                    name: notificationBanner.bannerIsError ? "warning" : "success"
-                    size: 15
-                    color: notificationBanner.bannerIsError ? root.theme.danger : root.theme.success
-                }
-
-                Text {
-                    id: bannerText
-                    text: ""
-                    color: root.theme.selectionText
-                    font.bold: true
-                    font.pixelSize: 11
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                }
-
-                FluxIconButton {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    iconName: "close"
-                    iconSize: 13
-                    cornerRadius: root.theme.radiusXs
-                    hoverColor: Qt.alpha(root.theme.selectionText, 0.15)
-                    iconColor: root.theme.selectionText
-                    hoverIconColor: root.theme.selectionText
-                    onClicked: bannerText.text = ""
-                }
-            }
-
-            Timer {
-                id: bannerTimer
-                interval: 6000
-                onTriggered: bannerText.text = ""
-            }
-        }
-
-        // Commit and rebase failures (hooks, identity, index.lock, rebase errors) reach the banner
+        // Commit and rebase failures (hooks, identity, index.lock, rebase errors) reach the toast
         Connections {
             target: (root.sessionVm && root.sessionVm.commitBox) ? root.sessionVm.commitBox : null
 
             function onCommitFailed(message) {
-                notificationBanner.bannerIsError = true;
-                bannerText.text = message;
-                bannerTimer.restart();
+                operationToast.showError(message);
             }
         }
 
@@ -488,25 +457,60 @@ Rectangle {
             target: root.sessionVm
 
             function onRebaseFailed(message) {
-                notificationBanner.bannerIsError = true;
-                bannerText.text = message;
-                bannerTimer.restart();
+                operationToast.showError(message);
             }
         }
 
         Connections {
+            id: branchManagerConnections
             target: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
 
+            function onRemoteOperationChanged() {
+                const bm = branchManagerConnections.target;
+                if (bm && bm.remoteOperation !== "") {
+                    root.remoteOperationKinds[bm.lastOperationId] = bm.remoteOperation;
+                }
+            }
+
             function onOperationCompleted(success, message) {
-                notificationBanner.bannerIsError = !success;
-                bannerText.text = message;
-                bannerTimer.restart();
+                root.flushPendingOutcome();
+                root.pendingOutcome = { success: success, message: message };
+                Qt.callLater(root.flushPendingOutcome);
+            }
+
+            function onOperationFinished(operationId, success, message) {
+                const kind = root.remoteOperationKinds[operationId];
+                delete root.remoteOperationKinds[operationId];
+                const outcome = root.pendingOutcome;
+                root.pendingOutcome = null;
+                if (!outcome) {
+                    return; // e.g. push rejected for a force push: its confirmation dialog takes over
+                }
+                if (outcome.success && kind) {
+                    if (operationToast.kind === "error") {
+                        operationToast.dismiss(); // a retry succeeded: the old error is stale
+                    }
+                    root.remoteDoneKind = kind;
+                    root.remoteDoneMessage = outcome.message;
+                    remoteDoneTimer.restart();
+                } else {
+                    root.showOutcome(outcome);
+                }
             }
 
             function onForcePushConfirmationRequested(remoteName, branchName, setUpstream, tags, requiresUnconditionalForce, reasonSummary, details) {
                 forcePushConfirmModal.openForRequest(
                     remoteName, branchName, setUpstream, tags, requiresUnconditionalForce, reasonSummary, details
                 );
+            }
+        }
+
+        Timer {
+            id: remoteDoneTimer
+            interval: 2500
+            onTriggered: {
+                root.remoteDoneKind = "";
+                root.remoteDoneMessage = "";
             }
         }
 
@@ -607,10 +611,7 @@ Rectangle {
             Layout.fillHeight: true
             sessionVm: root.sessionVm
             onNoticeRequested: function (message) {
-                if (!message) return;
-                notificationBanner.bannerIsError = true;
-                bannerText.text = message;
-                bannerTimer.restart();
+                operationToast.showInfo(message);
             }
             onCreateBranchRequested: function (startPoint) {
                 createBranchModal.openWithStartPoint(startPoint);
@@ -633,6 +634,13 @@ Rectangle {
                 stashModal.open();
             }
         }
+    }
+
+    // Floating notice (errors stay until closed): never in the layout, so nothing moves
+    OperationToast {
+        id: operationToast
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: actionsToolbar.y + actionsToolbar.height + 8
     }
 
     PullRequestModal {
