@@ -177,29 +177,49 @@ TEST_CASE("OperationToast, RemoteRepoPicker and CloneProviderHeaderCard keep rea
             }
         }
 
-        // 2. RemoteRepoPicker: Choose/Change/Close pill in both idle and open states
+        // 2. RemoteRepoPicker: Choose/Change/Close pill in idle, hover, and open states
         {
             QQmlComponent comp(&engine, QUrl::fromLocalFile(QString::fromStdString((viewsPath / "RemoteRepoPicker.qml").string())));
             REQUIRE(comp.isReady());
-            std::unique_ptr<QObject> picker(comp.create());
+            QQuickWindow window;
+            window.resize(460, 120);
+            std::unique_ptr<QQuickItem> picker(qobject_cast<QQuickItem*>(comp.create()));
             REQUIRE(picker != nullptr);
+            picker->setWidth(420);
+            picker->setParentItem(window.contentItem());
+            window.show();
+            QCoreApplication::processEvents();
 
-            auto* pill = picker->findChild<QObject*>(QStringLiteral("repoPickerActionPill"));
+            auto* pill = picker->findChild<QQuickItem*>(QStringLiteral("repoPickerActionPill"));
             auto* pillText = picker->findChild<QObject*>(QStringLiteral("repoPickerActionPillText"));
+            auto* selectorMouse = picker->findChild<QQuickItem*>(QStringLiteral("repoSelectorMouse"));
             REQUIRE(pill != nullptr);
             REQUIRE(pillText != nullptr);
+            REQUIRE(selectorMouse != nullptr);
 
-            for (const bool open : {false, true})
-            {
-                picker->setProperty("showRepoPicker", open);
-                const QColor bg = pill->property("color").value<QColor>();
-                const QColor fg = pillText->property("color").value<QColor>();
-                INFO("RemoteRepoPicker open=" << open);
-                CHECK(contrast(fg, bg, backdrop) >= 3.0);
-            }
+            // Idle
+            picker->setProperty("showRepoPicker", false);
+            QCoreApplication::processEvents();
+            CHECK(contrast(pillText->property("color").value<QColor>(),
+                           pill->property("color").value<QColor>(), backdrop) >= 3.0);
+
+            // Hover over selector box (verifies containsMouse hover color contrast)
+            const QPointF hoverCenter = selectorMouse->mapToScene(
+                QPointF(selectorMouse->width() / 2.0, selectorMouse->height() / 2.0));
+            QTest::mouseMove(&window, hoverCenter.toPoint());
+            QCoreApplication::processEvents();
+            REQUIRE(selectorMouse->property("containsMouse").toBool());
+            CHECK(contrast(pillText->property("color").value<QColor>(),
+                           pill->property("color").value<QColor>(), backdrop) >= 3.0);
+
+            // Open
+            picker->setProperty("showRepoPicker", true);
+            QCoreApplication::processEvents();
+            CHECK(contrast(pillText->property("color").value<QColor>(),
+                           pill->property("color").value<QColor>(), backdrop) >= 3.0);
         }
 
-        // 3. CloneProviderHeaderCard: selected & unselected SSH / HTTPS pills
+        // 3. CloneProviderHeaderCard: selected & unselected SSH / HTTPS pills in BOTH protocols
         {
             QQmlComponent hostComp(&engine);
             const QString qml = QStringLiteral(
@@ -221,19 +241,79 @@ TEST_CASE("OperationToast, RemoteRepoPicker and CloneProviderHeaderCard keep rea
             std::unique_ptr<QObject> card(hostComp.create());
             REQUIRE(card != nullptr);
 
+            auto* profilesVmObj = card->property("profilesVm").value<QObject*>();
             auto* sshPill = card->findChild<QObject*>(QStringLiteral("sshProtocolPill"));
             auto* sshText = card->findChild<QObject*>(QStringLiteral("sshProtocolPillText"));
             auto* httpsPill = card->findChild<QObject*>(QStringLiteral("httpsProtocolPill"));
             auto* httpsText = card->findChild<QObject*>(QStringLiteral("httpsProtocolPillText"));
+            REQUIRE(profilesVmObj != nullptr);
             REQUIRE(sshPill != nullptr);
             REQUIRE(sshText != nullptr);
             REQUIRE(httpsPill != nullptr);
             REQUIRE(httpsText != nullptr);
 
-            CHECK(contrast(sshText->property("color").value<QColor>(),
-                           sshPill->property("color").value<QColor>(), backdrop) >= 3.0);
-            CHECK(contrast(httpsText->property("color").value<QColor>(),
-                           httpsPill->property("color").value<QColor>(), backdrop) >= 3.0);
+            for (const char* proto : {"ssh", "https"})
+            {
+                QMetaObject::invokeMethod(profilesVmObj, "chooseProtocol",
+                                          Q_ARG(QVariant, QString::fromLatin1(proto)));
+                QCoreApplication::processEvents();
+                REQUIRE(profilesVmObj->property("selectedProtocol").toString() == QString::fromLatin1(proto));
+                INFO("CloneProviderHeaderCard selectedProtocol=" << proto);
+                CHECK(contrast(sshText->property("color").value<QColor>(),
+                               sshPill->property("color").value<QColor>(), backdrop) >= 3.0);
+                CHECK(contrast(httpsText->property("color").value<QColor>(),
+                               httpsPill->property("color").value<QColor>(), backdrop) >= 3.0);
+            }
+        }
+
+        // 4. CommitFileFilterToolbar: Discard All pill in normal and hover states
+        {
+            QQmlComponent hostComp(&engine);
+            const QString qml = QStringLiteral(
+                "import QtQuick\nimport \"%1\"\nimport \"%2\"\n"
+                "Item {\n"
+                "    width: 400; height: 140\n"
+                "    CommitFileFilterToolbar {\n"
+                "        width: 380\n"
+                "        theme: Theme\n"
+                "        isWipSelected: true\n"
+                "        sessionVm: QtObject { property var workingTree: QtObject { property bool isClean: false } }\n"
+                "    }\n"
+                "}\n")
+                .arg(QUrl::fromLocalFile(QString::fromStdString(viewsPath.string())).toString(),
+                     QUrl::fromLocalFile(QString::fromStdString((viewsPath.parent_path() / "themes").string())).toString());
+            hostComp.setData(qml.toUtf8(), QUrl::fromLocalFile(QString::fromStdString((viewsPath / "DiscardHost.qml").string())));
+            INFO(hostComp.errorString().toStdString());
+            REQUIRE(hostComp.isReady());
+
+            QQuickWindow window;
+            window.resize(420, 160);
+            std::unique_ptr<QQuickItem> host(qobject_cast<QQuickItem*>(hostComp.create()));
+            REQUIRE(host != nullptr);
+            host->setParentItem(window.contentItem());
+            window.show();
+            QCoreApplication::processEvents();
+
+            auto* discardPill = host->findChild<QQuickItem*>(QStringLiteral("discardAllPill"));
+            auto* discardText = host->findChild<QObject*>(QStringLiteral("discardAllText"));
+            auto* discardMouse = host->findChild<QQuickItem*>(QStringLiteral("discardAllMouse"));
+            REQUIRE(discardPill != nullptr);
+            REQUIRE(discardText != nullptr);
+            REQUIRE(discardMouse != nullptr);
+            REQUIRE(discardPill->isVisible());
+
+            // Normal state
+            CHECK(contrast(discardText->property("color").value<QColor>(),
+                           discardPill->property("color").value<QColor>(), backdrop) >= 3.0);
+
+            // Hover state
+            const QPointF discardCenter = discardMouse->mapToScene(
+                QPointF(discardMouse->width() / 2.0, discardMouse->height() / 2.0));
+            QTest::mouseMove(&window, discardCenter.toPoint());
+            QCoreApplication::processEvents();
+            REQUIRE(discardMouse->property("containsMouse").toBool());
+            CHECK(contrast(discardText->property("color").value<QColor>(),
+                           discardPill->property("color").value<QColor>(), backdrop) >= 3.0);
         }
     }
 }
@@ -522,12 +602,25 @@ TEST_CASE("Main window Escape shortcut respects currentView and open modals, and
 
     // bbd19a1 + CRIT-12: OperationToast clears on tab switch and ForcePushConfirmModal closes on activeTabChanged
     auto* toast = win->findChild<QObject*>(QStringLiteral("operationToast"));
+    auto* forcePushModal = win->findChild<QObject*>(QStringLiteral("forcePushConfirmModal"));
     REQUIRE(toast != nullptr);
+    REQUIRE(forcePushModal != nullptr);
+
     QMetaObject::invokeMethod(toast, "showError", Q_ARG(QVariant, QStringLiteral("Repo A error")));
+    QMetaObject::invokeMethod(forcePushModal, "openForRequest",
+                              Q_ARG(QVariant, QStringLiteral("origin")),
+                              Q_ARG(QVariant, QStringLiteral("main")),
+                              Q_ARG(QVariant, false),
+                              Q_ARG(QVariant, false),
+                              Q_ARG(QVariant, false),
+                              Q_ARG(QVariant, QStringLiteral("History diverged")),
+                              Q_ARG(QVariant, QStringLiteral("rejected non-fast-forward")));
     QCoreApplication::processEvents();
     CHECK(toast->property("visible").toBool());
+    CHECK(forcePushModal->property("opened").toBool());
 
     emit bootstrap.workspaceSessionViewModel().activeTabChanged();
     QCoreApplication::processEvents();
     CHECK_FALSE(toast->property("visible").toBool());
+    CHECK_FALSE(forcePushModal->property("opened").toBool());
 }

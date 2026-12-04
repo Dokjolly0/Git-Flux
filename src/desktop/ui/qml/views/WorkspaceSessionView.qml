@@ -691,6 +691,7 @@ Rectangle {
 
     ForcePushConfirmModal {
         id: forcePushConfirmModal
+        objectName: "forcePushConfirmModal"
         branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
     }
 

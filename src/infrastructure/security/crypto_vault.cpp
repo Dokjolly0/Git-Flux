@@ -333,19 +333,21 @@ namespace gf::infra::security
             return std::unexpected(std::string("The vault key file is corrupted"));
         };
 
-        const bool exists = std::filesystem::exists(keyPath, ec);
-        if (ec) return std::unexpected("Unable to access the vault key file: " + ec.message());
-        // An empty regular file is a key creation that never completed: nothing can have been encrypted with it.
-        // Any error inspecting the existing path (temporary AV lock, permissions...) or a non-regular entry
-        // must abort without deleting `.vault_key`, otherwise previously encrypted tokens become undecryptable.
-        if (exists)
+        // Single symlink_status() call: detects regular files, directories, and dangling symlinks alike
+        // (unlike exists(), which follows symlinks and reports false for a dangling link). Any error
+        // inspecting the path or any non-regular entry aborts without deleting `.vault_key`.
+        const auto st = std::filesystem::symlink_status(keyPath, ec);
+        if (st.type() == std::filesystem::file_type::none)
         {
-            const auto st = std::filesystem::symlink_status(keyPath, ec);
-            if (ec) return std::unexpected("Unable to inspect the vault key file: " + ec.message());
+            return std::unexpected("Unable to access the vault key file: " + ec.message());
+        }
+        if (st.type() != std::filesystem::file_type::not_found)
+        {
             if (!std::filesystem::is_regular_file(st))
             {
                 return std::unexpected(std::string("The vault key path is not a regular file"));
             }
+            ec.clear();
             const auto keyFileSize = std::filesystem::file_size(keyPath, ec);
             if (ec) return std::unexpected("Unable to inspect the vault key file: " + ec.message());
             if (keyFileSize > 0)

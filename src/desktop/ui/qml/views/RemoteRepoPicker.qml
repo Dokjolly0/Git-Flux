@@ -112,6 +112,7 @@ ColumnLayout {
 
         MouseArea {
             id: repoSelectorMouse
+            objectName: "repoSelectorMouse"
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor

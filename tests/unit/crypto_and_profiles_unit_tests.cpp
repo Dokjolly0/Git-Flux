@@ -494,8 +494,28 @@ TEST_CASE("CryptoVault does not delete .vault_key when file_size fails", "[crypt
     gf::infra::security::CryptoVault vault(dir);
     auto enc = vault.encrypt("top-secret-token");
     CHECK_FALSE(enc.has_value());
+    CHECK(enc.error() == "The vault key path is not a regular file");
     CHECK(std::filesystem::exists(keyPath, ec));
     CHECK(std::filesystem::is_directory(keyPath, ec));
 
+    // A dangling symlink at `.vault_key` must also be rejected immediately without creating or deleting anything
+    const auto symlinkDir = std::filesystem::temp_directory_path() / "gf-crypto-dangling-link";
+    std::filesystem::remove_all(symlinkDir, ec);
+    REQUIRE(std::filesystem::create_directories(symlinkDir, ec));
+    const auto outsideTarget = symlinkDir / "nonexistent_outside_key";
+    const auto linkKeyPath = symlinkDir / ".vault_key";
+    std::error_code symEc;
+    std::filesystem::create_symlink(outsideTarget, linkKeyPath, symEc);
+    if (!symEc)
+    {
+        gf::infra::security::CryptoVault linkVault(symlinkDir);
+        auto linkEnc = linkVault.encrypt("top-secret-token");
+        CHECK_FALSE(linkEnc.has_value());
+        CHECK(linkEnc.error() == "The vault key path is not a regular file");
+        CHECK(std::filesystem::is_symlink(std::filesystem::symlink_status(linkKeyPath, ec)));
+        CHECK_FALSE(std::filesystem::exists(outsideTarget, ec));
+    }
+
+    std::filesystem::remove_all(symlinkDir, ec);
     std::filesystem::remove_all(dir, ec);
 }

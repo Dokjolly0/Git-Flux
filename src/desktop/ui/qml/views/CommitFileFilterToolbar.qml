@@ -226,6 +226,7 @@ ColumnLayout {
 
         // WIP Action: Discard All Changes
         Rectangle {
+            objectName: "discardAllPill"
             visible: toolbar.isWipSelected && (toolbar.sessionVm && toolbar.sessionVm.workingTree && !toolbar.sessionVm.workingTree.isClean)
             Layout.preferredHeight: 24
             implicitWidth: discardAllText.implicitWidth + 14
@@ -236,6 +237,7 @@ ColumnLayout {
 
             Text {
                 id: discardAllText
+                objectName: "discardAllText"
                 anchors.centerIn: parent
                 text: "Discard All"
                 color: discardAllMouse.containsMouse
@@ -247,6 +249,7 @@ ColumnLayout {
 
             MouseArea {
                 id: discardAllMouse
+                objectName: "discardAllMouse"
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
