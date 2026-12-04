@@ -338,8 +338,15 @@ ApplicationWindow {
     // Global Escape: a convention, not an app command, so it stays out of the catalog.
     // Enabled only when it has something to close: a window-level Shortcut takes the key before any
     // Keys handler, so an always-enabled one swallowed every Escape (diff, search, file history...).
-    readonly property bool hasModalOpen: settingsModal.opened || shortcutCheatSheet.opened
-        || Boolean(sessionViewLoader.item && sessionViewLoader.item.hasOpenModal)
+    // ModalOverlayWatcher inspects Overlay.overlay reactively so every modal Dialog/Popup at any
+    // nesting depth (Settings, FileHistoryModal, CommitGraphMenus, TerminalTabDialogs, BranchSwitcher...)
+    // keeps Escape to itself instead of losing it to globalEscapeShortcut.
+    ModalOverlayWatcher {
+        id: modalOverlayWatcher
+        overlay: appWindow.Overlay.overlay
+    }
+    readonly property bool hasModalOpen: modalOverlayWatcher.hasOpenModal
+        || settingsModal.opened || shortcutCheatSheet.opened
 
     Shortcut {
         id: globalEscapeShortcut

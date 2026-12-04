@@ -7,6 +7,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -58,7 +59,7 @@ namespace gf::infra::watcher
             bool initialized{false};
         };
 
-        void workerLoop();
+        void workerLoop(std::stop_token stopToken);
 
         Milliseconds m_pollInterval{300};
         gf::git::ports::FsRawEventCallback m_callback{};
@@ -72,7 +73,7 @@ namespace gf::infra::watcher
         std::unordered_map<std::string, RepoSnapshots> m_watched;
 
         std::atomic<bool> m_running{false};
-        std::thread m_workerThread{};
-        std::condition_variable m_cv{};
+        std::jthread m_workerThread{};
+        std::condition_variable_any m_cv{};
     };
 } // namespace gf::infra::watcher

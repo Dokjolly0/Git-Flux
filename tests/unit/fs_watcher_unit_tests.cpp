@@ -350,4 +350,40 @@ TEST_CASE("GitRepositoryWatcherService unregisters and waits for callbacks in fl
                                  .changeType = FsChangeType::Modified});
     service.flushAll();
     CHECK(reentrantCalls == 1);
+
+    // Concurrent startAutoFlush()/stopAutoFlush() across threads must never deadlock (per-worker stop_token)
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t)
+    {
+        threads.emplace_back([&service]()
+        {
+            for (int i = 0; i < 15; ++i)
+            {
+                service.startAutoFlush(5ms);
+                std::this_thread::yield();
+                service.stopAutoFlush();
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    service.stopAutoFlush();
+    CHECK_FALSE(service.isAutoFlushRunning());
+
+    // Re-entrant stopAutoFlush() from inside the batch callback running on the auto-flush thread must not self-join
+    std::atomic<bool> reentrantStopDone{false};
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        service.stopAutoFlush();
+        reentrantStopDone.store(true);
+    });
+    service.startAutoFlush(5ms);
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "c.txt",
+                                 .changeType = FsChangeType::Modified});
+    for (int i = 0; i < 100 && !reentrantStopDone.load(); ++i)
+    {
+        std::this_thread::sleep_for(5ms);
+    }
+    CHECK(reentrantStopDone.load());
+    CHECK_FALSE(service.isAutoFlushRunning());
+    service.setBatchCallback(nullptr);
 }

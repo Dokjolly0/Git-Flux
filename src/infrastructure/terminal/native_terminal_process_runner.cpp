@@ -446,7 +446,12 @@ namespace gf::infra::terminal
             {
                 if (m_running.load(std::memory_order_acquire))
                 {
-                    terminate();
+                    // Send initial SIGTERM if terminate() was not already called, then allow a short
+                    // grace period before escalating to SIGKILL (even when m_cancelled was already set).
+                    if (!m_cancelled.load(std::memory_order_acquire))
+                    {
+                        terminate();
+                    }
                     for (int i = 0; i < 20 && m_running.load(std::memory_order_acquire); ++i)
                     {
                         std::this_thread::sleep_for(std::chrono::milliseconds(15));

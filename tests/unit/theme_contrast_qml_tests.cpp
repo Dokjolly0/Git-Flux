@@ -589,7 +589,8 @@ TEST_CASE("Main window Escape shortcut respects currentView and open modals, and
     CHECK(win->property("currentView").toString() == QStringLiteral("home"));
     CHECK_FALSE(escShortcut->property("enabled").toBool());
 
-    // Open session view and verify settingsModal disables the global Escape shortcut
+    // Open session view and verify BOTH top-level (SettingsModal) AND deeply nested modals
+    // (CommitGraphMenus's discardAllConfirmDialog) disable the global Escape shortcut via ModalOverlayWatcher
     win->setProperty("currentView", QStringLiteral("session"));
     QCoreApplication::processEvents();
     QMetaObject::invokeMethod(settingsModal, "open");
@@ -597,6 +598,17 @@ TEST_CASE("Main window Escape shortcut respects currentView and open modals, and
     CHECK(win->property("hasModalOpen").toBool());
     CHECK_FALSE(escShortcut->property("enabled").toBool());
     QMetaObject::invokeMethod(settingsModal, "close");
+    QCoreApplication::processEvents();
+    CHECK_FALSE(win->property("hasModalOpen").toBool());
+
+    auto* nestedDialog = win->findChild<QObject*>(QStringLiteral("discardAllConfirmDialog"));
+    REQUIRE(nestedDialog != nullptr);
+    QMetaObject::invokeMethod(nestedDialog, "open");
+    QCoreApplication::processEvents();
+    CHECK(nestedDialog->property("opened").toBool());
+    CHECK(win->property("hasModalOpen").toBool());
+    CHECK_FALSE(escShortcut->property("enabled").toBool());
+    QMetaObject::invokeMethod(nestedDialog, "close");
     QCoreApplication::processEvents();
     CHECK_FALSE(win->property("hasModalOpen").toBool());
 

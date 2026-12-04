@@ -502,10 +502,9 @@ namespace gf::desktop
             if (auto proc = std::move(tab->activeProcess))
             {
                 proc->terminate();
-                // Wait/join off the GUI thread so a slow-exiting child never freezes the UI
+                // Let the handle destructor run off the GUI thread (reaches POSIX grace period + SIGKILL)
                 m_bgPool.start([h = std::move(proc)]() mutable
                 {
-                    h->wait();
                     h.reset();
                 });
             }
@@ -538,7 +537,6 @@ namespace gf::desktop
                     proc->terminate();
                     m_bgPool.start([h = std::move(proc)]() mutable
                     {
-                        h->wait();
                         h.reset();
                     });
                 }
@@ -646,10 +644,10 @@ namespace gf::desktop
         if (auto proc = std::move(bucket->tabs[static_cast<std::size_t>(index)]->activeProcess))
         {
             proc->terminate();
-            // Offload handle wait/destruction (m_waiterThread.join()) so closing a tab never blocks the GUI thread
+            // Offload handle destruction so closing a tab never blocks the GUI thread and always reaches
+            // ~PosixTerminalProcessHandle()'s grace period + SIGKILL escalation.
             m_bgPool.start([h = std::move(proc)]() mutable
             {
-                h->wait();
                 h.reset();
             });
         }

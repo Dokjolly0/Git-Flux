@@ -478,6 +478,10 @@ TEST_CASE (
         };
         CHECK(envVal(cmdFromExtracted, "GF_GIT_HOST") == "::1");
         CHECK(envVal(cmdFromBracketed, "GF_GIT_HOST") == "::1");
+        // Verify dash-safe unquoted bracket stripping (no quoted "${hb#\[}" which dash treats literally)
+        REQUIRE(cmdFromExtracted.args.size() >= 4);
+        CHECK(cmdFromExtracted.args[3].find("hb=${hb#\\[}") != std::string::npos);
+        CHECK(cmdFromExtracted.args[3].find("hb=\"${hb#\\[}\"") == std::string::npos);
     }
 }
 

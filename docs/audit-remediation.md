@@ -16,7 +16,7 @@ the finding was checked empirically and the code was already correct; "Partial" 
 | CRIT-06 UTF-8 paths | Fixed | `7ed587a` | `pathToQString` / `qStringToPath`, `genericPathToUtf8`, wide `getEnvVar`; noexcept classifier protected |
 | CRIT-07 git argument injection | Fixed | `0ebe325` | `rejectOptionLike` on every value argument, `--` for clone/fetch/pull/push/merge |
 | CRIT-08 vault key | Fixed (Windows) | `33db6e8` + follow-up | DPAPI + migration, never overwritten; `is_regular_file` & `file_size` error guarded so `.vault_key` is never deleted on transient error; master secret copies wiped; POSIX `0600` from creation. Keychain / Secret Service not used yet |
-| CRIT-09 path traversal, fake discard | Fixed | `623501b` + follow-up | `core::resolvePathInsideRepo` with explicit symlink policies (`AllowFinalLexical` for discard, `RejectAll` for conflict writes, `MustResolveInside` for reads/open/reveal); `discardFiles` rejects fatal `ls-files` errors (`exitCode != 1`) and never follows untracked symlinks into tracked targets |
+| CRIT-09 path traversal, fake discard | Fixed | `623501b` + follow-up | `core::resolvePathInsideRepo` with explicit symlink/NTFS-junction policies (`isSymlinkOrJunction`, `AllowFinalLexical` with `canonParent == cur.parent_path()` for discard, `RejectAll` for conflict writes, `MustResolveInside` for reads/open/reveal); `discardFiles` rejects fatal `ls-files` errors (`exitCode != 1`) and removes only symlink/junction entries |
 | CRIT-10 CWD temp file, shell wrappers | Open | | POSIX symlink part deferred with the port; the cmd/PowerShell wrapper quoting was not changed |
 | CRIT-11 discard all (WIP menu) | Fixed | `3ecd5e9` | Plus confirmation dialog |
 | CRIT-12 force push modal on tab switch | Fixed / Verified | follow-up | Qt 6 maps `onActiveTabIndexChanged` to `activeTabChanged`, standardized to `onActiveTabChanged` with regression test |
@@ -41,14 +41,14 @@ the finding was checked empirically and the code was already correct; "Partial" 
 | A-10 storage errors | Fixed | `45f896a` + follow-up | Including `repoStore_.getById` in `WorkspaceService` (`resolveWorkspaceRepositories`, `createDefaultSession`) and `GroupService` (`resolveQuickOpenContext`) |
 | A-11 filesystem exceptions | Fixed | `de7b510` | |
 | A-12 watcher / task runner concurrency | Fixed | `42c5e06`, `1218614` + follow-up | `BackgroundTaskRunner::shutdown()` cancels queued tasks under the same lock that sets `m_shutdown` |
-| A-13 polling watcher | Fixed | `42c5e06`, `22fb7b8` + follow-up | `NativePollingFsWatcher::start()`/`stop()` synchronized on `m_mutex` and thread moved under lock. Subfolder edits still come from index / focus refresh (by design) |
+| A-13 polling watcher | Fixed | `42c5e06`, `22fb7b8` + follow-up | `NativePollingFsWatcher` and `GitRepositoryWatcherService` use per-worker `std::jthread`/`std::stop_token` + `std::condition_variable_any` with self-join guard on re-entrant stop. Subfolder edits still come from index / focus refresh (by design) |
 | A-14 POSIX executor | Partial | `c4476a3` | Platform-independent part fixed (timeouts, cancels, negative exit codes); POSIX spawn details deferred |
-| A-15 credential environment | Fixed | `1a53e66` + follow-up | Plus helper `printf`, host case, and IPv6 bracket normalization matching `extractRemoteHost()` with Git stdin `host=[::1]:port` |
+| A-15 credential environment | Fixed | `1a53e66` + follow-up | Plus helper `printf`, host case, and `dash`-safe unquoted IPv6 bracket stripping matching `extractRemoteHost()` with Git stdin `host=[::1]:port` |
 | A-16 GCM, CSPRNG, wipe | Fixed | `33db6e8` + follow-up | Temporary `masterSecret` copies wiped via RAII guard in `encrypt`/`decrypt` |
 | A-17 SQLite threading | Open | | Not changed: needs a check of which stores are used from worker threads |
 | A-18 git discovery | Fixed | `54c47b9` | |
 | A-19 RemoteRepoListModel | Fixed | `ad25bc8` | |
-| A-20 terminal close | Fixed | follow-up | `closeTab()`, `closeRepositoryTerminals()` and `closeAllTerminals()` retire handles asynchronously off the GUI thread (with POSIX SIGKILL fallback on teardown) |
+| A-20 terminal close | Fixed | follow-up | `closeTab()`, `closeRepositoryTerminals()` and `closeAllTerminals()` destroy handles off the GUI thread (without pre-calling blocking `wait()`) so POSIX `~PosixTerminalProcessHandle()` runs its grace period + `SIGKILL` escalation |
 | A-21 graph lanes | Fixed | `63deecd` | Plus O(N) orphan walk |
 | A-22 silent commit / rebase errors | Fixed | `6c00be0`, `bbd19a1` + follow-up | `OperationToast` contrast fixed in Light/Dark, auto-dismissed on tab switch, positioned below active Rebase banner |
 | A-23 profile races | Fixed | `9375beb` + follow-up | Stale encryption errors check `m_tokenWriteGeneration` and active profile before setting `m_fetchError` |
@@ -56,7 +56,7 @@ the finding was checked empirically and the code was already correct; "Partial" 
 | A-25 history notifications, checkout | Fixed | `2ea8f0a` | |
 | A-26 translate on worker threads | Fixed / Verified | follow-up | Qt 6 guards `QCoreApplication::translate` with `translateMutex`; removed unsafe runtime `QLocale::setDefault()` mutation from `LanguageManager::apply()` |
 | A-27 open externally | Fixed | `ad65b34` + follow-up | Allowlist of passive formats (`.svg`/`.svgz` excluded); `openPreviewExternally` and `revealInFileManager` validate paths via `core::resolvePathInsideRepo` |
-| A-28 shortcuts / Escape | Fixed | `2a41a6c` + follow-up | Global Escape shortcut also requires `currentView === "session"` and no open modal dialog |
+| A-28 shortcuts / Escape | Fixed | `2a41a6c` + follow-up | Global Escape shortcut requires `currentView === "session"` and uses `ModalOverlayWatcher` on `Overlay.overlay` to detect any open modal dialog at any nesting depth |
 | A-29 arrows in text fields | Fixed | `796cb88` | |
 | A-30 stash in +N popup | Fixed | `02ee1e2` | |
 | A-31 hard-coded origin | Fixed | `aa54ba8` + follow-up | `BranchManagerModal.qml` Fetch/Pull/Push/Switch-to-SSH and `fetch --all` credentials resolve the repository's default remote |

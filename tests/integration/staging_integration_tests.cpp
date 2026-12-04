@@ -385,5 +385,21 @@ TEST_CASE("Discard and conflict writes never fake success nor leave the reposito
             CHECK_FALSE(res.has_value());
             CHECK_FALSE(std::filesystem::exists(outsideTarget));
         }
+
+#ifdef _WIN32
+        // Windows NTFS directory junction pointing to tracked_dir must remove only the junction, never tracked_dir
+        {
+            const auto junc = repo / "untracked_junction";
+            const std::string cmd = "cmd /c mklink /J \"" + junc.string() + "\" \"" + (repo / "tracked_dir").string() + "\" >nul 2>&1";
+            if (std::system(cmd.c_str()) == 0)
+            {
+                REQUIRE(ops.discardFiles(repo, {"untracked_junction"}).has_value());
+                std::error_code jEc;
+                CHECK(std::filesystem::symlink_status(junc, jEc).type() == std::filesystem::file_type::not_found);
+                CHECK(std::filesystem::exists(repo / "tracked_dir/keep.txt"));
+                CHECK(sandbox.readFile("repo/tracked_dir/keep.txt") == "precious tracked data\n");
+            }
+        }
+#endif
     }
 }

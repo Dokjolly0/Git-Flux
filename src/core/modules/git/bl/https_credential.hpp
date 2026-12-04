@@ -48,10 +48,10 @@ namespace gf::git::bl
             "h=$(printf '%s' \"$h\" | tr 'A-Z' 'a-z'); "
             "hb=\"$h\"; "
             "case \"$hb\" in "
-            "\\[*\\]:*) hb=\"${hb%]:*}\"; hb=\"${hb#\\[}\";; "
-            "\\[*\\]) hb=\"${hb#\\[}\"; hb=\"${hb%\\]}\";; "
+            "\\[*\\]:*) hb=${hb%]:*}; hb=${hb#\\[};; "
+            "\\[*\\]) hb=${hb#\\[}; hb=${hb%\\]};; "
             "*:*:*) ;; "
-            "*:*) hb=\"${hb%:*}\";; "
+            "*:*) hb=${hb%:*};; "
             "esac; "
             "test \"$h\" = \"$GF_GIT_HOST\" || test \"$hb\" = \"$GF_GIT_HOST\" || exit 0; fi; "
             "printf '%s\\n' \"username=${GF_GIT_USERNAME}\" \"password=${GF_GIT_PASSWORD}\"; }; f";

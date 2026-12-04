@@ -581,6 +581,7 @@ TEST_CASE("Only passive document formats are opened with the system application"
 }
 
 #include "core/shared/repo_path_safety.hpp"
+#include <QProcess>
 
 TEST_CASE("resolvePathInsideRepo enforces containment and symlink policies", "[unit][security][path]")
 {
@@ -627,6 +628,42 @@ TEST_CASE("resolvePathInsideRepo enforces containment and symlink policies", "[u
         CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::RejectAll).has_value());
         CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::MustResolveInside).has_value());
     }
+
+#ifdef _WIN32
+    // CRIT-09: Windows NTFS directory junctions (mklink /J works without admin privileges)
+    {
+        const fs::path outsideDir = base / "outside_dir";
+        REQUIRE(fs::create_directories(outsideDir, ec));
+        std::ofstream(outsideDir / "secret.txt") << "outside";
+
+        const fs::path juncInside = repo / "junc_to_src";
+        const fs::path juncOutside = repo / "junc_to_outside";
+        const QString cmdInside = QStringLiteral("mklink /J \"%1\" \"%2\"")
+            .arg(QString::fromStdWString(juncInside.wstring()), QString::fromStdWString((repo / "src").wstring()));
+        const QString cmdOutside = QStringLiteral("mklink /J \"%1\" \"%2\"")
+            .arg(QString::fromStdWString(juncOutside.wstring()), QString::fromStdWString(outsideDir.wstring()));
+
+        if (QProcess::execute(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), cmdInside}) == 0)
+        {
+            CHECK(gf::core::isSymlinkOrJunction(fs::symlink_status(juncInside, ec)));
+            auto lex = resolvePathInsideRepo(repo, "junc_to_src", RepoSymlinkPolicy::AllowFinalLexical);
+            REQUIRE(lex.has_value());
+            CHECK(lex->filename() == "junc_to_src");
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src/a.txt", RepoSymlinkPolicy::AllowFinalLexical).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src", RepoSymlinkPolicy::RejectAll).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src/new.txt", RepoSymlinkPolicy::RejectAll).has_value());
+            fs::remove(juncInside, ec);
+        }
+        if (QProcess::execute(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), cmdOutside}) == 0)
+        {
+            CHECK(gf::core::isSymlinkOrJunction(fs::symlink_status(juncOutside, ec)));
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside", RepoSymlinkPolicy::MustResolveInside).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside/secret.txt", RepoSymlinkPolicy::MustResolveInside).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside/new.txt", RepoSymlinkPolicy::RejectAll).has_value());
+            fs::remove(juncOutside, ec);
+        }
+    }
+#endif
 
     fs::remove_all(base, ec);
 }

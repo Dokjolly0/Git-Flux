@@ -128,27 +128,39 @@ namespace gf::infra::watcher
             return;
         }
 
-        m_workerThread = std::thread(&NativePollingFsWatcher::workerLoop, this);
+        m_workerThread = std::jthread([this](std::stop_token stopToken)
+        {
+            workerLoop(std::move(stopToken));
+        });
     }
 
     void NativePollingFsWatcher::stop()
     {
-        std::thread worker;
+        std::jthread worker;
         {
-            // Under the mutex: the worker cannot miss the change between its check and its wait,
-            // and concurrent start()/stop() calls never race on m_workerThread.
+            // Each worker owns its own stop_token: even if another thread immediately calls start()
+            // after we release m_mutex, this worker's stop_token remains requested and exits promptly.
             std::lock_guard lock(m_mutex);
             if (!m_running.exchange(false))
             {
                 return;
             }
             worker = std::move(m_workerThread);
+            worker.request_stop();
         }
 
         m_cv.notify_all();
         if (worker.joinable())
         {
-            worker.join();
+            if (worker.get_id() == std::this_thread::get_id())
+            {
+                // Never self-join when stop() is called re-entrantly from inside the callback.
+                worker.detach();
+            }
+            else
+            {
+                worker.join();
+            }
         }
     }
 
@@ -304,18 +316,18 @@ namespace gf::infra::watcher
         }
     }
 
-    void NativePollingFsWatcher::workerLoop()
+    void NativePollingFsWatcher::workerLoop(std::stop_token stopToken)
     {
         std::unique_lock lock(m_mutex);
 
-        while (m_running.load())
+        while (!stopToken.stop_requested())
         {
-            m_cv.wait_for(lock, m_pollInterval, [this]
+            m_cv.wait_for(lock, stopToken, m_pollInterval, [&stopToken]
             {
-                return !m_running.load();
+                return stopToken.stop_requested();
             });
 
-            if (!m_running.load())
+            if (stopToken.stop_requested())
             {
                 break;
             }

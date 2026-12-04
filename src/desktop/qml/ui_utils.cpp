@@ -1,7 +1,10 @@
 #include "desktop/qml/ui_utils.hpp"
 
+#include <QEvent>
 #include <QGuiApplication>
+#include <QMetaMethod>
 #include <QPixmapCache>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QUrl>
@@ -138,4 +141,103 @@ namespace gf::desktop
     int QmlUiUtils::resolveStashIndex(const QString& selector) const { return ui_utils::resolveStashIndex(selector); }
     bool QmlUiUtils::isSameBranchRef(const QString& a, const QString& b) const { return ui_utils::isSameBranchRef(a, b); }
     void QmlUiUtils::reclaimMemory() const { ui_utils::reclaimMemory(); }
+
+    ModalOverlayWatcher::ModalOverlayWatcher(QObject* parent)
+        : QObject(parent)
+    {
+    }
+
+    QQuickItem* ModalOverlayWatcher::overlay() const noexcept
+    {
+        return m_overlay.data();
+    }
+
+    void ModalOverlayWatcher::setOverlay(QQuickItem* overlay)
+    {
+        if (m_overlay == overlay) return;
+        if (m_overlay)
+        {
+            m_overlay->removeEventFilter(this);
+            disconnect(m_overlay, nullptr, this, nullptr);
+        }
+        m_overlay = overlay;
+        if (m_overlay)
+        {
+            m_overlay->installEventFilter(this);
+            connect(m_overlay, &QQuickItem::childrenChanged, this, &ModalOverlayWatcher::recompute);
+        }
+        emit overlayChanged();
+        recompute();
+    }
+
+    bool ModalOverlayWatcher::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (watched == m_overlay &&
+            (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved))
+        {
+            recompute();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+    void ModalOverlayWatcher::trackPopup(QObject* owner)
+    {
+        if (!owner || m_trackedPopups.contains(owner)) return;
+        const QMetaObject* mo = owner->metaObject();
+        if (mo->indexOfProperty("modal") < 0 || mo->indexOfProperty("opened") < 0) return;
+
+        m_trackedPopups.insert(owner);
+        if (mo->indexOfSignal("openedChanged()") >= 0)
+        {
+            connect(owner, SIGNAL(openedChanged()), this, SLOT(recompute()), Qt::UniqueConnection);
+        }
+        if (mo->indexOfSignal("visibleChanged()") >= 0)
+        {
+            connect(owner, SIGNAL(visibleChanged()), this, SLOT(recompute()), Qt::UniqueConnection);
+        }
+        if (mo->indexOfSignal("modalChanged()") >= 0)
+        {
+            connect(owner, SIGNAL(modalChanged()), this, SLOT(recompute()), Qt::UniqueConnection);
+        }
+        connect(owner, &QObject::destroyed, this, [this](QObject* dead)
+        {
+            m_trackedPopups.remove(dead);
+            recompute();
+        });
+    }
+
+    void ModalOverlayWatcher::recompute()
+    {
+        bool anyOpen = false;
+        if (m_overlay)
+        {
+            for (QQuickItem* child : m_overlay->childItems())
+            {
+                if (!child) continue;
+                QObject* owner = child->parent();
+                if (!owner) continue;
+                trackPopup(owner);
+                if (owner->property("modal").toBool() && owner->property("opened").toBool())
+                {
+                    anyOpen = true;
+                }
+            }
+        }
+        if (!anyOpen)
+        {
+            for (QObject* owner : std::as_const(m_trackedPopups))
+            {
+                if (owner && owner->property("modal").toBool() && owner->property("opened").toBool())
+                {
+                    anyOpen = true;
+                    break;
+                }
+            }
+        }
+        if (m_hasOpenModal != anyOpen)
+        {
+            m_hasOpenModal = anyOpen;
+            emit hasOpenModalChanged();
+        }
+    }
 } // namespace gf::desktop

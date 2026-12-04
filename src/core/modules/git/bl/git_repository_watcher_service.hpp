@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -54,7 +55,7 @@ namespace gf::git::bl
         [[nodiscard]] FsEventDebouncer& debouncer() noexcept { return m_debouncer; }
 
     private:
-        void autoFlushWorkerLoop(std::chrono::milliseconds checkInterval);
+        void autoFlushWorkerLoop(std::stop_token stopToken, std::chrono::milliseconds checkInterval);
 
         ports::IFsWatcherPort& m_watcherPort;
         FsEventDebouncer m_debouncer;
@@ -66,8 +67,8 @@ namespace gf::git::bl
         std::condition_variable m_callbackIdleCv;
 
         std::atomic<bool> m_autoFlushRunning{false};
-        std::thread m_autoFlushThread{};
-        std::condition_variable m_autoFlushCv{};
+        std::jthread m_autoFlushThread{};
+        std::condition_variable_any m_autoFlushCv{};
         std::mutex m_autoFlushMutex{};
     };
 } // namespace gf::git::bl

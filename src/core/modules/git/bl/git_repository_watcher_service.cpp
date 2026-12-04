@@ -170,41 +170,54 @@ namespace gf::git::bl
             return;
         }
 
-        m_autoFlushThread = std::thread(&GitRepositoryWatcherService::autoFlushWorkerLoop, this, checkInterval);
+        m_autoFlushThread = std::jthread([this, checkInterval](std::stop_token stopToken)
+        {
+            autoFlushWorkerLoop(std::move(stopToken), checkInterval);
+        });
     }
 
     void GitRepositoryWatcherService::stopAutoFlush()
     {
-        std::thread worker;
+        std::jthread worker;
         {
-            // Under the mutex: no lost wakeup, and start/stop never race on the thread object
+            // Per-worker stop_token prevents deadlock if startAutoFlush() races concurrently after unlock.
             std::lock_guard lock(m_autoFlushMutex);
             if (!m_autoFlushRunning.exchange(false))
             {
                 return;
             }
             worker = std::move(m_autoFlushThread);
+            worker.request_stop();
         }
 
         m_autoFlushCv.notify_all();
         if (worker.joinable())
         {
-            worker.join();
+            if (worker.get_id() == std::this_thread::get_id())
+            {
+                // Never self-join when stopAutoFlush() is called re-entrantly from the batch callback.
+                worker.detach();
+            }
+            else
+            {
+                worker.join();
+            }
         }
     }
 
-    void GitRepositoryWatcherService::autoFlushWorkerLoop(const std::chrono::milliseconds checkInterval)
+    void GitRepositoryWatcherService::autoFlushWorkerLoop(std::stop_token stopToken,
+                                                          const std::chrono::milliseconds checkInterval)
     {
         std::unique_lock lock(m_autoFlushMutex);
 
-        while (m_autoFlushRunning.load())
+        while (!stopToken.stop_requested())
         {
-            m_autoFlushCv.wait_for(lock, checkInterval, [this]
+            m_autoFlushCv.wait_for(lock, stopToken, checkInterval, [&stopToken]
             {
-                return !m_autoFlushRunning.load();
+                return stopToken.stop_requested();
             });
 
-            if (!m_autoFlushRunning.load())
+            if (stopToken.stop_requested())
             {
                 break;
             }

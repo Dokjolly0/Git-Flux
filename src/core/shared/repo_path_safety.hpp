@@ -27,6 +27,17 @@ namespace gf::core
         MustResolveInside
     };
 
+    /// Returns true for symbolic links and, on Windows, NTFS directory junctions (mklink /J),
+    /// which MSVC STL reports as file_type::junction rather than file_type::symlink.
+    [[nodiscard]] inline bool isSymlinkOrJunction(const std::filesystem::file_status st) noexcept
+    {
+        if (std::filesystem::is_symlink(st)) return true;
+#if defined(_MSC_VER)
+        if (st.type() == std::filesystem::file_type::junction) return true;
+#endif
+        return false;
+    }
+
     namespace detail
     {
         [[nodiscard]] inline bool isPathWithinRoot(const std::filesystem::path& root,
@@ -112,7 +123,7 @@ namespace gf::core
                 return std::unexpected("Unable to inspect the file path: " + std::string(relativePath));
             }
 
-            if (fs::is_symlink(st))
+            if (isSymlinkOrJunction(st))
             {
                 if (policy == RepoSymlinkPolicy::RejectAll)
                 {
@@ -126,17 +137,18 @@ namespace gf::core
                         return std::unexpected("Symbolic link directory components are not allowed: " +
                                                std::string(relativePath));
                     }
-                    // Verify parent directory stays within root even if it contains a junction/reparse point.
+                    // Verify parent directory stays within root AND was not redirected via a junction/reparse point.
                     const fs::path canonParent = fs::weakly_canonical(cur.parent_path(), ec);
-                    if (ec || !detail::isPathWithinRoot(root, canonParent, /*allowEqualToRoot=*/true))
+                    if (ec || canonParent != cur.parent_path() ||
+                        !detail::isPathWithinRoot(root, canonParent, /*allowEqualToRoot=*/true))
                     {
                         return std::unexpected("The file is outside the repository: " + std::string(relativePath));
                     }
                     return cur;
                 }
 
-                // RepoSymlinkPolicy::MustResolveInside: follow symlink chain explicitly so dangling links
-                // pointing outside the repository are rejected (weakly_canonical ignores dangling targets).
+                // RepoSymlinkPolicy::MustResolveInside: follow symlink/junction chain explicitly so dangling
+                // links pointing outside the repository are rejected (weakly_canonical ignores dangling targets).
                 fs::path resolved = cur;
                 constexpr int kMaxSymlinkHops = 32;
                 int hops = 0;
@@ -144,7 +156,11 @@ namespace gf::core
                 {
                     std::error_code hopEc;
                     const fs::file_status hopSt = fs::symlink_status(resolved, hopEc);
-                    if (hopSt.type() == fs::file_type::not_found || hopEc || !fs::is_symlink(hopSt))
+                    if (hopSt.type() == fs::file_type::none)
+                    {
+                        return std::unexpected("Unable to inspect symbolic link target: " + std::string(relativePath));
+                    }
+                    if (hopSt.type() == fs::file_type::not_found || !isSymlinkOrJunction(hopSt))
                     {
                         break;
                     }
@@ -171,15 +187,22 @@ namespace gf::core
             }
         }
 
-        // Final containment check (also catches non-symlink reparse points on parent/existing components).
-        const fs::path checkPath = (policy == RepoSymlinkPolicy::AllowFinalLexical)
-            ? (fs::weakly_canonical(cur.parent_path(), ec) / cur.filename())
-            : fs::weakly_canonical(cur, ec);
+        // Final containment check (also catches any reparse point redirecting a parent directory).
+        if (policy == RepoSymlinkPolicy::AllowFinalLexical)
+        {
+            const fs::path canonParent = fs::weakly_canonical(cur.parent_path(), ec);
+            if (ec || canonParent != cur.parent_path() ||
+                !detail::isPathWithinRoot(root, canonParent / cur.filename(), /*allowEqualToRoot=*/false))
+            {
+                return std::unexpected("The file is outside the repository: " + std::string(relativePath));
+            }
+            return cur;
+        }
+        const fs::path checkPath = fs::weakly_canonical(cur, ec);
         if (ec || !detail::isPathWithinRoot(root, checkPath, /*allowEqualToRoot=*/false))
         {
             return std::unexpected("The file is outside the repository: " + std::string(relativePath));
         }
-
-        return policy == RepoSymlinkPolicy::AllowFinalLexical ? cur : checkPath;
+        return checkPath;
     }
 } // namespace gf::core

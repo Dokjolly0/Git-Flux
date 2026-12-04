@@ -234,4 +234,25 @@ TEST_CASE("NativePollingFsWatcher handles concurrent start/stop and re-entrant c
     for (auto& th : threads) th.join();
     watcher.stop();
     CHECK_FALSE(watcher.isRunning());
+
+    // Re-entrant stop() called from inside the callback on the worker thread must not self-join/throw
+    std::atomic<bool> stoppedFromWorker{false};
+    watcher.setEventCallback([&](const FsRawEvent&)
+    {
+        watcher.stop();
+        stoppedFromWorker.store(true);
+    });
+    watcher.start();
+    std::this_thread::sleep_for(25ms);
+    {
+        std::ofstream ofs(repo.path / "reentrant_stop.txt");
+        ofs << "trigger\n";
+    }
+    for (int i = 0; i < 100 && !stoppedFromWorker.load(); ++i)
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    CHECK(stoppedFromWorker.load());
+    CHECK_FALSE(watcher.isRunning());
+    watcher.setEventCallback(nullptr);
 }

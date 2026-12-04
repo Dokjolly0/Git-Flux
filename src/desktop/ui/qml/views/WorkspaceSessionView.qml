@@ -18,10 +18,6 @@ Rectangle {
     readonly property bool hasStashes: stashCount > 0
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     readonly property bool isTerminalVisible: Boolean(terminalVm && terminalVm.isVisible)
-    readonly property bool hasOpenModal: pullRequestModal.opened || createTagModal.opened
-        || createWorktreeModal.opened || createBranchModal.opened || branchModal.opened
-        || stashModal.opened || conflictModal.opened || batchProgressModal.opened
-        || forcePushConfirmModal.opened
 
     // Network operation just completed ("pull", "fetch", "push" or ""): its toolbar button shows
     // a check for a moment instead of a banner. Failures go to the floating toast.

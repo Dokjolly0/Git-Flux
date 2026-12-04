@@ -51,12 +51,16 @@ revision makes `git diff`/`git show` write a file.
   working-tree blob read, untracked diff with `--no-index`, external preview open, reveal in file manager) goes
   through `core::resolvePathInsideRepo` (`src/core/shared/repo_path_safety.hpp`, wrapped by
   `detail::resolveInsideRepo`): absolute or rooted paths, NUL bytes and `..` components are refused, and every
-  component is inspected with `symlink_status`:
-  - `RejectAll` (conflict resolution writes): rejects any symlink, including dangling links pointing outside the repo.
-  - `AllowFinalLexical` (`discardFiles`): rejects intermediate symlinked directories and returns the lexical link
-    path so discarding an untracked symlink pointing to a tracked directory removes only the link, never its target.
-  - `MustResolveInside` (reads, open externally, reveal): follows symlink chains explicitly (including dangling
-    targets) and requires the resolved path to remain inside the repository.
+  component is inspected with `symlink_status` + `isSymlinkOrJunction` (catching both symlinks and Windows NTFS
+  directory junctions created via `mklink /J`):
+  - `RejectAll` (conflict resolution writes): rejects any symlink or junction, including dangling links pointing
+    outside the repo.
+  - `AllowFinalLexical` (`discardFiles`): rejects intermediate symlinked/junctioned directories (also verifying
+    `canonParent == cur.parent_path()`) and returns the lexical link path so discarding an untracked symlink or
+    NTFS junction pointing to a tracked directory removes only the link/junction, never its target.
+  - `MustResolveInside` (reads, open externally, reveal): follows symlink/junction chains explicitly (failing on
+    inspection errors and dangling targets outside the repo) and requires the resolved path to remain inside the
+    repository.
 - The services validate the same paths first (`validateRelativeFilePath`), including `GitConflictService`.
 - `discardFiles` uses literal pathspecs (a file named `*.txt` is not a pattern). When `git restore` fails on a
   tracked file (for example because of `index.lock`) or when `git ls-files` fails with a fatal error (`exitCode != 1`,

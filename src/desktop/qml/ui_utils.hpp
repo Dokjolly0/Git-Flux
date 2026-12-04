@@ -1,8 +1,12 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QVariant>
+
+class QQuickItem;
 
 namespace gf::desktop
 {
@@ -44,5 +48,39 @@ namespace gf::desktop
         Q_INVOKABLE [[nodiscard]] int resolveStashIndex(const QString& selector) const;
         Q_INVOKABLE [[nodiscard]] bool isSameBranchRef(const QString& a, const QString& b) const;
         Q_INVOKABLE void reclaimMemory() const;
+    };
+
+    /// Watches a window's Qt Quick Controls Overlay (`appWindow.Overlay.overlay`) and reactively
+    /// reports whether ANY modal Dialog/Popup (at any nesting depth in the QML tree) is open.
+    class ModalOverlayWatcher : public QObject
+    {
+        Q_OBJECT
+        Q_PROPERTY(QQuickItem* overlay READ overlay WRITE setOverlay NOTIFY overlayChanged)
+        Q_PROPERTY(bool hasOpenModal READ hasOpenModal NOTIFY hasOpenModalChanged)
+
+    public:
+        explicit ModalOverlayWatcher(QObject* parent = nullptr);
+
+        [[nodiscard]] QQuickItem* overlay() const noexcept;
+        void setOverlay(QQuickItem* overlay);
+
+        [[nodiscard]] bool hasOpenModal() const noexcept { return m_hasOpenModal; }
+
+    signals:
+        void overlayChanged();
+        void hasOpenModalChanged();
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private slots:
+        void recompute();
+
+    private:
+        void trackPopup(QObject* owner);
+
+        QPointer<QQuickItem> m_overlay;
+        QSet<QObject*> m_trackedPopups;
+        bool m_hasOpenModal = false;
     };
 } // namespace gf::desktop

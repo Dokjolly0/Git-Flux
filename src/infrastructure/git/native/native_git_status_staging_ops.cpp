@@ -315,9 +315,9 @@ namespace gf::infra::git
             if (afterClean.type() == std::filesystem::file_type::not_found) continue;
             if (fsEc) return failure(path, -1, fsEc.message());
 
-            // 3. Last resort for untracked content: remove only the symlink entry itself when it is a symlink,
-            //    or remove_all for a real untracked file/directory.
-            if (std::filesystem::is_symlink(afterClean))
+            // 3. Last resort for untracked content: remove only the symlink/junction entry itself when it is
+            //    a symlink or Windows NTFS junction, or remove_all for a real untracked file/directory.
+            if (core::isSymlinkOrJunction(afterClean))
             {
                 std::filesystem::remove(*fullPath, fsEc);
             }

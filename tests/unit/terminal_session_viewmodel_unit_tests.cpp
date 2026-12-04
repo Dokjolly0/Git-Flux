@@ -534,26 +534,37 @@ TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off t
 {
     ensureTerminalTestQtApp();
 
-    class SlowWaitHandle final : public gf::terminal::ports::ITerminalProcessHandle
+    std::atomic<bool> terminateSeen{false};
+    std::atomic<bool> waitSeen{false};
+    std::atomic<bool> destroyedOffGuiSeen{false};
+
+    class TrackingHandle final : public gf::terminal::ports::ITerminalProcessHandle
     {
     public:
-        bool isRunning() const noexcept override { return m_running.load(); }
-        bool writeStdin(std::string_view) override { return false; }
-        void terminate() override { terminateCalled.store(true); }
-        void wait() override
+        TrackingHandle(std::thread::id guiTid, std::atomic<bool>& term, std::atomic<bool>& waited,
+                       std::atomic<bool>& destroyedOffGui)
+            : m_guiTid(guiTid), m_term(term), m_waited(waited), m_destroyedOffGui(destroyedOffGui) {}
+        ~TrackingHandle() override
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(220));
-            m_running.store(false);
-            waitCompleted.store(true);
+            m_destroyedOffGui.store(std::this_thread::get_id() != m_guiTid);
         }
-        std::atomic<bool> m_running{true};
-        std::atomic<bool> terminateCalled{false};
-        std::atomic<bool> waitCompleted{false};
+        bool isRunning() const noexcept override { return true; }
+        bool writeStdin(std::string_view) override { return false; }
+        void terminate() override { m_term.store(true); }
+        void wait() override { m_waited.store(true); }
+        std::thread::id m_guiTid;
+        std::atomic<bool>& m_term;
+        std::atomic<bool>& m_waited;
+        std::atomic<bool>& m_destroyedOffGui;
     };
 
-    class SlowProcessRunner final : public gf::terminal::ports::ITerminalProcessRunner
+    class TrackingRunner final : public gf::terminal::ports::ITerminalProcessRunner
     {
     public:
+        TrackingRunner(std::thread::id guiTid, std::atomic<bool>& term, std::atomic<bool>& waited,
+                       std::atomic<bool>& destroyedOffGui)
+            : m_guiTid(guiTid), m_term(term), m_waited(waited), m_destroyedOffGui(destroyedOffGui) {}
         std::vector<gf::terminal::bo::TerminalShellInfo> availableShells() const override
         {
             return {{gf::terminal::bo::TerminalShellKind::Auto, "auto", "Auto", {}}};
@@ -562,19 +573,20 @@ TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off t
         start(const gf::terminal::bo::TerminalExecutionRequest&,
               gf::terminal::bo::TerminalExecutionCallbacks) override
         {
-            lastHandle = std::make_shared<SlowWaitHandle>();
-            return lastHandle;
+            return std::make_shared<TrackingHandle>(m_guiTid, m_term, m_waited, m_destroyedOffGui);
         }
-        std::shared_ptr<SlowWaitHandle> lastHandle;
+        std::thread::id m_guiTid;
+        std::atomic<bool>& m_term;
+        std::atomic<bool>& m_waited;
+        std::atomic<bool>& m_destroyedOffGui;
     };
 
-    SlowProcessRunner runner;
+    TrackingRunner runner(std::this_thread::get_id(), terminateSeen, waitSeen, destroyedOffGuiSeen);
     gf::desktop::TerminalSessionViewModel vm(&runner, nullptr, nullptr);
     const QString tmp = QDir::tempPath();
     vm.setActiveRepository(QStringLiteral("r1"), QStringLiteral("Repo"), tmp, QStringLiteral("main"));
     vm.setIsVisible(true);
     vm.executeCommand(QStringLiteral("long-running-cmd"));
-    REQUIRE(runner.lastHandle != nullptr);
     REQUIRE(vm.isRunning());
 
     QElapsedTimer timer;
@@ -582,9 +594,12 @@ TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off t
     vm.closeTab(0);
     const qint64 elapsedMs = timer.elapsed();
 
-    // closeTab must call terminate() immediately and return without blocking the GUI thread on wait()
-    CHECK(runner.lastHandle->terminateCalled.load());
+    // closeTab must call terminate() immediately, skip blocking wait() so ~PosixTerminalProcessHandle()
+    // can run its grace period + SIGKILL, and destroy the handle off the GUI thread.
+    CHECK(terminateSeen.load());
+    CHECK_FALSE(waitSeen.load());
     CHECK(elapsedMs < 150);
     REQUIRE(vm.waitForIdle(5000));
-    CHECK(runner.lastHandle->waitCompleted.load());
+    CHECK(destroyedOffGuiSeen.load());
+    CHECK_FALSE(waitSeen.load());
 }
