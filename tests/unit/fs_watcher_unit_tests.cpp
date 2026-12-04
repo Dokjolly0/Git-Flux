@@ -338,4 +338,16 @@ TEST_CASE("GitRepositoryWatcherService unregisters and waits for callbacks in fl
     service.setBatchCallback(nullptr);
     CHECK(callbackDone);
     flusher.join();
+
+    // Re-entrant setBatchCallback(nullptr) from inside the callback itself must not deadlock
+    int reentrantCalls = 0;
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        ++reentrantCalls;
+        service.setBatchCallback(nullptr);
+    });
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "b.txt",
+                                 .changeType = FsChangeType::Modified});
+    service.flushAll();
+    CHECK(reentrantCalls == 1);
 }

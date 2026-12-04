@@ -83,7 +83,7 @@ namespace gf::desktop
 
         /// Extracts `Co-authored-by: Name <email>` trailers from a commit body, skipping the
         /// main author and duplicates (matched by e-mail, case-insensitive).
-        QVariantList computeCoAuthors(const git::bo::GitCommitLogItem& c)
+        QVariantList computeCoAuthors(const git::bo::GitCommitLogItem& c, const bool allowOnlineAvatars)
         {
             static const QRegularExpression kCoAuthorRe(
                 QStringLiteral("^\\s*co-authored-by\\s*:\\s*(.*?)\\s*<([^>]*)>\\s*$"),
@@ -110,7 +110,9 @@ namespace gf::desktop
                 QVariantMap entry;
                 entry[QStringLiteral("name")] = displayName;
                 entry[QStringLiteral("email")] = email;
-                entry[QStringLiteral("avatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(displayName, email);
+                entry[QStringLiteral("avatarUrl")] = allowOnlineAvatars
+                    ? AuthorAvatarHelper::computeAvatarUrl(displayName, email)
+                    : QString();
                 entry[QStringLiteral("initials")] = AuthorAvatarHelper::computeInitials(displayName);
                 entry[QStringLiteral("color")] = AuthorAvatarHelper::computeAuthorColor(displayName, email);
                 result.append(entry);
@@ -182,7 +184,7 @@ namespace gf::desktop
                 return list;
             }
         case AuthorAvatarUrlRole:
-            return computeCommitAvatarUrl(c);
+            return m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
         case AuthorInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         case AuthorColorRole:
@@ -197,8 +199,10 @@ namespace gf::desktop
         case CommitterDateFormattedRole:
             return formatCommitDate(QString::fromStdString(c.committerDateIso));
         case CommitterAvatarUrlRole:
-            return AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
-                                                        QString::fromStdString(c.committerEmail));
+            return m_onlineAvatarLookup
+                ? AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
+                                                       QString::fromStdString(c.committerEmail))
+                : QString();
         case CommitterInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.committerName));
         case GraphLaneRole:
@@ -313,18 +317,20 @@ namespace gf::desktop
         map[QStringLiteral("authorEmail")] = QString::fromStdString(c.authorEmail);
         map[QStringLiteral("authorDate")] = QString::fromStdString(c.authorDateIso);
         map[QStringLiteral("authorDateFormatted")] = formatCommitDate(QString::fromStdString(c.authorDateIso));
-        map[QStringLiteral("authorAvatarUrl")] = computeCommitAvatarUrl(c);
+        map[QStringLiteral("authorAvatarUrl")] = m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
         map[QStringLiteral("authorInitials")] = AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         map[QStringLiteral("authorColor")] = AuthorAvatarHelper::computeAuthorColor(
             QString::fromStdString(c.authorName), QString::fromStdString(c.authorEmail));
 
-        map[QStringLiteral("coAuthors")] = computeCoAuthors(c);
+        map[QStringLiteral("coAuthors")] = computeCoAuthors(c, m_onlineAvatarLookup);
 
         map[QStringLiteral("committerName")] = QString::fromStdString(c.committerName);
         map[QStringLiteral("committerEmail")] = QString::fromStdString(c.committerEmail);
         map[QStringLiteral("committerDateFormatted")] = formatCommitDate(QString::fromStdString(c.committerDateIso));
-        map[QStringLiteral("committerAvatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(
-            QString::fromStdString(c.committerName), QString::fromStdString(c.committerEmail));
+        map[QStringLiteral("committerAvatarUrl")] = m_onlineAvatarLookup
+            ? AuthorAvatarHelper::computeAvatarUrl(
+                QString::fromStdString(c.committerName), QString::fromStdString(c.committerEmail))
+            : QString();
         map[QStringLiteral("committerInitials")] = AuthorAvatarHelper::computeInitials(
             QString::fromStdString(c.committerName));
 

@@ -2,6 +2,7 @@
 #include "core/shared/utf8_path.hpp"
 #include "core/modules/git/bl/git_dir_resolver.hpp"
 
+#include <algorithm>
 #include <ranges>
 #include <system_error>
 
@@ -110,13 +111,18 @@ namespace gf::infra::watcher
 
     void NativePollingFsWatcher::setEventCallback(git::ports::FsRawEventCallback callback)
     {
-        std::lock_guard invokeLock(m_callbackInvokeMutex);
-        std::lock_guard lock(m_mutex);
+        std::unique_lock lock(m_mutex);
         m_callback = std::move(callback);
+        const auto self = std::this_thread::get_id();
+        m_callbackIdleCv.wait(lock, [this, self]
+        {
+            return std::ranges::all_of(m_activeCallbackThreads, [self](const std::thread::id id) { return id == self; });
+        });
     }
 
     void NativePollingFsWatcher::start()
     {
+        std::lock_guard lock(m_mutex);
         if (m_running.exchange(true))
         {
             return;
@@ -127,19 +133,22 @@ namespace gf::infra::watcher
 
     void NativePollingFsWatcher::stop()
     {
+        std::thread worker;
         {
-            // Under the mutex: the worker cannot miss the change between its check and its wait
+            // Under the mutex: the worker cannot miss the change between its check and its wait,
+            // and concurrent start()/stop() calls never race on m_workerThread.
             std::lock_guard lock(m_mutex);
             if (!m_running.exchange(false))
             {
                 return;
             }
+            worker = std::move(m_workerThread);
         }
 
         m_cv.notify_all();
-        if (m_workerThread.joinable())
+        if (worker.joinable())
         {
-            m_workerThread.join();
+            worker.join();
         }
     }
 
@@ -257,14 +266,36 @@ namespace gf::infra::watcher
 
         if (cb && !eventsToEmit.empty())
         {
-            std::lock_guard invokeLock(m_callbackInvokeMutex);
-            std::function<void(const git::bo::FsRawEvent&)> current;
+            git::ports::FsRawEventCallback current;
+            const auto self = std::this_thread::get_id();
             {
                 std::lock_guard lock(m_mutex);
                 current = m_callback; // may have been replaced or cleared meanwhile
+                if (current)
+                {
+                    m_activeCallbackThreads.push_back(self);
+                }
             }
             if (current)
             {
+                struct CallbackScope
+                {
+                    NativePollingFsWatcher* watcher;
+                    std::thread::id tid;
+                    ~CallbackScope()
+                    {
+                        {
+                            std::lock_guard lock(watcher->m_mutex);
+                            if (const auto it = std::ranges::find(watcher->m_activeCallbackThreads, tid);
+                                it != watcher->m_activeCallbackThreads.end())
+                            {
+                                watcher->m_activeCallbackThreads.erase(it);
+                            }
+                        }
+                        watcher->m_callbackIdleCv.notify_all();
+                    }
+                } scope{this, self};
+
                 for (const auto& ev : eventsToEmit)
                 {
                     current(ev);

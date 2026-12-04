@@ -1,6 +1,9 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/git/bl/fs_event_classifier.hpp"
 
+#include <algorithm>
+#include <ranges>
+
 namespace gf::git::bl
 {
     GitRepositoryWatcherService::GitRepositoryWatcherService(ports::IFsWatcherPort& watcherPort,
@@ -41,9 +44,13 @@ namespace gf::git::bl
 
     void GitRepositoryWatcherService::setBatchCallback(DebouncedBatchCallback callback)
     {
-        std::lock_guard invokeLock(m_callbackInvokeMutex);
-        std::lock_guard lock(m_callbackMutex);
+        std::unique_lock lock(m_callbackMutex);
         m_batchCallback = std::move(callback);
+        const auto self = std::this_thread::get_id();
+        m_callbackIdleCv.wait(lock, [this, self]
+        {
+            return std::ranges::all_of(m_activeCallbackThreads, [self](const std::thread::id id) { return id == self; });
+        });
     }
 
     void GitRepositoryWatcherService::onRawEvent(const bo::FsRawEvent& event)
@@ -68,17 +75,39 @@ namespace gf::git::bl
             return;
         }
 
-        // Invoked under m_callbackInvokeMutex: setBatchCallback(nullptr) from the receiver's destructor
-        // waits for this call instead of letting it run on a destroyed receiver
-        std::lock_guard invokeLock(m_callbackInvokeMutex);
+        // Track active invocation without holding m_callbackMutex across the callback: setBatchCallback(nullptr)
+        // from another thread waits for this call to finish, while re-entrant calls never deadlock.
         DebouncedBatchCallback cbCopy;
+        const auto self = std::this_thread::get_id();
         {
             std::lock_guard lock(m_callbackMutex);
             cbCopy = m_batchCallback;
+            if (cbCopy)
+            {
+                m_activeCallbackThreads.push_back(self);
+            }
         }
 
         if (cbCopy)
         {
+            struct CallbackScope
+            {
+                GitRepositoryWatcherService* service;
+                std::thread::id tid;
+                ~CallbackScope()
+                {
+                    {
+                        std::lock_guard lock(service->m_callbackMutex);
+                        if (const auto it = std::ranges::find(service->m_activeCallbackThreads, tid);
+                            it != service->m_activeCallbackThreads.end())
+                        {
+                            service->m_activeCallbackThreads.erase(it);
+                        }
+                    }
+                    service->m_callbackIdleCv.notify_all();
+                }
+            } scope{this, self};
+
             for (const auto& batch : batches)
             {
                 cbCopy(batch);
@@ -95,17 +124,37 @@ namespace gf::git::bl
             return;
         }
 
-        // Invoked under m_callbackInvokeMutex: setBatchCallback(nullptr) from the receiver's destructor
-        // waits for this call instead of letting it run on a destroyed receiver
-        std::lock_guard invokeLock(m_callbackInvokeMutex);
         DebouncedBatchCallback cbCopy;
+        const auto self = std::this_thread::get_id();
         {
             std::lock_guard lock(m_callbackMutex);
             cbCopy = m_batchCallback;
+            if (cbCopy)
+            {
+                m_activeCallbackThreads.push_back(self);
+            }
         }
 
         if (cbCopy)
         {
+            struct CallbackScope
+            {
+                GitRepositoryWatcherService* service;
+                std::thread::id tid;
+                ~CallbackScope()
+                {
+                    {
+                        std::lock_guard lock(service->m_callbackMutex);
+                        if (const auto it = std::ranges::find(service->m_activeCallbackThreads, tid);
+                            it != service->m_activeCallbackThreads.end())
+                        {
+                            service->m_activeCallbackThreads.erase(it);
+                        }
+                    }
+                    service->m_callbackIdleCv.notify_all();
+                }
+            } scope{this, self};
+
             for (const auto& batch : batches)
             {
                 cbCopy(batch);

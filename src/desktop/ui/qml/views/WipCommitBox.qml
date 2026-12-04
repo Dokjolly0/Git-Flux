@@ -18,12 +18,28 @@ Rectangle {
     border.color: commitBox.theme.border
     border.width: 1
 
+    property string pendingCommitRepoPath: ""
+
     Connections {
         target: (commitBox.sessionVm && commitBox.sessionVm.commitBox) ? commitBox.sessionVm.commitBox : null
 
         function onCommitSucceeded() {
-            wipSummaryField.text = "";
-            wipDescriptionField.text = "";
+            const committedRepo = (commitBox.sessionVm && commitBox.sessionVm.commitBox
+                                   && commitBox.sessionVm.commitBox.lastCommittedRepoPath)
+                ? commitBox.sessionVm.commitBox.lastCommittedRepoPath
+                : commitBox.pendingCommitRepoPath;
+            commitBox.pendingCommitRepoPath = "";
+            if (!committedRepo || committedRepo === commitBox.draftRepoPath) {
+                wipSummaryField.text = "";
+                wipDescriptionField.text = "";
+            }
+            if (committedRepo && commitBox.draftsByRepo[committedRepo]) {
+                delete commitBox.draftsByRepo[committedRepo];
+            }
+        }
+
+        function onCommitFailed() {
+            commitBox.pendingCommitRepoPath = "";
         }
     }
 
@@ -117,6 +133,7 @@ Rectangle {
                 return qsTr("Stage and create commit (%1 files)").arg(commitBox.totalFilesCount);
             }
             onClicked: {
+                commitBox.pendingCommitRepoPath = commitBox.draftRepoPath;
                 commitBox.commitRequested(wipSummaryField.text.trim(), wipDescriptionField.text.trim());
             }
         }

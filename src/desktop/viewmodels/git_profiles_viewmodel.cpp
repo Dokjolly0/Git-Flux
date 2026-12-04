@@ -626,13 +626,17 @@ namespace gf::desktop::viewmodels
 
         auto& vault = m_vault;
         runCrypto([&vault, trimmedToken]() { return vault.encrypt(trimmedToken); },
-                  [this, store](auto encRes) mutable
+                  [this, profileId, generation, store](auto encRes) mutable
                   {
+                      if (m_tokenWriteGeneration.value(profileId) != generation) return;
                       if (!encRes)
                       {
-                          m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Argon2id encryption error: %1").arg(
-                              QString::fromStdString(encRes.error()));
-                          emit fetchErrorChanged();
+                          if (profileId == m_activeProfileId)
+                          {
+                              m_fetchError = QCoreApplication::translate("GitProfilesViewModel", "Argon2id encryption error: %1").arg(
+                                  QString::fromStdString(encRes.error()));
+                              emit fetchErrorChanged();
+                          }
                           return;
                       }
                       store(std::move(*encRes));

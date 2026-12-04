@@ -528,3 +528,63 @@ TEST_CASE("TerminalOutputListModel forgets documents destroyed before it", "[vie
     for (auto* e : edits) delete e;
     SUCCEED("no access to destroyed models or documents");
 }
+
+TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off the GUI thread",
+          "[viewmodel][terminal][lifetime]")
+{
+    ensureTerminalTestQtApp();
+
+    class SlowWaitHandle final : public gf::terminal::ports::ITerminalProcessHandle
+    {
+    public:
+        bool isRunning() const noexcept override { return m_running.load(); }
+        bool writeStdin(std::string_view) override { return false; }
+        void terminate() override { terminateCalled.store(true); }
+        void wait() override
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(220));
+            m_running.store(false);
+            waitCompleted.store(true);
+        }
+        std::atomic<bool> m_running{true};
+        std::atomic<bool> terminateCalled{false};
+        std::atomic<bool> waitCompleted{false};
+    };
+
+    class SlowProcessRunner final : public gf::terminal::ports::ITerminalProcessRunner
+    {
+    public:
+        std::vector<gf::terminal::bo::TerminalShellInfo> availableShells() const override
+        {
+            return {{gf::terminal::bo::TerminalShellKind::Auto, "auto", "Auto", {}}};
+        }
+        std::expected<std::shared_ptr<gf::terminal::ports::ITerminalProcessHandle>, std::string>
+        start(const gf::terminal::bo::TerminalExecutionRequest&,
+              gf::terminal::bo::TerminalExecutionCallbacks) override
+        {
+            lastHandle = std::make_shared<SlowWaitHandle>();
+            return lastHandle;
+        }
+        std::shared_ptr<SlowWaitHandle> lastHandle;
+    };
+
+    SlowProcessRunner runner;
+    gf::desktop::TerminalSessionViewModel vm(&runner, nullptr, nullptr);
+    const QString tmp = QDir::tempPath();
+    vm.setActiveRepository(QStringLiteral("r1"), QStringLiteral("Repo"), tmp, QStringLiteral("main"));
+    vm.setIsVisible(true);
+    vm.executeCommand(QStringLiteral("long-running-cmd"));
+    REQUIRE(runner.lastHandle != nullptr);
+    REQUIRE(vm.isRunning());
+
+    QElapsedTimer timer;
+    timer.start();
+    vm.closeTab(0);
+    const qint64 elapsedMs = timer.elapsed();
+
+    // closeTab must call terminate() immediately and return without blocking the GUI thread on wait()
+    CHECK(runner.lastHandle->terminateCalled.load());
+    CHECK(elapsedMs < 150);
+    REQUIRE(vm.waitForIdle(5000));
+    CHECK(runner.lastHandle->waitCompleted.load());
+}

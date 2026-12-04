@@ -341,15 +341,24 @@ namespace gf::groups::bl
         constexpr auto kUnresolved = static_cast<std::size_t>(-1);
         std::unordered_map<RepositoryId, std::size_t> indexById;
 
-        const auto resolve = [&](const RepositoryId& rId) -> std::size_t
+        const auto resolve = [&](const RepositoryId& rId) -> std::expected<std::size_t, GroupServiceError>
         {
             if (const auto it = indexById.find(rId); it != indexById.end())
             {
                 return it->second;
             }
 
+            auto repoRes = repoStore_.getById(rId);
+            if (!repoRes)
+            {
+                return std::unexpected(GroupServiceError{
+                    .kind = GroupServiceError::Kind::StorageError,
+                    .message = repoRes.error().message
+                });
+            }
+
             std::size_t index = kUnresolved;
-            if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+            if (repoRes->has_value())
             {
                 index = ctx.repositories.size();
                 ctx.repositories.push_back(std::move(**repoRes));
@@ -381,9 +390,14 @@ namespace gf::groups::bl
 
             for (const auto& rId : grp.repositoryIds)
             {
-                if (const auto index = resolve(rId); index != kUnresolved)
+                const auto indexRes = resolve(rId);
+                if (!indexRes)
                 {
-                    auto& sources = ctx.repositorySourceGroupIds[index];
+                    return std::unexpected(indexRes.error());
+                }
+                if (*indexRes != kUnresolved)
+                {
+                    auto& sources = ctx.repositorySourceGroupIds[*indexRes];
                     if (std::ranges::find(sources, gId) == sources.end())
                     {
                         sources.push_back(gId);
@@ -395,9 +409,14 @@ namespace gf::groups::bl
         for (const auto& rId : selectedRepositoryIds)
         {
             ++ctx.totalRepositoryReferences;
-            if (const auto index = resolve(rId); index != kUnresolved)
+            const auto indexRes = resolve(rId);
+            if (!indexRes)
             {
-                ctx.repositoryExplicitlySelected[index] = true;
+                return std::unexpected(indexRes.error());
+            }
+            if (*indexRes != kUnresolved)
+            {
+                ctx.repositoryExplicitlySelected[*indexRes] = true;
             }
         }
 

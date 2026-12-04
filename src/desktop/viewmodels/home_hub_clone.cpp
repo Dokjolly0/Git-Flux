@@ -337,17 +337,21 @@ namespace gf::desktop
             setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
         };
 #if defined(Q_OS_WIN)
-        // Windows Terminal when installed, else PowerShell in its own console window
+        // Windows Terminal when installed, else PowerShell / cmd in its own console window.
+        // Use "-d ." with workingDirectory=nativePath so paths containing ';' (wt's command separator)
+        // are never split, and launch the resolved absolute executable path from findExecutable.
         const QString nativePath = QDir::toNativeSeparators(path);
-        if (!QStandardPaths::findExecutable(QStringLiteral("wt")).isEmpty() &&
-            QProcess::startDetached(QStringLiteral("wt"), {QStringLiteral("-d"), nativePath}))
+        if (const QString wtExe = QStandardPaths::findExecutable(QStringLiteral("wt"));
+            !wtExe.isEmpty() &&
+            QProcess::startDetached(wtExe, {QStringLiteral("-d"), QStringLiteral(".")}, nativePath))
         {
             reportStarted();
             return;
         }
         for (const auto& shell : {QStringLiteral("pwsh"), QStringLiteral("powershell"), QStringLiteral("cmd")})
         {
-            if (!QStandardPaths::findExecutable(shell).isEmpty() && QProcess::startDetached(shell, {}, nativePath))
+            if (const QString shellExe = QStandardPaths::findExecutable(shell);
+                !shellExe.isEmpty() && QProcess::startDetached(shellExe, {}, nativePath))
             {
                 reportStarted();
                 return;
@@ -359,8 +363,7 @@ namespace gf::desktop
             reportStarted();
             return;
         }
-#endif
-
+#else
         const QStringList terminals = {
             QString::fromLocal8Bit(qgetenv("TERMINAL")),
             QStringLiteral("x-terminal-emulator"),
@@ -380,20 +383,20 @@ namespace gf::desktop
             {
                 continue;
             }
-            if (!QStandardPaths::findExecutable(term).isEmpty())
+            if (const QString termExe = QStandardPaths::findExecutable(term); !termExe.isEmpty())
             {
                 bool started = false;
                 if (term == QLatin1String("gnome-terminal") || term == QLatin1String("xfce4-terminal"))
                 {
-                    started = QProcess::startDetached(term, {QStringLiteral("--working-directory"), path});
+                    started = QProcess::startDetached(termExe, {QStringLiteral("--working-directory"), path});
                 }
                 else if (term == QLatin1String("konsole"))
                 {
-                    started = QProcess::startDetached(term, {QStringLiteral("--workdir"), path});
+                    started = QProcess::startDetached(termExe, {QStringLiteral("--workdir"), path});
                 }
                 else
                 {
-                    started = QProcess::startDetached(term, {}, path);
+                    started = QProcess::startDetached(termExe, {}, path);
                 }
                 if (started)
                 {
@@ -402,6 +405,7 @@ namespace gf::desktop
                 }
             }
         }
+#endif
 
         const QString err = QCoreApplication::translate("HomeHubViewModel", "No terminal emulator found on the system.");
         setLastError(err);

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "desktop/services/author_avatar_helper.hpp"
 #include "desktop/services/qt_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
@@ -886,9 +887,11 @@ namespace gf::desktop
             connect(m_settings, &SettingsViewModel::diffWrapMarkdownChanged, this, applyWrap);
             connect(m_settings, &SettingsViewModel::diffMarkdownPreviewChanged, this, applyMarkdownPreview);
             connect(m_settings, &SettingsViewModel::diffSvgPreviewChanged, this, applySvgPreview);
+            AuthorAvatarHelper::setOnlineAvatarsEnabled(m_settings->onlineAvatarLookup());
             m_branchManager.commitHistory()->setOnlineAvatarLookup(m_settings->onlineAvatarLookup());
             connect(m_settings, &SettingsViewModel::onlineAvatarLookupChanged, this, [this](const bool on)
             {
+                AuthorAvatarHelper::setOnlineAvatarsEnabled(on);
                 m_branchManager.commitHistory()->setOnlineAvatarLookup(on);
             });
         }

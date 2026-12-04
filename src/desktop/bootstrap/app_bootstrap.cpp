@@ -77,14 +77,16 @@ namespace gf::desktop
             m_watcherPort->stop();
         }
         // 2. the view models, whose destructors wait for their workers (clone, fetch/pull/push with the
-        //    HTTPS credential loader that reads m_cryptoVault, token derivation...)
-        m_gitProfilesVm.reset();
+        //    HTTPS credential loader that reads m_cryptoVault, token derivation...).
+        //    Destroy m_workspaceSessionVm and m_homeHubVm before m_gitProfilesVm because their
+        //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
         m_sessionLayoutVm.reset();
         m_batchOperationsVm.reset();
         m_workspaceSessionVm.reset();
         m_terminalVm.reset();
         m_quickOpenVm.reset();
         m_homeHubVm.reset();
+        m_gitProfilesVm.reset();
         m_settingsVm.reset();
         // 3. the rest (services, vault, stores) in reverse declaration order
     }

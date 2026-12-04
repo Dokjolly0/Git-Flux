@@ -18,6 +18,10 @@ Rectangle {
     readonly property bool hasStashes: stashCount > 0
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     readonly property bool isTerminalVisible: Boolean(terminalVm && terminalVm.isVisible)
+    readonly property bool hasOpenModal: pullRequestModal.opened || createTagModal.opened
+        || createWorktreeModal.opened || createBranchModal.opened || branchModal.opened
+        || stashModal.opened || conflictModal.opened || batchProgressModal.opened
+        || forcePushConfirmModal.opened
 
     // Network operation just completed ("pull", "fetch", "push" or ""): its toolbar button shows
     // a check for a moment instead of a banner. Failures go to the floating toast.
@@ -518,6 +522,7 @@ Rectangle {
         // 1.1. REBASE INTERACTIVE STATUS BANNER
         // ==========================================
         Rectangle {
+            id: rebaseBanner
             Layout.fillWidth: true
             Layout.leftMargin: visible ? 8 : 0
             Layout.rightMargin: visible ? 8 : 0
@@ -636,11 +641,13 @@ Rectangle {
         }
     }
 
-    // Floating notice (errors stay until closed): never in the layout, so nothing moves
+    // Floating notice (errors stay until closed): never in the layout, so nothing moves.
+    // Anchored below the rebase banner when active so it never covers Continue / Skip / Abort.
     OperationToast {
         id: operationToast
+        objectName: "operationToast"
         anchors.horizontalCenter: parent.horizontalCenter
-        y: actionsToolbar.y + actionsToolbar.height + 8
+        y: (rebaseBanner.visible ? (rebaseBanner.y + rebaseBanner.height) : (actionsToolbar.y + actionsToolbar.height)) + 8
     }
 
     PullRequestModal {
@@ -690,10 +697,14 @@ Rectangle {
     Connections {
         target: root.sessionVm
 
-        function onActiveTabIndexChanged() {
+        function onActiveTabChanged() {
             if (forcePushConfirmModal.opened) {
                 forcePushConfirmModal.close();
             }
+            operationToast.dismiss();
+            root.remoteDoneKind = "";
+            root.remoteDoneMessage = "";
+            remoteDoneTimer.stop();
         }
     }
 

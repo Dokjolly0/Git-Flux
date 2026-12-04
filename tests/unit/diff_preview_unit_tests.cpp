@@ -557,9 +557,10 @@ TEST_CASE("Only passive document formats are opened with the system application"
         INFO(ok);
         CHECK(isSafeToOpenExternally(ok));
     }
-    // Executables, scripts, shortcuts, runnable archives, active documents, no or odd extension
+    // Executables, scripts, shortcuts, runnable archives, active documents (including SVG which browsers execute), no or odd extension
     for (const char* bad : {"setup.exe", "run.bat", "run.cmd", "x.ps1", "x.vbs", "x.js", "x.wsf", "x.hta", "x.lnk",
                             "x.url", "x.scr", "x.msi", "x.jar", "x.apk", "x.reg", "x.cpl", "x.chm", "page.html",
+                            "vector.svg", "icon.svgz", "ICON.SVG",
                             "macro.docm", "legacy.xls", "x.sh", "x.py", "x.appref-ms", "Makefile", "run.exe.",
                             "run.exe ", "x.png:evil.exe", "dir.png/run.exe", ""})
     {
@@ -577,6 +578,57 @@ TEST_CASE("Only passive document formats are opened with the system application"
                         QStringLiteral("tools/setup.exe"), QStringLiteral("unstaged")));
     REQUIRE(vm.waitForIdle());
     CHECK_FALSE(vm.canOpenExternally());
+}
+
+#include "core/shared/repo_path_safety.hpp"
+
+TEST_CASE("resolvePathInsideRepo enforces containment and symlink policies", "[unit][security][path]")
+{
+    namespace fs = std::filesystem;
+    using gf::core::RepoSymlinkPolicy;
+    using gf::core::resolvePathInsideRepo;
+
+    const fs::path base = fs::temp_directory_path() / "gf-repo-path-safety-test";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    const fs::path repo = base / "repo";
+    REQUIRE(fs::create_directories(repo / "src", ec));
+    {
+        std::ofstream(repo / "src" / "a.txt") << "ok";
+        std::ofstream(base / "outside.txt") << "secret";
+    }
+
+    CHECK(resolvePathInsideRepo(repo, "src/a.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, ".").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "../outside.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "src/../../outside.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, base.string() + "/outside.txt").has_value());
+
+    std::error_code symEc;
+    fs::create_directory_symlink(repo / "src", repo / "link_to_src", symEc);
+    if (!symEc)
+    {
+        // AllowFinalLexical keeps the link lexical (never dereferencing into repo/src)
+        auto lex = resolvePathInsideRepo(repo, "link_to_src", RepoSymlinkPolicy::AllowFinalLexical);
+        REQUIRE(lex.has_value());
+        CHECK(lex->filename() == "link_to_src");
+
+        // RejectAll refuses any symlink
+        CHECK_FALSE(resolvePathInsideRepo(repo, "link_to_src", RepoSymlinkPolicy::RejectAll).has_value());
+        // Intermediate symlink rejected under AllowFinalLexical
+        CHECK_FALSE(resolvePathInsideRepo(repo, "link_to_src/a.txt", RepoSymlinkPolicy::AllowFinalLexical).has_value());
+    }
+
+    std::error_code dangEc;
+    fs::create_symlink(base / "nonexistent_outside.txt", repo / "dangling_out", dangEc);
+    if (!dangEc)
+    {
+        CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::RejectAll).has_value());
+        CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::MustResolveInside).has_value());
+    }
+
+    fs::remove_all(base, ec);
 }
 
 TEST_CASE("Rich preview creates only the view on screen", "[viewmodel][diff][qml]")

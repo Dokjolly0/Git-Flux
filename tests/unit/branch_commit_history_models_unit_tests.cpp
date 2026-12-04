@@ -134,7 +134,12 @@ TEST_CASE (
         auto idx = model.index(0);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorNameRole).toString() == "Alex Violatto");
         CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "octocat");
-        // Avatar should resolve to octocat's GitHub avatar because authorName has spaces while committerName is a GitHub handle
+        // Privacy default: onlineAvatarLookup is false, so no external GitHub/Gravatar URLs are emitted
+        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
+
+        // When online avatar lookup is opted in, avatar resolves to octocat's GitHub avatar
+        model.setOnlineAvatarLookup(true);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
         CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
 

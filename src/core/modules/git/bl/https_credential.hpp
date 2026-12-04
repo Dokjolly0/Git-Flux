@@ -46,12 +46,25 @@ namespace gf::git::bl
             "case \"$l\" in host=*) h=\"${l#host=}\";; esac; done; "
             "if test -n \"$GF_GIT_HOST\"; then "
             "h=$(printf '%s' \"$h\" | tr 'A-Z' 'a-z'); "
-            "test \"$h\" = \"$GF_GIT_HOST\" || test \"${h%:*}\" = \"$GF_GIT_HOST\" || exit 0; fi; "
+            "hb=\"$h\"; "
+            "case \"$hb\" in "
+            "\\[*\\]:*) hb=\"${hb%]:*}\"; hb=\"${hb#\\[}\";; "
+            "\\[*\\]) hb=\"${hb#\\[}\"; hb=\"${hb%\\]}\";; "
+            "*:*:*) ;; "
+            "*:*) hb=\"${hb%:*}\";; "
+            "esac; "
+            "test \"$h\" = \"$GF_GIT_HOST\" || test \"$hb\" = \"$GF_GIT_HOST\" || exit 0; fi; "
             "printf '%s\\n' \"username=${GF_GIT_USERNAME}\" \"password=${GF_GIT_PASSWORD}\"; }; f";
         std::string host = credential.host;
         for (auto& c : host)
         {
             if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        // Normalize bracketed IPv6 literals ("[::1]" -> "::1") so both extractRemoteHost() and manual
+        // bracketed inputs match Git's stdin ("host=[::1]:8443" or "host=[::1]").
+        if (host.size() >= 2 && host.front() == '[' && host.back() == ']')
+        {
+            host = host.substr(1, host.size() - 2);
         }
         command.args.insert(command.args.begin(), {
                                 "-c", "credential.helper=",

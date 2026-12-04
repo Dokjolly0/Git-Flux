@@ -9,6 +9,7 @@
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 namespace gf::infra::watcher
 {
@@ -62,9 +63,11 @@ namespace gf::infra::watcher
         Milliseconds m_pollInterval{300};
         gf::git::ports::FsRawEventCallback m_callback{};
         mutable std::mutex m_mutex;
-        // Held while the callback runs: setEventCallback() waits for a call in flight, so once it returns
-        // (e.g. with nullptr from the owner's destructor) the old callback is never running
-        std::mutex m_callbackInvokeMutex;
+        // Tracks threads currently executing m_callback without holding any mutex during the callback:
+        // setEventCallback() waits for other threads' in-flight invocations to finish, while re-entrant
+        // calls from inside the callback itself never deadlock.
+        std::vector<std::thread::id> m_activeCallbackThreads;
+        std::condition_variable m_callbackIdleCv;
 
         std::unordered_map<std::string, RepoSnapshots> m_watched;
 

@@ -338,12 +338,18 @@ ApplicationWindow {
     // Global Escape: a convention, not an app command, so it stays out of the catalog.
     // Enabled only when it has something to close: a window-level Shortcut takes the key before any
     // Keys handler, so an always-enabled one swallowed every Escape (diff, search, file history...).
+    readonly property bool hasModalOpen: settingsModal.opened || shortcutCheatSheet.opened
+        || Boolean(sessionViewLoader.item && sessionViewLoader.item.hasOpenModal)
+
     Shortcut {
+        id: globalEscapeShortcut
+        objectName: "globalEscapeShortcut"
         sequence: "Escape"
-        // The terminal pager / completions count only while the terminal is shown: a pager left open in a
-        // hidden terminal took Escape away from the settings and the dialogs
+        // The terminal pager / completions count only while the session view is visible, no modal
+        // dialog is open on top, and the terminal itself is shown.
         enabled: quickOpenModal.visible
-            || (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
+            || (appWindow.currentView === "session" && !appWindow.hasModalOpen
+                && typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
                 && (terminalSessionVm.pagerActive || terminalSessionVm.hasCompletions))
         onActivated: {
             if (quickOpenModal.visible) {

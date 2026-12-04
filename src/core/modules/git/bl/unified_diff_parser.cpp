@@ -34,32 +34,51 @@ namespace gf::git::bl
 
         void parseDiffGitHeader(const std::string_view line, bo::FileDiff& file)
         {
-            // line: "diff --git a/path b/path"
+            // line: "diff --git a/path b/path" (either or both sides may be C-quoted by git)
             constexpr std::string_view prefix = "diff --git ";
             if (!line.starts_with(prefix))
             {
                 return;
             }
             const std::string_view rest = line.substr(prefix.size());
-            // Handle quoted paths or spaces
+            // Case 1: first path is quoted ("a/..." "b/..." or "a/..." b/...)
             if (rest.starts_with('"'))
             {
                 if (const auto closeQuote = findClosingQuote(rest, 0); closeQuote != std::string_view::npos)
                 {
                     file.oldPath = stripPrefix(rest.substr(0, closeQuote + 1));
-                    if (const auto secondStart = rest.find('"', closeQuote + 1);
-                        secondStart != std::string_view::npos)
+                    std::size_t nextPos = closeQuote + 1;
+                    while (nextPos < rest.size() && rest[nextPos] == ' ') ++nextPos;
+                    const std::string_view second = rest.substr(nextPos);
+                    if (second.starts_with('"'))
                     {
-                        if (const auto secondClose = findClosingQuote(rest, secondStart);
+                        if (const auto secondClose = findClosingQuote(second, 0);
                             secondClose != std::string_view::npos)
                         {
-                            file.newPath = stripPrefix(rest.substr(secondStart, secondClose - secondStart + 1));
+                            file.newPath = stripPrefix(second.substr(0, secondClose + 1));
                             return;
                         }
                     }
+                    else if (!second.empty())
+                    {
+                        file.newPath = stripPrefix(second);
+                        return;
+                    }
+                }
+            }
+            // Case 2: first path is unquoted, second path is quoted (a/plain.txt "b/caf\303\251.txt").
+            // Git always quotes paths containing '"', so the first " \"" unambiguously starts the second path.
+            else if (const auto qPos = rest.find(" \""); qPos != std::string_view::npos)
+            {
+                if (const auto qClose = findClosingQuote(rest, qPos + 1); qClose != std::string_view::npos)
+                {
+                    file.oldPath = stripPrefix(rest.substr(0, qPos));
+                    file.newPath = stripPrefix(rest.substr(qPos + 1, qClose - qPos));
+                    return;
                 }
             }
 
+            // Case 3: both paths unquoted (a/old b/new)
             if (const auto spacePos = rest.find(" b/"); spacePos != std::string_view::npos)
             {
                 file.oldPath = stripPrefix(rest.substr(0, spacePos));

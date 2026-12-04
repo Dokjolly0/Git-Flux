@@ -460,4 +460,42 @@ TEST_CASE (
     CHECK(gf::git::bl::isHttpRemoteUrl("http://192.168.1.122:3000/a/b.git"));
     CHECK_FALSE(gf::git::bl::isHttpRemoteUrl("git@github.com:a/b.git"));
     CHECK_FALSE(gf::git::bl::isHttpRemoteUrl("ssh://git@host/a.git"));
+
+    // A-15: IPv6 host normalization aligns extractRemoteHost() and bracketed host inputs
+    {
+        const std::string extracted = gf::core::git::bl::extractRemoteHost("https://[::1]:8443/u/repo.git");
+        CHECK(extracted == "::1");
+
+        gf::git::bo::GitCommand cmdFromExtracted{.args = {"fetch"}};
+        gf::git::bl::applyHttpsCredential(cmdFromExtracted, {.username = "u", .password = "tok", .host = extracted});
+        gf::git::bo::GitCommand cmdFromBracketed{.args = {"fetch"}};
+        gf::git::bl::applyHttpsCredential(cmdFromBracketed, {.username = "u", .password = "tok", .host = "[::1]"});
+
+        auto envVal = [](const gf::git::bo::GitCommand& c, const std::string_view key) -> std::string
+        {
+            for (const auto& [k, v] : c.extraEnvironment) if (k == key) return v;
+            return {};
+        };
+        CHECK(envVal(cmdFromExtracted, "GF_GIT_HOST") == "::1");
+        CHECK(envVal(cmdFromBracketed, "GF_GIT_HOST") == "::1");
+    }
+}
+
+TEST_CASE("CryptoVault does not delete .vault_key when file_size fails", "[crypto][security][regression]")
+{
+    const auto dir = std::filesystem::temp_directory_path() / "gf-crypto-filesize-err";
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    // Placing a directory at `.vault_key` forces std::filesystem::file_size(keyPath, ec) to report an error
+    // on every platform while exists(keyPath) is true. CryptoVault must fail without removing `.vault_key`.
+    const auto keyPath = dir / ".vault_key";
+    REQUIRE(std::filesystem::create_directories(keyPath, ec));
+
+    gf::infra::security::CryptoVault vault(dir);
+    auto enc = vault.encrypt("top-secret-token");
+    CHECK_FALSE(enc.has_value());
+    CHECK(std::filesystem::exists(keyPath, ec));
+    CHECK(std::filesystem::is_directory(keyPath, ec));
+
+    std::filesystem::remove_all(dir, ec);
 }

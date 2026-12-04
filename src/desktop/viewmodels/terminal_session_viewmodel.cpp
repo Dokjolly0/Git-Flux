@@ -53,7 +53,7 @@ namespace gf::desktop
         , m_catalogService(catalogService)
         , m_gitExecutor(gitExecutor)
     {
-        m_bgPool.setMaxThreadCount(2);
+        m_bgPool.setMaxThreadCount(4);
         connect(this, &TerminalSessionViewModel::activeTabChanged,
                 this, &TerminalSessionViewModel::activeTabColorChanged);
     }
@@ -499,9 +499,15 @@ namespace gf::desktop
 
         for (auto& tab : it->second->tabs)
         {
-            if (tab->activeProcess)
+            if (auto proc = std::move(tab->activeProcess))
             {
-                tab->activeProcess->terminate();
+                proc->terminate();
+                // Wait/join off the GUI thread so a slow-exiting child never freezes the UI
+                m_bgPool.start([h = std::move(proc)]() mutable
+                {
+                    h->wait();
+                    h.reset();
+                });
             }
         }
         m_buckets.erase(it);
@@ -527,9 +533,14 @@ namespace gf::desktop
         {
             for (auto& tab : bucket->tabs)
             {
-                if (tab->activeProcess)
+                if (auto proc = std::move(tab->activeProcess))
                 {
-                    tab->activeProcess->terminate();
+                    proc->terminate();
+                    m_bgPool.start([h = std::move(proc)]() mutable
+                    {
+                        h->wait();
+                        h.reset();
+                    });
                 }
             }
         }
@@ -632,9 +643,15 @@ namespace gf::desktop
             return;
         }
 
-        if (bucket->tabs[static_cast<std::size_t>(index)]->activeProcess)
+        if (auto proc = std::move(bucket->tabs[static_cast<std::size_t>(index)]->activeProcess))
         {
-            bucket->tabs[static_cast<std::size_t>(index)]->activeProcess->terminate();
+            proc->terminate();
+            // Offload handle wait/destruction (m_waiterThread.join()) so closing a tab never blocks the GUI thread
+            m_bgPool.start([h = std::move(proc)]() mutable
+            {
+                h->wait();
+                h.reset();
+            });
         }
 
         bucket->tabs.erase(bucket->tabs.begin() + index);

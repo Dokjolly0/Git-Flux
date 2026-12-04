@@ -11,6 +11,11 @@ namespace gf::desktop
     public:
         [[nodiscard]] static const QStringList& palette();
 
+        /// Global opt-in flag for remote avatar URLs (GitHub / Gravatar). Defaults to false so
+        /// commit authors stay strictly offline (initials only) unless the user opts in.
+        static void setOnlineAvatarsEnabled(bool enabled) noexcept;
+        [[nodiscard]] static bool isOnlineAvatarsEnabled() noexcept;
+
         [[nodiscard]] static QString cachedAvatarForEmail(const QString& rawEmail);
         static void cacheAvatarForEmail(const QString& rawEmail, const QString& avatarUrl);
 

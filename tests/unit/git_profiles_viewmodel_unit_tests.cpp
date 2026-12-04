@@ -526,3 +526,38 @@ TEST_CASE (
     std::filesystem::remove_all(baseDir, ec);
 }
 
+TEST_CASE("GitProfilesViewModel ignores stale encryption errors when a newer token write supersedes them",
+          "[viewmodel][profiles][regression]")
+{
+    ensureQtApp();
+    using gf::desktop::viewmodels::GitProfilesViewModel;
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-profiles-stale-enc-err";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    std::filesystem::create_directories(baseDir / "home", ec);
+    // Make CryptoVault::encrypt fail by placing a directory at `.vault_key`
+    REQUIRE(std::filesystem::create_directories(baseDir / "vault" / ".vault_key", ec));
+
+    auto connRes = gf::infra::persistence::sqlite::SqliteConnection::openInMemory();
+    REQUIRE(connRes.has_value());
+    REQUIRE(gf::infra::persistence::sqlite::SchemaMigrator::migrateToLatest(*connRes).has_value());
+    gf::infra::persistence::profiles::SqliteProfileStore store(*connRes);
+    gf::infra::security::CryptoVault vault(baseDir / "vault");
+    gf::infra::git::credentials::SystemCredentialDetector detector(baseDir / "home");
+
+    GitProfilesViewModel vm(store, vault, detector, nullptr);
+    vm.initialize();
+    REQUIRE(vm.waitForIdle());
+
+    // Queue an encryption that will fail, then immediately clear the token (bumping m_tokenWriteGeneration)
+    vm.saveProfileToken(QStringLiteral("github"), QStringLiteral("ghp_will_fail"), QStringLiteral("octocat"));
+    vm.clearProfileToken(QStringLiteral("github"));
+    REQUIRE(vm.waitForIdle());
+
+    // The superseded encryption error must NOT pollute m_fetchError
+    CHECK(vm.fetchError().isEmpty());
+
+    std::filesystem::remove_all(baseDir, ec);
+}
+

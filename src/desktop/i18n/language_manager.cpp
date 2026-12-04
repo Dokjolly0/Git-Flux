@@ -77,8 +77,8 @@ namespace gf::desktop
         }
 
         m_current = language;
+        m_locale = localeFor(language);
         m_applied = true;
-        QLocale::setDefault(localeFor(language));
 
         if (m_engine)
         {

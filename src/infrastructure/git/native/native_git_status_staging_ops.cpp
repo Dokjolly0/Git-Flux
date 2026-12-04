@@ -278,35 +278,59 @@ namespace gf::infra::git
 
         for (const auto& path : filePaths)
         {
-            // Every direct file access below stays inside the repository
-            const auto fullPath = detail::resolveInsideRepo(repoPath, path, "discard");
+            // Keep the final component lexical (AllowFinalLexical) so an untracked symlink pointing to a
+            // tracked directory/file inside the repo never resolves into the tracked target during fallback cleanup.
+            const auto fullPath = detail::resolveInsideRepo(
+                repoPath, path, "discard", core::RepoSymlinkPolicy::AllowFinalLexical);
             if (!fullPath) return std::unexpected(fullPath.error());
 
             // 1. Tracked file (modified or deleted in the working tree): restore it from the index
             const auto restoreRes = run({"restore", "--", path});
-            if (restoreRes && restoreRes->exitCode == 0) continue;
+            if (restoreRes && !restoreRes->timedOut && !restoreRes->cancelled && restoreRes->exitCode == 0) continue;
 
-            // A tracked file that restore could not handle (index.lock, permissions...) is a failure:
-            // `git clean` ignores tracked files and would report success without touching it, and deleting
-            // it would lose the committed content.
+            // A tracked file that restore could not handle (index.lock, permissions...) or any fatal
+            // ls-files error (exitCode != 1, e.g. 128 on index.lock/corrupt repo, timeout, cancellation)
+            // must fail immediately: `git clean` ignores tracked files and deleting it would lose committed data.
             const auto lsRes = run({"ls-files", "--error-unmatch", "--", path});
             if (!lsRes) return failure(path, -1, lsRes.error().message);
+            if (lsRes->timedOut || lsRes->cancelled)
+            {
+                return failure(path, lsRes->exitCode,
+                               lsRes->timedOut ? "git ls-files did not answer in time" : "cancelled");
+            }
             if (lsRes->exitCode == 0)
             {
                 return failure(path, restoreRes ? restoreRes->exitCode : -1,
                                restoreRes ? detail::pickErrorMessage(*restoreRes) : restoreRes.error().message);
             }
+            if (lsRes->exitCode != 1)
+            {
+                return failure(path, lsRes->exitCode, detail::pickErrorMessage(*lsRes));
+            }
 
-            // 2. Untracked file or folder: git clean, then check that it is really gone (clean succeeds
-            //    without removing ignored or nested-repository content)
+            // 2. Untracked file or folder: git clean, then inspect via symlink_status (never following links!)
             (void)run({"clean", "-f", "-d", "-q", "--", path});
             std::error_code fsEc;
-            if (!std::filesystem::exists(*fullPath, fsEc) && !fsEc) continue;
+            const auto afterClean = std::filesystem::symlink_status(*fullPath, fsEc);
+            if (afterClean.type() == std::filesystem::file_type::not_found) continue;
+            if (fsEc) return failure(path, -1, fsEc.message());
 
-            // 3. Last resort for untracked content: remove it from disk
-            std::filesystem::remove_all(*fullPath, fsEc);
-            if (!fsEc && !std::filesystem::exists(*fullPath, fsEc)) continue;
-            return failure(path, -1, fsEc ? fsEc.message() : std::string{});
+            // 3. Last resort for untracked content: remove only the symlink entry itself when it is a symlink,
+            //    or remove_all for a real untracked file/directory.
+            if (std::filesystem::is_symlink(afterClean))
+            {
+                std::filesystem::remove(*fullPath, fsEc);
+            }
+            else
+            {
+                std::filesystem::remove_all(*fullPath, fsEc);
+            }
+            if (fsEc) return failure(path, -1, fsEc.message());
+
+            std::error_code checkEc;
+            const auto afterRemove = std::filesystem::symlink_status(*fullPath, checkEc);
+            if (afterRemove.type() == std::filesystem::file_type::not_found) continue;
+            return failure(path, -1, checkEc ? checkEc.message() : std::string{});
         }
 
         return {};

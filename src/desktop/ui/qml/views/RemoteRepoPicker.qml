@@ -86,18 +86,24 @@ ColumnLayout {
             }
 
             Rectangle {
+                objectName: "repoPickerActionPill"
                 implicitHeight: 24
                 implicitWidth: actionBtnText.implicitWidth + 14
                 radius: 4
-                color: pickerRoot.showRepoPicker ? pickerRoot.theme.accentBlue : (repoSelectorMouse.containsMouse ? pickerRoot.theme.borderHighlight : pickerRoot.theme.surfaceElevated)
+                color: pickerRoot.showRepoPicker
+                    ? pickerRoot.theme.accentBlue
+                    : (repoSelectorMouse.containsMouse ? pickerRoot.theme.cardHover : pickerRoot.theme.surfaceElevated)
                 border.color: pickerRoot.showRepoPicker ? pickerRoot.theme.accentCyan : pickerRoot.theme.borderHighlight
                 Text {
                     id: actionBtnText
+                    objectName: "repoPickerActionPillText"
                     anchors.centerIn: parent
                     text: pickerRoot.showRepoPicker
                         ? qsTr("Close")
                         : (pickerRoot.selectedRepoFullName.length > 0 ? qsTr("Change") : qsTr("Choose"))
-                    color: pickerRoot.showRepoPicker ? pickerRoot.theme.textPrimary : pickerRoot.theme.textMuted
+                    color: pickerRoot.showRepoPicker
+                        ? pickerRoot.theme.readableOn(pickerRoot.theme.selectionText, parent.color)
+                        : pickerRoot.theme.textPrimary
                     font.pixelSize: 11
                     font.bold: true
                 }

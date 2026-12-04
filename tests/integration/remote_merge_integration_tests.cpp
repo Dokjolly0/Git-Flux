@@ -1,5 +1,6 @@
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
 #include "core/modules/git/bl/git_dir_resolver.hpp"
+#include "core/modules/git/bl/remote_access_diagnostics.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
@@ -614,6 +615,22 @@ TEST_CASE (
         INFO(v6);
         CHECK(exitCode == 0);
         CHECK(v6.find("password=v6-token\n") != std::string::npos);
+
+        // Production path: extractRemoteHost strips brackets ("::1"), while git sends "host=[::1]:8443"
+        gf::git::bo::GitCommand ipv6Extracted{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(
+            ipv6Extracted,
+            {.username = "u", .password = "v6-prod-token",
+             .host = gf::core::git::bl::extractRemoteHost("https://[::1]:8443/org/repo.git")});
+        const auto v6Prod = credentialFill(ipv6Extracted, "[::1]:8443", exitCode);
+        INFO(v6Prod);
+        CHECK(exitCode == 0);
+        CHECK(v6Prod.find("password=v6-prod-token\n") != std::string::npos);
+
+        const auto v6Other = credentialFill(ipv6Extracted, "[::2]:8443", exitCode);
+        INFO(v6Other);
+        CHECK(exitCode != 0);
+        CHECK(v6Other.find("v6-prod-token") == std::string::npos);
     }
 
     SECTION("a loader is only applied when it returns a token")

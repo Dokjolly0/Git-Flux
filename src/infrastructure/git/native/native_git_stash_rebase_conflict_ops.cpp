@@ -612,7 +612,10 @@ namespace gf::infra::git
     NativeRepositoryGitOps::applyConflictResolution(const std::filesystem::path& repoPath,
                                                     const gf::git::bo::ApplyConflictResolutionOptions& options)
     {
-        const auto inside = detail::resolveInsideRepo(repoPath, options.filePath, "conflict-resolve");
+        // Reject any symlink component (including dangling links pointing outside the repo) so std::ofstream
+        // cannot create or overwrite files outside the repository.
+        const auto inside = detail::resolveInsideRepo(
+            repoPath, options.filePath, "conflict-resolve", core::RepoSymlinkPolicy::RejectAll);
         if (!inside) return std::unexpected(inside.error());
         const auto& fullPath = *inside;
         std::error_code ec;

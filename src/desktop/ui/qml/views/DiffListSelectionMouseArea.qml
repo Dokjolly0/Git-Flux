@@ -122,7 +122,7 @@ MouseArea {
 
         if (mouse.button === Qt.RightButton) {
             const rHit = hitTest(mouse.x, mouse.y, "");
-            if (rHit && !rHit.isHeader && rHit.target !== "") {
+            if (rHit && !rHit.isHeader && rHit.codeEdit && rHit.target !== "") {
                 panel.contextMenuRow = rHit.index;
                 panel.contextMenuTarget = rHit.target;
                 panel.contextMenuHunkIndex = -1;
@@ -141,7 +141,7 @@ MouseArea {
         }
 
         const hit = hitTest(mouse.x, mouse.y, "");
-        if (!hit || hit.isHeader || hit.target === "") {
+        if (!hit || hit.isHeader || !hit.codeEdit || hit.target === "") {
             mouse.accepted = false;
             return;
         }
@@ -167,7 +167,8 @@ MouseArea {
 
     function isHoveringHeaderOrGutter(mouseX, mouseY) {
         if (!listView || listView.count <= 0) return true;
-        if (resolveTargetAt(mouseX) === "") return true;
+        const target = resolveTargetAt(mouseX);
+        if (target === "") return true;
         const targetY = mouseY + listView.contentY;
         const minY = listView.originY + 1;
         const maxY = Math.max(minY, listView.originY + listView.contentHeight - 1);
@@ -175,7 +176,12 @@ MouseArea {
         const idx = listView.indexAt(Math.max(10, Math.min(width - 10, mouseX)), clampedY);
         if (idx < 0) return true;
         const rowItem = listView.itemAtIndex(idx) as DiffSelectableRow;
-        return !rowItem || rowItem.isHeaderRow === true;
+        if (!rowItem || rowItem.isHeaderRow === true) return true;
+        let ce = null;
+        if (target === "split-left") ce = rowItem.leftCodeEdit;
+        else if (target === "split-right") ce = rowItem.rightCodeEdit;
+        else ce = rowItem.codeEdit;
+        return !ce || ce.rowDisabled === true;
     }
 
     onPositionChanged: (mouse) => {

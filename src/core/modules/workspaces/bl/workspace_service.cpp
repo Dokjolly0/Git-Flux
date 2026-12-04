@@ -381,7 +381,15 @@ namespace gf::workspaces::bl
             {
                 if (seenIds.insert(rId).second)
                 {
-                    if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+                    auto repoRes = repoStore_.getById(rId);
+                    if (!repoRes)
+                    {
+                        return std::unexpected(WorkspaceServiceError{
+                            .kind = WorkspaceServiceError::Kind::StorageError,
+                            .message = repoRes.error().message
+                        });
+                    }
+                    if (repoRes->has_value())
                     {
                         resolved.push_back(std::move(**repoRes));
                     }
@@ -394,7 +402,15 @@ namespace gf::workspaces::bl
         {
             if (seenIds.insert(rId).second)
             {
-                if (auto repoRes = repoStore_.getById(rId); repoRes && repoRes->has_value())
+                auto repoRes = repoStore_.getById(rId);
+                if (!repoRes)
+                {
+                    return std::unexpected(WorkspaceServiceError{
+                        .kind = WorkspaceServiceError::Kind::StorageError,
+                        .message = repoRes.error().message
+                    });
+                }
+                if (repoRes->has_value())
                 {
                     resolved.push_back(std::move(**repoRes));
                 }
@@ -409,7 +425,12 @@ namespace gf::workspaces::bl
     {
         std::vector<RepositoryId> openTabs;
         std::optional<RepositoryId> activeRepo;
-        if (const auto reposRes = resolveWorkspaceRepositories(id); reposRes && !reposRes->empty())
+        const auto reposRes = resolveWorkspaceRepositories(id);
+        if (!reposRes)
+        {
+            return std::unexpected(reposRes.error());
+        }
+        if (!reposRes->empty())
         {
             openTabs.push_back(reposRes->front().id);
             activeRepo = reposRes->front().id;

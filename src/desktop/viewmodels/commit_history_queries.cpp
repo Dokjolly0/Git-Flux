@@ -379,6 +379,11 @@ namespace gf::desktop
     {
         if (enabled == m_onlineAvatarLookup) return;
         m_onlineAvatarLookup = enabled;
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0), index(static_cast<int>(m_commits.size()) - 1),
+                             {AuthorAvatarUrlRole, CommitterAvatarUrlRole});
+        }
         if (enabled) resolveMissingAvatarsFromGitHub();
     }
 

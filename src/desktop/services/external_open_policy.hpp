@@ -17,9 +17,11 @@ namespace gf::desktop::services
 {
     [[nodiscard]] inline bool isSafeToOpenExternally(const std::string_view fileName)
     {
-        static constexpr std::array<std::string_view, 48> kAllowed{
-            // images
-            "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "svgz", "ico", "tif", "tiff", "avif", "heic", "heif",
+        // Note: .svg/.svgz are intentionally excluded because on many systems they open in a browser
+        // where embedded <script> tags execute (just like .html).
+        static constexpr std::array<std::string_view, 46> kAllowed{
+            // images (raster / static only)
+            "png", "jpg", "jpeg", "gif", "bmp", "webp", "ico", "tif", "tiff", "avif", "heic", "heif",
             "psd",
             // documents (no macros)
             "pdf", "txt", "md", "markdown", "csv", "tsv", "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub",

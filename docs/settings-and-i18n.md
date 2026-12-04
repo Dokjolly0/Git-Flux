@@ -173,7 +173,8 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
 ### LanguageManager (`src/desktop/i18n/language_manager.*`)
 
 - `apply(AppLanguage)` removes the installed `QTranslator`, installs the one for the new language (none for
-  English), updates the default `QLocale` and calls `QQmlEngine::retranslate()` so every `qsTr()` binding is
+  English), records `currentLocale()` (without mutating global `QLocale::setDefault()`, which is not thread-safe
+  when worker threads are active) and calls `QQmlEngine::retranslate()` so every `qsTr()` binding is
   re-evaluated: switching language needs no restart.
 - The translator comes from an injectable `TranslatorFactory` (default: `resourceTranslatorFactory()`), which
   keeps the manager unit-testable without `.qm` files. A missing translation falls back to the source text.

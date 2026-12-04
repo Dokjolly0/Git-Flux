@@ -775,6 +775,35 @@ TEST_CASE("Toolbar remote operations use the repository's default remote", "[vie
     // A named remote is used as given
     REQUIRE(vm.fetchRemote(QStringLiteral("other"), false));
     REQUIRE(vm.waitForIdle());
-    std::lock_guard lock(mockOps.remoteOptsMutex);
-    CHECK(mockOps.remoteOpsLog.back().starts_with("fetch:other:"));
+    {
+        std::lock_guard lock(mockOps.remoteOptsMutex);
+        CHECK(mockOps.remoteOpsLog.back().starts_with("fetch:other:"));
+    }
+
+    // A-31: fetch --all resolves HTTPS credentials from the repository's default remote (not hardcoded "origin")
+    mockOps.remotesToReturn = {gf::git::bo::GitRemote{
+        .name = "gitea",
+        .fetchUrl = "https://git.example.dev/org/repo.git",
+        .pushUrl = "https://git.example.dev/org/repo.git"
+    }};
+    vm.refresh();
+    REQUIRE(vm.waitForIdle());
+
+    QString resolvedCredentialUrl;
+    vm.setHttpsCredentialResolver([&](const QString& url) -> gf::git::bo::HttpsCredentialLoader
+    {
+        resolvedCredentialUrl = url;
+        return []() -> std::optional<gf::git::bo::HttpsCredential>
+        {
+            return gf::git::bo::HttpsCredential{.username = "u", .password = "tok", .host = "git.example.dev"};
+        };
+    });
+    REQUIRE(vm.fetchRemote(QString(), true));
+    REQUIRE(vm.waitForIdle());
+    CHECK(resolvedCredentialUrl == QStringLiteral("https://git.example.dev/org/repo.git"));
+
+    // convertRemoteToSsh("") resolves the default remote ("gitea") instead of hardcoding "origin"
+    REQUIRE(vm.convertRemoteToSsh(QString()));
+    REQUIRE(vm.waitForIdle());
+    CHECK(vm.remoteUrl() == QStringLiteral("git@git.example.dev:org/repo.git"));
 }

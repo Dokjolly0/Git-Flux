@@ -11,6 +11,7 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace gf::git::bl
 {
@@ -59,8 +60,10 @@ namespace gf::git::bl
         FsEventDebouncer m_debouncer;
         DebouncedBatchCallback m_batchCallback{};
         std::mutex m_callbackMutex;
-        // Held while the batch callback runs; setBatchCallback() waits for a call in flight
-        std::mutex m_callbackInvokeMutex;
+        // Tracks threads currently executing m_batchCallback without holding a mutex across the callback:
+        // setBatchCallback() waits for other threads' calls in flight, while re-entrant calls never deadlock.
+        std::vector<std::thread::id> m_activeCallbackThreads;
+        std::condition_variable m_callbackIdleCv;
 
         std::atomic<bool> m_autoFlushRunning{false};
         std::thread m_autoFlushThread{};

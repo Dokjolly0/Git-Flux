@@ -193,3 +193,45 @@ TEST_CASE("NativePollingFsWatcher sees a deleted branch", "[watcher][integration
     CHECK(refsEvent);
     watcher.setEventCallback(nullptr);
 }
+
+TEST_CASE("NativePollingFsWatcher handles concurrent start/stop and re-entrant callback removal", "[watcher][integration][lifetime]")
+{
+    using namespace std::chrono_literals;
+    IntegrationTestRepo repo;
+    NativePollingFsWatcher watcher(10ms);
+    REQUIRE(watcher.watchRepository(repo.path).has_value());
+
+    // Re-entrant setEventCallback(nullptr) from inside the callback itself must not deadlock
+    watcher.pollOnce(); // baseline
+    int calls = 0;
+    watcher.setEventCallback([&](const FsRawEvent&)
+    {
+        ++calls;
+        watcher.setEventCallback(nullptr);
+    });
+    std::this_thread::sleep_for(20ms);
+    {
+        std::ofstream ofs(repo.path / "reentrant.txt");
+        ofs << "hello\n";
+    }
+    watcher.pollOnce();
+    CHECK(calls == 1);
+
+    // Concurrent start()/stop() across threads must not race on m_workerThread
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t)
+    {
+        threads.emplace_back([&watcher]()
+        {
+            for (int i = 0; i < 15; ++i)
+            {
+                watcher.start();
+                std::this_thread::yield();
+                watcher.stop();
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    watcher.stop();
+    CHECK_FALSE(watcher.isRunning());
+}

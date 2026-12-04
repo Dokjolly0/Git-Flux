@@ -44,7 +44,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: (root.branchManager && root.branchManager.remoteUrl) ? ("Remote: " + root.branchManager.remoteUrl) : "Remote origin:"
+                    text: (root.branchManager && root.branchManager.remoteUrl) ? ("Remote: " + root.branchManager.remoteUrl) : qsTr("Remote:")
                     color: root.theme.textSecondary
                     font.bold: true
                     font.pixelSize: 11
@@ -65,7 +65,7 @@ Dialog {
                     ToolTip.text: qsTr("Convert the URL to SSH format (git@...) to authenticate without password prompts")
                     ToolTip.visible: hovered
                     onClicked: {
-                        if (root.branchManager) root.branchManager.convertRemoteToSsh("origin");
+                        if (root.branchManager) root.branchManager.convertRemoteToSsh("");
                     }
                 }
 
@@ -77,7 +77,7 @@ Dialog {
                     rightPadding: 12
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.fetchRemote("origin");
+                        if (root.branchManager) root.branchManager.fetchRemote("");
                     }
                 }
 
@@ -89,7 +89,7 @@ Dialog {
                     rightPadding: 12
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.pullRemote("origin");
+                        if (root.branchManager) root.branchManager.pullRemote("");
                     }
                 }
 
@@ -105,7 +105,7 @@ Dialog {
                     textColor: root.theme.selectionText
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.pushRemote("origin", false);
+                        if (root.branchManager) root.branchManager.pushRemote("", false);
                     }
                 }
 

@@ -9,11 +9,13 @@ files outside the repository. Each rule names the code that enforces it and its 
 "Open" / "Before" / "After" in the rich preview hand a file to the shell (`QDesktopServices::openUrl`,
 `ShellExecute` on Windows). For an executable or a script that means running it.
 
-- Only passive document formats are opened: images, PDF, text and Markdown, modern Office and OpenDocument files
-  (no macro-enabled or legacy formats), audio, video, fonts and browsable archives
-  (`src/desktop/services/external_open_policy.hpp`, an allowlist). Everything else, including unknown
-  extensions, `.exe`, `.bat`, `.ps1`, `.vbs`, `.js`, `.lnk`, `.jar`, `.html`, `.docm`, is refused.
-- `DiffViewModel.canOpenExternally` hides the buttons for refused files; `openPreviewExternally` checks again.
+- Only passive document formats are opened: raster images, PDF, text and Markdown, modern Office and OpenDocument
+  files (no macro-enabled or legacy formats), audio, video, fonts and browsable archives
+  (`src/desktop/services/external_open_policy.hpp`, an allowlist). Everything else — including unknown extensions,
+  `.exe`, `.bat`, `.ps1`, `.vbs`, `.js`, `.lnk`, `.jar`, `.html`, `.svg`/`.svgz` (browsers execute embedded scripts),
+  and `.docm` — is refused.
+- `DiffViewModel.canOpenExternally` hides the buttons for refused files; `openPreviewExternally` and
+  `revealInFileManager` also validate the working-tree path with `core::resolvePathInsideRepo`.
 - Older revisions are extracted to `%TEMP%/git-flux-preview/<random>/`, created exclusively; folders older than a
   day are removed the first time a preview is extracted.
 - Test: `tests/unit/diff_preview_unit_tests.cpp` ("Only passive document formats...").
@@ -46,13 +48,20 @@ revision makes `git diff`/`git show` write a file.
 ## File paths from the UI and from git output
 
 - Every direct file access with a repository-relative path (discard fallback, conflict file read and write,
-  working-tree blob read, untracked diff with `--no-index`) goes through `detail::resolveInsideRepo`: absolute
-  or rooted paths and `..` components are refused, and the resolved path (`weakly_canonical`, so symlinked
-  folders are followed) must stay under the repository.
+  working-tree blob read, untracked diff with `--no-index`, external preview open, reveal in file manager) goes
+  through `core::resolvePathInsideRepo` (`src/core/shared/repo_path_safety.hpp`, wrapped by
+  `detail::resolveInsideRepo`): absolute or rooted paths, NUL bytes and `..` components are refused, and every
+  component is inspected with `symlink_status`:
+  - `RejectAll` (conflict resolution writes): rejects any symlink, including dangling links pointing outside the repo.
+  - `AllowFinalLexical` (`discardFiles`): rejects intermediate symlinked directories and returns the lexical link
+    path so discarding an untracked symlink pointing to a tracked directory removes only the link, never its target.
+  - `MustResolveInside` (reads, open externally, reveal): follows symlink chains explicitly (including dangling
+    targets) and requires the resolved path to remain inside the repository.
 - The services validate the same paths first (`validateRelativeFilePath`), including `GitConflictService`.
 - `discardFiles` uses literal pathspecs (a file named `*.txt` is not a pattern). When `git restore` fails on a
-  tracked file (for example because of `index.lock`) the error is returned: `git clean` and the direct removal are
-  used only for untracked content, and a removal counts as done only when the path is really gone.
+  tracked file (for example because of `index.lock`) or when `git ls-files` fails with a fatal error (`exitCode != 1`,
+  timeout, cancellation), the error is returned without falling through: `git clean` and direct removal run only
+  for confirmed untracked content (`ls-files` exit code `1`), using `symlink_status` + `remove` for symlinks.
 - Tests: `tests/integration/staging_integration_tests.cpp` ("Discard and conflict writes never fake success nor
   leave the repository").
 
@@ -65,15 +74,16 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   written in clear by an older version is protected in place on first use. Other platforms: the file is created
   with mode `0600` from the first byte (`O_EXCL`), no window where it is readable by others. (macOS Keychain and
   Linux Secret Service are not used yet.)
-- The key file is never truncated or regenerated when it exists but cannot be read or parsed (antivirus lock,
-  corruption, another user): encryption and decryption fail with an error instead, so saved tokens are not lost.
-  A new key is created exclusively; if another instance created one meanwhile, that one is used. An empty file
-  (a creation that never completed) is replaced.
+- The key file is never truncated or regenerated when it exists as a non-regular entry or cannot be inspected,
+  read, or parsed (`is_regular_file` and `file_size` errors, antivirus lock, corruption, another user): encryption
+  and decryption fail with an error instead, so saved tokens are not lost. A new key is created exclusively; if
+  another instance created one meanwhile, that one is used. An empty regular file (a creation that never completed)
+  is replaced.
 - Decryption requires the exact sizes (salt 16, IV 12, tag 16 bytes): OpenSSL alone accepts GCM tags down to 4
   bytes. Hex parsing is strict. Random bytes come only from OpenSSL (`RAND_bytes`); there is no fallback to
   `std::random_device`.
-- Derived keys and decrypted buffers are wiped with `OPENSSL_cleanse`; the cached master secret is wiped when the
-  vault is destroyed.
+- Derived keys, decrypted buffers, and temporary master-secret copies returned by `getOrCreateMasterSecret()` are
+  wiped with `OPENSSL_cleanse`; the cached master secret is wiped when the vault is destroyed.
 - Tests: `tests/unit/crypto_and_profiles_unit_tests.cpp` (key persistence, legacy migration, corrupted file kept,
   truncated GCM components, strict hex).
 

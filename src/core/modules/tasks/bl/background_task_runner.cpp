@@ -131,11 +131,16 @@ namespace gf::tasks::bl
             {
                 return;
             }
+            // Cancel every queued/running task while still holding m_mutex so no worker can pop and start
+            // a queued task in the window between setting m_shutdown and requesting stop.
+            for (auto& source : m_runningStopSources | std::views::values)
+            {
+                source.request_stop();
+            }
         }
 
         // Queued tasks are cancelled, not dropped: the workers drain the queue and every task gets its
         // completion callback (state Cancelled) without running
-        cancelAll();
         m_cv.notify_all();
 
         for (auto& worker : m_workers)

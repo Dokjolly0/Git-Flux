@@ -442,7 +442,19 @@ namespace gf::infra::terminal
                 startWaiter();
             }
 
-            ~PosixTerminalProcessHandle() override { shutdownWaiterAndCleanup(); }
+            ~PosixTerminalProcessHandle() override
+            {
+                if (m_running.load(std::memory_order_acquire))
+                {
+                    terminate();
+                    for (int i = 0; i < 20 && m_running.load(std::memory_order_acquire); ++i)
+                    {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                    }
+                    forceKillIfStillRunning();
+                }
+                shutdownWaiterAndCleanup();
+            }
 
             bool writeStdin(const std::string_view utf8Data) override
             {
@@ -469,14 +481,22 @@ namespace gf::infra::terminal
 
             void terminate() override
             {
-                m_cancelled.store(true, std::memory_order_release);
+                const bool alreadyCancelled = m_cancelled.exchange(true, std::memory_order_acq_rel);
                 {
                     std::scoped_lock lock(m_stdinMutex);
                     if (m_stdinFd >= 0) { ::close(m_stdinFd); m_stdinFd = -1; }
                 }
                 if (m_pid > 0 && m_running.load(std::memory_order_acquire))
                 {
-                    ::kill(-m_pid, SIGTERM);
+                    ::kill(-m_pid, alreadyCancelled ? SIGKILL : SIGTERM);
+                }
+            }
+
+            void forceKillIfStillRunning()
+            {
+                if (m_pid > 0 && m_running.load(std::memory_order_acquire))
+                {
+                    ::kill(-m_pid, SIGKILL);
                 }
             }
 

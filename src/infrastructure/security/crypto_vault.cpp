@@ -335,15 +335,28 @@ namespace gf::infra::security
 
         const bool exists = std::filesystem::exists(keyPath, ec);
         if (ec) return std::unexpected("Unable to access the vault key file: " + ec.message());
-        // An empty file is a key creation that never completed: nothing can have been encrypted with it
-        if (exists && std::filesystem::file_size(keyPath, ec) > 0 && !ec)
+        // An empty regular file is a key creation that never completed: nothing can have been encrypted with it.
+        // Any error inspecting the existing path (temporary AV lock, permissions...) or a non-regular entry
+        // must abort without deleting `.vault_key`, otherwise previously encrypted tokens become undecryptable.
+        if (exists)
         {
-            auto loaded = load();
-            if (!loaded) return std::unexpected(loaded.error());
-            m_cachedMasterSecret = std::move(*loaded);
-            return m_cachedMasterSecret;
+            const auto st = std::filesystem::symlink_status(keyPath, ec);
+            if (ec) return std::unexpected("Unable to inspect the vault key file: " + ec.message());
+            if (!std::filesystem::is_regular_file(st))
+            {
+                return std::unexpected(std::string("The vault key path is not a regular file"));
+            }
+            const auto keyFileSize = std::filesystem::file_size(keyPath, ec);
+            if (ec) return std::unexpected("Unable to inspect the vault key file: " + ec.message());
+            if (keyFileSize > 0)
+            {
+                auto loaded = load();
+                if (!loaded) return std::unexpected(loaded.error());
+                m_cachedMasterSecret = std::move(*loaded);
+                return m_cachedMasterSecret;
+            }
+            std::filesystem::remove(keyPath, ec);
         }
-        if (exists) std::filesystem::remove(keyPath, ec);
 
         // Generate a random 256-bit master secret (OpenSSL CSPRNG only)
         std::vector<unsigned char> rawKey(32);
@@ -356,13 +369,21 @@ namespace gf::infra::security
 
 #ifdef _WIN32
         auto stored = protectForUser(newSecret);
-        if (!stored) return std::unexpected(stored.error());
+        if (!stored)
+        {
+            wipe(newSecret);
+            return std::unexpected(stored.error());
+        }
         const std::string fileContent = std::move(*stored);
 #else
         const std::string& fileContent = newSecret;
 #endif
         auto created = writeNewFileExclusive(keyPath, fileContent);
-        if (!created) return std::unexpected(created.error());
+        if (!created)
+        {
+            wipe(newSecret);
+            return std::unexpected(created.error());
+        }
         if (!*created)
         {
             // Another GitFlux instance created it meanwhile: use that one
@@ -550,16 +571,18 @@ namespace gf::infra::security
     std::expected<core::git::bo::EncryptedSecret, std::string>
     CryptoVault::encrypt(const std::string& plaintext) const
     {
-        const auto masterSecret = getOrCreateMasterSecret();
+        auto masterSecret = getOrCreateMasterSecret();
         if (!masterSecret) return std::unexpected(masterSecret.error());
+        struct SecretWiper { std::string& s; ~SecretWiper() { wipe(s); } } secretWiper{*masterSecret};
         return encryptWithMasterSecret(plaintext, *masterSecret);
     }
 
     std::expected<std::string, std::string>
     CryptoVault::decrypt(const core::git::bo::EncryptedSecret& secret) const
     {
-        const auto masterSecret = getOrCreateMasterSecret();
+        auto masterSecret = getOrCreateMasterSecret();
         if (!masterSecret) return std::unexpected(masterSecret.error());
+        struct SecretWiper { std::string& s; ~SecretWiper() { wipe(s); } } secretWiper{*masterSecret};
         return decryptWithMasterSecret(secret, *masterSecret);
     }
 } // namespace gf::infra::security

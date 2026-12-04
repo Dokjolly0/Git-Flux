@@ -238,7 +238,9 @@ ColumnLayout {
                 id: discardAllText
                 anchors.centerIn: parent
                 text: "Discard All"
-                color: toolbar.theme.selectionText
+                color: discardAllMouse.containsMouse
+                    ? toolbar.theme.readableOn(toolbar.theme.selectionText, toolbar.theme.danger)
+                    : toolbar.theme.dangerText
                 font.pixelSize: 10
                 font.bold: true
             }
@@ -359,10 +361,13 @@ ColumnLayout {
                 onTextChanged: toolbar.fileSearchQueryEdited(text)
 
                 // Escape clears the filter; on an empty field it goes on to the panel (closes the diff).
+                // Emit fileSearchQueryEdited("") without assigning .text directly so the binding
+                // `text: toolbar.fileSearchQuery` stays intact.
                 Keys.onEscapePressed: function (event) {
                     const hadText = fileSearchInput.text.length > 0;
-                    fileSearchInput.text = "";
-                    toolbar.fileSearchQueryEdited("");
+                    if (hadText) {
+                        toolbar.fileSearchQueryEdited("");
+                    }
                     event.accepted = hadText;
                 }
 
@@ -392,13 +397,11 @@ ColumnLayout {
 
                 MouseArea {
                     id: clearSearchMouse
+                    objectName: "clearFileSearchMouse"
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        fileSearchInput.text = "";
-                        toolbar.fileSearchQueryEdited("");
-                    }
+                    onClicked: toolbar.fileSearchQueryEdited("")
                 }
             }
         }

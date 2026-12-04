@@ -416,6 +416,35 @@ TEST_CASE (
         CHECK(diffOpt->hunks.empty());
     }
 
+    SECTION("Parse rename misto quotato/non quotato") {
+        // Old unquoted, new quoted (e.g. non-ASCII UTF-8 bytes)
+        constexpr std::string_view diffA =
+            "diff --git a/plain.txt \"b/caf\\303\\251.txt\"\n"
+            "similarity index 90%\n";
+        auto parsedA = gf::git::bl::UnifiedDiffParser::parseSingle(diffA);
+        REQUIRE(parsedA.has_value());
+        CHECK(parsedA->oldPath == "plain.txt");
+        CHECK(parsedA->newPath == "caf\xC3\xA9.txt");
+
+        // Old quoted, new unquoted
+        constexpr std::string_view diffB =
+            "diff --git \"a/caf\\303\\251.txt\" b/plain.txt\n"
+            "similarity index 90%\n";
+        auto parsedB = gf::git::bl::UnifiedDiffParser::parseSingle(diffB);
+        REQUIRE(parsedB.has_value());
+        CHECK(parsedB->oldPath == "caf\xC3\xA9.txt");
+        CHECK(parsedB->newPath == "plain.txt");
+
+        // Old unquoted with spaces, new quoted
+        constexpr std::string_view diffC =
+            "diff --git a/my plain file.txt \"b/caf\\303\\251.txt\"\n"
+            "similarity index 90%\n";
+        auto parsedC = gf::git::bl::UnifiedDiffParser::parseSingle(diffC);
+        REQUIRE(parsedC.has_value());
+        CHECK(parsedC->oldPath == "my plain file.txt");
+        CHECK(parsedC->newPath == "caf\xC3\xA9.txt");
+    }
+
     SECTION("Parse file binario") {
         constexpr std::string_view diffText =
             "diff --git a/logo.png b/logo.png\n"

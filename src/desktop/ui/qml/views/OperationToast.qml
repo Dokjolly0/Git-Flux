@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
-import GitFlux.Native
 
 // Floating operation notice: drawn over the content, never part of a layout, so showing or
 // hiding it moves nothing. Errors stay until closed (their text is read and often copied);
@@ -39,9 +38,12 @@ Rectangle {
 
     readonly property color accent: kind === "error" ? theme.danger
         : (kind === "success" ? theme.success : theme.borderFocus)
+    readonly property color semanticForeground: kind === "error" ? theme.dangerText
+        : (kind === "success" ? theme.successText : theme.infoText)
+    readonly property color foreground: theme.readableOn(semanticForeground, color)
 
     visible: message !== ""
-    width: Math.min(560, parent ? parent.width - 32 : 560)
+    width: Math.max(0, Math.min(560, parent ? parent.width - 32 : 560))
     height: toastRow.implicitHeight + 20
     radius: 10
     color: kind === "error" ? theme.dangerBg : (kind === "success" ? theme.successBg : theme.infoBg)
@@ -84,7 +86,7 @@ Rectangle {
 
         Text {
             text: root.message
-            color: root.theme.selectionText
+            color: root.foreground
             font.bold: true
             font.pixelSize: 11
             Layout.fillWidth: true
@@ -102,9 +104,9 @@ Rectangle {
             iconName: "copy"
             iconSize: 13
             cornerRadius: root.theme.radiusXs
-            hoverColor: Qt.alpha(root.theme.selectionText, 0.15)
-            iconColor: root.theme.selectionText
-            hoverIconColor: root.theme.selectionText
+            hoverColor: Qt.alpha(root.foreground, 0.15)
+            iconColor: root.foreground
+            hoverIconColor: root.foreground
             tooltipText: qsTr("Copy message")
             onClicked: root.clipboard.copy(root.message)
         }
@@ -116,9 +118,9 @@ Rectangle {
             iconName: "close"
             iconSize: 13
             cornerRadius: root.theme.radiusXs
-            hoverColor: Qt.alpha(root.theme.selectionText, 0.15)
-            iconColor: root.theme.selectionText
-            hoverIconColor: root.theme.selectionText
+            hoverColor: Qt.alpha(root.foreground, 0.15)
+            iconColor: root.foreground
+            hoverIconColor: root.foreground
             onClicked: root.dismiss()
         }
     }

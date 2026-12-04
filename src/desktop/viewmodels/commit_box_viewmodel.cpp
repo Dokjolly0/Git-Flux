@@ -50,6 +50,7 @@ namespace gf::desktop
 
         const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
         const QString committedMessage = m_commitMessage;
+        const QString committedRepoPath = repoPath;
         auto& staging = m_stagingService;
 
         m_executor->run(this,
@@ -57,7 +58,7 @@ namespace gf::desktop
                         {
                             return staging.createCommit(rPath, options);
                         },
-                        [this, committedMessage](
+                        [this, committedMessage, committedRepoPath](
                         std::expected<gf::git::bo::CommitResult, gf::git::ports::GitOpsError> result)
                         {
                             m_isBusy = false;
@@ -76,6 +77,7 @@ namespace gf::desktop
                                 m_commitMessage.clear();
                             }
 
+                            m_lastCommittedRepoPath = committedRepoPath;
                             emit commitSucceeded(QString::fromStdString(result->commitSha),
                                                  QString::fromStdString(result->summary));
                         });

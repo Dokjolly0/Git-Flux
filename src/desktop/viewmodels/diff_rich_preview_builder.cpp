@@ -3,6 +3,7 @@
 #include "desktop/services/diff_image_provider.hpp"
 #include "desktop/services/external_open_policy.hpp"
 
+#include "core/shared/repo_path_safety.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "core/modules/git/bl/git_diff_service.hpp"
 #include "core/modules/syntax/markdown_parser.hpp"
@@ -260,11 +261,13 @@ namespace gf::desktop
         if (!wantOld && m_currentRevision.isEmpty() &&
             m_lastScope.compare(QStringLiteral("staged"), Qt::CaseInsensitive) != 0)
         {
-            const auto fullPath = repoFs / gf::core::utf8ToPath(targetPath);
+            const auto safePath = gf::core::resolvePathInsideRepo(
+                repoFs, targetPath, gf::core::RepoSymlinkPolicy::MustResolveInside);
+            if (!safePath) return;
             std::error_code ec;
-            if (std::filesystem::exists(fullPath, ec) && std::filesystem::is_regular_file(fullPath, ec))
+            if (std::filesystem::exists(*safePath, ec) && std::filesystem::is_regular_file(*safePath, ec))
             {
-                const std::string utf8 = gf::core::pathToUtf8(fullPath);
+                const std::string utf8 = gf::core::pathToUtf8(*safePath);
                 QDesktopServices::openUrl(QUrl::fromLocalFile(
                     QString::fromUtf8(utf8.data(), static_cast<qsizetype>(utf8.size()))));
                 return;
@@ -335,9 +338,11 @@ namespace gf::desktop
     void DiffViewModel::revealInFileManager() const
     {
         if (m_currentRepoPath.isEmpty() || m_filePath.isEmpty()) return;
-        const auto fullPath = gf::core::utf8ToPath(m_currentRepoPath.toStdString()) /
-                              gf::core::utf8ToPath(m_filePath.toStdString());
-        const auto parentDir = fullPath.parent_path();
+        const auto repoFs = gf::core::utf8ToPath(m_currentRepoPath.toStdString());
+        const auto safePath = gf::core::resolvePathInsideRepo(
+            repoFs, m_filePath.toStdString(), gf::core::RepoSymlinkPolicy::MustResolveInside);
+        if (!safePath) return;
+        const auto parentDir = safePath->parent_path();
         std::error_code ec;
         if (std::filesystem::exists(parentDir, ec))
         {
