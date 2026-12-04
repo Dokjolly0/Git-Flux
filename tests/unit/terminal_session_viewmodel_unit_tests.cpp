@@ -602,4 +602,20 @@ TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off t
     REQUIRE(vm.waitForIdle(5000));
     CHECK(destroyedOffGuiSeen.load());
     CHECK_FALSE(waitSeen.load());
+
+    // ~TerminalSessionViewModel() must also destroy active handles directly without calling blocking wait()
+    std::atomic<bool> dtorTerm{false};
+    std::atomic<bool> dtorWait{false};
+    std::atomic<bool> dtorDestroyed{false};
+    {
+        TrackingRunner dtorRunner(std::thread::id{}, dtorTerm, dtorWait, dtorDestroyed);
+        gf::desktop::TerminalSessionViewModel dtorVm(&dtorRunner, nullptr, nullptr);
+        dtorVm.setActiveRepository(QStringLiteral("r2"), QStringLiteral("Repo2"), tmp, QStringLiteral("main"));
+        dtorVm.setIsVisible(true);
+        dtorVm.executeCommand(QStringLiteral("still-running-at-shutdown"));
+        REQUIRE(dtorVm.isRunning());
+    }
+    CHECK(dtorTerm.load());
+    CHECK(dtorDestroyed.load());
+    CHECK_FALSE(dtorWait.load());
 }

@@ -75,10 +75,9 @@ namespace gf::desktop
                 }
             }
         }
-        for (auto& handle : runningHandles)
-        {
-            handle->wait();
-        }
+        // Release handles directly so ~PosixTerminalProcessHandle() runs its grace period + SIGKILL
+        // before joining its waiter thread (calling wait() first would hang if a child ignores SIGTERM).
+        runningHandles.clear();
         m_bgPool.waitForDone();
     }
 
