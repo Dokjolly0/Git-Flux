@@ -200,7 +200,7 @@ namespace gf::desktop
     void TerminalSessionViewModel::setActiveInputDraft(const QString& text, const int cursorPos)
     {
         auto* tab = activeTab();
-        if (!tab) return;
+        if (!tab || tab->isPasswordPrompt) return;
         tab->inputDraft = text;
         const int maxPos = static_cast<int>(text.size());
         tab->inputCursorPos = (cursorPos < 0) ? maxPos : std::clamp(cursorPos, 0, maxPos);
@@ -277,6 +277,12 @@ namespace gf::desktop
     {
         const auto* tab = activeTab();
         return tab && tab->isRunning;
+    }
+
+    bool TerminalSessionViewModel::isPasswordPrompt() const noexcept
+    {
+        const auto* tab = activeTab();
+        return tab && tab->isRunning && tab->isPasswordPrompt;
     }
 
     bool TerminalSessionViewModel::anyTabRunning() const noexcept

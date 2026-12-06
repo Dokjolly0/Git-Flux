@@ -257,6 +257,7 @@ namespace gf::desktop
             t->outputModel->finishCommandHeader(
                 headerId, effectiveExitCode, formatDuration(std::chrono::milliseconds{durationMs}), effectiveCancelled);
             t->isRunning = false;
+            t->isPasswordPrompt = false;
             t->activeProcess.reset();
         }
         emit tabsChanged();
@@ -288,6 +289,7 @@ namespace gf::desktop
         const bool canPage = shouldPaginateCommand(trimmed.toStdString());
 
         tab.isRunning = true;
+        tab.isPasswordPrompt = false;
         tab.activeCommandHeaderId = headerId;
         tab.activeCommandWasGit = looksLikeGitCommand(trimmed);
         tab.activeCommandCanPage = canPage;
@@ -354,6 +356,29 @@ namespace gf::desktop
             {
                 if (!alive->load(std::memory_order_acquire)) return;
                 handleProcessFinished(tabId, headerId, repoPath, wasGit, exitCode, durationMs, cancelled, newWorkingDir);
+            }, Qt::QueuedConnection);
+        };
+
+        callbacks.onPasswordPromptChanged = [this, alive, tabId](const bool awaitingPassword)
+        {
+            if (!alive->load(std::memory_order_acquire)) return;
+            QMetaObject::invokeMethod(this, [this, alive, tabId, awaitingPassword]()
+            {
+                if (!alive->load(std::memory_order_acquire)) return;
+                if (auto* t = findTabById(tabId); t && t->isRunning && t->isPasswordPrompt != awaitingPassword)
+                {
+                    t->isPasswordPrompt = awaitingPassword;
+                    if (awaitingPassword)
+                    {
+                        t->inputDraft.clear();
+                        t->inputCursorPos = 0;
+                    }
+                    emit runningStateChanged();
+                    if (awaitingPassword && activeTab() == t && m_isVisible)
+                    {
+                        emit focusInputRequested();
+                    }
+                }
             }, Qt::QueuedConnection);
         };
 
@@ -463,8 +488,9 @@ namespace gf::desktop
             pending.erase(0, pos);
         }
 
-        if (!pending.empty() && pending.find('\r') != std::string::npos)
+        if (!pending.empty())
         {
+            const bool hasCr = (pending.find('\r') != std::string::npos);
             auto previewStyle = style;
             const auto rendered = gf::terminal::bl::AnsiParser::parseLine(pending, previewStyle);
             const QString html = QString::fromStdString(rendered.richHtml);
@@ -481,14 +507,17 @@ namespace gf::desktop
                     overwriteLast = true;
                 }
             }
-            const std::size_t lastCr = pending.rfind('\r');
-            if (lastCr != std::string::npos && lastCr + 1 < pending.size())
+            if (hasCr)
             {
-                pending.erase(0, lastCr + 1);
-            }
-            else
-            {
-                pending.clear();
+                const std::size_t lastCr = pending.rfind('\r');
+                if (lastCr != std::string::npos && lastCr + 1 < pending.size())
+                {
+                    pending.erase(0, lastCr + 1);
+                }
+                else
+                {
+                    pending.clear();
+                }
             }
         }
 
@@ -544,12 +573,29 @@ namespace gf::desktop
         if (!tab || !tab->isRunning || !tab->activeProcess) return;
         tab->inputDraft.clear();
         tab->inputCursorPos = 0;
-        const std::string payload = text.toStdString() + "\n";
+
+        const bool isSecret = tab->isPasswordPrompt || tab->activeProcess->isPasswordPrompt();
+        const bool echoesStdin = tab->activeProcess->echoesStdin();
+
+        std::string payload = text.toStdString();
+        payload.push_back('\n');
         tab->activeProcess->writeStdin(payload);
-        tab->outputModel->appendLine(QStringLiteral("system"),
-                                     (QStringLiteral("› ") + text).toHtmlEscaped(),
-                                     QStringLiteral("› ") + text);
-        emit outputAppended();
+
+        if (isSecret)
+        {
+            volatile char* ptr = payload.data();
+            for (std::size_t i = 0; i < payload.size(); ++i)
+            {
+                ptr[i] = '\0';
+            }
+        }
+        else if (!echoesStdin)
+        {
+            tab->outputModel->appendLine(QStringLiteral("system"),
+                                         (QStringLiteral("› ") + text).toHtmlEscaped(),
+                                         QStringLiteral("› ") + text);
+            emit outputAppended();
+        }
     }
 
     void TerminalSessionViewModel::interruptRunningCommand()

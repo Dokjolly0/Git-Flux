@@ -6363,7 +6363,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalPromptBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+158"/>
+        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+133"/>
+        <source>password ›</source>
+        <translation>password ›</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Password required: type password and press Enter (%1 to interrupt)...</source>
+        <translation>Password richiesta: inserisci la password e premi Invio (%1 per interrompere)...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>stdin mode: type input for the active process (%1 to interrupt)...</source>
         <translation>Modalità stdin: scrivi input per il processo attivo (%1 per interrompere)...</translation>
     </message>

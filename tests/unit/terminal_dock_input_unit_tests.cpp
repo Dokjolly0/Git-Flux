@@ -181,3 +181,49 @@ TEST_CASE("TerminalDockPanel: While a command is running, prompt highlights stdi
     CHECK(cmdInput->property("text").toString().contains(QStringLiteral("echo")));
 }
 
+#ifndef _WIN32
+TEST_CASE("TerminalDockPanel: PTY no-echo prompt switches prompt bar into masked password mode without leaking the secret", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* panelItem = fx.panelItem;
+    auto* outputEdit = fx.outputEdit;
+    auto* cmdInput = fx.cmdInput;
+
+    auto* promptBar = panelItem->findChild<QQuickItem*>(QStringLiteral("promptBar"));
+    auto* stdinPillText = panelItem->findChild<QQuickItem*>(QStringLiteral("stdinPillText"));
+    REQUIRE(promptBar != nullptr);
+    REQUIRE(stdinPillText != nullptr);
+
+    vm.executeCommand(QStringLiteral(
+        "stty -echo </dev/tty && printf '[sudo] Password: ' >/dev/tty && IFS= read -r pw </dev/tty && stty echo </dev/tty && printf '\\nAUTH_LEN=%d\\n' \"${#pw}\""));
+    REQUIRE(QTest::qWaitFor([&]() { return vm.isPasswordPrompt(); }, 3000));
+    QCoreApplication::processEvents();
+
+    CHECK(promptBar->property("isPasswordMode").toBool());
+    CHECK(cmdInput->property("echoMode").toInt() == 2); // TextInput.Password
+    CHECK(stdinPillText->property("text").toString().contains(QStringLiteral("password"), Qt::CaseInsensitive));
+    CHECK(outputEdit->property("text").toString().contains(QStringLiteral("[sudo] Password:")));
+
+    // Typing a secret must not persist it into the tab draft
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+    QGuiApplication::clipboard()->setText(QStringLiteral("top_secret_42"));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(vm.activeInputDraft().isEmpty());
+
+    QTest::keyClick(&window, Qt::Key_Return);
+    REQUIRE(vm.waitForIdle(5000));
+    QCoreApplication::processEvents();
+
+    CHECK_FALSE(vm.isRunning());
+    CHECK_FALSE(vm.isPasswordPrompt());
+    CHECK_FALSE(promptBar->property("isPasswordMode").toBool());
+    CHECK(cmdInput->property("echoMode").toInt() == 0); // TextInput.Normal
+    CHECK(outputEdit->property("text").toString().contains(QStringLiteral("AUTH_LEN=13")));
+    CHECK_FALSE(outputEdit->property("text").toString().contains(QStringLiteral("top_secret_42")));
+}
+#endif
+

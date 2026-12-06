@@ -60,6 +60,7 @@ namespace gf::desktop
         Q_PROPERTY(bool isVisible READ isVisible WRITE setIsVisible NOTIFY visibilityChanged)
         Q_PROPERTY(bool isMaximized READ isMaximized WRITE setIsMaximized NOTIFY maximizedChanged)
         Q_PROPERTY(bool isRunning READ isRunning NOTIFY runningStateChanged)
+        Q_PROPERTY(bool isPasswordPrompt READ isPasswordPrompt NOTIFY runningStateChanged)
         Q_PROPERTY(bool anyTabRunning READ anyTabRunning NOTIFY runningStateChanged)
         Q_PROPERTY(QString activeRepoName READ activeRepoName NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
@@ -120,6 +121,7 @@ namespace gf::desktop
         void setIsMaximized(bool maximized);
 
         [[nodiscard]] bool isRunning() const noexcept;
+        [[nodiscard]] bool isPasswordPrompt() const noexcept;
         [[nodiscard]] bool anyTabRunning() const noexcept;
 
         [[nodiscard]] QString activeRepoName() const;

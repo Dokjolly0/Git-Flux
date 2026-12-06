@@ -26,6 +26,12 @@ namespace gf::terminal::ports
 
         /// Blocks until the process finishes and all output callbacks have completed.
         virtual void wait() = 0;
+
+        /// Returns true if the attached terminal currently disables input echo (e.g. sudo/ssh password prompt).
+        [[nodiscard]] virtual bool isPasswordPrompt() const { return false; }
+
+        /// Returns true if the process is attached to a PTY that echoes normal stdin lines itself.
+        [[nodiscard]] virtual bool echoesStdin() const { return false; }
     };
 
     class ITerminalProcessRunner

@@ -58,6 +58,7 @@ namespace gf::terminal::bo
     {
         std::function<void(TerminalOutputStream, std::string_view)> onOutput;
         std::function<void(const TerminalCommandResult&)> onFinished;
+        std::function<void(bool)> onPasswordPromptChanged;
     };
 
     struct TerminalTextStyle

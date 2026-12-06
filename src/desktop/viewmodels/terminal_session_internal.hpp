@@ -48,6 +48,7 @@ namespace gf::desktop
         int inputCursorPos = 0;
 
         bool isRunning = false;
+        bool isPasswordPrompt = false;
         int activeCommandHeaderId = 0;
         bool activeCommandWasGit = false;
         bool activeCommandCanPage = false;
