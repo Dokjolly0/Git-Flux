@@ -1,8 +1,10 @@
 #pragma once
 
 #include "core/modules/terminal/bl/command_line_tokenizer.hpp"
+#include "core/modules/terminal/bl/shell_command_catalog.hpp"
 #include "core/modules/terminal/bo/git_completion_models.hpp"
 #include "core/modules/terminal/bo/script_completion_models.hpp"
+#include "core/modules/terminal/bo/terminal_models.hpp"
 
 #include <cstddef>
 #include <filesystem>
@@ -40,7 +42,10 @@ namespace gf::terminal::bl::detail
     void completeInitialCommandToken(const ActiveSegment& seg,
                                      const std::filesystem::path& workingDir,
                                      bo::TargetOs targetOs,
-                                     bo::CompletionResult& result);
+                                     bo::TerminalShellKind shellKind,
+                                     const ShellCommandCatalog* shellCatalog,
+                                     bo::CompletionResult& result,
+                                     std::string_view excludeCommand = {});
 
     void completeNonGitCommandArgs(const ActiveSegment& seg,
                                    const std::string& cmd0,

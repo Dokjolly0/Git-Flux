@@ -227,3 +227,36 @@ TEST_CASE("TerminalDockPanel: PTY no-echo prompt switches prompt bar into masked
 }
 #endif
 
+TEST_CASE("TerminalDockPanel: History autosuggestions appear as ghost text and accept on Right Arrow", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* cmdInput = fx.cmdInput;
+
+    // Fixture history contains:
+    //   [0] "echo alpha_line beta_line gamma_line"
+    //   [1] "echo second_cmd"
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+
+    // Typing "echo " matches the most recent command ("echo second_cmd")
+    QGuiApplication::clipboard()->setText(QStringLiteral("echo "));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(vm.ghostText() == QStringLiteral("second_cmd"));
+
+    // Narrowing to "echo alpha" matches the earlier command
+    cmdInput->setProperty("text", QStringLiteral("echo alpha"));
+    cmdInput->setProperty("cursorPosition", 10);
+    vm.updateCompletions(QStringLiteral("echo alpha"), 10, false);
+    QCoreApplication::processEvents();
+    CHECK(vm.ghostText() == QStringLiteral("_line beta_line gamma_line"));
+
+    // Pressing Right Arrow at the end of input accepts the full history command
+    QTest::keyClick(&window, Qt::Key_Right);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+    CHECK(vm.ghostText().isEmpty());
+}
+

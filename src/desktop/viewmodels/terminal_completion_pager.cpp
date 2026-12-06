@@ -2,6 +2,7 @@
 
 #include "core/modules/terminal/bl/command_line_tokenizer.hpp"
 #include "core/modules/terminal/bl/git_completion_engine.hpp"
+#include "core/modules/terminal/bl/shell_command_catalog.hpp"
 #include "core/shared/utf8_path.hpp"
 
 #include <QMetaObject>
@@ -171,6 +172,7 @@ namespace gf::desktop
         m_bgPool.start([this, alive, catalog, repoPath]()
         {
             catalog->discoverAllCommands(repoPath);
+            gf::terminal::bl::ShellCommandCatalog::instance().discoverPathExecutables();
             if (!alive->load(std::memory_order_acquire)) return;
             QMetaObject::invokeMethod(this, [this, alive]()
             {
@@ -414,8 +416,10 @@ namespace gf::desktop
             snapPtr = it->second.get();
         }
 
+        const auto shellKind = gf::terminal::bo::shellKindFromId(activeShellId().toStdString());
         auto result = gf::terminal::bl::GitCompletionEngine::complete(
-            utf8Full, utf8Cursor, workDir, *m_catalogService, *snapPtr, explicitTrigger);
+            utf8Full, utf8Cursor, workDir, *m_catalogService, *snapPtr, explicitTrigger,
+            gf::terminal::bo::currentTargetOs(), shellKind);
 
         // Convert UTF-8 byte offsets back to UTF-16 QString indices
         const int replaceStart16 = static_cast<int>(
@@ -426,19 +430,43 @@ namespace gf::desktop
         m_replaceStart = replaceStart16;
         m_replaceLength = std::max(0, replaceEnd16 - replaceStart16);
 
-        // Compute inline ghost text for top completion if cursor is at end of input and top item extends prefix
+        // Compute inline ghost text when cursor is at the end of input:
+        // 1. Prefer most-recent matching command from this tab's history (Fish / Zsh autosuggestions).
+        // 2. Otherwise fall back to the top completion suggestion if it extends the active prefix.
         QString nextGhost;
-        if (!result.items.empty() && clampedCursor == static_cast<int>(inputText.size()))
+        bool fromHistory = false;
+        QString fullHistoryCmd;
+        if (!inputText.isEmpty() && clampedCursor == static_cast<int>(inputText.size()))
         {
-            const auto& top = result.items.front();
-            const QString insertQ = QString::fromStdString(top.insertText);
-            const QString prefixQ = QString::fromStdString(result.activePrefix);
-            if (insertQ.startsWith(prefixQ, Qt::CaseInsensitive) && insertQ.size() > prefixQ.size())
+            if (const auto* tab = activeTab())
             {
-                nextGhost = insertQ.mid(prefixQ.size());
+                for (qsizetype i = tab->history.size() - 1; i >= 0; --i)
+                {
+                    const QString& histEntry = tab->history[i];
+                    if (histEntry.size() > inputText.size() &&
+                        histEntry.startsWith(inputText, Qt::CaseInsensitive))
+                    {
+                        nextGhost = histEntry.mid(inputText.size());
+                        fromHistory = true;
+                        fullHistoryCmd = histEntry;
+                        break;
+                    }
+                }
+            }
+            if (!fromHistory && !result.items.empty())
+            {
+                const auto& top = result.items.front();
+                const QString insertQ = QString::fromStdString(top.insertText);
+                const QString prefixQ = QString::fromStdString(result.activePrefix);
+                if (insertQ.startsWith(prefixQ, Qt::CaseInsensitive) && insertQ.size() > prefixQ.size())
+                {
+                    nextGhost = insertQ.mid(prefixQ.size());
+                }
             }
         }
         m_ghostText = nextGhost;
+        m_ghostFromHistory = fromHistory;
+        m_ghostFullCommand = fullHistoryCmd;
 
         const bool needsAsyncLoad = result.needsSubcommandOptionsLoad;
         const QString subcmdToLoad = QString::fromStdString(result.activeSubcommand);
@@ -590,7 +618,8 @@ namespace gf::desktop
             (item->categoryLabel == "param" || item->categoryLabel == "value");
 
         const bool chainNext =
-            (item->kind == gf::terminal::bo::CompletionItemKind::ShellBuiltin && item->insertText == "git") ||
+            (item->kind == gf::terminal::bo::CompletionItemKind::ShellBuiltin &&
+             (item->insertText == "git" || item->insertText == "sudo" || item->insertText == "pkexec")) ||
             (item->kind == gf::terminal::bo::CompletionItemKind::GitCommand) ||
             (item->kind == gf::terminal::bo::CompletionItemKind::GitSubcommand) ||
             isScriptFile ||
@@ -613,11 +642,32 @@ namespace gf::desktop
         return out;
     }
 
+    QVariantMap TerminalSessionViewModel::acceptGhostText(const QString& inputText, const int cursorPos)
+    {
+        if (m_ghostFromHistory && !m_ghostFullCommand.isEmpty())
+        {
+            const QString full = m_ghostFullCommand;
+            const int endPos = static_cast<int>(full.size());
+            dismissCompletions();
+            setActiveInputDraft(full, endPos);
+
+            QVariantMap out;
+            out[QStringLiteral("accepted")] = true;
+            out[QStringLiteral("executeNow")] = false;
+            out[QStringLiteral("text")] = full;
+            out[QStringLiteral("cursorPos")] = endPos;
+            return out;
+        }
+        return acceptCompletion(0, inputText, cursorPos);
+    }
+
     void TerminalSessionViewModel::dismissCompletions()
     {
         const bool hadAny = (m_completionModel.count() > 0) || !m_ghostText.isEmpty();
         m_completionModel.clear();
         m_ghostText.clear();
+        m_ghostFromHistory = false;
+        m_ghostFullCommand.clear();
         m_replaceStart = 0;
         m_replaceLength = 0;
         if (hadAny)

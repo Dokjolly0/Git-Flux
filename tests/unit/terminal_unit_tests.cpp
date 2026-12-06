@@ -5,8 +5,12 @@
 #include "core/modules/terminal/bl/git_catalog_service.hpp"
 #include "core/modules/terminal/bl/git_completion_engine.hpp"
 #include "core/modules/terminal/bl/script_parameter_analyzer.hpp"
+#include "core/modules/terminal/bl/shell_command_catalog.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -636,5 +640,150 @@ p.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logg
             REQUIRE(containsItem(res, "--clean"));
             REQUIRE(containsItem(res, "--configure"));
         }
+    }
+}
+
+TEST_CASE("ShellCommandCatalog & GitCompletionEngine provide shell-aware commands, sudo chaining, and safe PATH indexing", "[terminal][completion][shell]")
+{
+    MockCatalogExecutor exec;
+    GitCatalogService catalog(&exec);
+    catalog.discoverAllCommands();
+
+    RepoCompletionSnapshot snap;
+    snap.currentBranch = "develop";
+    snap.localBranches = {"main", "develop"};
+
+    ShellCommandCatalog shellCatalog;
+    shellCatalog.setPathExecutables({"apt", "cmake", "docker", "ninja", "python3", "ls"});
+
+    const std::filesystem::path emptyDir;
+
+    SECTION("Curated command suggestions match the active shell without cross-shell leakage")
+    {
+        const auto bashRes = GitCompletionEngine::complete(
+            "", 0, emptyDir, catalog, snap, true, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(bashRes, "git"));
+        REQUIRE(containsItem(bashRes, "ls"));
+        REQUIRE(containsItem(bashRes, "grep"));
+        REQUIRE(containsItem(bashRes, "sudo"));
+        REQUIRE(containsItem(bashRes, "chmod"));
+        REQUIRE_FALSE(containsItem(bashRes, "Get-ChildItem"));
+        REQUIRE_FALSE(containsItem(bashRes, "findstr"));
+        // Empty Ctrl+Space does not dump PATH executables into the popup
+        REQUIRE_FALSE(containsItem(bashRes, "cmake"));
+
+        const auto psRes = GitCompletionEngine::complete(
+            "", 0, emptyDir, catalog, snap, true, TargetOs::Windows, TerminalShellKind::PowerShell, &shellCatalog);
+        REQUIRE(containsItem(psRes, "Get-ChildItem"));
+        REQUIRE(containsItem(psRes, "Select-String"));
+        REQUIRE(containsItem(psRes, "Test-Path"));
+        REQUIRE(containsItem(psRes, "cls"));
+        REQUIRE_FALSE(containsItem(psRes, "chmod"));
+        REQUIRE_FALSE(containsItem(psRes, "findstr"));
+
+        const auto cmdRes = GitCompletionEngine::complete(
+            "", 0, emptyDir, catalog, snap, true, TargetOs::Windows, TerminalShellKind::Cmd, &shellCatalog);
+        REQUIRE(containsItem(cmdRes, "dir"));
+        REQUIRE(containsItem(cmdRes, "findstr"));
+        REQUIRE(containsItem(cmdRes, "tasklist"));
+        REQUIRE(containsItem(cmdRes, "cls"));
+        REQUIRE_FALSE(containsItem(cmdRes, "Get-ChildItem"));
+        REQUIRE_FALSE(containsItem(cmdRes, "chmod"));
+    }
+
+    SECTION("Typing a prefix surfaces cached PATH executables without duplicating curated shell commands")
+    {
+        const auto cmRes = GitCompletionEngine::complete(
+            "cm", 2, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(cmRes, "cmake"));
+
+        const auto lsRes = GitCompletionEngine::complete(
+            "ls", 2, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        int lsCount = 0;
+        for (const auto& item : lsRes.items)
+        {
+            if (item.displayText == "ls") ++lsCount;
+        }
+        REQUIRE(lsCount == 1);
+    }
+
+    SECTION("sudo chaining suggests commands, sudo flags, and delegates nested git completions")
+    {
+        const auto afterSudo = GitCompletionEngine::complete(
+            "sudo ", 5, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(afterSudo, "git"));
+        REQUIRE(containsItem(afterSudo, "ls"));
+        REQUIRE_FALSE(containsItem(afterSudo, "sudo"));
+        REQUIRE(afterSudo.replaceStart == 5);
+
+        const auto sudoApt = GitCompletionEngine::complete(
+            "sudo ap", 7, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(sudoApt, "apt"));
+        REQUIRE(sudoApt.replaceStart == 5);
+        REQUIRE(sudoApt.replaceLength == 2);
+
+        const auto sudoFlag = GitCompletionEngine::complete(
+            "sudo -", 6, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(sudoFlag, "-u"));
+        REQUIRE(containsItem(sudoFlag, "-E"));
+
+        const auto sudoGit = GitCompletionEngine::complete(
+            "sudo git ch", 11, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(sudoGit, "checkout"));
+        REQUIRE(containsItem(sudoGit, "cherry-pick"));
+        REQUIRE(sudoGit.replaceStart == 9);
+        REQUIRE(sudoGit.replaceLength == 2);
+
+        const auto sudoUserGit = GitCompletionEngine::complete(
+            "sudo -u root git ch", 19, emptyDir, catalog, snap, false, TargetOs::Linux, TerminalShellKind::PosixShell, &shellCatalog);
+        REQUIRE(containsItem(sudoUserGit, "checkout"));
+        REQUIRE(sudoUserGit.replaceStart == 17);
+        REQUIRE(sudoUserGit.replaceLength == 2);
+    }
+
+    SECTION("scanPathString only scans absolute directories and skips relative entries and non-executables")
+    {
+        const auto base = std::filesystem::temp_directory_path() / "gf_shell_path_scan_test";
+        std::error_code ec;
+        std::filesystem::remove_all(base, ec);
+        const auto absBin = base / "abs_bin";
+        const auto subDir = absBin / "nested_dir";
+        REQUIRE(std::filesystem::create_directories(subDir));
+
+#ifndef _WIN32
+        const auto execFile = absBin / "gf_fake_tool";
+        const auto nonExecFile = absBin / "gf_readme.txt";
+        {
+            std::ofstream(execFile) << "#!/bin/sh\n";
+            std::ofstream(nonExecFile) << "plain text\n";
+        }
+        std::filesystem::permissions(execFile,
+            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write | std::filesystem::perms::owner_exec,
+            std::filesystem::perm_options::replace);
+        std::filesystem::permissions(nonExecFile,
+            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+            std::filesystem::perm_options::replace);
+
+        // Include empty, ".", and relative entries alongside our absolute test directory
+        const std::string fakePath = ".:relative/dir::" + gf::core::pathToUtf8(absBin);
+        const auto found = ShellCommandCatalog::scanPathString(fakePath, TargetOs::Linux);
+        REQUIRE(std::ranges::find(found, "gf_fake_tool") != found.end());
+        REQUIRE(std::ranges::find(found, "gf_readme.txt") == found.end());
+        REQUIRE(std::ranges::find(found, "nested_dir") == found.end());
+#else
+        const auto exeFile = absBin / "gf_fake_tool.exe";
+        const auto txtFile = absBin / "gf_readme.txt";
+        {
+            std::ofstream(exeFile) << "stub";
+            std::ofstream(txtFile) << "plain text";
+        }
+        const std::string fakePath = ".;relative\\dir;;" + gf::core::pathToUtf8(absBin);
+        const auto found = ShellCommandCatalog::scanPathString(fakePath, TargetOs::Windows, ".EXE;.CMD");
+        REQUIRE(std::ranges::find(found, "gf_fake_tool") != found.end());
+        REQUIRE(std::ranges::find(found, "gf_readme") == found.end());
+        REQUIRE(std::ranges::find(found, "nested_dir") == found.end());
+#endif
+
+        std::filesystem::remove_all(base, ec);
     }
 }

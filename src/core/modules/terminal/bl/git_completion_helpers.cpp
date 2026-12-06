@@ -502,40 +502,115 @@ namespace gf::terminal::bl::detail
     void completeInitialCommandToken(const ActiveSegment& seg,
                                      const std::filesystem::path& workingDir,
                                      const bo::TargetOs targetOs,
-                                     bo::CompletionResult& result)
+                                     const bo::TerminalShellKind shellKind,
+                                     const ShellCommandCatalog* shellCatalog,
+                                     bo::CompletionResult& result,
+                                     const std::string_view excludeCommand)
     {
-        struct BuiltinSpec
-        {
-            const char* name;
-            const char* detail;
-            int score;
-        };
-        static constexpr BuiltinSpec kBuiltins[] = {
-            {"git", "Git distributed version control system", 1000},
-            {"cd", "Change the terminal's current directory", 700},
-            {"clear", "Clear the terminal output", 650},
-            {"cls", "Clear the terminal output", 640},
-            {"pwd", "Show the current directory", 630},
-            {"exit", "Close the current terminal tab", 600}
-        };
-
         std::unordered_set<std::string> seen;
-        for (const auto& b : kBuiltins)
+        std::unordered_set<std::string> seenLower;
+
+        const bool looksLikePath = !seg.activePrefix.empty() &&
+            (seg.activePrefix.front() == '.' ||
+             seg.activePrefix.find('/') != std::string::npos ||
+             seg.activePrefix.find('\\') != std::string::npos);
+
+        const std::string excludeLower = toLower(excludeCommand);
+        const std::string prefixLower = toLower(seg.activePrefix);
+
+        if (!looksLikePath)
         {
-            if (seg.activePrefix.empty() || startsWithCaseInsensitive(b.name, seg.activePrefix))
+            const auto curated = ShellCommandCatalog::curatedCommandsFor(shellKind, targetOs);
+            for (const auto& cmd : curated)
             {
-                seen.insert(b.name);
+                const std::string nameLower = toLower(cmd.name);
+                if (!excludeLower.empty() && nameLower == excludeLower) continue;
+
+                std::size_t matchStart = 0;
+                std::size_t matchLen = 0;
+                int bonus = 0;
+                if (seg.activePrefix.empty())
+                {
+                    matchStart = 0;
+                    matchLen = 0;
+                }
+                else if (startsWithCaseInsensitive(cmd.name, seg.activePrefix))
+                {
+                    matchStart = 0;
+                    matchLen = seg.activePrefix.size();
+                    bonus = (nameLower == prefixLower) ? 60 : 20;
+                }
+                else if (const std::size_t subPos = findCaseInsensitive(cmd.name, seg.activePrefix);
+                         subPos != std::string::npos)
+                {
+                    matchStart = subPos;
+                    matchLen = seg.activePrefix.size();
+                    bonus = -120;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (!seenLower.insert(nameLower).second) continue;
+                seen.emplace(cmd.name);
+
                 result.items.push_back(bo::CompletionItem{
-                    .insertText = b.name,
-                    .displayText = b.name,
-                    .detail = b.detail,
-                    .categoryLabel = (std::string_view(b.name) == "git") ? "git" : "builtin",
+                    .insertText = std::string(cmd.name),
+                    .displayText = std::string(cmd.name),
+                    .detail = std::string(cmd.detail),
+                    .categoryLabel = std::string(cmd.badge),
                     .kind = bo::CompletionItemKind::ShellBuiltin,
-                    .matchStart = 0,
-                    .matchLength = seg.activePrefix.size(),
-                    .appendSpace = (std::string_view(b.name) == "git" || std::string_view(b.name) == "cd"),
-                    .score = b.score
+                    .matchStart = matchStart,
+                    .matchLength = matchLen,
+                    .appendSpace = cmd.appendSpace,
+                    .score = cmd.score + bonus
                 });
+            }
+
+            // Append matching executables discovered asynchronously in absolute PATH directories.
+            // Only queried when the user has started typing a prefix so Ctrl+Space on an empty prompt
+            // stays focused on builtins, curated shell commands, and local scripts.
+            if (!seg.activePrefix.empty())
+            {
+                const ShellCommandCatalog& cat = shellCatalog ? *shellCatalog : ShellCommandCatalog::instance();
+                const auto pathExes = cat.pathExecutables();
+                constexpr std::size_t kMaxPathMatches = 40;
+                std::vector<bo::CompletionItem> pathMatches;
+                pathMatches.reserve(std::min<std::size_t>(pathExes.size(), kMaxPathMatches + 4));
+
+                for (const auto& exe : pathExes)
+                {
+                    if (!startsWithCaseInsensitive(exe, seg.activePrefix)) continue;
+                    const std::string exeLower = toLower(exe);
+                    if (!excludeLower.empty() && exeLower == excludeLower) continue;
+                    if (!seenLower.insert(exeLower).second) continue;
+                    seen.insert(exe);
+
+                    const bool exact = (exeLower == prefixLower);
+                    pathMatches.push_back(bo::CompletionItem{
+                        .insertText = exe,
+                        .displayText = exe,
+                        .detail = "Executable in PATH",
+                        .categoryLabel = "path",
+                        .kind = bo::CompletionItemKind::ShellBuiltin,
+                        .matchStart = 0,
+                        .matchLength = seg.activePrefix.size(),
+                        .appendSpace = true,
+                        .score = exact ? 480 : 420
+                    });
+                }
+
+                // Always keep exact matches before applying the cap so Smart Enter executes exact commands.
+                sortCompletionItems(pathMatches);
+                if (pathMatches.size() > kMaxPathMatches)
+                {
+                    pathMatches.resize(kMaxPathMatches);
+                }
+                for (auto& item : pathMatches)
+                {
+                    result.items.push_back(std::move(item));
+                }
             }
         }
 

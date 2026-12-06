@@ -193,6 +193,20 @@ Rectangle {
         }
     }
 
+    function applyAcceptedGhost() {
+        if (!terminalVm) return;
+        const res = terminalVm.acceptGhostText(cmdInput.text, cmdInput.cursorPosition);
+        if (res && res.accepted) {
+            suppressCompletionOnTextChange = true;
+            cmdInput.text = res.text;
+            cmdInput.cursorPosition = res.cursorPos;
+            suppressCompletionOnTextChange = false;
+            terminalVm.setActiveInputDraft(res.text, res.cursorPos);
+            completionPopup.resetSelection();
+            cmdInput.forceActiveFocus();
+        }
+    }
+
     function copyTextToClipboard(text) {
         return clipboardBridge.copy(text);
     }
@@ -489,6 +503,7 @@ Rectangle {
                 onResetCompletionSelectionRequested: completionPopup.resetSelection()
                 onMoveCompletionSelectionRequested: function (delta) { completionPopup.moveSelection(delta); }
                 onApplyCompletionRequested: function (idx) { panelRoot.applyAcceptedCompletion(idx); }
+                onAcceptGhostRequested: panelRoot.applyAcceptedGhost()
                 onNavigateHistoryRequested: function (dir) { panelRoot.navigateCommandHistory(dir); }
                 onSetAutoScrollRequested: function (enabled) { panelRoot.autoScroll = enabled; }
                 onSetSuppressCompletionRequested: function (sup) { panelRoot.suppressCompletionOnTextChange = sup; }

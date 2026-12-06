@@ -95,6 +95,7 @@ add_library(gf_application STATIC
         src/core/modules/terminal/bl/git_completion_engine.cpp
         src/core/modules/terminal/bl/git_completion_helpers.cpp
         src/core/modules/terminal/bl/script_parameter_analyzer.cpp
+        src/core/modules/terminal/bl/shell_command_catalog.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"

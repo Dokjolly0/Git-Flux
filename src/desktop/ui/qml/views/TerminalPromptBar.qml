@@ -35,6 +35,7 @@ Rectangle {
     signal resetCompletionSelectionRequested()
     signal moveCompletionSelectionRequested(int delta)
     signal applyCompletionRequested(int index)
+    signal acceptGhostRequested()
     signal navigateHistoryRequested(int direction)
     signal setAutoScrollRequested(bool enabled)
     signal setSuppressCompletionRequested(bool suppressed)
@@ -253,7 +254,7 @@ Rectangle {
                         cursorPosition === text.length &&
                         selectedText.length === 0) {
                         event.accepted = true;
-                        promptBar.applyCompletionRequested(0);
+                        promptBar.acceptGhostRequested();
                     } else {
                         event.accepted = false;
                     }

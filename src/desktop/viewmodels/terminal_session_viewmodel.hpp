@@ -172,6 +172,7 @@ namespace gf::desktop
                                                      const QString& inputText,
                                                      int cursorPos) const;
         Q_INVOKABLE QVariantMap acceptCompletion(int index, const QString& inputText, int cursorPos);
+        Q_INVOKABLE QVariantMap acceptGhostText(const QString& inputText, int cursorPos);
         Q_INVOKABLE void dismissCompletions();
 
         /// Test helper: waits for background catalog/context tasks and running commands to settle.
@@ -242,6 +243,8 @@ namespace gf::desktop
 
         // Autocomplete state
         QString m_ghostText;
+        bool m_ghostFromHistory = false;
+        QString m_ghostFullCommand;
         int m_replaceStart = 0;
         int m_replaceLength = 0;
         QString m_lastCompletionInput;
