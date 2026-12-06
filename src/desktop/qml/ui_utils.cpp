@@ -46,7 +46,17 @@ namespace gf::desktop
                 {
                     return QUrl::fromPercentEncoding(url.mid(7).toUtf8());
                 }
-                return QUrl(url).toLocalFile();
+                QString local = QUrl(url).toLocalFile();
+                // Qt strips the leading '/' before a Windows drive ("/D:/x" -> "D:/x") only on Windows.
+                if (local.size() >= 3 && local.at(0) == QLatin1Char('/')
+                    && ((local.at(1) >= QLatin1Char('A') && local.at(1) <= QLatin1Char('Z'))
+                        || (local.at(1) >= QLatin1Char('a') && local.at(1) <= QLatin1Char('z')))
+                    && local.at(2) == QLatin1Char(':')
+                    && (local.size() == 3 || local.at(3) == QLatin1Char('/') || local.at(3) == QLatin1Char('\\')))
+                {
+                    local.remove(0, 1);
+                }
+                return local;
             }
             return QUrl::fromPercentEncoding(url.toUtf8());
         }

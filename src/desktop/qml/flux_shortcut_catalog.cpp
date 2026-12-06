@@ -595,13 +595,14 @@ namespace gf::desktop
             return tr("\"%1\" is not a valid key.").arg(portableKey);
         }
         const auto chord = (*key)[0];
+        const bool isDefaultForCommand = defaultKeySequences(id).contains(*key);
         const bool hasCommandModifier =
             (chord.keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0;
-        if (!hasCommandModifier && !isFunctionKey(chord.key()))
+        if (!hasCommandModifier && !isFunctionKey(chord.key()) && !isDefaultForCommand)
         {
             return tr("Add Ctrl, Alt or Meta: without them the key is needed for typing (function keys excepted).");
         }
-        if (reservedKeys().contains(*key) && !defaultKeySequences(id).contains(*key))
+        if (reservedKeys().contains(*key) && !isDefaultForCommand)
         {
             return tr("%1 is reserved for text editing or the system.")
                 .arg(key->toString(QKeySequence::NativeText));
