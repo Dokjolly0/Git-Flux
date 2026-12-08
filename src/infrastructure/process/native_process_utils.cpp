@@ -13,11 +13,52 @@
 #include <windows.h>
 #include <cwctype>
 #else
+#include <unistd.h>
 extern char** environ;
 #endif
 
 namespace gf::infra::process
 {
+    std::optional<std::filesystem::path>
+    findExecutableInPathValue(const std::filesystem::path::string_type& pathValue,
+                              const std::filesystem::path& fileName)
+    {
+        namespace fs = std::filesystem;
+        if (fileName.empty() || fileName.has_parent_path())
+        {
+            return std::nullopt;
+        }
+#ifdef _WIN32
+        constexpr auto kSeparator = L';';
+#else
+        constexpr auto kSeparator = ':';
+#endif
+        std::size_t start = 0;
+        while (start <= pathValue.size())
+        {
+            const std::size_t end = std::min(pathValue.find(kSeparator, start), pathValue.size());
+            auto entry = pathValue.substr(start, end - start);
+            start = end + 1;
+#ifdef _WIN32
+            if (entry.size() >= 2 && entry.front() == L'"' && entry.back() == L'"')
+            {
+                entry = entry.substr(1, entry.size() - 2);
+            }
+#endif
+            if (entry.empty()) continue;
+            const fs::path dir(entry);
+            if (!dir.is_absolute()) continue;
+
+            const fs::path candidate = (dir / fileName).lexically_normal();
+            std::error_code ec;
+            if (!fs::is_regular_file(candidate, ec) || ec) continue;
+#ifndef _WIN32
+            if (::access(candidate.c_str(), X_OK) != 0) continue;
+#endif
+            return candidate;
+        }
+        return std::nullopt;
+    }
     bool isValidEnvironmentEntry(const std::string_view name, const std::string_view value) noexcept
     {
         return !name.empty() && name.find('=') == std::string_view::npos &&

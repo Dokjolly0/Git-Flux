@@ -47,3 +47,4 @@ Plugin configuration is stored in the existing `app_settings` SQLite table via `
 ## Testing
 
 - **Core unit tests (Zero-Qt):** `tests/unit/plugins_core_unit_tests.cpp` covers `OfficialPluginCatalog`, `PluginOrigin::ThirdParty` policy rejection, binary resolution (`Managed`, `SystemPath`, `CustomPath` with non-ASCII UTF-8 paths), `PluginSettingsCodec`, `TokeiJsonParser` (UTF-8, surrogate pairs, `"Total"` deduplication, depth limit, malformed JSON), `TokeiCodeStatsAdapter` argument safety (`--`), and `CodeStatsService` Markdown formatting.
+- **Infrastructure integration tests:** `tests/integration/plugins_infra_integration_tests.cpp` covers `NativeExternalProcessRunner` (real process execution, stderr/non-zero exit capture, `maxOutputBytes` cap, cooperative `std::stop_token` cancellation, and CWE-427 safe `PATH` lookup).

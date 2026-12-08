@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -8,6 +9,12 @@
 
 namespace gf::infra::process
 {
+    /// First regular executable `fileName` inside an absolute directory of `pathValue`
+    /// (entries separated by ';' on Windows, ':' elsewhere). Empty and relative entries are
+    /// skipped so the current working directory is never searched (CWE-427).
+    [[nodiscard]] std::optional<std::filesystem::path>
+    findExecutableInPathValue(const std::filesystem::path::string_type& pathValue,
+                              const std::filesystem::path& fileName);
     /// An environment entry the OS can represent unambiguously: a non-empty name without '=' or NUL and a
     /// value without NUL. Others are dropped (a NUL would cut the block, an '=' in the name would set
     /// another variable).

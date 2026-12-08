@@ -113,3 +113,18 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
 - Saving and clearing a token bump a per-profile generation: an encryption that finishes after a later save or
   clear does not write its token back.
 - Tests: `tests/unit/git_profiles_viewmodel_unit_tests.cpp`.
+
+## Plugins: binary discovery, process execution, and arguments
+
+- **Official-only policy (v1):** `PluginManagerService` accepts only `PluginOrigin::Official` descriptors and rejects
+  `PluginOrigin::ThirdParty` with `ThirdPartyPluginsDisabled`.
+- **Safe `PATH` lookup (CWE-427):** `NativeExternalProcessRunner::findExecutableInPath` delegates to
+  `gf::infra::process::findExecutableInPathValue`, which accepts only absolute `PATH` directories and regular
+  executable files, rejects base names containing path separators or `..`, and never searches the current directory.
+- **Direct OS execution & resource bounds:** `NativeExternalProcessRunner::run` executes plugin binaries directly
+  without a shell (`CreateProcessW` inside a Win32 Job Object on Windows; `posix_spawn` with its own process group on
+  POSIX), enforces output size caps (`maxOutputBytes`) and timeouts, and terminates the entire child process tree on
+  `std::stop_token` cancellation.
+- **Argument injection defense:** `TokeiCodeStatsAdapter` rejects control characters in `--exclude` patterns and
+  always passes `--` before the repository path so paths starting with `-` are never parsed as options.
+- Tests: `tests/unit/plugins_core_unit_tests.cpp`, `tests/integration/plugins_infra_integration_tests.cpp`.

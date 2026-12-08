@@ -262,6 +262,15 @@ target_include_directories(gf_terminal_native PUBLIC
 target_link_libraries(gf_terminal_native PUBLIC gf_application gf_process_utils)
 gf_apply_compiler_warnings(gf_terminal_native)
 
+add_library(gf_plugins_native STATIC
+        src/infrastructure/process/native_external_process_runner.cpp
+)
+target_include_directories(gf_plugins_native PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(gf_plugins_native PUBLIC gf_application gf_process_utils)
+gf_apply_compiler_warnings(gf_plugins_native)
+
 if (GF_BUILD_DESKTOP)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTORCC ON)
@@ -367,6 +376,7 @@ if (GF_BUILD_DESKTOP)
             gf_git_cli_native
             gf_watcher_native
             gf_terminal_native
+            gf_plugins_native
             Qt6::Core
             Qt6::Gui
             Qt6::Quick
@@ -818,11 +828,13 @@ if (GF_BUILD_TESTING)
             tests/integration/fs_watcher_integration_tests.cpp
             tests/integration/batch_coordinator_integration_tests.cpp
             tests/integration/terminal_integration_tests.cpp
+            tests/integration/plugins_infra_integration_tests.cpp
     )
     target_link_libraries(gf_integration_tests PRIVATE
             gf_git_cli_native
             gf_watcher_native
             gf_terminal_native
+            gf_plugins_native
             gf_persistence_sqlite
             gf_fixture_gen_lib
             Catch2::Catch2WithMain
