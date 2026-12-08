@@ -127,4 +127,15 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   `std::stop_token` cancellation.
 - **Argument injection defense:** `TokeiCodeStatsAdapter` rejects control characters in `--exclude` patterns and
   always passes `--` before the repository path so paths starting with `-` are never parsed as options.
-- Tests: `tests/unit/plugins_core_unit_tests.cpp`, `tests/integration/plugins_infra_integration_tests.cpp`.
+- **Verified precompiled binary installer (`PluginPrebuiltInstaller`):**
+  - Accepts only `https://` URLs on port 443 for allowlisted official hosts (`github.com`,
+    `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) and validates every HTTP redirect hop
+    manually against the same allowlist (max 5 redirects, 100 MiB cap).
+  - Streams payloads into an isolated `.staging/` folder and verifies the exact pinned lowercase SHA-256 digest before
+    any extraction or placement (`ChecksumMismatch` aborts and cleans staging).
+  - For `.tar.gz`/`.zip` archives, inspects all archive entries before extraction, rejects absolute paths, Windows
+    drive prefixes, control characters, and `..` traversal components (Zip-Slip), extracts only the single expected
+    binary member, and verifies the extracted path with `core::resolvePathInsideRepo(..., RejectAll)` to refuse
+    symlinks/junctions.
+- Tests: `tests/unit/plugins_core_unit_tests.cpp`, `tests/integration/plugins_infra_integration_tests.cpp`,
+  `tests/unit/plugins_viewmodel_unit_tests.cpp`.

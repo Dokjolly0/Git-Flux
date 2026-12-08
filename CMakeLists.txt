@@ -337,8 +337,11 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/home_hub_settings.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
+            src/desktop/viewmodels/plugins_viewmodel.cpp
+            src/desktop/viewmodels/code_stats_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
+            src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
@@ -878,6 +881,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/theme_manager_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/plugins_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
                 tests/unit/translations_catalog_unit_tests.cpp

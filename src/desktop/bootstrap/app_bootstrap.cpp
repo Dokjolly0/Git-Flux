@@ -82,6 +82,8 @@ namespace gf::desktop
         //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
         m_sessionLayoutVm.reset();
         m_batchOperationsVm.reset();
+        m_codeStatsVm.reset();
+        m_pluginsVm.reset();
         m_workspaceSessionVm.reset();
         m_terminalVm.reset();
         m_quickOpenVm.reset();
@@ -228,6 +230,23 @@ namespace gf::desktop
         m_themeManager = std::make_unique<ThemeManager>();
         linkTheme();
         m_clipboardBridge = std::make_unique<ClipboardBridge>();
+
+        // Plugins subsystem (v1: Official curated plugins + Tokei code statistics)
+        const std::filesystem::path pluginsRoot =
+            (m_dbPath == ":memory:" || m_dbPath.parent_path().empty())
+                ? (std::filesystem::temp_directory_path() / "git-flux-plugins-test")
+                : (m_dbPath.parent_path() / "plugins");
+        m_pluginCatalog = std::make_unique<plugins::bl::OfficialPluginCatalog>();
+        m_externalProcessRunner = std::make_unique<infra::process::NativeExternalProcessRunner>();
+        m_pluginManagerService = std::make_unique<plugins::bl::PluginManagerService>(
+            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner);
+        m_tokeiAdapter = std::make_unique<plugins::bl::TokeiCodeStatsAdapter>(*m_externalProcessRunner);
+        m_codeStatsService = std::make_unique<plugins::bl::CodeStatsService>(
+            *m_pluginManagerService, std::vector<const plugins::ports::ICodeStatsProvider*>{m_tokeiAdapter.get()});
+        m_pluginInstaller = std::make_unique<services::PluginPrebuiltInstaller>(
+            pluginsRoot, *m_externalProcessRunner);
+        m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);
+        m_codeStatsVm = std::make_unique<CodeStatsViewModel>(*m_codeStatsService);
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
@@ -287,6 +306,10 @@ namespace gf::desktop
                                                  "Theme manager managed by bootstrap");
         qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<PluginsViewModel>("GitFlux.Desktop", 1, 0, "PluginsViewModel",
+                                                     "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<CodeStatsViewModel>("GitFlux.Desktop", 1, 0, "CodeStatsViewModel",
+                                                       "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
                                                            "ViewModel managed by bootstrap");
 
@@ -312,6 +335,8 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
         rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("pluginsVm"), m_pluginsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("codeStatsVm"), m_codeStatsVm.get());
         rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
@@ -398,6 +423,16 @@ namespace gf::desktop
     SettingsViewModel& AppBootstrap::settingsViewModel() noexcept
     {
         return *m_settingsVm;
+    }
+
+    PluginsViewModel& AppBootstrap::pluginsViewModel() noexcept
+    {
+        return *m_pluginsVm;
+    }
+
+    CodeStatsViewModel& AppBootstrap::codeStatsViewModel() noexcept
+    {
+        return *m_codeStatsVm;
     }
 
     settings::bl::SettingsService& AppBootstrap::settingsService() noexcept
