@@ -10,6 +10,8 @@ Rectangle {
     color: theme.canvas
 
     property var sessionVm: null
+    property var pluginsVm: null
+    property var codeStatsVm: null
     // Network operation in progress ("fetch", "pull", "push" or ""): runs in the background, the
     // window stays usable; the buttons only wait for it (not for local operations or reloads).
     readonly property string remoteOperation: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager.remoteOperation : ""
@@ -51,6 +53,13 @@ Rectangle {
 
     signal quickOpenRequested()
     signal settingsRequested()
+    signal openPluginSettingsRequested()
+
+    function openCodeStats() {
+        if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
+            codeStatsModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+        }
+    }
 
     component TopBarCapsuleButton: FluxActionButton {
         theme: root.theme
@@ -397,6 +406,17 @@ Rectangle {
                 }
 
                 TopBarCapsuleButton {
+                    objectName: "topbarCodeStatsButton"
+                    visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledCodeStatsPlugin)
+                    iconName: "lang-code"
+                    text: qsTr("Stats")
+                    textColor: root.theme.textSecondary
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Show repository code statistics (%1)").arg(FluxShortcuts.labels["repo.codeStats"])
+                    onClicked: root.openCodeStats()
+                }
+
+                TopBarCapsuleButton {
                     iconName: "settings"
                     text: "Branch & Sync..."
                     textColor: root.theme.textSecondary
@@ -689,6 +709,13 @@ Rectangle {
         id: forcePushConfirmModal
         objectName: "forcePushConfirmModal"
         branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
+    }
+
+    CodeStatsModal {
+        id: codeStatsModal
+        objectName: "codeStatsModal"
+        codeStatsVm: root.codeStatsVm
+        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
     }
 
     Connections {

@@ -123,10 +123,51 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
     REQUIRE(component.isReady());
 
     std::unique_ptr<QObject> modal(component.createWithInitialProperties(
-        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))}}));
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))},
+         {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))}}));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
-    CHECK(modal->property("areas").toList().size() == 4);
+    CHECK(modal->property("areas").toList().size() == 5);
+}
+
+TEST_CASE("SettingsModal opens the Plugins page and renders Tokei controls", "[unit][settings][qml][plugins]")
+{
+    SettingsUiFixture fx;
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))},
+         {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("plugins")));
+    CHECK(modal->property("currentArea").toInt() == 4);
+
+    QQuickItem* enableCheck = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        enableCheck = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginEnableCheck_tokei"));
+        return enableCheck != nullptr;
+    }));
+    CHECK(enableCheck != nullptr);
+}
+
+TEST_CASE("CodeStatsModal loads cleanly with CodeStatsViewModel", "[unit][plugins][qml]")
+{
+    SettingsUiFixture fx;
+    const QString path = QString::fromStdString((qmlViewsDir() / "CodeStatsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("codeStatsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.codeStatsViewModel()))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
 }
 
 TEST_CASE("A settings page taller than the dialog scrolls inside it", "[unit][settings][qml]")

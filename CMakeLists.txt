@@ -503,6 +503,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
             src/desktop/ui/qml/views/SettingsShortcutsPage.qml
+            src/desktop/ui/qml/views/SettingsPluginsPage.qml
+            src/desktop/ui/qml/views/CodeStatsModal.qml
             src/desktop/ui/qml/views/FluxKeyChip.qml
             src/desktop/ui/qml/views/FluxKeyRecorder.qml
             src/desktop/ui/qml/views/ShortcutCheatSheet.qml

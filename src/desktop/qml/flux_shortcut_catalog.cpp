@@ -53,6 +53,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Clone a remote repository"), {{"Ctrl+Shift+O"}}, QKeySequence::New},
             {"app.refresh", "general", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Refresh"), {{}}, QKeySequence::Refresh},
+            {"repo.codeStats", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Show repository code statistics"), {{"Ctrl+Shift+L"}}},
 
             // ---- Repository tabs
             {"tabs.closeActive", "tabs", "window",

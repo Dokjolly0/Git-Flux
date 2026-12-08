@@ -44,8 +44,17 @@ Plugin configuration is stored in the existing `app_settings` SQLite table via `
 | `plugins.tokei.opt.include_hidden` | `true` / `false` (`--hidden`) | `false` |
 | `plugins.tokei.opt.sort_by` | `code` / `lines` / `files` / `name` | `code` |
 
+## Desktop UI & Shortcut
+
+- **Settings → Plugins (`SettingsPluginsPage.qml`, `SettingsModal.qml`):**
+  - Displays official plugins with version, license, live status badge (*Installed*, *System PATH*, *Custom path*, *Binary missing*, *Not installed*), and enable/disable toggle.
+  - Supports one-click **Install / Reinstall / Uninstall** with live download progress and **Cancel**, executable source switching (*Managed* / *System PATH* / *Custom* with `FileDialog`), and Tokei options (excluded patterns, `--hidden`, default sort order).
+- **Repository Code Statistics (`CodeStatsModal.qml`, `WorkspaceSessionView.qml`):**
+  - Toolbar button **Stats** in `WorkspaceSessionView` (visible when a `CodeStats` plugin is enabled and ready) plus configurable keyboard shortcut `repo.codeStats` (`Ctrl+Shift+L` by default).
+  - Shows KPI summary cards (Files, Code, Comments, Blanks, Total Lines), proportional language distribution bar with tooltips, client-side search & sorting, monospace-aligned breakdown table, **Refresh**, **Copy Markdown**, and a direct *"Open Plugin Settings..."* action if the binary is unavailable.
+
 ## Testing
 
 - **Core unit tests (Zero-Qt):** `tests/unit/plugins_core_unit_tests.cpp` covers `OfficialPluginCatalog`, `PluginOrigin::ThirdParty` policy rejection, binary resolution (`Managed`, `SystemPath`, `CustomPath` with non-ASCII UTF-8 paths), `PluginSettingsCodec`, `TokeiJsonParser` (UTF-8, surrogate pairs, `"Total"` deduplication, depth limit, malformed JSON), `TokeiCodeStatsAdapter` argument safety (`--`), and `CodeStatsService` Markdown formatting.
 - **Infrastructure integration tests:** `tests/integration/plugins_infra_integration_tests.cpp` covers `NativeExternalProcessRunner` (real process execution, stderr/non-zero exit capture, `maxOutputBytes` cap, cooperative `std::stop_token` cancellation, and CWE-427 safe `PATH` lookup).
-- **Desktop installer & ViewModel tests:** `tests/unit/plugins_viewmodel_unit_tests.cpp` covers `PluginPrebuiltInstaller` (HTTPS allowlist, Zip-Slip member validation, SHA-256 match/mismatch, atomic install/uninstall, ThirdParty rejection), `PluginsViewModel` (async install/uninstall lifecycle, binary modes, Tokei options), and `CodeStatsViewModel` (async analysis, filtering, sorting, missing-binary state, stale-response discard).
+- **Desktop installer, ViewModel & QML tests:** `tests/unit/plugins_viewmodel_unit_tests.cpp` covers `PluginPrebuiltInstaller` (HTTPS allowlist, Zip-Slip member validation, SHA-256 match/mismatch, atomic install/uninstall, ThirdParty rejection), `PluginsViewModel`, and `CodeStatsViewModel`; `tests/unit/settings_qml_unit_tests.cpp` verifies `SettingsModal.openArea("plugins")`, `SettingsPluginsPage.qml`, and `CodeStatsModal.qml` loading.

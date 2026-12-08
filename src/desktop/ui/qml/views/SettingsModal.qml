@@ -13,16 +13,18 @@ Dialog {
     readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
+    property var pluginsVm: null
     property int currentArea: 0
 
     readonly property var areas: [
         { id: "general", iconName: "settings", title: qsTr("General") },
         { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
         { id: "commits", iconName: "commit", title: qsTr("Commits") },
-        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") }
+        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
+        { id: "plugins", iconName: "grid", title: qsTr("Plugins") }
     ]
 
-    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts")
+    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts", "plugins")
     function openArea(areaId) {
         const index = root.areas.findIndex(function (area) { return area.id === areaId; });
         if (index >= 0) root.currentArea = index;
@@ -62,6 +64,11 @@ Dialog {
     Component {
         id: shortcutsPageComponent
         SettingsShortcutsPage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: pluginsPageComponent
+        SettingsPluginsPage { pluginsVm: root.pluginsVm }
     }
 
     contentItem: Loader {
@@ -137,6 +144,7 @@ Dialog {
                                 case 1: return appearancePageComponent;
                                 case 2: return commitsPageComponent;
                                 case 3: return shortcutsPageComponent;
+                                case 4: return pluginsPageComponent;
                                 default: return generalPageComponent;
                                 }
                             }

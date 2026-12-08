@@ -86,6 +86,8 @@ ApplicationWindow {
 
     // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
     readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
+    readonly property var pluginsVmRef: (typeof pluginsVm !== "undefined") ? pluginsVm : null
+    readonly property var codeStatsVmRef: (typeof codeStatsVm !== "undefined") ? codeStatsVm : null
 
     // Main View: 3-Column Home Hub
     HomeHubView {
@@ -131,6 +133,8 @@ ApplicationWindow {
             WorkspaceSessionView {
                 anchors.fill: parent
                 sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+                pluginsVm: appWindow.pluginsVmRef
+                codeStatsVm: appWindow.codeStatsVmRef
 
                 onReturnToHomeRequested: {
                     appWindow.currentView = "home";
@@ -141,6 +145,7 @@ ApplicationWindow {
                 }
 
                 onSettingsRequested: settingsModal.open()
+                onOpenPluginSettingsRequested: settingsModal.openArea("plugins")
             }
         }
     }
@@ -175,6 +180,7 @@ ApplicationWindow {
         id: settingsModal
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
+        pluginsVm: appWindow.pluginsVmRef
     }
 
     // Read-only list of the current keyboard shortcuts; "Customize..." opens their Settings area
@@ -259,6 +265,18 @@ ApplicationWindow {
         onActivated: {
             if (typeof terminalSessionVm !== "undefined" && terminalSessionVm) {
                 terminalSessionVm.toggleVisible();
+            }
+        }
+    }
+
+    // Repository code statistics (Tokei plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.codeStats"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledCodeStatsPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openCodeStats();
             }
         }
     }
