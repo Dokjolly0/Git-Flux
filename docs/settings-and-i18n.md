@@ -40,6 +40,7 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `tabs.multi_digit_numbers` | bool | `false` | Shortcuts (Repository tabs) |
 | `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | Shortcuts (Repository tabs) |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
+| `plugins.<plugin id>.*` | per-plugin enabled flag, binary resolution mode, managed/custom paths and options | absent (disabled) | Plugins (see `docs/plugins.md`) |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.

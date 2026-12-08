@@ -31,6 +31,9 @@ namespace gf::settings::bo::keys
     // default keys have no row.
     inline constexpr std::string_view kShortcutPrefix = "shortcuts.";
 
+    // Plugin settings: "plugins.<plugin id>.<field>" (managed by PluginSettingsCodec / PluginManagerService).
+    inline constexpr std::string_view kPluginPrefix = "plugins.";
+
     // Internal bookkeeping flag (not part of AppSettings).
     inline constexpr std::string_view kLegacyImportDone = "internal.legacy_qsettings_import_done";
 
