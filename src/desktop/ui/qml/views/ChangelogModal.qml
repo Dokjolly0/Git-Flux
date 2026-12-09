@@ -204,7 +204,8 @@ Dialog {
                 Item { Layout.fillHeight: true }
             }
 
-            // 3. Generated Markdown Preview / Raw View
+            // 3. Generated Markdown Preview / Raw View (virtualized by chunk so large changelogs stay fast
+            //    and never exceed Qt Quick's per-TextEdit glyph-node limits)
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -215,24 +216,33 @@ Dialog {
                 border.width: 1
                 clip: true
 
-                Flickable {
-                    id: changelogFlick
+                ListView {
+                    id: changelogListView
+                    objectName: "changelogListView"
+                    SmoothWheelScroller {}
                     anchors.fill: parent
-                    anchors.margins: 14
-                    contentWidth: width
-                    contentHeight: markdownArea.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
+                    anchors.margins: 12
+                    topMargin: 2
+                    bottomMargin: 8
+                    spacing: root.previewRendered ? 4 : 0
                     clip: true
+                    cacheBuffer: 600
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.changelogVm ? root.changelogVm.markdownChunks : []
                     ScrollBar.vertical: FluxScrollBar {}
 
-                    TextEdit {
-                        id: markdownArea
-                        width: changelogFlick.width
+                    onModelChanged: positionViewAtBeginning()
+
+                    delegate: TextEdit {
+                        required property string modelData
+                        width: changelogListView.width
+                        leftPadding: 2
+                        rightPadding: 14
                         readOnly: true
                         selectByMouse: true
                         wrapMode: TextEdit.Wrap
                         textFormat: root.previewRendered ? TextEdit.MarkdownText : TextEdit.PlainText
-                        text: root.changelogVm ? root.changelogVm.markdown : ""
+                        text: modelData
                         color: root.theme.textPrimary
                         selectionColor: root.theme.selectionBg
                         selectedTextColor: root.theme.selectionText
@@ -240,12 +250,17 @@ Dialog {
                         font.family: root.previewRendered
                             ? Qt.application.font.family
                             : ((typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace")
+                        onLinkActivated: function (link) {
+                            if (link && (link.startsWith("http://") || link.startsWith("https://"))) {
+                                Qt.openUrlExternally(link);
+                            }
+                        }
                     }
                 }
 
                 Text {
                     anchors.centerIn: parent
-                    visible: Boolean(root.changelogVm && root.changelogVm.markdown.trim().length === 0)
+                    visible: Boolean(root.changelogVm && root.changelogVm.markdownChunks.length === 0)
                     text: qsTr("No commits matched the selected changelog scope.")
                     color: root.theme.textMuted
                     font.pixelSize: 12

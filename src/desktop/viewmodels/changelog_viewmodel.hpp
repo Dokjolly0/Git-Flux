@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <cstdint>
@@ -27,6 +28,7 @@ namespace gf::desktop
         Q_PROPERTY(QString tagName READ tagName NOTIFY optionsChanged)
         Q_PROPERTY(bool stripHeader READ stripHeader NOTIFY optionsChanged)
         Q_PROPERTY(QString markdown READ markdown NOTIFY stateChanged)
+        Q_PROPERTY(QStringList markdownChunks READ markdownChunks NOTIFY stateChanged)
         Q_PROPERTY(QString saveMessage READ saveMessage NOTIFY feedbackChanged)
         Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
         Q_PROPERTY(bool missingBinaryError READ missingBinaryError NOTIFY stateChanged)
@@ -45,6 +47,7 @@ namespace gf::desktop
         [[nodiscard]] QString tagName() const { return m_tagName; }
         [[nodiscard]] bool stripHeader() const noexcept { return m_stripHeader; }
         [[nodiscard]] QString markdown() const { return m_markdown; }
+        [[nodiscard]] QStringList markdownChunks() const { return m_markdownChunks; }
         [[nodiscard]] QString saveMessage() const { return m_saveMessage; }
         [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
         [[nodiscard]] bool missingBinaryError() const noexcept { return m_missingBinaryError; }
@@ -57,6 +60,10 @@ namespace gf::desktop
         Q_INVOKABLE void setStripHeader(bool stripHeader);
         Q_INVOKABLE bool copyMarkdown() const;
         Q_INVOKABLE bool saveToRepository(const QString& relativeFileName = QStringLiteral("CHANGELOG.md"));
+
+        /// Splits large Markdown into small, Markdown-safe chunks so QML ListView virtualizes rendering
+        /// and never hits Qt Quick's per-TextEdit glyph-node vertex / height limits.
+        [[nodiscard]] static QStringList chunkMarkdown(const QString& markdown);
 
     signals:
         void stateChanged();
@@ -77,6 +84,7 @@ namespace gf::desktop
         QString m_tagName;
         bool m_stripHeader = false;
         QString m_markdown;
+        QStringList m_markdownChunks;
         QString m_saveMessage;
         QString m_errorMessage;
         bool m_missingBinaryError = false;

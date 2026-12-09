@@ -429,6 +429,8 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isGenerating(); }));
         REQUIRE(vm.hasReport());
         CHECK(vm.markdown().contains(QStringLiteral("Add official plugins")));
+        REQUIRE(vm.markdownChunks().size() >= 1);
+        CHECK(vm.markdownChunks().join(QStringLiteral("\n")).contains(QStringLiteral("Add official plugins")));
         CHECK_FALSE(vm.saveToRepository(QStringLiteral("../escape.md")));
         CHECK(vm.saveToRepository(QStringLiteral("CHANGELOG.md")));
         CHECK(std::filesystem::is_regular_file(tmp.root / "CHANGELOG.md"));
@@ -533,4 +535,67 @@ TEST_CASE("PluginsViewModel translates Core summaries and errors when a translat
     CHECK(itMap.value(QStringLiteral("summary")).toString().startsWith(QStringLiteral("Statistiche rapide del codice")));
     CHECK(itMap.value(QStringLiteral("lastError")).toString() ==
           QStringLiteral("Eseguibile non trovato nel PATH di sistema: tokei"));
+}
+
+TEST_CASE("ChangelogViewModel::chunkMarkdown splits large changelogs into small Markdown-safe chunks",
+          "[viewmodel][plugins][git-cliff]")
+{
+    // Empty / whitespace input produces no chunks
+    CHECK(ChangelogViewModel::chunkMarkdown(QString()).isEmpty());
+    CHECK(ChangelogViewModel::chunkMarkdown(QStringLiteral("   \r\n\n  ")).isEmpty());
+
+    // Headings split into distinct chunks and fenced code blocks stay intact
+    const QString fencedDoc = QStringLiteral(
+        "## [0.2.0]\n\n"
+        "### Features\n"
+        "- Add fenced snippet:\n\n"
+        "```cpp\n"
+        "int main() {\n"
+        "    // ## Not a heading inside fence\n"
+        "    return 0;\n"
+        "}\n"
+        "```\n\n"
+        "## [0.1.0]\n"
+        "- Initial release\n");
+    const QStringList fencedChunks = ChangelogViewModel::chunkMarkdown(fencedDoc);
+    REQUIRE(fencedChunks.size() >= 2);
+    bool foundCompleteFence = false;
+    for (const QString& c : fencedChunks)
+    {
+        if (c.contains(QStringLiteral("```cpp")))
+        {
+            CHECK(c.contains(QStringLiteral("return 0;")));
+            CHECK(c.count(QStringLiteral("```")) == 2);
+            foundCompleteFence = true;
+        }
+    }
+    CHECK(foundCompleteFence);
+    CHECK(fencedChunks.last().contains(QStringLiteral("Initial release")));
+
+    // Large ~1,800-line / >100 KB changelog splits cleanly into small GPU-safe chunks preserving all entries
+    QString largeDoc;
+    largeDoc.reserve(120000);
+    for (int rel = 0; rel < 6; ++rel)
+    {
+        largeDoc.append(QStringLiteral("## [1.%1.0] - 2026-0%2-01\n\n### Features\n\n").arg(rel).arg(rel + 1));
+        for (int i = 0; i < 300; ++i)
+        {
+            largeDoc.append(
+                QStringLiteral("- *(module-%1)* Implement virtualized changelog rendering entry #%2 for full history\n")
+                    .arg(rel)
+                    .arg(i));
+        }
+        largeDoc.append(QLatin1Char('\n'));
+    }
+
+    const QStringList largeChunks = ChangelogViewModel::chunkMarkdown(largeDoc);
+    REQUIRE(largeChunks.size() >= 40);
+    for (const QString& chunk : largeChunks)
+    {
+        CHECK_FALSE(chunk.trimmed().isEmpty());
+        CHECK(chunk.size() <= 4500);
+    }
+    // First and very last entry are preserved end-to-end
+    CHECK(largeChunks.first().contains(QStringLiteral("## [1.0.0]")));
+    CHECK(largeChunks.last().contains(QStringLiteral("entry #299")));
 }

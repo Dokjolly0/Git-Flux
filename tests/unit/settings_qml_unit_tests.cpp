@@ -210,8 +210,20 @@ TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[uni
 
     verifyModal("CodeStatsModal.qml", QStringLiteral("codeStatsVm"), &fx.bootstrap.codeStatsViewModel());
     verifyModal("SecretScanModal.qml", QStringLiteral("secretScanVm"), &fx.bootstrap.secretScanViewModel());
-    verifyModal("ChangelogModal.qml", QStringLiteral("changelogVm"), &fx.bootstrap.changelogViewModel());
     verifyModal("CodeSearchModal.qml", QStringLiteral("codeSearchVm"), &fx.bootstrap.codeSearchViewModel());
+
+    // ChangelogModal uses a virtualized ListView (changelogListView) for large Markdown changelogs
+    {
+        const QString path = QString::fromStdString((qmlViewsDir() / "ChangelogModal.qml").string());
+        QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+        INFO("QML errors for ChangelogModal.qml: " << component.errorString().toStdString());
+        REQUIRE(component.isReady());
+        std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+            {{QStringLiteral("changelogVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.changelogViewModel()))},
+             {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+        REQUIRE(modal != nullptr);
+        CHECK(modal->findChild<QQuickItem*>(QStringLiteral("changelogListView")) != nullptr);
+    }
 }
 
 TEST_CASE("A settings page taller than the dialog scrolls inside it", "[unit][settings][qml]")
