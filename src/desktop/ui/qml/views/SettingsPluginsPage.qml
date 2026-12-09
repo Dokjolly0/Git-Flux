@@ -5,8 +5,8 @@ import QtQuick.Layouts
 import "../themes"
 import GitFlux.Native
 
-// Plugins area: manage officially supported GitFlux plugins, prebuilt binaries, system PATH / custom paths,
-// and plugin-specific options (currently Tokei code statistics).
+// Plugins area: pinned search & status filter bar above clearly separated official plugin cards
+// (Tokei, Gitleaks, git-cliff, ripgrep) with collapsible configuration drawers.
 ColumnLayout {
     id: page
 
@@ -15,8 +15,75 @@ ColumnLayout {
     property var pluginsVm: null
     property string customPathTargetPluginId: ""
     property string customPathCurrentValue: ""
+    property string statusFilter: "all" // "all" | "enabled" | "installed"
+    property var expandedIds: ({})
 
-    spacing: 18
+    readonly property string searchQuery: searchField.text.trim().toLowerCase()
+
+    readonly property var filteredPlugins: {
+        const all = page.pluginsVm ? page.pluginsVm.plugins : [];
+        const q = page.searchQuery;
+        const sf = page.statusFilter;
+        const out = [];
+        for (let i = 0; i < all.length; ++i) {
+            const p = all[i];
+            if (sf === "enabled" && !p.enabled) continue;
+            if (sf === "installed" && !p.isReady) continue;
+            if (q.length > 0) {
+                const hay = (
+                    (p.displayName || "") + " " +
+                    (p.id || "") + " " +
+                    (p.summary || "") + " " +
+                    (p.executableBaseName || "") + " " +
+                    page.capabilityLabel(p.capability)
+                ).toLowerCase();
+                if (hay.indexOf(q) < 0) continue;
+            }
+            out.push(p);
+        }
+        return out;
+    }
+
+    spacing: 12
+
+    function toggleExpanded(pluginId) {
+        const next = {};
+        for (const k in page.expandedIds) {
+            next[k] = page.expandedIds[k];
+        }
+        next[pluginId] = !Boolean(next[pluginId]);
+        page.expandedIds = next;
+    }
+
+    function pluginIcon(pluginId) {
+        switch (pluginId) {
+        case "tokei": return "lang-code";
+        case "gitleaks": return "lock";
+        case "git-cliff": return "file-text";
+        case "ripgrep": return "search";
+        default: return "grid";
+        }
+    }
+
+    function pluginAccent(pluginId) {
+        switch (pluginId) {
+        case "tokei": return page.theme.accentCyan;
+        case "gitleaks": return page.theme.warning;
+        case "git-cliff": return page.theme.accentPurple;
+        case "ripgrep": return page.theme.success;
+        default: return page.theme.accentBlue;
+        }
+    }
+
+    function capabilityLabel(capability) {
+        switch (capability) {
+        case "code_stats": return qsTr("Code Stats");
+        case "secret_scanner": return qsTr("Security");
+        case "changelog_generator": return qsTr("Changelog");
+        case "code_search": return qsTr("Search");
+        default: return qsTr("Plugin");
+        }
+    }
 
     function statusLabel(status) {
         switch (status) {
@@ -59,55 +126,99 @@ ColumnLayout {
         }
     }
 
-    // Overview / Trust Policy Banner
+    // 1. Pinned Search + Filter Toolbar
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        FluxTextField {
+            id: searchField
+            objectName: "pluginsSearchField"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            placeholderText: qsTr("Search plugins by name, category, or tool...")
+            showClearButton: true
+        }
+
+        FluxActionButton {
+            objectName: "pluginsSearchButton"
+            iconName: "search"
+            text: qsTr("Search")
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            onClicked: {
+                searchField.forceActiveFocus();
+                searchField.selectAll();
+            }
+        }
+
+        FluxSegmentedControl {
+            objectName: "pluginsStatusFilter"
+            options: [
+                { value: "all", label: qsTr("All") },
+                { value: "enabled", label: qsTr("Enabled") },
+                { value: "installed", label: qsTr("Installed") }
+            ]
+            currentValue: page.statusFilter
+            onActivated: function (value) { page.statusFilter = value; }
+        }
+
+        FluxIconButton {
+            objectName: "pluginsRefreshButton"
+            iconName: "refresh"
+            Layout.preferredWidth: 34
+            Layout.preferredHeight: 34
+            iconSize: 14
+            cornerRadius: page.theme.radiusSm
+            baseColor: page.theme.surfaceElevated
+            borderColor: page.theme.border
+            hoverBorderColor: page.theme.borderHighlight
+            tooltipText: qsTr("Refresh plugin status")
+            enabled: Boolean(page.pluginsVm && !page.pluginsVm.isInstalling)
+            onClicked: if (page.pluginsVm) page.pluginsVm.refresh()
+        }
+    }
+
+    // 2. Compact Official Trust Policy Strip
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: policyRow.implicitHeight + 20
-        radius: page.theme.radiusMd
+        implicitHeight: policyRow.implicitHeight + 14
+        radius: page.theme.radiusSm
         color: page.theme.infoBg
-        border.color: page.theme.borderSubtle
+        border.color: page.theme.border
         border.width: 1
 
         RowLayout {
             id: policyRow
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 10
+            anchors.margins: 7
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 8
 
             FluxIcon {
                 theme: page.theme
                 name: "info"
-                size: 16
-                color: page.theme.accentCyan
-                Layout.alignment: Qt.AlignTop
-                Layout.topMargin: 2
+                size: 14
+                color: page.theme.infoText
             }
 
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Official plugins use SHA-256 verified precompiled binaries or tools already available on your system PATH. Third-party plugins are disabled in this version.")
-                color: page.theme.textSecondary
+                color: page.theme.infoText
                 font.pixelSize: page.theme.fontCaption
                 wrapMode: Text.WordWrap
-            }
-
-            FluxActionButton {
-                text: qsTr("Refresh")
-                iconName: "refresh"
-                Layout.preferredHeight: 30
-                fontPixelSize: 11
-                enabled: Boolean(page.pluginsVm && !page.pluginsVm.isInstalling)
-                onClicked: if (page.pluginsVm) page.pluginsVm.refresh()
             }
         }
     }
 
-    // Live Feedback Banner (Error or Success)
+    // 3. Live Feedback Banner (Error or Success)
     Rectangle {
         Layout.fillWidth: true
         visible: Boolean(page.pluginsVm && (page.pluginsVm.lastError.length > 0 || page.pluginsVm.lastSuccessMessage.length > 0))
-        implicitHeight: feedbackRow.implicitHeight + 18
-        radius: page.theme.radiusMd
+        implicitHeight: feedbackRow.implicitHeight + 16
+        radius: page.theme.radiusSm
         readonly property bool isError: Boolean(page.pluginsVm && page.pluginsVm.lastError.length > 0)
         color: isError ? page.theme.dangerBg : page.theme.successBg
         border.color: isError ? page.theme.danger : page.theme.success
@@ -116,14 +227,14 @@ ColumnLayout {
         RowLayout {
             id: feedbackRow
             anchors.fill: parent
-            anchors.margins: 9
+            anchors.margins: 8
             spacing: 8
 
             FluxIcon {
                 theme: page.theme
                 name: parent.parent.isError ? "error" : "success"
                 size: 14
-                color: parent.parent.isError ? page.theme.danger : page.theme.success
+                color: parent.parent.isError ? page.theme.dangerText : page.theme.successText
             }
 
             Text {
@@ -131,7 +242,7 @@ ColumnLayout {
                 text: page.pluginsVm
                     ? (page.pluginsVm.lastError.length > 0 ? page.pluginsVm.lastError : page.pluginsVm.lastSuccessMessage)
                     : ""
-                color: page.theme.textPrimary
+                color: parent.parent.isError ? page.theme.dangerText : page.theme.successText
                 font.pixelSize: page.theme.fontCaption
                 wrapMode: Text.WordWrap
             }
@@ -147,487 +258,664 @@ ColumnLayout {
         }
     }
 
-    // Official Plugins List
-    Repeater {
-        model: page.pluginsVm ? page.pluginsVm.plugins : []
+    // 4. Scrollable Plugin Cards List
+    Flickable {
+        id: cardsFlick
+        objectName: "pluginsCardsFlick"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        contentWidth: width
+        contentHeight: cardsColumn.implicitHeight + 8
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        ScrollBar.vertical: FluxScrollBar {}
 
-        delegate: SettingsSection {
-            id: pluginSection
+        ColumnLayout {
+            id: cardsColumn
+            width: cardsFlick.width - 10
+            spacing: 14
 
-            required property var modelData
-
-            readonly property bool isThisBusy: Boolean(page.pluginsVm && page.pluginsVm.busyPluginId === modelData.id)
-            readonly property bool isAnyBusy: Boolean(page.pluginsVm && page.pluginsVm.isInstalling)
-
-            Layout.fillWidth: true
-            title: qsTr("Official plugin")
-
-            // Header row: Name, Badges, Enable toggle
-            RowLayout {
+            // Empty Search / Filter State
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 10
+                visible: page.filteredPlugins.length === 0
+                implicitHeight: emptyCol.implicitHeight + 36
+                radius: page.theme.radiusMd
+                color: page.theme.card
+                border.color: page.theme.border
+                border.width: 1
 
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    RowLayout {
-                        spacing: 8
-
-                        Text {
-                            text: pluginSection.modelData.displayName
-                            color: page.theme.textPrimary
-                            font.pixelSize: 14
-                            font.bold: true
-                        }
-
-                        Rectangle {
-                            radius: 4
-                            color: page.theme.surfaceElevated
-                            border.color: page.theme.border
-                            border.width: 1
-                            implicitHeight: 20
-                            implicitWidth: verText.implicitWidth + 12
-
-                            Text {
-                                id: verText
-                                anchors.centerIn: parent
-                                text: "v" + (pluginSection.modelData.managedVersion.length > 0
-                                    ? pluginSection.modelData.managedVersion
-                                    : pluginSection.modelData.latestVersion)
-                                color: page.theme.textSecondary
-                                font.pixelSize: 10
-                                font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-                            }
-                        }
-
-                        Rectangle {
-                            radius: 4
-                            color: page.statusBgColor(pluginSection.modelData.status)
-                            border.color: page.statusColor(pluginSection.modelData.status)
-                            border.width: 1
-                            implicitHeight: 20
-                            implicitWidth: statusText.implicitWidth + 12
-
-                            Text {
-                                id: statusText
-                                anchors.centerIn: parent
-                                text: page.statusLabel(pluginSection.modelData.status)
-                                color: page.statusColor(pluginSection.modelData.status)
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: pluginSection.modelData.summary
-                        color: page.theme.textMuted
-                        font.pixelSize: page.theme.fontCaption
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        visible: pluginSection.modelData.license.length > 0
-                        text: qsTr("License: %1").arg(pluginSection.modelData.license)
-                        color: page.theme.textMuted
-                        font.pixelSize: 10
-                    }
-                }
-
-                FluxCheckBox {
-                    objectName: "pluginEnableCheck_" + pluginSection.modelData.id
-                    text: qsTr("Enabled")
-                    checked: Boolean(pluginSection.modelData.enabled)
-                    enabled: !pluginSection.isAnyBusy && (Boolean(pluginSection.modelData.isReady) || Boolean(pluginSection.modelData.enabled))
-                    onToggled: {
-                        if (page.pluginsVm) {
-                            page.pluginsVm.setPluginEnabled(pluginSection.modelData.id, checked);
-                        }
-                    }
-                }
-            }
-
-            // Progress bar while installing
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: pluginSection.isThisBusy
-                spacing: 6
-
-                RowLayout {
-                    Layout.fillWidth: true
+                    id: emptyCol
+                    anchors.centerIn: parent
                     spacing: 8
 
+                    FluxIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        theme: page.theme
+                        name: "search"
+                        size: 22
+                        color: page.theme.textMuted
+                    }
+
                     Text {
-                        Layout.fillWidth: true
-                        text: page.pluginsVm ? page.pluginsVm.installStageText : ""
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("No plugins match the current search or filter.")
                         color: page.theme.textSecondary
-                        font.pixelSize: page.theme.fontCaption
+                        font.pixelSize: page.theme.fontBody
                     }
 
                     FluxActionButton {
-                        text: qsTr("Cancel")
-                        Layout.preferredHeight: 26
+                        Layout.alignment: Qt.AlignHCenter
+                        text: qsTr("Clear filters")
+                        Layout.preferredHeight: 30
                         fontPixelSize: 11
-                        onClicked: if (page.pluginsVm) page.pluginsVm.cancelInstall()
-                    }
-                }
-
-                ProgressBar {
-                    Layout.fillWidth: true
-                    implicitHeight: 6
-                    indeterminate: !page.pluginsVm || page.pluginsVm.installProgress < 0
-                    value: (page.pluginsVm && page.pluginsVm.installProgress >= 0) ? page.pluginsVm.installProgress : 0
-                }
-            }
-
-            // Binary Source Selector
-            SettingsRow {
-                Layout.fillWidth: true
-                title: qsTr("Executable source")
-                description: pluginSection.modelData.hasPrebuilt
-                    ? qsTr("Use GitFlux's SHA-256 verified binary, an existing binary in PATH, or a custom path.")
-                    : qsTr("No upstream precompiled binary is available for this platform. Select System PATH or Custom path.")
-
-                FluxSegmentedControl {
-                    enabled: !pluginSection.isAnyBusy
-                    options: [
-                        { value: "managed", label: qsTr("Managed") },
-                        { value: "system", label: qsTr("System PATH") },
-                        { value: "custom", label: qsTr("Custom") }
-                    ]
-                    currentValue: pluginSection.modelData.binaryMode
-                    onActivated: function (value) {
-                        if (page.pluginsVm) {
-                            page.pluginsVm.setBinaryMode(pluginSection.modelData.id, value);
+                        onClicked: {
+                            searchField.text = "";
+                            page.statusFilter = "all";
                         }
                     }
                 }
             }
 
-            // Managed Install / Uninstall Controls
-            SettingsRow {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.binaryMode === "managed"
-                title: qsTr("Managed binary")
-                description: pluginSection.modelData.resolvedBinaryPath.length > 0
-                    ? pluginSection.modelData.resolvedBinaryPath
-                    : (pluginSection.modelData.hasPrebuilt
-                        ? qsTr("Download verified v%1 binary into GitFlux's managed plugin directory.").arg(pluginSection.modelData.latestVersion)
-                        : qsTr("Not available as a managed download on this platform."))
+            // Distinct Card per Official Plugin
+            Repeater {
+                model: page.filteredPlugins
 
-                FluxActionButton {
-                    objectName: "pluginInstallBtn_" + pluginSection.modelData.id
-                    visible: Boolean(pluginSection.modelData.hasPrebuilt)
-                    iconName: "download"
-                    text: pluginSection.modelData.hasManagedInstall ? qsTr("Reinstall") : qsTr("Install")
-                    Layout.preferredHeight: 32
-                    fontPixelSize: 11
-                    enabled: !pluginSection.isAnyBusy
-                    onClicked: if (page.pluginsVm) page.pluginsVm.installPlugin(pluginSection.modelData.id)
-                }
+                delegate: Rectangle {
+                    id: pluginCard
+                    objectName: "pluginCard_" + modelData.id
 
-                FluxActionButton {
-                    objectName: "pluginUninstallBtn_" + pluginSection.modelData.id
-                    visible: Boolean(pluginSection.modelData.hasManagedInstall)
-                    iconName: "delete"
-                    text: qsTr("Uninstall")
-                    Layout.preferredHeight: 32
-                    fontPixelSize: 11
-                    enabled: !pluginSection.isAnyBusy
-                    onClicked: if (page.pluginsVm) page.pluginsVm.uninstallPlugin(pluginSection.modelData.id)
-                }
-            }
+                    required property var modelData
 
-            // System PATH Readout
-            SettingsRow {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.binaryMode === "system"
-                title: qsTr("Detected executable")
-                description: pluginSection.modelData.detectedSystemPath.length > 0
-                    ? pluginSection.modelData.detectedSystemPath
-                    : qsTr("'%1' was not found in system PATH. Install it with your package manager or choose Custom.").arg(pluginSection.modelData.executableBaseName)
-            }
+                    readonly property bool isThisBusy: Boolean(page.pluginsVm && page.pluginsVm.busyPluginId === modelData.id)
+                    readonly property bool isAnyBusy: Boolean(page.pluginsVm && page.pluginsVm.isInstalling)
+                    readonly property bool expanded: Boolean(page.expandedIds && page.expandedIds[modelData.id])
+                    readonly property color accentColor: page.pluginAccent(modelData.id)
 
-            // Custom Path Input
-            SettingsRow {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.binaryMode === "custom"
-                title: qsTr("Custom executable path")
-                description: qsTr("Absolute path to the '%1' executable.").arg(pluginSection.modelData.executableBaseName)
-                controlWidth: 320
-
-                FluxTextField {
-                    id: customPathField
                     Layout.fillWidth: true
-                    placeholderText: qsTr("Choose executable...")
-                    onEditingFinished: {
-                        if (page.pluginsVm) {
-                            page.pluginsVm.setCustomBinaryPath(pluginSection.modelData.id, text);
-                        }
+                    implicitHeight: cardInner.implicitHeight
+                    radius: page.theme.radiusMd
+                    color: page.theme.card
+                    border.color: modelData.enabled
+                        ? Qt.alpha(pluginCard.accentColor, 0.55)
+                        : page.theme.borderHighlight
+                    border.width: 1
+                    clip: true
+
+                    // Left colored identity stripe
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 4
+                        color: pluginCard.modelData.enabled
+                            ? pluginCard.accentColor
+                            : Qt.alpha(pluginCard.accentColor, 0.45)
                     }
 
-                    Binding {
-                        target: customPathField
-                        property: "text"
-                        value: pluginSection.modelData.customBinaryPath
-                        when: !customPathField.activeFocus
-                    }
-                }
+                    ColumnLayout {
+                        id: cardInner
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 4
+                        spacing: 0
 
-                FluxActionButton {
-                    text: qsTr("Browse...")
-                    Layout.preferredHeight: 34
-                    fontPixelSize: 11
-                    onClicked: {
-                        page.customPathTargetPluginId = pluginSection.modelData.id;
-                        page.customPathCurrentValue = pluginSection.modelData.customBinaryPath;
-                        customBinaryDialog.open();
-                    }
-                }
-            }
+                        // ---- Card Header Band (elevated surface + bottom border)
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: headerRow.implicitHeight + 20
+                            color: page.theme.surfaceElevated
 
-            // Tokei-specific Options
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.id === "tokei"
-                spacing: 12
+                            RowLayout {
+                                id: headerRow
+                                anchors.fill: parent
+                                anchors.leftMargin: 14
+                                anchors.rightMargin: 14
+                                anchors.topMargin: 10
+                                anchors.bottomMargin: 10
+                                spacing: 12
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: page.theme.borderSubtle
-                }
+                                // Dedicated Plugin Icon Badge
+                                Rectangle {
+                                    Layout.preferredWidth: 34
+                                    Layout.preferredHeight: 34
+                                    radius: page.theme.radiusSm
+                                    color: Qt.alpha(pluginCard.accentColor, 0.14)
+                                    border.color: Qt.alpha(pluginCard.accentColor, 0.35)
+                                    border.width: 1
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Excluded patterns")
-                    description: qsTr("Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).")
-                    controlWidth: 260
+                                    FluxIcon {
+                                        anchors.centerIn: parent
+                                        theme: page.theme
+                                        name: page.pluginIcon(pluginCard.modelData.id)
+                                        size: 16
+                                        color: pluginCard.accentColor
+                                    }
+                                }
 
-                    FluxTextField {
-                        id: excludeField
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("build, dist, vendor")
-                        onEditingFinished: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setTokeiOptions(
-                                    text,
-                                    Boolean(pluginSection.modelData.includeHidden),
-                                    pluginSection.modelData.sortBy);
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    RowLayout {
+                                        spacing: 6
+
+                                        Text {
+                                            text: pluginCard.modelData.displayName
+                                            color: page.theme.textPrimary
+                                            font.pixelSize: 14
+                                            font.bold: true
+                                        }
+
+                                        // Capability tag
+                                        Rectangle {
+                                            radius: 4
+                                            color: page.theme.surface
+                                            border.color: page.theme.border
+                                            border.width: 1
+                                            implicitHeight: 19
+                                            implicitWidth: capText.implicitWidth + 10
+
+                                            Text {
+                                                id: capText
+                                                anchors.centerIn: parent
+                                                text: page.capabilityLabel(pluginCard.modelData.capability)
+                                                color: page.theme.textSecondary
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                            }
+                                        }
+
+                                        // Version chip
+                                        Rectangle {
+                                            radius: 4
+                                            color: page.theme.surface
+                                            border.color: page.theme.border
+                                            border.width: 1
+                                            implicitHeight: 19
+                                            implicitWidth: verText.implicitWidth + 10
+
+                                            Text {
+                                                id: verText
+                                                anchors.centerIn: parent
+                                                text: "v" + (pluginCard.modelData.managedVersion.length > 0
+                                                    ? pluginCard.modelData.managedVersion
+                                                    : pluginCard.modelData.latestVersion)
+                                                color: page.theme.textSecondary
+                                                font.pixelSize: 10
+                                                font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                                            }
+                                        }
+
+                                        // Status pill
+                                        Rectangle {
+                                            radius: 4
+                                            color: page.statusBgColor(pluginCard.modelData.status)
+                                            border.color: page.statusColor(pluginCard.modelData.status)
+                                            border.width: 1
+                                            implicitHeight: 19
+                                            implicitWidth: statusText.implicitWidth + 10
+
+                                            Text {
+                                                id: statusText
+                                                anchors.centerIn: parent
+                                                text: page.statusLabel(pluginCard.modelData.status)
+                                                color: page.statusColor(pluginCard.modelData.status)
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: pluginCard.modelData.license.length > 0
+                                            ? qsTr("Official • License: %1").arg(pluginCard.modelData.license)
+                                            : qsTr("Official")
+                                        color: page.theme.textMuted
+                                        font.pixelSize: 10
+                                    }
+                                }
+
+                                FluxCheckBox {
+                                    objectName: "pluginEnableCheck_" + pluginCard.modelData.id
+                                    text: qsTr("Enabled")
+                                    checked: Boolean(pluginCard.modelData.enabled)
+                                    enabled: !pluginCard.isAnyBusy && (Boolean(pluginCard.modelData.isReady) || Boolean(pluginCard.modelData.enabled))
+                                    onToggled: {
+                                        if (page.pluginsVm) {
+                                            page.pluginsVm.setPluginEnabled(pluginCard.modelData.id, checked);
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 1
+                                color: page.theme.border
                             }
                         }
 
-                        Binding {
-                            target: excludeField
-                            property: "text"
-                            value: pluginSection.modelData.excludePatterns || ""
-                            when: !excludeField.activeFocus
-                        }
-                    }
-                }
+                        // ---- Card Body
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.margins: 14
+                            spacing: 10
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Include hidden files")
-                    description: qsTr("Count dotfiles and hidden directories (--hidden).")
-
-                    FluxCheckBox {
-                        text: qsTr("Include hidden")
-                        checked: Boolean(pluginSection.modelData.includeHidden)
-                        onToggled: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setTokeiOptions(
-                                    pluginSection.modelData.excludePatterns || "",
-                                    checked,
-                                    pluginSection.modelData.sortBy || "code");
+                            Text {
+                                Layout.fillWidth: true
+                                text: pluginCard.modelData.summary
+                                color: page.theme.textSecondary
+                                font.pixelSize: page.theme.fontCaption
+                                wrapMode: Text.WordWrap
                             }
-                        }
-                    }
-                }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Default sort order")
-                    description: qsTr("Initial language ordering in the Code Statistics dialog.")
+                            // Active Download / Install Progress
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: pluginCard.isThisBusy
+                                spacing: 6
 
-                    FluxSegmentedControl {
-                        options: [
-                            { value: "code", label: qsTr("Code") },
-                            { value: "lines", label: qsTr("Lines") },
-                            { value: "files", label: qsTr("Files") },
-                            { value: "name", label: qsTr("Name") }
-                        ]
-                        currentValue: pluginSection.modelData.sortBy || "code"
-                        onActivated: function (value) {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setTokeiOptions(
-                                    pluginSection.modelData.excludePatterns || "",
-                                    Boolean(pluginSection.modelData.includeHidden),
-                                    value);
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: page.pluginsVm ? page.pluginsVm.installStageText : ""
+                                        color: page.theme.textSecondary
+                                        font.pixelSize: page.theme.fontCaption
+                                    }
+
+                                    FluxActionButton {
+                                        text: qsTr("Cancel")
+                                        Layout.preferredHeight: 26
+                                        fontPixelSize: 11
+                                        onClicked: if (page.pluginsVm) page.pluginsVm.cancelInstall()
+                                    }
+                                }
+
+                                ProgressBar {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 6
+                                    indeterminate: !page.pluginsVm || page.pluginsVm.installProgress < 0
+                                    value: (page.pluginsVm && page.pluginsVm.installProgress >= 0) ? page.pluginsVm.installProgress : 0
+                                }
                             }
-                        }
-                    }
-                }
-            }
 
-            // Gitleaks-specific Options
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.id === "gitleaks"
-                spacing: 12
+                            // Primary Action Strip + Collapsible Configure Button
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: page.theme.borderSubtle
-                }
+                                FluxActionButton {
+                                    objectName: "pluginInstallBtn_" + pluginCard.modelData.id
+                                    visible: Boolean(pluginCard.modelData.hasPrebuilt)
+                                    iconName: "download"
+                                    text: pluginCard.modelData.hasManagedInstall ? qsTr("Reinstall") : qsTr("Install")
+                                    Layout.preferredHeight: 30
+                                    fontPixelSize: 11
+                                    enabled: !pluginCard.isAnyBusy
+                                    onClicked: if (page.pluginsVm) page.pluginsVm.installPlugin(pluginCard.modelData.id)
+                                }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Default scan scope")
-                    description: qsTr("Initial scope selected when opening the Secret Scanner dialog.")
+                                FluxActionButton {
+                                    objectName: "pluginUninstallBtn_" + pluginCard.modelData.id
+                                    visible: Boolean(pluginCard.modelData.hasManagedInstall)
+                                    iconName: "delete"
+                                    text: qsTr("Uninstall")
+                                    Layout.preferredHeight: 30
+                                    fontPixelSize: 11
+                                    enabled: !pluginCard.isAnyBusy
+                                    onClicked: if (page.pluginsVm) page.pluginsVm.uninstallPlugin(pluginCard.modelData.id)
+                                }
 
-                    FluxSegmentedControl {
-                        options: [
-                            { value: "staged", label: qsTr("Staged") },
-                            { value: "working_tree", label: qsTr("Working Tree") },
-                            { value: "git_history", label: qsTr("Git History") }
-                        ]
-                        currentValue: pluginSection.modelData.defaultScope || "working_tree"
-                        onActivated: function (value) {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setGitleaksOptions(value, Boolean(pluginSection.modelData.redactSecrets));
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: pluginCard.modelData.resolvedBinaryPath.length > 0
+                                    text: pluginCard.modelData.resolvedBinaryPath
+                                    color: page.theme.textMuted
+                                    font.pixelSize: 10
+                                    font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                                    elide: Text.ElideMiddle
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                    visible: pluginCard.modelData.resolvedBinaryPath.length === 0
+                                }
+
+                                FluxActionButton {
+                                    objectName: "pluginConfigureBtn_" + pluginCard.modelData.id
+                                    iconName: pluginCard.expanded ? "chevron-up" : "chevron-down"
+                                    text: pluginCard.expanded ? qsTr("Hide options") : qsTr("Configure")
+                                    Layout.preferredHeight: 30
+                                    fontPixelSize: 11
+                                    onClicked: page.toggleExpanded(pluginCard.modelData.id)
+                                }
                             }
-                        }
-                    }
-                }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Redact secrets")
-                    description: qsTr("Pass --redact to Gitleaks and mask secret previews in reports (recommended).")
+                            // ---- Collapsible Configuration Drawer
+                            Rectangle {
+                                objectName: "pluginConfigDrawer_" + pluginCard.modelData.id
+                                Layout.fillWidth: true
+                                visible: pluginCard.expanded
+                                implicitHeight: configCol.implicitHeight + 24
+                                radius: page.theme.radiusSm
+                                color: page.theme.surface
+                                border.color: page.theme.border
+                                border.width: 1
 
-                    FluxCheckBox {
-                        text: qsTr("Redact")
-                        checked: pluginSection.modelData.redactSecrets !== undefined
-                            ? Boolean(pluginSection.modelData.redactSecrets) : true
-                        onToggled: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setGitleaksOptions(
-                                    pluginSection.modelData.defaultScope || "working_tree", checked);
-                            }
-                        }
-                    }
-                }
-            }
+                                ColumnLayout {
+                                    id: configCol
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 12
 
-            // git-cliff-specific Options
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.id === "git-cliff"
-                spacing: 12
+                                    // Binary Source Selector
+                                    SettingsRow {
+                                        Layout.fillWidth: true
+                                        title: qsTr("Executable source")
+                                        description: pluginCard.modelData.hasPrebuilt
+                                            ? qsTr("Use GitFlux's SHA-256 verified binary, an existing binary in PATH, or a custom path.")
+                                            : qsTr("No upstream precompiled binary is available for this platform. Select System PATH or Custom path.")
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: page.theme.borderSubtle
-                }
+                                        FluxSegmentedControl {
+                                            enabled: !pluginCard.isAnyBusy
+                                            options: [
+                                                { value: "managed", label: qsTr("Managed") },
+                                                { value: "system", label: qsTr("System PATH") },
+                                                { value: "custom", label: qsTr("Custom") }
+                                            ]
+                                            currentValue: pluginCard.modelData.binaryMode
+                                            onActivated: function (value) {
+                                                if (page.pluginsVm) {
+                                                    page.pluginsVm.setBinaryMode(pluginCard.modelData.id, value);
+                                                }
+                                            }
+                                        }
+                                    }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Default changelog scope")
-                    description: qsTr("Initial commit range used when generating a changelog.")
+                                    // System PATH Readout
+                                    SettingsRow {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.binaryMode === "system"
+                                        title: qsTr("Detected executable")
+                                        description: pluginCard.modelData.detectedSystemPath.length > 0
+                                            ? pluginCard.modelData.detectedSystemPath
+                                            : qsTr("'%1' was not found in system PATH. Install it with your package manager or choose Custom.").arg(pluginCard.modelData.executableBaseName)
+                                    }
 
-                    FluxSegmentedControl {
-                        options: [
-                            { value: "unreleased", label: qsTr("Unreleased") },
-                            { value: "latest", label: qsTr("Latest Tag") },
-                            { value: "all", label: qsTr("Full History") }
-                        ]
-                        currentValue: pluginSection.modelData.defaultScope || "unreleased"
-                        onActivated: function (value) {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setGitCliffOptions(value, Boolean(pluginSection.modelData.stripHeader));
-                            }
-                        }
-                    }
-                }
+                                    // Custom Path Input
+                                    SettingsRow {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.binaryMode === "custom"
+                                        title: qsTr("Custom executable path")
+                                        description: qsTr("Absolute path to the '%1' executable.").arg(pluginCard.modelData.executableBaseName)
+                                        controlWidth: 300
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Strip header")
-                    description: qsTr("Omit the top-level changelog header (--strip header).")
+                                        FluxTextField {
+                                            id: customPathField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Choose executable...")
+                                            onEditingFinished: {
+                                                if (page.pluginsVm) {
+                                                    page.pluginsVm.setCustomBinaryPath(pluginCard.modelData.id, text);
+                                                }
+                                            }
 
-                    FluxCheckBox {
-                        text: qsTr("Strip header")
-                        checked: Boolean(pluginSection.modelData.stripHeader)
-                        onToggled: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setGitCliffOptions(
-                                    pluginSection.modelData.defaultScope || "unreleased", checked);
-                            }
-                        }
-                    }
-                }
-            }
+                                            Binding {
+                                                target: customPathField
+                                                property: "text"
+                                                value: pluginCard.modelData.customBinaryPath
+                                                when: !customPathField.activeFocus
+                                            }
+                                        }
 
-            // ripgrep-specific Options
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: pluginSection.modelData.id === "ripgrep"
-                spacing: 12
+                                        FluxActionButton {
+                                            text: qsTr("Browse...")
+                                            Layout.preferredHeight: 34
+                                            fontPixelSize: 11
+                                            onClicked: {
+                                                page.customPathTargetPluginId = pluginCard.modelData.id;
+                                                page.customPathCurrentValue = pluginCard.modelData.customBinaryPath;
+                                                customBinaryDialog.open();
+                                            }
+                                        }
+                                    }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: page.theme.borderSubtle
-                }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: page.theme.borderSubtle
+                                    }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Default file globs")
-                    description: qsTr("Optional comma-separated globs applied when the search glob filter is empty.")
-                    controlWidth: 260
+                                    // Tokei-specific Options
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "tokei"
+                                        spacing: 12
 
-                    FluxTextField {
-                        id: rgGlobsField
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("*.cpp, *.hpp, !build/**")
-                        onEditingFinished: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setRipgrepOptions(
-                                    text,
-                                    Boolean(pluginSection.modelData.includeHidden),
-                                    pluginSection.modelData.maxResults || 500);
-                            }
-                        }
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Excluded patterns")
+                                            description: qsTr("Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).")
+                                            controlWidth: 240
 
-                        Binding {
-                            target: rgGlobsField
-                            property: "text"
-                            value: pluginSection.modelData.defaultGlobs || ""
-                            when: !rgGlobsField.activeFocus
-                        }
-                    }
-                }
+                                            FluxTextField {
+                                                id: excludeField
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("build, dist, vendor")
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setTokeiOptions(
+                                                            text,
+                                                            Boolean(pluginCard.modelData.includeHidden),
+                                                            pluginCard.modelData.sortBy);
+                                                    }
+                                                }
 
-                SettingsRow {
-                    Layout.fillWidth: true
-                    title: qsTr("Include hidden files")
-                    description: qsTr("Search dotfiles and hidden folders (--hidden; .git is always excluded).")
+                                                Binding {
+                                                    target: excludeField
+                                                    property: "text"
+                                                    value: pluginCard.modelData.excludePatterns || ""
+                                                    when: !excludeField.activeFocus
+                                                }
+                                            }
+                                        }
 
-                    FluxCheckBox {
-                        text: qsTr("Include hidden")
-                        checked: Boolean(pluginSection.modelData.includeHidden)
-                        onToggled: {
-                            if (page.pluginsVm) {
-                                page.pluginsVm.setRipgrepOptions(
-                                    pluginSection.modelData.defaultGlobs || "",
-                                    checked,
-                                    pluginSection.modelData.maxResults || 500);
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Include hidden files")
+                                            description: qsTr("Count dotfiles and hidden directories (--hidden).")
+
+                                            FluxCheckBox {
+                                                text: qsTr("Include hidden")
+                                                checked: Boolean(pluginCard.modelData.includeHidden)
+                                                onToggled: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setTokeiOptions(
+                                                            pluginCard.modelData.excludePatterns || "",
+                                                            checked,
+                                                            pluginCard.modelData.sortBy || "code");
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Default sort order")
+                                            description: qsTr("Initial language ordering in the Code Statistics dialog.")
+
+                                            FluxSegmentedControl {
+                                                options: [
+                                                    { value: "code", label: qsTr("Code") },
+                                                    { value: "lines", label: qsTr("Lines") },
+                                                    { value: "files", label: qsTr("Files") },
+                                                    { value: "name", label: qsTr("Name") }
+                                                ]
+                                                currentValue: pluginCard.modelData.sortBy || "code"
+                                                onActivated: function (value) {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setTokeiOptions(
+                                                            pluginCard.modelData.excludePatterns || "",
+                                                            Boolean(pluginCard.modelData.includeHidden),
+                                                            value);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Gitleaks-specific Options
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "gitleaks"
+                                        spacing: 12
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Default scan scope")
+                                            description: qsTr("Initial scope selected when opening the Secret Scanner dialog.")
+
+                                            FluxSegmentedControl {
+                                                options: [
+                                                    { value: "staged", label: qsTr("Staged") },
+                                                    { value: "working_tree", label: qsTr("Working Tree") },
+                                                    { value: "git_history", label: qsTr("Git History") }
+                                                ]
+                                                currentValue: pluginCard.modelData.defaultScope || "working_tree"
+                                                onActivated: function (value) {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setGitleaksOptions(value, Boolean(pluginCard.modelData.redactSecrets));
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Redact secrets")
+                                            description: qsTr("Pass --redact to Gitleaks and mask secret previews in reports (recommended).")
+
+                                            FluxCheckBox {
+                                                text: qsTr("Redact")
+                                                checked: pluginCard.modelData.redactSecrets !== undefined
+                                                    ? Boolean(pluginCard.modelData.redactSecrets) : true
+                                                onToggled: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setGitleaksOptions(
+                                                            pluginCard.modelData.defaultScope || "working_tree", checked);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // git-cliff-specific Options
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "git-cliff"
+                                        spacing: 12
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Default changelog scope")
+                                            description: qsTr("Initial commit range used when generating a changelog.")
+
+                                            FluxSegmentedControl {
+                                                options: [
+                                                    { value: "unreleased", label: qsTr("Unreleased") },
+                                                    { value: "latest", label: qsTr("Latest Tag") },
+                                                    { value: "all", label: qsTr("Full History") }
+                                                ]
+                                                currentValue: pluginCard.modelData.defaultScope || "unreleased"
+                                                onActivated: function (value) {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setGitCliffOptions(value, Boolean(pluginCard.modelData.stripHeader));
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Strip header")
+                                            description: qsTr("Omit the top-level changelog header (--strip header).")
+
+                                            FluxCheckBox {
+                                                text: qsTr("Strip header")
+                                                checked: Boolean(pluginCard.modelData.stripHeader)
+                                                onToggled: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setGitCliffOptions(
+                                                            pluginCard.modelData.defaultScope || "unreleased", checked);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // ripgrep-specific Options
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "ripgrep"
+                                        spacing: 12
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Default file globs")
+                                            description: qsTr("Optional comma-separated globs applied when the search glob filter is empty.")
+                                            controlWidth: 240
+
+                                            FluxTextField {
+                                                id: rgGlobsField
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("*.cpp, *.hpp, !build/**")
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setRipgrepOptions(
+                                                            text,
+                                                            Boolean(pluginCard.modelData.includeHidden),
+                                                            pluginCard.modelData.maxResults || 500);
+                                                    }
+                                                }
+
+                                                Binding {
+                                                    target: rgGlobsField
+                                                    property: "text"
+                                                    value: pluginCard.modelData.defaultGlobs || ""
+                                                    when: !rgGlobsField.activeFocus
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Include hidden files")
+                                            description: qsTr("Search dotfiles and hidden folders (--hidden; .git is always excluded).")
+
+                                            FluxCheckBox {
+                                                text: qsTr("Include hidden")
+                                                checked: Boolean(pluginCard.modelData.includeHidden)
+                                                onToggled: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setRipgrepOptions(
+                                                            pluginCard.modelData.defaultGlobs || "",
+                                                            checked,
+                                                            pluginCard.modelData.maxResults || 500);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -635,8 +923,6 @@ ColumnLayout {
             }
         }
     }
-
-    Item { Layout.fillHeight: true }
 
     FileDialog {
         id: customBinaryDialog

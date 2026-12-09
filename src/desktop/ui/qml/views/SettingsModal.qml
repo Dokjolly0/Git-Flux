@@ -133,7 +133,7 @@ Dialog {
 
                         Loader {
                             id: pageLoader
-                            readonly property bool scrollsItself: root.currentArea === 3
+                            readonly property bool scrollsItself: root.currentArea === 3 || root.currentArea === 4
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)

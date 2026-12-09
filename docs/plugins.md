@@ -68,8 +68,9 @@ Plugin configuration is stored in the existing `app_settings` SQLite table via `
 ## Desktop UI & Shortcuts
 
 - **Settings → Plugins (`SettingsPluginsPage.qml`, `SettingsModal.qml`):**
-  - Displays all official plugins (**Tokei**, **Gitleaks**, **git-cliff**, **ripgrep**) with version, license, live status badge (*Installed*, *System PATH*, *Custom path*, *Binary missing*, *Not installed*), and enable/disable toggle.
-  - Supports one-click **Install / Reinstall / Uninstall** with live download progress and **Cancel**, executable source switching (*Managed* / *System PATH* / *Custom* with `FileDialog`), and per-plugin persisted options.
+  - Pinned search bar with dedicated **Search** button, status filter (*All* / *Enabled* / *Installed*), and **Refresh** button above a scrollable list of plugin cards.
+  - Each official plugin (**Tokei**, **Gitleaks**, **git-cliff**, **ripgrep**) is rendered as a visually distinct card with a color-coded left accent stripe, elevated header band with dedicated icon badge, capability pill, version chip, live status badge, and enable/disable toggle.
+  - Supports one-click **Install / Reinstall / Uninstall** with live download progress and **Cancel**, plus a collapsible **Configure** drawer containing the executable source selector (*Managed* / *System PATH* / *Custom* with `FileDialog`) and per-plugin persisted options.
 - **Workspace Session Toolbar (`WorkspaceSessionView.qml`):**
   - A unified **Plugins** dropdown button appears whenever at least one official plugin is enabled and ready, listing each active tool with its keyboard shortcut plus a direct link to *Plugin Settings...*.
 - **Plugin Modals & Default Shortcuts:**

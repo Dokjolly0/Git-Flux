@@ -6383,18 +6383,19 @@ Nessuna directory '.git' trovata.</translation>
 <context>
     <name>SettingsPluginsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsPluginsPage.qml" line="+23" />
+        <location filename="../ui/qml/views/SettingsPluginsPage.qml" line="+91" />
+        <location line="+70" />
         <source>Installed</source>
         <translation>Installato</translation>
     </message>
     <message>
-        <location line="+1" />
-        <location line="+274" />
+        <location line="-69" />
+        <location line="+541" />
         <source>System PATH</source>
         <translation>PATH di sistema</translation>
     </message>
     <message>
-        <location line="-273" />
+        <location line="-540" />
         <source>Custom path</source>
         <translation>Percorso personalizzato</translation>
     </message>
@@ -6414,42 +6415,31 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Non installato</translation>
     </message>
     <message>
-        <location line="+60" />
+        <location line="+113" />
         <source>Official plugins use SHA-256 verified precompiled binaries or tools already available on your system PATH. Third-party plugins are disabled in this version.</source>
         <translation>I plugin ufficiali usano binari precompilati verificati tramite SHA-256 oppure strumenti già presenti nel PATH di sistema. I plugin di terze parti sono disabilitati in questa versione.</translation>
     </message>
+    
     <message>
-        <location line="+7" />
-        <source>Refresh</source>
-        <translation>Aggiorna</translation>
-    </message>
-    <message>
-        <location line="+49" />
+        <location line="+47" />
         <source>Dismiss</source>
         <translation>Chiudi</translation>
     </message>
+    
+    
     <message>
-        <location line="+19" />
-        <source>Official plugin</source>
-        <translation>Plugin ufficiale</translation>
-    </message>
-    <message>
-        <location line="+71" />
-        <source>License: %1</source>
-        <translation>Licenza: %1</translation>
-    </message>
-    <message>
-        <location line="+8" />
+        <location line="-96" />
+        <location line="+325" />
         <source>Enabled</source>
         <translation>Abilitato</translation>
     </message>
     <message>
-        <location line="+29" />
+        <location line="+52" />
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+87" />
         <source>Executable source</source>
         <translation>Origine eseguibile</translation>
     </message>
@@ -6473,23 +6463,72 @@ Nessuna directory '.git' trovata.</translation>
         <source>Custom</source>
         <translation>Personalizzato</translation>
     </message>
+    
+    
+    
     <message>
-        <location line="+15" />
-        <source>Managed binary</source>
-        <translation>Binario gestito</translation>
-    </message>
-    <message>
-        <location line="+4" />
-        <source>Download verified v%1 binary into GitFlux's managed plugin directory.</source>
-        <translation>Scarica il binario verificato v%1 nella cartella plugin gestita da GitFlux.</translation>
+        <location line="-553" />
+        <source>Code Stats</source>
+        <translation>Statistiche</translation>
     </message>
     <message>
         <location line="+1" />
-        <source>Not available as a managed download on this platform.</source>
-        <translation>Non disponibile come download gestito su questa piattaforma.</translation>
+        <source>Security</source>
+        <translation>Sicurezza</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+1" />
+        <source>Changelog</source>
+        <translation>Changelog</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <location line="+63" />
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <location line="-62" />
+        <source>Plugin</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
+        <location line="+55" />
+        <source>Search plugins by name, category, or tool...</source>
+        <translation>Cerca plugin per nome, categoria o strumento...</translation>
+    </message>
+    <message>
+        <location line="+19" />
+        <source>All</source>
+        <translation>Tutti</translation>
+    </message>
+    <message>
+        <location line="+18" />
+        <source>Refresh plugin status</source>
+        <translation>Aggiorna stato dei plugin</translation>
+    </message>
+    <message>
+        <location line="+128" />
+        <source>No plugins match the current search or filter.</source>
+        <translation>Nessun plugin corrisponde alla ricerca o al filtro corrente.</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Clear filters</source>
+        <translation>Cancella filtri</translation>
+    </message>
+    <message>
+        <location line="+164" />
+        <source>Official • License: %1</source>
+        <translation>Ufficiale • Licenza: %1</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Official</source>
+        <translation>Ufficiale</translation>
+    </message>
+    <message>
+        <location line="+84" />
         <source>Reinstall</source>
         <translation>Reinstalla</translation>
     </message>
@@ -6504,7 +6543,17 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Disinstalla</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+25" />
+        <source>Hide options</source>
+        <translation>Nascondi opzioni</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Configure</source>
+        <translation>Configura</translation>
+    </message>
+    <message>
+        <location line="+52" />
         <source>Detected executable</source>
         <translation>Eseguibile rilevato</translation>
     </message>
@@ -6550,23 +6599,23 @@ Nessuna directory '.git' trovata.</translation>
     </message>
     <message>
         <location line="+21" />
-        <location line="+185" />
+        <location line="+167" />
         <source>Include hidden files</source>
         <translation>Includi file nascosti</translation>
     </message>
     <message>
-        <location line="-184" />
+        <location line="-166" />
         <source>Count dotfiles and hidden directories (--hidden).</source>
         <translation>Conta file con punto iniziale e cartelle nascoste (--hidden).</translation>
     </message>
     <message>
         <location line="+3" />
-        <location line="+185" />
+        <location line="+167" />
         <source>Include hidden</source>
         <translation>Includi nascosti</translation>
     </message>
     <message>
-        <location line="-170" />
+        <location line="-152" />
         <source>Default sort order</source>
         <translation>Ordinamento predefinito</translation>
     </message>
@@ -6596,7 +6645,7 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Nome</translation>
     </message>
     <message>
-        <location line="+29" />
+        <location line="+23" />
         <source>Default scan scope</source>
         <translation>Ambito di scansione predefinito</translation>
     </message>
@@ -6636,7 +6685,7 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Oscura</translation>
     </message>
     <message>
-        <location line="+27" />
+        <location line="+21" />
         <source>Default changelog scope</source>
         <translation>Intervallo changelog predefinito</translation>
     </message>
@@ -6672,7 +6721,7 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Omette l'intestazione principale del changelog (--strip header).</translation>
     </message>
     <message>
-        <location line="+29" />
+        <location line="+23" />
         <source>Default file globs</source>
         <translation>Glob file predefiniti</translation>
     </message>
@@ -6692,7 +6741,7 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Cerca nei file con punto iniziale e cartelle nascoste (--hidden; .git è sempre esclusa).</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+27" />
         <source>Select plugin executable</source>
         <translation>Seleziona eseguibile del plugin</translation>
     </message>
@@ -7566,8 +7615,6 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <source>Open the integrated terminal in the repository root (%1)</source>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
-    
-    
     <message>
         <location line="+206" />
         <source>REBASE OPERATION IN PROGRESS</source>

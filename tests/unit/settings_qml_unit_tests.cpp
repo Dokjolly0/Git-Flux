@@ -130,7 +130,7 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
     CHECK(modal->property("areas").toList().size() == 5);
 }
 
-TEST_CASE("SettingsModal opens the Plugins page and renders Tokei controls", "[unit][settings][qml][plugins]")
+TEST_CASE("SettingsModal opens the Plugins page and renders distinct searchable cards", "[unit][settings][qml][plugins]")
 {
     SettingsUiFixture fx;
     const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
@@ -147,13 +147,41 @@ TEST_CASE("SettingsModal opens the Plugins page and renders Tokei controls", "[u
     QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("plugins")));
     CHECK(modal->property("currentArea").toInt() == 4);
 
-    QQuickItem* enableCheck = nullptr;
+    QQuickItem* searchField = nullptr;
+    QQuickItem* searchBtn = nullptr;
     REQUIRE(gf::tests::waitUntil([&]()
     {
-        enableCheck = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginEnableCheck_tokei"));
-        return enableCheck != nullptr;
+        searchField = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginsSearchField"));
+        searchBtn = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginsSearchButton"));
+        return searchField != nullptr && searchBtn != nullptr
+            && gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_tokei")) != nullptr
+            && gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_gitleaks")) != nullptr
+            && gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_git-cliff")) != nullptr
+            && gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_ripgrep")) != nullptr;
     }));
-    CHECK(enableCheck != nullptr);
+
+    // Live search filters down to matching card only
+    searchField->setProperty("text", QStringLiteral("gitleaks"));
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        return gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_gitleaks")) != nullptr
+            && gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginCard_tokei")) == nullptr;
+    }));
+
+    // Clearing search restores all cards and Configure drawer expands on click
+    searchField->setProperty("text", QStringLiteral(""));
+    QQuickItem* configBtn = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        configBtn = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginConfigureBtn_tokei"));
+        return configBtn != nullptr && configBtn->width() > 0 && configBtn->height() > 0;
+    }));
+    QTest::qWait(50);
+    QQuickItem* drawer = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("pluginConfigDrawer_tokei"));
+    REQUIRE(drawer != nullptr);
+    CHECK_FALSE(drawer->isVisible());
+    QMetaObject::invokeMethod(configBtn, "clicked");
+    REQUIRE(gf::tests::waitUntil([&]() { return drawer->isVisible(); }));
 }
 
 TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[unit][plugins][qml]")
