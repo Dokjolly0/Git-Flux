@@ -119,17 +119,18 @@ TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for all 4 o
         CHECK(asset->expectedSizeBytes > 0);
     }
 
-    // macOS arm64 has no upstream v12.1.2 binary: gracefully absent so SystemPath/CustomPath is selected.
+    // macOS arm64 and Windows arm64 have no upstream v12.1.2 binary: gracefully absent so SystemPath/CustomPath is selected.
     CHECK_FALSE(tokei->findAssetFor(PlatformTarget::MacOsArm64).has_value());
+    CHECK_FALSE(tokei->findAssetFor(PlatformTarget::WindowsArm64).has_value());
 
-    // Gitleaks, git-cliff, and ripgrep ship official prebuilt binaries for all 5 platforms
+    // Gitleaks, git-cliff, and ripgrep ship official prebuilt binaries for all 6 platforms
     for (const auto id : {kGitleaksPluginId, kGitCliffPluginId, kRipgrepPluginId})
     {
         const auto desc = catalog.findPlugin(id);
         REQUIRE(desc.has_value());
         CHECK(desc->origin == PluginOrigin::Official);
-        for (const auto platform : {PlatformTarget::WindowsX64, PlatformTarget::LinuxX64, PlatformTarget::LinuxArm64,
-                                    PlatformTarget::MacOsX64, PlatformTarget::MacOsArm64})
+        for (const auto platform : {PlatformTarget::WindowsX64, PlatformTarget::WindowsArm64, PlatformTarget::LinuxX64,
+                                    PlatformTarget::LinuxArm64, PlatformTarget::MacOsX64, PlatformTarget::MacOsArm64})
         {
             const auto asset = desc->findAssetFor(platform);
             REQUIRE(asset.has_value());

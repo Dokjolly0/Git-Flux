@@ -1,5 +1,6 @@
 #include "desktop/services/plugin_prebuilt_installer.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
+#include "core/shared/env_var.hpp"
 #include "core/shared/id_generator.hpp"
 #include "core/shared/repo_path_safety.hpp"
 #include "core/shared/string_utils.hpp"
@@ -62,10 +63,19 @@ namespace gf::desktop::services
             const plugins::ports::IExternalProcessRunner& runner)
         {
 #ifdef _WIN32
-            if (const auto sysRoot = core::utf8ToPath(std::string("C:/Windows/System32/tar.exe"));
-                std::filesystem::is_regular_file(sysRoot))
+            std::error_code ec;
+            if (const auto sysRootEnv = core::getEnvVar("SystemRoot"); sysRootEnv && !sysRootEnv->empty())
             {
-                return sysRoot;
+                const auto candidate = core::utf8ToPath(*sysRootEnv) / "System32" / "tar.exe";
+                if (candidate.is_absolute() && std::filesystem::is_regular_file(candidate, ec) && !ec)
+                {
+                    return candidate;
+                }
+            }
+            if (const auto fallback = core::utf8ToPath(std::string("C:/Windows/System32/tar.exe"));
+                std::filesystem::is_regular_file(fallback, ec) && !ec)
+            {
+                return fallback;
             }
             if (auto found = runner.findExecutableInPath("tar"))
             {
@@ -310,8 +320,34 @@ namespace gf::desktop::services
         });
     }
 
+    std::vector<std::string> PluginPrebuiltInstaller::buildTarListArguments(
+        const ArchiveKind archiveKind, const std::filesystem::path& archivePath)
+    {
+        return {
+            archiveKind == ArchiveKind::TarGz ? "-tzf" : "-tf",
+            core::pathToUtf8(archivePath)
+        };
+    }
+
+    std::vector<std::string> PluginPrebuiltInstaller::buildTarExtractArguments(
+        const ArchiveKind archiveKind,
+        const std::filesystem::path& archivePath,
+        const std::filesystem::path& extractDir,
+        const std::string_view exactMember)
+    {
+        return {
+            archiveKind == ArchiveKind::TarGz ? "-xzf" : "-xf",
+            core::pathToUtf8(archivePath),
+            "-C",
+            core::pathToUtf8(extractDir),
+            "--",
+            std::string(exactMember)
+        };
+    }
+
     std::expected<std::filesystem::path, PluginError>
-    PluginPrebuiltInstaller::extractSingleBinaryFromArchive(const std::filesystem::path& archivePath,
+    PluginPrebuiltInstaller::extractSingleBinaryFromArchive(const ArchiveKind archiveKind,
+                                                            const std::filesystem::path& archivePath,
                                                             const std::filesystem::path& extractDir,
                                                             const std::string_view expectedMember,
                                                             const std::stop_token stopToken) const
@@ -336,7 +372,7 @@ namespace gf::desktop::services
         // 1. Inspect archive table of contents before extracting anything (Zip-Slip / traversal defense).
         ExternalProcessRequest listReq;
         listReq.executable = tarExe;
-        listReq.arguments = {"-tf", core::pathToUtf8(archivePath)};
+        listReq.arguments = buildTarListArguments(archiveKind, archivePath);
         listReq.timeout = std::chrono::seconds(30);
         listReq.maxOutputBytes = 4U * 1024U * 1024U;
 
@@ -399,14 +435,7 @@ namespace gf::desktop::services
 
         ExternalProcessRequest extractReq;
         extractReq.executable = tarExe;
-        extractReq.arguments = {
-            "-xf",
-            core::pathToUtf8(archivePath),
-            "-C",
-            core::pathToUtf8(extractDir),
-            "--",
-            exactMemberInArchive
-        };
+        extractReq.arguments = buildTarExtractArguments(archiveKind, archivePath, extractDir, exactMemberInArchive);
         extractReq.timeout = std::chrono::seconds(60);
         extractReq.maxOutputBytes = 1024U * 1024U;
 
@@ -532,7 +561,8 @@ namespace gf::desktop::services
                 onProgress(PluginInstallProgress{PluginInstallStage::Extracting, 0, 0});
             }
             auto extracted = extractSingleBinaryFromArchive(
-                downloadedFile, stagingDir / "extracted", asset.binaryRelativePathInArchive, stopToken);
+                asset.archiveKind, downloadedFile, stagingDir / "extracted", asset.binaryRelativePathInArchive,
+                stopToken);
             if (!extracted) return std::unexpected(extracted.error());
             stagedBinary = std::move(*extracted);
         }

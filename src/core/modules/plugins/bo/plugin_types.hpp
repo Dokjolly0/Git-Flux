@@ -110,6 +110,7 @@ namespace gf::plugins::bo
     enum class PlatformTarget
     {
         WindowsX64,
+        WindowsArm64,
         LinuxX64,
         LinuxArm64,
         MacOsX64,
@@ -121,6 +122,8 @@ namespace gf::plugins::bo
     {
 #if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
         return PlatformTarget::WindowsX64;
+#elif defined(_WIN32) && (defined(_M_ARM64) || defined(__aarch64__))
+        return PlatformTarget::WindowsArm64;
 #elif defined(__linux__) && defined(__x86_64__)
         return PlatformTarget::LinuxX64;
 #elif defined(__linux__) && (defined(__aarch64__) || defined(_M_ARM64))
@@ -139,6 +142,7 @@ namespace gf::plugins::bo
         switch (platform)
         {
         case PlatformTarget::WindowsX64: return "windows-x64";
+        case PlatformTarget::WindowsArm64: return "windows-arm64";
         case PlatformTarget::LinuxX64: return "linux-x64";
         case PlatformTarget::LinuxArm64: return "linux-arm64";
         case PlatformTarget::MacOsX64: return "macos-x64";

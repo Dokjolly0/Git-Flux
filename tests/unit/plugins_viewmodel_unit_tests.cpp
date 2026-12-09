@@ -142,6 +142,25 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
     CHECK_FALSE(PluginPrebuiltInstaller::isSafeArchiveMemberName("\\windows\\system32\\cmd.exe"));
     CHECK_FALSE(PluginPrebuiltInstaller::isSafeArchiveMemberName("C:\\tokei.exe"));
 
+    // Explicit -tzf / -xzf flags for TarGz (BusyBox/minimal tar compatibility) vs -tf / -xf for Zip
+    const auto gzList = PluginPrebuiltInstaller::buildTarListArguments(ArchiveKind::TarGz, "/tmp/pkg.tar.gz");
+    REQUIRE(gzList.size() == 2);
+    CHECK(gzList[0] == "-tzf");
+    const auto gzExtract =
+        PluginPrebuiltInstaller::buildTarExtractArguments(ArchiveKind::TarGz, "/tmp/pkg.tar.gz", "/tmp/out", "tokei");
+    REQUIRE(gzExtract.size() == 6);
+    CHECK(gzExtract[0] == "-xzf");
+    CHECK(gzExtract[4] == "--");
+    CHECK(gzExtract[5] == "tokei");
+
+    const auto zipList = PluginPrebuiltInstaller::buildTarListArguments(ArchiveKind::Zip, "/tmp/pkg.zip");
+    REQUIRE(zipList.size() == 2);
+    CHECK(zipList[0] == "-tf");
+    const auto zipExtract = PluginPrebuiltInstaller::buildTarExtractArguments(
+        ArchiveKind::Zip, "/tmp/pkg.zip", "/tmp/out", "gitleaks.exe");
+    REQUIRE(zipExtract.size() == 6);
+    CHECK(zipExtract[0] == "-xf");
+
     TempDirGuard tmp("gf_installer_unit_test");
     StubProcessRunner runner;
     const std::string payload = "MZ-fake-tokei-binary-payload";

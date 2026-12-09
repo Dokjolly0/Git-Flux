@@ -76,6 +76,14 @@ namespace gf::plugins::bl
                 .expectedSizeBytes = 8438883ULL,
             },
             bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsArm64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_arm64.zip",
+                .sha256Hex = "b95f5e4f5c425cedca7ee203d9afd29597e692c4924a12ed42f970537c72cc0f",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "gitleaks.exe",
+                .expectedSizeBytes = 7701820ULL,
+            },
+            bo::PluginReleaseAsset{
                 .platform = bo::PlatformTarget::LinuxX64,
                 .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
                 .sha256Hex = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
@@ -131,6 +139,14 @@ namespace gf::plugins::bl
                 .expectedSizeBytes = 7428304ULL,
             },
             bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsArm64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-pc-windows-msvc.zip",
+                .sha256Hex = "5fb69daea6e47daebd91abbd4c24cfb74c13547c96fa7e5a252f8f7a3c7585aa",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff.exe",
+                .expectedSizeBytes = 6945947ULL,
+            },
+            bo::PluginReleaseAsset{
                 .platform = bo::PlatformTarget::LinuxX64,
                 .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz",
                 .sha256Hex = "24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4",
@@ -184,6 +200,14 @@ namespace gf::plugins::bl
                 .archiveKind = bo::ArchiveKind::Zip,
                 .binaryRelativePathInArchive = "ripgrep-16.0.0-x86_64-pc-windows-msvc/rg.exe",
                 .expectedSizeBytes = 1782487ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsArm64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-pc-windows-msvc.zip",
+                .sha256Hex = "3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-aarch64-pc-windows-msvc/rg.exe",
+                .expectedSizeBytes = 1672586ULL,
             },
             bo::PluginReleaseAsset{
                 .platform = bo::PlatformTarget::LinuxX64,

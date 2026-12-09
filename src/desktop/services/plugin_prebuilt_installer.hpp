@@ -47,6 +47,13 @@ namespace gf::desktop::services
         [[nodiscard]] static bool isSafeArchiveMemberName(std::string_view memberName) noexcept;
         [[nodiscard]] static std::expected<std::string, plugins::bo::PluginError>
         computeFileSha256Hex(const std::filesystem::path& filePath);
+        [[nodiscard]] static std::vector<std::string> buildTarListArguments(
+            plugins::bo::ArchiveKind archiveKind, const std::filesystem::path& archivePath);
+        [[nodiscard]] static std::vector<std::string> buildTarExtractArguments(
+            plugins::bo::ArchiveKind archiveKind,
+            const std::filesystem::path& archivePath,
+            const std::filesystem::path& extractDir,
+            std::string_view exactMember);
 
     private:
         [[nodiscard]] std::expected<void, plugins::bo::PluginError>
@@ -57,7 +64,8 @@ namespace gf::desktop::services
                        std::stop_token stopToken) const;
 
         [[nodiscard]] std::expected<std::filesystem::path, plugins::bo::PluginError>
-        extractSingleBinaryFromArchive(const std::filesystem::path& archivePath,
+        extractSingleBinaryFromArchive(plugins::bo::ArchiveKind archiveKind,
+                                       const std::filesystem::path& archivePath,
                                        const std::filesystem::path& extractDir,
                                        std::string_view expectedMember,
                                        std::stop_token stopToken) const;
