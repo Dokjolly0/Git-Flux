@@ -19,6 +19,10 @@ namespace gf::desktop
 
         Q_PROPERTY(QVariantList plugins READ plugins NOTIFY pluginsChanged)
         Q_PROPERTY(bool hasEnabledCodeStatsPlugin READ hasEnabledCodeStatsPlugin NOTIFY pluginsChanged)
+        Q_PROPERTY(bool hasEnabledSecretScannerPlugin READ hasEnabledSecretScannerPlugin NOTIFY pluginsChanged)
+        Q_PROPERTY(bool hasEnabledChangelogPlugin READ hasEnabledChangelogPlugin NOTIFY pluginsChanged)
+        Q_PROPERTY(bool hasEnabledCodeSearchPlugin READ hasEnabledCodeSearchPlugin NOTIFY pluginsChanged)
+        Q_PROPERTY(bool hasAnyEnabledPlugin READ hasAnyEnabledPlugin NOTIFY pluginsChanged)
         Q_PROPERTY(QString busyPluginId READ busyPluginId NOTIFY installStateChanged)
         Q_PROPERTY(bool isInstalling READ isInstalling NOTIFY installStateChanged)
         Q_PROPERTY(double installProgress READ installProgress NOTIFY installStateChanged)
@@ -34,6 +38,14 @@ namespace gf::desktop
 
         [[nodiscard]] QVariantList plugins() const { return m_plugins; }
         [[nodiscard]] bool hasEnabledCodeStatsPlugin() const noexcept { return m_hasEnabledCodeStatsPlugin; }
+        [[nodiscard]] bool hasEnabledSecretScannerPlugin() const noexcept { return m_hasEnabledSecretScannerPlugin; }
+        [[nodiscard]] bool hasEnabledChangelogPlugin() const noexcept { return m_hasEnabledChangelogPlugin; }
+        [[nodiscard]] bool hasEnabledCodeSearchPlugin() const noexcept { return m_hasEnabledCodeSearchPlugin; }
+        [[nodiscard]] bool hasAnyEnabledPlugin() const noexcept
+        {
+            return m_hasEnabledCodeStatsPlugin || m_hasEnabledSecretScannerPlugin
+                || m_hasEnabledChangelogPlugin || m_hasEnabledCodeSearchPlugin;
+        }
         [[nodiscard]] QString busyPluginId() const { return m_busyPluginId; }
         [[nodiscard]] bool isInstalling() const noexcept { return !m_busyPluginId.isEmpty(); }
         [[nodiscard]] double installProgress() const noexcept { return m_installProgress; }
@@ -51,6 +63,9 @@ namespace gf::desktop
         Q_INVOKABLE void setTokeiOptions(const QString& excludePatterns,
                                          bool includeHidden,
                                          const QString& sortBy);
+        Q_INVOKABLE void setGitleaksOptions(const QString& defaultScope, bool redactSecrets);
+        Q_INVOKABLE void setGitCliffOptions(const QString& defaultScope, bool stripHeader);
+        Q_INVOKABLE void setRipgrepOptions(const QString& defaultGlobs, bool includeHidden, int maxResults);
         Q_INVOKABLE void clearFeedback();
 
     signals:
@@ -68,6 +83,9 @@ namespace gf::desktop
 
         QVariantList m_plugins;
         bool m_hasEnabledCodeStatsPlugin = false;
+        bool m_hasEnabledSecretScannerPlugin = false;
+        bool m_hasEnabledChangelogPlugin = false;
+        bool m_hasEnabledCodeSearchPlugin = false;
         QString m_busyPluginId;
         double m_installProgress = 0.0;
         QString m_installStageText;

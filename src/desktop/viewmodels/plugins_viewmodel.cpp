@@ -71,12 +71,21 @@ namespace gf::desktop
         QVariantList list;
         list.reserve(static_cast<qsizetype>(states.size()));
         bool hasCodeStats = false;
+        bool hasSecretScanner = false;
+        bool hasChangelog = false;
+        bool hasCodeSearch = false;
 
         for (const auto& s : states)
         {
-            if (s.descriptor.capability == PluginCapability::CodeStats && s.config.enabled && s.isReady())
+            if (s.config.enabled && s.isReady())
             {
-                hasCodeStats = true;
+                switch (s.descriptor.capability)
+                {
+                case PluginCapability::CodeStats: hasCodeStats = true; break;
+                case PluginCapability::SecretScanner: hasSecretScanner = true; break;
+                case PluginCapability::ChangelogGenerator: hasChangelog = true; break;
+                case PluginCapability::CodeSearch: hasCodeSearch = true; break;
+                }
             }
 
             QVariantMap item;
@@ -120,11 +129,38 @@ namespace gf::desktop
                     plugins::bo::toCode(opts.sortBy).data(),
                     static_cast<qsizetype>(plugins::bo::toCode(opts.sortBy).size()));
             }
+            else if (s.descriptor.id == plugins::bo::kGitleaksPluginId)
+            {
+                const auto opts = PluginSettingsCodec::extractSecretScanOptions(s.config);
+                item[QStringLiteral("defaultScope")] = QString::fromLatin1(
+                    plugins::bo::toCode(opts.scope).data(),
+                    static_cast<qsizetype>(plugins::bo::toCode(opts.scope).size()));
+                item[QStringLiteral("redactSecrets")] = opts.redactSecrets;
+            }
+            else if (s.descriptor.id == plugins::bo::kGitCliffPluginId)
+            {
+                const auto opts = PluginSettingsCodec::extractChangelogOptions(s.config);
+                item[QStringLiteral("defaultScope")] = QString::fromLatin1(
+                    plugins::bo::toCode(opts.scope).data(),
+                    static_cast<qsizetype>(plugins::bo::toCode(opts.scope).size()));
+                item[QStringLiteral("stripHeader")] = opts.stripHeader;
+            }
+            else if (s.descriptor.id == plugins::bo::kRipgrepPluginId)
+            {
+                const auto opts = PluginSettingsCodec::extractCodeSearchOptions(s.config);
+                item[QStringLiteral("defaultGlobs")] =
+                    QString::fromStdString(PluginSettingsCodec::formatExcludePatterns(opts.globFilters));
+                item[QStringLiteral("includeHidden")] = opts.includeHidden;
+                item[QStringLiteral("maxResults")] = static_cast<int>(opts.maxResults);
+            }
             list.append(std::move(item));
         }
 
         m_plugins = std::move(list);
         m_hasEnabledCodeStatsPlugin = hasCodeStats;
+        m_hasEnabledSecretScannerPlugin = hasSecretScanner;
+        m_hasEnabledChangelogPlugin = hasChangelog;
+        m_hasEnabledCodeSearchPlugin = hasCodeSearch;
         emit pluginsChanged();
     }
 
@@ -334,6 +370,69 @@ namespace gf::desktop
             includeHidden ? "true" : "false");
         auto r3 = m_managerService.setPluginOption(
             plugins::bo::kTokeiPluginId, plugins::bl::option_keys::kTokeiSortBy, plugins::bo::toCode(parsedSort));
+
+        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
+        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
+        else if (!r3) setFeedback(QString::fromStdString(r3.error().message), {});
+        else clearFeedback();
+
+        refresh();
+    }
+
+    void PluginsViewModel::setGitleaksOptions(const QString& defaultScope, const bool redactSecrets)
+    {
+        const auto parsedScope =
+            plugins::bo::parseSecretScanScope(defaultScope.toStdString()).value_or(plugins::bo::SecretScanScope::WorkingTree);
+
+        auto r1 = m_managerService.setPluginOption(
+            plugins::bo::kGitleaksPluginId, plugins::bl::option_keys::kGitleaksDefaultScope,
+            plugins::bo::toCode(parsedScope));
+        auto r2 = m_managerService.setPluginOption(
+            plugins::bo::kGitleaksPluginId, plugins::bl::option_keys::kGitleaksRedactSecrets,
+            redactSecrets ? "true" : "false");
+
+        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
+        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
+        else clearFeedback();
+
+        refresh();
+    }
+
+    void PluginsViewModel::setGitCliffOptions(const QString& defaultScope, const bool stripHeader)
+    {
+        const auto parsedScope =
+            plugins::bo::parseChangelogScope(defaultScope.toStdString()).value_or(plugins::bo::ChangelogScope::Unreleased);
+
+        auto r1 = m_managerService.setPluginOption(
+            plugins::bo::kGitCliffPluginId, plugins::bl::option_keys::kGitCliffDefaultScope,
+            plugins::bo::toCode(parsedScope));
+        auto r2 = m_managerService.setPluginOption(
+            plugins::bo::kGitCliffPluginId, plugins::bl::option_keys::kGitCliffStripHeader,
+            stripHeader ? "true" : "false");
+
+        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
+        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
+        else clearFeedback();
+
+        refresh();
+    }
+
+    void PluginsViewModel::setRipgrepOptions(const QString& defaultGlobs,
+                                             const bool includeHidden,
+                                             const int maxResults)
+    {
+        const std::string normalizedGlobs =
+            PluginSettingsCodec::formatExcludePatterns(PluginSettingsCodec::parseExcludePatterns(defaultGlobs.toStdString()));
+        const int clampedMax = std::clamp(maxResults, 50, 5000);
+
+        auto r1 = m_managerService.setPluginOption(
+            plugins::bo::kRipgrepPluginId, plugins::bl::option_keys::kRipgrepDefaultGlobs, normalizedGlobs);
+        auto r2 = m_managerService.setPluginOption(
+            plugins::bo::kRipgrepPluginId, plugins::bl::option_keys::kRipgrepIncludeHidden,
+            includeHidden ? "true" : "false");
+        auto r3 = m_managerService.setPluginOption(
+            plugins::bo::kRipgrepPluginId, plugins::bl::option_keys::kRipgrepMaxResults,
+            std::to_string(clampedMax));
 
         if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
         else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});

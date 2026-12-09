@@ -1,15 +1,24 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/changelog_service.hpp"
+#include "core/modules/plugins/bl/code_search_service.hpp"
 #include "core/modules/plugins/bl/code_stats_service.hpp"
+#include "core/modules/plugins/bl/git_cliff_adapter.hpp"
+#include "core/modules/plugins/bl/gitleaks_secret_scanner_adapter.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "core/modules/plugins/bl/ripgrep_code_search_adapter.hpp"
+#include "core/modules/plugins/bl/secret_scan_service.hpp"
 #include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/plugin_prebuilt_installer.hpp"
 #include "desktop/services/qt_path.hpp"
+#include "desktop/viewmodels/changelog_viewmodel.hpp"
+#include "desktop/viewmodels/code_search_viewmodel.hpp"
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/plugins_viewmodel.hpp"
+#include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "infrastructure/process/native_external_process_runner.hpp"
 #include "support/fake_settings_store.hpp"
 #include "support/qt_test_app.hpp"
@@ -249,8 +258,9 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
     PluginsViewModel vm(manager, installer);
 
-    REQUIRE(vm.plugins().size() == 1);
+    REQUIRE(vm.plugins().size() == 4);
     CHECK_FALSE(vm.hasEnabledCodeStatsPlugin());
+    CHECK_FALSE(vm.hasAnyEnabledPlugin());
 
     // Async install completes and auto-enables CodeStats capability
     vm.installPlugin(QStringLiteral("tokei"));
@@ -340,4 +350,98 @@ TEST_CASE("CodeStatsViewModel analyzes asynchronously, filters, sorts, and handl
     REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isAnalyzing(); }));
     CHECK(vm.repositoryName() == QStringLiteral("RepoB"));
     CHECK(vm.hasReport());
+}
+
+TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel execute asynchronously",
+          "[viewmodel][plugins][gitleaks][git-cliff][ripgrep]")
+{
+    gf::tests::ensureQtApp();
+
+    TempDirGuard tmp("gf_new_plugins_vms_test");
+    const auto fakeBin = tmp.root / "plugin.exe";
+    {
+        std::ofstream ofs(fakeBin, std::ios::binary);
+        ofs << "bin";
+    }
+
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    StubProcessRunner runner;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+
+    // 1. SecretScanViewModel (Gitleaks)
+    {
+        GitleaksSecretScannerAdapter adapter(runner);
+        SecretScanService svc(manager, {&adapter});
+        SecretScanViewModel vm(svc);
+
+        REQUIRE(manager.recordManagedInstall(kGitleaksPluginId, "8.30.1", fakeBin).has_value());
+        runner.jsonOutput = R"([
+            {"RuleID":"aws-key","Description":"AWS Access Key","File":"app/env.txt","StartLine":4,"EndLine":4,"Secret":"AKIA1234567890ABCDEF","Commit":"1234567890abcdef","Author":"Bob","Date":"2026-12-08","Entropy":3.9}
+        ])";
+
+        vm.scanRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
+        REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isScanning(); }));
+        REQUIRE(vm.hasReport());
+        CHECK(vm.totalFindings() == 1);
+        CHECK(vm.affectedFiles() == 1);
+        REQUIRE(vm.findings().size() == 1);
+        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("ruleId")).toString() == QStringLiteral("aws-key"));
+
+        vm.setFilterText(QStringLiteral("nomatch"));
+        CHECK(vm.findings().isEmpty());
+        vm.setFilterText(QStringLiteral("env.txt"));
+        CHECK(vm.findings().size() == 1);
+    }
+
+    // 2. ChangelogViewModel (git-cliff)
+    {
+        GitCliffAdapter adapter(runner);
+        ChangelogService svc(manager, {&adapter});
+        ChangelogViewModel vm(svc);
+
+        REQUIRE(manager.recordManagedInstall(kGitCliffPluginId, "2.14.2", fakeBin).has_value());
+        runner.jsonOutput = "## [0.3.0]\n\n### Features\n- Add official plugins\n";
+
+        vm.generateForRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
+        REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isGenerating(); }));
+        REQUIRE(vm.hasReport());
+        CHECK(vm.markdown().contains(QStringLiteral("Add official plugins")));
+        CHECK_FALSE(vm.saveToRepository(QStringLiteral("../escape.md")));
+        CHECK(vm.saveToRepository(QStringLiteral("CHANGELOG.md")));
+        CHECK(std::filesystem::is_regular_file(tmp.root / "CHANGELOG.md"));
+    }
+
+    // 3. CodeSearchViewModel (ripgrep) — multi-repo search & highlight slicing
+    {
+        RipgrepCodeSearchAdapter adapter(runner);
+        CodeSearchService svc(manager, {&adapter});
+        CodeSearchViewModel vm(svc);
+
+        REQUIRE(manager.recordManagedInstall(kRipgrepPluginId, "16.0.0", fakeBin).has_value());
+        runner.jsonOutput =
+            R"({"type":"match","data":{"path":{"text":"src/main.cpp"},"lines":{"text":"return findPlugin(id);\n"},"line_number":15,"submatches":[{"match":{"text":"findPlugin"},"start":7,"end":17}]}})"
+            "\n";
+
+        QVariantList targets;
+        QVariantMap t1;
+        t1[QStringLiteral("path")] = pathToQString(tmp.root);
+        t1[QStringLiteral("name")] = QStringLiteral("RepoOne");
+        targets.append(t1);
+        QVariantMap t2;
+        t2[QStringLiteral("path")] = pathToQString(tmp.root);
+        t2[QStringLiteral("name")] = QStringLiteral("RepoTwo");
+        targets.append(t2);
+
+        vm.search(QStringLiteral("findPlugin"), targets);
+        REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isSearching(); }));
+        REQUIRE(vm.hasReport());
+        CHECK(vm.searchedRepositories() == 2);
+        CHECK(vm.totalMatches() == 2);
+        REQUIRE(vm.matches().size() == 2);
+        const auto m0 = vm.matches().at(0).toMap();
+        CHECK(m0.value(QStringLiteral("prefix")).toString() == QStringLiteral("return "));
+        CHECK(m0.value(QStringLiteral("matchText")).toString() == QStringLiteral("findPlugin"));
+        CHECK(m0.value(QStringLiteral("suffix")).toString() == QStringLiteral("(id);"));
+    }
 }

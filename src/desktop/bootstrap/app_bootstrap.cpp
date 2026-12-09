@@ -82,6 +82,9 @@ namespace gf::desktop
         //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
         m_sessionLayoutVm.reset();
         m_batchOperationsVm.reset();
+        m_codeSearchVm.reset();
+        m_changelogVm.reset();
+        m_secretScanVm.reset();
         m_codeStatsVm.reset();
         m_pluginsVm.reset();
         m_workspaceSessionVm.reset();
@@ -243,10 +246,25 @@ namespace gf::desktop
         m_tokeiAdapter = std::make_unique<plugins::bl::TokeiCodeStatsAdapter>(*m_externalProcessRunner);
         m_codeStatsService = std::make_unique<plugins::bl::CodeStatsService>(
             *m_pluginManagerService, std::vector<const plugins::ports::ICodeStatsProvider*>{m_tokeiAdapter.get()});
+        m_gitleaksAdapter = std::make_unique<plugins::bl::GitleaksSecretScannerAdapter>(*m_externalProcessRunner);
+        m_secretScanService = std::make_unique<plugins::bl::SecretScanService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::ISecretScannerProvider*>{m_gitleaksAdapter.get()});
+        m_gitCliffAdapter = std::make_unique<plugins::bl::GitCliffAdapter>(*m_externalProcessRunner);
+        m_changelogService = std::make_unique<plugins::bl::ChangelogService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::IChangelogGeneratorProvider*>{m_gitCliffAdapter.get()});
+        m_ripgrepAdapter = std::make_unique<plugins::bl::RipgrepCodeSearchAdapter>(*m_externalProcessRunner);
+        m_codeSearchService = std::make_unique<plugins::bl::CodeSearchService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::ICodeSearchProvider*>{m_ripgrepAdapter.get()});
         m_pluginInstaller = std::make_unique<services::PluginPrebuiltInstaller>(
             pluginsRoot, *m_externalProcessRunner);
         m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);
         m_codeStatsVm = std::make_unique<CodeStatsViewModel>(*m_codeStatsService);
+        m_secretScanVm = std::make_unique<SecretScanViewModel>(*m_secretScanService);
+        m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
+        m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
@@ -310,6 +328,12 @@ namespace gf::desktop
                                                      "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<CodeStatsViewModel>("GitFlux.Desktop", 1, 0, "CodeStatsViewModel",
                                                        "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<SecretScanViewModel>("GitFlux.Desktop", 1, 0, "SecretScanViewModel",
+                                                        "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<ChangelogViewModel>("GitFlux.Desktop", 1, 0, "ChangelogViewModel",
+                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<CodeSearchViewModel>("GitFlux.Desktop", 1, 0, "CodeSearchViewModel",
+                                                        "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
                                                            "ViewModel managed by bootstrap");
 
@@ -337,6 +361,9 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
         rootCtx->setContextProperty(QStringLiteral("pluginsVm"), m_pluginsVm.get());
         rootCtx->setContextProperty(QStringLiteral("codeStatsVm"), m_codeStatsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
+        rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());
+        rootCtx->setContextProperty(QStringLiteral("codeSearchVm"), m_codeSearchVm.get());
         rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
@@ -433,6 +460,21 @@ namespace gf::desktop
     CodeStatsViewModel& AppBootstrap::codeStatsViewModel() noexcept
     {
         return *m_codeStatsVm;
+    }
+
+    SecretScanViewModel& AppBootstrap::secretScanViewModel() noexcept
+    {
+        return *m_secretScanVm;
+    }
+
+    ChangelogViewModel& AppBootstrap::changelogViewModel() noexcept
+    {
+        return *m_changelogVm;
+    }
+
+    CodeSearchViewModel& AppBootstrap::codeSearchViewModel() noexcept
+    {
+        return *m_codeSearchVm;
     }
 
     settings::bl::SettingsService& AppBootstrap::settingsService() noexcept

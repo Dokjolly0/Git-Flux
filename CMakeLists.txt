@@ -347,6 +347,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/settings_viewmodel.cpp
             src/desktop/viewmodels/plugins_viewmodel.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
+            src/desktop/viewmodels/secret_scan_viewmodel.cpp
+            src/desktop/viewmodels/changelog_viewmodel.cpp
+            src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/plugin_prebuilt_installer.cpp
