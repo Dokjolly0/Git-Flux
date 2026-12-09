@@ -1,10 +1,18 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/changelog_service.hpp"
+#include "core/modules/plugins/bl/code_search_service.hpp"
 #include "core/modules/plugins/bl/code_stats_service.hpp"
+#include "core/modules/plugins/bl/git_cliff_adapter.hpp"
+#include "core/modules/plugins/bl/gitleaks_json_parser.hpp"
+#include "core/modules/plugins/bl/gitleaks_secret_scanner_adapter.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
+#include "core/modules/plugins/bl/ripgrep_code_search_adapter.hpp"
+#include "core/modules/plugins/bl/ripgrep_json_parser.hpp"
+#include "core/modules/plugins/bl/secret_scan_service.hpp"
 #include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "core/modules/plugins/bl/tokei_json_parser.hpp"
 #include "core/shared/utf8_path.hpp"
@@ -87,11 +95,12 @@ namespace
     };
 } // namespace
 
-TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for Tokei", "[unit][plugins][catalog]")
+TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for all 4 official plugins",
+          "[unit][plugins][catalog]")
 {
     OfficialPluginCatalog catalog;
     const auto list = catalog.listPlugins();
-    REQUIRE(list.size() == 1);
+    REQUIRE(list.size() == 4);
 
     const auto tokei = catalog.findPlugin(kTokeiPluginId);
     REQUIRE(tokei.has_value());
@@ -112,6 +121,25 @@ TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for Tokei",
 
     // macOS arm64 has no upstream v12.1.2 binary: gracefully absent so SystemPath/CustomPath is selected.
     CHECK_FALSE(tokei->findAssetFor(PlatformTarget::MacOsArm64).has_value());
+
+    // Gitleaks, git-cliff, and ripgrep ship official prebuilt binaries for all 5 platforms
+    for (const auto id : {kGitleaksPluginId, kGitCliffPluginId, kRipgrepPluginId})
+    {
+        const auto desc = catalog.findPlugin(id);
+        REQUIRE(desc.has_value());
+        CHECK(desc->origin == PluginOrigin::Official);
+        for (const auto platform : {PlatformTarget::WindowsX64, PlatformTarget::LinuxX64, PlatformTarget::LinuxArm64,
+                                    PlatformTarget::MacOsX64, PlatformTarget::MacOsArm64})
+        {
+            const auto asset = desc->findAssetFor(platform);
+            REQUIRE(asset.has_value());
+            CHECK(asset->downloadUrl.starts_with("https://github.com/"));
+            CHECK(asset->sha256Hex.size() == 64);
+            CHECK(asset->expectedSizeBytes > 0);
+            CHECK_FALSE(asset->binaryRelativePathInArchive.empty());
+        }
+    }
+
     CHECK_FALSE(catalog.findPlugin("unknown").has_value());
 }
 
@@ -135,7 +163,7 @@ TEST_CASE("PluginManagerService enforces Official-only policy gate", "[unit][plu
     // listPlugins filters out ThirdParty plugins
     const auto listed = manager.listPlugins();
     REQUIRE(listed.has_value());
-    REQUIRE(listed->size() == 1);
+    REQUIRE(listed->size() == 4);
     CHECK((*listed)[0].descriptor.id == kTokeiPluginId);
 
     // Direct operations on a ThirdParty plugin fail explicitly with ThirdPartyPluginsDisabled
@@ -381,4 +409,191 @@ TEST_CASE("TokeiCodeStatsAdapter builds safe arguments and CodeStatsService form
     CHECK(md.find("### Code Statistics — GitFlux") != std::string::npos);
     CHECK(md.find("| Rust | 1 | 120 | 10 | 5 | 135 | 100.0% |") != std::string::npos);
     CHECK(md.find("| **Total** | **1** | **120**") != std::string::npos);
+}
+
+TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter builds safe CLI args",
+          "[unit][plugins][gitleaks]")
+{
+    constexpr std::string_view kReport = R"json([
+        {
+            "RuleID": "github-pat",
+            "Description": "GitHub Personal Access Token",
+            "File": "src/config.env",
+            "StartLine": 12,
+            "EndLine": 12,
+            "Secret": "ghp_1234567890abcdef1234567890",
+            "Commit": "abcdef1234567890",
+            "Author": "Alice",
+            "Date": "2026-12-08T10:00:00Z",
+            "Entropy": 4.25
+        }
+    ])json";
+
+    const auto masked = GitleaksJsonParser::parse(kReport, true);
+    REQUIRE(masked.has_value());
+    REQUIRE(masked->size() == 1);
+    CHECK((*masked)[0].ruleId == "github-pat");
+    CHECK((*masked)[0].file == "src/config.env");
+    CHECK((*masked)[0].startLine == 12);
+    CHECK((*masked)[0].secretPreview.starts_with("ghp"));
+    CHECK((*masked)[0].secretPreview.ends_with("890"));
+    CHECK((*masked)[0].secretPreview.find("1234567890") == std::string::npos);
+    CHECK((*masked)[0].entropy == Catch::Approx(4.25));
+
+    // Empty / null reports produce 0 findings cleanly
+    CHECK(GitleaksJsonParser::parse("[]", true)->empty());
+    CHECK(GitleaksJsonParser::parse("null", true)->empty());
+    CHECK(GitleaksJsonParser::parse("", true)->empty());
+    CHECK_FALSE(GitleaksJsonParser::parse("{bad}").has_value());
+
+    // CLI argument construction for all 3 scopes with `--` before repo path
+    const auto stagedArgs = GitleaksSecretScannerAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/-repo"), gf::core::utf8ToPath("/tmp/rep.json"),
+        SecretScanOptions{SecretScanScope::Staged, true});
+    REQUIRE(stagedArgs.has_value());
+    CHECK((*stagedArgs)[0] == "git");
+    CHECK((*stagedArgs)[1] == "--staged");
+    CHECK(std::ranges::find(*stagedArgs, "--redact") != stagedArgs->end());
+    CHECK((*stagedArgs)[stagedArgs->size() - 2] == "--");
+    CHECK((*stagedArgs).back() == "/tmp/-repo");
+
+    const auto dirArgs = GitleaksSecretScannerAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"),
+        SecretScanOptions{SecretScanScope::WorkingTree, false});
+    REQUIRE(dirArgs.has_value());
+    CHECK((*dirArgs)[0] == "dir");
+    CHECK(std::ranges::find(*dirArgs, "--redact") == dirArgs->end());
+
+    // End-to-end via SecretScanService
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    MockExternalProcessRunner runner;
+    TempFileGuard glBin("gf_gitleaks_bin", "gitleaks.exe");
+    runner.nextResult = ExternalProcessResult{0, std::string(kReport), "", 21};
+
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kGitleaksPluginId, "8.30.1", glBin.file).has_value());
+    GitleaksSecretScannerAdapter adapter(runner);
+    SecretScanService svc(manager, {&adapter});
+
+    const auto scanRes = svc.scanRepository(gf::core::utf8ToPath("/tmp/repo"));
+    REQUIRE(scanRes.has_value());
+    REQUIRE(scanRes->findings.size() == 1);
+    const std::string md = SecretScanService::formatReportAsMarkdown(*scanRes, "GitFlux");
+    CHECK(md.find("### Secret Scan Report — GitFlux") != std::string::npos);
+    CHECK(md.find("`github-pat`") != std::string::npos);
+}
+
+TEST_CASE("GitCliffAdapter validates tag arguments and ChangelogService writes safely inside repo",
+          "[unit][plugins][git-cliff]")
+{
+    // Leading '-' tag is rejected (argument injection defense)
+    const auto badTag = GitCliffAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), ChangelogOptions{ChangelogScope::Unreleased, "--output=/etc/evil", false});
+    REQUIRE_FALSE(badTag.has_value());
+    CHECK(badTag.error().code == PluginErrorCode::InvalidArgument);
+
+    const auto goodArgs = GitCliffAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), ChangelogOptions{ChangelogScope::LatestTag, "v1.2.0", true});
+    REQUIRE(goodArgs.has_value());
+    CHECK((*goodArgs)[0] == "--repository");
+    CHECK((*goodArgs)[2] == "--latest");
+    CHECK(std::ranges::find(*goodArgs, "--tag") != goodArgs->end());
+    CHECK(std::ranges::find(*goodArgs, "v1.2.0") != goodArgs->end());
+    CHECK(std::ranges::find(*goodArgs, "--strip") != goodArgs->end());
+
+    // Service + safe file write
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    MockExternalProcessRunner runner;
+    TempFileGuard cliffBin("gf_cliff_bin", "git-cliff.exe");
+    runner.nextResult = ExternalProcessResult{0, "## [1.2.0]\n\n### Features\n- Add plugins\n", "", 9};
+
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kGitCliffPluginId, "2.14.2", cliffBin.file).has_value());
+    GitCliffAdapter adapter(runner);
+    ChangelogService svc(manager, {&adapter});
+
+    const auto report = svc.generateChangelog(cliffBin.dir);
+    REQUIRE(report.has_value());
+    CHECK(report->markdown.find("### Features") != std::string::npos);
+
+    // Path traversal outside repo is refused
+    const auto unsafeWrite = ChangelogService::writeToRepositoryFile(cliffBin.dir, "../escape.md", report->markdown);
+    REQUIRE_FALSE(unsafeWrite.has_value());
+    CHECK(unsafeWrite.error().code == PluginErrorCode::InvalidArgument);
+
+    // Safe relative path writes inside repo
+    const auto okWrite = ChangelogService::writeToRepositoryFile(cliffBin.dir, "CHANGELOG.md", report->markdown);
+    REQUIRE(okWrite.has_value());
+    CHECK(std::filesystem::is_regular_file(*okWrite));
+}
+
+TEST_CASE("RipgrepJsonParser parses NDJSON matches and CodeSearchService aggregates multi-repo search",
+          "[unit][plugins][ripgrep]")
+{
+    const std::string ndjson =
+        R"({"type":"begin","data":{"path":{"text":"/tmp/repoA/src/main.cpp"}}})" "\n"
+        R"({"type":"match","data":{"path":{"text":"/tmp/repoA/src/main.cpp"},"lines":{"text":"int main() { return 0; }\n"},"line_number":42,"absolute_offset":100,"submatches":[{"match":{"text":"main"},"start":4,"end":8}]}})" "\n"
+        R"({"type":"match","data":{"path":{"text":"/tmp/repoA/src/app.cpp"},"lines":{"text":"// call main()\r\n"},"line_number":7,"absolute_offset":20,"submatches":[{"match":{"text":"main"},"start":8,"end":12}]}})" "\n"
+        R"({"type":"end","data":{"path":{"text":"/tmp/repoA/src/main.cpp"}}})" "\n";
+
+    const auto parsed = RipgrepJsonParser::parse(ndjson, gf::core::utf8ToPath("/tmp/repoA"), "RepoA", 10);
+    REQUIRE(parsed.has_value());
+    CHECK_FALSE(parsed->truncated);
+    CHECK(parsed->matchedFiles == 2);
+    REQUIRE(parsed->matches.size() == 2);
+    CHECK(parsed->matches[0].filePath == "src/main.cpp");
+    CHECK(parsed->matches[0].lineNumber == 42);
+    CHECK(parsed->matches[0].column == 5);
+    CHECK(parsed->matches[0].matchStart == 4);
+    CHECK(parsed->matches[0].matchLength == 4);
+    CHECK(parsed->matches[0].lineText == "int main() { return 0; }");
+
+    // Truncation cap works
+    const auto capped = RipgrepJsonParser::parse(ndjson, gf::core::utf8ToPath("/tmp/repoA"), "RepoA", 1);
+    REQUIRE(capped.has_value());
+    CHECK(capped->truncated);
+    CHECK(capped->matches.size() == 1);
+
+    // Argument safety: query starting with '-' follows '--'
+    CodeSearchOptions opts;
+    opts.query = "--version";
+    opts.caseSensitive = true;
+    opts.wholeWord = true;
+    opts.globFilters = {"*.cpp", "!build/**"};
+    const auto args = RipgrepCodeSearchAdapter::buildArguments(gf::core::utf8ToPath("/tmp/repoA"), opts);
+    REQUIRE(args.has_value());
+    REQUIRE(args->size() >= 3);
+    CHECK((*args)[args->size() - 3] == "--");
+    CHECK((*args)[args->size() - 2] == "--version");
+    CHECK((*args)[args->size() - 1] == "/tmp/repoA");
+
+    // Multi-repo aggregation + exit code 1 (no matches) is NOT an error
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    MockExternalProcessRunner runner;
+    TempFileGuard rgBin("gf_rg_bin", "rg.exe");
+    runner.nextResult = ExternalProcessResult{0, ndjson, "", 5};
+
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kRipgrepPluginId, "16.0.0", rgBin.file).has_value());
+    RipgrepCodeSearchAdapter adapter(runner);
+    CodeSearchService svc(manager, {&adapter});
+
+    CodeSearchOptions searchOpts;
+    searchOpts.query = "main";
+    searchOpts.maxResults = 10;
+    const auto multiRes = svc.searchRepositories(
+        {{gf::core::utf8ToPath("/tmp/repoA"), "RepoA"}, {gf::core::utf8ToPath("/tmp/repoB"), "RepoB"}},
+        searchOpts);
+    REQUIRE(multiRes.has_value());
+    CHECK(multiRes->searchedRepositories == 2);
+    CHECK(multiRes->matches.size() == 4);
+
+    // Exit code 1 -> empty report, no error
+    runner.nextResult = ExternalProcessResult{1, "", "", 2};
+    const auto emptyRes = svc.searchRepositories({{gf::core::utf8ToPath("/tmp/repoA"), "RepoA"}}, searchOpts);
+    REQUIRE(emptyRes.has_value());
+    CHECK(emptyRes->matches.empty());
 }

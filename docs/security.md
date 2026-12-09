@@ -125,8 +125,14 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   without a shell (`CreateProcessW` inside a Win32 Job Object on Windows; `posix_spawn` with its own process group on
   POSIX), enforces output size caps (`maxOutputBytes`) and timeouts, and terminates the entire child process tree on
   `std::stop_token` cancellation.
-- **Argument injection defense:** `TokeiCodeStatsAdapter` rejects control characters in `--exclude` patterns and
-  always passes `--` before the repository path so paths starting with `-` are never parsed as options.
+- **Argument injection defense:** `TokeiCodeStatsAdapter`, `GitleaksSecretScannerAdapter`, and
+  `RipgrepCodeSearchAdapter` reject control characters in patterns/globs and always pass `--` before queries and
+  repository paths so values starting with `-` are never parsed as options. `GitCliffAdapter` refuses `--tag` values
+  starting with `-` or containing whitespace/control characters, and `ChangelogService::writeToRepositoryFile`
+  validates the destination file through `core::resolvePathInsideRepo(..., RepoSymlinkPolicy::RejectAll)`.
+- **Secret redaction & temporary report hygiene (`GitleaksSecretScannerAdapter`):** Gitleaks runs with `--redact` by
+  default, writes its JSON report to a unique temporary file removed unconditionally via an RAII guard on scope exit,
+  and `GitleaksJsonParser` masks any non-redacted secret preview before returning findings.
 - **Verified precompiled binary installer (`PluginPrebuiltInstaller`):**
   - Accepts only `https://` URLs on port 443 for allowlisted official hosts (`github.com`,
     `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) and validates every HTTP redirect hop

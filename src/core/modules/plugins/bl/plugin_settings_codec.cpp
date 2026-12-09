@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 
 namespace gf::plugins::bl
 {
@@ -290,6 +291,63 @@ namespace gf::plugins::bl
             if (const auto parsed = bo::parseCodeStatsSortBy(it->second))
             {
                 opts.sortBy = *parsed;
+            }
+        }
+        return opts;
+    }
+
+    bo::SecretScanOptions PluginSettingsCodec::extractSecretScanOptions(const bo::PluginUserConfig& config)
+    {
+        bo::SecretScanOptions opts;
+        if (const auto it = config.options.find(option_keys::kGitleaksDefaultScope); it != config.options.end())
+        {
+            if (const auto parsed = bo::parseSecretScanScope(it->second))
+            {
+                opts.scope = *parsed;
+            }
+        }
+        if (const auto it = config.options.find(option_keys::kGitleaksRedactSecrets); it != config.options.end())
+        {
+            opts.redactSecrets = parseBool(it->second, true);
+        }
+        return opts;
+    }
+
+    bo::ChangelogOptions PluginSettingsCodec::extractChangelogOptions(const bo::PluginUserConfig& config)
+    {
+        bo::ChangelogOptions opts;
+        if (const auto it = config.options.find(option_keys::kGitCliffDefaultScope); it != config.options.end())
+        {
+            if (const auto parsed = bo::parseChangelogScope(it->second))
+            {
+                opts.scope = *parsed;
+            }
+        }
+        if (const auto it = config.options.find(option_keys::kGitCliffStripHeader); it != config.options.end())
+        {
+            opts.stripHeader = parseBool(it->second, false);
+        }
+        return opts;
+    }
+
+    bo::CodeSearchOptions PluginSettingsCodec::extractCodeSearchOptions(const bo::PluginUserConfig& config)
+    {
+        bo::CodeSearchOptions opts;
+        if (const auto it = config.options.find(option_keys::kRipgrepIncludeHidden); it != config.options.end())
+        {
+            opts.includeHidden = parseBool(it->second, false);
+        }
+        if (const auto it = config.options.find(option_keys::kRipgrepDefaultGlobs); it != config.options.end())
+        {
+            opts.globFilters = parseExcludePatterns(it->second);
+        }
+        if (const auto it = config.options.find(option_keys::kRipgrepMaxResults); it != config.options.end())
+        {
+            std::size_t val = 0;
+            const auto [ptr, ec] = std::from_chars(it->second.data(), it->second.data() + it->second.size(), val);
+            if (ec == std::errc{} && ptr == it->second.data() + it->second.size())
+            {
+                opts.maxResults = std::clamp<std::size_t>(val, 50, 5000);
             }
         }
         return opts;

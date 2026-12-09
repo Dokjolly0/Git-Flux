@@ -54,6 +54,171 @@ namespace gf::plugins::bl
         };
 
         plugins_.push_back(std::move(tokei));
+
+        // 2. Gitleaks — Secret & credential scanner (v8.30.1)
+        bo::PluginDescriptor gitleaks;
+        gitleaks.id = std::string(bo::kGitleaksPluginId);
+        gitleaks.displayName = "Gitleaks";
+        gitleaks.summary = "Detect hardcoded secrets, API keys, and tokens in staged changes, working tree, or Git history.";
+        gitleaks.homepageUrl = "https://github.com/gitleaks/gitleaks";
+        gitleaks.license = "MIT";
+        gitleaks.origin = bo::PluginOrigin::Official;
+        gitleaks.capability = bo::PluginCapability::SecretScanner;
+        gitleaks.executableBaseName = "gitleaks";
+        gitleaks.latestVersion = "8.30.1";
+        gitleaks.releaseAssets = {
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsX64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+                .sha256Hex = "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "gitleaks.exe",
+                .expectedSizeBytes = 8438883ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxX64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+                .sha256Hex = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "gitleaks",
+                .expectedSizeBytes = 8230402ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxArm64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+                .sha256Hex = "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "gitleaks",
+                .expectedSizeBytes = 7601421ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsX64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz",
+                .sha256Hex = "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "gitleaks",
+                .expectedSizeBytes = 8359235ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsArm64,
+                .downloadUrl = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+                .sha256Hex = "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "gitleaks",
+                .expectedSizeBytes = 7897593ULL,
+            },
+        };
+        plugins_.push_back(std::move(gitleaks));
+
+        // 3. git-cliff — Changelog generator (v2.14.2)
+        bo::PluginDescriptor gitCliff;
+        gitCliff.id = std::string(bo::kGitCliffPluginId);
+        gitCliff.displayName = "git-cliff";
+        gitCliff.summary = "Generate structured Markdown changelogs from Git history and Conventional Commits.";
+        gitCliff.homepageUrl = "https://github.com/orhun/git-cliff";
+        gitCliff.license = "MIT / Apache-2.0";
+        gitCliff.origin = bo::PluginOrigin::Official;
+        gitCliff.capability = bo::PluginCapability::ChangelogGenerator;
+        gitCliff.executableBaseName = "git-cliff";
+        gitCliff.latestVersion = "2.14.2";
+        gitCliff.releaseAssets = {
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsX64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-pc-windows-msvc.zip",
+                .sha256Hex = "6ece2112b3f4af462190ecbea4aeb1315fff6af415629b597f84319073c31131",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff.exe",
+                .expectedSizeBytes = 7428304ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxX64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz",
+                .sha256Hex = "24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff",
+                .expectedSizeBytes = 7782813ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxArm64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-unknown-linux-gnu.tar.gz",
+                .sha256Hex = "69e208f6e4baef3a0f9b759d5f44223aa9336b86c691072a3d0c98d35a816e69",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff",
+                .expectedSizeBytes = 7181645ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsX64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-apple-darwin.tar.gz",
+                .sha256Hex = "4e647d2deb152aca1e987f225cf42b080b991dd98f3bce4027ef95446d982ac3",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff",
+                .expectedSizeBytes = 7269932ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsArm64,
+                .downloadUrl = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-apple-darwin.tar.gz",
+                .sha256Hex = "a0be97e237d440d34c5e508ec21d070b2c85cbb8be48a46a56f9a4e8bd247f05",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "git-cliff-2.14.2/git-cliff",
+                .expectedSizeBytes = 6783346ULL,
+            },
+        };
+        plugins_.push_back(std::move(gitCliff));
+
+        // 4. ripgrep — Fast repository & workspace full-text search (16.0.0)
+        bo::PluginDescriptor ripgrep;
+        ripgrep.id = std::string(bo::kRipgrepPluginId);
+        ripgrep.displayName = "ripgrep";
+        ripgrep.summary = "Blazing-fast full-text and regex search across the active repository or all open workspace tabs.";
+        ripgrep.homepageUrl = "https://github.com/BurntSushi/ripgrep";
+        ripgrep.license = "MIT / Unlicense";
+        ripgrep.origin = bo::PluginOrigin::Official;
+        ripgrep.capability = bo::PluginCapability::CodeSearch;
+        ripgrep.executableBaseName = "rg";
+        ripgrep.latestVersion = "16.0.0";
+        ripgrep.releaseAssets = {
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::WindowsX64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-pc-windows-msvc.zip",
+                .sha256Hex = "f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931",
+                .archiveKind = bo::ArchiveKind::Zip,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-x86_64-pc-windows-msvc/rg.exe",
+                .expectedSizeBytes = 1782487ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxX64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-gnu.tar.gz",
+                .sha256Hex = "165451eaf35f977c0bd6cff1fb93e4fcce0ebd87e90a4b5e976507baf50f4a03",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-x86_64-unknown-linux-gnu/rg",
+                .expectedSizeBytes = 1970751ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::LinuxArm64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-unknown-linux-gnu.tar.gz",
+                .sha256Hex = "0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-aarch64-unknown-linux-gnu/rg",
+                .expectedSizeBytes = 1857628ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsX64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz",
+                .sha256Hex = "aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-x86_64-apple-darwin/rg",
+                .expectedSizeBytes = 1855282ULL,
+            },
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::MacOsArm64,
+                .downloadUrl = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+                .sha256Hex = "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1",
+                .archiveKind = bo::ArchiveKind::TarGz,
+                .binaryRelativePathInArchive = "ripgrep-16.0.0-aarch64-apple-darwin/rg",
+                .expectedSizeBytes = 1750703ULL,
+            },
+        };
+        plugins_.push_back(std::move(ripgrep));
     }
 
     std::vector<bo::PluginDescriptor> OfficialPluginCatalog::listPlugins() const

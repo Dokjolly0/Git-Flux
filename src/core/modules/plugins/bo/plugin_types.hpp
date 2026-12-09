@@ -12,6 +12,9 @@
 namespace gf::plugins::bo
 {
     inline constexpr std::string_view kTokeiPluginId = "tokei";
+    inline constexpr std::string_view kGitleaksPluginId = "gitleaks";
+    inline constexpr std::string_view kGitCliffPluginId = "git-cliff";
+    inline constexpr std::string_view kRipgrepPluginId = "ripgrep";
 
     /// Origin of a plugin descriptor.
     /// In v1 only `Official` plugins are accepted by PluginManagerService; `ThirdParty` is reserved
@@ -35,7 +38,10 @@ namespace gf::plugins::bo
     /// High-level functional capability exposed by a plugin.
     enum class PluginCapability
     {
-        CodeStats
+        CodeStats,
+        SecretScanner,
+        ChangelogGenerator,
+        CodeSearch
     };
 
     [[nodiscard]] constexpr std::string_view toCode(const PluginCapability capability) noexcept
@@ -43,6 +49,9 @@ namespace gf::plugins::bo
         switch (capability)
         {
         case PluginCapability::CodeStats: return "code_stats";
+        case PluginCapability::SecretScanner: return "secret_scanner";
+        case PluginCapability::ChangelogGenerator: return "changelog_generator";
+        case PluginCapability::CodeSearch: return "code_search";
         }
         return "code_stats";
     }

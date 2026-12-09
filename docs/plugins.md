@@ -29,6 +29,27 @@ In v1, GitFlux enables **only officially supported plugins** distributed as pinn
 - **Platforms without an upstream prebuilt asset** (e.g., macOS Apple Silicon `macos-arm64` in v12.1.2) default automatically to `SystemPath` (`PATH` discovery, e.g., `brew install tokei`) or `CustomPath`.
 - **Execution:** `tokei --output json [--hidden] [--exclude <pattern>...] -- <repositoryPath>` run directly without a shell; output is parsed by the zero-dependency streaming C++23 `TokeiJsonParser`.
 
+### 2. Gitleaks (`gitleaks`) — Secret & Credential Scanner
+
+- **Capability:** `PluginCapability::SecretScanner` (`ISecretScannerProvider` implemented by `GitleaksSecretScannerAdapter`).
+- **Upstream:** `https://github.com/gitleaks/gitleaks` (`v8.30.1`, MIT).
+- **Prebuilt targets:** Windows x64 (`.zip`), Linux x64/arm64 (`.tar.gz`), macOS x64/arm64 (`.tar.gz`), all pinned by exact SHA-256 digest.
+- **Execution:** `gitleaks <dir | git --staged | git> --no-banner --exit-code 0 [--redact] --report-format json --report-path <tempFile> -- <repositoryPath>`. The temporary JSON report file is deleted immediately via an RAII guard after parsing, and raw secrets are masked by default (`--redact` + `GitleaksJsonParser::maskSecret`).
+
+### 3. git-cliff (`git-cliff`) — Changelog Generator
+
+- **Capability:** `PluginCapability::ChangelogGenerator` (`IChangelogGeneratorProvider` implemented by `GitCliffAdapter`).
+- **Upstream:** `https://github.com/orhun/git-cliff` (`v2.14.2`, MIT / Apache-2.0).
+- **Prebuilt targets:** Windows x64 (`.zip`), Linux x64/arm64 (`.tar.gz`), macOS x64/arm64 (`.tar.gz`), all pinned by exact SHA-256 digest.
+- **Execution:** `git-cliff --repository <repositoryPath> [--unreleased | --latest] [--tag <tag>] [--strip header]`. Supports copying the generated Markdown or writing `CHANGELOG.md` safely inside the repository via `core::resolvePathInsideRepo(..., RepoSymlinkPolicy::RejectAll)`.
+
+### 4. ripgrep (`ripgrep` / `rg`) — Fast Repository & Workspace Search
+
+- **Capability:** `PluginCapability::CodeSearch` (`ICodeSearchProvider` implemented by `RipgrepCodeSearchAdapter`).
+- **Upstream:** `https://github.com/BurntSushi/ripgrep` (`16.0.0`, MIT / Unlicense).
+- **Prebuilt targets:** Windows x64 (`.zip`), Linux x64/arm64 (`.tar.gz`), macOS x64/arm64 (`.tar.gz`), all pinned by exact SHA-256 digest.
+- **Execution:** `rg --json [--case-sensitive|--ignore-case] [--fixed-strings] [--word-regexp] [--hidden] --glob !.git/** [--glob <glob>...] -- <query> <repositoryPath>`. Supports searching both the active repository and all open workspace tabs (`CodeSearchService::searchRepositories`).
+
 ## Persistence
 
 Plugin configuration is stored in the existing `app_settings` SQLite table via `ISettingsStore` (`PluginSettingsCodec`) under the `plugins.<pluginId>.*` namespace (no schema migration required):

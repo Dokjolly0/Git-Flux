@@ -102,6 +102,14 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/tokei_json_parser.cpp
         src/core/modules/plugins/bl/tokei_code_stats_adapter.cpp
         src/core/modules/plugins/bl/code_stats_service.cpp
+        src/core/modules/plugins/bl/gitleaks_json_parser.cpp
+        src/core/modules/plugins/bl/gitleaks_secret_scanner_adapter.cpp
+        src/core/modules/plugins/bl/secret_scan_service.cpp
+        src/core/modules/plugins/bl/git_cliff_adapter.cpp
+        src/core/modules/plugins/bl/changelog_service.cpp
+        src/core/modules/plugins/bl/ripgrep_json_parser.cpp
+        src/core/modules/plugins/bl/ripgrep_code_search_adapter.cpp
+        src/core/modules/plugins/bl/code_search_service.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
