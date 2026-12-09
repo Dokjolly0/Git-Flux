@@ -182,6 +182,13 @@ TEST_CASE("SettingsModal opens the Plugins page and renders distinct searchable 
     CHECK_FALSE(drawer->isVisible());
     QMetaObject::invokeMethod(configBtn, "clicked");
     REQUIRE(gf::tests::waitUntil([&]() { return drawer->isVisible(); }));
+
+    // Switching language at runtime refreshes PluginsViewModel so cached Core messages re-translate
+    QSignalSpy pluginsSpy(&fx.bootstrap.pluginsViewModel(), SIGNAL(pluginsChanged()));
+    fx.vm().setLanguage(QStringLiteral("it"));
+    CHECK(pluginsSpy.count() >= 1);
+    fx.vm().setLanguage(QStringLiteral("en"));
+    CHECK(pluginsSpy.count() >= 2);
 }
 
 TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[unit][plugins][qml]")

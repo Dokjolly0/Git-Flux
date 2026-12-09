@@ -136,7 +136,7 @@ Dialog {
                         anchors.rightMargin: 12
 
                         Text {
-                            text: "STASH SALVATI"
+                            text: qsTr("SAVED STASHES")
                             color: root.theme.textSecondary
                             font.bold: true
                             font.pixelSize: 11
@@ -260,7 +260,7 @@ Dialog {
 
                             // Actions
                             FluxActionButton {
-                                text: "Apply"
+                                text: qsTr("Apply")
                                 Layout.preferredHeight: 28
                                 leftPadding: 10
                                 rightPadding: 10

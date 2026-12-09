@@ -90,7 +90,7 @@ ColumnLayout {
             Text {
                 id: applyStashQuickText
                 anchors.centerIn: parent
-                text: "Apply"
+                text: qsTr("Apply")
                 color: header.theme.infoText
                 font.pixelSize: 11
                 font.bold: true
@@ -123,7 +123,7 @@ ColumnLayout {
             Text {
                 id: dropStashQuickText
                 anchors.centerIn: parent
-                text: "Drop"
+                text: qsTr("Drop")
                 color: header.theme.dangerText
                 font.pixelSize: 11
                 font.bold: true
@@ -313,7 +313,7 @@ ColumnLayout {
             RowLayout {
                 spacing: 4
                 Text {
-                    text: "parent:"
+                    text: qsTr("parent:")
                     color: header.theme.textMuted
                     font.pixelSize: 11
                 }

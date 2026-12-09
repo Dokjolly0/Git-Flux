@@ -65,7 +65,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Commit target:"
+                    text: qsTr("Commit target:")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                 }

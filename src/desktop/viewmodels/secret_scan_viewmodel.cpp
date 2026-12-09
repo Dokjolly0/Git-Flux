@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -76,7 +77,7 @@ namespace gf::desktop
                         }
                         else
                         {
-                            self->m_errorMessage = QString::fromStdString(result.error().message);
+                            self->m_errorMessage = translateCoreMessage(result.error().message);
                             self->m_missingBinaryError =
                                 result.error().code == plugins::bo::PluginErrorCode::BinaryNotFound
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;

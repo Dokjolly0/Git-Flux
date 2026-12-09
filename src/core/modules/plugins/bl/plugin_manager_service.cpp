@@ -111,7 +111,7 @@ namespace gf::plugins::bl
             else
             {
                 state.status = bo::PluginInstallStatus::MissingBinary;
-                state.lastError = "Executable '" + descriptor.executableBaseName + "' was not found in system PATH.";
+                state.lastError = "Executable not found in system PATH: " + descriptor.executableBaseName;
             }
             break;
         }

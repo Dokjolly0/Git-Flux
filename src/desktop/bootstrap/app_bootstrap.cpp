@@ -341,12 +341,19 @@ namespace gf::desktop
         m_languageManager = std::make_unique<LanguageManager>(&engine);
         m_languageManager->apply(settings::bo::parseLanguage(m_settingsVm->language().toStdString())
                                      .value_or(settings::bo::kDefaultLanguage));
+        // PluginsViewModel builds its initial list during initialize() before the translator is installed;
+        // refresh once now so cached Core summaries and diagnostics appear in the active language.
+        m_pluginsVm->refresh();
         QObject::connect(m_settingsVm.get(), &SettingsViewModel::languageChanged, m_languageManager.get(),
-                         [manager = m_languageManager.get()](const QString& code)
+                         [manager = m_languageManager.get(),
+                          pluginsVm = m_pluginsVm.get(),
+                          codeStatsVm = m_codeStatsVm.get()](const QString& code)
                          {
                              if (const auto language = settings::bo::parseLanguage(code.toStdString()))
                              {
                                  manager->apply(*language);
+                                 pluginsVm->refresh();
+                                 codeStatsVm->retranslate();
                              }
                          });
 

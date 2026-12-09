@@ -115,7 +115,7 @@ Item {
             Text {
                 id: untrackedPillText
                 anchors.centerIn: parent
-                text: "Untracked"
+                text: qsTr("Untracked")
                 color: pane.theme.accentTeal
                 font.pixelSize: 9
                 font.bold: true

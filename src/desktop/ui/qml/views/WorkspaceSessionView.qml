@@ -161,7 +161,7 @@ Rectangle {
 
                     FluxMenuItem {
                         iconName: "pull"
-                        text: "Pull (Default: Fast-Forward)"
+                        text: qsTr("Pull (Default: Fast-Forward)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -217,7 +217,7 @@ Rectangle {
 
                     FluxMenuItem {
                         iconName: "push"
-                        text: "Push (Default)"
+                        text: qsTr("Push (Default)")
                         font.pixelSize: 11
                         onClicked: {
                             if (root.sessionVm && root.sessionVm.branchManager) {
@@ -402,7 +402,7 @@ Rectangle {
                             color: root.isTerminalVisible ? root.theme.accentCyan : root.theme.borderFocus
                         }
                         Text {
-                            text: "Terminal"
+                            text: qsTr("Terminal")
                             color: root.isTerminalVisible ? root.theme.textPrimary : root.theme.textSecondary
                             font.pixelSize: 11
                             font.bold: true
@@ -484,7 +484,7 @@ Rectangle {
 
                 TopBarCapsuleButton {
                     iconName: "settings"
-                    text: "Branch & Sync..."
+                    text: qsTr("Branch & Sync...")
                     textColor: root.theme.textSecondary
                     onClicked: {
                         branchModal.open();

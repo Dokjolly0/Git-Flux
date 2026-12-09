@@ -471,7 +471,7 @@ Item {
                 anchors.rightMargin: 16
                 spacing: 12
 
-                Text { text: "PRIMA"; color: imgPreviewRoot.theme.dangerText; font.pixelSize: 11; font.bold: true }
+                Text { text: qsTr("BEFORE"); color: imgPreviewRoot.theme.dangerText; font.pixelSize: 11; font.bold: true }
                 Slider {
                     Layout.fillWidth: true
                     from: 0.0
@@ -479,7 +479,7 @@ Item {
                     value: imgPreviewRoot.onionOpacity
                     onMoved: imgPreviewRoot.onionOpacity = value
                 }
-                Text { text: "DOPO"; color: imgPreviewRoot.theme.successText; font.pixelSize: 11; font.bold: true }
+                Text { text: qsTr("AFTER"); color: imgPreviewRoot.theme.successText; font.pixelSize: 11; font.bold: true }
                 Text {
                     text: Math.round(imgPreviewRoot.onionOpacity * 100) + "%"
                     color: imgPreviewRoot.theme.accentCyan

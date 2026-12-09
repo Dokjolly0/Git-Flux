@@ -66,6 +66,7 @@ namespace gf::desktop
         Q_INVOKABLE void setSortBy(const QString& sortBy);
         Q_INVOKABLE void setFilterText(const QString& text);
         Q_INVOKABLE bool copySummaryAsMarkdown() const;
+        Q_INVOKABLE void retranslate();
 
     signals:
         void stateChanged();

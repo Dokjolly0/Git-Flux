@@ -244,7 +244,7 @@ ColumnLayout {
                     color: crossBranchPill.isCrossOn ? banner.theme.accentPurple : banner.theme.textMuted
                 }
                 Text {
-                    text: "Cross-branch"
+                    text: qsTr("Cross-branch")
                     color: crossBranchPill.isCrossOn ? banner.theme.textPrimary : banner.theme.textSecondary
                     font.pixelSize: 11
                     font.bold: crossBranchPill.isCrossOn

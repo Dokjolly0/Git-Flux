@@ -204,7 +204,7 @@ ColumnLayout {
                     color: toolbar.fileViewMode === "tree" ? toolbar.theme.accentBlue : (treeTabMouse.containsMouse ? toolbar.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "Tree"
+                        text: qsTr("Tree")
                         color: toolbar.fileViewMode === "tree" ? toolbar.theme.selectionText : toolbar.theme.textMuted
                         font.pixelSize: 11
                         font.bold: toolbar.fileViewMode === "tree"
@@ -239,7 +239,7 @@ ColumnLayout {
                 id: discardAllText
                 objectName: "discardAllText"
                 anchors.centerIn: parent
-                text: "Discard All"
+                text: qsTr("Discard All")
                 color: discardAllMouse.containsMouse
                     ? toolbar.theme.readableOn(toolbar.theme.selectionText, toolbar.theme.danger)
                     : toolbar.theme.dangerText

@@ -1,6 +1,7 @@
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "core/modules/plugins/bl/tokei_json_parser.hpp"
 #include "core/shared/accent_palette.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -123,7 +124,7 @@ namespace gf::desktop
                         }
                         else
                         {
-                            self->m_errorMessage = QString::fromStdString(result.error().message);
+                            self->m_errorMessage = translateCoreMessage(result.error().message);
                             self->m_missingBinaryError =
                                 result.error().code == plugins::bo::PluginErrorCode::BinaryNotFound
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;
@@ -263,5 +264,13 @@ namespace gf::desktop
         const std::string md =
             plugins::bl::CodeStatsService::formatReportAsMarkdown(*m_report, m_repositoryName.toStdString());
         return copyTextToClipboard(QString::fromStdString(md));
+    }
+
+    void CodeStatsViewModel::retranslate()
+    {
+        if (m_report.has_value())
+        {
+            rebuildViewLists();
+        }
     }
 } // namespace gf::desktop

@@ -126,11 +126,11 @@ Flickable {
                     Text { Layout.preferredWidth: 140; text: qsTr("PROPERTY"); color: metaRoot.theme.textMuted; font.pixelSize: 10; font.bold: true }
                     Text {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob
-                        Layout.fillWidth: true; text: "PRIMA"; color: metaRoot.theme.dangerText; font.pixelSize: 10; font.bold: true
+                        Layout.fillWidth: true; text: qsTr("BEFORE"); color: metaRoot.theme.dangerText; font.pixelSize: 10; font.bold: true
                     }
                     Text {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasNewBlob
-                        Layout.fillWidth: true; text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob) ? "DOPO" : "VALORE"; color: metaRoot.theme.successText; font.pixelSize: 10; font.bold: true
+                        Layout.fillWidth: true; text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob) ? qsTr("AFTER") : qsTr("VALUE"); color: metaRoot.theme.successText; font.pixelSize: 10; font.bold: true
                     }
                 }
 

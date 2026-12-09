@@ -221,7 +221,7 @@ Dialog {
                         // Checkout button
                         FluxActionButton {
                             visible: !model.isCurrent
-                            text: "Switch"
+                            text: qsTr("Switch")
                             Layout.preferredHeight: 26
                             leftPadding: 10
                             rightPadding: 10

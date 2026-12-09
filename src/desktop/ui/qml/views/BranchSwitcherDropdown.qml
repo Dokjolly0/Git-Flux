@@ -246,7 +246,7 @@ Rectangle {
                             Text {
                                 id: remoteBadgeLabel
                                 anchors.centerIn: parent
-                                text: "remote"
+                                text: qsTr("remote")
                                 color: root.theme.textSecondary
                                 font.pixelSize: 9
                                 font.bold: true

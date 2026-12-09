@@ -282,7 +282,7 @@ Item {
 
         FluxMenuItem {
             iconName: "stash-pop"
-            text: "Pop Stash (" + stashContextMenu.targetSelector + ")"
+            text: qsTr("Pop Stash (%1)").arg(stashContextMenu.targetSelector)
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -373,9 +373,9 @@ Item {
         FluxMenuItem {
             // Remote badges are checked out as their local branch (created with tracking if missing)
             iconName: "checkout"
-            text: "Checkout branch (" + (badgeContextMenu.badgeType === "remote"
+            text: qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"
                 ? badgeContextMenu.targetName.replace(/^[^\/]+\//, "")
-                : badgeContextMenu.targetName) + ")"
+                : badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
             font.pixelSize: 11
             onClicked: {
@@ -385,7 +385,7 @@ Item {
 
         FluxMenuItem {
             iconName: "checkout"
-            text: "Checkout tag (" + badgeContextMenu.targetName + ")"
+            text: qsTr("Checkout tag (%1)").arg(badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType === "tag"
             font.pixelSize: 11
             onClicked: {

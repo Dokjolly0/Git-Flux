@@ -1,6 +1,7 @@
 #include "desktop/viewmodels/plugins_viewmodel.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
 #include "core/shared/utf8_path.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/qt_path.hpp"
 
 #include <QMetaObject>
@@ -91,7 +92,7 @@ namespace gf::desktop
             QVariantMap item;
             item[QStringLiteral("id")] = QString::fromStdString(s.descriptor.id);
             item[QStringLiteral("displayName")] = QString::fromStdString(s.descriptor.displayName);
-            item[QStringLiteral("summary")] = QString::fromStdString(s.descriptor.summary);
+            item[QStringLiteral("summary")] = translateCoreMessage(s.descriptor.summary);
             item[QStringLiteral("homepageUrl")] = QString::fromStdString(s.descriptor.homepageUrl);
             item[QStringLiteral("license")] = QString::fromStdString(s.descriptor.license);
             item[QStringLiteral("origin")] = QString::fromLatin1(
@@ -117,7 +118,7 @@ namespace gf::desktop
                 static_cast<qsizetype>(plugins::bo::toCode(s.status).size()));
             item[QStringLiteral("isReady")] = s.isReady();
             item[QStringLiteral("hasPrebuilt")] = s.hasPrebuiltForCurrentPlatform;
-            item[QStringLiteral("lastError")] = QString::fromStdString(s.lastError);
+            item[QStringLiteral("lastError")] = translateCoreMessage(s.lastError);
 
             if (s.descriptor.id == plugins::bo::kTokeiPluginId)
             {
@@ -169,7 +170,7 @@ namespace gf::desktop
         auto listed = m_managerService.listPlugins();
         if (!listed)
         {
-            setFeedback(QString::fromStdString(listed.error().message), {});
+            setFeedback(translateCoreMessage(listed.error().message), {});
             return;
         }
         applyStates(*listed);
@@ -186,7 +187,7 @@ namespace gf::desktop
         auto stateRes = m_managerService.getPluginState(idUtf8);
         if (!stateRes)
         {
-            setFeedback(QString::fromStdString(stateRes.error().message), {});
+            setFeedback(translateCoreMessage(stateRes.error().message), {});
             return;
         }
 
@@ -255,7 +256,7 @@ namespace gf::desktop
                         }
                         else
                         {
-                            self->setFeedback(QString::fromStdString(installRes.error().message), {});
+                            self->setFeedback(translateCoreMessage(installRes.error().message), {});
                         }
                         self->refresh();
                         return;
@@ -265,7 +266,7 @@ namespace gf::desktop
                         descriptor.id, installRes->version, installRes->installedBinaryPath, true);
                     if (!recorded)
                     {
-                        self->setFeedback(QString::fromStdString(recorded.error().message), {});
+                        self->setFeedback(translateCoreMessage(recorded.error().message), {});
                     }
                     else
                     {
@@ -297,13 +298,13 @@ namespace gf::desktop
         auto removed = m_installer.uninstallManaged(idUtf8);
         if (!removed)
         {
-            setFeedback(QString::fromStdString(removed.error().message), {});
+            setFeedback(translateCoreMessage(removed.error().message), {});
             return;
         }
         auto cleared = m_managerService.clearManagedInstall(idUtf8);
         if (!cleared)
         {
-            setFeedback(QString::fromStdString(cleared.error().message), {});
+            setFeedback(translateCoreMessage(cleared.error().message), {});
             return;
         }
         setFeedback({}, tr("Managed plugin binary removed."));
@@ -315,7 +316,7 @@ namespace gf::desktop
         auto res = m_managerService.setEnabled(pluginId.toStdString(), enabled);
         if (!res)
         {
-            setFeedback(QString::fromStdString(res.error().message), {});
+            setFeedback(translateCoreMessage(res.error().message), {});
         }
         else
         {
@@ -332,7 +333,7 @@ namespace gf::desktop
         auto res = m_managerService.setBinaryMode(pluginId.toStdString(), *parsed);
         if (!res)
         {
-            setFeedback(QString::fromStdString(res.error().message), {});
+            setFeedback(translateCoreMessage(res.error().message), {});
         }
         else
         {
@@ -346,7 +347,7 @@ namespace gf::desktop
         auto res = m_managerService.setCustomBinaryPath(pluginId.toStdString(), path.toStdString());
         if (!res)
         {
-            setFeedback(QString::fromStdString(res.error().message), {});
+            setFeedback(translateCoreMessage(res.error().message), {});
         }
         else
         {
@@ -371,9 +372,9 @@ namespace gf::desktop
         auto r3 = m_managerService.setPluginOption(
             plugins::bo::kTokeiPluginId, plugins::bl::option_keys::kTokeiSortBy, plugins::bo::toCode(parsedSort));
 
-        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
-        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
-        else if (!r3) setFeedback(QString::fromStdString(r3.error().message), {});
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
+        else if (!r3) setFeedback(translateCoreMessage(r3.error().message), {});
         else clearFeedback();
 
         refresh();
@@ -391,8 +392,8 @@ namespace gf::desktop
             plugins::bo::kGitleaksPluginId, plugins::bl::option_keys::kGitleaksRedactSecrets,
             redactSecrets ? "true" : "false");
 
-        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
-        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
         else clearFeedback();
 
         refresh();
@@ -410,8 +411,8 @@ namespace gf::desktop
             plugins::bo::kGitCliffPluginId, plugins::bl::option_keys::kGitCliffStripHeader,
             stripHeader ? "true" : "false");
 
-        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
-        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
         else clearFeedback();
 
         refresh();
@@ -434,9 +435,9 @@ namespace gf::desktop
             plugins::bo::kRipgrepPluginId, plugins::bl::option_keys::kRipgrepMaxResults,
             std::to_string(clampedMax));
 
-        if (!r1) setFeedback(QString::fromStdString(r1.error().message), {});
-        else if (!r2) setFeedback(QString::fromStdString(r2.error().message), {});
-        else if (!r3) setFeedback(QString::fromStdString(r3.error().message), {});
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
+        else if (!r3) setFeedback(translateCoreMessage(r3.error().message), {});
         else clearFeedback();
 
         refresh();

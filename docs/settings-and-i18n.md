@@ -186,8 +186,10 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
 1. First run (no stored value): the system language is detected and **stored** in the database
    (`SettingsService::isLanguageConfigured()` tells whether a value exists). Skipped for the in-memory test database.
 2. Later runs: the stored `general.language` value.
-3. `AppBootstrap::registerWithQml` creates the manager, applies the language **before any QML is loaded** and
-   follows `SettingsViewModel::languageChanged`.
+3. `AppBootstrap::registerWithQml` creates the manager, applies the language **before any QML is loaded**,
+   refreshes ViewModels that cache Core-translated strings (`PluginsViewModel::refresh()`), and follows
+   `SettingsViewModel::languageChanged` (also invoking `PluginsViewModel::refresh()` and
+   `CodeStatsViewModel::retranslate()` on runtime switches).
 
 ### Workflow
 

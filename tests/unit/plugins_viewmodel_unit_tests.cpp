@@ -23,8 +23,11 @@
 #include "support/fake_settings_store.hpp"
 #include "support/qt_test_app.hpp"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QHash>
+#include <QTranslator>
 #include <QUrl>
 
 #include <atomic>
@@ -463,4 +466,71 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         CHECK(m0.value(QStringLiteral("matchText")).toString() == QStringLiteral("findPlugin"));
         CHECK(m0.value(QStringLiteral("suffix")).toString() == QStringLiteral("(id);"));
     }
+}
+
+TEST_CASE("PluginsViewModel translates Core summaries and errors when a translator is installed",
+          "[viewmodel][plugins][i18n]")
+{
+    gf::tests::ensureQtApp();
+
+    class FakePluginCoreTranslator final : public QTranslator
+    {
+    public:
+        QString translate(const char* context, const char* sourceText, const char* disambiguation,
+                          int n) const override
+        {
+            Q_UNUSED(disambiguation)
+            Q_UNUSED(n)
+            if (QString::fromUtf8(context) != QStringLiteral("CoreMessages"))
+            {
+                return {};
+            }
+            static const QHash<QString, QString> table{
+                {QStringLiteral("Fast repository code statistics broken down by language (files, code, comments, blanks)."),
+                 QStringLiteral("Statistiche rapide del codice del repository suddivise per linguaggio (file, codice, commenti, righe vuote).")},
+                {QStringLiteral("Executable not found in system PATH: "),
+                 QStringLiteral("Eseguibile non trovato nel PATH di sistema: ")},
+            };
+            return table.value(QString::fromUtf8(sourceText));
+        }
+        bool isEmpty() const override { return false; }
+    };
+
+    struct NoopInstaller final : IPluginInstaller
+    {
+        std::expected<PluginInstallResult, PluginError> installPrebuilt(
+            const PluginDescriptor&, const PluginReleaseAsset&, PluginInstallProgressCallback, std::stop_token) override
+        {
+            return std::unexpected(PluginError{PluginErrorCode::NotFound, "unused"});
+        }
+        std::expected<void, PluginError> uninstallManaged(std::string_view) override { return {}; }
+    };
+
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    StubProcessRunner runner;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    NoopInstaller installer;
+    PluginsViewModel vm(manager, installer);
+
+    // Trigger a system-PATH missing-binary diagnostic for tokei
+    vm.setBinaryMode(QStringLiteral("tokei"), QStringLiteral("system"));
+    const auto enMap = vm.plugins().at(0).toMap();
+    CHECK(enMap.value(QStringLiteral("summary")).toString().startsWith(QStringLiteral("Fast repository code statistics")));
+    CHECK(enMap.value(QStringLiteral("lastError")).toString() ==
+          QStringLiteral("Executable not found in system PATH: tokei"));
+
+    FakePluginCoreTranslator translator;
+    QCoreApplication::installTranslator(&translator);
+    struct Guard
+    {
+        QTranslator* tr;
+        ~Guard() { QCoreApplication::removeTranslator(tr); }
+    } guard{&translator};
+
+    vm.refresh();
+    const auto itMap = vm.plugins().at(0).toMap();
+    CHECK(itMap.value(QStringLiteral("summary")).toString().startsWith(QStringLiteral("Statistiche rapide del codice")));
+    CHECK(itMap.value(QStringLiteral("lastError")).toString() ==
+          QStringLiteral("Eseguibile non trovato nel PATH di sistema: tokei"));
 }

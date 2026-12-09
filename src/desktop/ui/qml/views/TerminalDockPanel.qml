@@ -107,7 +107,7 @@ Rectangle {
         const tabs = terminalVm.tabs;
         if (!tabs || index < 0 || index >= tabs.length) return;
         const tab = tabs[index];
-        tabDialogs.openRename(index, (tab && tab.title) ? tab.title : "Terminal", (tab && tab.accentColor) ? tab.accentColor : "");
+        tabDialogs.openRename(index, (tab && tab.title) ? tab.title : qsTr("Terminal"), (tab && tab.accentColor) ? tab.accentColor : "");
     }
 
     function openTabColorDialog(index) {
@@ -115,7 +115,7 @@ Rectangle {
         const tabs = terminalVm.tabs;
         if (!tabs || index < 0 || index >= tabs.length) return;
         const tab = tabs[index];
-        tabDialogs.openColorPicker(index, (tab && tab.title) ? tab.title : "Terminal", (tab && tab.accentColor) ? tab.accentColor : "");
+        tabDialogs.openColorPicker(index, (tab && tab.title) ? tab.title : qsTr("Terminal"), (tab && tab.accentColor) ? tab.accentColor : "");
     }
 
     function applyShellToTab(index, shellId) {
