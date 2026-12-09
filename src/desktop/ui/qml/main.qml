@@ -88,6 +88,9 @@ ApplicationWindow {
     readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
     readonly property var pluginsVmRef: (typeof pluginsVm !== "undefined") ? pluginsVm : null
     readonly property var codeStatsVmRef: (typeof codeStatsVm !== "undefined") ? codeStatsVm : null
+    readonly property var secretScanVmRef: (typeof secretScanVm !== "undefined") ? secretScanVm : null
+    readonly property var changelogVmRef: (typeof changelogVm !== "undefined") ? changelogVm : null
+    readonly property var codeSearchVmRef: (typeof codeSearchVm !== "undefined") ? codeSearchVm : null
 
     // Main View: 3-Column Home Hub
     HomeHubView {
@@ -135,6 +138,9 @@ ApplicationWindow {
                 sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
                 pluginsVm: appWindow.pluginsVmRef
                 codeStatsVm: appWindow.codeStatsVmRef
+                secretScanVm: appWindow.secretScanVmRef
+                changelogVm: appWindow.changelogVmRef
+                codeSearchVm: appWindow.codeSearchVmRef
 
                 onReturnToHomeRequested: {
                     appWindow.currentView = "home";
@@ -277,6 +283,42 @@ ApplicationWindow {
         onActivated: {
             if (sessionViewLoader.item) {
                 sessionViewLoader.item.openCodeStats();
+            }
+        }
+    }
+
+    // Repository secret scanner (Gitleaks plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.secretScan"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledSecretScannerPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openSecretScan();
+            }
+        }
+    }
+
+    // Repository changelog generator (git-cliff plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.changelog"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledChangelogPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openChangelog();
+            }
+        }
+    }
+
+    // Repository / workspace code search (ripgrep plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.codeSearch"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledCodeSearchPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openCodeSearch();
             }
         }
     }

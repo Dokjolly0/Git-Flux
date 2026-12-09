@@ -55,6 +55,12 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Refresh"), {{}}, QKeySequence::Refresh},
             {"repo.codeStats", "general", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Show repository code statistics"), {{"Ctrl+Shift+L"}}},
+            {"repo.secretScan", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Scan repository for secrets"), {{"Ctrl+Shift+K"}}},
+            {"repo.changelog", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Generate repository changelog"), {{"Ctrl+Shift+G"}}},
+            {"repo.codeSearch", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Search code across repository or tabs"), {{"Ctrl+Shift+F"}}},
 
             // ---- Repository tabs
             {"tabs.closeActive", "tabs", "window",

@@ -582,6 +582,110 @@
     </message>
 </context>
 <context>
+    <name>ChangelogModal</name>
+    <message>
+        <location filename="../ui/qml/views/ChangelogModal.qml" line="+26" />
+        <location line="+26" />
+        <source>Changelog Generator</source>
+        <translation>Generatore Changelog</translation>
+    </message>
+    <message>
+        <location line="-1" />
+        <source>Changelog — %1</source>
+        <translation>Changelog — %1</translation>
+    </message>
+    <message>
+        <location line="+22" />
+        <source>Unreleased</source>
+        <translation>Non rilasciati</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Latest Tag</source>
+        <translation>Ultimo tag</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Full History</source>
+        <translation>Storia completa</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Tag (e.g. v1.0.0)</source>
+        <translation>Tag (es. v1.0.0)</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Strip header</source>
+        <translation>Ometti intestazione</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
+    <message>
+        <location line="+30" />
+        <source>Generating changelog with git-cliff...</source>
+        <translation>Generazione del changelog con git-cliff in corso...</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+43" />
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+52" />
+        <source>No commits matched the selected changelog scope.</source>
+        <translation>Nessun commit trovato per l'intervallo di changelog selezionato.</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>Regenerate</source>
+        <translation>Rigenera</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>Save CHANGELOG.md</source>
+        <translation>Salva CHANGELOG.md</translation>
+    </message>
+    <message>
+        <location line="+24" />
+        <source>%1 • %2 ms</source>
+        <translation>%1 • %2 ms</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>CloneProviderHeaderCard</name>
     <message>
         <location filename="../ui/qml/views/CloneProviderHeaderCard.qml" line="+120" />
@@ -776,6 +880,104 @@
         <location line="+112" />
         <source>Copy</source>
         <translation>Copia</translation>
+    </message>
+</context>
+<context>
+    <name>CodeSearchModal</name>
+    <message>
+        <location filename="../ui/qml/views/CodeSearchModal.qml" line="+45" />
+        <source>Code Search</source>
+        <translation>Ricerca codice</translation>
+    </message>
+    <message>
+        <location line="+17" />
+        <source>Code Search (ripgrep)</source>
+        <translation>Ricerca codice (ripgrep)</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>Search text or regular expression across files...</source>
+        <translation>Cerca testo o espressione regolare nei file...</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <location line="+20" />
+        <source>Active Repo</source>
+        <translation>Repo attivo</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>All Open Tabs</source>
+        <translation>Tutte le schede aperte</translation>
+    </message>
+    <message>
+        <location line="+12" />
+        <source>Case</source>
+        <translation>Maiusc/minusc</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>Regex</source>
+        <translation>Regex</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>Word</source>
+        <translation>Parola intera</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>File globs (e.g. *.cpp, !build/**)</source>
+        <translation>Glob file (es. *.cpp, !build/**)</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>%1 match(es) in %2 file(s) across %3 repository(ies)</source>
+        <translation>%1 corrispondenze in %2 file su %3 repository</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>Results truncated to limit</source>
+        <translation>Risultati troncati al limite</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location line="+38" />
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+85" />
+        <source>Copy file:line:column</source>
+        <translation>Copia file:riga:colonna</translation>
+    </message>
+    <message>
+        <location line="+49" />
+        <source>No matches found.</source>
+        <translation>Nessuna corrispondenza trovata.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Enter a search term and press Enter.</source>
+        <translation>Inserisci un testo da cercare e premi Invio.</translation>
+    </message>
+    <message>
+        <location line="+23" />
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
@@ -3638,6 +3840,21 @@ Autore: %1</translation>
         <translation>Mostra statistiche del codice del repository</translation>
     </message>
     <message>
+        <location line="+2" />
+        <source>Scan repository for secrets</source>
+        <translation>Scansiona il repository alla ricerca di segreti</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Generate repository changelog</source>
+        <translation>Genera il changelog del repository</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Search code across repository or tabs</source>
+        <translation>Cerca codice nel repository o nelle schede aperte</translation>
+    </message>
+    <message>
         <location line="+4" />
         <source>Close the active tab</source>
         <translation>Chiudi la scheda attiva</translation>
@@ -5632,6 +5849,110 @@ Nessuna directory '.git' trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SecretScanModal</name>
+    <message>
+        <location filename="../ui/qml/views/SecretScanModal.qml" line="+25" />
+        <location line="+26" />
+        <source>Secret Scanner</source>
+        <translation>Scansione segreti</translation>
+    </message>
+    <message>
+        <location line="-1" />
+        <source>Secret Scanner — %1</source>
+        <translation>Scansione segreti — %1</translation>
+    </message>
+    <message>
+        <location line="+22" />
+        <source>Staged</source>
+        <translation>Staged</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Working Tree</source>
+        <translation>Working Tree</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Git History</source>
+        <translation>Storia Git</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Redact secrets</source>
+        <translation>Oscura segreti</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Filter by rule or file...</source>
+        <translation>Filtra per regola o file...</translation>
+    </message>
+    <message>
+        <location line="+27" />
+        <source>Scanning repository with Gitleaks...</source>
+        <translation>Scansione del repository con Gitleaks in corso...</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+43" />
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+30" />
+        <source>No secrets detected</source>
+        <translation>Nessun segreto rilevato</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Gitleaks found no leaked tokens, keys, or credentials in the selected scope.</source>
+        <translation>Gitleaks non ha rilevato token, chiavi o credenziali esposte nell'ambito selezionato.</translation>
+    </message>
+    <message>
+        <location line="+39" />
+        <source>%1 potential secret(s) detected across %2 file(s)</source>
+        <translation>%1 potenziali segreti rilevati in %2 file</translation>
+    </message>
+    <message>
+        <location line="+109" />
+        <source>No matching findings.</source>
+        <translation>Nessun risultato corrispondente.</translation>
+    </message>
+    <message>
+        <location line="+15" />
+        <source>Rescan</source>
+        <translation>Riesegui scansione</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>%1 • %2 ms</source>
+        <translation>%1 • %2 ms</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>SessionTabBar</name>
     <message>
         <location filename="../ui/qml/views/SessionTabBar.qml" line="+96" />
@@ -6229,21 +6550,23 @@ Nessuna directory '.git' trovata.</translation>
     </message>
     <message>
         <location line="+21" />
+        <location line="+185" />
         <source>Include hidden files</source>
         <translation>Includi file nascosti</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-184" />
         <source>Count dotfiles and hidden directories (--hidden).</source>
         <translation>Conta file con punto iniziale e cartelle nascoste (--hidden).</translation>
     </message>
     <message>
         <location line="+3" />
+        <location line="+185" />
         <source>Include hidden</source>
         <translation>Includi nascosti</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="-170" />
         <source>Default sort order</source>
         <translation>Ordinamento predefinito</translation>
     </message>
@@ -6273,7 +6596,103 @@ Nessuna directory '.git' trovata.</translation>
         <translation>Nome</translation>
     </message>
     <message>
-        <location line="+21" />
+        <location line="+29" />
+        <source>Default scan scope</source>
+        <translation>Ambito di scansione predefinito</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Initial scope selected when opening the Secret Scanner dialog.</source>
+        <translation>Ambito selezionato all'apertura della finestra Scansione segreti.</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>Staged</source>
+        <translation>Staged</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Working Tree</source>
+        <translation>Working Tree</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Git History</source>
+        <translation>Storia Git</translation>
+    </message>
+    <message>
+        <location line="+13" />
+        <source>Redact secrets</source>
+        <translation>Oscura segreti</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Pass --redact to Gitleaks and mask secret previews in reports (recommended).</source>
+        <translation>Passa --redact a Gitleaks e maschera le anteprime dei segreti nei report (consigliato).</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Redact</source>
+        <translation>Oscura</translation>
+    </message>
+    <message>
+        <location line="+27" />
+        <source>Default changelog scope</source>
+        <translation>Intervallo changelog predefinito</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Initial commit range used when generating a changelog.</source>
+        <translation>Intervallo iniziale di commit usato per generare il changelog.</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>Unreleased</source>
+        <translation>Non rilasciati</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Latest Tag</source>
+        <translation>Ultimo tag</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Full History</source>
+        <translation>Storia completa</translation>
+    </message>
+    <message>
+        <location line="+13" />
+        <location line="+4" />
+        <source>Strip header</source>
+        <translation>Ometti intestazione</translation>
+    </message>
+    <message>
+        <location line="-3" />
+        <source>Omit the top-level changelog header (--strip header).</source>
+        <translation>Omette l'intestazione principale del changelog (--strip header).</translation>
+    </message>
+    <message>
+        <location line="+29" />
+        <source>Default file globs</source>
+        <translation>Glob file predefiniti</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Optional comma-separated globs applied when the search glob filter is empty.</source>
+        <translation>Glob opzionali separati da virgola applicati quando il filtro glob di ricerca è vuoto.</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>*.cpp, *.hpp, !build/**</source>
+        <translation>*.cpp, *.hpp, !build/**</translation>
+    </message>
+    <message>
+        <location line="+22" />
+        <source>Search dotfiles and hidden folders (--hidden; .git is always excluded).</source>
+        <translation>Cerca nei file con punto iniziale e cartelle nascoste (--hidden; .git è sempre esclusa).</translation>
+    </message>
+    <message>
+        <location line="+23" />
         <source>Select plugin executable</source>
         <translation>Seleziona eseguibile del plugin</translation>
     </message>
@@ -7068,7 +7487,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+153" />
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+174" />
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -7147,18 +7566,10 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <source>Open the integrated terminal in the repository root (%1)</source>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
+    
+    
     <message>
-        <location line="+12" />
-        <source>Stats</source>
-        <translation>Statistiche</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Show repository code statistics (%1)</source>
-        <translation>Mostra statistiche del codice del repository (%1)</translation>
-    </message>
-    <message>
-        <location line="+146" />
+        <location line="+206" />
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -7178,14 +7589,65 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-301" />
+        <location line="-346" />
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+261" />
+        <location line="+106" />
+        <source>Plugins</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Open enabled repository plugins</source>
+        <translation>Apri i plugin abilitati per il repository</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Code Statistics (%1)</source>
+        <translation>Statistiche codice (%1)</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Secret Scanner (%1)</source>
+        <translation>Scansione segreti (%1)</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Changelog Generator (%1)</source>
+        <translation>Generatore Changelog (%1)</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Code Search (%1)</source>
+        <translation>Ricerca codice (%1)</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Plugin Settings...</source>
+        <translation>Impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+156" />
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l'applicazione dei commit.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::ChangelogViewModel</name>
+    <message>
+        <location filename="../viewmodels/changelog_viewmodel.cpp" line="+159" />
+        <source>Saved %1</source>
+        <translation>Salvato %1</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::CodeSearchViewModel</name>
+    <message>
+        <location filename="../viewmodels/code_search_viewmodel.cpp" line="+103" />
+        <source>No open repository available to search.</source>
+        <translation>Nessun repository aperto disponibile per la ricerca.</translation>
     </message>
 </context>
 <context>
@@ -7293,7 +7755,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Installazione in corso...</translation>
     </message>
     <message>
-        <location line="+109" />
+        <location line="+145" />
         <source>No precompiled binary is available for this platform. Use System PATH or Custom path instead.</source>
         <translation>Nessun binario precompilato disponibile per questa piattaforma. Usa PATH di sistema o Percorso personalizzato.</translation>
     </message>

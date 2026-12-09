@@ -156,18 +156,27 @@ TEST_CASE("SettingsModal opens the Plugins page and renders Tokei controls", "[u
     CHECK(enableCheck != nullptr);
 }
 
-TEST_CASE("CodeStatsModal loads cleanly with CodeStatsViewModel", "[unit][plugins][qml]")
+TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[unit][plugins][qml]")
 {
     SettingsUiFixture fx;
-    const QString path = QString::fromStdString((qmlViewsDir() / "CodeStatsModal.qml").string());
-    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
-    INFO("QML errors: " << component.errorString().toStdString());
-    REQUIRE(component.isReady());
 
-    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
-        {{QStringLiteral("codeStatsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.codeStatsViewModel()))},
-         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
-    REQUIRE(modal != nullptr);
+    auto verifyModal = [&](const char* fileName, const QString& vmProp, QObject* vmPtr)
+    {
+        const QString path = QString::fromStdString((qmlViewsDir() / fileName).string());
+        QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+        INFO("QML errors for " << fileName << ": " << component.errorString().toStdString());
+        REQUIRE(component.isReady());
+
+        std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+            {{vmProp, QVariant::fromValue(vmPtr)},
+             {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+        REQUIRE(modal != nullptr);
+    };
+
+    verifyModal("CodeStatsModal.qml", QStringLiteral("codeStatsVm"), &fx.bootstrap.codeStatsViewModel());
+    verifyModal("SecretScanModal.qml", QStringLiteral("secretScanVm"), &fx.bootstrap.secretScanViewModel());
+    verifyModal("ChangelogModal.qml", QStringLiteral("changelogVm"), &fx.bootstrap.changelogViewModel());
+    verifyModal("CodeSearchModal.qml", QStringLiteral("codeSearchVm"), &fx.bootstrap.codeSearchViewModel());
 }
 
 TEST_CASE("A settings page taller than the dialog scrolls inside it", "[unit][settings][qml]")

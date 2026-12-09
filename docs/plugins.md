@@ -65,14 +65,18 @@ Plugin configuration is stored in the existing `app_settings` SQLite table via `
 | `plugins.tokei.opt.include_hidden` | `true` / `false` (`--hidden`) | `false` |
 | `plugins.tokei.opt.sort_by` | `code` / `lines` / `files` / `name` | `code` |
 
-## Desktop UI & Shortcut
+## Desktop UI & Shortcuts
 
 - **Settings → Plugins (`SettingsPluginsPage.qml`, `SettingsModal.qml`):**
-  - Displays official plugins with version, license, live status badge (*Installed*, *System PATH*, *Custom path*, *Binary missing*, *Not installed*), and enable/disable toggle.
-  - Supports one-click **Install / Reinstall / Uninstall** with live download progress and **Cancel**, executable source switching (*Managed* / *System PATH* / *Custom* with `FileDialog`), and Tokei options (excluded patterns, `--hidden`, default sort order).
-- **Repository Code Statistics (`CodeStatsModal.qml`, `WorkspaceSessionView.qml`):**
-  - Toolbar button **Stats** in `WorkspaceSessionView` (visible when a `CodeStats` plugin is enabled and ready) plus configurable keyboard shortcut `repo.codeStats` (`Ctrl+Shift+L` by default).
-  - Shows KPI summary cards (Files, Code, Comments, Blanks, Total Lines), proportional language distribution bar with tooltips, client-side search & sorting, monospace-aligned breakdown table, **Refresh**, **Copy Markdown**, and a direct *"Open Plugin Settings..."* action if the binary is unavailable.
+  - Displays all official plugins (**Tokei**, **Gitleaks**, **git-cliff**, **ripgrep**) with version, license, live status badge (*Installed*, *System PATH*, *Custom path*, *Binary missing*, *Not installed*), and enable/disable toggle.
+  - Supports one-click **Install / Reinstall / Uninstall** with live download progress and **Cancel**, executable source switching (*Managed* / *System PATH* / *Custom* with `FileDialog`), and per-plugin persisted options.
+- **Workspace Session Toolbar (`WorkspaceSessionView.qml`):**
+  - A unified **Plugins** dropdown button appears whenever at least one official plugin is enabled and ready, listing each active tool with its keyboard shortcut plus a direct link to *Plugin Settings...*.
+- **Plugin Modals & Default Shortcuts:**
+  - **Code Statistics (`CodeStatsModal.qml`, `repo.codeStats` — `Ctrl+Shift+L`):** KPI cards, proportional language bar, filter/sort table, *Copy Markdown*.
+  - **Secret Scanner (`SecretScanModal.qml`, `repo.secretScan` — `Ctrl+Shift+K`):** Staged / Working Tree / Git History scope switcher, `--redact` toggle, rule/file filter, findings table with masked previews, *Copy Markdown*.
+  - **Changelog Generator (`ChangelogModal.qml`, `repo.changelog` — `Ctrl+Shift+G`):** Unreleased / Latest Tag / Full History scope, optional release `--tag`, rendered Markdown preview & raw toggle, *Copy Markdown*, safe *Save CHANGELOG.md*.
+  - **Code Search (`CodeSearchModal.qml`, `repo.codeSearch` — `Ctrl+Shift+F`):** Active Repo or All Open Tabs multi-repo search, Case/Regex/Word toggles, glob filter, highlighted match snippets, and `file:line:column` copy.
 
 ## Testing
 

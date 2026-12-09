@@ -12,6 +12,9 @@ Rectangle {
     property var sessionVm: null
     property var pluginsVm: null
     property var codeStatsVm: null
+    property var secretScanVm: null
+    property var changelogVm: null
+    property var codeSearchVm: null
     // Network operation in progress ("fetch", "pull", "push" or ""): runs in the background, the
     // window stays usable; the buttons only wait for it (not for local operations or reloads).
     readonly property string remoteOperation: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager.remoteOperation : ""
@@ -58,6 +61,24 @@ Rectangle {
     function openCodeStats() {
         if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
             codeStatsModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+        }
+    }
+
+    function openSecretScan() {
+        if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
+            secretScanModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+        }
+    }
+
+    function openChangelog() {
+        if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
+            changelogModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+        }
+    }
+
+    function openCodeSearch() {
+        if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
+            codeSearchModal.openSearch();
         }
     }
 
@@ -406,14 +427,59 @@ Rectangle {
                 }
 
                 TopBarCapsuleButton {
-                    objectName: "topbarCodeStatsButton"
-                    visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledCodeStatsPlugin)
-                    iconName: "lang-code"
-                    text: qsTr("Stats")
+                    id: pluginsMenuBtn
+                    objectName: "topbarPluginsButton"
+                    visible: Boolean(root.pluginsVm && root.pluginsVm.hasAnyEnabledPlugin)
+                    iconName: "grid"
+                    text: qsTr("Plugins")
                     textColor: root.theme.textSecondary
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Show repository code statistics (%1)").arg(FluxShortcuts.labels["repo.codeStats"])
-                    onClicked: root.openCodeStats()
+                    ToolTip.visible: hovered && !pluginsMenu.opened
+                    ToolTip.text: qsTr("Open enabled repository plugins")
+                    onClicked: pluginsMenu.popup(pluginsMenuBtn, 0, pluginsMenuBtn.height + 4)
+
+                    FluxMenu {
+                        id: pluginsMenu
+
+                        FluxMenuItem {
+                            visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledCodeStatsPlugin)
+                            height: visible ? implicitHeight : 0
+                            iconName: "lang-code"
+                            text: qsTr("Code Statistics (%1)").arg(FluxShortcuts.labels["repo.codeStats"])
+                            font.pixelSize: 11
+                            onClicked: root.openCodeStats()
+                        }
+                        FluxMenuItem {
+                            visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledSecretScannerPlugin)
+                            height: visible ? implicitHeight : 0
+                            iconName: "lock"
+                            text: qsTr("Secret Scanner (%1)").arg(FluxShortcuts.labels["repo.secretScan"])
+                            font.pixelSize: 11
+                            onClicked: root.openSecretScan()
+                        }
+                        FluxMenuItem {
+                            visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledChangelogPlugin)
+                            height: visible ? implicitHeight : 0
+                            iconName: "file-text"
+                            text: qsTr("Changelog Generator (%1)").arg(FluxShortcuts.labels["repo.changelog"])
+                            font.pixelSize: 11
+                            onClicked: root.openChangelog()
+                        }
+                        FluxMenuItem {
+                            visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledCodeSearchPlugin)
+                            height: visible ? implicitHeight : 0
+                            iconName: "search"
+                            text: qsTr("Code Search (%1)").arg(FluxShortcuts.labels["repo.codeSearch"])
+                            font.pixelSize: 11
+                            onClicked: root.openCodeSearch()
+                        }
+                        FluxMenuSeparator {}
+                        FluxMenuItem {
+                            iconName: "settings"
+                            text: qsTr("Plugin Settings...")
+                            font.pixelSize: 11
+                            onClicked: root.openPluginSettingsRequested()
+                        }
+                    }
                 }
 
                 TopBarCapsuleButton {
@@ -715,6 +781,28 @@ Rectangle {
         id: codeStatsModal
         objectName: "codeStatsModal"
         codeStatsVm: root.codeStatsVm
+        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    }
+
+    SecretScanModal {
+        id: secretScanModal
+        objectName: "secretScanModal"
+        secretScanVm: root.secretScanVm
+        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    }
+
+    ChangelogModal {
+        id: changelogModal
+        objectName: "changelogModal"
+        changelogVm: root.changelogVm
+        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    }
+
+    CodeSearchModal {
+        id: codeSearchModal
+        objectName: "codeSearchModal"
+        codeSearchVm: root.codeSearchVm
+        sessionVm: root.sessionVm
         onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
     }
 

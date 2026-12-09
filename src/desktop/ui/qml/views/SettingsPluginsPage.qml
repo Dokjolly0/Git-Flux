@@ -472,6 +472,167 @@ ColumnLayout {
                     }
                 }
             }
+
+            // Gitleaks-specific Options
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: pluginSection.modelData.id === "gitleaks"
+                spacing: 12
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: page.theme.borderSubtle
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Default scan scope")
+                    description: qsTr("Initial scope selected when opening the Secret Scanner dialog.")
+
+                    FluxSegmentedControl {
+                        options: [
+                            { value: "staged", label: qsTr("Staged") },
+                            { value: "working_tree", label: qsTr("Working Tree") },
+                            { value: "git_history", label: qsTr("Git History") }
+                        ]
+                        currentValue: pluginSection.modelData.defaultScope || "working_tree"
+                        onActivated: function (value) {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setGitleaksOptions(value, Boolean(pluginSection.modelData.redactSecrets));
+                            }
+                        }
+                    }
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Redact secrets")
+                    description: qsTr("Pass --redact to Gitleaks and mask secret previews in reports (recommended).")
+
+                    FluxCheckBox {
+                        text: qsTr("Redact")
+                        checked: pluginSection.modelData.redactSecrets !== undefined
+                            ? Boolean(pluginSection.modelData.redactSecrets) : true
+                        onToggled: {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setGitleaksOptions(
+                                    pluginSection.modelData.defaultScope || "working_tree", checked);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // git-cliff-specific Options
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: pluginSection.modelData.id === "git-cliff"
+                spacing: 12
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: page.theme.borderSubtle
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Default changelog scope")
+                    description: qsTr("Initial commit range used when generating a changelog.")
+
+                    FluxSegmentedControl {
+                        options: [
+                            { value: "unreleased", label: qsTr("Unreleased") },
+                            { value: "latest", label: qsTr("Latest Tag") },
+                            { value: "all", label: qsTr("Full History") }
+                        ]
+                        currentValue: pluginSection.modelData.defaultScope || "unreleased"
+                        onActivated: function (value) {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setGitCliffOptions(value, Boolean(pluginSection.modelData.stripHeader));
+                            }
+                        }
+                    }
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Strip header")
+                    description: qsTr("Omit the top-level changelog header (--strip header).")
+
+                    FluxCheckBox {
+                        text: qsTr("Strip header")
+                        checked: Boolean(pluginSection.modelData.stripHeader)
+                        onToggled: {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setGitCliffOptions(
+                                    pluginSection.modelData.defaultScope || "unreleased", checked);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ripgrep-specific Options
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: pluginSection.modelData.id === "ripgrep"
+                spacing: 12
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: page.theme.borderSubtle
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Default file globs")
+                    description: qsTr("Optional comma-separated globs applied when the search glob filter is empty.")
+                    controlWidth: 260
+
+                    FluxTextField {
+                        id: rgGlobsField
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("*.cpp, *.hpp, !build/**")
+                        onEditingFinished: {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setRipgrepOptions(
+                                    text,
+                                    Boolean(pluginSection.modelData.includeHidden),
+                                    pluginSection.modelData.maxResults || 500);
+                            }
+                        }
+
+                        Binding {
+                            target: rgGlobsField
+                            property: "text"
+                            value: pluginSection.modelData.defaultGlobs || ""
+                            when: !rgGlobsField.activeFocus
+                        }
+                    }
+                }
+
+                SettingsRow {
+                    Layout.fillWidth: true
+                    title: qsTr("Include hidden files")
+                    description: qsTr("Search dotfiles and hidden folders (--hidden; .git is always excluded).")
+
+                    FluxCheckBox {
+                        text: qsTr("Include hidden")
+                        checked: Boolean(pluginSection.modelData.includeHidden)
+                        onToggled: {
+                            if (page.pluginsVm) {
+                                page.pluginsVm.setRipgrepOptions(
+                                    pluginSection.modelData.defaultGlobs || "",
+                                    checked,
+                                    pluginSection.modelData.maxResults || 500);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
