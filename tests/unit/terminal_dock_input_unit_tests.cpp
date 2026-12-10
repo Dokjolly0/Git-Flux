@@ -1,5 +1,7 @@
 #include "support/terminal_test_prelude.hpp"
 
+#include <algorithm>
+
 TEST_CASE("TerminalDockPanel: Single click on output without selecting text returns focus to prompt for Up/Down and Ctrl+V", "[qml][ui][terminal]")
 {
     TerminalDockPanelFixture fx;
@@ -52,8 +54,8 @@ TEST_CASE("TerminalDockPanel: Drag selection keeps output focused for Ctrl+C, wh
     auto* outputEdit = fx.outputEdit;
     auto* cmdInput = fx.cmdInput;
 
-    const QPoint startPt = outputEdit->mapToScene(QPointF(10, 12)).toPoint();
-    const QPoint endPt = outputEdit->mapToScene(QPointF(260, 48)).toPoint();
+    const QPoint startPt = outputEdit->mapToScene(QPointF(8, 12)).toPoint();
+    const QPoint endPt = outputEdit->mapToScene(QPointF(std::max<qreal>(320.0, outputEdit->width() - 10.0), 72)).toPoint();
     QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, startPt);
     QTest::mouseMove(&window, endPt, 10);
     QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, endPt);

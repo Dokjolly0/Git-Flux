@@ -92,8 +92,10 @@ Dialog {
             hoverTextColor: theme.selectionText
             onClicked: {
                 root._confirmedThisTime = true;
-                root.close();
-                root.confirmed();
+                Qt.callLater(function () {
+                    root.close();
+                    root.confirmed();
+                });
             }
         }
     }

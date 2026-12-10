@@ -78,6 +78,12 @@ namespace
 
     struct SettingsUiFixture
     {
+        struct QtAppGuard
+        {
+            QtAppGuard() { gf::tests::ensureQtApp(); }
+        };
+
+        QtAppGuard qtAppGuard;
         AppBootstrap bootstrap{":memory:"};
         std::unique_ptr<QQmlApplicationEngine> engine;
         QQuickWindow window;
@@ -85,7 +91,6 @@ namespace
 
         SettingsUiFixture()
         {
-            gf::tests::ensureQtApp();
             QQuickStyle::setStyle(QStringLiteral("Basic"));
             bootstrap.initialize();
             engine = std::make_unique<QQmlApplicationEngine>();
@@ -555,14 +560,17 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
 
     // "+" starts a recording; modifiers alone do not end it, the first real key does
     SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
-    QTest::qWait(20);
-    auto* recorder = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
-    REQUIRE(recorder != nullptr);
+    QQuickItem* recorder = nullptr;
+    REQUIRE(QTest::qWaitFor([&] {
+        recorder = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
+        return recorder != nullptr && recorder->hasActiveFocus();
+    }, 1000));
     CHECK(recorder->hasActiveFocus());
     QTest::keyPress(&fx.window, Qt::Key_Control, Qt::ControlModifier);
     CHECK(recorder->property("heldModifiers").toString().size() > 0);
+    QTest::keyRelease(&fx.window, Qt::Key_Control, Qt::NoModifier);
     QTest::keyClick(&fx.window, Qt::Key_K, Qt::ControlModifier | Qt::AltModifier);
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr; }, 1000));
     CHECK(currentKeys(catalog, closeAll) == QStringList({QStringLiteral("Ctrl+Shift+W"), QStringLiteral("Ctrl+Alt+K")}));
     CHECK(storedShortcuts(fx).value(closeAll).toString() == QStringLiteral(R"(["Ctrl+Shift+W","Ctrl+Alt+K"])"));
     CHECK(fx.bootstrap.settingsService().loadAll()->shortcutOverrides.contains("tabs.closeAll"));
@@ -570,28 +578,34 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
 
     // A key without Ctrl / Alt / Meta is refused and the recording goes on; Esc cancels it
     SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] {
+        auto* rec = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
+        return rec != nullptr && rec->hasActiveFocus();
+    }, 1000));
     QTest::keyClick(&fx.window, Qt::Key_J);
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return page->property("messageIsError").toBool(); }, 1000));
     CHECK(page->property("messageIsError").toBool());
     REQUIRE(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) != nullptr);
     QTest::keyClick(&fx.window, Qt::Key_Escape);
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr; }, 1000));
     CHECK(findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll")) == nullptr);
     CHECK(currentKeys(catalog, closeAll).size() == 2);
 
     // Ctrl+W belongs to "Close the active tab": the page asks, Replace moves the key
     SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("addKeyButton_tabs.closeAll")));
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] {
+        auto* rec = findItemByObjectName(page, QStringLiteral("keyRecorder_tabs.closeAll"));
+        return rec != nullptr && rec->hasActiveFocus();
+    }, 1000));
     QTest::keyClick(&fx.window, Qt::Key_W, Qt::ControlModifier);
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return page->property("pendingConflict").toMap().value(QStringLiteral("id")).toString() == closeAll; }, 1000));
     CHECK(page->property("pendingConflict").toMap().value(QStringLiteral("id")).toString() == closeAll);
     CHECK(currentKeys(catalog, closeAll).size() == 2);
     auto* replace = findItemByObjectName(page, QStringLiteral("replaceConflictButton_tabs.closeAll"));
     REQUIRE(replace != nullptr);
     REQUIRE(replace->isVisible());
     SettingsUiFixture::click(fx.window, replace);
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return currentKeys(catalog, closeAll).contains(QStringLiteral("Ctrl+W")); }, 1000));
     CHECK(currentKeys(catalog, closeAll).contains(QStringLiteral("Ctrl+W")));
     CHECK(currentKeys(catalog, QStringLiteral("tabs.closeActive")).isEmpty());
 
@@ -600,7 +614,7 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
     REQUIRE(resetAll != nullptr);
     CHECK(resetAll->isEnabled());
     SettingsUiFixture::click(fx.window, findItemByObjectName(page, QStringLiteral("resetKeysButton_tabs.closeAll")));
-    QTest::qWait(20);
+    REQUIRE(QTest::qWaitFor([&] { return currentKeys(catalog, closeAll) == QStringList{QStringLiteral("Ctrl+Shift+W")}; }, 1000));
     CHECK(currentKeys(catalog, closeAll) == QStringList{QStringLiteral("Ctrl+Shift+W")});
     CHECK(storedShortcuts(fx).keys() == QStringList{QStringLiteral("tabs.closeActive")});
 

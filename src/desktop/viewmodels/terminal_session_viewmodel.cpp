@@ -735,11 +735,29 @@ namespace gf::desktop
         {
             return QStringLiteral("/");
         }
-        QDir rootDir(cleanRoot);
-        const QString rel = rootDir.relativeFilePath(cleanCur);
-        if (!rel.startsWith(QStringLiteral("..")))
+        const auto tryRelative = [](const QString& root, const QString& cur) -> QString
         {
-            return QStringLiteral("/") + rel;
+            if (root.isEmpty() || cur.isEmpty()) return {};
+            if (cur.compare(root, Qt::CaseInsensitive) == 0) return QStringLiteral("/");
+            QDir rootDir(root);
+            const QString rel = rootDir.relativeFilePath(cur);
+            if (!rel.startsWith(QStringLiteral("..")))
+            {
+                return QStringLiteral("/") + rel;
+            }
+            return {};
+        };
+
+        if (const QString direct = tryRelative(cleanRoot, cleanCur); !direct.isEmpty())
+        {
+            return direct;
+        }
+        // Resolve symlinks / platform aliases (e.g. macOS /var -> /private/var or Windows 8.3 short paths)
+        const QString canonRoot = QFileInfo(cleanRoot).canonicalFilePath();
+        const QString canonCur = QFileInfo(cleanCur).canonicalFilePath();
+        if (const QString canonical = tryRelative(canonRoot, canonCur); !canonical.isEmpty())
+        {
+            return canonical;
         }
         return QDir::toNativeSeparators(cleanCur);
     }

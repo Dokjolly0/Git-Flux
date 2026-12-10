@@ -227,13 +227,16 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
         QTest::mouseMove(&window, QPoint(1100, 280));
         static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
         QTest::mouseMove(&window, onChipLabel);
-        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 14.0; }, 1000));
-        QTest::qWait(20);
-        QTest::mouseMove(&window, centerOf(addButton));
-        if (!QTest::qWaitFor([&] { return addButton->property("containsMouse").toBool(); }, 300))
+        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 18.0; }, 1000));
+        QTest::qWait(50);
+        for (int attempt = 0; attempt < 3; ++attempt)
         {
-            // Re-target after any final RowLayout position shift on Windows.
             QTest::mouseMove(&window, centerOf(addButton));
+            if (QTest::qWaitFor([&] { return addButton->property("containsMouse").toBool(); }, 250))
+            {
+                break;
+            }
+            QTest::qWait(30);
         }
     };
     const auto waitMenuItem = [&](const QString& name)
@@ -259,7 +262,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
 
     // One member at a time
     hoverPlus();
-    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1500));
     QQuickItem* fileHubItem = waitMenuItem(QStringLiteral("missingMember_FileHub"));
     QTest::mouseMove(&window, centerOf(fileHubItem));
     QTest::qWait(30);

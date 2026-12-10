@@ -29,14 +29,34 @@ ColumnLayout {
 
     readonly property string filterText: searchField.text.trim().toLowerCase()
 
-    // Defer group-model rebuilds when a filter is active so editing/resetting a shortcut never destroys
-    // the Repeater delegate (FluxKeyRecorder / button) synchronously while Qt 6.7 is still delivering its event.
+    // Defer group-model rebuilds when a filter is active, and only rebuild when the set of visible
+    // command ids actually changed (editing a shortcut while filtering by title must not tear down
+    // the Repeater delegates mid-interaction).
     property int _filterRevision: 0
+    property string _lastVisibleIdsKey: ""
+    function computeVisibleIdsKey() {
+        const ids = FluxShortcuts.ids();
+        return FluxShortcuts.categories.map(function (category) {
+            const matched = ids.filter(function (id) {
+                return FluxShortcuts.category(id) === category && page.matchesFilter(id);
+            });
+            const showTabNumbers = category === "tabs" && page.tabNumbersMatchFilter;
+            return matched.length > 0 || showTabNumbers
+                ? category + ":" + matched.join(",") + (showTabNumbers ? "|tn" : "")
+                : "";
+        }).join(";");
+    }
     Connections {
         target: FluxShortcuts
         function onBindingsChanged() {
             if (page.filterText.length > 0) {
-                Qt.callLater(function () { page._filterRevision++; });
+                Qt.callLater(function () {
+                    const nextKey = page.computeVisibleIdsKey();
+                    if (nextKey !== page._lastVisibleIdsKey) {
+                        page._lastVisibleIdsKey = nextKey;
+                        page._filterRevision++;
+                    }
+                });
             }
         }
     }
@@ -46,7 +66,7 @@ ColumnLayout {
         page._filterRevision;
         if (page.settingsVm) page.settingsVm.language;
         const ids = FluxShortcuts.ids();
-        return FluxShortcuts.categories.map(function (category) {
+        const result = FluxShortcuts.categories.map(function (category) {
             return {
                 category: category,
                 title: FluxShortcuts.categoryTitle(category),
@@ -57,6 +77,11 @@ ColumnLayout {
         }).filter(function (group) {
             return group.ids.length > 0 || (group.category === "tabs" && page.tabNumbersMatchFilter);
         });
+        page._lastVisibleIdsKey = result.map(function (g) {
+            const showTabNumbers = g.category === "tabs" && page.tabNumbersMatchFilter;
+            return g.category + ":" + g.ids.join(",") + (showTabNumbers ? "|tn" : "");
+        }).join(";");
+        return result;
     }
 
     // ---- Tab number mode (setting tabs.multi_digit_numbers), shown with the tab commands
@@ -330,7 +355,11 @@ ColumnLayout {
                                                 text: FluxShortcuts.keyLabel(keySlot.modelData)
                                                 editable: true
                                                 tooltipText: qsTr("Click to change the key")
-                                                onClicked: page.startRecording(commandRow.commandId, keySlot.index)
+                                                onClicked: {
+                                                    const cmdId = commandRow.commandId;
+                                                    const idx = keySlot.index;
+                                                    Qt.callLater(function () { page.startRecording(cmdId, idx); });
+                                                }
                                                 onRemoveClicked: {
                                                     const cmdId = commandRow.commandId;
                                                     const idx = keySlot.index;
@@ -403,7 +432,10 @@ ColumnLayout {
                                         borderColor: page.theme.borderHighlight
                                         tooltipText: qsTr("Add a key")
                                         visible: !page.isRecording(commandRow.commandId, -1)
-                                        onClicked: page.startRecording(commandRow.commandId, -1)
+                                        onClicked: {
+                                            const cmdId = commandRow.commandId;
+                                            Qt.callLater(function () { page.startRecording(cmdId, -1); });
+                                        }
                                     }
                                 }
 
