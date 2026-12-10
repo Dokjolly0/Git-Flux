@@ -18,8 +18,10 @@
 #include "core/shared/utf8_path.hpp"
 #include "support/fake_settings_store.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 

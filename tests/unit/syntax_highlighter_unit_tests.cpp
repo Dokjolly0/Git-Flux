@@ -4,6 +4,8 @@
 #include "core/modules/syntax/syntax_highlighter.hpp"
 #include "core/modules/syntax/markdown_parser.hpp"
 
+#include <optional>
+
 using namespace gf::core::syntax;
 
 TEST_CASE (

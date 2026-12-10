@@ -38,8 +38,15 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
+#include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <QThread>
 #include <utility>
 #include <set>

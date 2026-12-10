@@ -23,6 +23,8 @@
 #include "support/fake_settings_store.hpp"
 #include "support/qt_test_app.hpp"
 
+#include <optional>
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>

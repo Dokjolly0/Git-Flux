@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 
 using namespace gf::infra::persistence::sqlite;
 using namespace gf::infra::persistence::repositories;

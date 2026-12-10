@@ -3,6 +3,8 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "support/fake_settings_store.hpp"
 
+#include <map>
+
 using namespace gf::settings::bo;
 using gf::settings::bl::SettingsService;
 using gf::settings::bl::SettingsServiceError;

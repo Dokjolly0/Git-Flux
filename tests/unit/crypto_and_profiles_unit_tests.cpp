@@ -5,6 +5,7 @@
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -257,9 +258,6 @@ TEST_CASE (
         }
     }
 }
-
-#include <algorithm>
-#include <fstream>
 
 namespace
 {

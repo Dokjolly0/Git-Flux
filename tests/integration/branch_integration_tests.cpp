@@ -4,6 +4,7 @@
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
 #include "core/shared/utf8_path.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
