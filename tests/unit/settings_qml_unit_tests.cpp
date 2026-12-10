@@ -11,9 +11,9 @@
 
 #include <QSignalSpy>
 
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
-#include "support/qml_window_test_support.hpp"
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -21,6 +21,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <vector>
 
 using gf::desktop::AppBootstrap;
 using gf::desktop::SettingsViewModel;
@@ -80,6 +81,7 @@ namespace
         AppBootstrap bootstrap{":memory:"};
         std::unique_ptr<QQmlApplicationEngine> engine;
         QQuickWindow window;
+        std::vector<QPointer<QQuickItem>> ownedPages;
 
         SettingsUiFixture()
         {
@@ -96,14 +98,17 @@ namespace
         {
             window.hide();
             QCoreApplication::processEvents();
-            if (auto* content = window.contentItem())
+            for (auto& page : ownedPages)
             {
-                const auto children = content->childItems();
-                for (QQuickItem* child : children)
+                if (page)
                 {
-                    if (child) child->setParentItem(nullptr);
+                    page->setParentItem(nullptr);
+                    delete page.data();
                 }
             }
+            ownedPages.clear();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QCoreApplication::processEvents();
             engine.reset();
         }
 
@@ -125,6 +130,7 @@ namespace
             item->setParentItem(window.contentItem());
             item->setWidth(700);
             item->setHeight(420);
+            ownedPages.emplace_back(item);
             return item;
         }
 

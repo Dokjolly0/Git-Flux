@@ -59,3 +59,6 @@ Ubuntu 24.04 ships Qt 6.4, which differs from Qt 6.6+/6.7+ in two QML areas:
   resolves `/var` to `/private/var`.
 - Do not rely on QML test windows taller than ~640 px on Windows CI (`1024x768` virtual screen clamps tall
   windows), and wait for `QTest::qWaitForWindowExposed(&window)` before sending synthetic mouse events.
+- Never destroy a `Loader`/`Repeater` delegate synchronously from inside its own `Keys.onPressed` or
+  `onClicked` handler (defer with `Qt.callLater`), otherwise Qt 6.7's `QQuickDeliveryAgent` can hit a
+  use-after-free SIGSEGV when finishing delivery of the input event.
