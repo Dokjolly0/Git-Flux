@@ -176,6 +176,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     REQUIRE(component.isReady());
 
     QQuickWindow window;
+    window.setFlag(Qt::WindowStaysOnTopHint, true);
     window.resize(1200, 300);
     std::unique_ptr<QObject> root(component.create());
     REQUIRE(root != nullptr);
@@ -183,7 +184,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     rootItem->setParentItem(window.contentItem());
     window.show();
     window.requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(&window));
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
     QTest::qWait(50);
 
     auto* chip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
@@ -217,13 +218,23 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     };
     const auto hoverPlus = [&]
     {
-        // Come from outside the bar, as a user does
+        if (!window.isActive())
+        {
+            window.requestActivate();
+            QTest::qWait(20);
+        }
+        // Come from outside the bar, as a user does, and wait for hover/layout transitions to settle.
         QTest::mouseMove(&window, QPoint(1100, 280));
-        QTest::qWait(20);
+        static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
         QTest::mouseMove(&window, onChipLabel);
-        QTest::qWait(30);
-        REQUIRE(addButton->isVisible());
+        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 14.0; }, 1000));
+        QTest::qWait(20);
         QTest::mouseMove(&window, centerOf(addButton));
+        if (!QTest::qWaitFor([&] { return addButton->property("containsMouse").toBool(); }, 300))
+        {
+            // Re-target after any final RowLayout position shift on Windows.
+            QTest::mouseMove(&window, centerOf(addButton));
+        }
     };
     const auto waitMenuItem = [&](const QString& name)
     {

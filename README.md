@@ -50,8 +50,9 @@
     - **Working Tree Panel:** Unstaged & Staged file models, file-level and hunk-level staging/unstaging, and
       discarding.
     - **Commit Box:** Summary, description, Amend Commit support, and Signed-off-by helpers.
-    - **Diff Viewer:** Unified and Side-by-Side hunk diff viewer with colorized additions, deletions, line numbering,
-      and hunk headers.
+    - **Diff Viewer & History:** Virtualized Unified, Side-by-Side, Hunk, and Blame views with on-demand syntax
+      highlighting, configurable diff defaults/limits, rich Markdown/image previews, and streamed **File & Line
+      History** (`git log -L`, `Ctrl+H` / `Ctrl+Shift+H`).
     - **Branch Manager:** Local & remote tracking branches, upstream configuration, fast-forward merges, switch, create,
       rename, and delete.
     - **Commit History Graph:** Chronological topological commit log with author avatars/initials, relative timestamps,
@@ -62,11 +63,26 @@
         - Live banner indicator for ongoing rebase operations with Continue, Skip, and Abort controls.
         - Hunk-by-hunk conflict resolution modal allowing developers to accept *Ours* (Current), *Theirs* (Incoming),
           *Base*, or *Combined* content.
+- **🧩 Official Plugins (`Settings > Plugins`):**
+    - Curated, zero-compromise CLI integrations with **SHA-256 verified precompiled downloads**, **System `PATH`**
+      detection, or **Custom executable path** configuration across Windows (x64/ARM64), Linux (x64/ARM64), and macOS
+      (x64/ARM64). See [docs/plugins.md](docs/plugins.md).
+    - **Tokei (`Ctrl+Shift+L`):** Instant repository code statistics by language with chart, filter/sort, and Markdown
+      export.
+    - **Gitleaks (`Ctrl+Shift+K`):** Secret, API key, and token scanner across working tree, staged changes, or Git
+      history.
+    - **git-cliff (`Ctrl+Shift+G`):** Conventional Commits Markdown changelog generator with virtualized preview and
+      safe in-repo `CHANGELOG.md` export.
+    - **ripgrep (`Ctrl+Shift+F`):** Full-text and regex code search across the active repository or all open workspace
+      tabs.
+- **💻 Integrated Terminal:**
+    - Multi-tab native terminal docked per repository with shell-aware command completion, `PATH` executable discovery,
+      ghost-text autosuggestions, and PTY no-echo password prompt masking.
 - **⚙️ Settings & Localization:**
-    - **Settings modal** (gear button in the Home top bar) persisted in the local SQLite database: language, default
-      clone folder, visible Home sections and the multi-commit selection scope (single branch or cross-branch).
+    - **Settings modal** persisted in the local SQLite database: language, themes, default clone folder, visible Home
+      sections, diff defaults, customizable keyboard shortcuts, and plugin configuration.
     - **English and Italian UI**, switchable at runtime without a restart (the system language is used on first run).
-      See [docs/settings-and-i18n.md](docs/settings-and-i18n.md).
+      See [docs/settings-and-i18n.md](docs/settings-and-i18n.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

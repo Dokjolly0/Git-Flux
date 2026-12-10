@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build/qt-linux"
 PACKAGE_DIR="${ROOT_DIR}/build/packages"
-VERSION="0.2.0"
+VERSION="${VERSION:-$("${SCRIPT_DIR}/read_version.sh")}"
 ARCH="x86_64"
 
 mkdir -p "${PACKAGE_DIR}"

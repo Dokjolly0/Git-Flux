@@ -8,6 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PUBLIC_DIR="${ROOT_DIR}/public"
 DIST_DIR="${ROOT_DIR}/dist-release"
+VERSION="${VERSION:-$("${SCRIPT_DIR}/read_version.sh")}"
 
 if [ ! -d "${DIST_DIR}" ]; then
     DIST_DIR="${ROOT_DIR}/build/packages"
@@ -130,14 +131,14 @@ case "${DISTRO_ID}" in
 
     fedora|rhel|centos|rocky|almalinux)
         echo -e "${YELLOW}▶ Detected Fedora/RHEL family (${DISTRO_ID}). Installing RPM...${RESET}"
-        dnf install -y "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm" || \
-        rpm -Uvh "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm"
+        dnf install -y "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm" || \
+        rpm -Uvh "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm"
         echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via RPM!${RESET}"
         ;;
 
     arch|manjaro|endeavouros)
         echo -e "${YELLOW}▶ Detected Arch Linux family (${DISTRO_ID}). Installing Arch package...${RESET}"
-        pacman -U --noconfirm "https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1-x86_64.pkg.tar.zst"
+        pacman -U --noconfirm "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1-x86_64.pkg.tar.zst"
         echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via Pacman!${RESET}"
         ;;
 
@@ -160,8 +161,10 @@ esac
 
 echo -e "${GREEN}${BOLD}🎉 You can now launch Git Flux by running 'git_flux' or from your application menu!${RESET}"
 EOF
+sed "s/@@GF_VERSION@@/${VERSION}/g" "${PUBLIC_DIR}/install.sh" > "${PUBLIC_DIR}/install.sh.tmp"
+mv "${PUBLIC_DIR}/install.sh.tmp" "${PUBLIC_DIR}/install.sh"
 chmod +x "${PUBLIC_DIR}/install.sh"
-echo "✔ Generated public/install.sh"
+echo "✔ Generated public/install.sh (version ${VERSION})"
 
 # 6. Generate Modern Web Landing Page (index.html)
 cat <<'EOF' > "${PUBLIC_DIR}/index.html"
@@ -361,11 +364,11 @@ sudo apt update &amp;&amp; sudo apt install -y git-flux
     <div class="card">
       <h2>📦 Other Linux Distributions &amp; Direct Downloads</h2>
       <div class="links-grid">
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1.x86_64.rpm">Fedora / RHEL (.rpm)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-1-x86_64.pkg.tar.zst">Arch Linux (.pkg.tar.zst)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-linux-x86_64.tar.gz">Portable Linux (.tar.gz)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-windows-x64.zip">Windows x64 (.zip)</a>
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v0.2.0/git-flux-0.2.0-macos.dmg">macOS Installer (.dmg)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm">Fedora / RHEL (.rpm)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1-x86_64.pkg.tar.zst">Arch Linux (.pkg.tar.zst)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-linux-x86_64.tar.gz">Portable Linux (.tar.gz)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-windows-x64.zip">Windows x64 (.zip)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-macos.dmg">macOS Installer (.dmg)</a>
       </div>
     </div>
 
@@ -402,7 +405,9 @@ winget install GitFlux.GitFlux
 </body>
 </html>
 EOF
+sed "s/@@GF_VERSION@@/${VERSION}/g" "${PUBLIC_DIR}/index.html" > "${PUBLIC_DIR}/index.html.tmp"
+mv "${PUBLIC_DIR}/index.html.tmp" "${PUBLIC_DIR}/index.html"
 touch "${PUBLIC_DIR}/.nojekyll"
 echo "✔ Created .nojekyll to disable Jekyll processing"
-echo "✔ Generated public/index.html"
+echo "✔ Generated public/index.html (version ${VERSION})"
 echo "🎉 GitHub Pages & APT repository generation completed successfully!"

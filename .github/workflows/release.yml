@@ -199,7 +199,7 @@ jobs:
       - name: Run Windows Packaging Script
         shell: pwsh
         run: |
-          .\scripts\package\package_windows.ps1 -BuildDir "build/qt-msvc" -OutputDir "build/packages" -Version "0.2.0"
+          .\scripts\package\package_windows.ps1 -BuildDir "build/qt-msvc" -OutputDir "build/packages"
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
@@ -276,8 +276,9 @@ jobs:
             PRERELEASE="false"
           else
             SHORT_SHA=$(git rev-parse --short HEAD)
-            TAG_NAME="v0.2.0-build.${{ github.run_number }}"
-            RELEASE_NAME="Git Flux v0.2.0 (Build ${{ github.run_number }} - ${SHORT_SHA})"
+            APP_VERSION="$(bash scripts/package/read_version.sh)"
+            TAG_NAME="v${APP_VERSION}-build.${{ github.run_number }}"
+            RELEASE_NAME="Git Flux v${APP_VERSION} (Build ${{ github.run_number }} - ${SHORT_SHA})"
             PRERELEASE="false"
           fi
           echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT

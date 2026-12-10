@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(GitFlux
-        VERSION 0.2.0
+        VERSION 0.3.0
         DESCRIPTION "Git Flux — Modern local-first desktop Git client"
         LANGUAGES C CXX
 )
@@ -819,6 +819,7 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
+            tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native
