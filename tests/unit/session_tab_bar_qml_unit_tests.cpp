@@ -28,6 +28,21 @@ namespace
     {
         return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
     }
+
+    // Hovering shows buttons that the RowLayout places at its next polish, which can come several frames later
+    // on slow CI runners (macOS): wait until the item's scene geometry stops changing before measuring or aiming.
+    void waitForStableGeometry(QQuickItem* item)
+    {
+        const auto geometry = [item] { return QRectF(item->mapToScene(QPointF(0, 0)), item->size()); };
+        QRectF last = geometry();
+        for (int stableFrames = 0, attempt = 0; stableFrames < 3 && attempt < 60; ++attempt)
+        {
+            QTest::qWait(16);
+            const QRectF now = geometry();
+            stableFrames = (now == last) ? stableFrames + 1 : 0;
+            last = now;
+        }
+    }
 } // namespace
 
 TEST_CASE("SessionTabBar: the close button of an expanded group stays put under the mouse", "[qml][ui][tabs]")
@@ -92,8 +107,9 @@ TEST_CASE("SessionTabBar: the close button of an expanded group stays put under 
 
     // Hover the chip's label: the buttons show; then move onto the close button: it stays where it was
     QTest::mouseMove(&window, chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint());
-    QTest::qWait(30);
-    REQUIRE(closeButton->isVisible());
+    REQUIRE(QTest::qWaitFor([&] { return closeButton->isVisible(); }, 1000));
+    waitForStableGeometry(chip);
+    waitForStableGeometry(closeButton);
     const qreal chipWidth = chip->width();
     const QPoint closeCenter = centerOf(closeButton);
 
@@ -228,7 +244,8 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
         static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
         QTest::mouseMove(&window, onChipLabel);
         REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 15.0; }, 1000));
-        QTest::qWait(50);
+        waitForStableGeometry(chip);
+        waitForStableGeometry(addButton);
         for (int attempt = 0; attempt < 3; ++attempt)
         {
             QTest::mouseMove(&window, centerOf(addButton));
