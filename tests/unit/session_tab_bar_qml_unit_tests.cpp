@@ -205,7 +205,6 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
 
     auto* chip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
     REQUIRE(chip != nullptr);
-    const QPoint onChipLabel = chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint();
 
     // The chip shows "open/total" while members are missing
     bool countShown = false;
@@ -242,9 +241,12 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
         // Come from outside the bar, as a user does, and wait for hover/layout transitions to settle.
         QTest::mouseMove(&window, QPoint(1100, 280));
         static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
-        QTest::mouseMove(&window, onChipLabel);
+        // Changing `missing` rebuilds the group delegates: look the chip up again instead of reusing `chip`
+        auto* currentChip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
+        REQUIRE(currentChip != nullptr);
+        QTest::mouseMove(&window, currentChip->mapToScene(QPointF(12, currentChip->height() / 2)).toPoint());
         REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 15.0; }, 1000));
-        waitForStableGeometry(chip);
+        waitForStableGeometry(currentChip);
         waitForStableGeometry(addButton);
         for (int attempt = 0; attempt < 3; ++attempt)
         {
