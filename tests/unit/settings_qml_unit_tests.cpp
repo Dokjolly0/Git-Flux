@@ -142,7 +142,17 @@ namespace
         static void click(QQuickWindow& window, QQuickItem* item)
         {
             REQUIRE(item != nullptr);
-            const QPointF center = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+            // Layouts are polished (and messages animate in) after the state change that showed the target:
+            // aim only once its scene position is stable, or Qt 6.7 clicks where the item used to be.
+            const auto centerOf = [item] { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)); };
+            QPointF center = centerOf();
+            for (int stableFrames = 0, attempt = 0; stableFrames < 2 && attempt < 50; ++attempt)
+            {
+                QTest::qWait(16);
+                const QPointF now = centerOf();
+                stableFrames = (now == center) ? stableFrames + 1 : 0;
+                center = now;
+            }
             QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
         }
     };

@@ -549,6 +549,7 @@ TEST_CASE("DiffViewModel and DiffFileInspector preview images, archives, and bin
 
 TEST_CASE("Only passive document formats are opened with the system application", "[viewmodel][diff][security]")
 {
+    ensureQtApp(); // loadDiff finishes through the event loop: do not rely on an earlier test creating the app
     using gf::desktop::services::isSafeToOpenExternally;
 
     for (const char* ok : {"a/b/photo.PNG", "doc.pdf", "notes.md", "deck.pptx", "song.mp3", "font.woff2", "x.zip",

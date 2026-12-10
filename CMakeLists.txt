@@ -789,6 +789,10 @@ if (GF_BUILD_TESTING OR GF_BUILD_BENCHMARKS)
                 GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(Catch2)
+        list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
+    else ()
+        # Catch2's package installs Catch.cmake (catch_discover_tests) next to its config file
+        list(APPEND CMAKE_MODULE_PATH "${Catch2_DIR}")
     endif ()
 endif ()
 
@@ -916,7 +920,17 @@ if (GF_BUILD_TESTING)
         )
         gf_apply_compiler_warnings(gf_viewmodels_tests)
         gf_deploy_runtime_dlls(gf_viewmodels_tests)
-        add_test(NAME gf_viewmodels_tests COMMAND gf_viewmodels_tests)
+        # One process per test case: QML engines in one process share components compiled by earlier
+        # (destroyed) engines, and on Qt 6.7 their `as <CompositeType>` casts then fail in later engines
+        # (DiffListSelectionMouseArea, SettingsShortcutsPage...), so a QML test broke or passed depending on
+        # which tests Catch2's random order ran before it. The app has a single engine and is not affected.
+        # PRE_TEST lists the tests when ctest runs, so the build never has to start the executable.
+        include(Catch)
+        catch_discover_tests(gf_viewmodels_tests
+                TEST_PREFIX "viewmodels: "
+                DISCOVERY_MODE PRE_TEST
+                DISCOVERY_TIMEOUT 120
+        )
     endif ()
     gf_apply_compiler_warnings(gf_integration_tests)
     add_test(NAME gf_integration_tests COMMAND gf_integration_tests)

@@ -47,6 +47,7 @@ TEST_CASE (
 "[desktop][viewmodels]"
 )
  {
+    ensureQtApp(); // loadDiff finishes through the event loop: do not rely on an earlier test creating the app
     MockFullGitOps mockOps;
     gf::git::bl::GitDiffService diffService(mockOps);
 
