@@ -2,7 +2,7 @@ import QtQuick
 import "../themes"
 
 Rectangle {
-    FluxTheme { id: theme }
+    readonly property FluxTheme theme: Theme
 
     color: theme.surfaceElevated
     radius: theme.radiusLg

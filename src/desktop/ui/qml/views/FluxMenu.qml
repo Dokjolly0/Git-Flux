@@ -5,7 +5,7 @@ import "../themes"
 T.Menu {
     id: control
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     function computeMaxItemWidth() {
         let maxW = 220;
@@ -25,6 +25,14 @@ T.Menu {
 
     function updateContentWidth() {
         calculatedContentWidth = computeMaxItemWidth();
+    }
+
+    function toggle() {
+        if (visible) {
+            close();
+        } else {
+            open();
+        }
     }
 
     onAboutToShow: {

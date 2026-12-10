@@ -204,7 +204,7 @@ ColumnLayout {
                     color: toolbar.fileViewMode === "tree" ? toolbar.theme.accentBlue : (treeTabMouse.containsMouse ? toolbar.theme.cardHover : "transparent")
                     Text {
                         anchors.centerIn: parent
-                        text: "Tree"
+                        text: qsTr("Tree")
                         color: toolbar.fileViewMode === "tree" ? toolbar.theme.selectionText : toolbar.theme.textMuted
                         font.pixelSize: 11
                         font.bold: toolbar.fileViewMode === "tree"
@@ -226,6 +226,7 @@ ColumnLayout {
 
         // WIP Action: Discard All Changes
         Rectangle {
+            objectName: "discardAllPill"
             visible: toolbar.isWipSelected && (toolbar.sessionVm && toolbar.sessionVm.workingTree && !toolbar.sessionVm.workingTree.isClean)
             Layout.preferredHeight: 24
             implicitWidth: discardAllText.implicitWidth + 14
@@ -236,15 +237,19 @@ ColumnLayout {
 
             Text {
                 id: discardAllText
+                objectName: "discardAllText"
                 anchors.centerIn: parent
-                text: "Discard All"
-                color: toolbar.theme.selectionText
+                text: qsTr("Discard All")
+                color: discardAllMouse.containsMouse
+                    ? toolbar.theme.readableOn(toolbar.theme.selectionText, toolbar.theme.danger)
+                    : toolbar.theme.dangerText
                 font.pixelSize: 10
                 font.bold: true
             }
 
             MouseArea {
                 id: discardAllMouse
+                objectName: "discardAllMouse"
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -358,9 +363,15 @@ ColumnLayout {
                 text: toolbar.fileSearchQuery
                 onTextChanged: toolbar.fileSearchQueryEdited(text)
 
-                Keys.onEscapePressed: {
-                    fileSearchInput.text = "";
-                    toolbar.fileSearchQueryEdited("");
+                // Escape clears the filter; on an empty field it goes on to the panel (closes the diff).
+                // Emit fileSearchQueryEdited("") without assigning .text directly so the binding
+                // `text: toolbar.fileSearchQuery` stays intact.
+                Keys.onEscapePressed: function (event) {
+                    const hadText = fileSearchInput.text.length > 0;
+                    if (hadText) {
+                        toolbar.fileSearchQueryEdited("");
+                    }
+                    event.accepted = hadText;
                 }
 
                 Text {
@@ -389,13 +400,11 @@ ColumnLayout {
 
                 MouseArea {
                     id: clearSearchMouse
+                    objectName: "clearFileSearchMouse"
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        fileSearchInput.text = "";
-                        toolbar.fileSearchQueryEdited("");
-                    }
+                    onClicked: toolbar.fileSearchQueryEdited("")
                 }
             }
         }

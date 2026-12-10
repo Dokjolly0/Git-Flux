@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 
@@ -21,6 +22,8 @@ namespace gf::git::bo
         /// the saved provider profile). Ignored for SSH URLs.
         std::optional<std::string> httpsUsername{std::nullopt};
         std::optional<std::string> httpsToken{std::nullopt};
+        /// Requesting a stop kills the running `git clone` (app closing).
+        std::stop_token stopToken{};
     };
 
     struct CloneRepositoryResult

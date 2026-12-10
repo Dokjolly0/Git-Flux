@@ -33,8 +33,12 @@ namespace gf::core::syntax
             for (const auto& hunk : diff.hunks)
             {
                 std::vector<std::string> pendingDels;
+                // New-file line that follows what the hunk has covered so far. A hunk with no new lines
+                // ("@@ -5,2 +4,0 @@", e.g. -U0) removes text after new line `newStart`.
+                int nextNewLine = hunk.newCount == 0 ? hunk.newStartLine + 1 : hunk.newStartLine;
                 for (const auto& line : hunk.lines)
                 {
+                    if (line.newLineNumber.has_value()) nextNewLine = *line.newLineNumber + 1;
                     if (line.kind == git::bo::DiffLineKind::Deletion)
                     {
                         pendingDels.push_back(line.content);
@@ -62,8 +66,12 @@ namespace gf::core::syntax
                 }
                 if (!pendingDels.empty())
                 {
-                    trailingDeletions.insert(trailingDeletions.end(), pendingDels.begin(), pendingDels.end());
+                    // Removed lines that end a hunk sit before the next new line, where they were; only a
+                    // removal past the last line of the file ends up at the end of the document
+                    auto& vec = deletionsBeforeNewLine[nextNewLine];
+                    vec.insert(vec.end(), pendingDels.begin(), pendingDels.end());
                 }
+                (void)trailingDeletions;
             }
         }
     } // namespace

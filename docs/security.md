@@ -1,0 +1,153 @@
+# Security rules
+
+GitFlux works on repositories that may come from anyone: file names, file contents, branch and remote names
+and URLs from provider APIs are untrusted input. These rules keep that input from running code or touching
+files outside the repository. Each rule names the code that enforces it and its test.
+
+## Opening files with the system application
+
+"Open" / "Before" / "After" in the rich preview hand a file to the shell (`QDesktopServices::openUrl`,
+`ShellExecute` on Windows). For an executable or a script that means running it.
+
+- Only passive document formats are opened: raster images, PDF, text and Markdown, modern Office and OpenDocument
+  files (no macro-enabled or legacy formats), audio, video, fonts and browsable archives
+  (`src/desktop/services/external_open_policy.hpp`, an allowlist). Everything else — including unknown extensions,
+  `.exe`, `.bat`, `.ps1`, `.vbs`, `.js`, `.lnk`, `.jar`, `.html`, `.svg`/`.svgz` (browsers execute embedded scripts),
+  and `.docm` — is refused.
+- `DiffViewModel.canOpenExternally` hides the buttons for refused files; `openPreviewExternally` and
+  `revealInFileManager` also validate the working-tree path with `core::resolvePathInsideRepo`.
+- Older revisions are extracted to `%TEMP%/git-flux-preview/<random>/`, created exclusively; folders older than a
+  day are removed the first time a preview is extracted.
+- Test: `tests/unit/diff_preview_unit_tests.cpp` ("Only passive document formats...").
+
+## Finding the git executable
+
+- `GitDiscovery::findInPath` walks `PATH` itself and accepts only absolute directories and regular files. It
+  replaced `SearchPathW(nullptr, ...)`, which looks in the current directory first: with a repository as the
+  current directory, a `git.exe` committed into it would have been run (CWE-427). Relative and empty `PATH`
+  entries, which also resolve against the current directory, are skipped; a directory named `git` is not taken
+  for the executable on POSIX.
+- Test: `tests/unit/core_git_unit_tests.cpp` ("GitDiscovery searches only absolute PATH entries...").
+
+## Arguments passed to git
+
+Branch, tag and remote names, URLs and revisions reach git as command-line arguments. A value starting with `-`
+would be parsed as an option: `--upload-pack=<cmd>` as a URL or remote runs a command, `--output=<file>` as a
+revision makes `git diff`/`git show` write a file.
+
+- Every `NativeRepositoryGitOps` operation that receives such a value calls `detail::rejectOptionLike(...)`
+  (`src/infrastructure/git/native/native_git_ops_internal.hpp`) before running git and fails with
+  `InvalidOperation`. The only option accepted as a value is `--all` as a `git log` range.
+- `clone`, `fetch`, `pull`, `push` and `merge` also put `--` before their positional arguments.
+- File paths always follow `--` (they may legitimately start with `-`).
+- Validation in the services matches git's rules: `isValidRefName` follows `git check-ref-format` (no
+  component starting with `.` or ending in `.lock`, no leading `-`), `isValidRemoteName` refuses a leading `-`.
+- Tests: `tests/integration/remote_merge_integration_tests.cpp` ("Git operations refuse values that git would read
+  as options") and `tests/unit/core_git_unit_tests.cpp` ("Ref and remote names follow git check-ref-format").
+
+## File paths from the UI and from git output
+
+- Every direct file access with a repository-relative path (discard fallback, conflict file read and write,
+  working-tree blob read, untracked diff with `--no-index`, external preview open, reveal in file manager) goes
+  through `core::resolvePathInsideRepo` (`src/core/shared/repo_path_safety.hpp`, wrapped by
+  `detail::resolveInsideRepo`): absolute or rooted paths, NUL bytes and `..` components are refused, and every
+  component is inspected with `symlink_status` + `isSymlinkOrJunction` (catching both symlinks and Windows NTFS
+  directory junctions created via `mklink /J`):
+  - `RejectAll` (conflict resolution writes): rejects any symlink or junction, including dangling links pointing
+    outside the repo.
+  - `AllowFinalLexical` (`discardFiles`): rejects intermediate symlinked/junctioned directories (also verifying
+    `canonParent == cur.parent_path()`) and returns the lexical link path so discarding an untracked symlink or
+    NTFS junction pointing to a tracked directory removes only the link/junction, never its target.
+  - `MustResolveInside` (reads, open externally, reveal): follows symlink/junction chains explicitly (failing on
+    inspection errors and dangling targets outside the repo) and requires the resolved path to remain inside the
+    repository.
+- The services validate the same paths first (`validateRelativeFilePath`), including `GitConflictService`.
+- `discardFiles` uses literal pathspecs (a file named `*.txt` is not a pattern). When `git restore` fails on a
+  tracked file (for example because of `index.lock`) or when `git ls-files` fails with a fatal error (`exitCode != 1`,
+  timeout, cancellation), the error is returned without falling through: `git clean` and direct removal run only
+  for confirmed untracked content (`ls-files` exit code `1`), using `symlink_status` + `remove` for symlinks.
+- Tests: `tests/integration/staging_integration_tests.cpp` ("Discard and conflict writes never fake success nor
+  leave the repository").
+
+## Saved provider tokens (`CryptoVault`)
+
+Tokens are stored in SQLite encrypted with AES-256-GCM; the key is derived (PBKDF2-HMAC-SHA256, Argon2id
+accepted on decryption) from a per-user master secret kept in `~/.local/share/GitFlux/.vault_key`.
+
+- Windows: the master secret is encrypted with DPAPI for the current user (`dpapi:<hex>` in the file); a key file
+  written in clear by an older version is protected in place on first use. Other platforms: the file is created
+  with mode `0600` from the first byte (`O_EXCL`), no window where it is readable by others. (macOS Keychain and
+  Linux Secret Service are not used yet.)
+- The key file is never truncated or regenerated when it exists as a non-regular entry or cannot be inspected,
+  read, or parsed (`is_regular_file` and `file_size` errors, antivirus lock, corruption, another user): encryption
+  and decryption fail with an error instead, so saved tokens are not lost. A new key is created exclusively; if
+  another instance created one meanwhile, that one is used. An empty regular file (a creation that never completed)
+  is replaced.
+- Decryption requires the exact sizes (salt 16, IV 12, tag 16 bytes): OpenSSL alone accepts GCM tags down to 4
+  bytes. Hex parsing is strict. Random bytes come only from OpenSSL (`RAND_bytes`); there is no fallback to
+  `std::random_device`.
+- Derived keys, decrypted buffers, and temporary master-secret copies returned by `getOrCreateMasterSecret()` are
+  wiped with `OPENSSL_cleanse`; the cached master secret is wiped when the vault is destroyed.
+- Tests: `tests/unit/crypto_and_profiles_unit_tests.cpp` (key persistence, legacy migration, corrupted file kept,
+  truncated GCM components, strict hex).
+
+## HTTPS credentials for git
+
+- The token reaches git only through the environment of that one git process (`GF_GIT_USERNAME`,
+  `GF_GIT_PASSWORD`, `GF_GIT_HOST`) and a one-shot `credential.helper` given with `-c` (never written to the
+  repository config, never on the command line). See `core/modules/git/bl/https_credential.hpp`.
+- The helper answers only for the bound host: names compare case-insensitively, with or without the port,
+  IPv6 literals included. It writes with `printf '%s\n'` (an `echo` mangles `-n`, `-e` or backslashes).
+- The per-command variables are merged into the environment block: an inherited variable with the same name is
+  replaced (Windows blocks stay sorted as `CreateProcess` requires; on POSIX `getenv` would read the first
+  duplicate). Names with `=` or NUL and values with NUL are dropped. The block holding the password is wiped
+  right after the process is created.
+- **Process tree isolation & cancellation:** On Windows, each git command runs inside a dedicated Job Object; on POSIX
+  (`NativeGitCommandExecutor::executePosix`), each git process is spawned in its own process group (`POSIX_SPAWN_SETPGROUP`,
+  `FD_CLOEXEC` pipes, non-blocking `poll()`), and cancellation or timeout terminates the entire process group `-pid`
+  (`SIGTERM` followed by a 200 ms grace period and `SIGKILL`) so helpers such as `git-remote-https` never outlive a
+  cancelled clone or hold output pipes open.
+- Tests: `tests/unit/core_git_unit_tests.cpp` ("Per-command environment variables..."),
+  `tests/unit/home_hub_viewmodel_unit_tests.cpp` ("A clone in progress is single and stopped when the app closes"), and,
+  on POSIX, `tests/integration/remote_merge_integration_tests.cpp` ("applyHttpsCredential feeds the token...").
+
+## Provider profiles: late answers and token writes
+
+- A repository listing carries a request key (`<profileId><US><request id>`) that the API client echoes back;
+  `GitProfilesViewModel` drops any answer whose key is not the one in flight (profile switched A -> B -> A, a
+  new token saved meanwhile).
+- Saving and clearing a token bump a per-profile generation: an encryption that finishes after a later save or
+  clear does not write its token back.
+- Tests: `tests/unit/git_profiles_viewmodel_unit_tests.cpp`.
+
+## Plugins: binary discovery, process execution, and arguments
+
+- **Official-only policy (v1):** `PluginManagerService` accepts only `PluginOrigin::Official` descriptors and rejects
+  `PluginOrigin::ThirdParty` with `ThirdPartyPluginsDisabled`.
+- **Safe `PATH` lookup (CWE-427):** `NativeExternalProcessRunner::findExecutableInPath` delegates to
+  `gf::infra::process::findExecutableInPathValue`, which accepts only absolute `PATH` directories and regular
+  executable files, rejects base names containing path separators or `..`, and never searches the current directory.
+- **Direct OS execution & resource bounds:** `NativeExternalProcessRunner::run` executes plugin binaries directly
+  without a shell (`CreateProcessW` inside a Win32 Job Object on Windows; `posix_spawn` with its own process group on
+  POSIX), enforces output size caps (`maxOutputBytes`) and timeouts, and terminates the entire child process tree on
+  `std::stop_token` cancellation.
+- **Argument injection defense:** `TokeiCodeStatsAdapter`, `GitleaksSecretScannerAdapter`, and
+  `RipgrepCodeSearchAdapter` reject control characters in patterns/globs and always pass `--` before queries and
+  repository paths so values starting with `-` are never parsed as options. `GitCliffAdapter` refuses `--tag` values
+  starting with `-` or containing whitespace/control characters, and `ChangelogService::writeToRepositoryFile`
+  validates the destination file through `core::resolvePathInsideRepo(..., RepoSymlinkPolicy::RejectAll)`.
+- **Secret redaction & temporary report hygiene (`GitleaksSecretScannerAdapter`):** Gitleaks runs with `--redact` by
+  default, writes its JSON report to a unique temporary file removed unconditionally via an RAII guard on scope exit,
+  and `GitleaksJsonParser` masks any non-redacted secret preview before returning findings.
+- **Verified precompiled binary installer (`PluginPrebuiltInstaller`):**
+  - Accepts only `https://` URLs on port 443 for allowlisted official hosts (`github.com`,
+    `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) and validates every HTTP redirect hop
+    manually against the same allowlist (max 5 redirects, 100 MiB cap).
+  - Streams payloads into an isolated `.staging/` folder and verifies the exact pinned lowercase SHA-256 digest before
+    any extraction or placement (`ChecksumMismatch` aborts and cleans staging).
+  - For `.tar.gz`/`.zip` archives, inspects all archive entries before extraction, rejects absolute paths, Windows
+    drive prefixes, control characters, and `..` traversal components (Zip-Slip), extracts only the single expected
+    binary member, and verifies the extracted path with `core::resolvePathInsideRepo(..., RejectAll)` to refuse
+    symlinks/junctions.
+- Tests: `tests/unit/plugins_core_unit_tests.cpp`, `tests/integration/plugins_infra_integration_tests.cpp`,
+  `tests/unit/plugins_viewmodel_unit_tests.cpp`.

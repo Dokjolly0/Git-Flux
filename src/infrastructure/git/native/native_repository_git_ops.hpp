@@ -70,6 +70,13 @@ namespace gf::infra::git
                               const std::string& headSha) override;
 
         [[nodiscard]] std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
+        getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                               const std::string& commitSha,
+                               const std::string& filePath,
+                               int startLine,
+                               int endLine) override;
+
+        [[nodiscard]] std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
         getCommitRangeFileDiffWithContext(const std::filesystem::path& repoPath,
                                           const std::string& baseRevision,
                                           const std::string& headSha,
@@ -118,6 +125,18 @@ namespace gf::infra::git
         [[nodiscard]] std::expected<std::vector<gf::git::bo::GitCommitLogItem>, gf::git::ports::GitOpsError>
         getCommitLog(const std::filesystem::path& repoPath,
                      const gf::git::bo::CommitLogOptions& options) override;
+
+        [[nodiscard]] std::expected<void, gf::git::ports::GitOpsError>
+        getLineHistory(const std::filesystem::path& repoPath,
+                       const gf::git::bo::LineHistoryOptions& options,
+                       const std::function<void(gf::git::bo::LineHistoryCommit&&)>& onCommit,
+                       std::stop_token stopToken) override;
+
+        [[nodiscard]] std::expected<std::vector<gf::git::bo::FileHistoryCommit>, gf::git::ports::GitOpsError>
+        getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                const std::string& startRevision,
+                                const std::string& filePath,
+                                std::stop_token stopToken) override;
 
         [[nodiscard]] std::expected<std::vector<std::string>, gf::git::ports::GitOpsError>
         listTrackedFiles(const std::filesystem::path& repoPath) override;
@@ -260,6 +279,10 @@ namespace gf::infra::git
         cloneRepository(const gf::git::bo::CloneRepositoryOptions& options) override;
 
     private:
+        /// Fills the empty bases of `hunks` from the index stages (git merge-file --diff3).
+        void fillBasesFromStages(const std::filesystem::path& repoPath, const std::string& filePath,
+                                 std::vector<gf::git::bo::ConflictHunk>& hunks);
+
         gf::git::ports::IGitCommandExecutor& m_executor;
     };
 } // namespace gf::infra::git

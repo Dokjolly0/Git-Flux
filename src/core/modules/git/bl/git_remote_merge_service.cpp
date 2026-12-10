@@ -13,7 +13,8 @@ namespace gf::git::bl
 
     bool GitRemoteMergeService::isValidRemoteName(const std::string_view name) noexcept
     {
-        if (name.empty())
+        // A leading '-' would be read by git as an option
+        if (name.empty() || name.front() == '-')
         {
             return false;
         }

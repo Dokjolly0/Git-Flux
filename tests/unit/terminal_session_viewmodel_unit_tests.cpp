@@ -1,4 +1,11 @@
 #include "support/terminal_test_prelude.hpp"
+#include <QQuickTextDocument>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, completion chaining and git execution", "[viewmodels][terminal]")
 {
@@ -482,4 +489,136 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             REQUIRE(execRes.value(QStringLiteral("executeNow")).toBool());
         }
     }
+}
+
+TEST_CASE("TerminalOutputListModel forgets documents destroyed before it", "[viewmodel][terminal][lifetime]")
+{
+    ensureTerminalTestQtApp();
+    QQmlEngine engine;
+    const auto makeEdit = [&engine]()
+    {
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }", QUrl());
+        auto* edit = qobject_cast<QQuickItem*>(component.create());
+        REQUIRE(edit != nullptr);
+        return edit;
+    };
+    const auto docOf = [](QQuickItem* edit)
+    {
+        return edit->property("textDocument").value<QQuickTextDocument*>();
+    };
+
+    // The document dies first (QML deleted the view), then the model
+    auto* first = makeEdit();
+    auto modelA = std::make_unique<gf::desktop::TerminalOutputListModel>();
+    modelA->attachTextDocument(docOf(first));
+    delete first;
+    modelA.reset();
+
+    // Many new documents (one may reuse the old address) attach to new models: no stale owner is called
+    std::vector<std::unique_ptr<gf::desktop::TerminalOutputListModel>> models;
+    std::vector<QQuickItem*> edits;
+    for (int i = 0; i < 20; ++i)
+    {
+        edits.push_back(makeEdit());
+        models.push_back(std::make_unique<gf::desktop::TerminalOutputListModel>());
+        models.back()->attachTextDocument(docOf(edits.back()));
+    }
+    // A second model taking a document over detaches the first one
+    gf::desktop::TerminalOutputListModel takeover;
+    takeover.attachTextDocument(docOf(edits.front()));
+    models.clear();
+    for (auto* e : edits) delete e;
+    SUCCEED("no access to destroyed models or documents");
+}
+
+TEST_CASE("TerminalSessionViewModel::closeTab retires slow-exiting process off the GUI thread",
+          "[viewmodel][terminal][lifetime]")
+{
+    ensureTerminalTestQtApp();
+
+    std::atomic<bool> terminateSeen{false};
+    std::atomic<bool> waitSeen{false};
+    std::atomic<bool> destroyedOffGuiSeen{false};
+
+    class TrackingHandle final : public gf::terminal::ports::ITerminalProcessHandle
+    {
+    public:
+        TrackingHandle(std::thread::id guiTid, std::atomic<bool>& term, std::atomic<bool>& waited,
+                       std::atomic<bool>& destroyedOffGui)
+            : m_guiTid(guiTid), m_term(term), m_waited(waited), m_destroyedOffGui(destroyedOffGui) {}
+        ~TrackingHandle() override
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(220));
+            m_destroyedOffGui.store(std::this_thread::get_id() != m_guiTid);
+        }
+        bool isRunning() const noexcept override { return true; }
+        bool writeStdin(std::string_view) override { return false; }
+        void terminate() override { m_term.store(true); }
+        void wait() override { m_waited.store(true); }
+        std::thread::id m_guiTid;
+        std::atomic<bool>& m_term;
+        std::atomic<bool>& m_waited;
+        std::atomic<bool>& m_destroyedOffGui;
+    };
+
+    class TrackingRunner final : public gf::terminal::ports::ITerminalProcessRunner
+    {
+    public:
+        TrackingRunner(std::thread::id guiTid, std::atomic<bool>& term, std::atomic<bool>& waited,
+                       std::atomic<bool>& destroyedOffGui)
+            : m_guiTid(guiTid), m_term(term), m_waited(waited), m_destroyedOffGui(destroyedOffGui) {}
+        std::vector<gf::terminal::bo::TerminalShellInfo> availableShells() const override
+        {
+            return {{gf::terminal::bo::TerminalShellKind::Auto, "auto", "Auto", {}}};
+        }
+        std::expected<std::shared_ptr<gf::terminal::ports::ITerminalProcessHandle>, std::string>
+        start(const gf::terminal::bo::TerminalExecutionRequest&,
+              gf::terminal::bo::TerminalExecutionCallbacks) override
+        {
+            return std::make_shared<TrackingHandle>(m_guiTid, m_term, m_waited, m_destroyedOffGui);
+        }
+        std::thread::id m_guiTid;
+        std::atomic<bool>& m_term;
+        std::atomic<bool>& m_waited;
+        std::atomic<bool>& m_destroyedOffGui;
+    };
+
+    TrackingRunner runner(std::this_thread::get_id(), terminateSeen, waitSeen, destroyedOffGuiSeen);
+    gf::desktop::TerminalSessionViewModel vm(&runner, nullptr, nullptr);
+    const QString tmp = QDir::tempPath();
+    vm.setActiveRepository(QStringLiteral("r1"), QStringLiteral("Repo"), tmp, QStringLiteral("main"));
+    vm.setIsVisible(true);
+    vm.executeCommand(QStringLiteral("long-running-cmd"));
+    REQUIRE(vm.isRunning());
+
+    QElapsedTimer timer;
+    timer.start();
+    vm.closeTab(0);
+    const qint64 elapsedMs = timer.elapsed();
+
+    // closeTab must call terminate() immediately, skip blocking wait() so ~PosixTerminalProcessHandle()
+    // can run its grace period + SIGKILL, and destroy the handle off the GUI thread.
+    CHECK(terminateSeen.load());
+    CHECK_FALSE(waitSeen.load());
+    CHECK(elapsedMs < 150);
+    REQUIRE(vm.waitForIdle(5000));
+    CHECK(destroyedOffGuiSeen.load());
+    CHECK_FALSE(waitSeen.load());
+
+    // ~TerminalSessionViewModel() must also destroy active handles directly without calling blocking wait()
+    std::atomic<bool> dtorTerm{false};
+    std::atomic<bool> dtorWait{false};
+    std::atomic<bool> dtorDestroyed{false};
+    {
+        TrackingRunner dtorRunner(std::thread::id{}, dtorTerm, dtorWait, dtorDestroyed);
+        gf::desktop::TerminalSessionViewModel dtorVm(&dtorRunner, nullptr, nullptr);
+        dtorVm.setActiveRepository(QStringLiteral("r2"), QStringLiteral("Repo2"), tmp, QStringLiteral("main"));
+        dtorVm.setIsVisible(true);
+        dtorVm.executeCommand(QStringLiteral("still-running-at-shutdown"));
+        REQUIRE(dtorVm.isRunning());
+    }
+    CHECK(dtorTerm.load());
+    CHECK(dtorDestroyed.load());
+    CHECK_FALSE(dtorWait.load());
 }

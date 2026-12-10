@@ -28,6 +28,21 @@ namespace
     {
         return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
     }
+
+    // Hovering shows buttons that the RowLayout places at its next polish, which can come several frames later
+    // on slow CI runners (macOS): wait until the item's scene geometry stops changing before measuring or aiming.
+    void waitForStableGeometry(QQuickItem* item)
+    {
+        const auto geometry = [item] { return QRectF(item->mapToScene(QPointF(0, 0)), item->size()); };
+        QRectF last = geometry();
+        for (int stableFrames = 0, attempt = 0; stableFrames < 3 && attempt < 60; ++attempt)
+        {
+            QTest::qWait(16);
+            const QRectF now = geometry();
+            stableFrames = (now == last) ? stableFrames + 1 : 0;
+            last = now;
+        }
+    }
 } // namespace
 
 TEST_CASE("SessionTabBar: the close button of an expanded group stays put under the mouse", "[qml][ui][tabs]")
@@ -92,8 +107,9 @@ TEST_CASE("SessionTabBar: the close button of an expanded group stays put under 
 
     // Hover the chip's label: the buttons show; then move onto the close button: it stays where it was
     QTest::mouseMove(&window, chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint());
-    QTest::qWait(30);
-    REQUIRE(closeButton->isVisible());
+    REQUIRE(QTest::qWaitFor([&] { return closeButton->isVisible(); }, 1000));
+    waitForStableGeometry(chip);
+    waitForStableGeometry(closeButton);
     const qreal chipWidth = chip->width();
     const QPoint closeCenter = centerOf(closeButton);
 
@@ -176,6 +192,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     REQUIRE(component.isReady());
 
     QQuickWindow window;
+    window.setFlag(Qt::WindowStaysOnTopHint, true);
     window.resize(1200, 300);
     std::unique_ptr<QObject> root(component.create());
     REQUIRE(root != nullptr);
@@ -183,12 +200,11 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     rootItem->setParentItem(window.contentItem());
     window.show();
     window.requestActivate();
-    REQUIRE(QTest::qWaitForWindowActive(&window));
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
     QTest::qWait(50);
 
     auto* chip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
     REQUIRE(chip != nullptr);
-    const QPoint onChipLabel = chip->mapToScene(QPointF(12, chip->height() / 2)).toPoint();
 
     // The chip shows "open/total" while members are missing
     bool countShown = false;
@@ -217,13 +233,30 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
     };
     const auto hoverPlus = [&]
     {
-        // Come from outside the bar, as a user does
+        if (!window.isActive())
+        {
+            window.requestActivate();
+            QTest::qWait(20);
+        }
+        // Come from outside the bar, as a user does, and wait for hover/layout transitions to settle.
         QTest::mouseMove(&window, QPoint(1100, 280));
-        QTest::qWait(20);
-        QTest::mouseMove(&window, onChipLabel);
-        QTest::qWait(30);
-        REQUIRE(addButton->isVisible());
-        QTest::mouseMove(&window, centerOf(addButton));
+        static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
+        // Changing `missing` rebuilds the group delegates: look the chip up again instead of reusing `chip`
+        auto* currentChip = findByObjectName(rootItem, QStringLiteral("groupChip_g1"));
+        REQUIRE(currentChip != nullptr);
+        QTest::mouseMove(&window, currentChip->mapToScene(QPointF(12, currentChip->height() / 2)).toPoint());
+        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 15.0; }, 1000));
+        waitForStableGeometry(currentChip);
+        waitForStableGeometry(addButton);
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            QTest::mouseMove(&window, centerOf(addButton));
+            if (QTest::qWaitFor([&] { return addButton->property("containsMouse").toBool(); }, 250))
+            {
+                break;
+            }
+            QTest::qWait(30);
+        }
     };
     const auto waitMenuItem = [&](const QString& name)
     {
@@ -248,7 +281,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
 
     // One member at a time
     hoverPlus();
-    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1000));
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 1500));
     QQuickItem* fileHubItem = waitMenuItem(QStringLiteral("missingMember_FileHub"));
     QTest::mouseMove(&window, centerOf(fileHubItem));
     QTest::qWait(30);

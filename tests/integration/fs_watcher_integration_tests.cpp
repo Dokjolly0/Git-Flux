@@ -3,6 +3,8 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -74,8 +76,10 @@ TEST_CASE (
     GitRepositoryWatcherService watcherService(watcher, 50ms, 200ms);
 
     std::vector<FsDebouncedBatch> batches;
+    std::atomic<int> batchCount{0}; // readable while the auto-flush thread appends to batches
     watcherService.setBatchCallback([&](const FsDebouncedBatch& b) {
         batches.push_back(b);
+        batchCount.fetch_add(1, std::memory_order_release);
     });
 
     auto watchRes = watcherService.startWatching(repo.path);
@@ -153,8 +157,13 @@ TEST_CASE (
             ofs.close();
         }
 
-        // Wait a small window for worker to pick up
-        std::this_thread::sleep_for(150ms);
+        // Wait for the worker to pick it up (poll 50 ms + debounce): a fixed 150 ms was too short on slow
+        // CI runners (macOS), so wait for the first batch with a generous deadline instead.
+        const auto deadline = std::chrono::steady_clock::now() + 5s;
+        while (batchCount.load(std::memory_order_acquire) == 0 && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(10ms);
+        }
 
         watcherService.stopAutoFlush();
         watcher.stop();
@@ -164,4 +173,94 @@ TEST_CASE (
 
         CHECK_FALSE(batches.empty());
     }
+}
+
+TEST_CASE("NativePollingFsWatcher sees a deleted branch", "[watcher][integration]")
+{
+    using namespace std::chrono_literals;
+    IntegrationTestRepo repo;
+    const std::string git = "git -C \"" + repo.path.string() + "\" ";
+    REQUIRE(std::system((git + "branch feature/gone" + kQuietRedirect).c_str()) == 0);
+
+    NativePollingFsWatcher watcher(50ms);
+    std::vector<FsRawEvent> events;
+    watcher.setEventCallback([&](const FsRawEvent& e) { events.push_back(e); });
+    REQUIRE(watcher.watchRepository(repo.path).has_value());
+    watcher.pollOnce(); // baseline
+    events.clear();
+
+    std::this_thread::sleep_for(20ms);
+    // A loose ref removed: no file in refs/ gets newer, only its folder does
+    REQUIRE(std::system((git + "branch -D feature/gone" + kQuietRedirect).c_str()) == 0);
+    watcher.pollOnce();
+
+    const bool refsEvent = std::ranges::any_of(events, [](const FsRawEvent& e)
+    {
+        return e.changedPath.filename() == "refs";
+    });
+    CHECK(refsEvent);
+    watcher.setEventCallback(nullptr);
+}
+
+TEST_CASE("NativePollingFsWatcher handles concurrent start/stop and re-entrant callback removal", "[watcher][integration][lifetime]")
+{
+    using namespace std::chrono_literals;
+    IntegrationTestRepo repo;
+    NativePollingFsWatcher watcher(10ms);
+    REQUIRE(watcher.watchRepository(repo.path).has_value());
+
+    // Re-entrant setEventCallback(nullptr) from inside the callback itself must not deadlock
+    watcher.pollOnce(); // baseline
+    int calls = 0;
+    watcher.setEventCallback([&](const FsRawEvent&)
+    {
+        ++calls;
+        watcher.setEventCallback(nullptr);
+    });
+    std::this_thread::sleep_for(20ms);
+    {
+        std::ofstream ofs(repo.path / "reentrant.txt");
+        ofs << "hello\n";
+    }
+    watcher.pollOnce();
+    CHECK(calls == 1);
+
+    // Concurrent start()/stop() across threads must not race on m_workerThread
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t)
+    {
+        threads.emplace_back([&watcher]()
+        {
+            for (int i = 0; i < 15; ++i)
+            {
+                watcher.start();
+                std::this_thread::yield();
+                watcher.stop();
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    watcher.stop();
+    CHECK_FALSE(watcher.isRunning());
+
+    // Re-entrant stop() called from inside the callback on the worker thread must not self-join/throw
+    std::atomic<bool> stoppedFromWorker{false};
+    watcher.setEventCallback([&](const FsRawEvent&)
+    {
+        watcher.stop();
+        stoppedFromWorker.store(true);
+    });
+    watcher.start();
+    std::this_thread::sleep_for(25ms);
+    {
+        std::ofstream ofs(repo.path / "reentrant_stop.txt");
+        ofs << "trigger\n";
+    }
+    for (int i = 0; i < 100 && !stoppedFromWorker.load(); ++i)
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    CHECK(stoppedFromWorker.load());
+    CHECK_FALSE(watcher.isRunning());
+    watcher.setEventCallback(nullptr);
 }

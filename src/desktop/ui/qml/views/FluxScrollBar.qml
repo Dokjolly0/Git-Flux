@@ -5,7 +5,7 @@ import "../themes"
 ScrollBar {
     id: control
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     readonly property Flickable flickableParent: control.parent as Flickable
 

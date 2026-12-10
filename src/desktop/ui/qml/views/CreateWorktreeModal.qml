@@ -1,12 +1,14 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../themes"
+import GitFlux.Native
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Create Git worktree")
     modal: true
     width: 500
@@ -41,13 +43,7 @@ Dialog {
     FolderDialog {
         id: folderDialog
         title: qsTr("Select the folder for the new worktree")
-        onAccepted: {
-            let selected = folderDialog.selectedFolder.toString();
-            if (selected.startsWith("file://")) {
-                selected = selected.substring(7);
-            }
-            pathField.text = selected;
-        }
+        onAccepted: pathField.text = UiUtils.urlToLocalPath(folderDialog.selectedFolder)
     }
 
     background: FluxModalBackground {}

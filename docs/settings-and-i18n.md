@@ -31,9 +31,16 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `appearance.home.show_groups` | bool | `true` | Appearance |
 | `appearance.home.show_workspaces` | bool | `true` | Appearance |
 | `commits.multi_select_scope` | `single_branch` / `cross_branch` | `single_branch` | Commits |
+| `diff.default_view_mode` | `inline` / `split` / `hunk` | `split` | Commits |
+| `diff.default_context_lines` | int (negative = whole file) | `10` | Commits |
+| `diff.wrap_code` / `diff.wrap_markdown` | bool | `false` / `true` | Commits |
+| `diff.markdown_preview` / `diff.svg_preview` | bool | `false` | Commits |
+| `diff.sidebar_side` | `left` / `right` | `left` | Commits |
+| `history.online_avatars` | bool | `false` | Commits. Privacy: when on, author e-mail addresses are sent to `api.github.com` to find their avatars |
 | `tabs.multi_digit_numbers` | bool | `false` | Shortcuts (Repository tabs) |
 | `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | Shortcuts (Repository tabs) |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
+| `plugins.<plugin id>.*` | per-plugin enabled flag, binary resolution mode, managed/custom paths and options | absent (disabled) | Plugins (see `docs/plugins.md`) |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.
@@ -167,7 +174,8 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
 ### LanguageManager (`src/desktop/i18n/language_manager.*`)
 
 - `apply(AppLanguage)` removes the installed `QTranslator`, installs the one for the new language (none for
-  English), updates the default `QLocale` and calls `QQmlEngine::retranslate()` so every `qsTr()` binding is
+  English), records `currentLocale()` (without mutating global `QLocale::setDefault()`, which is not thread-safe
+  when worker threads are active) and calls `QQmlEngine::retranslate()` so every `qsTr()` binding is
   re-evaluated: switching language needs no restart.
 - The translator comes from an injectable `TranslatorFactory` (default: `resourceTranslatorFactory()`), which
   keeps the manager unit-testable without `.qm` files. A missing translation falls back to the source text.
@@ -178,8 +186,10 @@ no translator; Italian ships as `src/desktop/translations/git_flux_it.ts`, compi
 1. First run (no stored value): the system language is detected and **stored** in the database
    (`SettingsService::isLanguageConfigured()` tells whether a value exists). Skipped for the in-memory test database.
 2. Later runs: the stored `general.language` value.
-3. `AppBootstrap::registerWithQml` creates the manager, applies the language **before any QML is loaded** and
-   follows `SettingsViewModel::languageChanged`.
+3. `AppBootstrap::registerWithQml` creates the manager, applies the language **before any QML is loaded**,
+   refreshes ViewModels that cache Core-translated strings (`PluginsViewModel::refresh()`), and follows
+   `SettingsViewModel::languageChanged` (also invoking `PluginsViewModel::refresh()` and
+   `CodeStatsViewModel::retranslate()` on runtime switches).
 
 ### Workflow
 

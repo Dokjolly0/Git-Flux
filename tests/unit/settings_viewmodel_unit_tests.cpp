@@ -159,3 +159,26 @@ TEST_CASE("SettingsViewModel persists the color theme", "[unit][settings][viewmo
     SettingsViewModel reloaded(service);
     CHECK(reloaded.theme() == QStringLiteral("light"));
 }
+
+TEST_CASE("SettingsViewModel persists and clamps diffMaxLines", "[unit][settings][viewmodel][diff]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    CHECK(vm.diffMaxLines() == gf::settings::bo::kDefaultDiffMaxLines);
+
+    QSignalSpy limitSpy(&vm, &SettingsViewModel::diffMaxLinesChanged);
+    vm.setDiffMaxLines(0); // unlimited
+    CHECK(vm.diffMaxLines() == 0);
+    REQUIRE(limitSpy.count() == 1);
+    CHECK(limitSpy.takeFirst().at(0).toInt() == 0);
+    CHECK(store.data.at("diff.max_lines") == "0");
+
+    vm.setDiffMaxLines(25); // clamped to 100
+    CHECK(vm.diffMaxLines() == gf::settings::bo::kMinDiffMaxLines);
+    REQUIRE(limitSpy.count() == 1);
+    CHECK(limitSpy.takeFirst().at(0).toInt() == gf::settings::bo::kMinDiffMaxLines);
+
+    SettingsViewModel reloaded(service);
+    CHECK(reloaded.diffMaxLines() == gf::settings::bo::kMinDiffMaxLines);
+}

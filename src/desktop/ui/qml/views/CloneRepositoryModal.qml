@@ -1,15 +1,23 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../themes"
+import GitFlux.Native
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
     title: qsTr("Clone repository")
     modal: true
+    // Fits the window (minimum height 640): the right panel scrolls when its content is taller
+    height: Math.min(implicitHeight, Overlay.overlay ? Overlay.overlay.height - 32 : implicitHeight)
+    // While cloning the dialog stays open (no Escape, no click outside): closing it reset the clone state
+    // under the running clone
+    closePolicy: (root.effectiveHubVm && root.effectiveHubVm.isCloning)
+        ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
     width: 820
     header: null
     anchors.centerIn: Overlay.overlay
@@ -159,7 +167,7 @@ Dialog {
 
         if (root.profilesVm) {
             if (!root.profilesVm.activeProfileId || root.profilesVm.activeProfileId.length === 0 || root.profilesVm.activeProfileId === "url") {
-                root.profilesVm.selectProfile("bitbucket");
+                root.profilesVm.selectProfile("github");
             } else {
                 root.profilesVm.refreshRepositories();
             }
@@ -187,15 +195,12 @@ Dialog {
         id: cloneParentFolderDialog
         title: qsTr("Select the local destination folder")
         currentFolder: destFolderField.text.length > 0
-            ? ("file://" + destFolderField.text)
+            ? UiUtils.localPathToUrl(destFolderField.text)
             : (root.effectiveHubVm && root.effectiveHubVm.lastCloneDestinationPath && root.effectiveHubVm.lastCloneDestinationPath.length > 0
-                ? ("file://" + root.effectiveHubVm.lastCloneDestinationPath)
+                ? UiUtils.localPathToUrl(root.effectiveHubVm.lastCloneDestinationPath)
                 : "")
         onAccepted: {
-            let selected = cloneParentFolderDialog.selectedFolder.toString();
-            if (selected.startsWith("file://")) {
-                selected = selected.substring(7);
-            }
+            const selected = UiUtils.urlToLocalPath(cloneParentFolderDialog.selectedFolder);
             destFolderField.text = selected;
             root.destFolderMissing = false;
             if (root.effectiveHubVm) {
@@ -251,6 +256,7 @@ Dialog {
         // ==========================================
         RowLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             spacing: 0
 
             // LEFT SIDEBAR: Stacked list of Git Servers/Providers
@@ -273,17 +279,23 @@ Dialog {
             // -------------------------------------------------------------
             // RIGHT MAIN CONTENT: Provider Details, Repositories & Path
             // -------------------------------------------------------------
-            Item {
+            Flickable {
+                id: rightContentFlick
+                objectName: "cloneRightPanel"
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 implicitHeight: rightContentLayout.implicitHeight + 24
+                contentWidth: width
+                contentHeight: rightContentLayout.implicitHeight + 24
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: FluxScrollBar {}
 
                 ColumnLayout {
                     id: rightContentLayout
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    anchors.topMargin: 12
-                    anchors.bottomMargin: 12
+                    x: 16
+                    y: 12
+                    width: rightContentFlick.width - 32
                     spacing: 10
 
                     CloneProviderHeaderCard {

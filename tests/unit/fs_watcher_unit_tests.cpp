@@ -4,12 +4,16 @@
 #include "core/modules/git/bl/fs_event_debouncer.hpp"
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/git/ports/fs_watcher_port.hpp"
+#include "core/shared/env_var.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <thread>
+#include <atomic>
 
 using namespace gf::git::bl;
 using namespace gf::git::bo;
@@ -269,4 +273,117 @@ TEST_CASE (
     auto resUnwatch = service.stopWatching(repo);
     REQUIRE(resUnwatch.has_value());
     CHECK_FALSE(service.isWatching(repo));
+}
+
+TEST_CASE("FsEventClassifier: lock files, names starting with '..', non-ASCII names", "[unit][watcher][utf8]")
+{
+    using gf::git::bl::FsEventClassifier;
+    using gf::git::bo::FsChangeClassification;
+    const std::filesystem::path repoRoot = std::filesystem::temp_directory_path() / "gf_classifier_repo";
+
+    // Lock files of package managers are working-tree changes; git's own locks are transient
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "Cargo.lock") == FsChangeClassification::WorkingTreeModified);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "web" / "yarn.lock") ==
+          FsChangeClassification::WorkingTreeModified);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".git" / "index.lock") == FsChangeClassification::Ignored);
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / ".git" / "refs" / "heads" / "main.lock") ==
+          FsChangeClassification::Ignored);
+
+    // "..notes.md" is a file of the repository, not a path outside it
+    CHECK(FsEventClassifier::classify(repoRoot, repoRoot / "..notes.md") == FsChangeClassification::WorkingTreeModified);
+
+    // Names outside the ANSI code page (CJK, emoji) must not throw out of these noexcept functions
+    const auto cjk = repoRoot / gf::core::utf8ToPath("\xE6\x96\x87\xE6\xA1\xA3 \xF0\x9F\x93\x84.md"); // "文档 📄.md"
+    CHECK(FsEventClassifier::classify(repoRoot, cjk) == FsChangeClassification::WorkingTreeModified);
+}
+
+TEST_CASE("getEnvVar returns UTF-8 values", "[unit][utf8]")
+{
+#ifdef _WIN32
+    REQUIRE(_wputenv_s(L"GF_TEST_UTF8_ENV", L"C:\\Users\\Jos\u00e9 \u6587") == 0);
+    const auto value = gf::core::getEnvVar("GF_TEST_UTF8_ENV");
+    REQUIRE(value.has_value());
+    CHECK(*value == "C:\\Users\\Jos\xC3\xA9 \xE6\x96\x87");
+    (void)_wputenv_s(L"GF_TEST_UTF8_ENV", L"");
+#endif
+    CHECK_FALSE(gf::core::getEnvVar("GF_TEST_SURELY_NOT_SET_VARIABLE").has_value());
+}
+
+TEST_CASE("GitRepositoryWatcherService unregisters and waits for callbacks in flight", "[watcher][service][lifetime]")
+{
+    using namespace std::chrono_literals;
+    MockFsWatcherPort mockPort;
+    {
+        GitRepositoryWatcherService service(mockPort, 10ms, 50ms);
+        REQUIRE(static_cast<bool>(mockPort.callback));
+    }
+    // Destroyed: the port no longer holds a callback into it
+    CHECK_FALSE(static_cast<bool>(mockPort.callback));
+
+    // setBatchCallback(nullptr) returns only after a batch callback in flight has finished
+    GitRepositoryWatcherService service(mockPort, 1ms, 5ms);
+    const std::filesystem::path repo = "/repos/lifetime";
+    std::atomic<bool> inCallback{false};
+    std::atomic<bool> callbackDone{false};
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        inCallback = true;
+        std::this_thread::sleep_for(200ms);
+        callbackDone = true;
+    });
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "a.txt",
+                                 .changeType = FsChangeType::Modified});
+    std::thread flusher([&] { service.flushAll(); });
+    while (!inCallback) std::this_thread::yield();
+    service.setBatchCallback(nullptr);
+    CHECK(callbackDone);
+    flusher.join();
+
+    // Re-entrant setBatchCallback(nullptr) from inside the callback itself must not deadlock
+    int reentrantCalls = 0;
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        ++reentrantCalls;
+        service.setBatchCallback(nullptr);
+    });
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "b.txt",
+                                 .changeType = FsChangeType::Modified});
+    service.flushAll();
+    CHECK(reentrantCalls == 1);
+
+    // Concurrent startAutoFlush()/stopAutoFlush() across threads must never deadlock (per-worker stop_token)
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t)
+    {
+        threads.emplace_back([&service]()
+        {
+            for (int i = 0; i < 15; ++i)
+            {
+                service.startAutoFlush(5ms);
+                std::this_thread::yield();
+                service.stopAutoFlush();
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    service.stopAutoFlush();
+    CHECK_FALSE(service.isAutoFlushRunning());
+
+    // Re-entrant stopAutoFlush() from inside the batch callback running on the auto-flush thread must not self-join
+    std::atomic<bool> reentrantStopDone{false};
+    service.setBatchCallback([&](const FsDebouncedBatch&)
+    {
+        service.stopAutoFlush();
+        reentrantStopDone.store(true);
+    });
+    service.startAutoFlush(5ms);
+    mockPort.callback(FsRawEvent{.repositoryPath = repo, .changedPath = repo / "c.txt",
+                                 .changeType = FsChangeType::Modified});
+    for (int i = 0; i < 100 && !reentrantStopDone.load(); ++i)
+    {
+        std::this_thread::sleep_for(5ms);
+    }
+    CHECK(reentrantStopDone.load());
+    CHECK_FALSE(service.isAutoFlushRunning());
+    service.setBatchCallback(nullptr);
 }

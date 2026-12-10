@@ -68,6 +68,8 @@ namespace gf::desktop::viewmodels
         QString m_searchFilter;
         QString m_selectedProtocol{QStringLiteral("ssh")};
 
-        void applyFilter();
+        /// Rebuilds the visible rows inside one model reset; `newRepos` (if any) replaces the list inside the
+        /// reset too, so views never read new data through old indices.
+        void applyFilter(std::vector<core::git::bo::RemoteRepositoryItem>* newRepos = nullptr);
     };
 } // namespace gf::desktop::viewmodels

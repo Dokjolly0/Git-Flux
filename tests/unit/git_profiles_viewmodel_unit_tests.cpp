@@ -97,6 +97,37 @@ TEST_CASE (
         CHECK(*decrypted == "second-token");
     }
 
+    SECTION("clearing a token while it is still being encrypted keeps it cleared") {
+        vm.selectProfile("custom_gitea.local");
+        REQUIRE(waitUntil([&] { return !vm.isFetching(); }));
+        vm.saveProfileToken("custom_gitea.local", "late-token", QString());
+        vm.clearProfileToken("custom_gitea.local"); // before the encryption above finishes
+        REQUIRE(vm.waitForIdle());
+        waitUntil([] { return false; }, 200);
+
+        auto stored = store.getAllProfiles();
+        REQUIRE(stored.has_value());
+        const auto it = std::find_if(stored->begin(), stored->end(),
+                                     [](const auto& p) { return p.id == "custom_gitea.local"; });
+        REQUIRE(it != stored->end());
+        CHECK_FALSE(it->hasToken);
+        CHECK_FALSE(vm.activeProfileHasToken());
+    }
+
+    SECTION("an answer for a superseded listing is ignored") {
+        vm.selectProfile("custom_gitea.local");
+        REQUIRE(waitUntil([&] { return !vm.isFetching(); }));
+        const int rows = vm.remoteReposModel()->rowCount();
+
+        // Late answers of earlier requests (plain profile id, or an old request key)
+        emit apiClient.fetchFailed(QStringLiteral("custom_gitea.local"), QStringLiteral("stale failure"));
+        emit apiClient.fetchFailed(QStringLiteral("custom_gitea.local") + QChar(0x1F) + QStringLiteral("1"),
+                                   QStringLiteral("stale failure"));
+        emit apiClient.repositoriesFetched(QStringLiteral("custom_gitea.local"), {});
+        CHECK(vm.fetchError().isEmpty());
+        CHECK(vm.remoteReposModel()->rowCount() == rows);
+    }
+
     SECTION("a custom profile with a token is added once the token is encrypted") {
         vm.addCustomProfile("git.example.org", "Example Git", "third-token", server.url());
         REQUIRE(vm.waitForIdle());
@@ -464,16 +495,16 @@ TEST_CASE (
     vm.initialize();
     REQUIRE(vm.waitForIdle());
 
-    vm.saveProfileToken("github", "ghp_saved", "Dokjolly0");
+    vm.saveProfileToken("github", "ghp_saved", "octocat");
     vm.addCustomProfile("git.example.dev", "Forgejo", "forgejo-token", server.url(), "alex");
     REQUIRE(vm.waitForIdle());
 
     SECTION("GitHub: saved token with the account name") {
-        const auto loader = vm.httpsCredentialLoader("https://github.com/Dokjolly0/RemoteViewer.git");
+        const auto loader = vm.httpsCredentialLoader("https://github.com/octocat/hello-world.git");
         REQUIRE(loader);
         const auto cred = loader();
         REQUIRE(cred.has_value());
-        CHECK(cred->username == "Dokjolly0");
+        CHECK(cred->username == "octocat");
         CHECK(cred->password == "ghp_saved");
     }
 
@@ -487,11 +518,46 @@ TEST_CASE (
     }
 
     SECTION("no token for SSH URLs or unknown hosts") {
-        CHECK_FALSE(vm.httpsCredentialLoader("git@github.com:Dokjolly0/RemoteViewer.git"));
+        CHECK_FALSE(vm.httpsCredentialLoader("git@github.com:octocat/hello-world.git"));
         CHECK_FALSE(vm.httpsCredentialLoader("https://example.org/a/b.git"));
     }
 
     std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+}
+
+TEST_CASE("GitProfilesViewModel ignores stale encryption errors when a newer token write supersedes them",
+          "[viewmodel][profiles][regression]")
+{
+    ensureQtApp();
+    using gf::desktop::viewmodels::GitProfilesViewModel;
+
+    const auto baseDir = std::filesystem::temp_directory_path() / "gf-profiles-stale-enc-err";
+    std::error_code ec;
+    std::filesystem::remove_all(baseDir, ec);
+    std::filesystem::create_directories(baseDir / "home", ec);
+    // Make CryptoVault::encrypt fail by placing a directory at `.vault_key`
+    REQUIRE(std::filesystem::create_directories(baseDir / "vault" / ".vault_key", ec));
+
+    auto connRes = gf::infra::persistence::sqlite::SqliteConnection::openInMemory();
+    REQUIRE(connRes.has_value());
+    REQUIRE(gf::infra::persistence::sqlite::SchemaMigrator::migrateToLatest(*connRes).has_value());
+    gf::infra::persistence::profiles::SqliteProfileStore store(*connRes);
+    gf::infra::security::CryptoVault vault(baseDir / "vault");
+    gf::infra::git::credentials::SystemCredentialDetector detector(baseDir / "home");
+
+    GitProfilesViewModel vm(store, vault, detector, nullptr);
+    vm.initialize();
+    REQUIRE(vm.waitForIdle());
+
+    // Queue an encryption that will fail, then immediately clear the token (bumping m_tokenWriteGeneration)
+    vm.saveProfileToken(QStringLiteral("github"), QStringLiteral("ghp_will_fail"), QStringLiteral("octocat"));
+    vm.clearProfileToken(QStringLiteral("github"));
+    REQUIRE(vm.waitForIdle());
+
+    // The superseded encryption error must NOT pollute m_fetchError
+    CHECK(vm.fetchError().isEmpty());
+
     std::filesystem::remove_all(baseDir, ec);
 }
 

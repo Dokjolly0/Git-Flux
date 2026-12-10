@@ -173,8 +173,10 @@ namespace gf::desktop
         return QStringLiteral("origin");
     }
 
-    bool BranchManagerViewModel::fetchRemote(const QString& remoteName, const bool allRemotes)
+    bool BranchManagerViewModel::fetchRemote(const QString& requestedRemote, const bool allRemotes)
     {
+        // No name (or --all): the current branch's upstream remote, else "origin", else the first remote
+        const QString remoteName = resolveRemoteName(allRemotes ? QString() : requestedRemote, QString());
         if (m_repoPath.empty())
         {
             return false;
@@ -187,7 +189,7 @@ namespace gf::desktop
             .prune = true,
             .allRemotes = allRemotes
         };
-        opts.httpsCredential = httpsCredentialFor(allRemotes ? QStringLiteral("origin") : remoteName, false);
+        opts.httpsCredential = httpsCredentialFor(remoteName, false);
 
         const int operationId = runOperation(
             allRemotes ? QCoreApplication::translate("BranchManagerViewModel", "Fetching from all remotes...") : QCoreApplication::translate("BranchManagerViewModel", "Fetching from %1...").arg(remoteName),
@@ -212,9 +214,10 @@ namespace gf::desktop
         return true;
     }
 
-    bool BranchManagerViewModel::pullRemote(const QString& remoteName, const QString& strategy,
+    bool BranchManagerViewModel::pullRemote(const QString& requestedRemote, const QString& strategy,
                                             const QString& branchName)
     {
+        const QString& remoteName = requestedRemote; // resolved per target branch by resolveRemoteName below
         if (m_repoPath.empty())
         {
             return false;
@@ -298,10 +301,11 @@ namespace gf::desktop
         return true;
     }
 
-    bool BranchManagerViewModel::pushRemote(const QString& remoteName, const bool setUpstream, const bool force,
+    bool BranchManagerViewModel::pushRemote(const QString& requestedRemote, const bool setUpstream, const bool force,
                                             const bool tags, const bool forceUnconditional,
                                             const QString& branchName)
     {
+        const QString& remoteName = requestedRemote; // resolved per target branch by resolveRemoteName below
         if (m_repoPath.empty())
         {
             return false;
@@ -430,13 +434,20 @@ namespace gf::desktop
 
     bool BranchManagerViewModel::convertRemoteToSsh(const QString& remoteName)
     {
-        if (m_remoteUrl.isEmpty())
+        const QString resolvedRemote = resolveRemoteName(remoteName, QString());
+        QString url = m_remoteUrl.trimmed();
+        if (const auto it = std::ranges::find_if(m_remotes, [&](const git::bo::GitRemote& r)
+            {
+                return r.name == resolvedRemote.toStdString();
+            }); it != m_remotes.end() && !it->fetchUrl.empty())
+        {
+            url = QString::fromStdString(it->fetchUrl).trimmed();
+        }
+        if (url.isEmpty())
         {
             emit operationCompleted(false, QCoreApplication::translate("BranchManagerViewModel", "No remote URL configured"));
             return false;
         }
-
-        const QString url = m_remoteUrl.trimmed();
         if (url.startsWith("https://", Qt::CaseInsensitive) || url.startsWith("http://", Qt::CaseInsensitive))
         {
             const int slashSlash = url.indexOf("://");
@@ -451,7 +462,7 @@ namespace gf::desktop
                     path += ".git";
                 }
                 const QString sshUrl = QStringLiteral("git@%1:%2").arg(host, path);
-                return setRemoteUrl(remoteName, sshUrl);
+                return setRemoteUrl(resolvedRemote, sshUrl);
             }
         }
 

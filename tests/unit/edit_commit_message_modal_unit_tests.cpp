@@ -170,3 +170,73 @@ TEST_CASE (
     std::error_code ec;
     std::filesystem::remove_all(repo, ec);
 }
+
+
+TEST_CASE (
+"EditCommitMessageModal: a word selected in the description takes typing at once"
+,
+"[qml][ui][commits][reword]"
+)
+ {
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    MockFullGitOps mockOps;
+    gf::git::bl::GitBranchService branchService(mockOps);
+    gf::git::bl::GitHistoryService historyService(mockOps);
+    gf::git::bl::GitRemoteMergeService remoteMergeService(mockOps);
+    BranchManagerViewModel branchVm(branchService, historyService, remoteMergeService);
+
+    QQmlEngine engine;
+    QQmlComponent component(&engine, QUrl::fromLocalFile(
+                                QString::fromStdString((qmlViewsDir() / "EditCommitMessageModal.qml").string())));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    QQuickWindow window;
+    window.resize(900, 640);
+    std::unique_ptr<QObject> object(component.createWithInitialProperties(
+        {{QStringLiteral("branchManager"), QVariant::fromValue(static_cast<QObject*>(&branchVm))}}));
+    REQUIRE(object != nullptr);
+    object->setParent(window.contentItem());
+    object->setProperty("parent", QVariant::fromValue(static_cast<QObject*>(window.contentItem())));
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+
+    const QVariantMap commit{
+        {QStringLiteral("sha"), QStringLiteral("c1c1c1c1c1")},
+        {QStringLiteral("subject"), QStringLiteral("title")},
+        {QStringLiteral("body"), QStringLiteral("alpha beta gamma") + QStringLiteral("\nline").repeated(30)},
+    };
+    QMetaObject::invokeMethod(object.get(), "openForCommit",
+                              Q_ARG(QVariant, QVariant(commit)), Q_ARG(QVariant, QVariant(true)));
+    REQUIRE(waitUntil([&] { return object->property("opened").toBool(); }));
+
+    auto* subjectField = object->findChild<QQuickItem*>(QStringLiteral("editCommitSubjectField"));
+    auto* bodyArea = object->findChild<QQuickItem*>(QStringLiteral("editCommitBodyArea"));
+    REQUIRE(subjectField != nullptr);
+    REQUIRE(bodyArea != nullptr);
+
+    // Opens with the caret at the end of the title, nothing selected, and nothing to save yet
+    CHECK(subjectField->hasActiveFocus());
+    CHECK(subjectField->property("selectedText").toString().isEmpty());
+    CHECK(subjectField->property("cursorPosition").toInt() == 5);
+    CHECK_FALSE(object->property("hasChanges").toBool());
+    CHECK_FALSE(object->property("canSubmit").toBool());
+
+    // Double-click on "alpha" (first word of the description)
+    const QPoint wordPos = bodyArea->mapToScene(QPointF(bodyArea->property("leftPadding").toReal() + 8,
+                                                        bodyArea->property("topPadding").toReal() + 6)).toPoint();
+    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, wordPos);
+    waitUntil([] { return false; }, 50);
+    INFO("body selected: " << bodyArea->property("selectedText").toString().toStdString()
+         << " bodyFocus=" << bodyArea->hasActiveFocus() << " subjectFocus=" << subjectField->hasActiveFocus());
+    CHECK(bodyArea->hasActiveFocus());
+    CHECK(bodyArea->property("selectedText").toString() == QStringLiteral("alpha"));
+
+    QTest::keyClick(&window, Qt::Key_X);
+    waitUntil([] { return false; }, 50);
+    CHECK(bodyArea->property("text").toString().startsWith(QStringLiteral("x beta gamma")));
+    CHECK(subjectField->property("text").toString() == QStringLiteral("title"));
+    CHECK(object->property("canSubmit").toBool());
+}

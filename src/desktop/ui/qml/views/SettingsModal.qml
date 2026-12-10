@@ -1,6 +1,7 @@
 // No "pragma ComponentBehavior: Bound": on Qt 6.4 (Ubuntu 24.04) a Loader creates its item in a child
 // context, and a bound component refuses to be created outside its own, so every Loader here would fail.
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
@@ -10,19 +11,21 @@ import "../themes"
 Dialog {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
+    property var pluginsVm: null
     property int currentArea: 0
 
     readonly property var areas: [
         { id: "general", iconName: "settings", title: qsTr("General") },
         { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
         { id: "commits", iconName: "commit", title: qsTr("Commits") },
-        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") }
+        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
+        { id: "plugins", iconName: "grid", title: qsTr("Plugins") }
     ]
 
-    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts")
+    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts", "plugins")
     function openArea(areaId) {
         const index = root.areas.findIndex(function (area) { return area.id === areaId; });
         if (index >= 0) root.currentArea = index;
@@ -62,6 +65,11 @@ Dialog {
     Component {
         id: shortcutsPageComponent
         SettingsShortcutsPage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: pluginsPageComponent
+        SettingsPluginsPage { pluginsVm: root.pluginsVm }
     }
 
     contentItem: Loader {
@@ -110,16 +118,36 @@ Dialog {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    Loader {
+                    // A page taller than the dialog scrolls instead of being squeezed (rows overlapping) or
+                    // drawn past the dialog. The shortcuts page scrolls its own list, so it fills the view.
+                    Flickable {
+                        id: pageFlick
+                        objectName: "settingsPageFlick"
                         anchors.fill: parent
                         anchors.margins: 20
-                        sourceComponent: {
-                            switch (root.currentArea) {
-                            case 0: return generalPageComponent;
-                            case 1: return appearancePageComponent;
-                            case 2: return commitsPageComponent;
-                            case 3: return shortcutsPageComponent;
-                            default: return generalPageComponent;
+                        clip: true
+                        contentWidth: width
+                        contentHeight: pageLoader.height
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentHeight > height
+                        ScrollBar.vertical: FluxScrollBar {}
+
+                        Loader {
+                            id: pageLoader
+                            readonly property bool scrollsItself: root.currentArea === 3 || root.currentArea === 4
+                            width: pageFlick.width
+                            height: scrollsItself ? pageFlick.height
+                                : Math.max(pageFlick.height, item ? item.implicitHeight : 0)
+                            onSourceComponentChanged: pageFlick.contentY = 0
+                            sourceComponent: {
+                                switch (root.currentArea) {
+                                case 0: return generalPageComponent;
+                                case 1: return appearancePageComponent;
+                                case 2: return commitsPageComponent;
+                                case 3: return shortcutsPageComponent;
+                                case 4: return pluginsPageComponent;
+                                default: return generalPageComponent;
+                                }
                             }
                         }
                     }

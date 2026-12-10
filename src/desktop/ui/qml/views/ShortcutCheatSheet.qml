@@ -1,6 +1,7 @@
 // No "pragma ComponentBehavior: Bound": on Qt 6.4 (Ubuntu 24.04) a Loader creates its item in a child
 // context, and a bound component refuses to be created outside its own, so every Loader here would fail.
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
@@ -11,7 +12,7 @@ import GitFlux.Native
 Dialog {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     // Followed only to re-translate the command titles when the language changes
     property var settingsVm: null

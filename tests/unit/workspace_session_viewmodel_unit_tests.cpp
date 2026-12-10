@@ -218,6 +218,18 @@ TEST_CASE (
     REQUIRE(sessionVm.waitForIdle());
     CHECK(mockOps.abortRebaseCalled);
 
+    // A failing step is reported (it used to be swallowed)
+    mockOps.rebaseError = gf::git::ports::GitOpsError{
+        .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed, .exitCode = 128,
+        .message = "fatal: invalid upstream 'nope'", .command = "git rebase"};
+    QSignalSpy rebaseFailedSpy(&sessionVm, &WorkspaceSessionViewModel::rebaseFailed);
+    const auto succeededBefore = rebaseSucceededSpy.count();
+    CHECK(sessionVm.startRebase("nope"));
+    REQUIRE(sessionVm.waitForIdle());
+    REQUIRE(rebaseFailedSpy.count() == 1);
+    CHECK(rebaseFailedSpy.at(0).at(0).toString().contains(QStringLiteral("invalid upstream")));
+    CHECK(rebaseSucceededSpy.count() == succeededBefore);
+
     // Sub-viewmodels accessors
     CHECK(sessionVm.stashManager() != nullptr);
     CHECK(sessionVm.conflictResolver() != nullptr);

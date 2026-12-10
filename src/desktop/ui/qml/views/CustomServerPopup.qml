@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Popup {
     id: customServerPopup
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var profilesVm: null
     property bool showToken: false
@@ -103,7 +104,7 @@ Popup {
                 id: customHostField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                placeholderText: "gitea.example.com o https://192.168.1.30:3000"
+                placeholderText: qsTr("gitea.example.com or https://192.168.1.30:3000")
                 onAccepted: customNameField.forceActiveFocus()
                 onEditingFinished: {
                     const t = text.trim();
@@ -122,16 +123,16 @@ Popup {
                 onAccepted: customApiField.forceActiveFocus()
             }
 
-            Text { text: "URL API"; color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
+            Text { text: qsTr("API URL"); color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
             FluxTextField {
                 id: customApiField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                placeholderText: "Default: https://<host> (+ /api/v1)"
+                placeholderText: qsTr("Default: https://<host> (+ /api/v1)")
                 onAccepted: customUserField.forceActiveFocus()
             }
 
-            Text { text: "Username"; color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
+            Text { text: qsTr("Username"); color: customServerPopup.theme.textSecondary; font.pixelSize: 11; font.bold: true }
             FluxTextField {
                 id: customUserField
                 Layout.fillWidth: true

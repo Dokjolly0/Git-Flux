@@ -14,8 +14,13 @@ namespace gf::infra::security
     class CryptoVault
     {
     public:
+        /// The master secret lives in `<keyStorageDir>/.vault_key` (default ~/.local/share/GitFlux): on Windows
+        /// encrypted with DPAPI for the current user, elsewhere created with mode 0600. A key file that exists
+        /// but cannot be read is reported as an error and never replaced.
         explicit CryptoVault(std::filesystem::path keyStorageDir = "");
-        ~CryptoVault() = default;
+        ~CryptoVault();
+        CryptoVault(const CryptoVault&) = delete;
+        CryptoVault& operator=(const CryptoVault&) = delete;
 
         /// Encrypts a plaintext secret (such as a Personal Access Token) using KDF (PBKDF2/Argon2id) + AES-256-GCM.
         [[nodiscard]] std::expected<core::git::bo::EncryptedSecret, std::string>
@@ -45,6 +50,6 @@ namespace gf::infra::security
         mutable std::mutex m_masterSecretMutex; // guards m_cachedMasterSecret and the key file
         mutable std::string m_cachedMasterSecret;
 
-        [[nodiscard]] std::string getOrCreateMasterSecret() const;
+        [[nodiscard]] std::expected<std::string, std::string> getOrCreateMasterSecret() const;
     };
 } // namespace gf::infra::security

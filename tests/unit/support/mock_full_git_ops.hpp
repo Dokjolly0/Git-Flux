@@ -1,4 +1,10 @@
 #pragma once
+#include <atomic>
+#include <chrono>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <thread>
 
 #include "viewmodel_test_prelude.hpp"
 
@@ -12,8 +18,13 @@ public:
     std::mutex threadMutex;
     std::thread::id lastListBranchesThread{};
     std::vector<gf::git::bo::GitBranch> branchesToReturn{};
+    std::vector<std::string> deletedBranches{};
+    std::optional<gf::git::ports::GitOpsError> commitError{}; // createCommit fails with it when set
+    std::optional<gf::git::ports::GitOpsError> rebaseError{}; // startRebase fails with it when set
     std::mutex commitLogMutex;
     std::vector<gf::git::bo::GitCommitLogItem> commitLogToReturn{};
+    // When set, returned instead of commitLogToReturn for a path-filtered log (file history)
+    std::optional<std::vector<gf::git::bo::GitCommitLogItem>> pathFilteredCommitLog{};
     gf::git::bo::RepoWorkingTreeStatus statusToReturn;
     gf::git::bo::FileDiff diffToReturn;
     std::vector<gf::git::bo::BlameLine> blameToReturn;
@@ -109,6 +120,7 @@ public:
     {
         commitCalled = true;
         commitOrder = ++operationCounter;
+        if (commitError) return std::unexpected(*commitError);
         return gf::git::bo::CommitResult{
             .commitSha = "1234567890123456789012345678901234567890",
             .shortSha = "12345678",
@@ -148,6 +160,27 @@ public:
             diff.oldPath = filePath;
             return diff;
         }
+        return diffToReturn;
+    }
+
+    std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
+    getCommitRangeFileDiffWithContext(const std::filesystem::path&, const std::string&, const std::string&,
+                                      const std::string&, int) override
+    {
+        return diffToReturn;
+    }
+
+    std::atomic<int> lineRangeDiffCalls{0};
+    std::atomic<int> lastLineRangeStart{0};
+    std::atomic<int> lastLineRangeEnd{0};
+
+    std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
+    getCommitLineRangeDiff(const std::filesystem::path&, const std::string&, const std::string&,
+                           const int startLine, const int endLine) override
+    {
+        ++lineRangeDiffCalls;
+        lastLineRangeStart = startLine;
+        lastLineRangeEnd = endLine;
         return diffToReturn;
     }
 
@@ -208,8 +241,9 @@ public:
     }
 
     std::expected<void, gf::git::ports::GitOpsError>
-    deleteBranch(const std::filesystem::path&, const std::string&, bool) override
+    deleteBranch(const std::filesystem::path&, const std::string& name, bool) override
     {
+        deletedBranches.push_back(name);
         return {};
     }
 
@@ -220,10 +254,60 @@ public:
     }
 
     std::expected<std::vector<gf::git::bo::GitCommitLogItem>, gf::git::ports::GitOpsError>
-    getCommitLog(const std::filesystem::path&, const gf::git::bo::CommitLogOptions&) override
+    getCommitLog(const std::filesystem::path&, const gf::git::bo::CommitLogOptions& options) override
     {
         std::lock_guard lock(commitLogMutex);
+        if (pathFilteredCommitLog && options.pathFilter.has_value() && !options.pathFilter->empty())
+        {
+            return *pathFilteredCommitLog;
+        }
         return commitLogToReturn;
+    }
+
+    // Line history (git log -L) and the file history with paths ("all file commits")
+    std::mutex lineHistoryMutex;
+    std::vector<gf::git::bo::LineHistoryCommit> lineHistoryToReturn{};
+    std::vector<gf::git::bo::FileHistoryCommit> fileHistoryWithPathsToReturn{};
+    gf::git::bo::LineHistoryOptions lastLineHistoryOptions{};
+    std::atomic<int> lineHistoryCalls{0};
+    std::atomic<int> fileHistoryWithPathsCalls{0};
+    std::atomic<int> lineHistoryDelayMs{0};       // waits, stopping early if the token is stopped
+    std::atomic<bool> lineHistoryWasStopped{false};
+
+    std::expected<void, gf::git::ports::GitOpsError>
+    getLineHistory(const std::filesystem::path&, const gf::git::bo::LineHistoryOptions& options,
+                   const std::function<void(gf::git::bo::LineHistoryCommit&&)>& onCommit,
+                   std::stop_token stopToken) override
+    {
+        ++lineHistoryCalls;
+        const int delayMs = lineHistoryDelayMs; // read once: a later change applies to the next call
+        for (int waited = 0; waited < delayMs; waited += 5)
+        {
+            if (stopToken.stop_requested()) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        if (stopToken.stop_requested())
+        {
+            lineHistoryWasStopped = true;
+            return std::unexpected(gf::git::ports::GitOpsError{.message = "cancelled"});
+        }
+        std::vector<gf::git::bo::LineHistoryCommit> commits;
+        {
+            std::lock_guard lock(lineHistoryMutex);
+            lastLineHistoryOptions = options;
+            commits = lineHistoryToReturn;
+        }
+        for (auto& c : commits) onCommit(std::move(c));
+        return {};
+    }
+
+    std::expected<std::vector<gf::git::bo::FileHistoryCommit>, gf::git::ports::GitOpsError>
+    getFileHistoryWithPaths(const std::filesystem::path&, const std::string&, const std::string&,
+                            std::stop_token) override
+    {
+        ++fileHistoryWithPathsCalls;
+        std::lock_guard lock(lineHistoryMutex);
+        return fileHistoryWithPathsToReturn;
     }
 
     void setCommitLog(std::vector<gf::git::bo::GitCommitLogItem> log)
@@ -461,6 +545,7 @@ public:
     startRebase(const std::filesystem::path&, const gf::git::bo::RebaseOptions&) override
     {
         startRebaseCalled = true;
+        if (rebaseError) return std::unexpected(*rebaseError);
         return gf::git::bo::RebaseResult{.status = gf::git::bo::RebaseStatus::Applied, .message = "Rebase started"};
     }
 

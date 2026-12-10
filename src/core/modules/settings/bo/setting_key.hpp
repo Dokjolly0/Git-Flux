@@ -14,6 +14,15 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";
     inline constexpr std::string_view kShowWorkspaces = "appearance.home.show_workspaces";
     inline constexpr std::string_view kMultiSelectScope = "commits.multi_select_scope";
+    inline constexpr std::string_view kDiffMaxLines = "diff.max_lines";
+    inline constexpr std::string_view kDiffDefaultViewMode = "diff.default_view_mode";
+    inline constexpr std::string_view kDiffDefaultContextLines = "diff.default_context_lines";
+    inline constexpr std::string_view kDiffWrapCode = "diff.wrap_code";
+    inline constexpr std::string_view kDiffWrapMarkdown = "diff.wrap_markdown";
+    inline constexpr std::string_view kDiffMarkdownPreview = "diff.markdown_preview";
+    inline constexpr std::string_view kDiffSvgPreview = "diff.svg_preview";
+    inline constexpr std::string_view kOnlineAvatarLookup = "history.online_avatars";
+    inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
 
@@ -21,6 +30,9 @@ namespace gf::settings::bo::keys
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their
     // default keys have no row.
     inline constexpr std::string_view kShortcutPrefix = "shortcuts.";
+
+    // Plugin settings: "plugins.<plugin id>.<field>" (managed by PluginSettingsCodec / PluginManagerService).
+    inline constexpr std::string_view kPluginPrefix = "plugins.";
 
     // Internal bookkeeping flag (not part of AppSettings).
     inline constexpr std::string_view kLegacyImportDone = "internal.legacy_qsettings_import_done";

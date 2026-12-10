@@ -60,6 +60,7 @@ namespace gf::desktop
         Q_PROPERTY(bool isVisible READ isVisible WRITE setIsVisible NOTIFY visibilityChanged)
         Q_PROPERTY(bool isMaximized READ isMaximized WRITE setIsMaximized NOTIFY maximizedChanged)
         Q_PROPERTY(bool isRunning READ isRunning NOTIFY runningStateChanged)
+        Q_PROPERTY(bool isPasswordPrompt READ isPasswordPrompt NOTIFY runningStateChanged)
         Q_PROPERTY(bool anyTabRunning READ anyTabRunning NOTIFY runningStateChanged)
         Q_PROPERTY(QString activeRepoName READ activeRepoName NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
@@ -120,6 +121,7 @@ namespace gf::desktop
         void setIsMaximized(bool maximized);
 
         [[nodiscard]] bool isRunning() const noexcept;
+        [[nodiscard]] bool isPasswordPrompt() const noexcept;
         [[nodiscard]] bool anyTabRunning() const noexcept;
 
         [[nodiscard]] QString activeRepoName() const;
@@ -170,6 +172,7 @@ namespace gf::desktop
                                                      const QString& inputText,
                                                      int cursorPos) const;
         Q_INVOKABLE QVariantMap acceptCompletion(int index, const QString& inputText, int cursorPos);
+        Q_INVOKABLE QVariantMap acceptGhostText(const QString& inputText, int cursorPos);
         Q_INVOKABLE void dismissCompletions();
 
         /// Test helper: waits for background catalog/context tasks and running commands to settle.
@@ -218,7 +221,7 @@ namespace gf::desktop
                                    bool cancelled,
                                    const QString& newWorkingDir);
         [[nodiscard]] QString buildPromptPrefix(const TerminalTabState& tab) const;
-        [[nodiscard]] QString formatRelativeDir(const QString& repoRoot, const QString& currentDir) const;
+        [[nodiscard]] QString formatRelativeDir(const TerminalTabState& tab) const;
 
         gf::terminal::ports::ITerminalProcessRunner* m_processRunner{nullptr};
         gf::terminal::bl::GitCatalogService* m_catalogService{nullptr};
@@ -240,6 +243,8 @@ namespace gf::desktop
 
         // Autocomplete state
         QString m_ghostText;
+        bool m_ghostFromHistory = false;
+        QString m_ghostFullCommand;
         int m_replaceStart = 0;
         int m_replaceLength = 0;
         QString m_lastCompletionInput;

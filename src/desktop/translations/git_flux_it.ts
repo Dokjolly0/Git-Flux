@@ -65,7 +65,7 @@
 <context>
     <name>BatchProgressModal</name>
     <message>
-        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+13"/>
         <source>Batch operation</source>
         <translation>Operazione Batch</translation>
     </message>
@@ -75,7 +75,7 @@
         <translation>Operazione Multi-Repository</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+44"/>
         <source>Progress (%1 of %2 repositories)</source>
         <translation>Avanzamento (%1 di %2 repository)</translation>
     </message>
@@ -113,12 +113,12 @@
         <translation>File binario</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+21"/>
         <source>Before</source>
         <translation>Prima</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+7"/>
         <source>After</source>
         <translation>Dopo</translation>
     </message>
@@ -128,7 +128,22 @@
         <translation>Apri nel sistema</translation>
     </message>
     <message>
-        <location line="+100"/>
+        <location line="+36"/>
+        <source>BEFORE</source>
+        <translation>PRIMA</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>AFTER</source>
+        <translation>DOPO</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>VALUE</source>
+        <translation>VALORE</translation>
+    </message>
+    <message>
+        <location line="+60"/>
         <source>Inspect bytes in hexadecimal (Hex)</source>
         <translation>Ispeziona byte in esadecimale (Hex)</translation>
     </message>
@@ -147,7 +162,12 @@
         <translation>Gestione Branch &amp; Sincronizzazione Remota</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+23"/>
+        <source>Remote:</source>
+        <translation>Remoto:</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Switch to SSH</source>
         <translation>Passa a SSH</translation>
     </message>
@@ -162,7 +182,12 @@
         <translation>Converti l&apos;URL in formato SSH (git@...) per autenticarti senza prompt di password</translation>
     </message>
     <message>
-        <location line="+242"/>
+        <location line="+159"/>
+        <source>Switch</source>
+        <translation>Cambia</translation>
+    </message>
+    <message>
+        <location line="+80"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -215,7 +240,7 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+91"/>
         <source>Fetching from all remotes...</source>
         <translation>Fetch da tutti i remote...</translation>
     </message>
@@ -235,7 +260,7 @@
         <translation>Fetch da %1 completato</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+60"/>
         <source> with rebase</source>
         <translation> con rebase</translation>
     </message>
@@ -245,33 +270,37 @@
         <translation> (solo fast-forward)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+10"/>
         <source>Pulling from %1%2...</source>
         <translation>Pull da %1%2 in corso...</translation>
     </message>
     <message>
+        <location line="-36"/>
         <source>Pulling &apos;%1&apos; from %2...</source>
         <translation>Pull di &apos;%1&apos; da %2 in corso...</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+52"/>
         <source>Pull from %1 completed successfully%2</source>
         <translation>Pull da %1 completato con successo%2</translation>
     </message>
     <message>
+        <location line="-36"/>
         <source>Pull of &apos;%1&apos; from %2 completed successfully</source>
         <translation>Pull di &apos;%1&apos; da %2 completato con successo</translation>
     </message>
     <message>
+        <location line="+81"/>
         <source>Pushing &apos;%1&apos; to %2%3...</source>
         <translation>Push di &apos;%1&apos; su %2%3 in corso...</translation>
     </message>
     <message>
+        <location line="+46"/>
         <source>Push of &apos;%1&apos; to %2 completed successfully%3</source>
         <translation>Push di &apos;%1&apos; su %2 completato con successo%3</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="-74"/>
         <source> (force, with tags)</source>
         <translation> (force, con tag)</translation>
     </message>
@@ -286,22 +315,22 @@
         <translation> (con tag)</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+26"/>
         <source>Pushing to %1%2...</source>
         <translation>Push verso %1%2 in corso...</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+30"/>
         <source>Push rejected by %1: force push required</source>
         <translation>Push rifiutato da %1: richiesto force push</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+17"/>
         <source>Push to %1 completed successfully%2</source>
         <translation>Push verso %1 completato con successo%2</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+19"/>
         <source>Updating the URL of remote %1...</source>
         <translation>Aggiornamento dell&apos;URL del remote %1...</translation>
     </message>
@@ -316,17 +345,17 @@
         <translation>URL del remote %1 aggiornato</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+18"/>
         <source>No remote URL configured</source>
         <translation>Nessun URL remoto configurato</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+22"/>
         <source>The remote URL is not a valid HTTP/HTTPS URL to convert: %1</source>
         <translation>L&apos;URL remoto non è in formato HTTP/HTTPS valido da convertire: %1</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_history.cpp" line="+31"/>
+        <location filename="../viewmodels/branch_manager_history.cpp" line="+32"/>
         <source>Resetting to commit %1 (%2)...</source>
         <translation>Reset al commit %1 (%2) in corso...</translation>
     </message>
@@ -462,17 +491,18 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+368"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+491"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+39"/>
         <source>Checkout of %1 completed (HEAD detached)</source>
         <translation>Checkout di %1 completato (HEAD detached)</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-13"/>
+        <location line="+14"/>
         <source>Switched to branch %1</source>
         <translation>Passato al branch %1</translation>
     </message>
@@ -552,6 +582,11 @@
         <source>Merge aborted successfully</source>
         <translation>Merge annullato con successo</translation>
     </message>
+    <message>
+        <location filename="../viewmodels/branch_manager_line_history.cpp" line="+38"/>
+        <source>These lines have no history yet</source>
+        <translation>Queste righe non hanno ancora una storia</translation>
+    </message>
 </context>
 <context>
     <name>BranchSwitcherDropdown</name>
@@ -561,9 +596,118 @@
         <translation>Cerca branch...</translation>
     </message>
     <message>
-        <location line="+122"/>
+        <location line="+88"/>
+        <source>remote</source>
+        <translation>remoto</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>+  New branch...</source>
         <translation>+  Nuovo Branch...</translation>
+    </message>
+</context>
+<context>
+    <name>ChangelogModal</name>
+    <message>
+        <location filename="../ui/qml/views/ChangelogModal.qml" line="+26"/>
+        <location line="+26"/>
+        <source>Changelog Generator</source>
+        <translation>Generatore Changelog</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Changelog — %1</source>
+        <translation>Changelog — %1</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Unreleased</source>
+        <translation>Non rilasciati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Latest Tag</source>
+        <translation>Ultimo tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Full History</source>
+        <translation>Storia completa</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Tag (e.g. v1.0.0)</source>
+        <translation>Tag (es. v1.0.0)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Strip header</source>
+        <translation>Ometti intestazione</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Generating changelog with git-cliff...</source>
+        <translation>Generazione del changelog con git-cliff in corso...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>No commits matched the selected changelog scope.</source>
+        <translation>Nessun commit trovato per l&apos;intervallo di changelog selezionato.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Regenerate</source>
+        <translation>Rigenera</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Save CHANGELOG.md</source>
+        <translation>Salva CHANGELOG.md</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>%1 • %2 ms</source>
+        <translation>%1 • %2 ms</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
@@ -574,7 +718,7 @@
         <translation>Protocollo:</translation>
     </message>
     <message>
-        <location line="+72"/>
+        <location line="+80"/>
         <source>Remove this server</source>
         <translation>Rimuovi questo server</translation>
     </message>
@@ -615,12 +759,12 @@
         <translation> — per ora uso HTTPS</translation>
     </message>
     <message>
-        <location line="-152"/>
+        <location line="-160"/>
         <source>Token saved encrypted (Argon2id + AES-256-GCM)</source>
         <translation>Token salvato cifrato (Argon2id + AES-256-GCM)</translation>
     </message>
     <message>
-        <location line="+170"/>
+        <location line="+178"/>
         <source>Check again</source>
         <translation>Verifica di nuovo</translation>
     </message>
@@ -628,13 +772,13 @@
 <context>
     <name>CloneRepositoryModal</name>
     <message>
-        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+11"/>
-        <location line="+230"/>
+        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+12"/>
+        <location line="+233"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-190"/>
         <source>Key copied to the clipboard</source>
         <translation>Chiave copiata negli appunti</translation>
     </message>
@@ -659,7 +803,7 @@
         <translation>Seleziona cartella di destinazione locale</translation>
     </message>
     <message>
-        <location line="+216"/>
+        <location line="+220"/>
         <source>Enter the URL of the remote repository to clone.</source>
         <translation>Inserisci l&apos;URL del repository remoto da clonare.</translation>
     </message>
@@ -764,9 +908,232 @@
     </message>
 </context>
 <context>
+    <name>CodeSearchModal</name>
+    <message>
+        <location filename="../ui/qml/views/CodeSearchModal.qml" line="+45"/>
+        <source>Code Search</source>
+        <translation>Ricerca codice</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Code Search (ripgrep)</source>
+        <translation>Ricerca codice (ripgrep)</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Search text or regular expression across files...</source>
+        <translation>Cerca testo o espressione regolare nei file...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Active Repo</source>
+        <translation>Repo attivo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>All Open Tabs</source>
+        <translation>Tutte le schede aperte</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Case</source>
+        <translation>Maiusc/minusc</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Regex</source>
+        <translation>Regex</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Word</source>
+        <translation>Parola intera</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>File globs (e.g. *.cpp, !build/**)</source>
+        <translation>Glob file (es. *.cpp, !build/**)</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>%1 match(es) in %2 file(s) across %3 repository(ies)</source>
+        <translation>%1 corrispondenze in %2 file su %3 repository</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Results truncated to limit</source>
+        <translation>Risultati troncati al limite</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+85"/>
+        <source>Copy file:line:column</source>
+        <translation>Copia file:riga:colonna</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>No matches found.</source>
+        <translation>Nessuna corrispondenza trovata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter a search term and press Enter.</source>
+        <translation>Inserisci un testo da cercare e premi Invio.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>CodeStatsModal</name>
+    <message>
+        <location filename="../ui/qml/views/CodeStatsModal.qml" line="+25"/>
+        <location line="+26"/>
+        <source>Code Statistics</source>
+        <translation>Statistiche codice</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Code Statistics — %1</source>
+        <translation>Statistiche codice — %1</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Analyzing repository with Tokei...</source>
+        <translation>Analisi del repository con Tokei in corso...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location line="+130"/>
+        <location line="+46"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="-175"/>
+        <location line="+127"/>
+        <location line="+56"/>
+        <source>Code</source>
+        <translation>Codice</translation>
+    </message>
+    <message>
+        <location line="-182"/>
+        <location line="+190"/>
+        <source>Comments</source>
+        <translation>Commenti</translation>
+    </message>
+    <message>
+        <location line="-189"/>
+        <location line="+197"/>
+        <source>Blanks</source>
+        <translation>Vuote</translation>
+    </message>
+    <message>
+        <location line="-196"/>
+        <source>Total Lines</source>
+        <translation>Righe totali</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>%1: %2% (%3 lines of code)</source>
+        <translation>%1: %2% (%3 righe di codice)</translation>
+    </message>
+    <message>
+        <location line="+45"/>
+        <source>Filter languages...</source>
+        <translation>Filtra linguaggi...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Lines</source>
+        <translation>Righe</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Language</source>
+        <translation>Linguaggio</translation>
+    </message>
+    <message>
+        <location line="+40"/>
+        <source>Total</source>
+        <translation>Totale</translation>
+    </message>
+    <message>
+        <location line="+122"/>
+        <source>No matching languages found.</source>
+        <translation>Nessun linguaggio corrispondente trovato.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>%1 • %2 ms</source>
+        <translation>%1 • %2 ms</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>CommitDiffViewerPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+47"/>
+        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+57"/>
         <source>Compare:</source>
         <translation>Confronto:</translation>
     </message>
@@ -781,6 +1148,26 @@
 Author: %1</source>
         <translation>
 Autore: %1</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Block</source>
+        <translation>Blocco</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Whole file</source>
+        <translation>File intero</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Newer commit that changed these lines</source>
+        <translation>Commit più recente che ha modificato queste righe</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Older commit that changed these lines</source>
+        <translation>Commit precedente che ha modificato queste righe</translation>
     </message>
 </context>
 <context>
@@ -814,7 +1201,17 @@ Autore: %1</translation>
         <translation>rinominati</translation>
     </message>
     <message>
-        <location line="+99"/>
+        <location line="+54"/>
+        <source>Tree</source>
+        <translation>Albero</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Discard All</source>
+        <translation>Scarta tutto</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Discard all local changes (restore all files)</source>
         <translation>Scarta tutte le modifiche locali (ripristina tutti i file)</translation>
     </message>
@@ -829,7 +1226,7 @@ Autore: %1</translation>
         <translation>Comprimi</translation>
     </message>
     <message>
-        <location line="+93"/>
+        <location line="+99"/>
         <source>Filter changed files...</source>
         <translation>Filtra file modificati...</translation>
     </message>
@@ -857,7 +1254,12 @@ Autore: %1</translation>
         <translation>+%1 altri...</translation>
     </message>
     <message>
-        <location line="+144"/>
+        <location line="+19"/>
+        <source>Untracked</source>
+        <translation>Non tracciato</translation>
+    </message>
+    <message>
+        <location line="+125"/>
         <source>Discard changes (restore file)</source>
         <translation>Scarta modifiche (ripristina file)</translation>
     </message>
@@ -870,12 +1272,37 @@ Autore: %1</translation>
         <translation>Trascina per ridimensionare • Doppio click per ripristinare</translation>
     </message>
     <message>
-        <location line="+129"/>
+        <location line="+80"/>
+        <source>BRANCH / TAG</source>
+        <translation>BRANCH / TAG</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>GRAPH</source>
+        <translation>GRAFO</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Drag to resize the graph • Double-click to auto-fit</source>
         <translation>Trascina per ridimensionare il grafo • Doppio click per auto-adattare</translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+19"/>
+        <source>COMMIT MESSAGE</source>
+        <translation>MESSAGGIO COMMIT</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>AUTHOR</source>
+        <translation>AUTORE</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>COMMIT DATE / TIME</source>
+        <translation>DATA / ORA COMMIT</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Reset default column widths</source>
         <translation>Ripristina larghezze predefinite colonne</translation>
     </message>
@@ -883,15 +1310,19 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+112"/>
+        <location line="+235"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
+        <location line="-223"/>
+        <location line="+235"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+88"/>
+        <location line="-219"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
@@ -947,27 +1378,33 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location line="+88"/>
+        <location line="+86"/>
         <source>Copy SHA (%1)</source>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="-81"/>
+        <location line="-79"/>
         <source>Copy commit message</source>
         <translation>Copia messaggio del commit</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location line="+448"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-441"/>
         <source>Save changes to stash...</source>
         <translation>Salva modifiche in Stash...</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+20"/>
+        <source>Pop Stash (%1)</source>
+        <translation>Estrai stash (Pop %1)</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Apply stash (%1)</source>
         <translation>Applica Stash (%1)</translation>
     </message>
@@ -982,7 +1419,17 @@ Autore: %1</translation>
         <translation>Copia messaggio dello stash</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+47"/>
+        <source>Checkout branch (%1)</source>
+        <translation>Checkout del branch (%1)</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Checkout tag (%1)</source>
+        <translation>Checkout del tag (%1)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Merge &apos;%1&apos; into the current branch</source>
         <translation>Merge &apos;%1&apos; nel branch corrente</translation>
     </message>
@@ -1067,7 +1514,7 @@ Autore: %1</translation>
         <translation>Rinomina Branch</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+27"/>
         <source>Rename branch: %1</source>
         <translation>Rinomina Branch: %1</translation>
     </message>
@@ -1083,17 +1530,32 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+24"/>
+        <location line="+41"/>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
     <message>
-        <location line="-2"/>
+        <location line="-20"/>
+        <source>Confirm discard</source>
+        <translation>Conferma annullamento modifiche</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Every uncommitted change in the working tree is lost, including untracked files.</source>
+        <translation>Tutte le modifiche non committate nel working tree andranno perse, inclusi i file non tracciati.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard all</source>
+        <translation>Annulla tutto</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Delete tag</source>
         <translation>Elimina Tag</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+26"/>
         <source>File history (%1)</source>
         <translation>Cronologia file (%1)</translation>
     </message>
@@ -1103,7 +1565,7 @@ Autore: %1</translation>
         <translation>Copia percorso file</translation>
     </message>
     <message>
-        <location line="-100"/>
+        <location line="-116"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -1118,7 +1580,7 @@ Autore: %1</translation>
         <translation>Sei sicuro di voler eliminare definitivamente il branch &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+39"/>
         <source>Confirm tag deletion</source>
         <translation>Conferma Eliminazione Tag</translation>
     </message>
@@ -1131,23 +1593,24 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRefCell</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+168"/>
-        <location line="+160"/>
+        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+196"/>
+        <location line="+169"/>
         <source>%1 (synced with %2)</source>
         <translation>%1 (allineato con %2)</translation>
     </message>
     <message>
-        <location line="+130"/>
+        <location line="-26"/>
         <source>References (%1)</source>
         <translation>Riferimenti (%1)</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+130"/>
         <source>Double-click: checkout · Right-click: actions</source>
         <translation>Doppio clic: checkout · Clic destro: azioni</translation>
     </message>
     <message>
         <location line="+86"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+563"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
@@ -1175,7 +1638,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRowDelegate</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+208"/>
+        <location filename="../ui/qml/views/CommitGraphRowDelegate.qml" line="+251"/>
         <source>(No message)</source>
         <translation>(Nessun messaggio)</translation>
     </message>
@@ -1193,17 +1656,17 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphSearchHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+157"/>
+        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+162"/>
         <source>History active</source>
         <translation>Cronologia attiva</translation>
     </message>
     <message>
-        <location line="-79"/>
+        <location line="-83"/>
         <source>Filter by message, author or commit hash... (%1)</source>
         <translation>Filtra per messaggio, autore o hash commit... (%1)</translation>
     </message>
     <message>
-        <location line="+79"/>
+        <location line="+83"/>
         <source>File history (%1)</source>
         <translation>Cronologia file (%1)</translation>
     </message>
@@ -1214,16 +1677,37 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location line="+93"/>
         <source>(%1 commits found)</source>
         <translation>(%1 commit trovati)</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="-77"/>
         <source>Close file history</source>
         <translation>Chiudi cronologia file</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+41"/>
+        <source>%1 · lines %2–%3</source>
+        <translation>%1 · righe %2–%3</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Close the history of the selection (Esc)</source>
+        <translation>Chiudi la storia della selezione (Esc)</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Only these lines</source>
+        <translation>Solo queste righe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>All file commits</source>
+        <translation>Tutti i commit del file</translation>
+    </message>
+    <message>
+        <location line="+46"/>
         <source>HEAD detached: you are not on any branch</source>
         <translation>HEAD detached: non sei su nessun branch</translation>
     </message>
@@ -1246,12 +1730,17 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphTable</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+299"/>
+        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+362"/>
         <source>No commits found for this repository.</source>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="-1"/>
+        <source>Loading commit history...</source>
+        <translation>Caricamento cronologia commit...</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Reload history</source>
         <translation>Ricarica cronologia</translation>
     </message>
@@ -1259,43 +1748,61 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryListModel</name>
     <message>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+501"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+148"/>
         <source>local changes</source>
         <translation>modifiche locali</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+57"/>
+        <location line="+147"/>
         <source>modified file</source>
         <translation>file modificato</translation>
     </message>
     <message>
-        <location line="-56"/>
-        <location line="+57"/>
+        <location line="-146"/>
+        <location line="+147"/>
         <source>modified files</source>
         <translation>file modificati</translation>
     </message>
     <message>
-        <location line="-55"/>
+        <location line="-145"/>
         <location line="+3"/>
         <source>Local changes</source>
         <translation>Modifiche locali</translation>
     </message>
 </context>
 <context>
+    <name>CommitHistoryPanel</name>
+    <message>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+49"/>
+        <source>%1 · this commit did not change the selected lines</source>
+        <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · the selected lines were removed here</source>
+        <translation>%1 · qui le righe selezionate sono state rimosse</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · lines %2–%3</source>
+        <translation>%1 · righe %2–%3</translation>
+    </message>
+</context>
+<context>
     <name>CommitInspectorPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+197"/>
+        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+201"/>
         <source>Select a commit to see its details and changed files.</source>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+63"/>
         <source>Uncommitted local changes in the working directory. Stage the files and create the commit below.</source>
         <translation>Modifiche locali non committate nell&apos;area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto.</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+61"/>
         <source>No net changes in the selected commits</source>
         <translation>Nessuna modifica netta nei commit selezionati</translation>
     </message>
@@ -1378,7 +1885,12 @@ Autore: %1</translation>
         <translation>Filtro branch attivo di default (--first-parent). Attiva &apos;Cross-branch&apos; per includere altri branch.</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+31"/>
+        <source>Cross-branch</source>
+        <translation>Multi-branch</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Cross-branch mode on: Shift/Ctrl+Click also includes other branches</source>
         <translation>Modalità cross-branch attiva: Shift/Ctrl+Click include anche altri branch</translation>
     </message>
@@ -1411,17 +1923,27 @@ Autore: %1</translation>
 <context>
     <name>CommitSingleHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitSingleHeader.qml" line="+69"/>
+        <location filename="../ui/qml/views/CommitSingleHeader.qml" line="+71"/>
         <source>Apply this stash and remove it from the list</source>
         <translation>Applica questo stash e rimuovilo dalla lista</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+22"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Apply this stash and keep it saved</source>
         <translation>Applica questo stash mantenendolo salvato</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+22"/>
+        <source>Drop</source>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Permanently delete this stash</source>
         <translation>Elimina definitivamente questo stash</translation>
     </message>
@@ -1446,7 +1968,12 @@ Autore: %1</translation>
         <translation>Crea un nuovo branch a partire da questo commit</translation>
     </message>
     <message>
-        <location line="+131"/>
+        <location line="+105"/>
+        <source>parent:</source>
+        <translation>genitore:</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>CO-AUTHORS (%1)</source>
         <translation>CO-AUTORI (%1)</translation>
     </message>
@@ -1488,7 +2015,7 @@ Autore: %1</translation>
         <translation>Risolutore Conflitti a 3 Vie</translation>
     </message>
     <message>
-        <location line="+70"/>
+        <location line="+71"/>
         <source>0 / 0 resolved</source>
         <translation>0 / 0 risolti</translation>
     </message>
@@ -1553,7 +2080,7 @@ Autore: %1</translation>
         <translation>Ours (Locale / HEAD)</translation>
     </message>
     <message>
-        <location line="+63"/>
+        <location line="+64"/>
         <source>Theirs (Incoming / Remote)</source>
         <translation>Theirs (In arrivo / Remote)</translation>
     </message>
@@ -1573,7 +2100,7 @@ Autore: %1</translation>
         <translation>Salva come Risoluzione Personalizzata</translation>
     </message>
     <message>
-        <location line="+56"/>
+        <location line="+57"/>
         <source>Stage automatically (git add) after saving</source>
         <translation>Esegui Stage automatico (git add) dopo il salvataggio</translation>
     </message>
@@ -1591,7 +2118,7 @@ Autore: %1</translation>
 <context>
     <name>ConflictResolverViewModel</name>
     <message>
-        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+115"/>
+        <location filename="../viewmodels/conflict_resolver_viewmodel.cpp" line="+116"/>
         <source>No repository selected</source>
         <translation>Nessun repository selezionato</translation>
     </message>
@@ -2284,6 +2811,336 @@ Autore: %1</translation>
         <translation>Esegui senza parametri</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>Archive binary member name failed safety validation.</source>
+        <translation>Il nome del binario nell&apos;archivio non ha superato la verifica di sicurezza.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>At least one repository target is required for code search.</source>
+        <translation>È necessario almeno un repository di destinazione per la ricerca nel codice.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blazing-fast full-text and regex search across the active repository or all open workspace tabs.</source>
+        <translation>Ricerca full-text e regex ultraveloce nel repository attivo o in tutte le schede aperte del workspace.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Changelog generator plugin binary is not available.</source>
+        <translation>Il binario del plugin di generazione changelog non è disponibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code search plugin binary is not available.</source>
+        <translation>Il binario del plugin di ricerca nel codice non è disponibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code statistics plugin binary is not available.</source>
+        <translation>Il binario del plugin di statistiche del codice non è disponibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Configured custom executable path does not exist or is not a regular file.</source>
+        <translation>Il percorso personalizzato configurato per l&apos;eseguibile non esiste o non è un file regolare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Custom executable path contains invalid characters.</source>
+        <translation>Il percorso personalizzato dell&apos;eseguibile contiene caratteri non validi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Custom executable path must be an absolute path.</source>
+        <translation>Il percorso personalizzato dell&apos;eseguibile deve essere un percorso assoluto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Detect hardcoded secrets, API keys, and tokens in staged changes, working tree, or Git history.</source>
+        <translation>Rileva segreti hardcoded, chiavi API e token nelle modifiche in staging, nella working tree o nella cronologia Git.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Download URL is not in the official HTTPS host allowlist.</source>
+        <translation>L&apos;URL di download non appartiene agli host HTTPS ufficiali consentiti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Download cancelled.</source>
+        <translation>Download annullato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloaded plugin exceeds the maximum allowed file size.</source>
+        <translation>Il plugin scaricato supera la dimensione massima consentita.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Expected plugin binary was not found inside the downloaded archive.</source>
+        <translation>Il binario previsto del plugin non è stato trovato nell&apos;archivio scaricato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>External process output exceeded safety limit.</source>
+        <translation>L&apos;output del processo esterno ha superato il limite di sicurezza.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>External process timed out waiting for exit.</source>
+        <translation>Timeout del processo esterno in attesa della terminazione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>External process timed out.</source>
+        <translation>Timeout del processo esterno.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>External process was cancelled.</source>
+        <translation>Il processo esterno è stato annullato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Extracted plugin binary failed regular-file/symlink verification.</source>
+        <translation>Il binario estratto del plugin non ha superato la verifica di file regolare/symlink.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed to create child output pipes.</source>
+        <translation>Impossibile creare le pipe di output del processo figlio.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed to extract plugin binary from archive.</source>
+        <translation>Impossibile estrarre il binario del plugin dall&apos;archivio.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed to initialize async pipe readers.</source>
+        <translation>Impossibile inizializzare i lettori asincroni delle pipe.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed to write downloaded plugin payload to disk.</source>
+        <translation>Impossibile scrivere su disco il file scaricato del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed while computing SHA-256 checksum.</source>
+        <translation>Errore durante il calcolo del checksum SHA-256.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Failed while writing changelog content to disk.</source>
+        <translation>Errore durante la scrittura del changelog su disco.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fast repository code statistics broken down by language (files, code, comments, blanks).</source>
+        <translation>Statistiche rapide del codice del repository suddivise per linguaggio (file, codice, commenti, righe vuote).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Generate structured Markdown changelogs from Git history and Conventional Commits.</source>
+        <translation>Genera changelog strutturati in Markdown dalla cronologia Git e dai Conventional Commits.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installation cancelled.</source>
+        <translation>Installazione annullata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installed plugin binary does not exist as a regular file.</source>
+        <translation>Il binario installato del plugin non esiste come file regolare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid exclude pattern for Tokei.</source>
+        <translation>Pattern di esclusione non valido per Tokei.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid glob filter for ripgrep.</source>
+        <translation>Filtro glob non valido per ripgrep.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid plugin identifier or version.</source>
+        <translation>Identificativo o versione del plugin non validi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid plugin identifier.</source>
+        <translation>Identificativo del plugin non valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid plugin option key.</source>
+        <translation>Chiave di opzione del plugin non valida.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Managed plugin binary is missing on disk. Reinstall the plugin.</source>
+        <translation>Il binario gestito del plugin non è presente su disco. Reinstalla il plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No changelog generator plugin is currently enabled.</source>
+        <translation>Nessun plugin di generazione changelog è attualmente abilitato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No code search plugin is currently enabled.</source>
+        <translation>Nessun plugin di ricerca nel codice è attualmente abilitato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No code statistics plugin is currently enabled.</source>
+        <translation>Nessun plugin di statistiche del codice è attualmente abilitato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No custom executable path is configured.</source>
+        <translation>Nessun percorso personalizzato dell&apos;eseguibile è configurato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No secret scanner plugin is currently enabled.</source>
+        <translation>Nessun plugin di scansione segreti è attualmente abilitato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugin archive contains an unsafe entry path (Zip-Slip rejected).</source>
+        <translation>L&apos;archivio del plugin contiene un percorso non sicuro (Zip-Slip rifiutato).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugin release URL is not on an allowed official HTTPS host.</source>
+        <translation>L&apos;URL della release del plugin non si trova su un host HTTPS ufficiale consentito.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Process execution cancelled before launch.</source>
+        <translation>Esecuzione del processo annullata prima dell&apos;avvio.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Refused unsafe changelog output path outside repository or through symlink.</source>
+        <translation>Percorso di output del changelog rifiutato perché esterno al repository o tramite symlink.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Release tag cannot start with &apos;-&apos; or contain whitespace/control characters.</source>
+        <translation>Il tag di release non può iniziare con &apos;-&apos; né contenere spazi o caratteri di controllo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository path and report path cannot be empty.</source>
+        <translation>Il percorso del repository e il percorso del report non possono essere vuoti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository path cannot be empty.</source>
+        <translation>Il percorso del repository non può essere vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SHA-256 checksum mismatch for downloaded plugin binary.</source>
+        <translation>Checksum SHA-256 non corrispondente per il binario scaricato del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search cancelled.</source>
+        <translation>Ricerca annullata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search query cannot be empty.</source>
+        <translation>Il testo di ricerca non può essere vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Secret scanner plugin binary is not available.</source>
+        <translation>Il binario del plugin di scansione segreti non è disponibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System &apos;tar&apos; utility is required to extract this plugin archive.</source>
+        <translation>Per estrarre questo archivio del plugin è richiesta l&apos;utility di sistema &apos;tar&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Third-party plugin installation is disabled.</source>
+        <translation>L&apos;installazione di plugin di terze parti è disabilitata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Third-party plugins are not enabled in this version of GitFlux.</source>
+        <translation>I plugin di terze parti non sono abilitati in questa versione di GitFlux.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tokei output did not start with a JSON object.</source>
+        <translation>L&apos;output di Tokei non inizia con un oggetto JSON.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Too many HTTP redirects while downloading plugin.</source>
+        <translation>Troppi reindirizzamenti HTTP durante il download del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create plugin destination directory.</source>
+        <translation>Impossibile creare la cartella di destinazione del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create staging file for plugin download.</source>
+        <translation>Impossibile creare il file temporaneo per il download del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create temporary extraction directory.</source>
+        <translation>Impossibile creare la cartella temporanea di estrazione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to inspect plugin archive contents.</source>
+        <translation>Impossibile ispezionare il contenuto dell&apos;archivio del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to open changelog destination file for writing.</source>
+        <translation>Impossibile aprire in scrittura il file di destinazione del changelog.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to open downloaded plugin file for checksum verification.</source>
+        <translation>Impossibile aprire il file scaricato del plugin per la verifica del checksum.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to place verified plugin binary in destination folder.</source>
+        <translation>Impossibile spostare il binario verificato del plugin nella cartella di destinazione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to read Gitleaks JSON report.</source>
+        <translation>Impossibile leggere il report JSON di Gitleaks.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to resolve temporary directory for Gitleaks report.</source>
+        <translation>Impossibile risolvere la cartella temporanea per il report di Gitleaks.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>pipe() failed.</source>
+        <translation>pipe() non riuscita.</translation>
+    </message>
+    <message>
         <location line="+5"/>
         <source>Repository cloned successfully, but registration in the catalog failed: </source>
         <translation>Repository clonato con successo, ma registrazione nel catalogo fallita: </translation>
@@ -2320,6 +3177,16 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>No provider adapter registered for plugin: </source>
+        <translation>Nessun adapter provider registrato per il plugin: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to remove managed plugin directory: </source>
+        <translation>Impossibile rimuovere la cartella gestita del plugin: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Illegal path traversal attempt detected: </source>
         <translation>Rilevato tentativo di path traversal illegale: </translation>
     </message>
@@ -2345,6 +3212,16 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>CreateProcessW failed with error code </source>
+        <translation>CreateProcessW non riuscita con codice di errore </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Executable not found in system PATH: </source>
+        <translation>Eseguibile non trovato nel PATH di sistema: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Repository directory does not exist: </source>
         <translation>Directory del repository inesistente: </translation>
     </message>
@@ -2355,8 +3232,23 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>git-cliff --version exited with code </source>
+        <translation>git-cliff --version terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>File not found in the working tree: </source>
         <translation>File non trovato nella working tree: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create plugins directory: </source>
+        <translation>Impossibile creare la cartella dei plugin: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to create staging directory: </source>
+        <translation>Impossibile creare la cartella di staging: </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2375,8 +3267,28 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>gitleaks version exited with code </source>
+        <translation>gitleaks version terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Unable to retrieve the branches: </source>
         <translation>Impossibile recuperare i branch: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>tokei --version exited with code </source>
+        <translation>tokei --version terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>rg --version exited with code </source>
+        <translation>rg --version terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugin download failed (HTTP </source>
+        <translation>Download del plugin non riuscito (HTTP </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2385,8 +3297,18 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>git-cliff exited with code </source>
+        <translation>git-cliff terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Unable to run cherry-pick: </source>
         <translation>Impossibile eseguire cherry-pick: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks exited with code </source>
+        <translation>Gitleaks terminato con codice </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2440,11 +3362,16 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>ripgrep exited with code </source>
+        <translation>ripgrep terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Local branch not found: </source>
         <translation>Branch locale non trovato: </translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Invalid remote name: &apos;</source>
         <translation>Nome del remote non valido: &apos;</translation>
     </message>
@@ -2452,6 +3379,16 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Repository not found: </source>
         <translation>Repository non trovato: </translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Tokei exited with code </source>
+        <translation>Tokei terminato con codice </translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Executable not found: </source>
+        <translation>Eseguibile non trovato: </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2475,8 +3412,18 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>posix_spawn failed: </source>
+        <translation>posix_spawn non riuscita: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Commit not found: </source>
         <translation>Commit non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plugin not found: </source>
+        <translation>Plugin non trovato: </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2577,7 +3524,12 @@ Autore: %1</translation>
         <translation>Crea Nuovo Tag</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+23"/>
+        <source>Commit target:</source>
+        <translation>Commit di destinazione:</translation>
+    </message>
+    <message>
+        <location line="+23"/>
         <source>Tag name (e.g. v1.0.0):</source>
         <translation>Nome del Tag (es. v1.0.0):</translation>
     </message>
@@ -2615,18 +3567,18 @@ Autore: %1</translation>
 <context>
     <name>CreateWorktreeModal</name>
     <message>
-        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+10"/>
-        <location line="+47"/>
+        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+11"/>
+        <location line="+41"/>
         <source>Create Git worktree</source>
         <translation>Crea Git Worktree</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-8"/>
         <source>Select the folder for the new worktree</source>
         <translation>Seleziona cartella per il nuovo worktree</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+31"/>
         <source>Starting point:</source>
         <translation>Punto di partenza:</translation>
     </message>
@@ -2679,7 +3631,12 @@ Autore: %1</translation>
         <translation>Gitea, Forgejo, Codeberg o qualsiasi istanza compatibile con l&apos;API /api/v1. Il token è opzionale: senza token vengono elencati solo i repository pubblici.</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+19"/>
+        <source>gitea.example.com or https://192.168.1.30:3000</source>
+        <translation>gitea.example.com o https://192.168.1.30:3000</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Name</source>
         <translation>Nome</translation>
     </message>
@@ -2689,7 +3646,22 @@ Autore: %1</translation>
         <translation>Es. Gitea di casa (default: host)</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+4"/>
+        <source>API URL</source>
+        <translation>URL API</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Default: https://&lt;host&gt; (+ /api/v1)</source>
+        <translation>Predefinito: https://&lt;host&gt; (+ /api/v1)</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Username</source>
+        <translation>Nome utente</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Optional</source>
         <translation>Opzionale</translation>
     </message>
@@ -2953,7 +3925,7 @@ Autore: %1</translation>
         <translation> (con trasparenza)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+216"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+221"/>
         <location filename="../services/diff_file_inspector.cpp" line="-289"/>
         <source>Binary file</source>
         <translation>File binario</translation>
@@ -3045,12 +4017,7 @@ Autore: %1</translation>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="+26"/>
-        <source>Context: 10</source>
-        <translation>Contesto: 10</translation>
-    </message>
-    <message>
-        <location line="+0"/>
+        <location line="+27"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
@@ -3060,14 +4027,29 @@ Autore: %1</translation>
         <translation>Contesto: %1</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+0"/>
+        <source>Context</source>
+        <translation>Contesto</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Default (full file)</source>
+        <translation>Predefinito (file completo)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Default (%1 lines)</source>
+        <translation>Predefinito (%1 righe)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>3 lines (compact)</source>
         <translation>3 righe (compatto)</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>10 lines (default)</source>
-        <translation>10 righe (predefinito)</translation>
+        <source>10 lines</source>
+        <translation>10 righe</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -3103,27 +4085,42 @@ Autore: %1</translation>
 <context>
     <name>DiffViewModel</name>
     <message>
-        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+215"/>
+        <location filename="../viewmodels/diff_rich_preview_builder.cpp" line="+254"/>
         <source>Unable to load the full file (%1) — partial preview.</source>
         <translation>Impossibile caricare il file completo (%1) — anteprima parziale.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_viewmodel.cpp" line="+647"/>
-        <source>... Diff truncated to 5000 lines to keep the interface responsive ...</source>
-        <translation>... Diff troncato a 5000 righe per preservare la reattività dell&apos;interfaccia ...</translation>
+        <location filename="../viewmodels/diff_viewmodel.cpp" line="+670"/>
+        <source>The history of this selection is not available</source>
+        <translation>La storia di questa selezione non è disponibile</translation>
     </message>
     <message>
-        <location filename="../viewmodels/diff_viewmodel_loaders.cpp" line="+207"/>
+        <location line="+5"/>
+        <source>These lines have no history yet</source>
+        <translation>Queste righe non hanno ancora una storia</translation>
+    </message>
+    <message>
+        <location line="+289"/>
+        <source>... Diff truncated to %1 lines (change limit in Settings) ...</source>
+        <translation>... Diff troncato a %1 righe (modifica il limite nelle Impostazioni) ...</translation>
+    </message>
+    <message>
+        <location filename="../viewmodels/diff_viewmodel_loaders.cpp" line="+237"/>
+        <source>File deleted in staging — showing the version in HEAD.</source>
+        <translation>File eliminato nello stage — visualizzata la versione in HEAD.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>File deleted in the working tree — showing the last tracked version.</source>
         <translation>File eliminato nella working tree — visualizzata l&apos;ultima versione tracciata.</translation>
     </message>
     <message>
-        <location line="+158"/>
+        <location line="+164"/>
         <source>File deleted in this commit — showing the version from the previous commit.</source>
         <translation>File eliminato in questo commit — visualizzata la versione del commit precedente.</translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+168"/>
         <source>File deleted in the selected range — showing the previous version.</source>
         <translation>File eliminato nell&apos;intervallo selezionato — visualizzata la versione precedente.</translation>
     </message>
@@ -3131,7 +4128,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+286"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+342"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -3142,6 +4139,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+11"/>
+        <source>History of the selection (%1)</source>
+        <translation>Storia della selezione (%1)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Select all</source>
         <translation>Seleziona tutto</translation>
     </message>
@@ -3151,7 +4153,7 @@ Autore: %1</translation>
         <translation>Deseleziona</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+43"/>
         <source>Loading diff...</source>
         <translation>Caricamento del diff...</translation>
     </message>
@@ -3165,7 +4167,7 @@ Autore: %1</translation>
     <name>EditCommitMessageModal</name>
     <message>
         <location filename="../ui/qml/views/EditCommitMessageModal.qml" line="+9"/>
-        <location line="+86"/>
+        <location line="+87"/>
         <source>Edit commit message</source>
         <translation>Modifica Messaggio Commit</translation>
     </message>
@@ -3180,7 +4182,7 @@ Autore: %1</translation>
         <translation>Errore durante la riscrittura del commit.</translation>
     </message>
     <message>
-        <location line="+94"/>
+        <location line="+95"/>
         <source>Commit title</source>
         <translation>Titolo del commit</translation>
     </message>
@@ -3210,7 +4212,7 @@ Autore: %1</translation>
         <translation>(opzionale · dettagli e motivazione)</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+29"/>
         <source>Add a detailed description of the changes...</source>
         <translation>Aggiungi una descrizione estesa delle modifiche...</translation>
     </message>
@@ -3225,9 +4227,14 @@ Autore: %1</translation>
         <translation>Questo commit precede altri commit del branch: verrà eseguito un rebase che aggiornerà gli SHA di questo commit e di tutti i successivi (i file non cambiano). Se già pushati servirà un force push.</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+23"/>
         <source>Ctrl+Enter to save · Esc to cancel</source>
         <translation>Ctrl+Invio per salvare · Esc per annullare</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No changes to save · Esc to cancel</source>
+        <translation>Nessuna modifica da salvare · Esc per annullare</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -3373,6 +4380,26 @@ Autore: %1</translation>
         <translation>Aggiorna</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>Show repository code statistics</source>
+        <translation>Mostra statistiche del codice del repository</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Scan repository for secrets</source>
+        <translation>Scansiona il repository alla ricerca di segreti</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Generate repository changelog</source>
+        <translation>Genera il changelog del repository</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Search code across repository or tabs</source>
+        <translation>Cerca codice nel repository o nelle schede aperte</translation>
+    </message>
+    <message>
         <location line="+4"/>
         <source>Close the active tab</source>
         <translation>Chiudi la scheda attiva</translation>
@@ -3461,6 +4488,11 @@ Autore: %1</translation>
         <location line="+2"/>
         <source>File history</source>
         <translation>Cronologia file</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>History of the selected lines</source>
+        <translation>Storia delle righe selezionate</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -3564,17 +4596,17 @@ Autore: %1</translation>
 <context>
     <name>GitProfilesViewModel</name>
     <message>
-        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+535"/>
+        <location filename="../viewmodels/git_profiles_viewmodel.cpp" line="+543"/>
         <source>Argon2id token decryption error: %1</source>
         <translation>Errore decrittazione token Argon2id: %1</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+65"/>
         <source>Error while saving to SQLite: %1</source>
         <translation>Errore durante il salvataggio su SQLite: %1</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+28"/>
         <source>Argon2id encryption error: %1</source>
         <translation>Errore durante la crittografia con Argon2id: %1</translation>
     </message>
@@ -4008,7 +5040,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubDialogs</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+114"/>
+        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+122"/>
         <source>Select the project folder or the .git folder</source>
         <translation>Seleziona cartella del progetto o cartella .git</translation>
     </message>
@@ -4292,19 +5324,19 @@ Crea un ambiente persistente con &apos;+ Workspace&apos;.</translation>
     </message>
     <message>
         <location line="+8"/>
-        <source>Git Flux v0.2.0 • C++23 Local-First architecture</source>
-        <translation>Git Flux v0.2.0 • Architettura C++23 Local-First</translation>
+        <source>Git Flux v%1 • C++23 Local-First architecture</source>
+        <translation>Git Flux v%1 • Architettura C++23 local-first</translation>
     </message>
 </context>
 <context>
     <name>HomeHubViewModel</name>
     <message>
-        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+216"/>
+        <location filename="../viewmodels/home_hub_viewmodel.cpp" line="+229"/>
         <source>The repository path cannot be empty</source>
         <translation>Il percorso del repository non può essere vuoto</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+33"/>
         <source>Path not found: %1
 Check that the folder exists on disk.</source>
         <translation>Percorso non trovato: %1
@@ -4338,7 +5370,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Parametri non validi per la riconnessione</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+29"/>
         <source>New path not found on the filesystem: %1</source>
         <translation>Nuovo percorso non trovato sul filesystem: %1</translation>
     </message>
@@ -4383,7 +5415,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Repository non trovato</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_clone.cpp" line="+41"/>
+        <location filename="../viewmodels/home_hub_clone.cpp" line="+43"/>
         <source>Clone failed: the SSH key is not accepted by %1.</source>
         <translation>Clone non riuscito: la chiave SSH non è accettata da %1.</translation>
     </message>
@@ -4444,7 +5476,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 %1</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+39"/>
         <source>Clone service not available</source>
         <translation>Servizio di clonazione non disponibile</translation>
     </message>
@@ -4469,12 +5501,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Avvio clonazione da %1...</translation>
     </message>
     <message>
-        <location line="+84"/>
+        <location line="+88"/>
         <source>Repository &apos;%1&apos; cloned successfully!</source>
         <translation>Repository &apos;%1&apos; clonato con successo!</translation>
     </message>
     <message>
-        <location line="+83"/>
+        <location line="+81"/>
         <source>Opened in the file manager: %1</source>
         <translation>Aperto nel gestore file: %1</translation>
     </message>
@@ -4484,17 +5516,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impossibile aprire il gestore file per: %1</translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+15"/>
         <source>Terminal started in: %1</source>
         <translation>Terminale avviato in: %1</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+73"/>
         <source>No terminal emulator found on the system.</source>
         <translation>Nessun emulatore di terminale trovato nel sistema.</translation>
     </message>
     <message>
-        <location filename="../viewmodels/home_hub_collections.cpp" line="+47"/>
+        <location filename="../viewmodels/home_hub_collections.cpp" line="+48"/>
         <location line="+172"/>
         <source>The group name cannot be empty</source>
         <translation>Il nome del gruppo non può essere vuoto</translation>
@@ -4721,7 +5753,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Clona</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+21"/>
+        <source>Quick Open</source>
+        <translation>Apertura rapida</translation>
+    </message>
+    <message>
+        <location line="+26"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
@@ -4748,16 +5785,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+115"/>
+        <location line="+72"/>
         <source>BEFORE</source>
         <translation>PRIMA</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="-62"/>
+        <location line="+70"/>
         <source>AFTER</source>
         <translation>DOPO</translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+54"/>
         <source>Modified pixels (%1%)</source>
         <translation>Pixel modificati (%1%)</translation>
     </message>
@@ -4765,7 +5804,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>MarkdownBlockDelegate</name>
     <message>
-        <location filename="../ui/qml/views/MarkdownBlockDelegate.qml" line="+281"/>
+        <location filename="../ui/qml/views/MarkdownBlockDelegate.qml" line="+299"/>
         <source>Source diagram</source>
         <translation>Diagramma sorgente</translation>
     </message>
@@ -4780,7 +5819,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Copiato</translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+109"/>
         <source>Note</source>
         <translation>Nota</translation>
     </message>
@@ -4805,7 +5844,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Attenzione</translation>
     </message>
     <message>
-        <location line="+208"/>
+        <location line="+225"/>
         <source>− Removed (%1%2</source>
         <translation>− Rimosso (%1%2</translation>
     </message>
@@ -4826,6 +5865,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location filename="../ui/qml/views/MarkdownPreviewView.qml" line="+196"/>
         <source>No Markdown content to display</source>
         <translation>Nessun contenuto Markdown da visualizzare</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownTocSidebar</name>
+    <message>
+        <location filename="../ui/qml/views/MarkdownTocSidebar.qml" line="+33"/>
+        <source>DOCUMENT OUTLINE</source>
+        <translation>SOMMARIO DOCUMENTO</translation>
     </message>
 </context>
 <context>
@@ -4859,6 +5906,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+0"/>
         <source>Copy .md</source>
         <translation>Copia .md</translation>
+    </message>
+</context>
+<context>
+    <name>OperationToast</name>
+    <message>
+        <location filename="../ui/qml/views/OperationToast.qml" line="+110"/>
+        <source>Copy message</source>
+        <translation>Copia messaggio</translation>
     </message>
 </context>
 <context>
@@ -4939,7 +5994,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenModal</name>
     <message>
-        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+212"/>
+        <location filename="../ui/qml/views/QuickOpenModal.qml" line="+229"/>
         <source>Quick open</source>
         <translation>Apertura Rapida</translation>
     </message>
@@ -4974,7 +6029,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessuno</translation>
     </message>
     <message>
-        <location line="+128"/>
+        <location line="+129"/>
         <source>No results for &quot;%1&quot;</source>
         <translation>Nessun risultato per &quot;%1&quot;</translation>
     </message>
@@ -5024,7 +6079,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Mancante</translation>
     </message>
     <message>
-        <location line="-521"/>
+        <location line="-537"/>
         <source>GROUPS</source>
         <translation>GRUPPI</translation>
     </message>
@@ -5034,12 +6089,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>REPOSITORY</translation>
     </message>
     <message>
-        <location line="+241"/>
+        <location line="+256"/>
         <source>Search groups and repositories...</source>
         <translation>Cerca gruppi e repository...</translation>
     </message>
     <message>
-        <location line="+178"/>
+        <location line="+179"/>
         <source>%1 duplicates merged</source>
         <translation>%1 duplicati uniti</translation>
     </message>
@@ -5075,7 +6130,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>QuickOpenViewModel</name>
     <message>
-        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+403"/>
+        <location filename="../viewmodels/quick_open_viewmodel.cpp" line="+404"/>
         <source>Select at least one group or repository to open a quick session</source>
         <translation>Seleziona almeno un gruppo o un repository per aprire una sessione rapida</translation>
     </message>
@@ -5131,7 +6186,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Clicca per selezionare un repository da %1...</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+32"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -5142,7 +6197,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+49"/>
+        <location line="+52"/>
         <source>Choose</source>
         <translation>Scegli</translation>
     </message>
@@ -5153,8 +6208,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+56"/>
-        <source>Search your repositories (e.g. FinancialManager, FileHub)...</source>
-        <translation>Cerca tra i tuoi repository (es. FinancialManager, FileHub)...</translation>
+        <source>Search your repositories...</source>
+        <translation>Cerca nei tuoi repository...</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -5248,7 +6303,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>RichFilePreviewView</name>
     <message>
-        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+172"/>
+        <location filename="../ui/qml/views/RichFilePreviewView.qml" line="+176"/>
         <source>Binary file</source>
         <translation>File binario</translation>
     </message>
@@ -5298,12 +6353,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Bianco</translation>
     </message>
     <message>
-        <location line="+58"/>
+        <location line="+60"/>
         <source>Open</source>
         <translation>Apri</translation>
     </message>
     <message>
-        <location line="-56"/>
+        <location line="-58"/>
         <source>Change transparency background</source>
         <translation>Cambia sfondo trasparenza</translation>
     </message>
@@ -5328,7 +6383,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Dettagli</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>Open with the system default application</source>
         <translation>Apri con l&apos;applicazione predefinita di sistema</translation>
     </message>
@@ -5338,7 +6393,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri cartella contenitore</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+94"/>
         <source>Font preview text...</source>
         <translation>Testo di anteprima del font...</translation>
     </message>
@@ -5351,6 +6406,110 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+8"/>
         <source>AFTER — </source>
         <translation>DOPO — </translation>
+    </message>
+</context>
+<context>
+    <name>SecretScanModal</name>
+    <message>
+        <location filename="../ui/qml/views/SecretScanModal.qml" line="+25"/>
+        <location line="+26"/>
+        <source>Secret Scanner</source>
+        <translation>Scansione segreti</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Secret Scanner — %1</source>
+        <translation>Scansione segreti — %1</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Staged</source>
+        <translation>Staged</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Working Tree</source>
+        <translation>Working Tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git History</source>
+        <translation>Storia Git</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Redact secrets</source>
+        <translation>Oscura segreti</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Filter by rule or file...</source>
+        <translation>Filtra per regola o file...</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Scanning repository with Gitleaks...</source>
+        <translation>Scansione del repository con Gitleaks in corso...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>No secrets detected</source>
+        <translation>Nessun segreto rilevato</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Gitleaks found no leaked tokens, keys, or credentials in the selected scope.</source>
+        <translation>Gitleaks non ha rilevato token, chiavi o credenziali esposte nell&apos;ambito selezionato.</translation>
+    </message>
+    <message>
+        <location line="+39"/>
+        <source>%1 potential secret(s) detected across %2 file(s)</source>
+        <translation>%1 potenziali segreti rilevati in %2 file</translation>
+    </message>
+    <message>
+        <location line="+109"/>
+        <source>No matching findings.</source>
+        <translation>Nessun risultato corrispondente.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Rescan</source>
+        <translation>Riesegui scansione</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>%1 • %2 ms</source>
+        <translation>%1 • %2 ms</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
@@ -5487,7 +6646,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsCommitsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+17"/>
+        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+58"/>
         <source>Multi-commit selection</source>
         <translation>Selezione di più commit</translation>
     </message>
@@ -5510,6 +6669,168 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+1"/>
         <source>Cross-branch</source>
         <translation>Cross-branch</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Diff viewer</source>
+        <translation>Visualizzatore diff</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Maximum diff lines</source>
+        <translation>Numero massimo di righe diff</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Maximum number of lines rendered in a diff before truncating. Choose &quot;Full file&quot; to always inspect every line without truncation.</source>
+        <translation>Numero massimo di righe visualizzate in una diff prima del troncamento. Scegli &quot;File completo&quot; per analizzare sempre tutte le righe senza troncamento.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+137"/>
+        <source>Full file</source>
+        <translation>File completo</translation>
+    </message>
+    <message>
+        <location line="-136"/>
+        <location line="+137"/>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <location line="-114"/>
+        <source>Custom line limit</source>
+        <translation>Limite personalizzato righe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allowed range: 100 – 1,000,000 lines.</source>
+        <translation>Intervallo consentito: 100 – 1.000.000 righe.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <location line="+137"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="-126"/>
+        <source>Diff defaults</source>
+        <translation>Impostazioni predefinite dei diff</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Every diff opens with these options. Changing them from the diff toolbar affects only the file on screen.</source>
+        <translation>Ogni diff si apre con queste opzioni. Modificarle dalla barra del diff vale solo per il file aperto.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>View mode</source>
+        <translation>Modalità di visualizzazione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Layout of the diff: unified (Inline), side by side (Split) or one card per change (Hunk).</source>
+        <translation>Layout del diff: unificato (Inline), affiancato (Split) o una scheda per modifica (Hunk).</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Sidebar position</source>
+        <translation>Posizione della sidebar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In the history of a file or of a selection, the commit list and the commit details form a sidebar next to the open diff. Drag the dividers to resize it: the sizes are kept.</source>
+        <translation>Nella cronologia di un file o di una selezione, la lista dei commit e i dettagli del commit formano una sidebar accanto al diff aperto. Trascina i divisori per ridimensionarla: le dimensioni vengono ricordate.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Left</source>
+        <translation>Sinistra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Right</source>
+        <translation>Destra</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Context lines</source>
+        <translation>Righe di contesto</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Unchanged lines shown around each change. &quot;Full file&quot; shows the whole file.</source>
+        <translation>Righe invariate mostrate attorno a ogni modifica. &quot;File completo&quot; mostra tutto il file.</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>Custom context</source>
+        <translation>Contesto personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allowed range: 0 – 5,000 lines.</source>
+        <translation>Intervallo consentito: 0 – 5.000 righe.</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Wrap code lines</source>
+        <translation>A capo automatico nel codice</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Long lines of code wrap instead of scrolling horizontally.</source>
+        <translation>Le righe di codice lunghe vanno a capo invece di scorrere in orizzontale.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+13"/>
+        <location line="+13"/>
+        <location line="+13"/>
+        <location line="+13"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <source>Wrap Markdown lines</source>
+        <translation>A capo automatico nel Markdown</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Long lines of Markdown files wrap instead of scrolling horizontally.</source>
+        <translation>Le righe lunghe dei file Markdown vanno a capo invece di scorrere in orizzontale.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Open Markdown as preview</source>
+        <translation>Apri il Markdown in anteprima</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Markdown files open in the rendered preview instead of the code diff.</source>
+        <translation>I file Markdown si aprono nell&apos;anteprima formattata invece che nel diff del codice.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Open SVG as image</source>
+        <translation>Apri gli SVG come immagine</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>SVG files open in the image preview instead of the code diff.</source>
+        <translation>I file SVG si aprono nell&apos;anteprima immagine invece che nel diff del codice.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Author avatars from GitHub</source>
+        <translation>Avatar degli autori da GitHub</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.</source>
+        <translation>Cerca l&apos;avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
     </message>
 </context>
 <context>
@@ -5583,7 +6904,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+18"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+20"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -5603,21 +6924,386 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Scorciatoie</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>Plugins</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
         <location line="+10"/>
         <location line="+11"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+120"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
 </context>
 <context>
+    <name>SettingsPluginsPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsPluginsPage.qml" line="+90"/>
+        <location line="+70"/>
+        <source>Installed</source>
+        <translation>Installato</translation>
+    </message>
+    <message>
+        <location line="-69"/>
+        <location line="+541"/>
+        <source>System PATH</source>
+        <translation>PATH di sistema</translation>
+    </message>
+    <message>
+        <location line="-540"/>
+        <source>Custom path</source>
+        <translation>Percorso personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Binary missing</source>
+        <translation>Binario mancante</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Error</source>
+        <translation>Errore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not installed</source>
+        <translation>Non installato</translation>
+    </message>
+    <message>
+        <location line="+113"/>
+        <source>Official plugins use SHA-256 verified precompiled binaries or tools already available on your system PATH. Third-party plugins are disabled in this version.</source>
+        <translation>I plugin ufficiali usano binari precompilati verificati tramite SHA-256 oppure strumenti già presenti nel PATH di sistema. I plugin di terze parti sono disabilitati in questa versione.</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Dismiss</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <location line="-96"/>
+        <location line="+325"/>
+        <source>Enabled</source>
+        <translation>Abilitato</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+87"/>
+        <source>Executable source</source>
+        <translation>Origine eseguibile</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use GitFlux&apos;s SHA-256 verified binary, an existing binary in PATH, or a custom path.</source>
+        <translation>Usa il binario verificato SHA-256 gestito da GitFlux, un binario già nel PATH o un percorso personalizzato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No upstream precompiled binary is available for this platform. Select System PATH or Custom path.</source>
+        <translation>Nessun binario precompilato upstream è disponibile per questa piattaforma. Seleziona PATH di sistema o Percorso personalizzato.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Managed</source>
+        <translation>Gestito</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <location line="-553"/>
+        <source>Code Stats</source>
+        <translation>Statistiche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Security</source>
+        <translation>Sicurezza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Changelog</source>
+        <translation>Changelog</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+63"/>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <location line="-62"/>
+        <source>Plugin</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
+        <location line="+55"/>
+        <source>Search plugins by name, category, or tool...</source>
+        <translation>Cerca plugin per nome, categoria o strumento...</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>All</source>
+        <translation>Tutti</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Refresh plugin status</source>
+        <translation>Aggiorna stato dei plugin</translation>
+    </message>
+    <message>
+        <location line="+128"/>
+        <source>No plugins match the current search or filter.</source>
+        <translation>Nessun plugin corrisponde alla ricerca o al filtro corrente.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Clear filters</source>
+        <translation>Cancella filtri</translation>
+    </message>
+    <message>
+        <location line="+164"/>
+        <source>Official • License: %1</source>
+        <translation>Ufficiale • Licenza: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Official</source>
+        <translation>Ufficiale</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>Reinstall</source>
+        <translation>Reinstalla</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Install</source>
+        <translation>Installa</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Uninstall</source>
+        <translation>Disinstalla</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Hide options</source>
+        <translation>Nascondi opzioni</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Configure</source>
+        <translation>Configura</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>Detected executable</source>
+        <translation>Eseguibile rilevato</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>&apos;%1&apos; was not found in system PATH. Install it with your package manager or choose Custom.</source>
+        <translation>&apos;%1&apos; non è stato trovato nel PATH di sistema. Installalo con il package manager oppure scegli Personalizzato.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Custom executable path</source>
+        <translation>Percorso eseguibile personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Absolute path to the &apos;%1&apos; executable.</source>
+        <translation>Percorso assoluto all&apos;eseguibile &apos;%1&apos;.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Choose executable...</source>
+        <translation>Scegli eseguibile...</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Browse...</source>
+        <translation>Sfoglia...</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Excluded patterns</source>
+        <translation>Pattern esclusi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).</source>
+        <translation>Cartelle o pattern glob separati da virgola ignorati da Tokei (es. build, dist, vendor).</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>build, dist, vendor</source>
+        <translation>build, dist, vendor</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <location line="+167"/>
+        <source>Include hidden files</source>
+        <translation>Includi file nascosti</translation>
+    </message>
+    <message>
+        <location line="-166"/>
+        <source>Count dotfiles and hidden directories (--hidden).</source>
+        <translation>Conta file con punto iniziale e cartelle nascoste (--hidden).</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+167"/>
+        <source>Include hidden</source>
+        <translation>Includi nascosti</translation>
+    </message>
+    <message>
+        <location line="-152"/>
+        <source>Default sort order</source>
+        <translation>Ordinamento predefinito</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Initial language ordering in the Code Statistics dialog.</source>
+        <translation>Ordinamento iniziale dei linguaggi nella finestra Statistiche codice.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Code</source>
+        <translation>Codice</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lines</source>
+        <translation>Righe</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Default scan scope</source>
+        <translation>Ambito di scansione predefinito</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Initial scope selected when opening the Secret Scanner dialog.</source>
+        <translation>Ambito selezionato all&apos;apertura della finestra Scansione segreti.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Staged</source>
+        <translation>Staged</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Working Tree</source>
+        <translation>Working Tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git History</source>
+        <translation>Storia Git</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Redact secrets</source>
+        <translation>Oscura segreti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pass --redact to Gitleaks and mask secret previews in reports (recommended).</source>
+        <translation>Passa --redact a Gitleaks e maschera le anteprime dei segreti nei report (consigliato).</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Redact</source>
+        <translation>Oscura</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Default changelog scope</source>
+        <translation>Intervallo changelog predefinito</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Initial commit range used when generating a changelog.</source>
+        <translation>Intervallo iniziale di commit usato per generare il changelog.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Unreleased</source>
+        <translation>Non rilasciati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Latest Tag</source>
+        <translation>Ultimo tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Full History</source>
+        <translation>Storia completa</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <location line="+4"/>
+        <source>Strip header</source>
+        <translation>Ometti intestazione</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>Omit the top-level changelog header (--strip header).</source>
+        <translation>Omette l&apos;intestazione principale del changelog (--strip header).</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Default file globs</source>
+        <translation>Glob file predefiniti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Optional comma-separated globs applied when the search glob filter is empty.</source>
+        <translation>Glob opzionali separati da virgola applicati quando il filtro glob di ricerca è vuoto.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>*.cpp, *.hpp, !build/**</source>
+        <translation>*.cpp, *.hpp, !build/**</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Search dotfiles and hidden folders (--hidden; .git is always excluded).</source>
+        <translation>Cerca nei file con punto iniziale e cartelle nascoste (--hidden; .git è sempre esclusa).</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Select plugin executable</source>
+        <translation>Seleziona eseguibile del plugin</translation>
+    </message>
+</context>
+<context>
     <name>SettingsShortcutsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+56"/>
+        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+57"/>
         <source>Multi-digit tab numbers</source>
         <translation>Numeri di scheda a più cifre</translation>
     </message>
@@ -5658,12 +7344,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+371"/>
+        <location line="+372"/>
         <source>Reset all</source>
         <translation>Ripristina tutto</translation>
     </message>
     <message>
-        <location line="-321"/>
+        <location line="-322"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
@@ -5754,7 +7440,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Importa le scorciatoie da tastiera</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>Reset all shortcuts</source>
         <translation>Ripristina tutte le scorciatoie</translation>
     </message>
@@ -5772,18 +7458,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>ShortcutCheatSheet</name>
     <message>
-        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+44"/>
-        <location line="+16"/>
+        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+46"/>
+        <location line="+18"/>
         <source>Keyboard shortcuts</source>
         <translation>Scorciatoie da tastiera</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+24"/>
         <source>Search by command or key...</source>
         <translation>Cerca per comando o tasto...</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+25"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
@@ -5798,7 +7484,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun tasto</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+22"/>
         <source>Customize...</source>
         <translation>Personalizza...</translation>
     </message>
@@ -5850,7 +7536,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Mantieni modifiche in stage (--keep-index)</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+42"/>
+        <source>SAVED STASHES</source>
+        <translation>STASH SALVATI</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Clear all</source>
         <translation>Svuota Tutto (Clear)</translation>
     </message>
@@ -5860,7 +7551,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>(nessun messaggio)</translation>
     </message>
     <message>
-        <location line="+105"/>
+        <location line="+27"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="+75"/>
         <source>No stashes saved for this repository</source>
         <translation>Nessuno stash salvato per questo repository</translation>
     </message>
@@ -5914,7 +7610,13 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalDockPanel</name>
     <message>
-        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+202"/>
+        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+110"/>
+        <location line="+8"/>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
+    </message>
+    <message>
+        <location line="+98"/>
         <location line="+11"/>
         <location line="+231"/>
         <source>Copied to the clipboard</source>
@@ -5970,7 +7672,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Percorso copiato negli appunti</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+22"/>
+        <source>Stop</source>
+        <translation>Interrompi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Stop the running command (%1)</source>
         <translation>Interrompi il comando in esecuzione (%1)</translation>
     </message>
@@ -6013,7 +7720,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalOutputListModel</name>
     <message>
-        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+335"/>
+        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+342"/>
         <source>… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).</source>
         <translation>… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).</translation>
     </message>
@@ -6059,7 +7766,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalPromptBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+158"/>
+        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+134"/>
+        <source>password ›</source>
+        <translation>password ›</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Password required: type password and press Enter (%1 to interrupt)...</source>
+        <translation>Password richiesta: inserisci la password e premi Invio (%1 per interrompere)...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>stdin mode: type input for the active process (%1 to interrupt)...</source>
         <translation>Modalità stdin: scrivi input per il processo attivo (%1 per interrompere)...</translation>
     </message>
@@ -6072,7 +7789,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalSessionViewModel</name>
     <message>
-        <location filename="../viewmodels/terminal_session_viewmodel.cpp" line="+611"/>
+        <location filename="../viewmodels/terminal_session_viewmodel.cpp" line="+625"/>
         <source>GitFlux CLI • Root: %1  (type `git ` for autocompletion of all commands)</source>
         <translation>GitFlux CLI • Root: %1  (digita `git ` per l&apos;autocompletamento di tutti i comandi)</translation>
     </message>
@@ -6115,7 +7832,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri nuova scheda con shell specifica</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>&gt;_ New tab %1</source>
         <translation>&gt;_ Nuova tab %1</translation>
     </message>
@@ -6123,7 +7840,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalTabDialogs</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+88"/>
+        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+102"/>
         <source>Command running</source>
         <translation>Comando in esecuzione</translation>
     </message>
@@ -6189,7 +7906,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>＋ Nuova scheda</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+19"/>
+        <source>Shell: %1</source>
+        <translation>Shell: %1</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Close tab</source>
         <translation>Chiudi scheda</translation>
     </message>
@@ -6250,17 +7972,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Email Atlassian</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Username (e.g. Dokjolly0)</source>
-        <translation>Username (es. Dokjolly0)</translation>
-    </message>
-    <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Personal Access Token (ghp_... or API token)</source>
         <translation>Personal Access Token (ghp_... o API token)</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+17"/>
         <source>Save and load</source>
         <translation>Salva e Carica</translation>
     </message>
@@ -6280,7 +7997,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Consultazione pubblica: visualizzazione limitata ai soli repository pubblici</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-88"/>
+        <source>Username</source>
+        <translation>Nome utente</translation>
+    </message>
+    <message>
+        <location line="+94"/>
         <source>Git Flux is connected to your account, but without a GitHub Personal Access Token (PAT) it only returns public repos. To also show private and company repositories, enter a token.</source>
         <translation>Git Flux è collegato al tuo account, ma senza un Personal Access Token (PAT) GitHub restituisce solo le repo pubbliche. Per mostrare anche i repository privati e aziendali, inserisci un token.</translation>
     </message>
@@ -6298,17 +8020,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+41"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+75"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+12"/>
         <source>Detailed description (optional)...</source>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+44"/>
         <source>Create commit (%1 staged files)</source>
         <translation>Crea commit (%1 file in staging)</translation>
     </message>
@@ -6394,7 +8116,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+113"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+174"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -6409,7 +8131,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Fetch da tutti i remote (--all)</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+25"/>
+        <source>Push (Default)</source>
+        <translation>Push (Predefinito)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Push &amp; set upstream (-u)</source>
         <translation>Push &amp; Imposta Upstream (-u)</translation>
     </message>
@@ -6464,7 +8191,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Gestione completa Stash (%1)...</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+47"/>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Hide integrated terminal (%1)</source>
         <translation>Nascondi terminale integrato (%1)</translation>
     </message>
@@ -6474,7 +8206,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
     <message>
-        <location line="+157"/>
+        <location line="+66"/>
+        <source>Branch &amp; Sync...</source>
+        <translation>Branch e sincronizzazione...</translation>
+    </message>
+    <message>
+        <location line="+140"/>
         <source>REBASE OPERATION IN PROGRESS</source>
         <translation>OPERAZIONE DI REBASE IN CORSO</translation>
     </message>
@@ -6484,7 +8221,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Continua Rebase</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+19"/>
         <source>Skip commit</source>
         <translation>Salta Commit</translation>
     </message>
@@ -6494,14 +8231,78 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-296"/>
+        <location line="-346"/>
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
     <message>
-        <location line="+257"/>
+        <location line="-164"/>
+        <source>Pull (Default: Fast-Forward)</source>
+        <translation>Pull (Predefinito: Fast-Forward)</translation>
+    </message>
+    <message>
+        <location line="+270"/>
+        <source>Plugins</source>
+        <translation>Plugin</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Open enabled repository plugins</source>
+        <translation>Apri i plugin abilitati per il repository</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Code Statistics (%1)</source>
+        <translation>Statistiche codice (%1)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Secret Scanner (%1)</source>
+        <translation>Scansione segreti (%1)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Changelog Generator (%1)</source>
+        <translation>Generatore Changelog (%1)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Code Search (%1)</source>
+        <translation>Ricerca codice (%1)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Plugin Settings...</source>
+        <translation>Impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+156"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::ChangelogViewModel</name>
+    <message>
+        <location filename="../viewmodels/changelog_viewmodel.cpp" line="+160"/>
+        <source>Saved %1</source>
+        <translation>Salvato %1</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::CodeSearchViewModel</name>
+    <message>
+        <location filename="../viewmodels/code_search_viewmodel.cpp" line="+104"/>
+        <source>No open repository available to search.</source>
+        <translation>Nessun repository aperto disponibile per la ricerca.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::CodeStatsViewModel</name>
+    <message>
+        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+231"/>
+        <source>Other</source>
+        <translation>Altro</translation>
     </message>
 </context>
 <context>
@@ -6512,7 +8313,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>&quot;%1&quot; non è un tasto valido.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <source>Add Ctrl, Alt or Meta: without them the key is needed for typing (function keys excepted).</source>
         <translation>Aggiungi Ctrl, Alt o Meta: senza di essi il tasto serve per scrivere (tasti funzione esclusi).</translation>
     </message>
@@ -6571,6 +8372,54 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+12"/>
         <source>Cannot read %1: %2</source>
         <translation>Impossibile leggere %1: %2</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::PluginsViewModel</name>
+    <message>
+        <location filename="../viewmodels/plugins_viewmodel.cpp" line="+47"/>
+        <source>Downloading verified binary...</source>
+        <translation>Download del binario verificato in corso...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Verifying SHA-256 checksum...</source>
+        <translation>Verifica del checksum SHA-256 in corso...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Extracting binary...</source>
+        <translation>Estrazione del binario in corso...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finalizing installation...</source>
+        <translation>Completamento installazione in corso...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Installing...</source>
+        <translation>Installazione in corso...</translation>
+    </message>
+    <message>
+        <location line="+145"/>
+        <source>No precompiled binary is available for this platform. Use System PATH or Custom path instead.</source>
+        <translation>Nessun binario precompilato disponibile per questa piattaforma. Usa PATH di sistema o Percorso personalizzato.</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>Plugin installation cancelled.</source>
+        <translation>Installazione del plugin annullata.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>%1 %2 installed and verified.</source>
+        <translation>%1 %2 installato e verificato.</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Managed plugin binary removed.</source>
+        <translation>Binario gestito del plugin rimosso.</translation>
     </message>
 </context>
 </TS>

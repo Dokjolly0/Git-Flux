@@ -15,7 +15,7 @@ import GitFlux.Native
 ColumnLayout {
     id: page
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
 
@@ -29,12 +29,44 @@ ColumnLayout {
 
     readonly property string filterText: searchField.text.trim().toLowerCase()
 
-    // Categories with their visible commands; follows the customizations, the filter and the language
-    readonly property var groups: {
-        FluxShortcuts.revision;
-        if (page.settingsVm) page.settingsVm.language;
+    // Defer group-model rebuilds when a filter is active, and only rebuild when the set of visible
+    // command ids actually changed (editing a shortcut while filtering by title must not tear down
+    // the Repeater delegates mid-interaction).
+    property int _filterRevision: 0
+    property string _lastVisibleIdsKey: ""
+    function computeVisibleIdsKey() {
         const ids = FluxShortcuts.ids();
         return FluxShortcuts.categories.map(function (category) {
+            const matched = ids.filter(function (id) {
+                return FluxShortcuts.category(id) === category && page.matchesFilter(id);
+            });
+            const showTabNumbers = category === "tabs" && page.tabNumbersMatchFilter;
+            return matched.length > 0 || showTabNumbers
+                ? category + ":" + matched.join(",") + (showTabNumbers ? "|tn" : "")
+                : "";
+        }).join(";");
+    }
+    Connections {
+        target: FluxShortcuts
+        function onBindingsChanged() {
+            if (page.filterText.length > 0) {
+                Qt.callLater(function () {
+                    const nextKey = page.computeVisibleIdsKey();
+                    if (nextKey !== page._lastVisibleIdsKey) {
+                        page._lastVisibleIdsKey = nextKey;
+                        page._filterRevision++;
+                    }
+                });
+            }
+        }
+    }
+
+    // Categories with their visible commands; follows the filter, the language, and (when filtered) customizations
+    readonly property var groups: {
+        page._filterRevision;
+        if (page.settingsVm) page.settingsVm.language;
+        const ids = FluxShortcuts.ids();
+        const result = FluxShortcuts.categories.map(function (category) {
             return {
                 category: category,
                 title: FluxShortcuts.categoryTitle(category),
@@ -45,6 +77,11 @@ ColumnLayout {
         }).filter(function (group) {
             return group.ids.length > 0 || (group.category === "tabs" && page.tabNumbersMatchFilter);
         });
+        page._lastVisibleIdsKey = result.map(function (g) {
+            const showTabNumbers = g.category === "tabs" && page.tabNumbersMatchFilter;
+            return g.category + ":" + g.ids.join(",") + (showTabNumbers ? "|tn" : "");
+        }).join(";");
+        return result;
     }
 
     // ---- Tab number mode (setting tabs.multi_digit_numbers), shown with the tab commands
@@ -318,11 +355,19 @@ ColumnLayout {
                                                 text: FluxShortcuts.keyLabel(keySlot.modelData)
                                                 editable: true
                                                 tooltipText: qsTr("Click to change the key")
-                                                onClicked: page.startRecording(commandRow.commandId, keySlot.index)
+                                                onClicked: {
+                                                    const cmdId = commandRow.commandId;
+                                                    const idx = keySlot.index;
+                                                    Qt.callLater(function () { page.startRecording(cmdId, idx); });
+                                                }
                                                 onRemoveClicked: {
-                                                    page.pendingConflict = null;
-                                                    page.message = "";
-                                                    page.report(FluxShortcuts.removeKey(commandRow.commandId, keySlot.index));
+                                                    const cmdId = commandRow.commandId;
+                                                    const idx = keySlot.index;
+                                                    Qt.callLater(function () {
+                                                        page.pendingConflict = null;
+                                                        page.message = "";
+                                                        page.report(FluxShortcuts.removeKey(cmdId, idx));
+                                                    });
                                                 }
                                             }
 
@@ -332,15 +377,25 @@ ColumnLayout {
                                                 sourceComponent: recorderComponent
                                                 onLoaded: {
                                                     const recorder = item as FluxKeyRecorder;
-                                                    recorder.objectName = "keyRecorder_" + commandRow.commandId;
+                                                    const cmdId = commandRow.commandId;
+                                                    const idx = keySlot.index;
+                                                    recorder.objectName = "keyRecorder_" + cmdId;
                                                     recorder.canClear = true;
-                                                    recorder.recorded.connect(function (key) { page.keyRecorded(commandRow.commandId, keySlot.index, key); });
+                                                    recorder.recorded.connect(function (key) {
+                                                        Qt.callLater(function () {
+                                                            if (page.isRecording(cmdId, idx)) page.keyRecorded(cmdId, idx, key);
+                                                        });
+                                                    });
                                                     recorder.clearRequested.connect(function () {
-                                                        page.stopRecording();
-                                                        page.report(FluxShortcuts.removeKey(commandRow.commandId, keySlot.index));
+                                                        Qt.callLater(function () {
+                                                            page.stopRecording();
+                                                            page.report(FluxShortcuts.removeKey(cmdId, idx));
+                                                        });
                                                     });
                                                     recorder.cancelled.connect(function () {
-                                                        if (page.isRecording(commandRow.commandId, keySlot.index)) page.stopRecording();
+                                                        Qt.callLater(function () {
+                                                            if (page.isRecording(cmdId, idx)) page.stopRecording();
+                                                        });
                                                     });
                                                 }
                                             }
@@ -353,10 +408,17 @@ ColumnLayout {
                                         sourceComponent: recorderComponent
                                         onLoaded: {
                                             const recorder = item as FluxKeyRecorder;
-                                            recorder.objectName = "keyRecorder_" + commandRow.commandId;
-                                            recorder.recorded.connect(function (key) { page.keyRecorded(commandRow.commandId, -1, key); });
+                                            const cmdId = commandRow.commandId;
+                                            recorder.objectName = "keyRecorder_" + cmdId;
+                                            recorder.recorded.connect(function (key) {
+                                                Qt.callLater(function () {
+                                                    if (page.isRecording(cmdId, -1)) page.keyRecorded(cmdId, -1, key);
+                                                });
+                                            });
                                             recorder.cancelled.connect(function () {
-                                                if (page.isRecording(commandRow.commandId, -1)) page.stopRecording();
+                                                Qt.callLater(function () {
+                                                    if (page.isRecording(cmdId, -1)) page.stopRecording();
+                                                });
                                             });
                                         }
                                     }
@@ -370,7 +432,10 @@ ColumnLayout {
                                         borderColor: page.theme.borderHighlight
                                         tooltipText: qsTr("Add a key")
                                         visible: !page.isRecording(commandRow.commandId, -1)
-                                        onClicked: page.startRecording(commandRow.commandId, -1)
+                                        onClicked: {
+                                            const cmdId = commandRow.commandId;
+                                            Qt.callLater(function () { page.startRecording(cmdId, -1); });
+                                        }
                                     }
                                 }
 
@@ -386,9 +451,12 @@ ColumnLayout {
                                     tooltipText: qsTr("Restore the default keys (%1)").arg(
                                         FluxShortcuts.defaultKeys(commandRow.commandId).map(function (k) { return FluxShortcuts.keyLabel(k); }).join(", ") || qsTr("none"))
                                     onClicked: {
-                                        page.pendingConflict = null;
-                                        page.message = "";
-                                        page.report(FluxShortcuts.resetKeys(commandRow.commandId));
+                                        const cmdId = commandRow.commandId;
+                                        Qt.callLater(function () {
+                                            page.pendingConflict = null;
+                                            page.message = "";
+                                            page.report(FluxShortcuts.resetKeys(cmdId));
+                                        });
                                     }
                                 }
                             }
@@ -426,14 +494,14 @@ ColumnLayout {
                                         variant: "primary"
                                         Layout.preferredHeight: 26
                                         fontPixelSize: 11
-                                        onClicked: page.resolveConflict(true)
+                                        onClicked: Qt.callLater(function () { page.resolveConflict(true); })
                                     }
 
                                     FluxActionButton {
                                         text: qsTr("Cancel")
                                         Layout.preferredHeight: 26
                                         fontPixelSize: 11
-                                        onClicked: page.resolveConflict(false)
+                                        onClicked: Qt.callLater(function () { page.resolveConflict(false); })
                                     }
                                 }
                             }
@@ -539,6 +607,7 @@ ColumnLayout {
 
     FluxConfirmDialog {
         id: resetAllDialog
+        objectName: "resetAllShortcutsDialog"
         headerText: qsTr("Reset all shortcuts")
         messageText: qsTr("Every command goes back to its default keys. Your customizations are lost unless you exported them.")
         confirmText: qsTr("Reset all")

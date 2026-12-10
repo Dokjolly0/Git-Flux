@@ -6,7 +6,7 @@ import "../themes"
 MenuItem {
     id: control
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property bool selected: false
     // App icon name (FluxIcons catalog) shown before the label

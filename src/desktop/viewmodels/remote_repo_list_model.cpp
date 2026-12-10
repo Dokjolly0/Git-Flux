@@ -111,8 +111,9 @@ namespace gf::desktop::viewmodels
 
     void RemoteRepoListModel::setRepositories(std::vector<core::git::bo::RemoteRepositoryItem> repos)
     {
-        m_allRepos = std::move(repos);
-        applyFilter();
+        // Replaced inside beginResetModel(): before it, m_filteredIndices still held indices of the old list
+        // and anything reading the model during modelAboutToBeReset() went out of bounds
+        applyFilter(&repos);
     }
 
     void RemoteRepoListModel::clear()
@@ -126,9 +127,10 @@ namespace gf::desktop::viewmodels
         emit countChanged();
     }
 
-    void RemoteRepoListModel::applyFilter()
+    void RemoteRepoListModel::applyFilter(std::vector<core::git::bo::RemoteRepositoryItem>* newRepos)
     {
         beginResetModel();
+        if (newRepos) m_allRepos = std::move(*newRepos);
         m_filteredIndices.clear();
 
         const auto trimmed = m_searchFilter.trimmed();

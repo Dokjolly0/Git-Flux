@@ -98,5 +98,7 @@ namespace gf::desktop
         bool m_dropOldest = true;
         bool m_truncated = false;
         QPointer<QTextDocument> m_attachedDoc;
+        // Removes the registry entry when QML destroys the document before this model
+        QMetaObject::Connection m_docDestroyedConnection;
     };
 } // namespace gf::desktop

@@ -43,7 +43,7 @@ namespace gf::infra::git
                     .kind = gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists,
                     .exitCode = -1,
                     .message = "The destination folder already exists and is not empty: " +
-                               options.destinationPath.string(),
+                               core::pathToUtf8(options.destinationPath),
                     .command = "git clone"
                 };
             }
@@ -59,8 +59,10 @@ namespace gf::infra::git
                 args.emplace_back("-b");
                 args.push_back(*options.branch);
             }
+            // "--": the URL and the destination are never options (e.g. a URL "--upload-pack=<cmd>")
+            args.emplace_back("--");
             args.push_back(options.remoteUrl);
-            args.push_back(options.destinationPath.string());
+            args.push_back(core::pathToUtf8(options.destinationPath));
             return args;
         }
 
@@ -181,6 +183,7 @@ namespace gf::infra::git
                                       const std::string& name,
                                       const std::string& url)
     {
+        if (auto bad = detail::rejectOptionLike({name, url}, "git remote add")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"remote", "add", name, url}, "add the remote", "git remote add",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
@@ -201,6 +204,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::removeRemote(const std::filesystem::path& repoPath,
                                          const std::string& name)
     {
+        if (auto bad = detail::rejectOptionLike({name}, "git remote remove")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"remote", "remove", name}, "remove the remote", "git remote remove",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
@@ -223,6 +227,7 @@ namespace gf::infra::git
                                          const std::string& name,
                                          const std::string& url)
     {
+        if (auto bad = detail::rejectOptionLike({name, url}, "git remote set-url")) return std::unexpected(*bad);
         return detail::runGitVoid(m_executor, repoPath, {"remote", "set-url", name, url},
                                   "update the remote URL", "git remote set-url");
     }
@@ -241,6 +246,12 @@ namespace gf::infra::git
         }
         else
         {
+            if (auto bad = detail::rejectOptionLike({options.remoteName, options.branchName.value_or(std::string{})},
+                                                    "git fetch"))
+            {
+                return std::unexpected(*bad);
+            }
+            args.emplace_back("--");
             args.push_back(options.remoteName);
             if (options.branchName.has_value() && !options.branchName->empty())
             {
@@ -267,6 +278,12 @@ namespace gf::infra::git
         std::vector<std::string> args{"pull"};
         if (options.rebase) args.emplace_back("--rebase");
         if (options.fastForwardOnly) args.emplace_back("--ff-only");
+        if (auto bad = detail::rejectOptionLike({options.remoteName, options.branchName.value_or(std::string{})},
+                                                "git pull"))
+        {
+            return std::unexpected(*bad);
+        }
+        args.emplace_back("--");
         args.push_back(options.remoteName);
         if (options.branchName.has_value() && !options.branchName->empty())
         {
@@ -309,6 +326,12 @@ namespace gf::infra::git
         if (options.forceUnconditional) args.emplace_back("--force");
         else if (options.force) args.emplace_back("--force-with-lease");
         if (options.tags) args.emplace_back("--tags");
+        if (auto bad = detail::rejectOptionLike({options.remoteName, options.branchName.value_or(std::string{})},
+                                                "git push"))
+        {
+            return std::unexpected(*bad);
+        }
+        args.emplace_back("--");
         args.push_back(options.remoteName);
         if (options.branchName.has_value() && !options.branchName->empty())
         {
@@ -343,6 +366,11 @@ namespace gf::infra::git
         {
             args.emplace_back("--no-edit");
         }
+        if (auto bad = detail::rejectOptionLike({options.sourceBranchOrCommit}, "git merge"))
+        {
+            return std::unexpected(*bad);
+        }
+        args.emplace_back("--");
         args.push_back(options.sourceBranchOrCommit);
 
         const gf::git::bo::GitCommand cmd{
@@ -435,6 +463,10 @@ namespace gf::infra::git
         {
             return std::unexpected(*err);
         }
+        if (auto bad = detail::rejectOptionLike({options.remoteUrl, options.branch.value_or(std::string{})}, "git clone"))
+        {
+            return std::unexpected(*bad);
+        }
 
         std::error_code ec;
         const auto parentDir = options.destinationPath.parent_path();
@@ -466,7 +498,7 @@ namespace gf::infra::git
             });
         }
 
-        auto execResult = m_executor.execute(cmd);
+        auto execResult = m_executor.execute(cmd, options.stopToken);
         if (!execResult)
         {
             return std::unexpected(gf::git::ports::GitOpsError{
@@ -490,7 +522,7 @@ namespace gf::infra::git
 
         return gf::git::bo::CloneRepositoryResult{
             .repositoryPath = options.destinationPath,
-            .displayName = options.destinationPath.filename().string(),
+            .displayName = core::pathToUtf8(options.destinationPath.filename()),
             .initialBranch = std::move(branchName)
         };
     }

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 
 #include "core/modules/groups/bl/group_service.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
@@ -206,7 +207,7 @@ namespace gf::desktop
         for (const auto& repo : m_allRepositories)
         {
             const QString name = toQString(repo.displayName);
-            const QString path = QString::fromStdString(repo.localPath.string());
+            const QString path = pathToQString(repo.localPath);
             if (searching && !matches(name) && !matches(path))
             {
                 continue;
@@ -370,7 +371,7 @@ namespace gf::desktop
                 QVariantMap map;
                 map[QStringLiteral("id")] = repoId;
                 map[QStringLiteral("displayName")] = toQString(repo.displayName);
-                map[QStringLiteral("localPath")] = QString::fromStdString(repo.localPath.string());
+                map[QStringLiteral("localPath")] = pathToQString(repo.localPath);
                 map[QStringLiteral("isMissing")] = (repo.pathStatus ==
                     gf::repositories::bo::RepositoryPathStatus::Missing);
                 map[QStringLiteral("sourceGroups")] = sourceGroups;

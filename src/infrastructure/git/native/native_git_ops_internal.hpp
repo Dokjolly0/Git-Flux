@@ -2,19 +2,83 @@
 
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
 #include "core/modules/git/bl/https_credential.hpp"
+#include "core/modules/git/bl/git_path_quoting.hpp"
 #include "core/modules/git/bl/unified_diff_parser.hpp"
 #include "core/modules/git/bo/git_command.hpp"
+#include "core/shared/repo_path_safety.hpp"
 #include "core/shared/string_utils.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <expected>
 #include <filesystem>
+#include <initializer_list>
+#include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gf::infra::git::detail
 {
+    /// Random 64-bit hex token for unique scratch names (not a secret).
+    [[nodiscard]] inline std::string randomHexToken()
+    {
+        static thread_local std::mt19937_64 engine{std::random_device{}()};
+        constexpr char kDigits[] = "0123456789abcdef";
+        auto value = engine();
+        std::string token(16, '0');
+        for (auto& c : token)
+        {
+            c = kDigits[value & 0xF];
+            value >>= 4;
+        }
+        return token;
+    }
+
+    /// Argument-injection guard. Refs, remote names, URLs, revisions and other values that end up where
+    /// git parses options must not start with '-': "--upload-pack=<cmd>" as a URL or "--exec=<cmd>" as a
+    /// branch would be read as an option and could run a command. Git itself never produces such names
+    /// (check-ref-format refuses them), so a value like that is hostile or a bug.
+    [[nodiscard]] inline std::optional<gf::git::ports::GitOpsError>
+    rejectOptionLike(const std::initializer_list<std::string_view> values, const std::string_view command)
+    {
+        for (const auto value : values)
+        {
+            if (!value.empty() && value.front() == '-')
+            {
+                return gf::git::ports::GitOpsError{
+                    .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
+                    .exitCode = -1,
+                    .message = "Refusing an argument that looks like an option: " + std::string(value),
+                    .command = std::string(command)
+                };
+            }
+        }
+        return std::nullopt;
+    }
+
+    /// `relativePath` (UTF-8, '/' or '\') resolved under `repoPath`, or an error when it would leave the
+    /// repository: absolute or rooted paths, ".." components, or symlinks disallowed by `symlinkPolicy`.
+    /// Used before any direct file access (read, write, delete) with a path from the UI or git output.
+    [[nodiscard]] inline std::expected<std::filesystem::path, gf::git::ports::GitOpsError>
+    resolveInsideRepo(const std::filesystem::path& repoPath, const std::string_view relativePath,
+                      const std::string_view command,
+                      const core::RepoSymlinkPolicy symlinkPolicy = core::RepoSymlinkPolicy::MustResolveInside)
+    {
+        auto resolved = core::resolvePathInsideRepo(repoPath, relativePath, symlinkPolicy);
+        if (!resolved)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::InvalidRepositoryPath,
+                .exitCode = -1,
+                .message = std::move(resolved.error()),
+                .command = std::string(command)
+            });
+        }
+        return std::move(*resolved);
+    }
+
     [[nodiscard]] inline std::string trimString(const std::string_view str)
     {
         return std::string(core::trim(str));
@@ -52,6 +116,17 @@ namespace gf::infra::git::detail
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
                 .exitCode = -1,
                 .message = "Unable to " + std::string(errorVerb) + ": " + exec.error().message,
+                .command = std::string(commandLabel)
+            });
+        }
+        // A killed or timed-out git produced partial output: never parse it as a result
+        if (exec->timedOut || exec->cancelled)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
+                .exitCode = exec->exitCode,
+                .message = "Unable to " + std::string(errorVerb) + ": " +
+                           (exec->timedOut ? std::string("git did not answer in time") : std::string("cancelled")),
                 .command = std::string(commandLabel)
             });
         }
@@ -168,7 +243,8 @@ namespace gf::infra::git::detail
         auto exec = runGitRaw(executor, repoPath, std::move(args), errorVerb, commandLabel,
                               gf::git::bo::GitLockPolicy::NoOptionalLocks);
         if (!exec) return std::unexpected(exec.error());
-        if ((allowExitCode1 && exec->exitCode > 1) || (!allowExitCode1 && exec->exitCode != 0))
+        // Negative exit codes (signal, crash) are failures too: "-1 > 1" is false
+        if (exec->exitCode < 0 || (allowExitCode1 && exec->exitCode > 1) || (!allowExitCode1 && exec->exitCode != 0))
         {
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
@@ -243,7 +319,7 @@ namespace gf::infra::git::detail
         if (tab2 == std::string_view::npos) return false;
         const std::string_view addStr = nline.substr(0, tab1);
         const std::string_view delStr = nline.substr(tab1 + 1, tab2 - tab1 - 1);
-        outPath = std::string(nline.substr(tab2 + 1));
+        outPath = gf::git::bl::unquoteGitPath(nline.substr(tab2 + 1));
         outEntry = {};
         if (addStr == "-" || delStr == "-")
         {
@@ -279,17 +355,17 @@ namespace gf::infra::git::detail
         {
             if (const auto tab2 = rest.find('\t'); tab2 != std::string_view::npos)
             {
-                outChange.oldPath = std::string(rest.substr(0, tab2));
-                outChange.path = std::string(rest.substr(tab2 + 1));
+                outChange.oldPath = gf::git::bl::unquoteGitPath(rest.substr(0, tab2));
+                outChange.path = gf::git::bl::unquoteGitPath(rest.substr(tab2 + 1));
             }
             else
             {
-                outChange.path = std::string(rest);
+                outChange.path = gf::git::bl::unquoteGitPath(rest);
             }
         }
         else
         {
-            outChange.path = std::string(rest);
+            outChange.path = gf::git::bl::unquoteGitPath(rest);
         }
         return !outChange.path.empty();
     }
@@ -318,7 +394,7 @@ namespace gf::infra::git::detail
             line = core::trimTrailingNewlines(line);
             if (!line.empty())
             {
-                files.emplace_back(line);
+                files.push_back(gf::git::bl::unquoteGitPath(line));
             }
         }
         return files;

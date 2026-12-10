@@ -21,9 +21,10 @@ namespace gf::infra::git
 
         constexpr std::string_view kCommitMarker = "__GF_COMMIT__";
 
+        /// Drops the CR of a CRLF line end. Spaces stay: a file name may end with one.
         void trimTrailingLineWhitespace(std::string& line)
         {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            while (!line.empty() && line.back() == '\r')
             {
                 line.pop_back();
             }
@@ -332,12 +333,15 @@ namespace gf::infra::git
         else
         {
             std::error_code ec;
-            if (filePath.ends_with('/') || std::filesystem::is_directory(repoPath / filePath, ec))
+            // --no-index reads any path: keep it inside the repository
+            const auto inside = detail::resolveInsideRepo(repoPath, filePath, "git diff --no-index");
+            if (!inside) return std::unexpected(inside.error());
+            const auto& untrackedFullPath = *inside;
+            if (filePath.ends_with('/') || std::filesystem::is_directory(untrackedFullPath, ec))
             {
                 return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
             }
             // Untracked: use --no-index against /dev/null
-            const auto untrackedFullPath = repoPath / core::utf8ToPath(filePath);
             if (const auto fileSize = std::filesystem::file_size(untrackedFullPath, ec);
                 !ec && fileSize > 2 * 1024 * 1024)
             {
@@ -392,7 +396,7 @@ namespace gf::infra::git
             gf::git::bo::GitLockPolicy::NoOptionalLocks);
         if (!execResult) return std::unexpected(execResult.error());
 
-        if (execResult->exitCode > 1)
+        if (execResult->exitCode < 0 || execResult->exitCode > 1) // negative: killed by a signal
         {
             return std::unexpected(detail::defaultGitFailure(*execResult, "git diff"));
         }
@@ -418,6 +422,7 @@ namespace gf::infra::git
         {
             return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
         }
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git show")) return std::unexpected(*bad);
         const int effectiveContext = contextLines < 0 ? 999999 : contextLines;
         return detail::parseSingleFileDiff(
             m_executor, repoPath,
@@ -441,6 +446,11 @@ namespace gf::infra::git
             return summary;
         }
 
+        if (auto bad = detail::rejectOptionLike({baseRevision, headSha}, "git show")) return std::unexpected(*bad);
+        for (const auto& sha : commitShas)
+        {
+            if (auto bad = detail::rejectOptionLike({sha}, "git show")) return std::unexpected(*bad);
+        }
         summary.isContiguousRange = isContiguousRange && !baseRevision.empty() && !headSha.empty();
         if (summary.isContiguousRange)
         {
@@ -504,6 +514,29 @@ namespace gf::infra::git
     }
 
     std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                                                   const std::string& commitSha,
+                                                   const std::string& filePath,
+                                                   const int startLine,
+                                                   const int endLine)
+    {
+        if (commitSha.empty() || filePath.empty() || startLine <= 0 || endLine < startLine)
+        {
+            return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
+        }
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git log -L")) return std::unexpected(*bad);
+        // -L ignores -U<n>: the hunk is exactly the block, as it was in this commit
+        return detail::parseSingleFileDiff(
+            m_executor, repoPath,
+            {
+                "log", "-n", "1",
+                "-L" + std::to_string(startLine) + "," + std::to_string(endLine) + ":" + filePath,
+                "--format=", "--no-color", "--no-ext-diff", "--no-textconv", commitSha
+            },
+            filePath, "git log -L", "git log -L");
+    }
+
+    std::expected<gf::git::bo::FileDiff, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::getCommitRangeFileDiffWithContext(const std::filesystem::path& repoPath,
                                                               const std::string& baseRevision,
                                                               const std::string& headSha,
@@ -514,6 +547,7 @@ namespace gf::infra::git
         {
             return gf::git::bo::FileDiff{.oldPath = filePath, .newPath = filePath};
         }
+        if (auto bad = detail::rejectOptionLike({baseRevision, headSha}, "git diff")) return std::unexpected(*bad);
         const int effectiveContext = contextLines < 0 ? 999999 : contextLines;
         return detail::parseSingleFileDiff(
             m_executor, repoPath,

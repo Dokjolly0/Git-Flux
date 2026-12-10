@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Create new tag")
     modal: true
     width: 460
@@ -65,7 +66,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: "Commit target:"
+                    text: qsTr("Commit target:")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                 }

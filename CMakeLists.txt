@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(GitFlux
-        VERSION 0.2.0
+        VERSION 0.3.0
         DESCRIPTION "Git Flux — Modern local-first desktop Git client"
         LANGUAGES C CXX
 )
@@ -64,6 +64,7 @@ add_library(gf_application STATIC
         src/core/modules/git/bl/git_diff_service.cpp
         src/core/modules/git/bl/git_branch_service.cpp
         src/core/modules/git/bl/commit_log_parser.cpp
+        src/core/modules/git/bl/line_log_parser.cpp
         src/core/modules/git/bl/git_history_service.cpp
         src/core/modules/git/bl/git_remote_merge_service.cpp
         src/core/modules/git/bl/git_clone_service.cpp
@@ -94,6 +95,21 @@ add_library(gf_application STATIC
         src/core/modules/terminal/bl/git_completion_engine.cpp
         src/core/modules/terminal/bl/git_completion_helpers.cpp
         src/core/modules/terminal/bl/script_parameter_analyzer.cpp
+        src/core/modules/terminal/bl/shell_command_catalog.cpp
+        src/core/modules/plugins/bl/official_plugin_catalog.cpp
+        src/core/modules/plugins/bl/plugin_settings_codec.cpp
+        src/core/modules/plugins/bl/plugin_manager_service.cpp
+        src/core/modules/plugins/bl/tokei_json_parser.cpp
+        src/core/modules/plugins/bl/tokei_code_stats_adapter.cpp
+        src/core/modules/plugins/bl/code_stats_service.cpp
+        src/core/modules/plugins/bl/gitleaks_json_parser.cpp
+        src/core/modules/plugins/bl/gitleaks_secret_scanner_adapter.cpp
+        src/core/modules/plugins/bl/secret_scan_service.cpp
+        src/core/modules/plugins/bl/git_cliff_adapter.cpp
+        src/core/modules/plugins/bl/changelog_service.cpp
+        src/core/modules/plugins/bl/ripgrep_json_parser.cpp
+        src/core/modules/plugins/bl/ripgrep_code_search_adapter.cpp
+        src/core/modules/plugins/bl/code_search_service.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -202,6 +218,10 @@ target_link_libraries(gf_persistence_sqlite PUBLIC
         gf_sqlite3
         OpenSSL::Crypto
 )
+if (WIN32)
+    # CryptoVault protects the master key with DPAPI (CryptProtectData)
+    target_link_libraries(gf_persistence_sqlite PRIVATE crypt32)
+endif ()
 gf_apply_compiler_warnings(gf_persistence_sqlite)
 
 # ==============================================================================
@@ -250,6 +270,15 @@ target_include_directories(gf_terminal_native PUBLIC
 target_link_libraries(gf_terminal_native PUBLIC gf_application gf_process_utils)
 gf_apply_compiler_warnings(gf_terminal_native)
 
+add_library(gf_plugins_native STATIC
+        src/infrastructure/process/native_external_process_runner.cpp
+)
+target_include_directories(gf_plugins_native PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(gf_plugins_native PUBLIC gf_application gf_process_utils)
+gf_apply_compiler_warnings(gf_plugins_native)
+
 if (GF_BUILD_DESKTOP)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTORCC ON)
@@ -286,6 +315,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/group_list_model.cpp
             src/desktop/viewmodels/workspace_list_model.cpp
             src/desktop/viewmodels/diff_line_list_model.cpp
+            src/desktop/viewmodels/split_diff_list_model.cpp
+            src/desktop/viewmodels/hunk_diff_list_model.cpp
+            src/desktop/viewmodels/blame_line_list_model.cpp
             src/desktop/viewmodels/diff_rich_preview_builder.cpp
             src/desktop/viewmodels/diff_viewmodel.cpp
             src/desktop/viewmodels/diff_viewmodel_loaders.cpp
@@ -298,6 +330,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/branch_manager_selection.cpp
             src/desktop/viewmodels/branch_manager_remotes.cpp
             src/desktop/viewmodels/branch_manager_history.cpp
+            src/desktop/viewmodels/branch_manager_line_history.cpp
             src/desktop/viewmodels/branch_manager_viewmodel.cpp
             src/desktop/viewmodels/stash_list_model.cpp
             src/desktop/viewmodels/stash_manager_viewmodel.cpp
@@ -312,8 +345,14 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/home_hub_settings.cpp
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
+            src/desktop/viewmodels/plugins_viewmodel.cpp
+            src/desktop/viewmodels/code_stats_viewmodel.cpp
+            src/desktop/viewmodels/secret_scan_viewmodel.cpp
+            src/desktop/viewmodels/changelog_viewmodel.cpp
+            src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
+            src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
@@ -351,6 +390,7 @@ if (GF_BUILD_DESKTOP)
             gf_git_cli_native
             gf_watcher_native
             gf_terminal_native
+            gf_plugins_native
             Qt6::Core
             Qt6::Gui
             Qt6::Quick
@@ -365,7 +405,8 @@ if (GF_BUILD_DESKTOP)
     # Desktop Executable Application (Qt Quick 6)
     set(WINDOWS_RC "")
     if (WIN32)
-        set(WINDOWS_RC "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.rc")
+        set(WINDOWS_RC "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.rc"
+                       "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/git-flux.manifest")
     endif ()
     qt_add_executable(git_flux
             src/desktop/main.cpp
@@ -374,6 +415,9 @@ if (GF_BUILD_DESKTOP)
     if (WIN32)
         set_target_properties(git_flux PROPERTIES WIN32_EXECUTABLE TRUE)
     endif ()
+    target_compile_definitions(git_flux PRIVATE GF_APP_VERSION="${PROJECT_VERSION}")
+    # One shared theme object for every view (see src/desktop/ui/qml/themes/Theme.qml)
+    set_source_files_properties(src/desktop/ui/qml/themes/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     qt_add_qml_module(git_flux
             URI "GitFlux.Desktop"
             VERSION 1.0
@@ -381,6 +425,7 @@ if (GF_BUILD_DESKTOP)
             QML_FILES
             src/desktop/ui/qml/main.qml
             src/desktop/ui/qml/themes/FluxTheme.qml
+            src/desktop/ui/qml/themes/Theme.qml
             src/desktop/ui/qml/views/HomeHubView.qml
             src/desktop/ui/qml/views/HomeHubColumnCard.qml
             src/desktop/ui/qml/views/MultiGroupDots.qml
@@ -437,6 +482,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/CommitGraphLaneCell.qml
             src/desktop/ui/qml/views/CommitInspectorPane.qml
             src/desktop/ui/qml/views/CommitMultiSelectBanner.qml
+            src/desktop/ui/qml/views/OperationToast.qml
             src/desktop/ui/qml/views/CommitSingleHeader.qml
             src/desktop/ui/qml/views/CommitFileFilterToolbar.qml
             src/desktop/ui/qml/views/CommitMultiGroupsView.qml
@@ -468,6 +514,11 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
             src/desktop/ui/qml/views/SettingsShortcutsPage.qml
+            src/desktop/ui/qml/views/SettingsPluginsPage.qml
+            src/desktop/ui/qml/views/CodeStatsModal.qml
+            src/desktop/ui/qml/views/SecretScanModal.qml
+            src/desktop/ui/qml/views/ChangelogModal.qml
+            src/desktop/ui/qml/views/CodeSearchModal.qml
             src/desktop/ui/qml/views/FluxKeyChip.qml
             src/desktop/ui/qml/views/FluxKeyRecorder.qml
             src/desktop/ui/qml/views/ShortcutCheatSheet.qml
@@ -502,6 +553,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalDockContainer.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
+            # qmldir of the themes folder (relative `import "../themes"`): declares the Theme singleton
+            src/desktop/ui/qml/themes/qmldir
             assets/logo.png
             assets/icons/providers/github.png
             assets/icons/providers/bitbucket.png
@@ -736,6 +789,10 @@ if (GF_BUILD_TESTING OR GF_BUILD_BENCHMARKS)
                 GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(Catch2)
+        list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
+    else ()
+        # Catch2's package installs Catch.cmake (catch_discover_tests) next to its config file
+        list(APPEND CMAKE_MODULE_PATH "${Catch2_DIR}")
     endif ()
 endif ()
 
@@ -750,6 +807,7 @@ if (GF_BUILD_TESTING)
             tests/unit/diff_unit_tests.cpp
             tests/unit/branch_unit_tests.cpp
             tests/unit/history_unit_tests.cpp
+            tests/unit/line_log_parser_unit_tests.cpp
             tests/unit/remote_merge_unit_tests.cpp
             tests/unit/clone_unit_tests.cpp
             tests/unit/stash_unit_tests.cpp
@@ -764,6 +822,8 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
+            tests/unit/plugins_core_unit_tests.cpp
+            tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
             gf_git_cli_native
@@ -792,11 +852,13 @@ if (GF_BUILD_TESTING)
             tests/integration/fs_watcher_integration_tests.cpp
             tests/integration/batch_coordinator_integration_tests.cpp
             tests/integration/terminal_integration_tests.cpp
+            tests/integration/plugins_infra_integration_tests.cpp
     )
     target_link_libraries(gf_integration_tests PRIVATE
             gf_git_cli_native
             gf_watcher_native
             gf_terminal_native
+            gf_plugins_native
             gf_persistence_sqlite
             gf_fixture_gen_lib
             Catch2::Catch2WithMain
@@ -840,11 +902,16 @@ if (GF_BUILD_TESTING)
                 tests/unit/theme_manager_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/plugins_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
                 tests/unit/translations_catalog_unit_tests.cpp
                 tests/unit/core_message_translator_unit_tests.cpp
                 tests/unit/settings_qml_unit_tests.cpp
+                tests/unit/commit_history_escape_qml_tests.cpp
+                tests/unit/commit_history_line_history_qml_tests.cpp
+                tests/unit/manager_modals_qml_tests.cpp
+                tests/unit/theme_contrast_qml_tests.cpp
         )
         target_link_libraries(gf_viewmodels_tests PRIVATE
                 gf_desktop_viewmodels
@@ -853,7 +920,17 @@ if (GF_BUILD_TESTING)
         )
         gf_apply_compiler_warnings(gf_viewmodels_tests)
         gf_deploy_runtime_dlls(gf_viewmodels_tests)
-        add_test(NAME gf_viewmodels_tests COMMAND gf_viewmodels_tests)
+        # One process per test case: QML engines in one process share components compiled by earlier
+        # (destroyed) engines, and on Qt 6.7 their `as <CompositeType>` casts then fail in later engines
+        # (DiffListSelectionMouseArea, SettingsShortcutsPage...), so a QML test broke or passed depending on
+        # which tests Catch2's random order ran before it. The app has a single engine and is not affected.
+        # PRE_TEST lists the tests when ctest runs, so the build never has to start the executable.
+        include(Catch)
+        catch_discover_tests(gf_viewmodels_tests
+                TEST_PREFIX "viewmodels: "
+                DISCOVERY_MODE PRE_TEST
+                DISCOVERY_TIMEOUT 120
+        )
     endif ()
     gf_apply_compiler_warnings(gf_integration_tests)
     add_test(NAME gf_integration_tests COMMAND gf_integration_tests)

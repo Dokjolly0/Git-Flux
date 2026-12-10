@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/services/qt_path.hpp"
 
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/native_qml_types.hpp"
@@ -61,6 +62,38 @@ namespace gf::desktop
         {
             m_sessionLayoutVm->flush();
         }
+
+        // Explicit teardown order (members would otherwise go in reverse declaration order, which destroys
+        // the vault, the watcher service and the git executor while view models still have work running):
+        // 1. stop the event sources, so no thread calls into what is destroyed next
+        if (m_watcherService)
+        {
+            m_watcherService->setBatchCallback(nullptr);
+            m_watcherService->stopAutoFlush();
+        }
+        if (m_watcherPort)
+        {
+            m_watcherPort->setEventCallback(nullptr);
+            m_watcherPort->stop();
+        }
+        // 2. the view models, whose destructors wait for their workers (clone, fetch/pull/push with the
+        //    HTTPS credential loader that reads m_cryptoVault, token derivation...).
+        //    Destroy m_workspaceSessionVm and m_homeHubVm before m_gitProfilesVm because their
+        //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
+        m_sessionLayoutVm.reset();
+        m_batchOperationsVm.reset();
+        m_codeSearchVm.reset();
+        m_changelogVm.reset();
+        m_secretScanVm.reset();
+        m_codeStatsVm.reset();
+        m_pluginsVm.reset();
+        m_workspaceSessionVm.reset();
+        m_terminalVm.reset();
+        m_quickOpenVm.reset();
+        m_homeHubVm.reset();
+        m_gitProfilesVm.reset();
+        m_settingsVm.reset();
+        // 3. the rest (services, vault, stores) in reverse declaration order
     }
 
     void AppBootstrap::initialize()
@@ -200,6 +233,38 @@ namespace gf::desktop
         m_themeManager = std::make_unique<ThemeManager>();
         linkTheme();
         m_clipboardBridge = std::make_unique<ClipboardBridge>();
+
+        // Plugins subsystem (v1: Official curated plugins + Tokei code statistics)
+        const std::filesystem::path pluginsRoot =
+            (m_dbPath == ":memory:" || m_dbPath.parent_path().empty())
+                ? (std::filesystem::temp_directory_path() / "git-flux-plugins-test")
+                : (m_dbPath.parent_path() / "plugins");
+        m_pluginCatalog = std::make_unique<plugins::bl::OfficialPluginCatalog>();
+        m_externalProcessRunner = std::make_unique<infra::process::NativeExternalProcessRunner>();
+        m_pluginManagerService = std::make_unique<plugins::bl::PluginManagerService>(
+            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner);
+        m_tokeiAdapter = std::make_unique<plugins::bl::TokeiCodeStatsAdapter>(*m_externalProcessRunner);
+        m_codeStatsService = std::make_unique<plugins::bl::CodeStatsService>(
+            *m_pluginManagerService, std::vector<const plugins::ports::ICodeStatsProvider*>{m_tokeiAdapter.get()});
+        m_gitleaksAdapter = std::make_unique<plugins::bl::GitleaksSecretScannerAdapter>(*m_externalProcessRunner);
+        m_secretScanService = std::make_unique<plugins::bl::SecretScanService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::ISecretScannerProvider*>{m_gitleaksAdapter.get()});
+        m_gitCliffAdapter = std::make_unique<plugins::bl::GitCliffAdapter>(*m_externalProcessRunner);
+        m_changelogService = std::make_unique<plugins::bl::ChangelogService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::IChangelogGeneratorProvider*>{m_gitCliffAdapter.get()});
+        m_ripgrepAdapter = std::make_unique<plugins::bl::RipgrepCodeSearchAdapter>(*m_externalProcessRunner);
+        m_codeSearchService = std::make_unique<plugins::bl::CodeSearchService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::ICodeSearchProvider*>{m_ripgrepAdapter.get()});
+        m_pluginInstaller = std::make_unique<services::PluginPrebuiltInstaller>(
+            pluginsRoot, *m_externalProcessRunner);
+        m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);
+        m_codeStatsVm = std::make_unique<CodeStatsViewModel>(*m_codeStatsService);
+        m_secretScanVm = std::make_unique<SecretScanViewModel>(*m_secretScanService);
+        m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
+        m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
@@ -259,6 +324,16 @@ namespace gf::desktop
                                                  "Theme manager managed by bootstrap");
         qmlRegisterUncreatableType<SettingsViewModel>("GitFlux.Desktop", 1, 0, "SettingsViewModel",
                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<PluginsViewModel>("GitFlux.Desktop", 1, 0, "PluginsViewModel",
+                                                     "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<CodeStatsViewModel>("GitFlux.Desktop", 1, 0, "CodeStatsViewModel",
+                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<SecretScanViewModel>("GitFlux.Desktop", 1, 0, "SecretScanViewModel",
+                                                        "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<ChangelogViewModel>("GitFlux.Desktop", 1, 0, "ChangelogViewModel",
+                                                       "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<CodeSearchViewModel>("GitFlux.Desktop", 1, 0, "CodeSearchViewModel",
+                                                        "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
                                                            "ViewModel managed by bootstrap");
 
@@ -266,12 +341,19 @@ namespace gf::desktop
         m_languageManager = std::make_unique<LanguageManager>(&engine);
         m_languageManager->apply(settings::bo::parseLanguage(m_settingsVm->language().toStdString())
                                      .value_or(settings::bo::kDefaultLanguage));
+        // PluginsViewModel builds its initial list during initialize() before the translator is installed;
+        // refresh once now so cached Core summaries and diagnostics appear in the active language.
+        m_pluginsVm->refresh();
         QObject::connect(m_settingsVm.get(), &SettingsViewModel::languageChanged, m_languageManager.get(),
-                         [manager = m_languageManager.get()](const QString& code)
+                         [manager = m_languageManager.get(),
+                          pluginsVm = m_pluginsVm.get(),
+                          codeStatsVm = m_codeStatsVm.get()](const QString& code)
                          {
                              if (const auto language = settings::bo::parseLanguage(code.toStdString()))
                              {
                                  manager->apply(*language);
+                                 pluginsVm->refresh();
+                                 codeStatsVm->retranslate();
                              }
                          });
 
@@ -284,6 +366,11 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("batchOperationsVm"), m_batchOperationsVm.get());
         rootCtx->setContextProperty(QStringLiteral("gitProfilesVm"), m_gitProfilesVm.get());
         rootCtx->setContextProperty(QStringLiteral("settingsVm"), m_settingsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("pluginsVm"), m_pluginsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("codeStatsVm"), m_codeStatsVm.get());
+        rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
+        rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());
+        rootCtx->setContextProperty(QStringLiteral("codeSearchVm"), m_codeSearchVm.get());
         rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
@@ -372,6 +459,31 @@ namespace gf::desktop
         return *m_settingsVm;
     }
 
+    PluginsViewModel& AppBootstrap::pluginsViewModel() noexcept
+    {
+        return *m_pluginsVm;
+    }
+
+    CodeStatsViewModel& AppBootstrap::codeStatsViewModel() noexcept
+    {
+        return *m_codeStatsVm;
+    }
+
+    SecretScanViewModel& AppBootstrap::secretScanViewModel() noexcept
+    {
+        return *m_secretScanVm;
+    }
+
+    ChangelogViewModel& AppBootstrap::changelogViewModel() noexcept
+    {
+        return *m_changelogVm;
+    }
+
+    CodeSearchViewModel& AppBootstrap::codeSearchViewModel() noexcept
+    {
+        return *m_codeSearchVm;
+    }
+
     settings::bl::SettingsService& AppBootstrap::settingsService() noexcept
     {
         return *m_settingsService;
@@ -398,7 +510,7 @@ namespace gf::desktop
         if (!appData.isEmpty())
         {
             const QDir dir(appData);
-            auto targetPath = std::filesystem::path(dir.absolutePath().toStdString()) / "gitflux.db";
+            auto targetPath = qStringToPath(dir.absolutePath()) / "gitflux.db";
             std::error_code ec;
             if (std::filesystem::exists(targetPath, ec) && std::filesystem::file_size(targetPath, ec) > 0)
             {
@@ -408,9 +520,9 @@ namespace gf::desktop
             // Automatic discovery and migration of existing database across folder name variations
             const QString home = QDir::homePath();
             const std::vector<std::filesystem::path> candidates = {
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/GitFlux/gitflux.db",
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/git_flux/gitflux.db",
-                std::filesystem::path(home.toStdString()) / ".local/share/GitFlux/gitflux.db"
+                qStringToPath(home) / ".local/share/GitFlux/GitFlux/gitflux.db",
+                qStringToPath(home) / ".local/share/GitFlux/git_flux/gitflux.db",
+                qStringToPath(home) / ".local/share/GitFlux/gitflux.db"
             };
             for (const auto& candidate : candidates)
             {

@@ -375,9 +375,22 @@ namespace gf::desktop
         }
     }
 
+    void CommitHistoryListModel::setOnlineAvatarLookup(const bool enabled)
+    {
+        if (enabled == m_onlineAvatarLookup) return;
+        m_onlineAvatarLookup = enabled;
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0), index(static_cast<int>(m_commits.size()) - 1),
+                             {AuthorAvatarUrlRole, CommitterAvatarUrlRole});
+        }
+        if (enabled) resolveMissingAvatarsFromGitHub();
+    }
+
     void CommitHistoryListModel::resolveMissingAvatarsFromGitHub()
     {
-        if (qEnvironmentVariable("QT_QPA_PLATFORM") == QLatin1String("offscreen"))
+        // Privacy: commit e-mail addresses (often private or corporate) leave the machine only on opt-in
+        if (!m_onlineAvatarLookup || qEnvironmentVariable("QT_QPA_PLATFORM") == QLatin1String("offscreen"))
         {
             return;
         }

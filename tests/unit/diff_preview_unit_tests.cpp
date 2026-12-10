@@ -4,7 +4,12 @@
 
 #include "desktop/services/diff_file_inspector.hpp"
 #include "desktop/services/diff_image_provider.hpp"
+#include "desktop/services/external_open_policy.hpp"
 #include <QBuffer>
+#include <iostream>
+#include <fstream>
+#include <QQmlContext>
+#include <QTest>
 #include <QImage>
 
 namespace
@@ -183,6 +188,80 @@ TEST_CASE (
         CHECK(diffVm.contextLines() == 40);
         CHECK_FALSE(diffVm.isFullContext());
         CHECK(mockOps.lastContextLinesRequested == 40);
+    }
+
+    SECTION("Il contesto cambiato dalla toolbar vale solo per il file aperto: gli altri usano il default") {
+        gf::git::bo::DiffHunk hunk;
+        hunk.header = "@@ -1,1 +1,2 @@";
+        hunk.oldStartLine = 1;
+        hunk.newStartLine = 1;
+        hunk.lines = {
+            {.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 1, .newLineNumber = 1, .content = "a"},
+            {.kind = gf::git::bo::DiffLineKind::Addition, .oldLineNumber = std::nullopt, .newLineNumber = 2, .content = "b"}
+        };
+        mockOps.diffToReturn.additionsCount = 1;
+        mockOps.diffToReturn.hunks = {hunk};
+
+        diffVm.setDefaultContextLines(25);
+        CHECK(diffVm.defaultContextLines() == 25);
+        CHECK(diffVm.contextLines() == 25);
+
+        REQUIRE(diffVm.loadDiff(repoPath, "a.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // Toolbar change on a.cpp, kept by its reloads (refresh, staged/unstaged switch)
+        diffVm.setContextLines(3);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 3);
+        REQUIRE(diffVm.loadDiff(repoPath, "a.cpp", "staged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 3);
+
+        // Another file starts from the default again
+        REQUIRE(diffVm.loadDiff(repoPath, "b.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.contextLines() == 25);
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // The same file in another commit, too
+        diffVm.toggleFullContext();
+        REQUIRE(diffVm.waitForIdle());
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc123", "b.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // Reopening after close starts from the default
+        diffVm.setContextLines(50);
+        REQUIRE(diffVm.waitForIdle());
+        diffVm.clear();
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc123", "b.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(mockOps.lastContextLinesRequested == 25);
+
+        // "Full file" as default
+        diffVm.setDefaultContextLines(-1);
+        REQUIRE(diffVm.waitForIdle());
+        REQUIRE(diffVm.loadDiff(repoPath, "c.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isFullContext());
+        CHECK(mockOps.lastContextLinesRequested == -1);
+    }
+
+    SECTION("I default di vista, a capo e anteprime arrivano dalle impostazioni") {
+        QSignalSpy defaultsSpy(&diffVm, &DiffViewModel::diffDefaultsChanged);
+        CHECK(diffVm.viewMode() == QStringLiteral("split"));
+        diffVm.setDefaultViewMode(QStringLiteral("hunk"));
+        CHECK(diffVm.viewMode() == QStringLiteral("hunk"));
+        diffVm.setDefaultViewMode(QStringLiteral("blame")); // not a valid default
+        CHECK(diffVm.viewMode() == QStringLiteral("hunk"));
+
+        CHECK_FALSE(diffVm.defaultWrapCode());
+        CHECK(diffVm.defaultWrapMarkdown());
+        diffVm.setDefaultWrap(true, false);
+        CHECK(diffVm.defaultWrapCode());
+        CHECK_FALSE(diffVm.defaultWrapMarkdown());
+        CHECK(defaultsSpy.count() == 1);
     }
 
     SECTION("Markdown preview, TOC, blocchi box-drawing, Rich Diff e stato multi-riga negli hunk") {
@@ -467,3 +546,255 @@ TEST_CASE("DiffViewModel and DiffFileInspector preview images, archives, and bin
     }
 }
 
+
+TEST_CASE("Only passive document formats are opened with the system application", "[viewmodel][diff][security]")
+{
+    ensureQtApp(); // loadDiff finishes through the event loop: do not rely on an earlier test creating the app
+    using gf::desktop::services::isSafeToOpenExternally;
+
+    for (const char* ok : {"a/b/photo.PNG", "doc.pdf", "notes.md", "deck.pptx", "song.mp3", "font.woff2", "x.zip",
+                           R"(C:\repo\img.jpeg)"})
+    {
+        INFO(ok);
+        CHECK(isSafeToOpenExternally(ok));
+    }
+    // Executables, scripts, shortcuts, runnable archives, active documents (including SVG which browsers execute), no or odd extension
+    for (const char* bad : {"setup.exe", "run.bat", "run.cmd", "x.ps1", "x.vbs", "x.js", "x.wsf", "x.hta", "x.lnk",
+                            "x.url", "x.scr", "x.msi", "x.jar", "x.apk", "x.reg", "x.cpl", "x.chm", "page.html",
+                            "vector.svg", "icon.svgz", "ICON.SVG",
+                            "macro.docm", "legacy.xls", "x.sh", "x.py", "x.appref-ms", "Makefile", "run.exe.",
+                            "run.exe ", "x.png:evil.exe", "dir.png/run.exe", ""})
+    {
+        INFO(bad);
+        CHECK_FALSE(isSafeToOpenExternally(bad));
+    }
+
+    MockBlobGitOps mockOps;
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    mockOps.diffToReturn.oldPath = "tools/setup.exe";
+    mockOps.diffToReturn.newPath = "tools/setup.exe";
+    mockOps.diffToReturn.isBinary = true;
+    REQUIRE(vm.loadDiff(QString::fromStdString(std::filesystem::temp_directory_path().string()),
+                        QStringLiteral("tools/setup.exe"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+    CHECK_FALSE(vm.canOpenExternally());
+}
+
+#include "core/shared/repo_path_safety.hpp"
+#include <QProcess>
+
+TEST_CASE("resolvePathInsideRepo enforces containment and symlink policies", "[unit][security][path]")
+{
+    namespace fs = std::filesystem;
+    using gf::core::RepoSymlinkPolicy;
+    using gf::core::resolvePathInsideRepo;
+
+    const fs::path base = fs::temp_directory_path() / "gf-repo-path-safety-test";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    const fs::path repo = base / "repo";
+    REQUIRE(fs::create_directories(repo / "src", ec));
+    {
+        std::ofstream(repo / "src" / "a.txt") << "ok";
+        std::ofstream(base / "outside.txt") << "secret";
+    }
+
+    CHECK(resolvePathInsideRepo(repo, "src/a.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, ".").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "../outside.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, "src/../../outside.txt").has_value());
+    CHECK_FALSE(resolvePathInsideRepo(repo, base.string() + "/outside.txt").has_value());
+
+    std::error_code symEc;
+    fs::create_directory_symlink(repo / "src", repo / "link_to_src", symEc);
+    if (!symEc)
+    {
+        // AllowFinalLexical keeps the link lexical (never dereferencing into repo/src)
+        auto lex = resolvePathInsideRepo(repo, "link_to_src", RepoSymlinkPolicy::AllowFinalLexical);
+        REQUIRE(lex.has_value());
+        CHECK(lex->filename() == "link_to_src");
+
+        // RejectAll refuses any symlink
+        CHECK_FALSE(resolvePathInsideRepo(repo, "link_to_src", RepoSymlinkPolicy::RejectAll).has_value());
+        // Intermediate symlink rejected under AllowFinalLexical
+        CHECK_FALSE(resolvePathInsideRepo(repo, "link_to_src/a.txt", RepoSymlinkPolicy::AllowFinalLexical).has_value());
+    }
+
+    std::error_code dangEc;
+    fs::create_symlink(base / "nonexistent_outside.txt", repo / "dangling_out", dangEc);
+    if (!dangEc)
+    {
+        CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::RejectAll).has_value());
+        CHECK_FALSE(resolvePathInsideRepo(repo, "dangling_out", RepoSymlinkPolicy::MustResolveInside).has_value());
+    }
+
+#ifdef _WIN32
+    // CRIT-09: Windows NTFS directory junctions (mklink /J works without admin privileges)
+    {
+        const fs::path outsideDir = base / "outside_dir";
+        REQUIRE(fs::create_directories(outsideDir, ec));
+        std::ofstream(outsideDir / "secret.txt") << "outside";
+
+        const fs::path juncInside = repo / "junc_to_src";
+        const fs::path juncOutside = repo / "junc_to_outside";
+        const QString cmdInside = QStringLiteral("mklink /J \"%1\" \"%2\"")
+            .arg(QString::fromStdWString(juncInside.wstring()), QString::fromStdWString((repo / "src").wstring()));
+        const QString cmdOutside = QStringLiteral("mklink /J \"%1\" \"%2\"")
+            .arg(QString::fromStdWString(juncOutside.wstring()), QString::fromStdWString(outsideDir.wstring()));
+
+        if (QProcess::execute(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), cmdInside}) == 0)
+        {
+            CHECK(gf::core::isSymlinkOrJunction(fs::symlink_status(juncInside, ec)));
+            auto lex = resolvePathInsideRepo(repo, "junc_to_src", RepoSymlinkPolicy::AllowFinalLexical);
+            REQUIRE(lex.has_value());
+            CHECK(lex->filename() == "junc_to_src");
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src/a.txt", RepoSymlinkPolicy::AllowFinalLexical).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src", RepoSymlinkPolicy::RejectAll).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_src/new.txt", RepoSymlinkPolicy::RejectAll).has_value());
+            fs::remove(juncInside, ec);
+        }
+        if (QProcess::execute(QStringLiteral("cmd.exe"), {QStringLiteral("/c"), cmdOutside}) == 0)
+        {
+            CHECK(gf::core::isSymlinkOrJunction(fs::symlink_status(juncOutside, ec)));
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside", RepoSymlinkPolicy::MustResolveInside).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside/secret.txt", RepoSymlinkPolicy::MustResolveInside).has_value());
+            CHECK_FALSE(resolvePathInsideRepo(repo, "junc_to_outside/new.txt", RepoSymlinkPolicy::RejectAll).has_value());
+            fs::remove(juncOutside, ec);
+        }
+    }
+#endif
+
+    fs::remove_all(base, ec);
+}
+
+TEST_CASE("Rich preview creates only the view on screen", "[viewmodel][diff][qml]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    MockBlobGitOps mockOps;
+    mockOps.diffToReturn.oldPath = "assets/banner.png";
+    mockOps.diffToReturn.newPath = "assets/banner.png";
+    mockOps.diffToReturn.isBinary = true;
+    const std::string oldPng = makeTestPngBytes(16, 16, QColor(15, 23, 42, 255), false);
+    const std::string newPng = makeTestPngBytes(16, 16, QColor(15, 23, 42, 255), true);
+    mockOps.blobsByRev[":0"] = gf::git::bo::FileBlob{.bytes = oldPng, .totalSize = oldPng.size()};
+    mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = newPng, .totalSize = newPng.size()};
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    REQUIRE(vm.loadDiff(QString::fromStdString(std::filesystem::temp_directory_path().string()),
+                        QStringLiteral("assets/banner.png"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("testDiff"), &vm);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+    QQmlComponent component(&engine);
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 900; height: 600; visible: true
+    V.RichFilePreviewView { objectName: "preview"; anchors.fill: parent; diffViewer: testDiff } })")
+                          .arg(QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString())
+                          .toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* preview = window->findChild<QObject*>(QStringLiteral("preview"));
+    REQUIRE(preview != nullptr);
+
+    const auto countViews = [&](const char* typePrefix)
+    {
+        int n = 0;
+        for (auto* obj : preview->findChildren<QObject*>())
+        {
+            if (QString::fromLatin1(obj->metaObject()->className()).startsWith(QLatin1String(typePrefix))) ++n;
+        }
+        return n;
+    };
+    QTest::qWait(50);
+    CHECK(countViews("ImageDiffPreview") == 1);
+    CHECK(countViews("HexDiffView") == 0);
+    CHECK(countViews("ArchiveDiffView") == 0);
+
+    preview->setProperty("activeTab", QStringLiteral("hex"));
+    QTest::qWait(50);
+    CHECK(countViews("ImageDiffPreview") == 0); // released while the hex dump is shown
+    CHECK(countViews("HexDiffView") == 1);
+}
+
+TEST_CASE("Markdown preview builds only the subtree of each block kind", "[viewmodel][diff][qml][perf]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    const std::string md =
+        "# Title\n\nA paragraph with **bold** and `code`.\n\n```cpp\nint main() { return 0; }\n```\n\n"
+        "> A quote\n\n- item one\n- item two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\nEnd paragraph.\n";
+    const auto mdRepo = std::filesystem::temp_directory_path() / "gf_md_probe";
+    std::filesystem::create_directories(mdRepo);
+    { std::ofstream(mdRepo / "README.md", std::ios::binary) << md; }
+    MockBlobGitOps mockOps;
+    mockOps.diffToReturn.oldPath = "README.md";
+    mockOps.diffToReturn.newPath = "README.md";
+    {
+        gf::git::bo::DiffHunk h;
+        h.oldStartLine = 0; h.oldCount = 0; h.newStartLine = 1;
+        int n = 0;
+        std::size_t pos = 0;
+        while (pos < md.size())
+        {
+            const auto nl = md.find('\n', pos);
+            const auto line = md.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+            h.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = ++n, .content = line});
+            pos = nl == std::string::npos ? md.size() : nl + 1;
+        }
+        h.newCount = n;
+        mockOps.diffToReturn.hunks.push_back(h);
+    }
+    mockOps.blobsByRev["WORKTREE"] = gf::git::bo::FileBlob{.bytes = md, .totalSize = md.size()};
+    mockOps.blobsByRev[":0"] = gf::git::bo::FileBlob{.bytes = md, .totalSize = md.size()};
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel vm(diffService);
+    vm.setDefaultMarkdownRendered(true);
+    REQUIRE(vm.loadDiff(QString::fromStdString(mdRepo.string()),
+                        QStringLiteral("README.md"), QStringLiteral("unstaged")));
+    REQUIRE(vm.waitForIdle());
+    vm.setMarkdownRendered(true);
+    QTest::qWait(100);
+    REQUIRE(vm.markdownBlocks().size() == 9); // heading, paragraph, code, quote, 2 list items, table, rule, paragraph
+
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("testDiff"), &vm);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+    QQmlComponent component(&engine);
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 900; height: 900; visible: true; color: "#080B10"
+    V.MarkdownPreviewView { objectName: "md"; anchors.fill: parent; diffViewer: testDiff } })")
+                          .arg(QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString())
+                          .toUtf8(), QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(QTest::qWaitForWindowExposed(quickWindow));
+    QTest::qWait(300);
+    int items = 0;
+    int richTexts = 0;
+    std::function<void(QQuickItem*)> walk = [&](QQuickItem* it)
+    {
+        ++items;
+        if (it->property("textFormat").isValid() && it->property("textFormat").toInt() == Qt::RichText) ++richTexts;
+        for (auto* c : it->childItems()) walk(c);
+    };
+    walk(quickWindow->contentItem());
+    // Every block used to build the subtrees of all nine kinds (49 rich text documents and 659 items for
+    // this document); now only its own (11 and 309, same rendering)
+    INFO("items " << items << ", rich texts " << richTexts);
+    CHECK(richTexts <= 15);
+    CHECK(items <= 400);
+}

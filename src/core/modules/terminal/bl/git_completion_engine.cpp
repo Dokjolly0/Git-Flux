@@ -347,6 +347,71 @@ namespace gf::terminal::bl
                 }
             }
         }
+        [[nodiscard]] bool sudoOptionTakesSeparateArg(const std::string_view tok) noexcept
+        {
+            return tok == "-u" || tok == "--user" ||
+                   tok == "-g" || tok == "--group" ||
+                   tok == "-p" || tok == "--prompt" ||
+                   tok == "-C" || tok == "--close-from" ||
+                   tok == "-D" || tok == "--chdir" ||
+                   tok == "-R" || tok == "--chroot" ||
+                   tok == "-T" || tok == "--command-timeout" ||
+                   tok == "-U" || tok == "--other-user" ||
+                   tok == "-h" || tok == "--host" ||
+                   tok == "-r" || tok == "--role" ||
+                   tok == "-t" || tok == "--type";
+        }
+
+        [[nodiscard]] const std::vector<bo::GitOptionSpec>& sudoOptions()
+        {
+            static const std::vector<bo::GitOptionSpec> kSudoOpts = {
+                {"-i", "--login", "", "Run a login shell as the target user", false, false},
+                {"-s", "--shell", "", "Run a shell as the target user", false, false},
+                {"-u", "--user", "<user>", "Run command as specified user", true, false},
+                {"-E", "--preserve-env", "", "Preserve user environment when running command", false, false},
+                {"-k", "--reset-timestamp", "", "Invalidate cached credentials", false, false},
+                {"-n", "--non-interactive", "", "Avoid prompting for a password", false, false},
+                {"-S", "--stdin", "", "Read password from standard input", false, false},
+                {"-v", "--validate", "", "Update cached credentials without running a command", false, false},
+                {"-H", "--set-home", "", "Set HOME to target user's home directory", false, false},
+            };
+            return kSudoOpts;
+        }
+
+        [[nodiscard]] std::size_t findWrappedCommandIndex(const ActiveSegment& seg,
+                                                          const std::string_view wrapperCmd,
+                                                          bool& outExpectingOptValue) noexcept
+        {
+            outExpectingOptValue = false;
+            const bool isSudo = (wrapperCmd == "sudo");
+            for (std::size_t i = 1; i < seg.activeTokenIndex; ++i)
+            {
+                const std::string_view tok = seg.tokens[i].value;
+                if (outExpectingOptValue)
+                {
+                    outExpectingOptValue = false;
+                    continue;
+                }
+                if (tok == "--")
+                {
+                    return (i + 1 < seg.activeTokenIndex) ? (i + 1) : std::string::npos;
+                }
+                if (tok.starts_with('-'))
+                {
+                    if (isSudo && sudoOptionTakesSeparateArg(tok))
+                    {
+                        outExpectingOptValue = true;
+                    }
+                    else if (wrapperCmd == "pkexec" && tok == "--user")
+                    {
+                        outExpectingOptValue = true;
+                    }
+                    continue;
+                }
+                return i;
+            }
+            return std::string::npos;
+        }
     } // namespace
 
     bo::CompletionResult GitCompletionEngine::complete(const std::string_view inputLine,
@@ -355,7 +420,9 @@ namespace gf::terminal::bl
                                                        const GitCatalogService& catalog,
                                                        const bo::RepoCompletionSnapshot& repoSnapshot,
                                                        const bool explicitTrigger,
-                                                       const bo::TargetOs targetOs)
+                                                       const bo::TargetOs targetOs,
+                                                       const bo::TerminalShellKind shellKind,
+                                                       const ShellCommandCatalog* shellCatalog)
     {
         const auto seg = CommandLineTokenizer::parseActiveSegment(inputLine, cursorPos);
 
@@ -367,11 +434,47 @@ namespace gf::terminal::bl
         if (seg.activeTokenIndex == 0)
         {
             if (seg.activePrefix.empty() && !explicitTrigger) return result;
-            completeInitialCommandToken(seg, workingDir, targetOs, result);
+            completeInitialCommandToken(seg, workingDir, targetOs, shellKind, shellCatalog, result);
             return result;
         }
 
         const std::string cmd0 = toLower(seg.tokens[0].value);
+        if (cmd0 == "sudo" || cmd0 == "pkexec")
+        {
+            bool expectingOptValue = false;
+            const std::size_t wrappedIdx = findWrappedCommandIndex(seg, cmd0, expectingOptValue);
+            if (expectingOptValue)
+            {
+                return result;
+            }
+            if (wrappedIdx != std::string::npos)
+            {
+                const std::size_t sliceOffset = seg.tokens[wrappedIdx].startOffset;
+                if (sliceOffset > 0 && sliceOffset <= cursorPos && sliceOffset <= inputLine.size())
+                {
+                    auto inner = complete(inputLine.substr(sliceOffset),
+                                          cursorPos - sliceOffset,
+                                          workingDir,
+                                          catalog,
+                                          repoSnapshot,
+                                          explicitTrigger,
+                                          targetOs,
+                                          shellKind,
+                                          shellCatalog);
+                    inner.replaceStart += sliceOffset;
+                    return inner;
+                }
+            }
+            if (!seg.activePrefix.empty() && seg.activePrefix.front() == '-' && cmd0 == "sudo")
+            {
+                addOptionCompletions(sudoOptions(), seg.activePrefix, result.items);
+                sortCompletionItems(result.items);
+                return result;
+            }
+            completeInitialCommandToken(seg, workingDir, targetOs, shellKind, shellCatalog, result, cmd0);
+            return result;
+        }
+
         if (cmd0 != "git")
         {
             completeNonGitCommandArgs(seg, cmd0, workingDir, explicitTrigger, targetOs, result);

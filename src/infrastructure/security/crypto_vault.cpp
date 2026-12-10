@@ -5,14 +5,32 @@
 #include <openssl/kdf.h>
 #include <openssl/core_names.h>
 #include <openssl/params.h>
+#include <openssl/crypto.h>
 #include <openssl/rand.h>
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <sstream>
 #include <iomanip>
 #include <array>
+#include <cstdio>
 #include <cstdlib>
-#include <random>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dpapi.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #ifndef OSSL_KDF_PARAM_THREADS
 #define OSSL_KDF_PARAM_THREADS "threads"
@@ -110,6 +128,111 @@ namespace gf::infra::security
             return key;
         }
 
+        /// Wipes a buffer that held key material or a plaintext (not optimized away).
+        template <typename Container>
+        void wipe(Container& buffer) noexcept
+        {
+            if (!buffer.empty()) OPENSSL_cleanse(buffer.data(), buffer.size());
+        }
+
+        constexpr std::string_view kDpapiPrefix = "dpapi:";
+
+        [[nodiscard]] std::string trimWhitespace(std::string text)
+        {
+            const auto notSpace = [](const unsigned char c) { return !std::isspace(c); };
+            text.erase(text.begin(), std::find_if(text.begin(), text.end(), notSpace));
+            text.erase(std::find_if(text.rbegin(), text.rend(), notSpace).base(), text.end());
+            return text;
+        }
+
+        [[nodiscard]] bool isLegacyHexSecret(const std::string_view text)
+        {
+            return text.size() >= 32 && std::ranges::all_of(text, [](const unsigned char c) { return std::isxdigit(c); });
+        }
+
+#ifdef _WIN32
+        /// Windows: the master secret is stored encrypted with DPAPI for the current user, so copying the
+        /// file to another account or machine does not reveal it.
+        [[nodiscard]] std::expected<std::string, std::string> protectForUser(const std::string& secret)
+        {
+            DATA_BLOB in{static_cast<DWORD>(secret.size()),
+                         reinterpret_cast<BYTE*>(const_cast<char*>(secret.data()))};
+            DATA_BLOB out{};
+            if (!CryptProtectData(&in, L"GitFlux vault key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+            {
+                return std::unexpected("Unable to protect the vault key (DPAPI error " + std::to_string(GetLastError()) + ")");
+            }
+            std::string stored = std::string(kDpapiPrefix) + CryptoVault::toHex(out.pbData, out.cbData);
+            LocalFree(out.pbData);
+            return stored;
+        }
+
+        [[nodiscard]] std::expected<std::string, std::string> unprotectForUser(const std::string_view hex)
+        {
+            auto blob = CryptoVault::fromHex(hex);
+            if (blob.empty()) return std::unexpected("The vault key file is corrupted");
+            DATA_BLOB in{static_cast<DWORD>(blob.size()), blob.data()};
+            DATA_BLOB out{};
+            if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+            {
+                return std::unexpected("Unable to unlock the vault key for this Windows user (DPAPI error " +
+                                       std::to_string(GetLastError()) + ")");
+            }
+            std::string secret(reinterpret_cast<const char*>(out.pbData), out.cbData);
+            SecureZeroMemory(out.pbData, out.cbData);
+            LocalFree(out.pbData);
+            return secret;
+        }
+#endif
+
+        /// Creates `path` only if it does not exist (no truncation of an existing key), readable by the
+        /// owner only from the first byte on POSIX. Returns false when the file already exists.
+        [[nodiscard]] std::expected<bool, std::string> writeNewFileExclusive(const std::filesystem::path& path,
+                                                                             const std::string& content)
+        {
+#ifdef _WIN32
+            FILE* file = nullptr;
+            if (_wfopen_s(&file, path.c_str(), L"wbx") != 0 || file == nullptr)
+            {
+                std::error_code ec;
+                if (std::filesystem::exists(path, ec)) return false;
+                return std::unexpected(std::string("Unable to create the vault key file"));
+            }
+            const bool ok = std::fwrite(content.data(), 1, content.size(), file) == content.size();
+            const bool closed = std::fclose(file) == 0;
+#else
+            const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR);
+            if (fd < 0)
+            {
+                if (errno == EEXIST) return false;
+                return std::unexpected(std::string("Unable to create the vault key file"));
+            }
+            const bool ok = ::write(fd, content.data(), content.size()) == static_cast<ssize_t>(content.size());
+            const bool closed = ::close(fd) == 0;
+#endif
+            if (!ok || !closed)
+            {
+                std::error_code ec;
+                std::filesystem::remove(path, ec);
+                return std::unexpected(std::string("Unable to write the vault key file"));
+            }
+            return true;
+        }
+
+        /// Replaces `path` atomically (temporary file in the same folder, then rename).
+        [[nodiscard]] bool replaceFileAtomically(const std::filesystem::path& path, const std::string& content)
+        {
+            std::vector<unsigned char> nonce(8);
+            if (RAND_bytes(nonce.data(), static_cast<int>(nonce.size())) <= 0) return false;
+            auto tmp = path;
+            tmp += ".tmp-" + CryptoVault::toHex(nonce);
+            if (auto created = writeNewFileExclusive(tmp, content); !created || !*created) return false;
+            std::error_code ec;
+            std::filesystem::rename(tmp, path, ec);
+            if (ec) std::filesystem::remove(tmp, ec);
+            return !ec;
+        }
+
         std::filesystem::path getDefaultVaultDir()
         {
             if (const auto home = core::getUserHomeDir())
@@ -142,25 +265,33 @@ namespace gf::infra::security
 
     std::vector<unsigned char> CryptoVault::fromHex(const std::string_view hex)
     {
+        // Strict: only [0-9a-fA-F] pairs (strtoul also took "+a", "-1" or " a")
+        const auto nibble = [](const char c) -> int
+        {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            return -1;
+        };
         std::vector<unsigned char> bytes;
         if (hex.size() % 2 != 0) return bytes;
         bytes.reserve(hex.size() / 2);
-
         for (size_t i = 0; i < hex.size(); i += 2)
         {
-            const auto byteString = std::string(hex.substr(i, 2));
-            char* end = nullptr;
-            auto val = static_cast<unsigned char>(std::strtoul(byteString.c_str(), &end, 16));
-            if (end != byteString.c_str() + 2)
-            {
-                return {};
-            }
-            bytes.push_back(val);
+            const int hi = nibble(hex[i]);
+            const int lo = nibble(hex[i + 1]);
+            if (hi < 0 || lo < 0) return {};
+            bytes.push_back(static_cast<unsigned char>((hi << 4) | lo));
         }
         return bytes;
     }
 
-    std::string CryptoVault::getOrCreateMasterSecret() const
+    CryptoVault::~CryptoVault()
+    {
+        wipe(m_cachedMasterSecret);
+    }
+
+    std::expected<std::string, std::string> CryptoVault::getOrCreateMasterSecret() const
     {
         const std::lock_guard lock(m_masterSecretMutex);
         if (!m_cachedMasterSecret.empty())
@@ -172,48 +303,100 @@ namespace gf::infra::security
         std::filesystem::create_directories(m_keyStorageDir, ec);
         const auto keyPath = m_keyStorageDir / ".vault_key";
 
-        if (std::filesystem::exists(keyPath, ec))
+        // Reads the stored key. Any file that exists but cannot be read or parsed is an error, never a
+        // reason to create a new key: that would make every saved token undecryptable.
+        const auto load = [&]() -> std::expected<std::string, std::string>
         {
-            if (std::ifstream file(keyPath, std::ios::in | std::ios::binary); file)
+            std::string content;
             {
-                std::string content;
-                file >> content;
-                if (content.length() >= 32)
-                {
-                    m_cachedMasterSecret = content;
-                    return m_cachedMasterSecret;
-                }
+                // Closed before a migration rewrites the file (Windows cannot replace an open file)
+                std::ifstream file(keyPath, std::ios::in | std::ios::binary);
+                if (!file) return std::unexpected(std::string("Unable to read the vault key file"));
+                content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+                if (file.bad()) return std::unexpected(std::string("Unable to read the vault key file"));
             }
+            content = trimWhitespace(std::move(content));
+#ifdef _WIN32
+            if (content.starts_with(kDpapiPrefix))
+            {
+                return unprotectForUser(std::string_view(content).substr(kDpapiPrefix.size()));
+            }
+#endif
+            if (isLegacyHexSecret(content))
+            {
+#ifdef _WIN32
+                // Key written in clear by an older version: protect it in place (same secret)
+                if (auto stored = protectForUser(content)) (void)replaceFileAtomically(keyPath, *stored);
+#endif
+                return content;
+            }
+            return std::unexpected(std::string("The vault key file is corrupted"));
+        };
+
+        // Single symlink_status() call: detects regular files, directories, and dangling symlinks alike
+        // (unlike exists(), which follows symlinks and reports false for a dangling link). Any error
+        // inspecting the path or any non-regular entry aborts without deleting `.vault_key`.
+        const auto st = std::filesystem::symlink_status(keyPath, ec);
+        if (st.type() == std::filesystem::file_type::none)
+        {
+            return std::unexpected("Unable to access the vault key file: " + ec.message());
+        }
+        if (st.type() != std::filesystem::file_type::not_found)
+        {
+            if (!std::filesystem::is_regular_file(st))
+            {
+                return std::unexpected(std::string("The vault key path is not a regular file"));
+            }
+            ec.clear();
+            const auto keyFileSize = std::filesystem::file_size(keyPath, ec);
+            if (ec) return std::unexpected("Unable to inspect the vault key file: " + ec.message());
+            if (keyFileSize > 0)
+            {
+                auto loaded = load();
+                if (!loaded) return std::unexpected(loaded.error());
+                m_cachedMasterSecret = std::move(*loaded);
+                return m_cachedMasterSecret;
+            }
+            std::filesystem::remove(keyPath, ec);
         }
 
-        // Generate random 256-bit machine master secret
+        // Generate a random 256-bit master secret (OpenSSL CSPRNG only)
         std::vector<unsigned char> rawKey(32);
         if (RAND_bytes(rawKey.data(), static_cast<int>(rawKey.size())) <= 0)
         {
-            // Fallback CSPRNG via std::random_device if OpenSSL RAND fails
-            std::random_device rd;
-            std::uniform_int_distribution<unsigned int> dist(0, 255);
-            for (auto& b : rawKey)
-            {
-                b = static_cast<unsigned char>(dist(rd));
-            }
+            return std::unexpected(std::string("The system random generator is not available"));
         }
-        const std::string newSecret = toHex(rawKey);
+        std::string newSecret = toHex(rawKey);
+        wipe(rawKey);
 
-        if (std::ofstream out(keyPath, std::ios::out | std::ios::trunc | std::ios::binary); out)
+#ifdef _WIN32
+        auto stored = protectForUser(newSecret);
+        if (!stored)
         {
-            out << newSecret;
-            out.close();
-            // Restrict file permissions to owner read/write only (chmod 0600)
-            std::filesystem::permissions(
-                keyPath,
-                std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                std::filesystem::perm_options::replace,
-                ec
-            );
+            wipe(newSecret);
+            return std::unexpected(stored.error());
+        }
+        const std::string fileContent = std::move(*stored);
+#else
+        const std::string& fileContent = newSecret;
+#endif
+        auto created = writeNewFileExclusive(keyPath, fileContent);
+        if (!created)
+        {
+            wipe(newSecret);
+            return std::unexpected(created.error());
+        }
+        if (!*created)
+        {
+            // Another GitFlux instance created it meanwhile: use that one
+            wipe(newSecret);
+            auto loaded = load();
+            if (!loaded) return std::unexpected(loaded.error());
+            m_cachedMasterSecret = std::move(*loaded);
+            return m_cachedMasterSecret;
         }
 
-        m_cachedMasterSecret = newSecret;
+        m_cachedMasterSecret = std::move(newSecret);
         return m_cachedMasterSecret;
     }
 
@@ -238,7 +421,8 @@ namespace gf::infra::security
         {
             return std::unexpected(keyRes.error());
         }
-        const auto& key = *keyRes;
+        auto key = std::move(*keyRes);
+        struct KeyWiper { std::vector<unsigned char>& k; ~KeyWiper() { wipe(k); } } keyWiper{key};
 
         // 3. Generate random IV (12 bytes for GCM)
         std::vector<unsigned char> iv(kIvBytes);
@@ -311,7 +495,9 @@ namespace gf::infra::security
         const auto tag = fromHex(secret.tagHex);
         const auto ciphertext = fromHex(secret.ciphertextHex);
 
-        if (salt.empty() || iv.empty() || tag.empty())
+        // Exact sizes: OpenSSL accepts a GCM tag down to 4 bytes, which would make forging far easier
+        if (salt.size() != kSaltBytes || iv.size() != kIvBytes || tag.size() != kTagBytes ||
+            (ciphertext.empty() && !secret.ciphertextHex.empty()))
         {
             return std::unexpected("Invalid or corrupted encrypted secret components");
         }
@@ -356,30 +542,29 @@ namespace gf::infra::security
 
             if (finalRes <= 0)
             {
+                wipe(plaintext);
                 return std::unexpected("Authentication tag verification failed");
             }
             plaintextLen += len;
-            plaintext.resize(plaintextLen);
-
-            return std::string(reinterpret_cast<char*>(plaintext.data()), plaintext.size());
+            std::string result(reinterpret_cast<char*>(plaintext.data()), static_cast<size_t>(plaintextLen));
+            wipe(plaintext);
+            return result;
         };
 
         // 1. Primary: Try standard PBKDF2-HMAC-SHA256 key derivation
-        if (const auto keyRes = derivePbkdf2Key(masterSecret, salt); keyRes)
+        if (auto keyRes = derivePbkdf2Key(masterSecret, salt); keyRes)
         {
-            if (auto decRes = tryDecryptWithKey(*keyRes); decRes)
-            {
-                return decRes;
-            }
+            auto decRes = tryDecryptWithKey(*keyRes);
+            wipe(*keyRes);
+            if (decRes) return decRes;
         }
 
         // 2. Fallback: Try Argon2id key derivation (for secrets created with OpenSSL 3.2+ provider)
-        if (const auto keyRes = deriveArgon2idKey(masterSecret, salt); keyRes)
+        if (auto keyRes = deriveArgon2idKey(masterSecret, salt); keyRes)
         {
-            if (auto decRes = tryDecryptWithKey(*keyRes); decRes)
-            {
-                return decRes;
-            }
+            auto decRes = tryDecryptWithKey(*keyRes);
+            wipe(*keyRes);
+            if (decRes) return decRes;
         }
 
         return std::unexpected("Authentication tag verification failed: secret was tampered with or corrupted");
@@ -388,14 +573,18 @@ namespace gf::infra::security
     std::expected<core::git::bo::EncryptedSecret, std::string>
     CryptoVault::encrypt(const std::string& plaintext) const
     {
-        const auto masterSecret = getOrCreateMasterSecret();
-        return encryptWithMasterSecret(plaintext, masterSecret);
+        auto masterSecret = getOrCreateMasterSecret();
+        if (!masterSecret) return std::unexpected(masterSecret.error());
+        struct SecretWiper { std::string& s; ~SecretWiper() { wipe(s); } } secretWiper{*masterSecret};
+        return encryptWithMasterSecret(plaintext, *masterSecret);
     }
 
     std::expected<std::string, std::string>
     CryptoVault::decrypt(const core::git::bo::EncryptedSecret& secret) const
     {
-        const auto masterSecret = getOrCreateMasterSecret();
-        return decryptWithMasterSecret(secret, masterSecret);
+        auto masterSecret = getOrCreateMasterSecret();
+        if (!masterSecret) return std::unexpected(masterSecret.error());
+        struct SecretWiper { std::string& s; ~SecretWiper() { wipe(s); } } secretWiper{*masterSecret};
+        return decryptWithMasterSecret(secret, *masterSecret);
     }
 } // namespace gf::infra::security

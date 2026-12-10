@@ -35,6 +35,10 @@ Rectangle {
     required property string inferredBranch
     required property string inferredBranchColor
     required property string inferredBranchBgColor
+    // Line history: what this commit did to the followed block
+    required property bool touchesSelection
+    required property int lineAdditions
+    required property int lineDeletions
     required property int index
 
     signal focusListRequested()
@@ -80,13 +84,16 @@ Rectangle {
         ? commitRow.isMultiEffSelected
         : (commitRow.selectedCommit && commitRow.selectedCommit.sha === commitRow.sha)
     property bool isHoveredTargetRow: (commitRow.draggingBranchName !== "" && commitRow.hoveredTargetBranch !== "" && commitRow.structuredDecorations && commitRow.structuredDecorations.length > 0 && commitRow.hasBranchDecoration(commitRow.structuredDecorations, commitRow.hoveredTargetBranch))
-    readonly property bool showHoverBranchBadge: rowHover.hovered
+    // File history: the list is filtered, lanes and branch tips say little, so every commit shows its branch
+    readonly property bool isFileHistory: Boolean(commitRow.branchManager && commitRow.branchManager.fileHistoryPath !== "")
+    readonly property bool isLineHistory: Boolean(commitRow.branchManager && commitRow.branchManager.lineHistoryActive)
+    readonly property bool showHoverBranchBadge: (rowHover.hovered || commitRow.isFileHistory || commitRow.isLineHistory)
         && commitRow.draggingBranchName === ""
         && commitRow.sha !== "WIP"
         && !commitRow.isStash
         && commitRow.inferredBranch !== ""
         && !refCell.hasBranchBadge
-    readonly property int hoverCommitCount: (commitRow.showHoverBranchBadge
+    readonly property int hoverCommitCount: (commitRow.showHoverBranchBadge && !commitRow.isFileHistory && !commitRow.isLineHistory
         && commitRow.branchManager && commitRow.branchManager.commitHistory
         && commitRow.branchManager.commitHistory.reachableCommitCount)
         ? commitRow.branchManager.commitHistory.reachableCommitCount(commitRow.sha)
@@ -144,6 +151,8 @@ Rectangle {
     RowLayout {
         anchors.fill: parent
         spacing: 0
+        // Line history, "all file commits": the ones that left the block alone fade out
+        opacity: commitRow.isLineHistory && !commitRow.touchesSelection ? 0.45 : 1.0
 
         // COL 1: BRANCH / TAG
         CommitGraphRefCell {
@@ -182,6 +191,7 @@ Rectangle {
 
         // COL 2: GRAPH (Multi-Lane Git DAG Graph)
         CommitGraphLaneCell {
+            visible: commitRow.effGraphWidth > 0
             Layout.preferredWidth: commitRow.effGraphWidth
             Layout.minimumWidth: commitRow.effGraphWidth
             Layout.maximumWidth: commitRow.effGraphWidth
@@ -209,9 +219,32 @@ Rectangle {
             Layout.minimumWidth: 140
             Layout.fillHeight: true
 
+            // Line history: lines of the block added / removed by this commit
+            Row {
+                id: blockStats
+                visible: commitRow.isLineHistory && commitRow.touchesSelection
+                    && (commitRow.lineAdditions > 0 || commitRow.lineDeletions > 0)
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Text {
+                    text: "+" + commitRow.lineAdditions
+                    color: commitRow.theme.success
+                    font.pixelSize: 10
+                    font.bold: true
+                }
+                Text {
+                    text: "−" + commitRow.lineDeletions
+                    color: commitRow.theme.danger
+                    font.pixelSize: 10
+                    font.bold: true
+                }
+            }
+
             Text {
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.right: blockStats.visible ? blockStats.left : parent.right
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter

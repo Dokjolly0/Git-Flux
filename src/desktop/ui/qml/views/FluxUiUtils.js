@@ -1,24 +1,6 @@
 .pragma library
 
-// Converts a FolderDialog/FileDialog URL ("file:///D:/x", "file:///home/x") into a local path.
-function urlToLocalPath(url) {
-    let p = String(url);
-    if (p.startsWith("file:///")) {
-        p = p.substring(8);
-        // Windows drive paths ("D:/x") have no leading slash; POSIX absolute paths keep theirs.
-        if (!/^[A-Za-z]:/.test(p)) p = "/" + p;
-    } else if (p.startsWith("file://")) {
-        p = p.substring(7);
-    }
-    return decodeURIComponent(p);
-}
-
-// Converts a local path into a file URL usable as FolderDialog.currentFolder.
-function localPathToUrl(path) {
-    if (!path) return "";
-    const p = String(path).replace(/\\/g, "/");
-    return p.startsWith("/") ? ("file://" + p) : ("file:///" + p);
-}
+// Path and URL conversions live in the UiUtils C++ singleton (import GitFlux.Native).
 
 function getDirectory(path) {
     if (!path) return "";
@@ -32,16 +14,6 @@ function getFilename(path) {
     const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
     if (lastSlash === -1) return path;
     return path.substring(lastSlash + 1);
-}
-
-function resolveStashIndex(selector) {
-    if (selector) {
-        const m = selector.match(/^stash@\{(\d+)\}$/);
-        if (m && m.length > 1) {
-            return parseInt(m[1], 10);
-        }
-    }
-    return 0;
 }
 
 function matchesCategoryAndQuery(fileObj, categoryFilter, queryLower) {
@@ -184,12 +156,4 @@ function markFoldersCollapsed(files, prefix, targetMap) {
             targetMap[prefix + pStr] = true;
         }
     }
-}
-
-function isSameBranchRef(a, b) {
-    if (!a || !b) return false;
-    if (a === b) return true;
-    const cleanA = a.startsWith("origin/") ? a.substring(7) : a;
-    const cleanB = b.startsWith("origin/") ? b.substring(7) : b;
-    return cleanA === cleanB;
 }

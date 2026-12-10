@@ -12,7 +12,7 @@ TEST_CASE (
     SECTION("ConflictHunkListModel tracks resolution state") {
         ConflictHunkListModel model;
         CHECK(model.rowCount() == 0);
-        CHECK(model.allResolved());
+        CHECK_FALSE(model.allResolved()); // nothing loaded (or a binary file): nothing to apply
 
         std::vector<gf::git::bo::ConflictHunk> hunks = {
             gf::git::bo::ConflictHunk{

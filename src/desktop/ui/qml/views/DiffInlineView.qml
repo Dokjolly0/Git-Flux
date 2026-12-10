@@ -3,7 +3,7 @@ import "../themes"
 
 Item {
     id: inlineRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var panel: null
     readonly property var diffViewer: panel ? panel.diffViewer : null
@@ -22,6 +22,8 @@ Item {
         anchors.bottomMargin: inlineHScrollBar.visible ? 12 : 0
         focus: true
         model: inlineRoot.visible && inlineRoot.diffViewer ? inlineRoot.diffViewer.linesModel : null
+        reuseItems: true
+        cacheBuffer: 400
         boundsBehavior: Flickable.StopAtBounds
         maximumFlickVelocity: 6000
         flickDeceleration: 1000
@@ -46,6 +48,10 @@ Item {
             id: inlineRowDelegate
             width: inlineListView.width
             isHeaderRow: model.lineKind === "header"
+            isBlockLine: Boolean(inlineRoot.diffViewer && inlineRoot.diffViewer.highlightStartLine > 0 && !isHeaderRow
+                && (model.newLineNumber || 0) >= inlineRoot.diffViewer.highlightStartLine
+                && (model.newLineNumber || 0) <= inlineRoot.diffViewer.highlightEndLine)
+            blockMarkerColor: inlineRoot.theme.accentCyan
             readonly property real textAreaWidth: Math.max(60, inlineRowDelegate.width - 108)
             codeEdit: inlineCodeText
             readonly property bool wrapEnabled: Boolean(inlineRoot.panel && inlineRoot.panel.effectiveWrap)
@@ -53,6 +59,14 @@ Item {
                 ? 28
                 : (wrapEnabled ? Math.max(20, inlineCodeText.implicitHeight + 6) : 20)
             color: model.bgColor
+
+            ListView.onPooled: {
+                inlineCodeText.clearSelectionForPool();
+            }
+
+            ListView.onReused: {
+                inlineCodeText.syncSelection();
+            }
 
             Item {
                 anchors.fill: parent
@@ -149,20 +163,22 @@ Item {
                         selTargetName: "inline"
                         rowIndex: index
                         rowDisabled: inlineRowDelegate.isHeaderRow
+                        wrapEnabled: inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow
                         x: inlineRowDelegate.wrapEnabled ? 6 : (6 - (inlineRoot.panel ? inlineRoot.panel.horizontalScrollX : 0))
                         anchors.verticalCenter: parent.verticalCenter
-                        width: (inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow)
+                        width: wrapEnabled
                             ? Math.max(60, inlineRowDelegate.textAreaWidth - 14)
-                            : Math.max(inlineRowDelegate.textAreaWidth - 6, inlineRoot.panel ? inlineRoot.panel.maxCodeWidth : 0)
+                            : Math.max(inlineRowDelegate.textAreaWidth - 6, implicitWidth)
                         height: implicitHeight
-                        text: model.richContent || model.content || ""
+                        styledText: model.styledContent || model.content || ""
+                        richText: wrapEnabled ? (model.richContent || model.content || "") : ""
+                        plainText: model.content || ""
                         color: model.fgColor
-                        font.pixelSize: 12
-                        wrapMode: (inlineRowDelegate.wrapEnabled && !inlineRowDelegate.isHeaderRow) ? TextEdit.WrapAtWordBoundaryOrAnywhere : TextEdit.NoWrap
+                        fontPixelSize: 12
                     }
 
                     DiffHunkExpandActions {
-                        visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext
+                        visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext && !inlineRoot.diffViewer.isLineRangeDiff
                         diffViewer: inlineRoot.diffViewer
                         anchors.right: parent.right
                         anchors.rightMargin: 16

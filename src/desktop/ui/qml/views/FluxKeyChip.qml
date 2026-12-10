@@ -8,7 +8,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
 
     property string text: ""
     property bool editable: false

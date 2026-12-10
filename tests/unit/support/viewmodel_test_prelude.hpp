@@ -38,8 +38,15 @@
 #include "core/modules/git/bl/git_repository_watcher_service.hpp"
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
+#include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <functional>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <QThread>
 #include <utility>
 #include <set>
@@ -127,6 +134,13 @@ struct TestContext
         tempDir = std::filesystem::temp_directory_path() / "gf_vm_test_env";
         std::filesystem::remove_all(tempDir);
         std::filesystem::create_directories(tempDir);
+        {
+            std::error_code ec;
+            if (const auto canonical = std::filesystem::weakly_canonical(tempDir, ec); !ec)
+            {
+                tempDir = canonical;
+            }
+        }
 
         repoAPath = tempDir / "repo_alpha";
         repoBPath = tempDir / "repo_beta";

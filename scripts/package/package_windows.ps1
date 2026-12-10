@@ -4,10 +4,21 @@
 param(
     [string]$BuildDir = "build/qt-msvc",
     [string]$OutputDir = "build/packages",
-    [string]$Version = "0.2.0"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+    $CMakePath = Join-Path $RepoRoot "CMakeLists.txt"
+    $CMakeContent = Get-Content -Raw -Encoding UTF8 $CMakePath
+    if ($CMakeContent -match 'project\(\s*GitFlux[\s\S]*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+        $Version = $Matches[1]
+    } else {
+        throw "Could not extract project(GitFlux VERSION ...) from $CMakePath"
+    }
+}
 
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 Write-Host "🚀 Git Flux - Building Windows x64 Package" -ForegroundColor Green

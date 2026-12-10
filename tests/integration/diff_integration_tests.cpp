@@ -3,11 +3,14 @@
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <algorithm>
 #include <fstream>
+#include <vector>
 
 namespace
 {
@@ -328,4 +331,89 @@ TEST_CASE (
         CHECK(cappedHead->truncated);
         CHECK(cappedHead->totalSize == v1.size());
     }
+}
+
+TEST_CASE("Non-ASCII file names come back as UTF-8 from every listing", "[git][diff][utf8][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    DiffTestSandbox sandbox;
+    const auto& repo = sandbox.root;
+    const auto git = [&](std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = repo});
+        REQUIRE(res.has_value());
+        INFO(res->stderrBytes);
+        REQUIRE(res->exitCode == 0);
+    };
+    git({"init", "-b", "main"});
+    git({"config", "user.name", "GitFlux TestBot"});
+    git({"config", "user.email", "testbot@gitflux.local"});
+    // Even a repository configured to quote non-ASCII names must give UTF-8 back
+    git({"config", "core.quotepath", "true"});
+
+    const std::string name = "caff\xC3\xA8 \xC3\xBCn\xC3\xAF.txt"; // "caffè ünï.txt"
+    const auto filePath = repo / gf::core::utf8ToPath(name);
+    std::ofstream(filePath, std::ios::binary) << "one\n";
+    git({"add", "--", name});
+    git({"commit", "-m", "add"});
+    std::ofstream(filePath, std::ios::binary | std::ios::app) << "two\n";
+
+    auto tracked = ops.listTrackedFiles(repo);
+    REQUIRE(tracked.has_value());
+    CHECK(std::ranges::find(*tracked, name) != tracked->end());
+
+    auto files = ops.getCommitFiles(repo, "HEAD");
+    REQUIRE(files.has_value());
+    REQUIRE(files->size() == 1);
+    CHECK(files->at(0).path == name);
+    CHECK(files->at(0).additions == 1);
+
+    auto diff = ops.getFileDiff(repo, name, gf::git::bo::DiffScope::Unstaged);
+    REQUIRE(diff.has_value());
+    CHECK(diff->newPath == name);
+    CHECK(diff->additionsCount == 1);
+}
+
+TEST_CASE("Commit files count the lines of renamed files", "[git][diff][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    DiffTestSandbox sandbox;
+    const auto& repo = sandbox.root;
+    const auto git = [&](std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = repo});
+        REQUIRE(res.has_value());
+        REQUIRE(res->exitCode == 0);
+    };
+    git({"init", "-b", "main"});
+    git({"config", "user.name", "GitFlux TestBot"});
+    git({"config", "user.email", "testbot@gitflux.local"});
+    std::ofstream(repo / "old name.txt", std::ios::binary) << "a\nb\nc\nd\ne\nf\ng\nh\n";
+    git({"add", "--", "old name.txt"});
+    git({"commit", "-m", "add"});
+    std::filesystem::create_directories(repo / "dir");
+    git({"mv", "old name.txt", "dir/new name .txt"});
+    std::ofstream(repo / "dir" / "new name .txt", std::ios::binary | std::ios::app) << "added\n";
+    git({"add", "-A"});
+    git({"commit", "-m", "rename"});
+
+    auto files = ops.getCommitFiles(repo, "HEAD");
+    REQUIRE(files.has_value());
+    REQUIRE(files->size() == 1);
+    CHECK(files->at(0).status == gf::git::bo::FileChangeStatus::Renamed);
+    CHECK(files->at(0).path == "dir/new name .txt");
+    CHECK(files->at(0).oldPath == "old name.txt");
+    CHECK(files->at(0).additions == 1);
 }

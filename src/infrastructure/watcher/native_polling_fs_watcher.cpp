@@ -1,5 +1,8 @@
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
+#include "core/shared/utf8_path.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
 
+#include <algorithm>
 #include <ranges>
 #include <system_error>
 
@@ -31,13 +34,12 @@ namespace gf::infra::watcher
                                                                   ec), end;
                  it != end && !ec; it.increment(ec))
             {
-                if (!ec && it->is_regular_file(ec))
+                // Folders too: deleting a ref (branch delete) changes only its folder's time
+                if (const auto t = it->last_write_time(ec); !ec && t > maxTime)
                 {
-                    if (const auto t = it->last_write_time(ec); !ec && t > maxTime)
-                    {
-                        maxTime = t;
-                    }
+                    maxTime = t;
                 }
+                ec.clear();
             }
             return maxTime;
         }
@@ -64,21 +66,24 @@ namespace gf::infra::watcher
         if (std::error_code ec; !std::filesystem::exists(repoPath, ec) || !std::filesystem::is_directory(repoPath, ec))
         {
             return std::unexpected(git::ports::FsWatcherError{
-                "Repository directory does not exist: " + repoPath.string()
+                "Repository directory does not exist: " + core::pathToUtf8(repoPath)
             });
         }
 
         std::lock_guard lock(m_mutex);
-        std::string key = repoPath.lexically_normal().string();
+        std::string key = core::pathToUtf8(repoPath.lexically_normal());
 
         if (!m_watched.contains(key))
         {
             RepoSnapshots snap;
             snap.repoPath = repoPath;
-            snap.headMtime = safeGetMtime(repoPath / ".git" / "HEAD");
-            snap.indexMtime = safeGetMtime(repoPath / ".git" / "index");
-            snap.refsMtime = safeGetMaxRefsMtime(repoPath / ".git" / "refs");
-            snap.packedRefsMtime = safeGetMtime(repoPath / ".git" / "packed-refs");
+            const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+            snap.gitDir = dirs ? dirs->gitDir : repoPath / ".git";
+            snap.commonDir = dirs ? dirs->commonDir : snap.gitDir;
+            snap.headMtime = safeGetMtime(snap.gitDir / "HEAD");
+            snap.indexMtime = safeGetMtime(snap.gitDir / "index");
+            snap.refsMtime = safeGetMaxRefsMtime(snap.commonDir / "refs");
+            snap.packedRefsMtime = safeGetMtime(snap.commonDir / "packed-refs");
             snap.rootMtime = safeGetMtime(repoPath);
             snap.initialized = true;
 
@@ -92,7 +97,7 @@ namespace gf::infra::watcher
     NativePollingFsWatcher::unwatchRepository(const std::filesystem::path& repoPath)
     {
         std::lock_guard lock(m_mutex);
-        const std::string key = repoPath.lexically_normal().string();
+        const std::string key = core::pathToUtf8(repoPath.lexically_normal());
         m_watched.erase(key);
         return {};
     }
@@ -100,37 +105,62 @@ namespace gf::infra::watcher
     bool NativePollingFsWatcher::isWatching(const std::filesystem::path& repoPath) const
     {
         std::lock_guard lock(m_mutex);
-        const std::string key = repoPath.lexically_normal().string();
+        const std::string key = core::pathToUtf8(repoPath.lexically_normal());
         return m_watched.contains(key);
     }
 
     void NativePollingFsWatcher::setEventCallback(git::ports::FsRawEventCallback callback)
     {
-        std::lock_guard lock(m_mutex);
+        std::unique_lock lock(m_mutex);
         m_callback = std::move(callback);
+        const auto self = std::this_thread::get_id();
+        m_callbackIdleCv.wait(lock, [this, self]
+        {
+            return std::ranges::all_of(m_activeCallbackThreads, [self](const std::thread::id id) { return id == self; });
+        });
     }
 
     void NativePollingFsWatcher::start()
     {
+        std::lock_guard lock(m_mutex);
         if (m_running.exchange(true))
         {
             return;
         }
 
-        m_workerThread = std::thread(&NativePollingFsWatcher::workerLoop, this);
+        m_workerThread = std::jthread([this](std::stop_token stopToken)
+        {
+            workerLoop(std::move(stopToken));
+        });
     }
 
     void NativePollingFsWatcher::stop()
     {
-        if (!m_running.exchange(false))
+        std::jthread worker;
         {
-            return;
+            // Each worker owns its own stop_token: even if another thread immediately calls start()
+            // after we release m_mutex, this worker's stop_token remains requested and exits promptly.
+            std::lock_guard lock(m_mutex);
+            if (!m_running.exchange(false))
+            {
+                return;
+            }
+            worker = std::move(m_workerThread);
+            worker.request_stop();
         }
 
         m_cv.notify_all();
-        if (m_workerThread.joinable())
+        if (worker.joinable())
         {
-            m_workerThread.join();
+            if (worker.get_id() == std::this_thread::get_id())
+            {
+                // Never self-join when stop() is called re-entrantly from inside the callback.
+                worker.detach();
+            }
+            else
+            {
+                worker.join();
+            }
         }
     }
 
@@ -139,17 +169,49 @@ namespace gf::infra::watcher
         git::ports::FsRawEventCallback cb;
         std::vector<git::bo::FsRawEvent> eventsToEmit;
 
+        // 1. What to look at, copied under the lock
+        struct Probe
+        {
+            std::string key;
+            std::filesystem::path repoPath, gitDir, commonDir;
+            std::filesystem::file_time_type head, index, refs, packedRefs, root;
+        };
+        std::vector<Probe> probes;
+        {
+            std::lock_guard lock(m_mutex);
+            probes.reserve(m_watched.size());
+            for (const auto& [key, snap] : m_watched)
+            {
+                probes.push_back(Probe{.key = key, .repoPath = snap.repoPath, .gitDir = snap.gitDir,
+                                       .commonDir = snap.commonDir});
+            }
+        }
+        // 2. The file system scan (recursive refs walk) without the lock: watch/unwatch/isWatching, called
+        //    from the GUI thread, no longer wait for it
+        for (auto& probe : probes)
+        {
+            probe.head = safeGetMtime(probe.gitDir / "HEAD");
+            probe.index = safeGetMtime(probe.gitDir / "index");
+            probe.refs = safeGetMaxRefsMtime(probe.commonDir / "refs");
+            probe.packedRefs = safeGetMtime(probe.commonDir / "packed-refs");
+            probe.root = safeGetMtime(probe.repoPath);
+        }
+        // 3. Compare and update under the lock (a repository unwatched meanwhile is skipped)
         {
             std::lock_guard lock(m_mutex);
             cb = m_callback;
 
-            for (auto& snap : m_watched | std::views::values)
+            for (const auto& probe : probes)
             {
-                auto currentHead = safeGetMtime(snap.repoPath / ".git" / "HEAD");
-                auto currentIndex = safeGetMtime(snap.repoPath / ".git" / "index");
-                auto currentRefs = safeGetMaxRefsMtime(snap.repoPath / ".git" / "refs");
-                auto currentPackedRefs = safeGetMtime(snap.repoPath / ".git" / "packed-refs");
-                auto currentRoot = safeGetMtime(snap.repoPath);
+                const auto found = m_watched.find(probe.key);
+                if (found == m_watched.end()) continue;
+                auto& snap = found->second;
+                // Events still name ".git/..." under the working tree: the classifier only needs the role
+                const auto currentHead = probe.head;
+                const auto currentIndex = probe.index;
+                const auto currentRefs = probe.refs;
+                const auto currentPackedRefs = probe.packedRefs;
+                const auto currentRoot = probe.root;
 
                 if (!snap.initialized)
                 {
@@ -214,27 +276,58 @@ namespace gf::infra::watcher
             }
         }
 
-        if (cb)
+        if (cb && !eventsToEmit.empty())
         {
-            for (const auto& ev : eventsToEmit)
+            git::ports::FsRawEventCallback current;
+            const auto self = std::this_thread::get_id();
             {
-                cb(ev);
+                std::lock_guard lock(m_mutex);
+                current = m_callback; // may have been replaced or cleared meanwhile
+                if (current)
+                {
+                    m_activeCallbackThreads.push_back(self);
+                }
+            }
+            if (current)
+            {
+                struct CallbackScope
+                {
+                    NativePollingFsWatcher* watcher;
+                    std::thread::id tid;
+                    ~CallbackScope()
+                    {
+                        {
+                            std::lock_guard lock(watcher->m_mutex);
+                            if (const auto it = std::ranges::find(watcher->m_activeCallbackThreads, tid);
+                                it != watcher->m_activeCallbackThreads.end())
+                            {
+                                watcher->m_activeCallbackThreads.erase(it);
+                            }
+                        }
+                        watcher->m_callbackIdleCv.notify_all();
+                    }
+                } scope{this, self};
+
+                for (const auto& ev : eventsToEmit)
+                {
+                    current(ev);
+                }
             }
         }
     }
 
-    void NativePollingFsWatcher::workerLoop()
+    void NativePollingFsWatcher::workerLoop(std::stop_token stopToken)
     {
         std::unique_lock lock(m_mutex);
 
-        while (m_running.load())
+        while (!stopToken.stop_requested())
         {
-            m_cv.wait_for(lock, m_pollInterval, [this]
+            m_cv.wait_for(lock, stopToken, m_pollInterval, [&stopToken]
             {
-                return !m_running.load();
+                return stopToken.stop_requested();
             });
 
-            if (!m_running.load())
+            if (stopToken.stop_requested())
             {
                 break;
             }

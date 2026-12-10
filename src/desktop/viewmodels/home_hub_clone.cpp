@@ -1,5 +1,7 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 
 #include "core/modules/git/bl/git_clone_service.hpp"
 #include "core/modules/git/bl/remote_access_diagnostics.hpp"
@@ -60,7 +62,7 @@ namespace gf::desktop
             {
             case gf::git::ports::GitOpsError::Kind::DestinationAlreadyExists:
                 return QCoreApplication::translate("HomeHubViewModel", "The destination folder already exists and is not empty: %1")
-                    .arg(QString::fromStdString(targetPath.string()));
+                    .arg(pathToQString(targetPath));
             case gf::git::ports::GitOpsError::Kind::NetworkAuthenticationFailed:
                 return QCoreApplication::translate("HomeHubViewModel", "Authentication failed or host unreachable during the clone:\n%1")
                     .arg(translateCoreMessage(error.message));
@@ -99,6 +101,12 @@ namespace gf::desktop
             emit cloneCompleted(false, err);
         };
 
+        // One clone at a time: a double click must not start a second thread on the same state
+        if (m_isCloning)
+        {
+            return;
+        }
+
         if (!m_cloneService)
         {
             const QString err = QCoreApplication::translate("HomeHubViewModel", "Clone service not available");
@@ -132,7 +140,7 @@ namespace gf::desktop
         QString finalDirName = directoryName.trimmed();
         if (finalDirName.isEmpty()) finalDirName = extractRepoNameFromUrl(cleanUrl);
         const std::filesystem::path targetPath =
-            std::filesystem::path(cleanParent.toStdString()) / finalDirName.toStdString();
+            qStringToPath(cleanParent) / qStringToPath(finalDirName);
 
         m_isCloning = true;
         m_cloneProgressPercent = 0;
@@ -147,12 +155,14 @@ namespace gf::desktop
         HttpsCredentialLoader credentialLoader =
             m_httpsCredentialResolver ? m_httpsCredentialResolver(cleanUrl) : HttpsCredentialLoader{};
 
-        std::thread([this,
+        // The previous clone has finished (m_isCloning is false): reclaim its thread before starting one
+        if (m_cloneThread.joinable()) m_cloneThread.join();
+        m_cloneThread = std::jthread([this,
                 credentialLoader = std::move(credentialLoader),
                 cleanUrlStd = cleanUrl.toStdString(),
                 targetPath,
                 dispNameStd = displayName.trimmed().toStdString(),
-                cleanParent]()
+                cleanParent](const std::stop_token stopToken)
         {
             gf::git::bo::CloneRepositoryOptions opts{
                 .remoteUrl = cleanUrlStd,
@@ -178,6 +188,8 @@ namespace gf::desktop
                         }, Qt::QueuedConnection);
                 }
             };
+
+            opts.stopToken = stopToken;
 
             if (credentialLoader)
             {
@@ -221,7 +233,7 @@ namespace gf::desktop
                 }
 
                 const QString repoName = QString::fromStdString(result->displayName);
-                const QString repoSavedPath = QString::fromStdString(result->localPath.string());
+                const QString repoSavedPath = pathToQString(result->localPath);
                 const QString successMsg = QCoreApplication::translate("HomeHubViewModel", "Repository '%1' cloned successfully!").arg(repoName);
 
                 m_cloneStatusMessage = successMsg;
@@ -234,19 +246,15 @@ namespace gf::desktop
                 setLastCloneDestinationPath(cleanParent);
                 refreshAll();
             }, Qt::QueuedConnection);
-        }).detach();
+        });
     }
 
     QString HomeHubViewModel::normalizeCloneParentPath(const QString& rawParent)
     {
         QString cleanParent = rawParent.trimmed();
-        if (const QUrl parentUrl(cleanParent); parentUrl.isLocalFile())
+        if (cleanParent.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
         {
-            cleanParent = parentUrl.toLocalFile();
-        }
-        else if (cleanParent.startsWith(QLatin1String("file://")))
-        {
-            cleanParent = cleanParent.sliced(7);
+            cleanParent = ui_utils::urlToLocalPath(cleanParent);
         }
         if (cleanParent.isEmpty())
         {
@@ -276,6 +284,8 @@ namespace gf::desktop
 
     void HomeHubViewModel::resetCloneState()
     {
+        // The clone thread still runs and will report: its state is not the form's to reset
+        if (m_isCloning) return;
         m_isCloning = false;
         m_cloneProgressPercent = 0;
         m_cloneStatusMessage.clear();
@@ -322,6 +332,38 @@ namespace gf::desktop
             return;
         }
 
+        const auto reportStarted = [this, &path]()
+        {
+            setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
+        };
+#if defined(Q_OS_WIN)
+        // Windows Terminal when installed, else PowerShell / cmd in its own console window.
+        // Use "-d ." with workingDirectory=nativePath so paths containing ';' (wt's command separator)
+        // are never split, and launch the resolved absolute executable path from findExecutable.
+        const QString nativePath = QDir::toNativeSeparators(path);
+        if (const QString wtExe = QStandardPaths::findExecutable(QStringLiteral("wt"));
+            !wtExe.isEmpty() &&
+            QProcess::startDetached(wtExe, {QStringLiteral("-d"), QStringLiteral(".")}, nativePath))
+        {
+            reportStarted();
+            return;
+        }
+        for (const auto& shell : {QStringLiteral("pwsh"), QStringLiteral("powershell"), QStringLiteral("cmd")})
+        {
+            if (const QString shellExe = QStandardPaths::findExecutable(shell);
+                !shellExe.isEmpty() && QProcess::startDetached(shellExe, {}, nativePath))
+            {
+                reportStarted();
+                return;
+            }
+        }
+#elif defined(Q_OS_MACOS)
+        if (QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-a"), QStringLiteral("Terminal"), path}))
+        {
+            reportStarted();
+            return;
+        }
+#else
         const QStringList terminals = {
             QString::fromLocal8Bit(qgetenv("TERMINAL")),
             QStringLiteral("x-terminal-emulator"),
@@ -341,28 +383,29 @@ namespace gf::desktop
             {
                 continue;
             }
-            if (!QStandardPaths::findExecutable(term).isEmpty())
+            if (const QString termExe = QStandardPaths::findExecutable(term); !termExe.isEmpty())
             {
                 bool started = false;
                 if (term == QLatin1String("gnome-terminal") || term == QLatin1String("xfce4-terminal"))
                 {
-                    started = QProcess::startDetached(term, {QStringLiteral("--working-directory"), path});
+                    started = QProcess::startDetached(termExe, {QStringLiteral("--working-directory"), path});
                 }
                 else if (term == QLatin1String("konsole"))
                 {
-                    started = QProcess::startDetached(term, {QStringLiteral("--workdir"), path});
+                    started = QProcess::startDetached(termExe, {QStringLiteral("--workdir"), path});
                 }
                 else
                 {
-                    started = QProcess::startDetached(term, {}, path);
+                    started = QProcess::startDetached(termExe, {}, path);
                 }
                 if (started)
                 {
-                    setStatus(QCoreApplication::translate("HomeHubViewModel", "Terminal started in: %1").arg(path));
+                    reportStarted();
                     return;
                 }
             }
         }
+#endif
 
         const QString err = QCoreApplication::translate("HomeHubViewModel", "No terminal emulator found on the system.");
         setLastError(err);

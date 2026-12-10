@@ -19,6 +19,7 @@ namespace gf::desktop
         Q_OBJECT
 
         Q_PROPERTY(bool isBusy READ isBusy NOTIFY isBusyChanged)
+        Q_PROPERTY(QString lastCommittedRepoPath READ lastCommittedRepoPath NOTIFY commitSucceeded)
 
     public:
         /// Standalone: owns a private executor.
@@ -32,6 +33,7 @@ namespace gf::desktop
         Q_INVOKABLE void setCommitMessage(const QString& msg);
 
         [[nodiscard]] bool isBusy() const noexcept { return m_isBusy; }
+        [[nodiscard]] QString lastCommittedRepoPath() const { return m_lastCommittedRepoPath; }
 
         // Asynchronous (commit hooks may take seconds): returns whether the commit was started.
         // The outcome arrives with commitSucceeded().
@@ -45,11 +47,14 @@ namespace gf::desktop
         void isBusyChanged();
 
         void commitSucceeded(const QString& commitSha, const QString& summary);
+        /// The commit was refused (hook, missing identity, index.lock...): `message` is translated.
+        void commitFailed(const QString& message);
 
     private:
         gf::git::bl::GitStagingService& m_stagingService;
 
         QString m_commitMessage;
+        QString m_lastCommittedRepoPath;
         bool m_isBusy = false;
 
         SerialGitExecutor* m_executor = nullptr;

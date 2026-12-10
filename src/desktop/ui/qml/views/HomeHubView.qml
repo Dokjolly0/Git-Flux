@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Item {
     id: root
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
 
     readonly property var homeHubVmRef: (typeof homeHubVm !== "undefined") ? homeHubVm : null
 
@@ -579,7 +580,7 @@ Item {
                 }
 
                 Text {
-                    text: qsTr("Git Flux v0.2.0 • C++23 Local-First architecture")
+                    text: qsTr("Git Flux v%1 • C++23 Local-First architecture").arg(Qt.application.version)
                     color: fluxTheme.textPlaceholder
                     font.pixelSize: 11
                 }

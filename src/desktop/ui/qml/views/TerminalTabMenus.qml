@@ -73,7 +73,7 @@ Item {
                 readonly property bool isCurrentShell: Boolean(modelData && modelData.id === tabContextMenu.targetTabShellId)
                 objectName: modelData ? ("tabMenuShell_" + modelData.id) : ""
                 iconName: isCurrentShell ? "check" : "terminal"
-                text: "Shell: " + (modelData ? modelData.displayName : "")
+                text: qsTr("Shell: %1").arg(modelData ? modelData.displayName : "")
                 font.pixelSize: 11
                 font.bold: isCurrentShell
                 onClicked: {

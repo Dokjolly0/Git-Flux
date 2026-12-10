@@ -3,7 +3,10 @@
 #include "desktop/qml/smooth_scroll_registry.hpp"
 #include "desktop/qml/ui_utils.hpp"
 
+#include <QDirIterator>
+#include <QFile>
 #include <QPointingDevice>
+#include <QRegularExpression>
 #include <QWheelEvent>
 
 namespace ui = gf::desktop::ui_utils;
@@ -14,7 +17,10 @@ TEST_CASE("UiUtils path helpers", "[ui][utils]")
     {
         CHECK(ui::urlToLocalPath(QStringLiteral("file:///D:/Projects/my%20repo")) == QStringLiteral("D:/Projects/my repo"));
         CHECK(ui::urlToLocalPath(QStringLiteral("file:///home/alex/x")) == QStringLiteral("/home/alex/x"));
-        CHECK(ui::urlToLocalPath(QStringLiteral("file://server/share")) == QStringLiteral("server/share"));
+        CHECK(ui::urlToLocalPath(QStringLiteral("file://server/share")) == QStringLiteral("//server/share"));
+        CHECK(ui::urlToLocalPath(QStringLiteral("file:///D:/C%23%20%25/x")) == QStringLiteral("D:/C# %/x"));
+        CHECK(ui::urlToLocalPath(QStringLiteral("file://D:/x y")) == QStringLiteral("D:/x y"));
+        CHECK(ui::urlToLocalPath(QStringLiteral(R"(file://C:\Users\x)")) == QStringLiteral(R"(C:\Users\x)"));
         CHECK(ui::urlToLocalPath(QStringLiteral("D:/plain")) == QStringLiteral("D:/plain"));
     }
 
@@ -23,6 +29,13 @@ TEST_CASE("UiUtils path helpers", "[ui][utils]")
         CHECK(ui::localPathToUrl(QStringLiteral("D:\\Projects\\x")) == QStringLiteral("file:///D:/Projects/x"));
         CHECK(ui::localPathToUrl(QStringLiteral("/home/alex")) == QStringLiteral("file:///home/alex"));
         CHECK(ui::localPathToUrl(QString()).isEmpty());
+        CHECK(ui::localPathToUrl(QStringLiteral("D:/My Projects/C#")) == QStringLiteral("file:///D:/My%20Projects/C%23"));
+        CHECK(ui::localPathToUrl(QStringLiteral(R"(\\server\share)")) == QStringLiteral("file://server/share"));
+        // Round trip, including characters that are special in URLs
+        for (const auto& p : {QStringLiteral("D:/a b/c#d/e%f"), QStringLiteral("/home/x y"), QStringLiteral("D:/caff\u00e8")})
+        {
+            CHECK(ui::urlToLocalPath(ui::localPathToUrl(p)) == p);
+        }
     }
 
     SECTION("getDirectory / getFilename with both separators")
@@ -159,4 +172,62 @@ TEST_CASE("SmoothWheelScroller registers in the C++ registry and scrolls on a to
     }
     wheel(QPoint(0, 0), Qt::ScrollEnd);
     CHECK(QTest::qWaitFor([&]() { return list->property("contentY").toReal() > 50.0; }, 2000));
+}
+
+TEST_CASE("QML converts file URLs only through UiUtils", "[ui][utils][qml]")
+{
+    // Hand-made conversions ("file://" + path, url.substring(7)) broke Windows drives, UNC paths and
+    // percent-encoded characters in the folder pickers; UiUtils.urlToLocalPath / localPathToUrl handle them.
+    const auto qmlDir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml";
+    int scanned = 0;
+    QDirIterator it(QString::fromStdString(qmlDir.string()), {QStringLiteral("*.qml"), QStringLiteral("*.js")},
+                    QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString text = QString::fromUtf8(file.readAll());
+        ++scanned;
+        INFO(path.toStdString());
+        CHECK_FALSE(text.contains(QLatin1String("\"file://")));
+    }
+    CHECK(scanned > 50);
+}
+
+TEST_CASE("QML files using Overlay or SplitHandle import QtQuick.Controls for Qt 6.4 compatibility",
+          "[ui][utils][qml]")
+{
+    // On Qt 6.4 (Ubuntu 24.04), `import QtQuick.Controls.Basic` alone does not expose the attached
+    // `Overlay` or `SplitHandle` types; files referencing them must also `import QtQuick.Controls`.
+    const auto qmlDir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml";
+    const QRegularExpression attachedRef(QStringLiteral(R"(\b(?:Overlay|SplitHandle)\.)"));
+    const QRegularExpression controlsImport(QStringLiteral(R"(^\s*import\s+QtQuick\.Controls\s*$)"),
+                                            QRegularExpression::MultilineOption);
+    int checked = 0;
+    QDirIterator it(QString::fromStdString(qmlDir.string()), {QStringLiteral("*.qml")},
+                    QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString text = QString::fromUtf8(file.readAll());
+        QString stripped;
+        for (const QString& line : text.split(QLatin1Char('\n')))
+        {
+            const qsizetype commentPos = line.indexOf(QLatin1String("//"));
+            stripped += (commentPos >= 0 ? line.left(commentPos) : line);
+            stripped += QLatin1Char('\n');
+        }
+        if (attachedRef.match(stripped).hasMatch())
+        {
+            ++checked;
+            INFO(path.toStdString());
+            CHECK(controlsImport.match(stripped).hasMatch());
+        }
+    }
+    CHECK(checked >= 25);
 }

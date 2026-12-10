@@ -97,4 +97,21 @@ QtObject {
     readonly property int fontSection: 15
     readonly property int fontBody: 13
     readonly property int fontCaption: 11
+
+    // ---- Readability (WCAG 2 contrast) ----
+    function _channel(c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    function luminance(c) { return 0.2126 * _channel(c.r) + 0.7152 * _channel(c.g) + 0.0722 * _channel(c.b); }
+
+    // `fg` when it reads on `bg` (>= 3:1, bold UI labels), otherwise white or near-black, whichever reads
+    // better. A translucent `bg` is composed over surfaceElevated.
+    function readableOn(fg, bg) {
+        const a = bg.a;
+        const s = surfaceElevated;
+        const bgLum = a >= 1 ? luminance(bg)
+            : luminance(Qt.rgba(bg.r * a + s.r * (1 - a), bg.g * a + s.g * (1 - a), bg.b * a + s.b * (1 - a), 1));
+        const ratio = function (l1, l2) { return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+        if (ratio(luminance(fg), bgLum) >= 3.0) return fg;
+        // #0B1120 has luminance ~0.0056
+        return ratio(1.0, bgLum) >= ratio(0.0056, bgLum) ? "#FFFFFF" : "#0B1120";
+    }
 }

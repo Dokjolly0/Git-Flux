@@ -1,4 +1,6 @@
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "desktop/services/author_avatar_helper.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
@@ -108,6 +110,16 @@ namespace gf::desktop
             {
                 onFsDebouncedBatch(batch);
             });
+        }
+    }
+
+    WorkspaceSessionViewModel::~WorkspaceSessionViewModel()
+    {
+        // The watcher service outlives this view model: unregister (waits for a batch in flight) so its
+        // thread never calls into a destroyed object
+        if (m_watcherService)
+        {
+            m_watcherService->setBatchCallback(nullptr);
         }
     }
 
@@ -403,6 +415,7 @@ namespace gf::desktop
             m_activeTabIndex = -1;
             m_workingTree.refresh({});
             m_diffViewer.clear();
+            m_commitDiffViewer.clear();
             m_branchManager.setRepositoryPath({});
             emit activeTabChanged();
             return;
@@ -437,15 +450,13 @@ namespace gf::desktop
 
         const workspaces::bo::WorkspaceId wsId{m_currentWorkspaceId.toStdString()};
         auto sessionRes = m_workspaceService.loadOrCreateSession(wsId);
-        workspaces::bo::WorkspaceSession session{};
-        if (sessionRes)
+        if (!sessionRes)
         {
-            session = *sessionRes;
+            // The stored session could not be read (busy database...): writing a fresh one would drop its
+            // other state; the next save tries again
+            return;
         }
-        else
-        {
-            session.schemaVersion = 1;
-        }
+        workspaces::bo::WorkspaceSession session = std::move(*sessionRes);
 
         session.workspaceId = wsId;
         session.openedRepositoryIds.clear();
@@ -532,7 +543,7 @@ namespace gf::desktop
                 resolvedName = QString::fromStdString((*repoRes)->displayName);
                 if (resolvedPath.isEmpty())
                 {
-                    resolvedPath = QString::fromStdString((*repoRes)->localPath.string());
+                    resolvedPath = pathToQString((*repoRes)->localPath);
                 }
             }
         }
@@ -540,7 +551,7 @@ namespace gf::desktop
         if (resolvedName.isEmpty() && !resolvedPath.isEmpty())
         {
             resolvedName =
-                QString::fromStdString(std::filesystem::path(resolvedPath.toStdString()).filename().string());
+                pathToQString(qStringToPath(resolvedPath).filename());
         }
 
         SessionTabItem newItem{
@@ -556,7 +567,7 @@ namespace gf::desktop
         if (m_watcherService && !resolvedPath.isEmpty())
         {
             [[maybe_unused]] auto res = m_watcherService->startWatching(
-                std::filesystem::path(resolvedPath.toStdString()));
+                qStringToPath(resolvedPath));
         }
     }
 
@@ -583,7 +594,7 @@ namespace gf::desktop
     {
         if (m_watcherService && !tab.path.isEmpty())
         {
-            [[maybe_unused]] auto res = m_watcherService->stopWatching(std::filesystem::path(tab.path.toStdString()));
+            [[maybe_unused]] auto res = m_watcherService->stopWatching(qStringToPath(tab.path));
         }
         if (m_terminalVm)
         {
@@ -816,6 +827,73 @@ namespace gf::desktop
                 m_pendingTabDigit = 0;
                 emit tabNumberModeChanged();
             });
+            m_diffViewer.setMaxDiffLines(m_settings->diffMaxLines());
+            m_commitDiffViewer.setMaxDiffLines(m_settings->diffMaxLines());
+            connect(m_settings, &SettingsViewModel::diffMaxLinesChanged, this, [this](int lines)
+            {
+                m_diffViewer.setMaxDiffLines(lines);
+                m_commitDiffViewer.setMaxDiffLines(lines);
+            });
+
+            // Diff defaults: applied now and whenever the user changes them in the settings.
+            const auto applyDiffDefaults = [this](auto&& apply)
+            {
+                apply(m_diffViewer);
+                apply(m_commitDiffViewer);
+            };
+            const auto applyContext = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([lines = m_settings->diffDefaultContextLines()](DiffViewModel& vm)
+                {
+                    vm.setDefaultContextLines(lines);
+                });
+            };
+            const auto applyViewMode = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([mode = m_settings->diffDefaultViewMode()](DiffViewModel& vm)
+                {
+                    vm.setDefaultViewMode(mode);
+                });
+            };
+            const auto applyWrap = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([code = m_settings->diffWrapCode(), md = m_settings->diffWrapMarkdown()](DiffViewModel& vm)
+                {
+                    vm.setDefaultWrap(code, md);
+                });
+            };
+            const auto applyMarkdownPreview = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([on = m_settings->diffMarkdownPreview()](DiffViewModel& vm)
+                {
+                    vm.setDefaultMarkdownRendered(on);
+                });
+            };
+            const auto applySvgPreview = [this, applyDiffDefaults]()
+            {
+                applyDiffDefaults([on = m_settings->diffSvgPreview()](DiffViewModel& vm)
+                {
+                    vm.setDefaultRichPreviewRendered(on);
+                });
+            };
+            applyContext();
+            applyViewMode();
+            applyWrap();
+            applyMarkdownPreview();
+            applySvgPreview();
+            connect(m_settings, &SettingsViewModel::diffDefaultContextLinesChanged, this, applyContext);
+            connect(m_settings, &SettingsViewModel::diffDefaultViewModeChanged, this, applyViewMode);
+            connect(m_settings, &SettingsViewModel::diffWrapCodeChanged, this, applyWrap);
+            connect(m_settings, &SettingsViewModel::diffWrapMarkdownChanged, this, applyWrap);
+            connect(m_settings, &SettingsViewModel::diffMarkdownPreviewChanged, this, applyMarkdownPreview);
+            connect(m_settings, &SettingsViewModel::diffSvgPreviewChanged, this, applySvgPreview);
+            AuthorAvatarHelper::setOnlineAvatarsEnabled(m_settings->onlineAvatarLookup());
+            m_branchManager.commitHistory()->setOnlineAvatarLookup(m_settings->onlineAvatarLookup());
+            connect(m_settings, &SettingsViewModel::onlineAvatarLookupChanged, this, [this](const bool on)
+            {
+                AuthorAvatarHelper::setOnlineAvatarsEnabled(on);
+                m_branchManager.commitHistory()->setOnlineAvatarLookup(on);
+            });
         }
         emit tabNumberModeChanged();
     }
@@ -918,7 +996,7 @@ namespace gf::desktop
                 if (!tab.path.isEmpty())
                 {
                     [[maybe_unused]] auto res = m_watcherService->stopWatching(
-                        std::filesystem::path(tab.path.toStdString()));
+                        qStringToPath(tab.path));
                 }
             }
         }

@@ -95,6 +95,24 @@ namespace gf::git::bl
     }
 
     std::expected<bo::FileDiff, ports::GitOpsError>
+    GitDiffService::getCommitLineRangeDiff(const std::filesystem::path& repoPath,
+                                           const std::string& commitSha,
+                                           const std::string& filePath,
+                                           const int startLine,
+                                           const int endLine) const
+    {
+        if (auto validRepo = validateRepoPath(repoPath, "diff"); !validRepo)
+        {
+            return std::unexpected(validRepo.error());
+        }
+        if (auto validPath = validateRelativeFilePath(filePath, "diff"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+        return m_gitOps.getCommitLineRangeDiff(repoPath, commitSha, filePath, startLine, endLine);
+    }
+
+    std::expected<bo::FileDiff, ports::GitOpsError>
     GitDiffService::getCommitRangeFileDiff(const std::filesystem::path& repoPath,
                                            const std::string& baseRevision,
                                            const std::string& headSha,

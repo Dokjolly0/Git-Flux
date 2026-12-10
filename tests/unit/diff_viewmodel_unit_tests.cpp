@@ -47,6 +47,7 @@ TEST_CASE (
 "[desktop][viewmodels]"
 )
  {
+    ensureQtApp(); // loadDiff finishes through the event loop: do not rely on an earlier test creating the app
     MockFullGitOps mockOps;
     gf::git::bl::GitDiffService diffService(mockOps);
 
@@ -55,9 +56,9 @@ TEST_CASE (
     CHECK(diffVm.viewMode() == "split");
     CHECK(diffVm.isEmpty());
     CHECK_FALSE(diffVm.isBinary());
-    CHECK(diffVm.splitLines().isEmpty());
-    CHECK(diffVm.hunks().isEmpty());
-    CHECK(diffVm.blameLines().isEmpty());
+    CHECK(diffVm.splitModel()->rowCount() == 0);
+    CHECK(diffVm.hunksModel()->rowCount() == 0);
+    CHECK(diffVm.blameModel()->rowCount() == 0);
 
     QSignalSpy modeSpy(&diffVm, &DiffViewModel::viewModeChanged);
 
@@ -297,18 +298,24 @@ TEST_CASE (
     CHECK(applyMs < 25); // highlighting and row building ran on the worker (~40 ms when inline)
 
     auto* model = diffVm.linesModel();
-    CHECK(diffVm.hunks().size() == 50);
-    CHECK(diffVm.splitLines().size() > 50);
+    auto* splitModel = diffVm.splitModel();
+    auto* hunkModel = diffVm.hunksModel();
+    CHECK(hunkModel->hunkCount() == 50);
+    CHECK(hunkModel->rowCount() == 5100); // 50 headers + 5000 lines + 50 footers
+    CHECK(splitModel->rowCount() > 50);
     CHECK(model->rowCount() == 5050); // 50 headers + 5000 lines
     CHECK(model->data(model->index(0, 0), DiffLineListModel::LineKindRole).toString() == "header");
 
-    // Inline and split views share the same highlighted text (highlighted once)
+    // Inline, split, and hunk views share the same on-demand highlighted text (both Rich HTML and StyledText)
     const auto inlineRich = model->data(model->index(1, 0), DiffLineListModel::RichContentRole).toString();
+    const auto inlineStyled = model->data(model->index(1, 0), DiffLineListModel::StyledContentRole).toString();
     CHECK(inlineRich.contains("<span"));
-    const auto firstHunkLines = diffVm.hunks().at(0).toMap().value("lines").toList();
-    CHECK(firstHunkLines.at(0).toMap().value("richContent").toString() == inlineRich);
-    const auto firstSplitRow = diffVm.splitLines().at(1).toMap(); // row 0 is the hunk header
-    CHECK(firstSplitRow.value("leftRichContent").toString() == inlineRich);
+    CHECK(inlineStyled.contains("<font color="));
+    CHECK(hunkModel->data(hunkModel->index(0, 0), HunkDiffListModel::RowTypeRole).toString() == "cardHeader");
+    CHECK(hunkModel->data(hunkModel->index(1, 0), HunkDiffListModel::RichContentRole).toString() == inlineRich);
+    CHECK(hunkModel->data(hunkModel->index(1, 0), HunkDiffListModel::StyledContentRole).toString() == inlineStyled);
+    CHECK(splitModel->data(splitModel->index(1, 0), SplitDiffListModel::LeftRichContentRole).toString() == inlineRich);
+    CHECK(splitModel->data(splitModel->index(1, 0), SplitDiffListModel::LeftStyledContentRole).toString() == inlineStyled);
     CHECK(diffVm.maxLineLength() > 50);
 
     SECTION("reloading an unchanged diff keeps the current view") {
@@ -326,21 +333,187 @@ TEST_CASE (
         REQUIRE(diffVm.waitForIdle());
         CHECK(loadedSpy.count() == 1);
         CHECK(model->rowCount() == 22);
-        CHECK(diffVm.hunks().size() == 2);
+        CHECK(hunkModel->hunkCount() == 2);
+        CHECK(hunkModel->rowCount() == 24); // 2 headers + 20 lines + 2 footers
     }
 
     SECTION("diffs over the render cap are truncated in every view") {
         mockOps.diffToReturn = makeLargeCppDiff(60, 100); // 6000 lines
         REQUIRE(diffVm.loadCommitFileDiff(QString::fromStdString(repo.string()), "abc123", "src/big_file.cpp"));
         REQUIRE(diffVm.waitForIdle());
-        CHECK(diffVm.hunks().size() == 50);
+        CHECK(diffVm.isTruncated());
+        CHECK(diffVm.totalDiffLines() == 6000);
+        CHECK(hunkModel->hunkCount() == 50);
         CHECK(model->rowCount() == 5051); // + truncation notice
         const auto notice = model->data(model->index(5050, 0), DiffLineListModel::ContentRole).toString();
         CHECK(notice.contains("truncated"));
-        CHECK(diffVm.splitLines().last().toMap().value("hunkHeader").toString().contains("truncated"));
+        const int lastSplitRow = splitModel->rowCount() - 1;
+        CHECK(splitModel->data(splitModel->index(lastSplitRow, 0), SplitDiffListModel::HunkHeaderRole).toString().contains("truncated"));
+        const int lastHunkRow = hunkModel->rowCount() - 1;
+        CHECK(hunkModel->data(hunkModel->index(lastHunkRow, 0), HunkDiffListModel::HeaderTextRole).toString().contains("truncated"));
+    }
+
+    SECTION("custom and unlimited maxDiffLines control truncation dynamically") {
+        mockOps.diffToReturn = makeLargeCppDiff(60, 100); // 6000 lines
+        diffVm.setMaxDiffLines(200);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.maxDiffLines() == 200);
+        CHECK(diffVm.isTruncated());
+        CHECK(model->rowCount() == 203); // 2 headers + 200 lines + truncation notice
+
+        // Unlimited (0) loads all 6000 lines without truncation
+        diffVm.setMaxDiffLines(0);
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.maxDiffLines() == 0);
+        CHECK_FALSE(diffVm.isTruncated());
+        CHECK(model->rowCount() == 6060); // 60 headers + 6000 lines
+        CHECK(hunkModel->hunkCount() == 60);
+    }
+
+    SECTION("blame uses virtualized BlameLineListModel and releases memory when leaving blame mode") {
+        mockOps.blameToReturn.clear();
+        mockOps.blameToReturn.reserve(250);
+        for (int i = 0; i < 250; ++i)
+        {
+            mockOps.blameToReturn.push_back(gf::git::bo::BlameLine{
+                .commitSha = (i % 2 == 0) ? "aaaa1111bbbb2222" : "cccc3333dddd4444",
+                .shortSha = (i % 2 == 0) ? "aaaa111" : "cccc333",
+                .author = (i % 2 == 0) ? "Alice" : "Bob",
+                .authorEmail = (i % 2 == 0) ? "alice@example.com" : "bob@example.com",
+                .date = "2026-01-01",
+                .lineNumber = i + 1,
+                .content = "int value_" + std::to_string(i) + " = 42;"
+            });
+        }
+        diffVm.setViewMode("blame");
+        REQUIRE(diffVm.waitForIdle());
+        auto* blameModel = diffVm.blameModel();
+        REQUIRE(blameModel->rowCount() == 250);
+        CHECK(blameModel->data(blameModel->index(0, 0), BlameLineListModel::AuthorRole).toString() == "Alice");
+        CHECK(blameModel->data(blameModel->index(1, 0), BlameLineListModel::AuthorRole).toString() == "Bob");
+        CHECK(blameModel->data(blameModel->index(0, 0), BlameLineListModel::StyledContentRole).toString().contains("<font color="));
+        CHECK(diffVm.extractSelectedText("blame", 0, 0, 0, 100) == "int value_0 = 42;");
+
+        // Leaving blame mode immediately frees blame rows
+        diffVm.setViewMode("split");
+        CHECK(blameModel->rowCount() == 0);
     }
 
     std::error_code ec;
     std::filesystem::remove_all(repo, ec);
 }
 
+
+TEST_CASE("DiffViewModel - selection to line history range, restricted diff and highlight", "[desktop][viewmodels][linehistory]")
+{
+    ensureQtApp();
+    MockFullGitOps mockOps;
+    gf::git::bl::GitDiffService diffService(mockOps);
+    DiffViewModel diffVm(diffService);
+    const QString repoPath = QString::fromStdString(std::filesystem::temp_directory_path().string());
+
+    gf::git::bo::DiffHunk hunk;
+    hunk.header = "@@ -1,3 +1,4 @@";
+    hunk.oldStartLine = 1;
+    hunk.oldCount = 3;
+    hunk.newStartLine = 1;
+    hunk.newCount = 4;
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 1, .newLineNumber = 1, .content = "a"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 2, .content = "old"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 2, .content = "new1"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Addition, .newLineNumber = 3, .content = "new2"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Context, .oldLineNumber = 3, .newLineNumber = 4, .content = "z"});
+    mockOps.diffToReturn = gf::git::bo::FileDiff{.oldPath = "old.cpp", .newPath = "main.cpp", .isRenamed = true, .hunks = {hunk}};
+
+    const auto range = [](const QVariantMap& m)
+    {
+        return m.value("path").toString() + ":" + m.value("startLine").toString() + "-" + m.value("endLine").toString()
+            + "@" + m.value("revision").toString();
+    };
+
+    SECTION("a commit's diff: new lines from the commit, removed lines from its parent")
+    {
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        // Inline rows: 0 header, 1 a, 2 old, 3 new1, 4 new2, 5 z
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 4)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("inline", 4, 2)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@abc^");
+        CHECK(range(diffVm.selectionLineRange("split-left", 1, 4)) == "old.cpp:1-3@abc^");
+        CHECK(range(diffVm.selectionLineRange("split-right", 2, 3)) == "main.cpp:2-3@abc");
+        CHECK(range(diffVm.selectionLineRange("hunk", 2, 3, 0)) == "main.cpp:2-3@abc");
+        CHECK(diffVm.selectionLineRange("inline", 0, 0).value("error").toString() == "noHistory"); // header only
+
+        mockOps.blameToReturn = {
+            {.commitSha = "1", .shortSha = "1", .lineNumber = 7, .content = "x"},
+            {.commitSha = "1", .shortSha = "1", .lineNumber = 8, .content = "y"}};
+        REQUIRE(diffVm.loadBlame(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("blame", 0, 1)) == "main.cpp:7-8@abc");
+    }
+
+    SECTION("a range diff: removed lines come from the range base")
+    {
+        REQUIRE(diffVm.loadCommitRangeFileDiff(repoPath, "base", "head", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@base");
+        CHECK(range(diffVm.selectionLineRange("inline", 3, 3)) == "main.cpp:2-2@head");
+    }
+
+    SECTION("working tree: index line numbers, uncommitted lines have no history")
+    {
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 1, 4)) == "main.cpp:1-2@INDEX");
+        CHECK(diffVm.selectionLineRange("inline", 3, 4).value("error").toString() == "noHistory");
+
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "staged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(range(diffVm.selectionLineRange("inline", 3, 4)) == "main.cpp:2-3@INDEX");
+        CHECK(range(diffVm.selectionLineRange("inline", 2, 2)) == "old.cpp:2-2@HEAD");
+
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "untracked"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.selectionLineRange("inline", 1, 4).value("error").toString() == "noHistory");
+    }
+
+    SECTION("restricted diff: kept by reloads, no context lines asked")
+    {
+        REQUIRE(diffVm.loadCommitLineRangeDiff(repoPath, "abc", "main.cpp", 10, 20));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isLineRangeDiff());
+        CHECK(mockOps.lastLineRangeStart == 10);
+        CHECK(mockOps.lastLineRangeEnd == 20);
+        CHECK(diffVm.currentRevision() == "abc");
+
+        diffVm.setMaxDiffLines(4000); // reloads the current diff
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.isLineRangeDiff());
+        CHECK(mockOps.lineRangeDiffCalls == 2);
+        CHECK(mockOps.commitFileDiffCalls == 0);
+
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK_FALSE(diffVm.isLineRangeDiff());
+    }
+
+    SECTION("highlighted block: first row in every view, cleared with the diff")
+    {
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        QSignalSpy spy(&diffVm, &DiffViewModel::highlightRangeChanged);
+        CHECK(diffVm.firstHighlightedRow("inline") == -1);
+        diffVm.setHighlightRange(3, 4);
+        CHECK(spy.count() == 1);
+        CHECK(diffVm.highlightStartLine() == 3);
+        CHECK(diffVm.firstHighlightedRow("inline") == 4);  // new2
+        CHECK(diffVm.firstHighlightedRow("split") == 3);   // row of (filler | new2)
+        CHECK(diffVm.firstHighlightedRow("hunk") >= 0);
+        diffVm.setHighlightRange(2, 1); // invalid: cleared
+        CHECK(diffVm.highlightStartLine() == 0);
+        diffVm.setHighlightRange(3, 4);
+        diffVm.clear();
+        CHECK(diffVm.highlightStartLine() == 0);
+        CHECK(diffVm.firstHighlightedRow("inline") == -1);
+    }
+}

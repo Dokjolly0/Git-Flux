@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
@@ -6,7 +7,7 @@ import GitFlux.Native
 
 Item {
     id: menusRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var sessionVm: null
@@ -257,9 +258,7 @@ Item {
             destructive: true
             text: qsTr("Discard all local changes")
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.sessionVm) menusRoot.sessionVm.discardAllWorkingTreeChanges();
-            }
+            onClicked: discardAllConfirmDialog.open()
         }
 
         FluxMenuItem {
@@ -284,7 +283,7 @@ Item {
 
         FluxMenuItem {
             iconName: "stash-pop"
-            text: "Pop Stash (" + stashContextMenu.targetSelector + ")"
+            text: qsTr("Pop Stash (%1)").arg(stashContextMenu.targetSelector)
             font.pixelSize: 11
             font.bold: true
             onClicked: {
@@ -375,9 +374,9 @@ Item {
         FluxMenuItem {
             // Remote badges are checked out as their local branch (created with tracking if missing)
             iconName: "checkout"
-            text: "Checkout branch (" + (badgeContextMenu.badgeType === "remote"
+            text: qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"
                 ? badgeContextMenu.targetName.replace(/^[^\/]+\//, "")
-                : badgeContextMenu.targetName) + ")"
+                : badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
             font.pixelSize: 11
             onClicked: {
@@ -387,7 +386,7 @@ Item {
 
         FluxMenuItem {
             iconName: "checkout"
-            text: "Checkout tag (" + badgeContextMenu.targetName + ")"
+            text: qsTr("Checkout tag (%1)").arg(badgeContextMenu.targetName)
             visible: badgeContextMenu.badgeType === "tag"
             font.pixelSize: 11
             onClicked: {
@@ -602,6 +601,10 @@ Item {
 
         property string targetBranch: ""
 
+        // A rename whose result never arrives (the tab switched, the branch manager moved to another
+        // repository) must not block every later rename: closing the dialog forgets it
+        onClosed: menusRoot.pendingRenameOperationId = 0
+
         function openRenameBranch(name) {
             targetBranch = name;
             newBranchNameField.text = name;
@@ -691,7 +694,24 @@ Item {
 
         onConfirmed: {
             if (menusRoot.branchManager) menusRoot.branchManager.deleteBranch(targetBranch, false);
-            close();
+        }
+    }
+
+    // ==========================================
+    // DISCARD ALL LOCAL CHANGES CONFIRM DIALOG
+    // ==========================================
+    FluxConfirmDialog {
+        id: discardAllConfirmDialog
+        objectName: "discardAllConfirmDialog"
+        title: qsTr("Confirm discard")
+        headerText: qsTr("Discard all local changes")
+        messageText: qsTr("Every uncommitted change in the working tree is lost, including untracked files.")
+        confirmText: qsTr("Discard all")
+        destructive: true
+
+        onConfirmed: {
+            const vm = menusRoot.sessionVm;
+            if (vm && vm.workingTree && vm.activeRepoPath !== "") vm.workingTree.discardAll(vm.activeRepoPath);
         }
     }
 
@@ -715,7 +735,6 @@ Item {
 
         onConfirmed: {
             if (menusRoot.branchManager) menusRoot.branchManager.deleteTag(targetTag);
-            close();
         }
     }
 

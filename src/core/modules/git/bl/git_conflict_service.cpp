@@ -28,6 +28,11 @@ namespace gf::git::bl
             });
         }
 
+        if (auto validPath = validateRelativeFilePath(filePath, "conflict"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+
         return m_gitOps.getConflictFile(repoPath, filePath);
     }
 
@@ -61,6 +66,11 @@ namespace gf::git::bl
             });
         }
 
+        if (auto validPath = validateRelativeFilePath(filePath, "show"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+
         return m_gitOps.getFileStageContent(repoPath, filePath, stage);
     }
 
@@ -81,6 +91,11 @@ namespace gf::git::bl
                 .message = "The path of the file to resolve cannot be empty",
                 .command = "conflict-resolve"
             });
+        }
+
+        if (auto validPath = validateRelativeFilePath(options.filePath, "conflict-resolve"); !validPath)
+        {
+            return std::unexpected(validPath.error());
         }
 
         auto lock = RepositoryLockCoordinator::instance().acquire(repoPath);

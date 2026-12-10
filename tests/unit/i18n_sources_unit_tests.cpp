@@ -61,3 +61,38 @@ TEST_CASE("View models and services: no hard-coded Italian user-facing strings",
     INFO(offenders.join(QLatin1Char('\n')).toStdString());
     CHECK(offenders.isEmpty());
 }
+
+TEST_CASE("QML views: no hard-coded Italian user-facing strings", "[i18n]")
+{
+    const QRegularExpression italian(
+        QStringLiteral(R"re(\b(PRIMA|DOPO|VALORE|SOMMARIO DOCUMENTO|STASH SALVATI|URL API)\b)re"));
+    const QRegularExpression propLiteral(
+        QStringLiteral(R"re(\b(?:text|title|placeholderText|label)\s*:\s*"([^"]+)")re"));
+
+    QStringList offenders;
+    QDirIterator it(QString::fromStdString(desktopDir("ui/qml/views").string()),
+                    {QStringLiteral("*.qml")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        const QString path = it.next();
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        int lineNumber = 0;
+        while (!file.atEnd())
+        {
+            const QString line = QString::fromUtf8(file.readLine());
+            ++lineNumber;
+            auto matches = propLiteral.globalMatch(line);
+            while (matches.hasNext())
+            {
+                const QString text = matches.next().captured(1);
+                if (italian.match(text).hasMatch())
+                {
+                    offenders << QStringLiteral("%1:%2: %3").arg(QFileInfo(path).fileName()).arg(lineNumber).arg(text);
+                }
+            }
+        }
+    }
+    INFO(offenders.join(QLatin1Char('\n')).toStdString());
+    CHECK(offenders.isEmpty());
+}

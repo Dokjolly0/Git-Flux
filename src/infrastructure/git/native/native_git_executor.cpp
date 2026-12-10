@@ -2,9 +2,12 @@
 #include "infrastructure/process/native_process_utils.hpp"
 #include "core/shared/utf8_path.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <format>
+#include <functional>
 #include <thread>
 #include <vector>
 
@@ -20,6 +23,7 @@
 #include <cerrno>
 #include <csignal>
 #include <fcntl.h>
+#include <poll.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -142,10 +146,16 @@ namespace gf::infra::git
                 return true;
             }
 
-            void pumpReads()
+            void pumpReads(const std::chrono::steady_clock::time_point deadline,
+                           const std::atomic<bool>& cancelled)
             {
                 while (!eof && !pending)
                 {
+                    if (cancelled.load(std::memory_order_acquire) ||
+                        std::chrono::steady_clock::now() >= deadline)
+                    {
+                        break;
+                    }
                     ResetEvent(event.h);
                     DWORD bytesRead = 0;
                     if (const BOOL ok = ReadFile(pipe, buffer, sizeof(buffer), &bytesRead, &ov))
@@ -156,7 +166,7 @@ namespace gf::infra::git
                         }
                         else
                         {
-                            destination->append(buffer, bytesRead);
+                            if (destination) destination->append(buffer, bytesRead);
                             if (onChunk)
                             {
                                 onChunk(std::string_view(buffer, bytesRead));
@@ -177,7 +187,8 @@ namespace gf::infra::git
                 }
             }
 
-            void completePending()
+            void completePending(const std::chrono::steady_clock::time_point deadline,
+                                 const std::atomic<bool>& cancelled)
             {
                 if (!pending)
                 {
@@ -191,36 +202,32 @@ namespace gf::infra::git
                     eof = true;
                     return;
                 }
-                destination->append(buffer, bytesTransferred);
+                if (destination) destination->append(buffer, bytesTransferred);
                 if (onChunk)
                 {
                     onChunk(std::string_view(buffer, bytesTransferred));
                 }
-                pumpReads();
+                pumpReads(deadline, cancelled);
             }
 
-            void drainAfterProcessExit()
+            void cancelPendingRead()
             {
-                while (pending && WaitForSingleObject(event.h, 0) == WAIT_OBJECT_0)
+                if (!pending)
                 {
-                    completePending();
+                    return;
                 }
-                if (pending)
+                CancelIoEx(pipe, &ov);
+                DWORD bytesTransferred = 0;
+                if (GetOverlappedResult(pipe, &ov, &bytesTransferred, TRUE) && bytesTransferred > 0)
                 {
-                    CancelIoEx(pipe, &ov);
-                    DWORD bytesTransferred = 0;
-                    GetOverlappedResult(pipe, &ov, &bytesTransferred, TRUE);
-                    if (bytesTransferred > 0)
+                    if (destination) destination->append(buffer, bytesTransferred);
+                    if (onChunk)
                     {
-                        destination->append(buffer, bytesTransferred);
-                        if (onChunk)
-                        {
-                            onChunk(std::string_view(buffer, bytesTransferred));
-                        }
+                        onChunk(std::string_view(buffer, bytesTransferred));
                     }
-                    pending = false;
-                    eof = true;
                 }
+                pending = false;
+                eof = true;
             }
         };
 #endif
@@ -248,36 +255,39 @@ namespace gf::infra::git
                 {L"GIT_TERMINAL_PROMPT", L"GCM_INTERACTIVE", L"GIT_OPTIONAL_LOCKS", L"GIT_EDITOR", L"LC_ALL"});
         }
 
-        [[nodiscard]] std::wstring appendExtraEnvironment(std::wstring envBlock,
-                                                          const std::vector<std::pair<std::string, std::string>>& extra)
+
+        /// Ends git and everything it started (git-remote-https, ssh, credential helpers): TerminateProcess
+        /// alone left those running until their own timeout, holding the folder and the network.
+        void terminateGitTree(const HANDLE jobHandle, const HANDLE procHandle, const UINT exitCode) noexcept
         {
-            if (extra.empty()) return envBlock;
-            if (!envBlock.empty()) envBlock.pop_back();
-            for (const auto& [name, value] : extra)
+            if (jobHandle == nullptr || !TerminateJobObject(jobHandle, exitCode))
             {
-                envBlock.append(process::utf8ToWide(name));
-                envBlock.push_back(L'=');
-                envBlock.append(process::utf8ToWide(value));
-                envBlock.push_back(L'\0');
+                TerminateProcess(procHandle, exitCode);
             }
-            envBlock.push_back(L'\0');
-            return envBlock;
         }
 
-        void drainWin32AsyncPipes(const HANDLE procHandle,
-                                  const OverlappedPipePair& stdoutPipe,
-                                  const OverlappedPipePair& stderrPipe,
+        void drainWin32AsyncPipes(const HANDLE jobHandle,
+                                  const HANDLE procHandle,
                                   AsyncPipeChannel& outCh,
                                   AsyncPipeChannel& errCh,
                                   const std::chrono::steady_clock::time_point deadline,
+                                  const std::atomic<bool>& cancelled,
                                   gf::git::bo::GitProcessResult& result)
         {
-            outCh.pumpReads();
-            errCh.pumpReads();
+            outCh.pumpReads(deadline, cancelled);
+            errCh.pumpReads(deadline, cancelled);
 
             bool procExited = false;
+            auto postExitDeadline = deadline;
             while (!outCh.eof || !errCh.eof)
             {
+                if (cancelled.load(std::memory_order_acquire))
+                {
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
+                    break;
+                }
+
                 HANDLE waitHandles[3]{};
                 AsyncPipeChannel* waitChannels[3]{};
                 DWORD handleCount = 0;
@@ -302,44 +312,60 @@ namespace gf::infra::git
                 }
 
                 const auto now = std::chrono::steady_clock::now();
-                if (now >= deadline)
+                const auto effectiveDeadline = procExited ? postExitDeadline : deadline;
+                if (now >= effectiveDeadline)
                 {
-                    result.timedOut = true;
-                    TerminateProcess(procHandle, 124);
-                    CancelIo(stdoutPipe.parentRead.h);
-                    CancelIo(stderrPipe.parentRead.h);
+                    if (!procExited)
+                    {
+                        result.timedOut = true;
+                        terminateGitTree(jobHandle, procHandle, 124);
+                    }
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
+                    break;
+                }
+
+                if (handleCount == 0)
+                {
                     break;
                 }
 
                 const auto remainingMs =
-                    std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+                    std::chrono::duration_cast<std::chrono::milliseconds>(effectiveDeadline - now).count();
                 const DWORD waitRc = WaitForMultipleObjects(
-                    handleCount, waitHandles, FALSE, static_cast<DWORD>(remainingMs));
+                    handleCount, waitHandles, FALSE, static_cast<DWORD>(std::max<long long>(1, remainingMs)));
 
                 if (waitRc == WAIT_TIMEOUT)
                 {
-                    result.timedOut = true;
-                    TerminateProcess(procHandle, 124);
-                    CancelIo(stdoutPipe.parentRead.h);
-                    CancelIo(stderrPipe.parentRead.h);
+                    if (!procExited)
+                    {
+                        result.timedOut = true;
+                        terminateGitTree(jobHandle, procHandle, 124);
+                    }
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
                     break;
                 }
                 if (waitRc < WAIT_OBJECT_0 || waitRc >= WAIT_OBJECT_0 + handleCount)
                 {
+                    outCh.cancelPendingRead();
+                    errCh.cancelPendingRead();
                     break;
                 }
 
                 const DWORD signaledIdx = waitRc - WAIT_OBJECT_0;
                 if (signaledIdx == procHandleIndex)
                 {
+                    // Process exited: keep draining both pipes until ERROR_BROKEN_PIPE (eof) so
+                    // buffered stdout/stderr is never truncated by a kernel completion race.
+                    // Bound post-exit waiting only in case a grandchild unexpectedly held the pipe.
                     procExited = true;
-                    outCh.drainAfterProcessExit();
-                    errCh.drainAfterProcessExit();
-                    break;
+                    postExitDeadline = std::min(deadline, std::chrono::steady_clock::now() + std::chrono::milliseconds{500});
+                    continue;
                 }
                 if (waitChannels[signaledIdx])
                 {
-                    waitChannels[signaledIdx]->completePending();
+                    waitChannels[signaledIdx]->completePending(effectiveDeadline, cancelled);
                 }
             }
         }
@@ -355,6 +381,16 @@ namespace gf::infra::git
             using gf::git::bo::GitErrorKind;
             using gf::git::bo::GitExecutionError;
             using gf::git::bo::GitProcessResult;
+
+            if (stopToken.stop_requested())
+            {
+                GitProcessResult cancelledResult;
+                cancelledResult.exitCode = 130;
+                cancelledResult.cancelled = true;
+                cancelledResult.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return cancelledResult;
+            }
 
             OverlappedPipePair stdoutPipe;
             OverlappedPipePair stderrPipe;
@@ -418,16 +454,26 @@ namespace gf::infra::git
             const std::wstring workDirWide = command.workingDirectory.empty()
                                                  ? std::wstring{}
                                                  : command.workingDirectory.wstring();
-            std::wstring envBlock = appendExtraEnvironment(baseEnvBlock, command.extraEnvironment);
+            // Per-command variables (HTTPS credential helper) replace inherited ones and keep the block
+            // sorted; the copy holding them is wiped once the child has its own environment.
+            const bool hasExtraEnv = !command.extraEnvironment.empty();
+            std::wstring envBlock = hasExtraEnv
+                ? process::mergeWindowsEnvironmentBlock(baseEnvBlock, command.extraEnvironment)
+                : baseEnvBlock;
 
             PROCESS_INFORMATION pi{};
-            const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT |
+            // Started suspended and put in its own job before it runs, so that a cancel or a timeout can end
+            // the whole tree. No KILL_ON_JOB_CLOSE: daemons git starts on purpose (fsmonitor) survive a
+            // normal exit.
+            ScopedHandle job(CreateJobObjectW(nullptr, nullptr));
+            const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED |
                 (hasAttrList ? EXTENDED_STARTUPINFO_PRESENT : 0);
             const BOOL spawned = CreateProcessW(
                 exeWide.c_str(), cmdLine.data(), nullptr, nullptr, TRUE, creationFlags, envBlock.data(),
                 workDirWide.empty() ? nullptr : workDirWide.c_str(), &siEx.StartupInfo, &pi);
 
             if (hasAttrList) DeleteProcThreadAttributeList(attrList);
+            if (hasExtraEnv) process::secureWipe(envBlock);
             stdoutPipe.childWrite.reset();
             stderrPipe.childWrite.reset();
             nulInput.reset();
@@ -442,29 +488,35 @@ namespace gf::infra::git
 
             ScopedHandle procHandle(pi.hProcess);
             ScopedHandle threadHandle(pi.hThread);
+            // Nested jobs may be refused (old Windows, a parent job without nesting): then only git is killed
+            if (job.h != nullptr && !AssignProcessToJobObject(job.h, procHandle.h)) job.reset();
+            ResumeThread(threadHandle.h);
 
             GitProcessResult result;
             std::atomic cancelledFlag{false};
             std::stop_callback stopCb(stopToken, [&]() noexcept
             {
                 cancelledFlag.store(true, std::memory_order_release);
-                TerminateProcess(procHandle.h, 130);
+                terminateGitTree(job.h, procHandle.h, 130);
+                CancelIoEx(stdoutPipe.parentRead.h, nullptr);
+                CancelIoEx(stderrPipe.parentRead.h, nullptr);
             });
 
             AsyncPipeChannel outCh;
             AsyncPipeChannel errCh;
-            if (!outCh.init(stdoutPipe.parentRead.h, &result.stdoutBytes, command.onStdoutChunk) ||
+            if (!outCh.init(stdoutPipe.parentRead.h, command.captureStdout ? &result.stdoutBytes : nullptr,
+                            command.onStdoutChunk) ||
                 !errCh.init(stderrPipe.parentRead.h, &result.stderrBytes, command.onStderrChunk))
             {
-                TerminateProcess(procHandle.h, 1);
+                terminateGitTree(job.h, procHandle.h, 1);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
                     .message = "Overlapped events initialization failed"
                 });
             }
 
-            drainWin32AsyncPipes(procHandle.h, stdoutPipe, stderrPipe, outCh, errCh,
-                                 startClock + command.timeout, result);
+            drainWin32AsyncPipes(job.h, procHandle.h, outCh, errCh,
+                                 startClock + command.timeout, cancelledFlag, result);
 
             WaitForSingleObject(procHandle.h, 5000);
             DWORD exitCode = 0;
@@ -476,28 +528,59 @@ namespace gf::infra::git
             return result;
         }
 #else
-        [[nodiscard]] std::vector<std::string> buildLinuxEnvironment(const bool noOptionalLocks)
+        /// Per-command variables go through the same map as the defaults: a duplicate replaces the inherited
+        /// value (getenv reads the first occurrence, so an appended override would be ignored).
+        [[nodiscard]] std::vector<std::string> buildLinuxEnvironment(
+            const bool noOptionalLocks, const std::vector<std::pair<std::string, std::string>>& extra)
         {
+            auto overrides = gitEnvOverrides(noOptionalLocks);
+            overrides.insert(overrides.end(), extra.begin(), extra.end());
             return process::buildPosixEnvironment(
-                gitEnvOverrides(noOptionalLocks),
-                {"GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_OPTIONAL_LOCKS", "GIT_EDITOR", "LC_ALL"});
+                overrides, {"GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_OPTIONAL_LOCKS", "GIT_EDITOR", "LC_ALL"});
         }
 
-        void drainPosixPipe(const int fd,
-                            std::string& target,
-                            const std::function<void(std::string_view)>& onChunk)
+        void setPosixCloExec(const int fd) noexcept
         {
-            char buf[8192];
-            ssize_t n = 0;
-            while ((n = ::read(fd, buf, sizeof(buf))) > 0)
+            const int flags = ::fcntl(fd, F_GETFD);
+            if (flags >= 0) ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+        }
+
+        void setPosixNonBlock(const int fd) noexcept
+        {
+            const int flags = ::fcntl(fd, F_GETFL);
+            if (flags >= 0) ::fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+        }
+
+        void terminatePosixProcessGroup(const pid_t childPid, int& statusOut, bool& reapedOut) noexcept
+        {
+            ::kill(-childPid, SIGTERM);
+            const auto graceDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{200};
+            while (std::chrono::steady_clock::now() < graceDeadline)
             {
-                target.append(buf, static_cast<std::size_t>(n));
-                if (onChunk)
+                if (!reapedOut && ::waitpid(childPid, &statusOut, WNOHANG) == childPid)
                 {
-                    onChunk(std::string_view(buf, static_cast<std::size_t>(n)));
+                    reapedOut = true;
                 }
+                // Stop waiting early only once both git and any helper (e.g. git-remote-https) have exited.
+                if (reapedOut && ::kill(-childPid, 0) != 0 && errno == ESRCH)
+                {
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{15});
             }
-            ::close(fd);
+            ::kill(-childPid, SIGKILL);
+            if (!reapedOut)
+            {
+                while (::waitpid(childPid, &statusOut, 0) < 0 && errno == EINTR)
+                {
+                }
+                reapedOut = true;
+            }
+            const auto killDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{500};
+            while (::kill(-childPid, 0) == 0 && std::chrono::steady_clock::now() < killDeadline)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            }
         }
 
         [[nodiscard]] std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
@@ -512,15 +595,36 @@ namespace gf::infra::git
             using gf::git::bo::GitExecutionError;
             using gf::git::bo::GitProcessResult;
 
+            if (stopToken.stop_requested())
+            {
+                GitProcessResult cancelledResult;
+                cancelledResult.exitCode = 130;
+                cancelledResult.cancelled = true;
+                cancelledResult.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return cancelledResult;
+            }
+
             int outPipe[2]{-1, -1};
             int errPipe[2]{-1, -1};
             if (::pipe(outPipe) != 0 || ::pipe(errPipe) != 0)
             {
+                if (outPipe[0] >= 0) ::close(outPipe[0]);
+                if (outPipe[1] >= 0) ::close(outPipe[1]);
+                if (errPipe[0] >= 0) ::close(errPipe[0]);
+                if (errPipe[1] >= 0) ::close(errPipe[1]);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
                     .message = "pipe() failed"
                 });
             }
+
+            setPosixCloExec(outPipe[0]);
+            setPosixCloExec(outPipe[1]);
+            setPosixCloExec(errPipe[0]);
+            setPosixCloExec(errPipe[1]);
+            setPosixNonBlock(outPipe[0]);
+            setPosixNonBlock(errPipe[0]);
 
             posix_spawn_file_actions_t actions;
             ::posix_spawn_file_actions_init(&actions);
@@ -531,6 +635,12 @@ namespace gf::infra::git
             ::posix_spawn_file_actions_addclose(&actions, outPipe[1]);
             ::posix_spawn_file_actions_addclose(&actions, errPipe[0]);
             ::posix_spawn_file_actions_addclose(&actions, errPipe[1]);
+
+            // Place git in its own process group so cancel/timeout terminates git AND helpers (e.g. git-remote-https).
+            posix_spawnattr_t attr;
+            ::posix_spawnattr_init(&attr);
+            ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            ::posix_spawnattr_setpgroup(&attr, 0);
 
             std::vector<std::string> argvStorage;
             argvStorage.reserve(fullArgs.size() + 3);
@@ -547,20 +657,21 @@ namespace gf::infra::git
             for (auto& s : argvStorage) argvPtrs.push_back(s.data());
             argvPtrs.push_back(nullptr);
 
-            std::vector<std::string> envStorage = buildLinuxEnvironment(noOptionalLocks);
-            for (const auto& [name, value] : command.extraEnvironment)
-            {
-                envStorage.emplace_back(name + "=" + value);
-            }
+            std::vector<std::string> envStorage = buildLinuxEnvironment(noOptionalLocks, command.extraEnvironment);
             std::vector<char*> envPtrs;
             envPtrs.reserve(envStorage.size() + 1);
             for (auto& s : envStorage) envPtrs.push_back(s.data());
             envPtrs.push_back(nullptr);
 
             pid_t pid = 0;
-            const int spawnRc = ::posix_spawn(&pid, gitExecutablePath.c_str(), &actions, nullptr,
+            const int spawnRc = ::posix_spawn(&pid, gitExecutablePath.c_str(), &actions, &attr,
                                               argvPtrs.data(), envPtrs.data());
             ::posix_spawn_file_actions_destroy(&actions);
+            ::posix_spawnattr_destroy(&attr);
+            if (!command.extraEnvironment.empty())
+            {
+                for (auto& entry : envStorage) process::secureWipe(entry);
+            }
             ::close(outPipe[1]);
             ::close(errPipe[1]);
 
@@ -579,20 +690,157 @@ namespace gf::infra::git
             std::stop_callback stopCb(stopToken, [&]() noexcept
             {
                 cancelledFlag.store(true, std::memory_order_release);
-                ::kill(pid, SIGTERM);
+                ::kill(-pid, SIGTERM);
             });
 
-            std::jthread errThread([fd = errPipe[0], &result, &onChunk = command.onStderrChunk]()
-            {
-                drainPosixPipe(fd, result.stderrBytes, onChunk);
-            });
-            drainPosixPipe(outPipe[0], result.stdoutBytes, command.onStdoutChunk);
-            errThread.join();
-
+            const auto deadline = startClock + command.timeout;
+            auto postExitDeadline = deadline;
+            bool procExited = false;
+            bool timedOut = false;
+            bool outOpen = true;
+            bool errOpen = true;
             int status = 0;
-            ::waitpid(pid, &status, 0);
+            char buf[16384];
+
+            auto drainFd = [&](const int fd, std::string* target, const std::function<void(std::string_view)>& onChunk,
+                               bool& openFlag)
+            {
+                while (openFlag)
+                {
+                    const ssize_t n = ::read(fd, buf, sizeof(buf));
+                    if (n > 0)
+                    {
+                        if (target) target->append(buf, static_cast<std::size_t>(n));
+                        if (onChunk) onChunk(std::string_view(buf, static_cast<std::size_t>(n)));
+                    }
+                    else if (n == 0)
+                    {
+                        openFlag = false;
+                    }
+                    else if (errno == EAGAIN || errno == EWOULDBLOCK)
+                    {
+                        break;
+                    }
+                    else if (errno == EINTR)
+                    {
+                        continue;
+                    }
+                    else
+                    {
+                        openFlag = false;
+                    }
+                }
+            };
+
+            while (outOpen || errOpen)
+            {
+                if (cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested())
+                {
+                    cancelledFlag.store(true, std::memory_order_release);
+                    break;
+                }
+                const auto now = std::chrono::steady_clock::now();
+                const auto effectiveDeadline = procExited ? postExitDeadline : deadline;
+                if (now >= effectiveDeadline)
+                {
+                    if (!procExited) timedOut = true;
+                    break;
+                }
+
+                if (!procExited && ::waitpid(pid, &status, WNOHANG) == pid)
+                {
+                    procExited = true;
+                    postExitDeadline = std::min(deadline, now + std::chrono::milliseconds{500});
+                }
+
+                struct pollfd fds[2]{};
+                nfds_t nfds = 0;
+                int outIdx = -1;
+                int errIdx = -1;
+                if (outOpen)
+                {
+                    outIdx = static_cast<int>(nfds);
+                    fds[nfds++] = {outPipe[0], POLLIN, 0};
+                }
+                if (errOpen)
+                {
+                    errIdx = static_cast<int>(nfds);
+                    fds[nfds++] = {errPipe[0], POLLIN, 0};
+                }
+
+                const int waitMs = static_cast<int>(std::clamp<std::int64_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(effectiveDeadline - now).count(), 1, 50));
+                const int rc = ::poll(fds, nfds, waitMs);
+                if (rc < 0)
+                {
+                    if (errno == EINTR) continue;
+                    break;
+                }
+                if (rc == 0) continue;
+
+                if (outIdx >= 0 && (fds[outIdx].revents & (POLLIN | POLLHUP | POLLERR)))
+                {
+                    drainFd(outPipe[0], command.captureStdout ? &result.stdoutBytes : nullptr, command.onStdoutChunk,
+                            outOpen);
+                }
+                if (errIdx >= 0 && (fds[errIdx].revents & (POLLIN | POLLHUP | POLLERR)))
+                {
+                    drainFd(errPipe[0], &result.stderrBytes, command.onStderrChunk, errOpen);
+                }
+            }
+
+            ::close(outPipe[0]);
+            ::close(errPipe[0]);
+
+            const bool cancelled = cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested();
+            if (cancelled || timedOut)
+            {
+                terminatePosixProcessGroup(pid, status, procExited);
+                result.cancelled = cancelled;
+                result.timedOut = timedOut && !cancelled;
+                result.exitCode = cancelled ? 130 : -1;
+                result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return result;
+            }
+
+            // Both pipes hit EOF, so git is normally already exiting: back off from 100 us instead of a fixed
+            // 10 ms sleep, which would add up to 10 ms of latency to every git command.
+            auto reapBackoff = std::chrono::microseconds{100};
+            while (!procExited)
+            {
+                const pid_t w = ::waitpid(pid, &status, WNOHANG);
+                if (w == pid)
+                {
+                    procExited = true;
+                    break;
+                }
+                if (w < 0 && errno != EINTR) break;
+
+                if (cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested())
+                {
+                    terminatePosixProcessGroup(pid, status, procExited);
+                    result.cancelled = true;
+                    result.exitCode = 130;
+                    result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - startClock);
+                    return result;
+                }
+                if (std::chrono::steady_clock::now() >= deadline)
+                {
+                    terminatePosixProcessGroup(pid, status, procExited);
+                    result.timedOut = true;
+                    result.exitCode = -1;
+                    result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - startClock);
+                    return result;
+                }
+                std::this_thread::sleep_for(reapBackoff);
+                reapBackoff = std::min(reapBackoff * 2, std::chrono::microseconds{10'000});
+            }
+
             result.exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-            result.cancelled = cancelledFlag.load(std::memory_order_acquire);
+            result.cancelled = false;
             result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - startClock);
             return result;
@@ -650,7 +898,11 @@ namespace gf::infra::git
 
         std::vector<std::string> fullArgs;
         const bool noOptLocks = command.lockPolicy == GitLockPolicy::NoOptionalLocks;
-        fullArgs.reserve(command.args.size() + (noOptLocks ? 1 : 0));
+        fullArgs.reserve(command.args.size() + 3);
+        // Non-ASCII names printed as UTF-8, not as octal escapes ("caff\303\250.txt"); names with quotes,
+        // backslashes or control characters are still quoted and decoded by unquoteGitPath
+        fullArgs.emplace_back("-c");
+        fullArgs.emplace_back("core.quotepath=false");
         if (noOptLocks) fullArgs.emplace_back("--no-optional-locks");
         fullArgs.insert(fullArgs.end(), command.args.begin(), command.args.end());
 

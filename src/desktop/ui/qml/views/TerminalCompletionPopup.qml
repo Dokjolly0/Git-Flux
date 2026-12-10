@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: popupRoot
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
 
     property var completionModel: null
     property int selectedIndex: 0
@@ -86,12 +86,12 @@ Rectangle {
     }
 
     function badgeFg(categoryLabel, kind) {
-        if (categoryLabel === "porcelain" || categoryLabel === "git" || categoryLabel === "remote" || kind === "remote" || categoryLabel === "ps1") {
+        if (categoryLabel === "porcelain" || categoryLabel === "git" || categoryLabel === "remote" || kind === "remote" || categoryLabel === "ps1" || categoryLabel === "ps") {
             return fluxTheme.info;
         }
-        if (categoryLabel === "alias" || kind === "alias") return fluxTheme.accentPurple;
+        if (categoryLabel === "alias" || kind === "alias" || categoryLabel === "shell") return fluxTheme.accentPurple;
         if (categoryLabel === "ancillary" || categoryLabel === "interop") return fluxTheme.infoText;
-        if (categoryLabel === "external" || categoryLabel === "bat" || categoryLabel === "py" || categoryLabel === "tag" || kind === "tag") {
+        if (categoryLabel === "external" || categoryLabel === "bat" || categoryLabel === "cmd" || categoryLabel === "py" || categoryLabel === "tag" || kind === "tag") {
             return fluxTheme.warningText;
         }
         if (categoryLabel === "run" || kind === "execute" || categoryLabel === "flag" || categoryLabel === "param" || kind === "flag" || categoryLabel === "sh" || categoryLabel === "branch" || categoryLabel === "ref" || kind === "branch") {

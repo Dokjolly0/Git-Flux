@@ -4,6 +4,8 @@
 #include "core/modules/syntax/syntax_highlighter.hpp"
 #include "core/modules/syntax/markdown_parser.hpp"
 
+#include <optional>
+
 using namespace gf::core::syntax;
 
 TEST_CASE (
@@ -647,4 +649,82 @@ TEST_CASE (
         CHECK(foundIndentedTree);
         CHECK(foundListItem);
     }
+}
+
+TEST_CASE (
+"SyntaxHighlighter termina sui letterali numerici che iniziano con un punto"
+,
+"[unit][syntax][highlighter]"
+)
+ {
+    // Regression: ".5" made scanNumericLiteralEnd return its start, so the tokenizer pushed
+    // empty Number tokens forever (17 GB on the history of a .gitignore containing "*.7z").
+    const std::vector<std::pair<std::string, Language>> cases{
+        {"*.7z", Language::Git},
+        {".1password", Language::Git},
+        {"margin: .5em .25em;", Language::Css},
+        {"double x = .5 + a.1;", Language::Cpp},
+        {"ratio = .75", Language::Python},
+        {".", Language::Cpp},
+        {"a..1", Language::JavaScript},
+    };
+
+    for (const auto& [line, lang] : cases) {
+        CAPTURE(line);
+        const auto tokens = SyntaxHighlighter::tokenize(line, lang);
+        REQUIRE(tokens.size() <= line.size());
+
+        std::string rebuilt;
+        for (const auto& tok : tokens) {
+            CHECK_FALSE(tok.text.empty());
+            rebuilt += tok.text;
+        }
+        CHECK(rebuilt == line);
+
+        CHECK_FALSE(SyntaxHighlighter::highlightLine(line, lang).empty());
+        CHECK_FALSE(SyntaxHighlighter::highlightLineStyled(line, lang).empty());
+    }
+
+    const auto tokens = SyntaxHighlighter::tokenize("x = .5;", Language::Cpp);
+    bool foundNumber = false;
+    for (const auto& tok : tokens) {
+        if (tok.type == TokenType::Number) {
+            foundNumber = true;
+            CHECK(tok.text == ".5");
+        }
+    }
+    CHECK(foundNumber);
+}
+
+TEST_CASE("Markdown rich diff keeps removed blocks where they were (-U0 hunks)", "[unit][syntax][markdown]")
+{
+    using gf::core::syntax::MarkdownParser;
+    using gf::core::syntax::MarkdownBlockKind;
+
+    // Old file: "# A", "", "removed para", "", "# B", "", "tail". The paragraph between A and B is gone.
+    const std::string newMd = "# A\n\n# B\n\ntail\n";
+    gf::git::bo::FileDiff diff;
+    diff.oldPath = diff.newPath = "doc.md";
+    gf::git::bo::DiffHunk hunk;
+    hunk.oldStartLine = 3;
+    hunk.oldCount = 2;
+    hunk.newStartLine = 2; // -U0: no new lines, the removal follows new line 2
+    hunk.newCount = 0;
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 3, .content = "removed para"});
+    hunk.lines.push_back({.kind = gf::git::bo::DiffLineKind::Deletion, .oldLineNumber = 4, .content = ""});
+    diff.hunks.push_back(hunk);
+
+    const auto doc = MarkdownParser::parseWithDiff(newMd, &diff);
+    std::vector<MarkdownBlockKind> kinds;
+    int deletedIndex = -1;
+    for (std::size_t i = 0; i < doc.blocks.size(); ++i)
+    {
+        kinds.push_back(doc.blocks[i].kind);
+        if (doc.blocks[i].kind == MarkdownBlockKind::DeletedSnippet) deletedIndex = static_cast<int>(i);
+    }
+    REQUIRE(deletedIndex >= 0);
+    // Between "# A" and "# B", not after "tail"
+    CHECK(deletedIndex == 1);
+    CHECK(doc.blocks.back().kind != MarkdownBlockKind::DeletedSnippet);
+    CHECK(doc.blocks[static_cast<std::size_t>(deletedIndex)].deletedLines.front() == "removed para");
 }

@@ -129,6 +129,37 @@ namespace gf::desktop
         scheduleSave();
     }
 
+    void SessionLayoutViewModel::setDiffSidebarWidth(const qreal width)
+    {
+        const int value = session::bo::clampDiffSidebarWidth(static_cast<int>(std::lround(width)));
+        if (value == m_layout.diffSidebarWidth)
+        {
+            return;
+        }
+        m_layout.diffSidebarWidth = value;
+        m_dirty = true;
+        emit diffSidebarChanged();
+        scheduleSave();
+    }
+
+    void SessionLayoutViewModel::setDiffSidebarListHeight(const qreal listHeight, const qreal totalHeight)
+    {
+        if (totalHeight <= 0)
+        {
+            return;
+        }
+        const int value = session::bo::clampDiffSidebarListPermille(
+            static_cast<int>(std::lround(listHeight * 1000.0 / totalHeight)));
+        if (value == m_layout.diffSidebarListPermille)
+        {
+            return;
+        }
+        m_layout.diffSidebarListPermille = value;
+        m_dirty = true;
+        emit diffSidebarChanged();
+        scheduleSave();
+    }
+
     void SessionLayoutViewModel::setTerminalHeight(const qreal height)
     {
         const int value = session::bo::clampTerminalHeight(static_cast<int>(std::lround(height)));

@@ -188,6 +188,13 @@ namespace gf::desktop::viewmodels
         int m_pendingCrypto{0};
         // Latest wins: switching profile while a token is being decrypted drops the old token.
         LatestRequest m_tokenRequest;
+        // Key of the repository listing in flight ("<profileId><US><request id>"): the API client echoes
+        // it back, and an answer for any other key (an earlier request of the same profile, A -> B -> A,
+        // or a token that changed meanwhile) is dropped.
+        QString m_fetchKey;
+        // Bumped by every token save / clear of a profile: an encryption that finishes after a later
+        // save or clear does not write its (stale) token back.
+        QHash<QString, quint64> m_tokenWriteGeneration;
         // Declared last: destroyed first, waiting for its tasks while this object is alive.
         std::unique_ptr<SerialGitExecutor> m_cryptoExecutor;
     };

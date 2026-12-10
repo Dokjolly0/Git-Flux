@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 Rectangle {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
     color: theme.canvas
 
@@ -14,38 +15,63 @@ Rectangle {
     property bool showBackButton: false
 
     signal backRequested()
+    // Line history of the selected lines: `range` comes from DiffViewModel::selectionLineRange
+    // ({path, startLine, endLine, revision} or {error, message})
+    signal selectionHistoryRequested(var range)
 
     readonly property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "Consolas"
-    property bool wrapMarkdown: true
-    property bool wrapCode: false
+    // Start from the settings defaults; the toolbar toggle overrides them until the defaults change again.
+    property bool wrapMarkdown: root.diffViewer ? root.diffViewer.defaultWrapMarkdown : true
+    property bool wrapCode: root.diffViewer ? root.diffViewer.defaultWrapCode : false
     readonly property bool isMarkdown: (root.diffViewer && root.diffViewer.isMarkdown === true)
     readonly property bool isSvgPreviewable: (root.diffViewer && root.diffViewer.isSvgPreviewable === true)
     readonly property bool effectiveWrap: isMarkdown ? wrapMarkdown : wrapCode
     readonly property bool showingMarkdownPreview: (root.diffViewer && root.diffViewer.isMarkdownRendered === true && !root.diffViewer.isBinary && !root.diffViewer.isEmpty)
     readonly property bool showingRichPreview: (root.diffViewer && !root.diffViewer.isEmpty && (root.diffViewer.isBinary || root.diffViewer.isRichPreviewRendered === true))
+    readonly property bool showingCodeDiff: Boolean(!root.showingMarkdownPreview && !root.showingRichPreview && root.diffViewer && !root.diffViewer.isEmpty && !root.diffViewer.isBinary)
+    readonly property string activeViewMode: root.diffViewer ? (root.diffViewer.viewMode || "split") : "split"
 
     property real horizontalScrollX: 0
 
-    TextMetrics {
-        id: monoMetrics
+    FontMetrics {
+        id: monoFm12
         font.family: root.monoFont
         font.pixelSize: 12
-        text: "M"
     }
 
-    readonly property real charWidth: Math.max(7.5, monoMetrics.width)
+    FontMetrics {
+        id: monoFm11
+        font.family: root.monoFont
+        font.pixelSize: 11
+    }
+
+    function monoCharWidthFor(pixelSize) {
+        const fm = (pixelSize <= 11) ? monoFm11 : monoFm12;
+        return Math.max(6.5, fm.averageCharacterWidth > 0 ? fm.averageCharacterWidth : fm.advanceWidth("M"));
+    }
+
+    function measureMonoWidth(str, pixelSize) {
+        if (!str || str.length === 0) return 0;
+        const fm = (pixelSize <= 11) ? monoFm11 : monoFm12;
+        return fm.advanceWidth(str);
+    }
+
+    readonly property real charWidth: Math.max(7.5, monoFm12.advanceWidth("M"))
     readonly property int maxLineLength: (root.diffViewer && root.diffViewer.maxLineLength > 0) ? root.diffViewer.maxLineLength : 0
     readonly property real maxCodeWidth: maxLineLength > 0 ? (maxLineLength * charWidth + 80) : 0
 
-    readonly property real inlineAvailWidth: Math.max(100, root.width - 108 - (inlineView ? inlineView.overviewWidth : 18))
+    readonly property real inlineAvailWidth: Math.max(100, root.width - 108 - (inlineViewLoader.item ? inlineViewLoader.item.overviewWidth : 28))
     readonly property real inlineMaxScroll: root.effectiveWrap ? 0 : Math.max(0, maxCodeWidth - inlineAvailWidth)
+
+    readonly property real hunkAvailWidth: Math.max(100, root.width - 140 - (hunkViewLoader.item ? hunkViewLoader.item.overviewWidth : 28))
+    readonly property real hunkMaxScroll: root.effectiveWrap ? 0 : Math.max(0, maxCodeWidth - hunkAvailWidth)
 
     // Added / deleted files have content on one side only: the split view then shows that side
     // at full width ("right" = new file, "left" = deleted file, "" = regular two-column split).
     readonly property string splitSingleSide: (!root.diffViewer || root.diffViewer.isEmpty) ? ""
         : (root.diffViewer.isNewFile ? "right" : (root.diffViewer.isDeletedFile ? "left" : ""))
     readonly property real splitAvailWidth: {
-        const contentWidth = root.width - (splitView ? splitView.overviewWidth : 18);
+        const contentWidth = root.width - (splitViewLoader.item ? splitViewLoader.item.overviewWidth : 28);
         return Math.max(100, (splitSingleSide !== "" ? contentWidth : Math.floor(contentWidth / 2)) - 44);
     }
     readonly property real splitMaxScroll: root.effectiveWrap ? 0 : Math.max(0, maxCodeWidth - splitAvailWidth)
@@ -54,9 +80,9 @@ Rectangle {
     readonly property real blameMaxScroll: Math.max(0, maxCodeWidth - blameAvailWidth)
 
     readonly property real currentMaxScroll: {
-        const mode = root.diffViewer ? root.diffViewer.viewMode : "split";
-        if (mode === "inline") return inlineMaxScroll;
-        if (mode === "blame") return blameMaxScroll;
+        if (activeViewMode === "inline") return inlineMaxScroll;
+        if (activeViewMode === "hunk") return hunkMaxScroll;
+        if (activeViewMode === "blame") return blameMaxScroll;
         return splitMaxScroll;
     }
 
@@ -115,6 +141,17 @@ Rectangle {
         root.selectionStateChanged();
     }
 
+    // A text selection in a code diff (or in a commit's blame) can be followed back through history
+    readonly property bool canShowSelectionHistory: Boolean(root.hasSelection && root.diffViewer && root.showingCodeDiff
+        && (root.selTarget !== "blame" || root.diffViewer.currentRevision !== ""))
+
+    function requestSelectionHistory() {
+        if (!root.canShowSelectionHistory) return false;
+        root.selectionHistoryRequested(root.diffViewer.selectionLineRange(
+            root.selTarget, root.selStartRow, root.selEndRow, root.selHunkIndex));
+        return true;
+    }
+
     function copySelection() {
         if (!root.diffViewer || !root.hasSelection) return;
         const text = root.diffViewer.extractSelectedText(
@@ -135,43 +172,39 @@ Rectangle {
 
     function selectAllInActiveView() {
         if (!root.diffViewer || root.diffViewer.isEmpty) return;
-        const mode = root.diffViewer.viewMode || "split";
-        if (mode === "inline" && inlineView && inlineView.listView.count > 0) {
+        const mode = root.activeViewMode;
+        if (mode === "inline" && inlineViewLoader.item && inlineViewLoader.item.listView.count > 0) {
             selTarget = "inline";
             selHunkIndex = -1;
             selAnchorRow = 0;
             selAnchorCol = 0;
-            selFocusRow = inlineView.listView.count - 1;
+            selFocusRow = inlineViewLoader.item.listView.count - 1;
             selFocusCol = 1000000;
-        } else if (mode === "blame" && blameView && blameView.listView.count > 0) {
+        } else if (mode === "hunk" && hunkViewLoader.item && hunkViewLoader.item.listView.count > 0) {
+            selTarget = "hunk";
+            selHunkIndex = -1;
+            selAnchorRow = 0;
+            selAnchorCol = 0;
+            selFocusRow = hunkViewLoader.item.listView.count - 1;
+            selFocusCol = 1000000;
+        } else if (mode === "blame" && blameViewLoader.item && blameViewLoader.item.listView.count > 0) {
             selTarget = "blame";
             selHunkIndex = -1;
             selAnchorRow = 0;
             selAnchorCol = 0;
-            selFocusRow = blameView.listView.count - 1;
+            selFocusRow = blameViewLoader.item.listView.count - 1;
             selFocusCol = 1000000;
-        } else if ((mode === "split" || mode === "") && splitView && splitView.listView.count > 0) {
+        } else if ((mode === "split" || mode === "") && splitViewLoader.item && splitViewLoader.item.listView.count > 0) {
             if (root.splitSingleSide !== "") {
-                selTarget = "split-" + root.splitSingleSide; // the only column shown
+                selTarget = "split-" + root.splitSingleSide;
             } else if (selTarget !== "split-left" && selTarget !== "split-right") {
                 selTarget = "split-right";
             }
             selHunkIndex = -1;
             selAnchorRow = 0;
             selAnchorCol = 0;
-            selFocusRow = splitView.listView.count - 1;
+            selFocusRow = splitViewLoader.item.listView.count - 1;
             selFocusCol = 1000000;
-        } else if (mode === "hunk" && root.diffViewer.hunks && root.diffViewer.hunks.length > 0) {
-            const hIdx = (selHunkIndex >= 0 && selHunkIndex < root.diffViewer.hunks.length) ? selHunkIndex : 0;
-            const hLines = root.diffViewer.hunks[hIdx].lines;
-            if (hLines && hLines.length > 0) {
-                selTarget = "hunk";
-                selHunkIndex = hIdx;
-                selAnchorRow = 0;
-                selAnchorCol = 0;
-                selFocusRow = Math.min(hLines.length, 300) - 1;
-                selFocusCol = 1000000;
-            }
         }
         root.selectionStateChanged();
     }
@@ -219,17 +252,32 @@ Rectangle {
         return rev + "::" + file;
     }
 
+    function scrollToHighlightedBlock() {
+        if (!root.diffViewer || root.diffViewer.highlightStartLine <= 0) return;
+        Qt.callLater(function () {
+            if (!root.diffViewer || root.activeViewMode === "blame") return;
+            const row = root.diffViewer.firstHighlightedRow(root.activeViewMode);
+            const lv = root.activeVerticalListView();
+            if (lv && row >= 0 && row < lv.count) lv.positionViewAtIndex(row, ListView.Center);
+        });
+    }
+
     function activeVerticalListView() {
         if (!root.diffViewer || root.showingMarkdownPreview) return null;
-        const mode = root.diffViewer.viewMode || "split";
-        if (mode === "inline") return inlineView ? inlineView.listView : null;
-        if (mode === "hunk") return hunkView ? hunkView.listView : null;
-        if (mode === "blame") return blameView ? blameView.listView : null;
-        return splitView ? splitView.listView : null;
+        const mode = root.activeViewMode;
+        if (mode === "inline") return inlineViewLoader.item ? inlineViewLoader.item.listView : null;
+        if (mode === "hunk") return hunkViewLoader.item ? hunkViewLoader.item.listView : null;
+        if (mode === "blame") return blameViewLoader.item ? blameViewLoader.item.listView : null;
+        return splitViewLoader.item ? splitViewLoader.item.listView : null;
     }
 
     Connections {
         target: root.diffViewer
+
+        function onDiffDefaultsChanged() {
+            root.wrapMarkdown = root.diffViewer.defaultWrapMarkdown;
+            root.wrapCode = root.diffViewer.defaultWrapCode;
+        }
 
         function onContextLinesChanged() {
             const lv = root.activeVerticalListView();
@@ -242,17 +290,19 @@ Rectangle {
 
         function onDiffLoaded() {
             root.clearSelection();
+            root.scrollToHighlightedBlock();
             const key = root.currentFileKey();
             if (key !== root.lastLoadedFileKey) {
                 root.lastLoadedFileKey = key;
                 root.horizontalScrollX = 0;
                 root.pendingScrollRestore = false;
             } else {
-                // Same file reloaded (e.g. background polling or context expansion):
                 if (root.horizontalScrollX > root.currentMaxScroll) {
                     root.horizontalScrollX = root.currentMaxScroll;
                 }
-                if (root.pendingScrollRestore && key === root.savedScrollFileKey) {
+                if (root.diffViewer.highlightStartLine > 0) {
+                    root.pendingScrollRestore = false;
+                } else if (root.pendingScrollRestore && key === root.savedScrollFileKey) {
                     const ratio = root.savedScrollRatio;
                     root.pendingScrollRestore = false;
                     Qt.callLater(function () {
@@ -265,6 +315,11 @@ Rectangle {
             }
         }
 
+        // Line history: bring the followed block into view in a full diff
+        function onHighlightRangeChanged() {
+            root.scrollToHighlightedBlock();
+        }
+
         function onBlameLoaded() {
             if (root.selTarget === "blame") {
                 root.clearSelection();
@@ -274,6 +329,7 @@ Rectangle {
         function onViewModeChanged() {
             root.clearSelection();
             root.horizontalScrollX = 0;
+            root.scrollToHighlightedBlock();
         }
     }
 
@@ -292,6 +348,11 @@ Rectangle {
                     root.copyLine(root.contextMenuTarget, root.contextMenuRow, root.contextMenuHunkIndex);
                 }
             }
+        }
+        FluxMenuItem {
+            text: qsTr("History of the selection (%1)").arg(FluxShortcuts.labels["history.selectionHistory"])
+            visible: root.canShowSelectionHistory
+            onTriggered: root.requestSelectionHistory()
         }
         FluxMenuItem {
             text: qsTr("Select all")
@@ -335,13 +396,12 @@ Rectangle {
         }
 
         // ==========================================
-        // DIFF CONTENT AREA
+        // DIFF CONTENT AREA (only the active view is loaded in memory)
         // ==========================================
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            // Empty State (diffs load asynchronously: say so instead of "select a file" meanwhile)
             Text {
                 anchors.centerIn: parent
                 visible: !root.diffViewer || root.diffViewer.isEmpty
@@ -353,53 +413,81 @@ Rectangle {
             }
 
             // Rich Binary / Image / SVG / Archive / Font / Hex Preview
-            RichFilePreviewView {
+            Loader {
                 anchors.fill: parent
-                visible: root.showingRichPreview
-                diffViewer: root.diffViewer
-                monoFont: root.monoFont
+                active: root.showingRichPreview
+                visible: active
+                sourceComponent: Component {
+                    RichFilePreviewView {
+                        diffViewer: root.diffViewer
+                        monoFont: root.monoFont
+                    }
+                }
             }
 
-            // ------------------------------------------
-            // 0. MARKDOWN RENDERED PREVIEW (GitHub Style)
-            // ------------------------------------------
-            MarkdownPreviewView {
+            // 0. MARKDOWN RENDERED PREVIEW
+            Loader {
                 anchors.fill: parent
-                visible: root.showingMarkdownPreview
-                diffViewer: root.diffViewer
-                monoFont: root.monoFont
+                active: root.showingMarkdownPreview
+                visible: active
+                sourceComponent: Component {
+                    MarkdownPreviewView {
+                        diffViewer: root.diffViewer
+                        monoFont: root.monoFont
+                    }
+                }
             }
 
             // 1. INLINE VIEW (Unified Diff)
-            DiffInlineView {
-                id: inlineView
+            Loader {
+                id: inlineViewLoader
                 anchors.fill: parent
-                visible: !root.showingMarkdownPreview && !root.showingRichPreview && root.diffViewer && !root.diffViewer.isEmpty && !root.diffViewer.isBinary && root.diffViewer.viewMode === "inline"
-                panel: root
+                active: root.showingCodeDiff && root.activeViewMode === "inline"
+                visible: active
+                sourceComponent: Component {
+                    DiffInlineView {
+                        panel: root
+                    }
+                }
             }
 
             // 2. SPLIT VIEW (Side-by-Side Diff)
-            DiffSplitView {
-                id: splitView
+            Loader {
+                id: splitViewLoader
                 anchors.fill: parent
-                visible: !root.showingMarkdownPreview && !root.showingRichPreview && root.diffViewer && !root.diffViewer.isEmpty && !root.diffViewer.isBinary && (root.diffViewer.viewMode === "split" || root.diffViewer.viewMode === "")
-                panel: root
+                active: root.showingCodeDiff && (root.activeViewMode === "split" || root.activeViewMode === "")
+                visible: active
+                sourceComponent: Component {
+                    DiffSplitView {
+                        panel: root
+                    }
+                }
             }
 
-            // 3. HUNK VIEW (Cards per Hunk)
-            DiffHunkView {
-                id: hunkView
+            // 3. HUNK VIEW (Virtualized Hunk Cards)
+            Loader {
+                id: hunkViewLoader
                 anchors.fill: parent
-                visible: !root.showingMarkdownPreview && !root.showingRichPreview && root.diffViewer && !root.diffViewer.isEmpty && !root.diffViewer.isBinary && root.diffViewer.viewMode === "hunk"
-                panel: root
+                active: root.showingCodeDiff && root.activeViewMode === "hunk"
+                visible: active
+                sourceComponent: Component {
+                    DiffHunkView {
+                        panel: root
+                    }
+                }
             }
 
-            // 4. BLAME VIEW (Line Annotations & Code)
-            DiffBlameView {
-                id: blameView
+            // 4. BLAME VIEW (Virtualized Line Annotations & Code)
+            Loader {
+                id: blameViewLoader
                 anchors.fill: parent
-                visible: !root.showingMarkdownPreview && !root.showingRichPreview && root.diffViewer && !root.diffViewer.isEmpty && !root.diffViewer.isBinary && root.diffViewer.viewMode === "blame"
-                panel: root
+                active: root.showingCodeDiff && root.activeViewMode === "blame"
+                visible: active
+                sourceComponent: Component {
+                    DiffBlameView {
+                        panel: root
+                    }
+                }
             }
         }
     }

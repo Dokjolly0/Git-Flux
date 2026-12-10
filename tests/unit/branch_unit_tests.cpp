@@ -1,5 +1,6 @@
 #include "core/modules/git/bl/git_branch_service.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 

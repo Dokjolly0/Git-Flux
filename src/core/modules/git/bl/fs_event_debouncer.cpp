@@ -1,4 +1,5 @@
 #include "core/modules/git/bl/fs_event_debouncer.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <ranges>
@@ -21,7 +22,7 @@ namespace gf::git::bl
         }
 
         std::lock_guard lock(m_mutex);
-        const std::string key = event.repositoryPath.lexically_normal().string();
+        const std::string key = core::pathToUtf8(event.repositoryPath.lexically_normal());
 
         auto it = m_pendingByRepo.find(key);
         if (it == m_pendingByRepo.end())

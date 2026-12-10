@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <thread>
 
 using namespace gf::terminal::bl;
 using namespace gf::terminal::bo;
@@ -161,4 +162,74 @@ TEST_CASE("NativeTerminalProcessRunner streams Git and shell output in target wo
             REQUIRE(std::filesystem::equivalent(*finalRes.finalWorkingDirectory, workDir / "scripts", ec));
         }
     }
+
+#ifndef _WIN32
+    SECTION("POSIX PTY detects no-echo password prompts, reads secret from /dev/tty, and restores echo")
+    {
+        std::mutex mu;
+        std::string capturedOut;
+        std::atomic<bool> sawPasswordPrompt{false};
+        std::atomic<bool> currentlyPassword{false};
+        std::atomic<bool> sawPromptCleared{false};
+        TerminalCommandResult finalRes;
+
+        TerminalExecutionRequest req;
+        // Simulates sudo/ssh: disables ECHO on /dev/tty, prints prompt without newline, reads secret, restores ECHO
+        req.commandLine = "stty -echo </dev/tty && printf 'Password: ' >/dev/tty && IFS= read -r pw </dev/tty && stty echo </dev/tty && printf '\\nLEN=%d\\n' \"${#pw}\"";
+        req.workingDirectory = workDir;
+
+        TerminalExecutionCallbacks cb;
+        cb.onOutput = [&](const TerminalOutputStream stream, const std::string_view chunk)
+        {
+            if (stream == TerminalOutputStream::Stdout)
+            {
+                std::scoped_lock lock(mu);
+                capturedOut.append(chunk);
+            }
+        };
+        cb.onPasswordPromptChanged = [&](const bool awaiting)
+        {
+            currentlyPassword.store(awaiting, std::memory_order_release);
+            if (awaiting)
+            {
+                sawPasswordPrompt.store(true, std::memory_order_release);
+            }
+            else if (sawPasswordPrompt.load(std::memory_order_acquire))
+            {
+                sawPromptCleared.store(true, std::memory_order_release);
+            }
+        };
+        cb.onFinished = [&](const TerminalCommandResult& res)
+        {
+            finalRes = res;
+        };
+
+        auto handle = runner.start(req, std::move(cb));
+        REQUIRE(handle.has_value());
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (!sawPasswordPrompt.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        }
+        REQUIRE(sawPasswordPrompt.load(std::memory_order_acquire));
+        REQUIRE((*handle)->isPasswordPrompt());
+        {
+            std::scoped_lock lock(mu);
+            REQUIRE(capturedOut.find("Password: ") != std::string::npos);
+        }
+
+        REQUIRE((*handle)->writeStdin("s3cr3t!\n"));
+        (*handle)->wait();
+
+        REQUIRE(finalRes.exitCode == 0);
+        REQUIRE(sawPromptCleared.load(std::memory_order_acquire));
+        REQUIRE_FALSE(currentlyPassword.load(std::memory_order_acquire));
+        {
+            std::scoped_lock lock(mu);
+            REQUIRE(capturedOut.find("LEN=7") != std::string::npos);
+            REQUIRE(capturedOut.find("s3cr3t!") == std::string::npos);
+        }
+    }
+#endif
 }

@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Branch management & remote sync")
     modal: true
     width: 660
@@ -44,7 +45,7 @@ Dialog {
                 spacing: 8
 
                 Text {
-                    text: (root.branchManager && root.branchManager.remoteUrl) ? ("Remote: " + root.branchManager.remoteUrl) : "Remote origin:"
+                    text: (root.branchManager && root.branchManager.remoteUrl) ? ("Remote: " + root.branchManager.remoteUrl) : qsTr("Remote:")
                     color: root.theme.textSecondary
                     font.bold: true
                     font.pixelSize: 11
@@ -65,7 +66,7 @@ Dialog {
                     ToolTip.text: qsTr("Convert the URL to SSH format (git@...) to authenticate without password prompts")
                     ToolTip.visible: hovered
                     onClicked: {
-                        if (root.branchManager) root.branchManager.convertRemoteToSsh("origin");
+                        if (root.branchManager) root.branchManager.convertRemoteToSsh("");
                     }
                 }
 
@@ -77,7 +78,7 @@ Dialog {
                     rightPadding: 12
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.fetchRemote("origin");
+                        if (root.branchManager) root.branchManager.fetchRemote("");
                     }
                 }
 
@@ -89,7 +90,7 @@ Dialog {
                     rightPadding: 12
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.pullRemote("origin");
+                        if (root.branchManager) root.branchManager.pullRemote("");
                     }
                 }
 
@@ -105,7 +106,7 @@ Dialog {
                     textColor: root.theme.selectionText
                     fontBold: true
                     onClicked: {
-                        if (root.branchManager) root.branchManager.pushRemote("origin", false);
+                        if (root.branchManager) root.branchManager.pushRemote("", false);
                     }
                 }
 
@@ -163,10 +164,10 @@ Dialog {
                     radius: root.theme.radiusSm
                     color: model.isCurrent
                         ? root.theme.infoBg
-                        : (listMouse.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated)
+                        : (rowHover.hovered ? root.theme.cardHover : root.theme.surfaceElevated)
                     border.color: model.isCurrent
                         ? root.theme.accentBlue
-                        : (listMouse.containsMouse ? root.theme.borderHighlight : root.theme.borderSubtle)
+                        : (rowHover.hovered ? root.theme.borderHighlight : root.theme.borderSubtle)
                     border.width: 1
 
                     Behavior on color {
@@ -221,7 +222,7 @@ Dialog {
                         // Checkout button
                         FluxActionButton {
                             visible: !model.isCurrent
-                            text: "Switch"
+                            text: qsTr("Switch")
                             Layout.preferredHeight: 26
                             leftPadding: 10
                             rightPadding: 10
@@ -262,6 +263,7 @@ Dialog {
 
                         // Delete button
                         FluxActionButton {
+                            objectName: "branchDeleteButton"
                             visible: !model.isCurrent
                             iconName: "delete"
                             Layout.preferredHeight: 26
@@ -280,12 +282,8 @@ Dialog {
                         }
                     }
 
-                    MouseArea {
-                        id: listMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        propagateComposedEvents: true
-                    }
+                    // Passive: row hover only, the action buttons keep their clicks and hover
+                    HoverHandler { id: rowHover }
                 }
             }
         }

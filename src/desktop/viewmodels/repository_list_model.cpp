@@ -1,7 +1,9 @@
 #include "desktop/viewmodels/repository_list_model.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include "core/modules/repositories/bo/repository.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
 
 #include <fstream>
 #include <string_view>
@@ -12,7 +14,9 @@ namespace gf::desktop
     {
         QString readCurrentBranch(const std::filesystem::path& repoPath)
         {
-            std::ifstream headFile(repoPath / ".git" / "HEAD");
+            // ".git" is a "gitdir:" file in worktrees and submodules
+            const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+            std::ifstream headFile((dirs ? dirs->gitDir : repoPath / ".git") / "HEAD");
             if (!headFile.is_open())
             {
                 return QStringLiteral("main");
@@ -108,7 +112,7 @@ namespace gf::desktop
             RepositoryItem item;
             item.id = QString::fromStdString(repo.id.value());
             item.displayName = QString::fromStdString(repo.displayName);
-            item.localPath = QString::fromStdString(repo.localPath.string());
+            item.localPath = pathToQString(repo.localPath);
             item.isMissing = (repo.pathStatus == gf::repositories::bo::RepositoryPathStatus::Missing);
             item.branch = item.isMissing ? QString() : readCurrentBranch(repo.localPath);
 

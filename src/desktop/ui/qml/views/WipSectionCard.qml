@@ -4,7 +4,7 @@ import "../themes"
 
 Rectangle {
     id: wipCard
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property string titleText: ""
     property color accentColor: theme.warning

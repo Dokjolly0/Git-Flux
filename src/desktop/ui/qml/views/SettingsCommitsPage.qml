@@ -2,13 +2,54 @@ import QtQuick
 import QtQuick.Layouts
 import "../themes"
 
-// Commits area: behaviour of the commit history.
+// Commits & Diff area: behaviour of the commit history and diff viewer.
 ColumnLayout {
     id: page
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
+    property bool customLimitExpanded: false
+
+    readonly property int currentMaxLines: page.settingsVm ? page.settingsVm.diffMaxLines : 5000
+    readonly property var presetValues: [2000, 5000, 15000, 0]
+    readonly property bool isPresetValue: presetValues.indexOf(currentMaxLines) >= 0
+    readonly property bool showingCustomLimit: customLimitExpanded || !isPresetValue
+    readonly property string selectedLimitMode: showingCustomLimit ? "custom" : String(currentMaxLines)
+
+    // Default diff context: -1 = full file
+    property bool customContextExpanded: false
+    readonly property int currentContextLines: page.settingsVm ? page.settingsVm.diffDefaultContextLines : 10
+    readonly property var contextPresetValues: [3, 10, 25, 50, -1]
+    readonly property bool isContextPreset: contextPresetValues.indexOf(currentContextLines) >= 0
+    readonly property bool showingCustomContext: customContextExpanded || !isContextPreset
+    readonly property string selectedContextMode: showingCustomContext ? "custom" : String(currentContextLines)
+
+    function applyCustomContext() {
+        if (!page.settingsVm) return;
+        const parsed = parseInt(customContextField.text.trim(), 10);
+        if (isNaN(parsed)) {
+            customContextField.text = String(page.currentContextLines >= 0 ? page.currentContextLines : 10);
+            return;
+        }
+        const clamped = Math.max(0, Math.min(5000, parsed));
+        page.settingsVm.diffDefaultContextLines = clamped;
+        customContextField.text = String(clamped);
+        page.customContextExpanded = (page.contextPresetValues.indexOf(clamped) < 0);
+    }
+
+    function applyCustomDiffLimit() {
+        if (!page.settingsVm) return;
+        const parsed = parseInt(customLimitField.text.trim(), 10);
+        if (isNaN(parsed)) {
+            customLimitField.text = String(page.currentMaxLines > 0 ? page.currentMaxLines : 10000);
+            return;
+        }
+        const clamped = Math.max(100, Math.min(1000000, parsed));
+        page.settingsVm.diffMaxLines = clamped;
+        customLimitField.text = String(clamped);
+        page.customLimitExpanded = (page.presetValues.indexOf(clamped) < 0);
+    }
 
     spacing: 20
 
@@ -33,6 +74,299 @@ ColumnLayout {
                 onActivated: function (value) {
                     if (page.settingsVm) page.settingsVm.multiSelectScope = value;
                 }
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Diff viewer")
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Maximum diff lines")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Maximum number of lines rendered in a diff before truncating. "
+                               + "Choose \"Full file\" to always inspect every line without truncation.")
+                    color: page.theme.textMuted
+                    font.pixelSize: page.theme.fontCaption
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            FluxSegmentedControl {
+                objectName: "diffMaxLinesControl"
+                options: [
+                    { value: "2000", label: "2,000" },
+                    { value: "5000", label: "5,000" },
+                    { value: "15000", label: "15,000" },
+                    { value: "0", label: qsTr("Full file") },
+                    { value: "custom", label: qsTr("Custom") }
+                ]
+                currentValue: page.selectedLimitMode
+                onActivated: function (value) {
+                    if (value === "custom") {
+                        page.customLimitExpanded = true;
+                        if (customLimitField.text.trim().length === 0 || page.currentMaxLines === 0) {
+                            customLimitField.text = String(page.currentMaxLines > 0 ? page.currentMaxLines : 10000);
+                        }
+                        customLimitField.forceActiveFocus();
+                        customLimitField.selectAll();
+                        return;
+                    }
+                    page.customLimitExpanded = false;
+                    if (page.settingsVm) {
+                        page.settingsVm.diffMaxLines = parseInt(value, 10);
+                    }
+                }
+            }
+
+            SettingsRow {
+                Layout.fillWidth: true
+                visible: page.showingCustomLimit
+                title: qsTr("Custom line limit")
+                description: qsTr("Allowed range: 100 – 1,000,000 lines.")
+
+                FluxTextField {
+                    id: customLimitField
+                    objectName: "diffMaxLinesCustomField"
+                    Layout.preferredWidth: 130
+                    placeholderText: "10000"
+                    validator: IntValidator { bottom: 100; top: 1000000 }
+                    onEditingFinished: page.applyCustomDiffLimit()
+
+                    Binding {
+                        target: customLimitField
+                        property: "text"
+                        value: page.currentMaxLines > 0 ? String(page.currentMaxLines) : "10000"
+                        when: !customLimitField.activeFocus
+                    }
+                }
+
+                FluxActionButton {
+                    objectName: "diffMaxLinesApplyButton"
+                    text: qsTr("Apply")
+                    Layout.preferredHeight: 34
+                    fontPixelSize: 12
+                    onClicked: page.applyCustomDiffLimit()
+                }
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Diff defaults")
+
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("Every diff opens with these options. Changing them from the diff toolbar affects only the file on screen.")
+            color: page.theme.textMuted
+            font.pixelSize: page.theme.fontCaption
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("View mode")
+            description: qsTr("Layout of the diff: unified (Inline), side by side (Split) or one card per change (Hunk).")
+
+            FluxSegmentedControl {
+                objectName: "diffDefaultViewModeControl"
+                options: [
+                    { value: "inline", label: "Inline" },
+                    { value: "split", label: "Split" },
+                    { value: "hunk", label: "Hunk" }
+                ]
+                currentValue: page.settingsVm ? page.settingsVm.diffDefaultViewMode : "split"
+                onActivated: function (value) {
+                    if (page.settingsVm) page.settingsVm.diffDefaultViewMode = value;
+                }
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Sidebar position")
+            description: qsTr("In the history of a file or of a selection, the commit list and the commit details form a "
+                              + "sidebar next to the open diff. Drag the dividers to resize it: the sizes are kept.")
+
+            FluxSegmentedControl {
+                objectName: "diffSidebarSideControl"
+                options: [
+                    { value: "left", label: qsTr("Left") },
+                    { value: "right", label: qsTr("Right") }
+                ]
+                currentValue: page.settingsVm ? page.settingsVm.diffSidebarSide : "left"
+                onActivated: function (value) {
+                    if (page.settingsVm) page.settingsVm.diffSidebarSide = value;
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Context lines")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Unchanged lines shown around each change. \"Full file\" shows the whole file.")
+                    color: page.theme.textMuted
+                    font.pixelSize: page.theme.fontCaption
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            FluxSegmentedControl {
+                objectName: "diffDefaultContextControl"
+                options: [
+                    { value: "3", label: "3" },
+                    { value: "10", label: "10" },
+                    { value: "25", label: "25" },
+                    { value: "50", label: "50" },
+                    { value: "-1", label: qsTr("Full file") },
+                    { value: "custom", label: qsTr("Custom") }
+                ]
+                currentValue: page.selectedContextMode
+                onActivated: function (value) {
+                    if (value === "custom") {
+                        page.customContextExpanded = true;
+                        if (customContextField.text.trim().length === 0 || page.currentContextLines < 0) {
+                            customContextField.text = String(page.currentContextLines >= 0 ? page.currentContextLines : 10);
+                        }
+                        customContextField.forceActiveFocus();
+                        customContextField.selectAll();
+                        return;
+                    }
+                    page.customContextExpanded = false;
+                    if (page.settingsVm) {
+                        page.settingsVm.diffDefaultContextLines = parseInt(value, 10);
+                    }
+                }
+            }
+
+            SettingsRow {
+                Layout.fillWidth: true
+                visible: page.showingCustomContext
+                title: qsTr("Custom context")
+                description: qsTr("Allowed range: 0 – 5,000 lines.")
+
+                FluxTextField {
+                    id: customContextField
+                    objectName: "diffDefaultContextCustomField"
+                    Layout.preferredWidth: 130
+                    placeholderText: "10"
+                    validator: IntValidator { bottom: 0; top: 5000 }
+                    onEditingFinished: page.applyCustomContext()
+
+                    Binding {
+                        target: customContextField
+                        property: "text"
+                        value: page.currentContextLines >= 0 ? String(page.currentContextLines) : "10"
+                        when: !customContextField.activeFocus
+                    }
+                }
+
+                FluxActionButton {
+                    objectName: "diffDefaultContextApplyButton"
+                    text: qsTr("Apply")
+                    Layout.preferredHeight: 34
+                    fontPixelSize: 12
+                    onClicked: page.applyCustomContext()
+                }
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Wrap code lines")
+            description: qsTr("Long lines of code wrap instead of scrolling horizontally.")
+
+            FluxCheckBox {
+                objectName: "diffWrapCodeCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.diffWrapCode : false
+                onToggled: if (page.settingsVm) page.settingsVm.diffWrapCode = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Wrap Markdown lines")
+            description: qsTr("Long lines of Markdown files wrap instead of scrolling horizontally.")
+
+            FluxCheckBox {
+                objectName: "diffWrapMarkdownCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.diffWrapMarkdown : true
+                onToggled: if (page.settingsVm) page.settingsVm.diffWrapMarkdown = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Open Markdown as preview")
+            description: qsTr("Markdown files open in the rendered preview instead of the code diff.")
+
+            FluxCheckBox {
+                objectName: "diffMarkdownPreviewCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.diffMarkdownPreview : false
+                onToggled: if (page.settingsVm) page.settingsVm.diffMarkdownPreview = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Open SVG as image")
+            description: qsTr("SVG files open in the image preview instead of the code diff.")
+
+            FluxCheckBox {
+                objectName: "diffSvgPreviewCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.diffSvgPreview : false
+                onToggled: if (page.settingsVm) page.settingsVm.diffSvgPreview = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Author avatars from GitHub")
+            description: qsTr("Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.")
+
+            FluxCheckBox {
+                objectName: "onlineAvatarLookupCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.onlineAvatarLookup : false
+                onToggled: if (page.settingsVm) page.settingsVm.onlineAvatarLookup = checked
             }
         }
     }

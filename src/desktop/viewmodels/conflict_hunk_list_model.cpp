@@ -122,9 +122,10 @@ namespace gf::desktop
 
     bool ConflictHunkListModel::allResolved() const noexcept
     {
+        // No hunks = nothing loaded yet, or a binary file: nothing can be applied hunk by hunk
         if (m_hunks.empty())
         {
-            return true;
+            return false;
         }
         for (const auto& h : m_hunks)
         {

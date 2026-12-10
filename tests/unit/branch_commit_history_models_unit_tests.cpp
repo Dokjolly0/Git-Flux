@@ -117,10 +117,10 @@ TEST_CASE (
                 .shortSha = "24b15a7",
                 .parents = {"parent1"},
                 .authorName = "Alex Violatto",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-10-28T14:29:51+01:00",
-                .committerName = "Dokjolly0",
-                .committerEmail = "alexviolattolibero.it@gmail.com",
+                .committerName = "octocat",
+                .committerEmail = "octocat@example.com",
                 .committerDateIso = "2026-10-31T23:33:08+01:00",
                 .subject = "perf(transfer): pace data-channel sender",
                 .body = "benchmark details",
@@ -133,10 +133,15 @@ TEST_CASE (
 
         auto idx = model.index(0);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorNameRole).toString() == "Alex Violatto");
-        CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "Dokjolly0");
-        // Avatar should resolve to Dokjolly0's GitHub avatar because authorName has spaces while committerName is a GitHub handle
-        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
-        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "octocat");
+        // Privacy default: onlineAvatarLookup is false, so no external GitHub/Gravatar URLs are emitted
+        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
+
+        // When online avatar lookup is opted in, avatar resolves to octocat's GitHub avatar
+        model.setOnlineAvatarLookup(true);
+        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
+        CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
 
         std::vector<gf::git::bo::GitCommitLogItem> fullNameCommits = {
             gf::git::bo::GitCommitLogItem{
@@ -144,10 +149,10 @@ TEST_CASE (
                 .shortSha = "1e4ae7a",
                 .parents = {"parent1"},
                 .authorName = "Alex Violatto",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-10T09:56:48+01:00",
                 .committerName = "Alex Violatto",
-                .committerEmail = "alexviolattolibero.it@gmail.com",
+                .committerEmail = "octocat@example.com",
                 .committerDateIso = "2026-11-10T09:56:48+01:00",
                 .subject = "fix(desktop,git): prevent main-thread UI freeze",
                 .body = "",
@@ -157,8 +162,8 @@ TEST_CASE (
         model.setCommits(fullNameCommits);
         REQUIRE(model.rowCount() == 1);
         auto idxFull = model.index(0);
-        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
-        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/Dokjolly0.png?size=64");
+        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
+        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
         CHECK(model.data(idx, CommitHistoryListModel::IsMergeRole).toBool() == false);
     }
 
@@ -254,8 +259,8 @@ TEST_CASE (
                 .sha = "46be7d4111112222333344445555666677778888",
                 .shortSha = "46be7d4",
                 .parents = {"94b5697d5d17b77ba65be7b14767ea07e35347c8"},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T18:00:44Z",
                 .subject = "feat(git): implement remote clone engine",
                 .refDecorations = {"HEAD -> develop"}
@@ -274,8 +279,8 @@ TEST_CASE (
                 .sha = "94b5697d5d17b77ba65be7b14767ea07e35347c8",
                 .shortSha = "94b5697",
                 .parents = {"root111122223333444455556666777788889999"},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T16:41:20Z",
                 .subject = "feat(windows): add console for debugging",
                 .refDecorations = {"origin/main"}
@@ -284,8 +289,8 @@ TEST_CASE (
                 .sha = "root111122223333444455556666777788889999",
                 .shortSha = "root111",
                 .parents = {},
-                .authorName = "Dokjolly0",
-                .authorEmail = "alexviolattolibero.it@gmail.com",
+                .authorName = "octocat",
+                .authorEmail = "octocat@example.com",
                 .authorDateIso = "2026-11-08T10:00:00Z",
                 .subject = "Initial commit",
                 .refDecorations = {}
@@ -1107,3 +1112,204 @@ TEST_CASE("CommitGraphTable: branch badge drag works on primary badge and from e
     (void)overlayOrigin;
 }
 
+TEST_CASE("CommitHistoryListModel computes preferred branch and P95 message column widths",
+          "[viewmodel][model][history][columns]")
+{
+    ensureQtApp();
+
+    CommitHistoryListModel model;
+    QSignalSpy widthsSpy(&model, &CommitHistoryListModel::preferredColumnWidthsChanged);
+
+    // 1. Short branch and short subjects: branch column stays compact, well below default 220px
+    std::vector<gf::git::bo::GitCommitLogItem> shortCommits;
+    for (int i = 0; i < 20; ++i)
+    {
+        gf::git::bo::GitCommitLogItem item;
+        item.sha = "a0000000000000000000000000000000000000" + std::to_string(10 + i);
+        item.shortSha = item.sha.substr(0, 7);
+        item.subject = "Fix minor bug #" + std::to_string(i);
+        item.authorName = "Dev";
+        if (i == 0) item.refDecorations = {"HEAD -> main"};
+        if (i < 19) item.parents = {"a0000000000000000000000000000000000000" + std::to_string(11 + i)};
+        shortCommits.push_back(std::move(item));
+    }
+    model.setCommits(shortCommits);
+    const int shortBranchW = model.preferredBranchColWidth();
+    const int shortMsgW = model.preferredMessageColWidth();
+    CHECK(shortBranchW >= 110);
+    CHECK(shortBranchW < 220);
+    CHECK(shortMsgW >= 140);
+    CHECK(shortMsgW < 300);
+    CHECK(widthsSpy.count() >= 1);
+
+    // 2. Adding a single 180-char outlier among 21 commits must NOT inflate P95 message width
+    auto withOutlier = shortCommits;
+    withOutlier.back().subject = std::string(180, 'W');
+    model.setCommits(withOutlier);
+    CHECK(model.preferredMessageColWidth() <= shortMsgW + 30);
+
+    // 3. Long branch name + multiple extra refs expands preferredBranchColWidth beyond 220px (clamped <= 480)
+    auto longBranchCommits = shortCommits;
+    longBranchCommits[0].refDecorations = {
+        "HEAD -> feature/adaptive-commit-graph-branch-column-sizing-test",
+        "origin/feature/adaptive-commit-graph-branch-column-sizing-test",
+        "tag: v0.2.0"
+    };
+    model.setCommits(longBranchCommits);
+    CHECK(model.preferredBranchColWidth() > 260);
+    CHECK(model.preferredBranchColWidth() <= 480);
+}
+
+TEST_CASE("CommitGraphTable adaptively expands and shrinks the branch column and respects manual resize",
+          "[qml][viewmodel][history][columns]")
+{
+    ensureQtApp();
+    registerNativeQmlTypes();
+
+    const auto qmlViewsDir =
+        std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(R"(
+        import QtQuick
+        Item {
+            id: host
+            width: 1300
+            height: 400
+            property int mockPrefBranch: 360
+            property int mockPrefMsg: 280
+            property int mockMaxLanes: 2
+
+            QtObject {
+                id: mockHistory
+                property int maxLanes: host.mockMaxLanes
+                property int preferredBranchColWidth: host.mockPrefBranch
+                property int preferredMessageColWidth: host.mockPrefMsg
+                property int totalCommitsCount: 10
+                property int filteredCommitsCount: 10
+                property string searchFilter: ""
+            }
+
+            QtObject {
+                id: fakeBranchManager
+                property var commitHistory: mockHistory
+                property string fileHistoryPath: ""
+                property bool hasRawMultiSelection: false
+                property int selectedCommitsCount: 0
+                property int multiSelectRevision: 0
+                function isShaSelected(s) { return false; }
+                function isShaEffectivelySelected(s) { return false; }
+            }
+
+            CommitGraphTable {
+                id: table
+                objectName: "graphTable"
+                anchors.fill: parent
+                branchManager: fakeBranchManager
+                coordinateHost: host
+            }
+        }
+    )", QUrl::fromLocalFile(QString::fromStdString((qmlViewsDir / "AdaptiveColumnsProbe.qml").string())));
+
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> root(component.create());
+    REQUIRE(root != nullptr);
+    auto* table = root->findChild<QObject*>(QStringLiteral("graphTable"));
+    REQUIRE(table != nullptr);
+
+    // 1. Wide viewport (1300px) with long branches (360) and short messages (280): expands to fit branches
+    CHECK(table->property("effBranchTagWidth").toInt() == 360);
+
+    // 2. Medium viewport (900px) with partial slack: expands above 220 only by the spare room after P95 messages
+    //    otherFixed = graph(68) + author(130) + date(155) = 353 -> avail = 547 -> at 220 msg=327, slack=47 -> 267
+    root->setProperty("width", 900);
+    CHECK(table->property("effBranchTagWidth").toInt() == 267);
+
+    // 3. Narrower viewport (760px) with short branches (145) and long messages (420): shrinks below 220 to 145
+    root->setProperty("mockPrefBranch", 145);
+    root->setProperty("mockPrefMsg", 420);
+    root->setProperty("width", 760);
+    CHECK(table->property("effBranchTagWidth").toInt() == 145);
+
+    // 4. Very narrow viewport (500px): shrinks proportionally together with the other columns (< 145, >= 90)
+    root->setProperty("width", 500);
+    const int veryNarrowBranchW = table->property("effBranchTagWidth").toInt();
+    CHECK(veryNarrowBranchW >= 90);
+    CHECK(veryNarrowBranchW < 145);
+
+    // 5. Manual resize overrides auto mode, and resetTableColumnWidths() restores auto mode
+    root->setProperty("mockPrefBranch", 360);
+    root->setProperty("mockPrefMsg", 280);
+    root->setProperty("width", 1300);
+    table->setProperty("customBranchTagColWidth", 250);
+    CHECK(table->property("effBranchTagWidth").toInt() == 250);
+    REQUIRE(QMetaObject::invokeMethod(table, "resetTableColumnWidths"));
+    CHECK(table->property("effBranchTagWidth").toInt() == 360);
+}
+
+
+
+
+TEST_CASE("Commit graph: an orphan merged as second parent leaves no ghost lane", "[unit][graph]")
+{
+    ensureQtApp();
+    CommitHistoryListModel model;
+    const auto commit = [](std::string sha, std::vector<std::string> parents, std::vector<std::string> refs)
+    {
+        gf::git::bo::GitCommitLogItem c;
+        c.sha = sha;
+        c.shortSha = sha.substr(0, 7);
+        c.parents = std::move(parents);
+        c.authorName = "Test";
+        c.authorEmail = "test@example.com";
+        c.authorDateIso = "2026-11-08T10:00:00Z";
+        c.subject = sha;
+        c.refDecorations = std::move(refs);
+        return c;
+    };
+    // main: M merges the unrelated gh-pages history (G) into A (--allow-unrelated-histories)
+    const std::string m = "m000000000000000000000000000000000000000";
+    const std::string g = "g000000000000000000000000000000000000000";
+    const std::string a = "a000000000000000000000000000000000000000";
+    model.setCommits({commit(m, {a, g}, {"HEAD -> main"}), commit(g, {}, {"origin/gh-pages"}), commit(a, {}, {})});
+    REQUIRE(model.rowCount() == 3);
+
+    // Last row: nothing passes through anymore (the merge's second-parent lane was a ghost down to the end)
+    const auto lastRoutes = model.data(model.index(2), CommitHistoryListModel::GraphRoutesRole).toList();
+    for (const auto& r : lastRoutes)
+    {
+        INFO("route " << r.toMap().value("fromLane").toInt() << "->" << r.toMap().value("toLane").toInt());
+        CHECK(r.toMap().value("type").toInt() != 0);
+    }
+}
+
+TEST_CASE("Commit history notifies its properties after the model reset", "[unit][graph][models]")
+{
+    ensureQtApp();
+    CommitHistoryListModel model;
+    bool inReset = false;
+    bool notifiedDuringReset = false;
+    QObject::connect(&model, &QAbstractItemModel::modelAboutToBeReset, &model, [&] { inReset = true; });
+    QObject::connect(&model, &QAbstractItemModel::modelReset, &model, [&] { inReset = false; });
+    QObject::connect(&model, &CommitHistoryListModel::maxLanesChanged, &model, [&] { notifiedDuringReset |= inReset; });
+    QObject::connect(&model, &CommitHistoryListModel::preferredColumnWidthsChanged, &model,
+                     [&] { notifiedDuringReset |= inReset; });
+    QSignalSpy countSpy(&model, &CommitHistoryListModel::filteredCommitsCountChanged);
+
+    gf::git::bo::GitCommitLogItem a;
+    a.sha = "a000000000000000000000000000000000000000";
+    a.shortSha = "a000000";
+    a.subject = "a very long commit subject that changes the preferred message column width";
+    a.authorName = "Test";
+    a.authorEmail = "test@example.com";
+    a.authorDateIso = "2026-11-08T10:00:00Z";
+    a.refDecorations = {"HEAD -> main"};
+    model.setCommits({a});
+    CHECK_FALSE(notifiedDuringReset);
+    CHECK(countSpy.count() >= 1); // a binding on filteredCommitsCount sees the new rows (no search involved)
+    CHECK(model.property("filteredCommitsCount").toInt() == 1);
+}

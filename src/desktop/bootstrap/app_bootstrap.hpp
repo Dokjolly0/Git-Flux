@@ -24,13 +24,29 @@
 #include "core/modules/git/bl/multi_repo_batch_coordinator.hpp"
 #include "core/modules/tasks/bl/background_task_runner.hpp"
 #include "core/modules/terminal/bl/git_catalog_service.hpp"
+#include "core/modules/plugins/bl/official_plugin_catalog.hpp"
+#include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
+#include "core/modules/plugins/bl/code_stats_service.hpp"
+#include "core/modules/plugins/bl/gitleaks_secret_scanner_adapter.hpp"
+#include "core/modules/plugins/bl/secret_scan_service.hpp"
+#include "core/modules/plugins/bl/git_cliff_adapter.hpp"
+#include "core/modules/plugins/bl/changelog_service.hpp"
+#include "core/modules/plugins/bl/ripgrep_code_search_adapter.hpp"
+#include "core/modules/plugins/bl/code_search_service.hpp"
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
+#include "infrastructure/process/native_external_process_runner.hpp"
 #include "infrastructure/terminal/native_terminal_process_runner.hpp"
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
+#include "desktop/viewmodels/changelog_viewmodel.hpp"
+#include "desktop/viewmodels/code_search_viewmodel.hpp"
+#include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
+#include "desktop/viewmodels/plugins_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/viewmodels/session_layout_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
@@ -42,6 +58,7 @@
 #include "infrastructure/security/crypto_vault.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 #include "desktop/services/git_provider_api_client.hpp"
+#include "desktop/services/plugin_prebuilt_installer.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 
 #include <filesystem>
@@ -70,6 +87,11 @@ namespace gf::desktop
         [[nodiscard]] WorkspaceSessionViewModel& workspaceSessionViewModel() noexcept;
         [[nodiscard]] ThemeManager& themeManager() noexcept;
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
+        [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
+        [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
+        [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;
+        [[nodiscard]] ChangelogViewModel& changelogViewModel() noexcept;
+        [[nodiscard]] CodeSearchViewModel& codeSearchViewModel() noexcept;
         /// Available after registerWithQml().
         [[nodiscard]] LanguageManager* languageManager() noexcept { return m_languageManager.get(); }
         [[nodiscard]] settings::bl::SettingsService& settingsService() noexcept;
@@ -138,5 +160,23 @@ namespace gf::desktop
         std::unique_ptr<viewmodels::GitProfilesViewModel> m_gitProfilesVm;
         std::unique_ptr<ThemeManager> m_themeManager;
         std::unique_ptr<ClipboardBridge> m_clipboardBridge;
+
+        std::unique_ptr<plugins::bl::OfficialPluginCatalog> m_pluginCatalog;
+        std::unique_ptr<infra::process::NativeExternalProcessRunner> m_externalProcessRunner;
+        std::unique_ptr<plugins::bl::PluginManagerService> m_pluginManagerService;
+        std::unique_ptr<plugins::bl::TokeiCodeStatsAdapter> m_tokeiAdapter;
+        std::unique_ptr<plugins::bl::CodeStatsService> m_codeStatsService;
+        std::unique_ptr<plugins::bl::GitleaksSecretScannerAdapter> m_gitleaksAdapter;
+        std::unique_ptr<plugins::bl::SecretScanService> m_secretScanService;
+        std::unique_ptr<plugins::bl::GitCliffAdapter> m_gitCliffAdapter;
+        std::unique_ptr<plugins::bl::ChangelogService> m_changelogService;
+        std::unique_ptr<plugins::bl::RipgrepCodeSearchAdapter> m_ripgrepAdapter;
+        std::unique_ptr<plugins::bl::CodeSearchService> m_codeSearchService;
+        std::unique_ptr<services::PluginPrebuiltInstaller> m_pluginInstaller;
+        std::unique_ptr<PluginsViewModel> m_pluginsVm;
+        std::unique_ptr<CodeStatsViewModel> m_codeStatsVm;
+        std::unique_ptr<SecretScanViewModel> m_secretScanVm;
+        std::unique_ptr<ChangelogViewModel> m_changelogVm;
+        std::unique_ptr<CodeSearchViewModel> m_codeSearchVm;
     };
 } // namespace gf::desktop

@@ -1,5 +1,5 @@
 Name:           git-flux
-Version:        0.2.0
+Version:        0.3.0
 Release:        1%{?dist}
 Summary:        Git Flux — Modern local-first desktop Git client
 
@@ -45,5 +45,8 @@ conflict resolution, stash management, and multi-repository workspaces.
 %{_datadir}/metainfo/com.gitflux.GitFlux.metainfo.xml
 
 %changelog
+* Thu Dec 10 2026 GitFlux Team <support@gitflux.org> - 0.3.0-1
+- Add official curated plugins (Tokei, Gitleaks, git-cliff, ripgrep), terminal completion/PTY upgrades, line history, diff virtualization, audit hardening, and complete Italian localization
+
 * Sat Nov 07 2026 GitFlux Team <support@gitflux.org> - 0.1.0-1
 - Initial release

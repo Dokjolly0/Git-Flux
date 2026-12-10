@@ -13,9 +13,19 @@ ColumnLayout {
     property var selectedFile: null
     property string activeDiffCommitSha: ""
     property var activeDiffFileCommits: []
+    // Line history: the diff shows the followed block (restricted) or the whole file with the block marked
+    property bool isLineHistoryMode: false
+    property bool lineHistoryFullFile: false
+    property bool hasPreviousBlockCommit: false
+    property bool hasNextBlockCommit: false
+    property string lineHistoryLabel: ""
 
     signal openMultiCommitFileDiffRequested(var file, string specificCommitSha)
     signal backRequested()
+    signal selectionHistoryRequested(var range)
+    signal lineHistoryFullFileRequested(bool fullFile)
+    // -1: newer commit that touched the block, 1: older one
+    signal adjacentBlockCommitRequested(int step)
 
     spacing: 0
 
@@ -137,11 +147,77 @@ ColumnLayout {
         }
     }
 
+    // Line history bar: block followed, restricted / whole file, commits that touched the block
+    Rectangle {
+        objectName: "lineHistoryBar"
+        visible: diffPane.isLineHistoryMode
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        color: diffPane.theme.surface
+        border.color: diffPane.theme.borderSubtle
+        border.width: 1
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 10
+            spacing: 8
+
+            Rectangle {
+                Layout.preferredWidth: 3
+                Layout.preferredHeight: 18
+                radius: 1
+                color: diffPane.theme.accentCyan
+            }
+            Text {
+                Layout.fillWidth: true
+                text: diffPane.lineHistoryLabel
+                color: diffPane.theme.textSecondary
+                font.pixelSize: 11
+                elide: Text.ElideMiddle
+            }
+            FluxSegmentedControl {
+                objectName: "lineHistoryDiffScopeControl"
+                options: [
+                    { value: "block", label: qsTr("Block") },
+                    { value: "file", label: qsTr("Whole file") }
+                ]
+                currentValue: diffPane.lineHistoryFullFile ? "file" : "block"
+                onActivated: function (value) { diffPane.lineHistoryFullFileRequested(value === "file"); }
+            }
+            FluxIconButton {
+                theme: diffPane.theme
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                iconName: "arrow-up"
+                tooltipText: qsTr("Newer commit that changed these lines")
+                enabled: diffPane.hasPreviousBlockCommit
+                onClicked: diffPane.adjacentBlockCommitRequested(-1)
+            }
+            FluxIconButton {
+                theme: diffPane.theme
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                iconName: "arrow-down"
+                tooltipText: qsTr("Older commit that changed these lines")
+                enabled: diffPane.hasNextBlockCommit
+                onClicked: diffPane.adjacentBlockCommitRequested(1)
+            }
+        }
+    }
+
     DiffViewerPanel {
+        id: diffViewerPanel
         Layout.fillWidth: true
         Layout.fillHeight: true
         showBackButton: true
         diffViewer: diffPane.sessionVm ? diffPane.sessionVm.commitDiffViewer : null
         onBackRequested: diffPane.backRequested()
+        onSelectionHistoryRequested: function (range) { diffPane.selectionHistoryRequested(range); }
+    }
+
+    /// Keyboard shortcut: history of the current text selection (false when there is none)
+    function requestSelectionHistory() {
+        return diffViewerPanel.requestSelectionHistory();
     }
 }

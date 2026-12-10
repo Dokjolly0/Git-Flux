@@ -5,7 +5,7 @@ import "../themes"
 
 Flickable {
     id: metaRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
     property string monoFont: "monospace"
@@ -80,13 +80,15 @@ Flickable {
                 RowLayout {
                     spacing: 6
                     RichPreviewPillButton {
-                        visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
+                        visible: metaRoot.hasViewer && metaRoot.diffViewer.canOpenExternally
+                            && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob
                         iconName: "open-external"
                         text: qsTr("Before")
                         onClicked: if (metaRoot.diffViewer) metaRoot.diffViewer.openPreviewExternally("old")
                     }
                     RichPreviewPillButton {
-                        visible: metaRoot.hasViewer && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
+                        visible: metaRoot.hasViewer && metaRoot.diffViewer.canOpenExternally
+                            && (metaRoot.diffViewer.hasNewBlob || metaRoot.diffViewer.hasOldBlob)
                         iconName: "open-external"
                         text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob && metaRoot.diffViewer.hasNewBlob) ? qsTr("After") : qsTr("Open in system")
                         active: true
@@ -124,11 +126,11 @@ Flickable {
                     Text { Layout.preferredWidth: 140; text: qsTr("PROPERTY"); color: metaRoot.theme.textMuted; font.pixelSize: 10; font.bold: true }
                     Text {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob
-                        Layout.fillWidth: true; text: "PRIMA"; color: metaRoot.theme.dangerText; font.pixelSize: 10; font.bold: true
+                        Layout.fillWidth: true; text: qsTr("BEFORE"); color: metaRoot.theme.dangerText; font.pixelSize: 10; font.bold: true
                     }
                     Text {
                         visible: metaRoot.hasViewer && metaRoot.diffViewer.hasNewBlob
-                        Layout.fillWidth: true; text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob) ? "DOPO" : "VALORE"; color: metaRoot.theme.successText; font.pixelSize: 10; font.bold: true
+                        Layout.fillWidth: true; text: (metaRoot.hasViewer && metaRoot.diffViewer.hasOldBlob) ? qsTr("AFTER") : qsTr("VALUE"); color: metaRoot.theme.successText; font.pixelSize: 10; font.bold: true
                     }
                 }
 

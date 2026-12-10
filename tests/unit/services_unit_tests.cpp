@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 
 using namespace gf::infra::persistence::sqlite;
 using namespace gf::infra::persistence::repositories;
@@ -446,4 +447,188 @@ TEST_CASE(
     REQUIRE((*reloaded)->name == "Mobile Suite");
     REQUIRE((*reloaded)->color == "#A78BFA");
     REQUIRE((*reloaded)->resolvedColor() == "#A78BFA");
+}
+
+namespace
+{
+    /// Real store whose reads can be made to fail like a busy or broken database.
+    class FlakyWorkspaceStore final : public gf::workspaces::ports::IWorkspaceStore
+    {
+    public:
+        explicit FlakyWorkspaceStore(gf::workspaces::ports::IWorkspaceStore& inner) : m_inner(inner) {}
+        bool failReads = false;
+        int sessionSaves = 0;
+
+        std::expected<void, gf::workspaces::ports::WorkspaceStoreError> save(const gf::workspaces::bo::Workspace& w) override
+        {
+            return m_inner.save(w);
+        }
+        std::expected<std::optional<gf::workspaces::bo::Workspace>, gf::workspaces::ports::WorkspaceStoreError>
+        getById(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            if (failReads) return std::unexpected(gf::workspaces::ports::WorkspaceStoreError{.message = "database is locked"});
+            return m_inner.getById(id);
+        }
+        std::expected<std::vector<gf::workspaces::bo::Workspace>, gf::workspaces::ports::WorkspaceStoreError> getAll() override
+        {
+            return m_inner.getAll();
+        }
+        std::expected<bool, gf::workspaces::ports::WorkspaceStoreError> remove(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            return m_inner.remove(id);
+        }
+        std::expected<void, gf::workspaces::ports::WorkspaceStoreError>
+        saveSession(const gf::workspaces::bo::WorkspaceSession& s) override
+        {
+            ++sessionSaves;
+            return m_inner.saveSession(s);
+        }
+        std::expected<std::optional<gf::workspaces::bo::WorkspaceSession>, gf::workspaces::ports::WorkspaceStoreError>
+        getSession(const gf::workspaces::bo::WorkspaceId& id) override
+        {
+            if (failReads) return std::unexpected(gf::workspaces::ports::WorkspaceStoreError{.message = "database is locked"});
+            return m_inner.getSession(id);
+        }
+
+    private:
+        gf::workspaces::ports::IWorkspaceStore& m_inner;
+    };
+} // namespace
+
+TEST_CASE("WorkspaceService reports store failures instead of 'not found' or a default session",
+          "[unit][services][workspace]")
+{
+    auto conn = createMemoryDb();
+    SqliteRepositoryStore repoStore(conn);
+    SqliteGroupStore groupStore(conn);
+    SqliteWorkspaceStore realStore(conn);
+    FlakyWorkspaceStore wsStore(realStore);
+    WorkspaceService wsService(wsStore, groupStore, repoStore);
+
+    auto ws = wsService.createWorkspace("Daily");
+    REQUIRE(ws.has_value());
+    gf::workspaces::bo::WorkspaceSession session{.workspaceId = ws->id, .customStateJson = R"({"keep":true})"};
+    REQUIRE(wsService.saveSession(session).has_value());
+    const int savesBefore = wsStore.sessionSaves;
+
+    wsStore.failReads = true;
+    auto loaded = wsService.loadOrCreateSession(ws->id);
+    REQUIRE_FALSE(loaded.has_value());
+    CHECK(loaded.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(wsStore.sessionSaves == savesBefore); // the saved session was not overwritten
+
+    auto renamed = wsService.renameWorkspace(ws->id, "Other");
+    REQUIRE_FALSE(renamed.has_value());
+    CHECK(renamed.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(renamed.error().message == "database is locked");
+
+    wsStore.failReads = false;
+    auto again = wsService.loadOrCreateSession(ws->id);
+    REQUIRE(again.has_value());
+    CHECK(again->customStateJson == R"({"keep":true})");
+}
+
+namespace
+{
+    class FlakyRepositoryStore final : public gf::repositories::ports::IRepositoryStore
+    {
+    public:
+        explicit FlakyRepositoryStore(gf::repositories::ports::IRepositoryStore& inner) : m_inner(inner) {}
+        bool failGetById = false;
+
+        std::expected<void, gf::repositories::ports::RepositoryStoreError> save(
+            const gf::repositories::bo::Repository& r) override
+        {
+            return m_inner.save(r);
+        }
+        std::expected<std::optional<gf::repositories::bo::Repository>, gf::repositories::ports::RepositoryStoreError>
+        getById(const gf::repositories::bo::RepositoryId& id) override
+        {
+            if (failGetById)
+            {
+                return std::unexpected(gf::repositories::ports::RepositoryStoreError{
+                    .kind = gf::repositories::ports::RepositoryStoreError::Kind::StorageError,
+                    .message = "repo store busy"
+                });
+            }
+            return m_inner.getById(id);
+        }
+        std::expected<std::optional<gf::repositories::bo::Repository>, gf::repositories::ports::RepositoryStoreError>
+        getByPath(const std::filesystem::path& p) override
+        {
+            return m_inner.getByPath(p);
+        }
+        std::expected<std::vector<gf::repositories::bo::Repository>, gf::repositories::ports::RepositoryStoreError>
+        getAll() override
+        {
+            return m_inner.getAll();
+        }
+        std::expected<bool, gf::repositories::ports::RepositoryStoreError>
+        remove(const gf::repositories::bo::RepositoryId& id) override
+        {
+            return m_inner.remove(id);
+        }
+        std::expected<void, gf::repositories::ports::RepositoryStoreError>
+        updatePath(const gf::repositories::bo::RepositoryId& id, const std::filesystem::path& newPath) override
+        {
+            return m_inner.updatePath(id, newPath);
+        }
+
+    private:
+        gf::repositories::ports::IRepositoryStore& m_inner;
+    };
+} // namespace
+
+TEST_CASE("WorkspaceService and GroupService propagate repoStore_.getById storage failures",
+          "[unit][services][workspace][group]")
+{
+    auto conn = createMemoryDb();
+    SqliteRepositoryStore realRepoStore(conn);
+    FlakyRepositoryStore repoStore(realRepoStore);
+    SqliteGroupStore groupStore(conn);
+    SqliteWorkspaceStore realWsStore(conn);
+    FlakyWorkspaceStore wsStore(realWsStore);
+
+    gf::repositories::bo::Repository r1{
+        .id = gf::repositories::bo::RepositoryId("repo-flaky-1"),
+        .displayName = "Repo1",
+        .localPath = std::filesystem::temp_directory_path() / "flaky_r1"
+    };
+    REQUIRE(realRepoStore.save(r1).has_value());
+
+    GroupService groupService(groupStore, repoStore);
+    WorkspaceService wsService(wsStore, groupStore, repoStore);
+
+    auto grp = groupService.createGroup("Backend", {r1.id});
+    REQUIRE(grp.has_value());
+    auto ws = wsService.createWorkspace("Work", {grp->id}, {r1.id});
+    REQUIRE(ws.has_value());
+
+    // Simulate repoStore_.getById failing after setup
+    repoStore.failGetById = true;
+
+    auto wsRepos = wsService.resolveWorkspaceRepositories(ws->id);
+    REQUIRE_FALSE(wsRepos.has_value());
+    CHECK(wsRepos.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(wsRepos.error().message == "repo store busy");
+
+    auto qo = groupService.resolveQuickOpenContext({grp->id}, {r1.id});
+    REQUIRE_FALSE(qo.has_value());
+    CHECK(qo.error().kind == gf::groups::bl::GroupServiceError::Kind::StorageError);
+    CHECK(qo.error().message == "repo store busy");
+
+    // createDefaultSession (reached via loadOrCreateSession when no session exists) must propagate the error
+    // instead of saving an empty default session
+    auto wsNoSession = wsService.createWorkspace("Fresh");
+    REQUIRE(wsNoSession.has_value());
+    repoStore.failGetById = false;
+    REQUIRE(wsService.updateWorkspaceComposition(wsNoSession->id, {}, {r1.id}).has_value());
+    // Delete the initial session directly so loadOrCreateSession invokes createDefaultSession
+    REQUIRE(conn.execute("DELETE FROM workspace_sessions WHERE workspace_id = '" + wsNoSession->id.value() + "'").has_value());
+    const int savesBefore = wsStore.sessionSaves;
+    repoStore.failGetById = true;
+    auto defaultSessionRes = wsService.loadOrCreateSession(wsNoSession->id);
+    REQUIRE_FALSE(defaultSessionRes.has_value());
+    CHECK(defaultSessionRes.error().kind == gf::workspaces::bl::WorkspaceServiceError::Kind::StorageError);
+    CHECK(wsStore.sessionSaves == savesBefore);
 }

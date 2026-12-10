@@ -4,6 +4,7 @@
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 
 namespace
@@ -246,6 +247,10 @@ namespace
         {
             std::error_code ec;
             std::filesystem::create_directories(tempDir / ".git", ec);
+            if (const auto canonical = std::filesystem::weakly_canonical(tempDir, ec); !ec)
+            {
+                tempDir = canonical;
+            }
         }
 
         ~CloneTestSetup()

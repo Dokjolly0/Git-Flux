@@ -1,4 +1,5 @@
 #include "infrastructure/git/native/native_git_ops_internal.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
 #include "core/modules/git/bl/conflict_marker_parser.hpp"
 
 #include <filesystem>
@@ -56,8 +57,11 @@ namespace gf::infra::git
                 catch (...) { return 0; }
             };
 
-            const auto rebaseMergeDir = repoPath / ".git" / "rebase-merge";
-            const auto rebaseApplyDir = repoPath / ".git" / "rebase-apply";
+            // Worktrees and submodules keep their rebase state in their own gitdir
+            const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+            const auto gitDir = dirs ? dirs->gitDir : repoPath / ".git";
+            const auto rebaseMergeDir = gitDir / "rebase-merge";
+            const auto rebaseApplyDir = gitDir / "rebase-apply";
 
             if (std::error_code ec; std::filesystem::exists(rebaseMergeDir, ec))
             {
@@ -354,15 +358,19 @@ namespace gf::infra::git
     std::expected<bool, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::isRebaseInProgress(const std::filesystem::path& repoPath)
     {
+        // ".git" is a file in a linked worktree or a submodule: look in the gitdir it points to
+        const auto dirs = gf::git::bl::resolveGitDirs(repoPath);
+        if (!dirs) return false;
         std::error_code ec;
-        return std::filesystem::exists(repoPath / ".git" / "rebase-merge", ec) ||
-               std::filesystem::exists(repoPath / ".git" / "rebase-apply", ec);
+        return std::filesystem::exists(dirs->gitDir / "rebase-merge", ec) ||
+               std::filesystem::exists(dirs->gitDir / "rebase-apply", ec);
     }
 
     std::expected<gf::git::bo::RebaseResult, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::startRebase(const std::filesystem::path& repoPath,
                                         const gf::git::bo::RebaseOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.upstream, options.onto.value_or(std::string{}), options.branch.value_or(std::string{})}, "git rebase")) return std::unexpected(*bad);
         std::vector<std::string> args = {"rebase"};
         if (options.autostash) args.emplace_back("--autostash");
         if (options.onto && !options.onto->empty())
@@ -443,11 +451,13 @@ namespace gf::infra::git
 
         if (execResult->exitCode != 0)
         {
+            // Only "this stage does not exist" (file added on one side, no common base...) means empty
+            // content; any other failure (bad repository, lock, I/O) is an error, not an empty side.
+            // Git runs with LC_ALL=C, so its messages are English.
             if (const std::string& err = execResult->stderrBytes;
                 err.find("does not exist") != std::string::npos ||
-                err.find("non esiste") != std::string::npos ||
-                err.find("Path '") != std::string::npos ||
-                err.find("fatal:") != std::string::npos)
+                err.find("but not at stage") != std::string::npos ||
+                err.find("but not in the index") != std::string::npos)
             {
                 return std::string{};
             }
@@ -463,6 +473,78 @@ namespace gf::infra::git
         return execResult->stdoutBytes;
     }
 
+    void NativeRepositoryGitOps::fillBasesFromStages(const std::filesystem::path& repoPath,
+                                                     const std::string& filePath,
+                                                     std::vector<gf::git::bo::ConflictHunk>& hunks)
+    {
+        auto base = getFileStageContent(repoPath, filePath, 1);
+        auto ours = getFileStageContent(repoPath, filePath, 2);
+        auto theirs = getFileStageContent(repoPath, filePath, 3);
+        if (!base || !ours || !theirs || base->empty()) return;
+
+        std::error_code ec;
+        const auto scratch = std::filesystem::temp_directory_path(ec) / ("gitflux-merge-" + detail::randomHexToken());
+        if (ec || !std::filesystem::create_directories(scratch, ec)) return;
+        const auto writeStage = [&scratch](const char* name, const std::string& content)
+        {
+            std::ofstream out(scratch / name, std::ios::binary | std::ios::trunc);
+            out.write(content.data(), static_cast<std::streamsize>(content.size()));
+            return static_cast<bool>(out);
+        };
+        if (writeStage("ours", *ours) && writeStage("base", *base) && writeStage("theirs", *theirs))
+        {
+            // Exit code = number of conflicts (>= 0), stdout = merged content with diff3 markers
+            auto merged = m_executor.execute(gf::git::bo::GitCommand{
+                .args = {"merge-file", "-p", "--diff3", "-L", "ours", "-L", "base", "-L", "theirs",
+                         core::pathToUtf8(scratch / "ours"), core::pathToUtf8(scratch / "base"),
+                         core::pathToUtf8(scratch / "theirs")},
+                .workingDirectory = repoPath,
+                .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+                .timeout = std::chrono::milliseconds{15'000}
+            });
+            if (merged && merged->exitCode > 0)
+            {
+                const auto rebuilt = gf::git::bl::ConflictMarkerParser::parseHunks(merged->stdoutBytes);
+                // The stages are LF; the working file may be CRLF (core.autocrlf): compare without CRs
+                const auto noCr = [](std::string text)
+                {
+                    std::erase(text, '\r');
+                    return text;
+                };
+                // Same conflicts as the file (not edited by hand): copy each base to its hunk
+                const bool sameConflicts = rebuilt.size() == hunks.size() &&
+                    std::ranges::equal(rebuilt, hunks, [&noCr](const auto& a, const auto& b)
+                    {
+                        return noCr(a.oursContent) == noCr(b.oursContent) &&
+                               noCr(a.theirsContent) == noCr(b.theirsContent);
+                    });
+                if (sameConflicts)
+                {
+                    for (std::size_t i = 0; i < hunks.size(); ++i)
+                    {
+                        if (!hunks[i].baseContent.empty()) continue;
+                        std::string baseText = noCr(rebuilt[i].baseContent);
+                        const bool crlf = (hunks[i].oursContent + hunks[i].theirsContent).find("\r\n") !=
+                                          std::string::npos;
+                        if (crlf)
+                        {
+                            std::string withCr;
+                            withCr.reserve(baseText.size() + baseText.size() / 16);
+                            for (const char c : baseText)
+                            {
+                                if (c == '\n') withCr.push_back('\r');
+                                withCr.push_back(c);
+                            }
+                            baseText = std::move(withCr);
+                        }
+                        hunks[i].baseContent = std::move(baseText);
+                    }
+                }
+            }
+        }
+        std::filesystem::remove_all(scratch, ec);
+    }
+
     std::expected<gf::git::bo::ConflictFile, gf::git::ports::GitOpsError>
     NativeRepositoryGitOps::getConflictFile(const std::filesystem::path& repoPath,
                                             const std::string& filePath)
@@ -470,13 +552,15 @@ namespace gf::infra::git
         gf::git::bo::ConflictFile file;
         file.filePath = filePath;
 
-        const auto fullPath = repoPath / filePath;
+        const auto inside = detail::resolveInsideRepo(repoPath, filePath, "conflict");
+        if (!inside) return std::unexpected(inside.error());
+        const auto& fullPath = *inside;
         if (std::error_code ec; !std::filesystem::exists(fullPath, ec))
         {
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::PathNotFound,
                 .exitCode = -1,
-                .message = "File not found: " + fullPath.string(),
+                .message = "File not found: " + filePath,
                 .command = "conflict"
             });
         }
@@ -487,7 +571,7 @@ namespace gf::infra::git
             return std::unexpected(gf::git::ports::GitOpsError{
                 .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                 .exitCode = -1,
-                .message = "Unable to open the conflicted file: " + fullPath.string(),
+                .message = "Unable to open the conflicted file: " + filePath,
                 .command = "conflict"
             });
         }
@@ -515,16 +599,10 @@ namespace gf::infra::git
         }
         if (hasMissingBase)
         {
-            if (const auto stage1 = getFileStageContent(repoPath, filePath, 1); stage1 && !stage1->empty())
-            {
-                for (auto& h : file.hunks)
-                {
-                    if (h.baseContent.empty())
-                    {
-                        h.baseContent = *stage1;
-                    }
-                }
-            }
+            // The markers have no base section (merge.conflictStyle=merge): rebuild the conflicts with
+            // the base of each hunk (diff3 style) from the three index stages, and take the base of the
+            // matching hunk. The whole stage-1 file is never used as the base of a single hunk.
+            fillBasesFromStages(repoPath, filePath, file.hunks);
         }
 
         return file;
@@ -534,22 +612,31 @@ namespace gf::infra::git
     NativeRepositoryGitOps::applyConflictResolution(const std::filesystem::path& repoPath,
                                                     const gf::git::bo::ApplyConflictResolutionOptions& options)
     {
-        const auto fullPath = repoPath / options.filePath;
+        // Reject any symlink component (including dangling links pointing outside the repo) so std::ofstream
+        // cannot create or overwrite files outside the repository.
+        const auto inside = detail::resolveInsideRepo(
+            repoPath, options.filePath, "conflict-resolve", core::RepoSymlinkPolicy::RejectAll);
+        if (!inside) return std::unexpected(inside.error());
+        const auto& fullPath = *inside;
         std::error_code ec;
         std::filesystem::create_directories(fullPath.parent_path(), ec);
 
         {
-            std::ofstream ofs(fullPath, std::ios::binary | std::ios::trunc);
-            if (!ofs)
+            const auto storageError = [&options]()
             {
                 return std::unexpected(gf::git::ports::GitOpsError{
                     .kind = gf::git::ports::GitOpsError::Kind::StorageError,
                     .exitCode = -1,
-                    .message = "Unable to save the resolution to the file: " + fullPath.string(),
+                    .message = "Unable to save the resolution to the file: " + options.filePath,
                     .command = "conflict-resolve"
                 });
-            }
-            ofs << options.resolvedContent;
+            };
+            std::ofstream ofs(fullPath, std::ios::binary | std::ios::trunc);
+            if (!ofs) return storageError();
+            ofs.write(options.resolvedContent.data(), static_cast<std::streamsize>(options.resolvedContent.size()));
+            ofs.close();
+            // A full disk or a lost handle must not be staged as "resolved"
+            if (!ofs) return storageError();
         }
 
         if (options.autoStage)

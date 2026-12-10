@@ -3,7 +3,7 @@ import "../themes"
 
 Row {
     id: expandRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
 

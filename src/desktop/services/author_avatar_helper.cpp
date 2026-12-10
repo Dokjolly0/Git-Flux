@@ -5,11 +5,13 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSettings>
+#include <atomic>
 
 namespace gf::desktop
 {
     namespace
     {
+        std::atomic<bool> s_onlineAvatarsEnabled{false};
         QMutex& avatarCacheMutex()
         {
             static QMutex s_mutex;
@@ -108,6 +110,16 @@ namespace gf::desktop
             QStringLiteral("#84CC16")  // Lime
         };
         return kPalette;
+    }
+
+    void AuthorAvatarHelper::setOnlineAvatarsEnabled(const bool enabled) noexcept
+    {
+        s_onlineAvatarsEnabled.store(enabled, std::memory_order_release);
+    }
+
+    bool AuthorAvatarHelper::isOnlineAvatarsEnabled() noexcept
+    {
+        return s_onlineAvatarsEnabled.load(std::memory_order_acquire);
     }
 
     QString AuthorAvatarHelper::cachedAvatarForEmail(const QString& rawEmail)

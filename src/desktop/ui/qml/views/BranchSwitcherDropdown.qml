@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var branchManager: null
     property string currentBranch: branchManager ? branchManager.currentBranch : ""
@@ -246,7 +246,7 @@ Rectangle {
                             Text {
                                 id: remoteBadgeLabel
                                 anchors.centerIn: parent
-                                text: "remote"
+                                text: qsTr("remote")
                                 color: root.theme.textSecondary
                                 font.pixelSize: 9
                                 font.bold: true

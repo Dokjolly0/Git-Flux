@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("Stash management")
     modal: true
     width: 680
@@ -136,7 +137,7 @@ Dialog {
                         anchors.rightMargin: 12
 
                         Text {
-                            text: "STASH SALVATI"
+                            text: qsTr("SAVED STASHES")
                             color: root.theme.textSecondary
                             font.bold: true
                             font.pixelSize: 11
@@ -191,8 +192,8 @@ Dialog {
                         x: 6
                         height: 54
                         radius: root.theme.radiusSm
-                        color: itemMouseArea.containsMouse ? root.theme.cardHover : root.theme.surfaceElevated
-                        border.color: itemMouseArea.containsMouse ? root.theme.borderHighlight : root.theme.borderSubtle
+                        color: rowHover.hovered ? root.theme.cardHover : root.theme.surfaceElevated
+                        border.color: rowHover.hovered ? root.theme.borderHighlight : root.theme.borderSubtle
                         border.width: 1
 
                         Behavior on color {
@@ -260,7 +261,7 @@ Dialog {
 
                             // Actions
                             FluxActionButton {
-                                text: "Apply"
+                                text: qsTr("Apply")
                                 Layout.preferredHeight: 28
                                 leftPadding: 10
                                 rightPadding: 10
@@ -302,6 +303,7 @@ Dialog {
                             }
 
                             FluxActionButton {
+                                objectName: "stashDropButton"
                                 iconName: "delete"
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: 28
@@ -321,12 +323,8 @@ Dialog {
                             }
                         }
 
-                        MouseArea {
-                            id: itemMouseArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            propagateComposedEvents: true
-                        }
+                        // Passive: row hover only, the action buttons keep their clicks and hover
+                        HoverHandler { id: rowHover }
                     }
                 }
 

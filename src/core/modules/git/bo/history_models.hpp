@@ -34,6 +34,36 @@ namespace gf::git::bo
         bool dateOrder{false};
     };
 
+    /// History of a block of lines (`git log -L`), followed back from `startRevision`.
+    struct LineHistoryOptions
+    {
+        std::string path{};
+        int startLine{0}; // 1-based, inclusive, in the version of `path` at `startRevision`
+        int endLine{0};
+        std::string startRevision{}; // a commit sha or "HEAD"
+    };
+
+    /// One commit that changed the block, with where the block was right after it.
+    struct LineHistoryCommit
+    {
+        GitCommitLogItem commit{};
+        std::string path{};  // the file's path in this commit (renames are followed)
+        int startLine{0};    // block lines in this commit's version of the file
+        int endLine{0};
+        int additions{0};
+        int deletions{0};
+        bool blockDeleted{false}; // the commit removed every line of the block
+
+        [[nodiscard]] bool isMerge() const noexcept { return commit.parents.size() > 1; }
+    };
+
+    /// One commit of a file history with the file's path in that commit (`git log --follow --name-only`).
+    struct FileHistoryCommit
+    {
+        GitCommitLogItem commit{};
+        std::string path{};
+    };
+
     enum class TagType
     {
         Lightweight,

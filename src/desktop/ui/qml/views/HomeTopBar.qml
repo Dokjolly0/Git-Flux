@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: topBarRoot
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
 
     property var hubVm: null
 
@@ -242,7 +242,7 @@ Rectangle {
                 iconName: "quick-open"
                 iconSize: 15
                 iconColor: topBarRoot.fluxTheme.selectionText
-                text: "Quick Open"
+                text: qsTr("Quick Open")
                 fontPixelSize: 12
                 contentSpacing: 6
                 horizontalPadding: 14

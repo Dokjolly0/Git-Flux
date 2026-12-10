@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
@@ -6,7 +7,7 @@ import GitFlux.Native
 
 Dialog {
     id: fileHistoryModal
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var branchManager: null
     property var allRepoFiles: []

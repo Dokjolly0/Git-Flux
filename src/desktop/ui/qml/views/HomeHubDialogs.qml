@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
@@ -6,7 +7,7 @@ import "../themes"
 
 Item {
     id: dialogsRoot
-    readonly property FluxTheme fluxTheme: FluxTheme {}
+    readonly property FluxTheme fluxTheme: Theme
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     property var hubVm: null

@@ -3,6 +3,7 @@
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
 #include "desktop/services/serial_git_executor.hpp"
 
 #include <expected>
@@ -49,6 +50,7 @@ namespace gf::desktop
 
         const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
         const QString committedMessage = m_commitMessage;
+        const QString committedRepoPath = repoPath;
         auto& staging = m_stagingService;
 
         m_executor->run(this,
@@ -56,7 +58,7 @@ namespace gf::desktop
                         {
                             return staging.createCommit(rPath, options);
                         },
-                        [this, committedMessage](
+                        [this, committedMessage, committedRepoPath](
                         std::expected<gf::git::bo::CommitResult, gf::git::ports::GitOpsError> result)
                         {
                             m_isBusy = false;
@@ -64,6 +66,8 @@ namespace gf::desktop
 
                             if (!result)
                             {
+                                // Keep the message: the user fixes the cause and commits again
+                                emit commitFailed(translateCoreMessage(result.error().message));
                                 return;
                             }
 
@@ -73,6 +77,7 @@ namespace gf::desktop
                                 m_commitMessage.clear();
                             }
 
+                            m_lastCommittedRepoPath = committedRepoPath;
                             emit commitSucceeded(QString::fromStdString(result->commitSha),
                                                  QString::fromStdString(result->summary));
                         });

@@ -162,6 +162,9 @@ namespace gf::session::bl
         appendEntry(out, "window.maximized", layout.window.maximized ? "true" : "false");
         appendEntry(out, "inspector.width", std::to_string(bo::clampInspectorWidth(layout.inspectorWidth)));
         appendEntry(out, "terminal.height", std::to_string(bo::clampTerminalHeight(layout.terminalHeight)));
+        appendEntry(out, "diff_sidebar.width", std::to_string(bo::clampDiffSidebarWidth(layout.diffSidebarWidth)));
+        appendEntry(out, "diff_sidebar.list_permille",
+                    std::to_string(bo::clampDiffSidebarListPermille(layout.diffSidebarListPermille)));
         return out;
     }
 
@@ -186,6 +189,9 @@ namespace gf::session::bl
             else if (key == "window.height") window.height = *number;
             else if (key == "inspector.width") layout.inspectorWidth = bo::clampInspectorWidth(*number);
             else if (key == "terminal.height") layout.terminalHeight = bo::clampTerminalHeight(*number);
+            else if (key == "diff_sidebar.width") layout.diffSidebarWidth = bo::clampDiffSidebarWidth(*number);
+            else if (key == "diff_sidebar.list_permille")
+                layout.diffSidebarListPermille = bo::clampDiffSidebarListPermille(*number);
         });
 
         // A partial or negative size is no size: the window keeps its default geometry (the maximized flag stays)

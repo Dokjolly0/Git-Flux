@@ -5,7 +5,7 @@ import "../themes"
 Button {
     id: control
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
 
     // App icon name (FluxIcons catalog). Preferred over iconText, which only remains for text labels such as "A+".
     property string iconName: ""

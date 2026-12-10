@@ -2,6 +2,7 @@
 
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
+#include "core/modules/settings/bo/diff_view_mode.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 
 #include <map>
@@ -14,9 +15,38 @@ namespace gf::settings::bo
     inline constexpr int kMaxTabNumberDelayMs = 1000;
     inline constexpr int kDefaultTabNumberDelayMs = 400;
 
+    // Maximum rendered lines per diff before truncation; 0 means unlimited (always load entire file)
+    inline constexpr int kDiffMaxLinesUnlimited = 0;
+    inline constexpr int kMinDiffMaxLines = 100;
+    inline constexpr int kMaxDiffMaxLines = 1'000'000;
+    inline constexpr int kDefaultDiffMaxLines = 5000;
+
+    // Context lines around each change a diff opens with; -1 means the whole file
+    inline constexpr int kDiffContextFullFile = -1;
+    inline constexpr int kMaxDiffContextLines = 5000;
+    inline constexpr int kDefaultDiffContextLines = 10;
+
     [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
     {
         return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
+    }
+
+    [[nodiscard]] constexpr int clampDiffMaxLines(const int lines) noexcept
+    {
+        if (lines <= 0)
+        {
+            return kDiffMaxLinesUnlimited;
+        }
+        return lines < kMinDiffMaxLines ? kMinDiffMaxLines : (lines > kMaxDiffMaxLines ? kMaxDiffMaxLines : lines);
+    }
+
+    [[nodiscard]] constexpr int clampDiffContextLines(const int lines) noexcept
+    {
+        if (lines < 0)
+        {
+            return kDiffContextFullFile;
+        }
+        return lines > kMaxDiffContextLines ? kMaxDiffContextLines : lines;
     }
 
     struct AppSettings
@@ -33,8 +63,20 @@ namespace gf::settings::bo
         bool showGroups = true;
         bool showWorkspaces = true;
 
-        // Commits
+        // Commits & Diff
         MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
+        int diffMaxLines = kDefaultDiffMaxLines;
+        // Defaults every diff opens with; the diff toolbar changes them only for the file on screen
+        DiffViewMode diffDefaultViewMode = kDefaultDiffViewMode;
+        int diffDefaultContextLines = kDefaultDiffContextLines;
+        bool diffWrapCode = false;
+        bool diffWrapMarkdown = true;
+        bool diffMarkdownPreview = false; // Markdown files open in the rendered preview
+        bool diffSvgPreview = false;      // SVG files open in the image preview
+        // Privacy: commit e-mail addresses are sent to api.github.com to find author avatars only when on
+        bool onlineAvatarLookup = false;
+        // Side of the sidebar (commit list + commit files) shown next to an open diff
+        bool diffSidebarOnRight = false;
 
         // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
         bool multiDigitTabNumbers = false;

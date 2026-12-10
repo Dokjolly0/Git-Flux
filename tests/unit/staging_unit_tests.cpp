@@ -1,9 +1,13 @@
 #include "core/modules/git/bl/git_staging_service.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <future>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 namespace

@@ -1,4 +1,7 @@
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
+#include "core/modules/git/bl/git_dir_resolver.hpp"
+#include "core/modules/git/bl/remote_access_diagnostics.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
@@ -7,6 +10,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 
 namespace
 {
@@ -596,6 +600,38 @@ TEST_CASE (
         INFO(other);
         CHECK(exitCode != 0);
         CHECK(other.find("forgejo-token") == std::string::npos);
+
+        // Host names are case-insensitive; IPv6 literals keep their brackets and lose only the port
+        gf::git::bo::GitCommand mixedCase{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(mixedCase, {.username = "u", .password = "-n -e back\\slash",
+                                                      .host = "Git.Example.COM"});
+        const auto upper = credentialFill(mixedCase, "GIT.example.com", exitCode);
+        INFO(upper);
+        CHECK(exitCode == 0);
+        CHECK(upper.find("password=-n -e back\\slash\n") != std::string::npos);
+
+        gf::git::bo::GitCommand ipv6{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(ipv6, {.username = "u", .password = "v6-token", .host = "[::1]"});
+        const auto v6 = credentialFill(ipv6, "[::1]:8443", exitCode);
+        INFO(v6);
+        CHECK(exitCode == 0);
+        CHECK(v6.find("password=v6-token\n") != std::string::npos);
+
+        // Production path: extractRemoteHost strips brackets ("::1"), while git sends "host=[::1]:8443"
+        gf::git::bo::GitCommand ipv6Extracted{.args = {"credential", "fill"}};
+        gf::git::bl::applyHttpsCredential(
+            ipv6Extracted,
+            {.username = "u", .password = "v6-prod-token",
+             .host = gf::core::git::bl::extractRemoteHost("https://[::1]:8443/org/repo.git")});
+        const auto v6Prod = credentialFill(ipv6Extracted, "[::1]:8443", exitCode);
+        INFO(v6Prod);
+        CHECK(exitCode == 0);
+        CHECK(v6Prod.find("password=v6-prod-token\n") != std::string::npos);
+
+        const auto v6Other = credentialFill(ipv6Extracted, "[::2]:8443", exitCode);
+        INFO(v6Other);
+        CHECK(exitCode != 0);
+        CHECK(v6Other.find("v6-prod-token") == std::string::npos);
     }
 
     SECTION("a loader is only applied when it returns a token")
@@ -619,3 +655,102 @@ TEST_CASE (
     }
 }
 #endif
+
+TEST_CASE("Git operations refuse values that git would read as options", "[git][security][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    RemoteMergeSandbox sandbox;
+    const auto repo = sandbox.localRepoA;
+    REQUIRE(executor.execute(gf::git::bo::GitCommand{.args = {"init", "-b", "main"}, .workingDirectory = repo})
+                ->exitCode == 0);
+
+    // Each payload would run a command or write a file if git parsed it as an option
+    const auto marker = sandbox.root / "pwned";
+    const std::string upload = "--upload-pack=touch " + marker.generic_string();
+    const std::string output = "--output=" + marker.generic_string();
+    using Kind = gf::git::ports::GitOpsError::Kind;
+    const auto refused = [&](const auto& result)
+    {
+        return !result.has_value() && result.error().kind == Kind::InvalidOperation;
+    };
+
+    CHECK(refused(ops.fetchRemote(repo, {.remoteName = upload})));
+    CHECK(refused(ops.pullRemote(repo, {.remoteName = "origin", .branchName = upload})));
+    CHECK(refused(ops.pushRemote(repo, {.remoteName = "--receive-pack=touch x"})));
+    CHECK(refused(ops.addRemote(repo, "evil", upload)));
+    CHECK(refused(ops.setRemoteUrl(repo, "origin", upload)));
+    CHECK(refused(ops.mergeBranch(repo, {.sourceBranchOrCommit = "--exec=touch x"})));
+    CHECK(refused(ops.createBranch(repo, {.name = "--track"})));
+    CHECK(refused(ops.checkoutBranch(repo, {.branchOrCommit = "--orphan=x"})));
+    CHECK(refused(ops.deleteBranch(repo, "--all", true)));
+    CHECK(refused(ops.renameBranch(repo, "main", "-x")));
+    CHECK(refused(ops.createTag(repo, {.name = "--sort=x"})));
+    CHECK(refused(ops.deleteTag(repo, "-l")));
+    CHECK(refused(ops.startRebase(repo, {.upstream = "--exec=touch x"})));
+    CHECK(refused(ops.cherryPick(repo, {.commitSha = "--continue"})));
+    CHECK(refused(ops.resetCommit(repo, "--hard", "mixed")));
+    CHECK(refused(ops.revertCommit(repo, "--quit")));
+    CHECK(refused(ops.getCommitFiles(repo, output)));
+    CHECK(refused(ops.getCommitFileDiffWithContext(repo, output, "a.txt", 3)));
+    CHECK(refused(ops.getCommitRangeFileDiffWithContext(repo, output, "HEAD", "a.txt", 3)));
+    CHECK(refused(ops.getCommitLog(repo, {.revisionRange = output})));
+    CHECK(refused(ops.getFileBlob(repo, output, "a.txt", 1024)));
+    CHECK(refused(ops.createWorktree(repo, sandbox.root / "wt", "--detach")));
+    CHECK(refused(ops.cloneRepository({.remoteUrl = upload, .destinationPath = sandbox.root / "clone"})));
+    CHECK_FALSE(std::filesystem::exists(marker));
+
+    // "--all" stays allowed as a log range (used by the commit graph)
+    CHECK(ops.getCommitLog(repo, {.revisionRange = "--all"}).has_value());
+}
+
+TEST_CASE("Worktrees and submodules: the gitdir behind a .git file is used", "[git][worktree][integration]")
+{
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    gf::infra::git::NativeGitCommandExecutor executor(gitDiscovery->directBinaryPath.empty()
+                                                          ? gitDiscovery->discoveredInPath
+                                                          : gitDiscovery->directBinaryPath);
+    gf::infra::git::NativeRepositoryGitOps ops(executor);
+
+    RemoteMergeSandbox sandbox;
+    const auto main = sandbox.localRepoA;
+    const auto linked = sandbox.root / "linked worktree";
+    const auto git = [&](const std::filesystem::path& dir, std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = dir});
+        REQUIRE(res.has_value());
+        INFO(res->stderrBytes);
+        REQUIRE(res->exitCode == 0);
+    };
+    git(main, {"init", "-b", "main"});
+    git(main, {"config", "user.name", "GitFlux TestBot"});
+    git(main, {"config", "user.email", "testbot@gitflux.local"});
+    RemoteMergeSandbox::writeFile(main, "a.txt", "a\n");
+    git(main, {"add", "a.txt"});
+    git(main, {"commit", "-m", "init"});
+    git(main, {"worktree", "add", "-b", "feature", gf::core::pathToUtf8(linked)});
+
+    const auto dirs = gf::git::bl::resolveGitDirs(linked);
+    REQUIRE(dirs.has_value());
+    CHECK(std::filesystem::is_regular_file(linked / ".git"));
+    CHECK(std::filesystem::exists(dirs->gitDir / "HEAD"));
+    CHECK(std::filesystem::equivalent(dirs->commonDir, main / ".git"));
+    const auto mainDirs = gf::git::bl::resolveGitDirs(main);
+    REQUIRE(mainDirs.has_value());
+    CHECK(mainDirs->gitDir == main / ".git");
+    CHECK(mainDirs->commonDir == main / ".git");
+    CHECK_FALSE(gf::git::bl::resolveGitDirs(sandbox.root).has_value());
+
+    // A rebase stopped in the linked worktree is seen there (and only there)
+    CHECK_FALSE(ops.isRebaseInProgress(linked).value());
+    std::filesystem::create_directories(dirs->gitDir / "rebase-merge");
+    CHECK(ops.isRebaseInProgress(linked).value());
+    CHECK_FALSE(ops.isRebaseInProgress(main).value());
+    std::filesystem::remove_all(dirs->gitDir / "rebase-merge");
+}

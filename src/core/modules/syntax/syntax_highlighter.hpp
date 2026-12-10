@@ -62,6 +62,13 @@ namespace gf::core::syntax
                                                        Language lang,
                                                        MarkdownLineState& mdState) noexcept;
 
+        /// Lightweight Qt Quick `Text.StyledText` markup (`<font color="...">`, `<b>`, `<i>`):
+        /// renders with QQuickText instead of QTextDocument for dramatically lower RAM and faster scrolling.
+        [[nodiscard]] static std::string highlightLineStyled(std::string_view line, Language lang) noexcept;
+        [[nodiscard]] static std::string highlightLineStyled(std::string_view line,
+                                                             Language lang,
+                                                             MarkdownLineState& mdState) noexcept;
+
         [[nodiscard]] static std::vector<MarkdownLineState>
         computeMarkdownLineStates(std::string_view content) noexcept;
 

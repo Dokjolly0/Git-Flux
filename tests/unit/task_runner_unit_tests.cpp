@@ -225,3 +225,46 @@ TEST_CASE (
         CHECK(runner.queuedCount() == 0);
     }
 }
+
+TEST_CASE("BackgroundTaskRunner survives throwing tasks and drains its queue on shutdown", "[unit][tasks][lifetime]")
+{
+    using namespace std::chrono_literals;
+    std::atomic<int> failed{0};
+    std::atomic<int> cancelled{0};
+    std::atomic<int> ran{0};
+    {
+        BackgroundTaskRunner runner(1);
+        // A task that throws is a failure, and the worker keeps going
+        runner.postTask("throws", [](ITaskProgressSink&) -> std::expected<void, std::string>
+        {
+            throw std::runtime_error("boom");
+        }, TaskPriority::Normal, {}, [&](const TaskReport& r)
+        {
+            if (r.state == TaskState::Failed && r.errorMessage.find("boom") != std::string::npos) ++failed;
+        });
+
+        // One slow task occupies the single worker; the ones queued behind it are cancelled at shutdown
+        std::latch started(1);
+        runner.postTask("slow", [&](ITaskProgressSink&) -> std::expected<void, std::string>
+        {
+            started.count_down();
+            std::this_thread::sleep_for(100ms);
+            return {};
+        }, TaskPriority::Normal, {}, {});
+        started.wait();
+        for (int i = 0; i < 5; ++i)
+        {
+            runner.postTask("queued", [&](ITaskProgressSink&) -> std::expected<void, std::string>
+            {
+                ++ran;
+                return {};
+            }, TaskPriority::Normal, {}, [&](const TaskReport& r)
+            {
+                if (r.state == TaskState::Cancelled) ++cancelled;
+            });
+        }
+    } // destructor: shutdown while the queued tasks wait
+    CHECK(failed == 1);
+    CHECK(cancelled == 5); // every queued task got its completion
+    CHECK(ran == 0);       // ...without running
+}

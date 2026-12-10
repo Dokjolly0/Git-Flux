@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import GitFlux.Native
 
@@ -51,9 +52,7 @@ ApplicationWindow {
         }
     }
 
-    FluxTheme {
-        id: fluxTheme
-    }
+    readonly property FluxTheme fluxTheme: Theme
 
     Item {
         visible: false
@@ -88,6 +87,11 @@ ApplicationWindow {
 
     // Not named "settingsVm": a binding "settingsVm: ... settingsVm ..." on a child would resolve to its own property.
     readonly property var settingsVmRef: (typeof settingsVm !== "undefined") ? settingsVm : null
+    readonly property var pluginsVmRef: (typeof pluginsVm !== "undefined") ? pluginsVm : null
+    readonly property var codeStatsVmRef: (typeof codeStatsVm !== "undefined") ? codeStatsVm : null
+    readonly property var secretScanVmRef: (typeof secretScanVm !== "undefined") ? secretScanVm : null
+    readonly property var changelogVmRef: (typeof changelogVm !== "undefined") ? changelogVm : null
+    readonly property var codeSearchVmRef: (typeof codeSearchVm !== "undefined") ? codeSearchVm : null
 
     // Main View: 3-Column Home Hub
     HomeHubView {
@@ -133,6 +137,11 @@ ApplicationWindow {
             WorkspaceSessionView {
                 anchors.fill: parent
                 sessionVm: (typeof workspaceSessionVm !== "undefined") ? workspaceSessionVm : null
+                pluginsVm: appWindow.pluginsVmRef
+                codeStatsVm: appWindow.codeStatsVmRef
+                secretScanVm: appWindow.secretScanVmRef
+                changelogVm: appWindow.changelogVmRef
+                codeSearchVm: appWindow.codeSearchVmRef
 
                 onReturnToHomeRequested: {
                     appWindow.currentView = "home";
@@ -143,6 +152,7 @@ ApplicationWindow {
                 }
 
                 onSettingsRequested: settingsModal.open()
+                onOpenPluginSettingsRequested: settingsModal.openArea("plugins")
             }
         }
     }
@@ -157,6 +167,7 @@ ApplicationWindow {
             if (appWindow.currentView === "home"
                 && (typeof workspaceSessionVm === "undefined" || !workspaceSessionVm || !workspaceSessionVm.hasOpenTabs)) {
                 gc();
+                UiUtils.reclaimMemory();
             }
         }
     }
@@ -176,6 +187,7 @@ ApplicationWindow {
         id: settingsModal
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
+        pluginsVm: appWindow.pluginsVmRef
     }
 
     // Read-only list of the current keyboard shortcuts; "Customize..." opens their Settings area
@@ -264,6 +276,54 @@ ApplicationWindow {
         }
     }
 
+    // Repository code statistics (Tokei plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.codeStats"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledCodeStatsPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openCodeStats();
+            }
+        }
+    }
+
+    // Repository secret scanner (Gitleaks plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.secretScan"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledSecretScannerPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openSecretScan();
+            }
+        }
+    }
+
+    // Repository changelog generator (git-cliff plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.changelog"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledChangelogPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openChangelog();
+            }
+        }
+    }
+
+    // Repository / workspace code search (ripgrep plugin)
+    Shortcut {
+        sequences: FluxShortcuts.keys["repo.codeSearch"]
+        enabled: appWindow.currentView === "session"
+            && Boolean(appWindow.pluginsVmRef && appWindow.pluginsVmRef.hasEnabledCodeSearchPlugin)
+        onActivated: {
+            if (sessionViewLoader.item) {
+                sessionViewLoader.item.openCodeSearch();
+            }
+        }
+    }
+
     // Close the active repository tab. The terminal keeps the same key (terminal.closeTab) for its own tabs while
     // it has focus: it accepts the ShortcutOverride, so this shortcut does not fire there.
     Shortcut {
@@ -336,13 +396,34 @@ ApplicationWindow {
         }
     }
 
-    // Global Escape: a convention, not an app command, so it stays out of the catalog
+    // Global Escape: a convention, not an app command, so it stays out of the catalog.
+    // Enabled only when it has something to close: a window-level Shortcut takes the key before any
+    // Keys handler, so an always-enabled one swallowed every Escape (diff, search, file history...).
+    // ModalOverlayWatcher inspects Overlay.overlay reactively so every modal Dialog/Popup at any
+    // nesting depth (Settings, FileHistoryModal, CommitGraphMenus, TerminalTabDialogs, BranchSwitcher...)
+    // keeps Escape to itself instead of losing it to globalEscapeShortcut.
+    ModalOverlayWatcher {
+        id: modalOverlayWatcher
+        overlay: appWindow.Overlay.overlay
+    }
+    readonly property bool hasModalOpen: modalOverlayWatcher.hasOpenModal
+        || settingsModal.opened || shortcutCheatSheet.opened
+
     Shortcut {
+        id: globalEscapeShortcut
+        objectName: "globalEscapeShortcut"
         sequence: "Escape"
+        // The terminal pager / completions count only while the session view is visible, no modal
+        // dialog is open on top, and the terminal itself is shown.
+        enabled: quickOpenModal.visible
+            || (appWindow.currentView === "session" && !appWindow.hasModalOpen
+                && typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
+                && (terminalSessionVm.pagerActive || terminalSessionVm.hasCompletions))
         onActivated: {
             if (quickOpenModal.visible) {
                 quickOpenModal.close();
-            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.pagerActive) {
+            } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.isVisible
+                       && terminalSessionVm.pagerActive) {
                 terminalSessionVm.closePager();
             } else if (typeof terminalSessionVm !== "undefined" && terminalSessionVm && terminalSessionVm.hasCompletions) {
                 terminalSessionVm.dismissCompletions();

@@ -3,19 +3,28 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#ifndef Q_MOC_RUN
 #include "core/modules/syntax/syntax_highlighter.hpp"
 #include "core/modules/git/ports/repository_git_ops.hpp"
+#endif
 #include "desktop/services/diff_file_inspector.hpp"
 #include "desktop/services/serial_git_executor.hpp"
+#include "desktop/viewmodels/blame_line_list_model.hpp"
 #include "desktop/viewmodels/diff_line_list_model.hpp"
+#include "desktop/viewmodels/hunk_diff_list_model.hpp"
+#include "desktop/viewmodels/split_diff_list_model.hpp"
 
 namespace gf::git::bl
 {
@@ -29,6 +38,9 @@ namespace gf::desktop
         Q_OBJECT
 
         Q_PROPERTY(DiffLineListModel* linesModel READ linesModel CONSTANT)
+        Q_PROPERTY(SplitDiffListModel* splitModel READ splitModel CONSTANT)
+        Q_PROPERTY(HunkDiffListModel* hunksModel READ hunksModel CONSTANT)
+        Q_PROPERTY(BlameLineListModel* blameModel READ blameModel CONSTANT)
         Q_PROPERTY(QString filePath READ filePath NOTIFY diffLoaded)
         Q_PROPERTY(QString languageName READ languageName NOTIFY diffLoaded)
         Q_PROPERTY(QString languageIcon READ languageIcon NOTIFY diffLoaded)
@@ -39,23 +51,34 @@ namespace gf::desktop
         Q_PROPERTY(bool isDeletedFile READ isDeletedFile NOTIFY diffLoaded)
         Q_PROPERTY(bool isRenamed READ isRenamed NOTIFY diffLoaded)
         Q_PROPERTY(bool isEmpty READ isEmpty NOTIFY diffLoaded)
+        Q_PROPERTY(bool isTruncated READ isTruncated NOTIFY diffLoaded)
+        Q_PROPERTY(int totalDiffLines READ totalDiffLines NOTIFY diffLoaded)
+        Q_PROPERTY(int maxDiffLines READ maxDiffLines WRITE setMaxDiffLines NOTIFY maxDiffLinesChanged)
         Q_PROPERTY(QString currentRevision READ currentRevision NOTIFY diffLoaded)
         Q_PROPERTY(int maxLineLength READ maxLineLength NOTIFY diffLoaded)
         Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
-        Q_PROPERTY(QVariantList splitLines READ splitLines NOTIFY diffLoaded)
-        Q_PROPERTY(QVariantList hunks READ hunks NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList splitOverviewMarkers READ splitOverviewMarkers NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList inlineOverviewMarkers READ inlineOverviewMarkers NOTIFY diffLoaded)
         Q_PROPERTY(QVariantList hunkOverviewMarkers READ hunkOverviewMarkers NOTIFY diffLoaded)
-        Q_PROPERTY(QVariantList blameLines READ blameLines NOTIFY blameLoaded)
         // A diff requested by loadDiff / loadCommitFileDiff is being read (the previous one stays
         // visible meanwhile).
         Q_PROPERTY(bool isLoading READ isLoading NOTIFY isLoadingChanged)
         Q_PROPERTY(QString loadingFilePath READ loadingFilePath NOTIFY loadingFilePathChanged)
 
-        // Diff context control (`-U<n>`, default 10, -1 for full file)
+        // Diff context control (`-U<n>`, -1 for full file). Changing it affects only the file on screen:
+        // every other file opens with defaultContextLines (the user's setting).
         Q_PROPERTY(int contextLines READ contextLines WRITE setContextLines NOTIFY contextLinesChanged)
         Q_PROPERTY(bool isFullContext READ isFullContext NOTIFY contextLinesChanged)
+        // Defaults from the settings (WorkspaceSessionViewModel pushes them).
+        Q_PROPERTY(int defaultContextLines READ defaultContextLines NOTIFY diffDefaultsChanged)
+        Q_PROPERTY(bool defaultWrapCode READ defaultWrapCode NOTIFY diffDefaultsChanged)
+        Q_PROPERTY(bool defaultWrapMarkdown READ defaultWrapMarkdown NOTIFY diffDefaultsChanged)
+
+        // Line history: diff restricted to a block (`git log -L`, no context lines), and block lines (new side)
+        // to mark in a full diff (0 = none)
+        Q_PROPERTY(bool isLineRangeDiff READ isLineRangeDiff NOTIFY diffLoaded)
+        Q_PROPERTY(int highlightStartLine READ highlightStartLine NOTIFY highlightRangeChanged)
+        Q_PROPERTY(int highlightEndLine READ highlightEndLine NOTIFY highlightRangeChanged)
 
         // Markdown preview & Rich Diff support
         Q_PROPERTY(bool isMarkdown READ isMarkdown NOTIFY diffLoaded)
@@ -66,8 +89,7 @@ namespace gf::desktop
         Q_PROPERTY(QString markdownSource READ markdownSource NOTIFY markdownDocumentChanged)
         Q_PROPERTY(QString markdownNotice READ markdownNotice NOTIFY markdownDocumentChanged)
         Q_PROPERTY(
-            bool
- showMarkdownRichDiff READ showMarkdownRichDiff WRITE setShowMarkdownRichDiff NOTIFY showMarkdownRichDiffChanged)
+            bool showMarkdownRichDiff READ showMarkdownRichDiff WRITE setShowMarkdownRichDiff NOTIFY showMarkdownRichDiffChanged)
 
         // Rich Binary / Image / Media / Archive / Font / Hex Preview support
         Q_PROPERTY(bool isSvgPreviewable READ isSvgPreviewable NOTIFY diffLoaded)
@@ -85,6 +107,8 @@ namespace gf::desktop
         Q_PROPERTY(double imageDiffPercent READ imageDiffPercent NOTIFY diffLoaded)
         Q_PROPERTY(bool hasOldBlob READ hasOldBlob NOTIFY diffLoaded)
         Q_PROPERTY(bool hasNewBlob READ hasNewBlob NOTIFY diffLoaded)
+        /// Passive document format the OS may open (see services/external_open_policy.hpp)
+        Q_PROPERTY(bool canOpenExternally READ canOpenExternally NOTIFY diffLoaded)
         Q_PROPERTY(QString oldFileSizeText READ oldFileSizeText NOTIFY diffLoaded)
         Q_PROPERTY(QString newFileSizeText READ newFileSizeText NOTIFY diffLoaded)
         Q_PROPERTY(QString fileSizeDeltaText READ fileSizeDeltaText NOTIFY diffLoaded)
@@ -107,6 +131,9 @@ namespace gf::desktop
         ~DiffViewModel() override;
 
         [[nodiscard]] DiffLineListModel* linesModel() noexcept { return &m_linesModel; }
+        [[nodiscard]] SplitDiffListModel* splitModel() noexcept { return &m_splitModel; }
+        [[nodiscard]] HunkDiffListModel* hunksModel() noexcept { return &m_hunkModel; }
+        [[nodiscard]] BlameLineListModel* blameModel() noexcept { return &m_blameModel; }
         [[nodiscard]] QString filePath() const noexcept { return m_filePath; }
         [[nodiscard]] QString oldPath() const noexcept { return m_oldPath; }
         [[nodiscard]] QString languageName() const noexcept { return m_languageName; }
@@ -118,20 +145,35 @@ namespace gf::desktop
         [[nodiscard]] bool isDeletedFile() const noexcept { return m_isDeletedFile; }
         [[nodiscard]] bool isRenamed() const noexcept { return m_isRenamed; }
         [[nodiscard]] bool isEmpty() const noexcept { return m_isEmpty; }
+        [[nodiscard]] bool isTruncated() const noexcept { return m_isTruncated; }
+        [[nodiscard]] int totalDiffLines() const noexcept { return m_totalDiffLines; }
+        [[nodiscard]] int maxDiffLines() const noexcept { return m_maxDiffLines; }
         [[nodiscard]] QString currentRevision() const noexcept { return m_currentRevision; }
         [[nodiscard]] int maxLineLength() const noexcept { return m_maxLineLength; }
         [[nodiscard]] QString viewMode() const noexcept { return m_viewMode; }
-        [[nodiscard]] QVariantList splitLines() const noexcept { return m_splitLines; }
-        [[nodiscard]] QVariantList hunks() const noexcept { return m_hunks; }
         [[nodiscard]] QVariantList splitOverviewMarkers() const noexcept { return m_splitOverviewMarkers; }
         [[nodiscard]] QVariantList inlineOverviewMarkers() const noexcept { return m_inlineOverviewMarkers; }
         [[nodiscard]] QVariantList hunkOverviewMarkers() const noexcept { return m_hunkOverviewMarkers; }
-        [[nodiscard]] QVariantList blameLines() const noexcept { return m_blameLines; }
         [[nodiscard]] bool isLoading() const noexcept { return m_isLoading; }
         [[nodiscard]] QString loadingFilePath() const noexcept { return m_loadingFilePath; }
 
         [[nodiscard]] int contextLines() const noexcept { return m_contextLines; }
         [[nodiscard]] bool isFullContext() const noexcept { return m_contextLines < 0; }
+        [[nodiscard]] int defaultContextLines() const noexcept { return m_defaultContextLines; }
+        [[nodiscard]] bool defaultWrapCode() const noexcept { return m_defaultWrapCode; }
+        [[nodiscard]] bool defaultWrapMarkdown() const noexcept { return m_defaultWrapMarkdown; }
+
+        /// Settings defaults. Each applies at once to the current state (and the diff on screen):
+        /// the user has just chosen it.
+        void setDefaultContextLines(int lines);
+        /// "inline" | "split" | "hunk"; other values are ignored.
+        void setDefaultViewMode(const QString& mode);
+        void setDefaultWrap(bool wrapCode, bool wrapMarkdown);
+        void setDefaultMarkdownRendered(bool rendered);
+        void setDefaultRichPreviewRendered(bool rendered);
+        [[nodiscard]] bool isLineRangeDiff() const noexcept { return m_lastScope.startsWith(QLatin1String("lines:")); }
+        [[nodiscard]] int highlightStartLine() const noexcept { return m_highlightStartLine; }
+        [[nodiscard]] int highlightEndLine() const noexcept { return m_highlightEndLine; }
         [[nodiscard]] bool isMarkdown() const noexcept { return m_isMarkdown; }
         [[nodiscard]] bool isMarkdownRendered() const noexcept { return m_isMarkdown && m_preferMarkdownRendered; }
         [[nodiscard]] QVariantList markdownBlocks() const noexcept { return m_markdownBlocks; }
@@ -161,6 +203,7 @@ namespace gf::desktop
         [[nodiscard]] double imageDiffPercent() const noexcept { return m_imageDiffPercent; }
         [[nodiscard]] bool hasOldBlob() const noexcept { return m_hasOldBlob; }
         [[nodiscard]] bool hasNewBlob() const noexcept { return m_hasNewBlob; }
+        [[nodiscard]] bool canOpenExternally() const;
         [[nodiscard]] QString oldFileSizeText() const noexcept { return m_oldFileSizeText; }
         [[nodiscard]] QString newFileSizeText() const noexcept { return m_newFileSizeText; }
         [[nodiscard]] QString fileSizeDeltaText() const noexcept { return m_fileSizeDeltaText; }
@@ -180,25 +223,39 @@ namespace gf::desktop
 
         // Property setters also called as functions from QML (DiffToolbar, MarkdownToolbar,
         // MarkdownPreviewView): they must stay invokable.
-    Q_INVOKABLE void setViewMode(const QString& mode);
-    Q_INVOKABLE void setContextLines(int lines);
-    Q_INVOKABLE void expandContext(int delta = 15);
-    Q_INVOKABLE void toggleFullContext();
-    Q_INVOKABLE void setMarkdownRendered(bool rendered);
-    Q_INVOKABLE void setShowMarkdownRichDiff(bool show);
-    Q_INVOKABLE void setRichPreviewRendered(bool rendered);
-    Q_INVOKABLE void openPreviewExternally(const QString& side = QStringLiteral("new"));
-    Q_INVOKABLE void revealInFileManager() const;
-    Q_INVOKABLE QString extractSelectedText(const QString& target,
-                                            int startRow, int startCol,
-                                            int endRow, int endCol,
-                                            int hunkIndex = -1) const;
+        Q_INVOKABLE void setViewMode(const QString& mode);
+        Q_INVOKABLE void setContextLines(int lines);
+        Q_INVOKABLE void setMaxDiffLines(int maxLines);
+        Q_INVOKABLE void expandContext(int delta = 15);
+        Q_INVOKABLE void toggleFullContext();
+        Q_INVOKABLE void setMarkdownRendered(bool rendered);
+        Q_INVOKABLE void setShowMarkdownRichDiff(bool show);
+        Q_INVOKABLE void setRichPreviewRendered(bool rendered);
+        Q_INVOKABLE void openPreviewExternally(const QString& side = QStringLiteral("new"));
+        Q_INVOKABLE void revealInFileManager() const;
+        /// Line history: lines `startLine`-`endLine` (new side) to mark; 0, 0 clears. Kept until changed or clear().
+        Q_INVOKABLE void setHighlightRange(int startLine, int endLine);
+        /// First row of `viewMode` ("inline", "split", "hunk") showing a marked line, or -1.
+        Q_INVOKABLE int firstHighlightedRow(const QString& viewMode) const;
+        /// Lines of the file selected in the current diff, for a line history. In memory only (no git):
+        /// {path, startLine, endLine, revision} where revision is a commit (sha, sha^, range base), "HEAD", or
+        /// "INDEX" (line numbers of the staged version, converted later); {error, message} otherwise
+        /// (error = "noHistory" for lines not committed yet, "unsupported" when lines cannot be resolved).
+        Q_INVOKABLE QVariantMap selectionLineRange(const QString& target, int startRow, int endRow,
+                                                   int hunkIndex = -1) const;
+        Q_INVOKABLE QString extractSelectedText(const QString& target,
+                                                int startRow, int startCol,
+                                                int endRow, int endCol,
+                                                int hunkIndex = -1) const;
 
         // Asynchronous, "latest wins": git runs on a background thread, only the result of the
         // most recent request is applied (diffLoaded / blameLoaded).
         // They return whether a request was started.
         Q_INVOKABLE bool loadDiff(const QString& repoPath, const QString& filePath, const QString& scope);
         Q_INVOKABLE bool loadCommitFileDiff(const QString& repoPath, const QString& commitSha, const QString& filePath);
+        /// The commit's diff restricted to the block `startLine`-`endLine` of `filePath` in that commit.
+        Q_INVOKABLE bool loadCommitLineRangeDiff(const QString& repoPath, const QString& commitSha,
+                                                 const QString& filePath, int startLine, int endLine);
         Q_INVOKABLE bool loadCommitRangeFileDiff(const QString& repoPath,
                                                  const QString& baseRevision,
                                                  const QString& headSha,
@@ -209,13 +266,15 @@ namespace gf::desktop
         /// Test helper: processes events until the requested diff and blame have been applied.
         bool waitForIdle(int timeoutMs = 10000);
 
-        signals :
-
+    signals:
         void diffLoaded();
         void blameLoaded();
         void viewModeChanged();
         void contextLinesChanged();
+        void diffDefaultsChanged();
+        void maxDiffLinesChanged();
         void markdownRenderedChanged();
+        void highlightRangeChanged();
         void markdownDocumentChanged();
         void showMarkdownRichDiffChanged();
         void richPreviewRenderedChanged();
@@ -223,18 +282,34 @@ namespace gf::desktop
         void loadingFilePathChanged();
 
     private:
+        struct DiffFingerprint
+        {
+            std::uint64_t hash = 0;
+            std::size_t hunkCount = 0;
+            std::size_t totalLineCount = 0;
+            int additionsCount = 0;
+            int deletionsCount = 0;
+            int maxDiffLines = 0;
+            bool isBinary = false;
+            bool isNewFile = false;
+            bool isDeletedFile = false;
+            bool isRenamed = false;
+
+            bool operator==(const DiffFingerprint&) const = default;
+        };
+
         struct PreparedDiff;
         struct DiffFetch;
         struct BlameFetch;
 
-        // Worker thread (pure functions of their inputs): builds what the view shows for a fetched
-        // diff, unless it equals fetch.comparedWith or `isCurrent` returns false.
+#ifndef Q_MOC_RUN
+        static DiffFingerprint computeDiffFingerprint(const gf::git::bo::FileDiff& diff, int maxDiffLines) noexcept;
         static void prepareFetch(DiffFetch& fetch, const std::function<bool()>& isCurrent = {});
         static void prepareFileDiff(const gf::git::bo::FileDiff& diff,
+                                    int maxDiffLines,
                                     const std::vector<gf::core::syntax::MarkdownLineState>* newFileSeedStates,
                                     PreparedDiff& out,
                                     const std::function<bool()>& isCurrent = {});
-        // `contentRes` is the full file content, read on the worker (see DiffFetch).
         static void prepareMarkdown(const std::expected<std::string, gf::git::ports::GitOpsError>& contentRes,
                                     const std::string& deletedFallbackNotice,
                                     const gf::git::bo::FileDiff& diff,
@@ -242,16 +317,22 @@ namespace gf::desktop
                                     std::vector<gf::core::syntax::MarkdownLineState>& outSeedStates);
         static void buildMarkdownDocument(const std::string& content, const gf::git::bo::FileDiff& diff,
                                           PreparedDiff& out);
+#endif
 
         // GUI thread.
         bool reloadCurrentDiff();
-        // Applies a diff read on the worker: dedup, prepared rows, blame.
         void applyFetchedDiff(const QString& repoPath, const QString& filePath, const QString& revision,
-                              const QString& scope, int contextLines, DiffFetch& fetch);
-        void applyPreparedDiff(const gf::git::bo::FileDiff& diff, PreparedDiff& prepared);
-        // The view currently shows the diff of this file/revision/scope/context.
+                              const QString& scope, int contextLines, int maxDiffLines, DiffFetch& fetch);
+        void applyPreparedDiff(PreparedDiff& prepared);
         [[nodiscard]] bool isShowingDiff(const QString& repoPath, const QString& filePath, const QString& revision,
-                                         const QString& scope, int contextLines) const;
+                                         const QString& scope, int contextLines, int maxDiffLines) const;
+        /// A different file (or revision) gets the default context; a reload of the same one keeps its own.
+        void resetContextForTarget(const QString& targetKey);
+        /// Hunk view: first row of hunk `hunkIndex`'s code lines and how many there are (-1, 0 if none).
+        [[nodiscard]] std::pair<int, int> hunkCodeRows(int hunkIndex) const;
+        /// Index in DiffLineListModel::flatLines() of a row of `target` ("inline", "split-left", "split-right",
+        /// "hunk"; hunk rows are relative to hunk `hunkIndex` when >= 0), or -1.
+        [[nodiscard]] int flatIndexForRow(const QString& target, int row, int hunkIndex) const;
         void setLoading(bool loading);
         void setLoadingFilePath(const QString& filePath);
         void cancelPendingBlame();
@@ -262,6 +343,9 @@ namespace gf::desktop
         gf::git::bl::GitDiffService& m_diffService;
         std::uint64_t m_instanceId = 0;
         DiffLineListModel m_linesModel;
+        SplitDiffListModel m_splitModel;
+        HunkDiffListModel m_hunkModel;
+        BlameLineListModel m_blameModel;
 
         QString m_filePath;
         QString m_oldPath;
@@ -270,12 +354,22 @@ namespace gf::desktop
         QString m_currentRepoPath;
         QString m_currentRevision;
         QString m_lastScope;
+        int m_highlightStartLine = 0;
+        int m_highlightEndLine = 0;
         QString m_viewMode = QStringLiteral("split");
         int m_contextLines = 10;
         int m_lastNonFullContextLines = 10;
         int m_lastContextLines = 10;
+        int m_defaultContextLines = 10;
+        bool m_defaultWrapCode = false;
+        bool m_defaultWrapMarkdown = true;
+        QString m_contextTargetKey; // file the current context belongs to (set when its load starts)
+        int m_maxDiffLines = 5000;
+        int m_lastMaxDiffLines = 5000;
         int m_additionsCount = 0;
         int m_deletionsCount = 0;
+        int m_totalDiffLines = 0;
+        bool m_isTruncated = false;
         bool m_isBinary = false;
         bool m_isNewFile = false;
         bool m_isDeletedFile = false;
@@ -286,15 +380,11 @@ namespace gf::desktop
         bool m_showMarkdownRichDiff = true;
         int m_maxLineLength = 0;
         bool m_isBlameLoading = false;
-        // Diff shown (null when none); shared with the worker to skip unchanged reloads.
-        std::shared_ptr<const gf::git::bo::FileDiff> m_lastDiff;
+        std::optional<DiffFingerprint> m_lastFingerprint;
 
-        QVariantList m_splitLines;
-        QVariantList m_hunks;
         QVariantList m_splitOverviewMarkers;
         QVariantList m_inlineOverviewMarkers;
         QVariantList m_hunkOverviewMarkers;
-        QVariantList m_blameLines;
         QVariantList m_markdownBlocks;
         QVariantList m_markdownToc;
         QString m_markdownSource;

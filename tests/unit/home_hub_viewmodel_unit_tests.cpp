@@ -1,4 +1,5 @@
 #include "support/viewmodel_test_prelude.hpp"
+#include "desktop/services/qt_path.hpp"
 
 TEST_CASE (
 "HomeHubViewModel orchestrates catalog operations and search filtering"
@@ -467,4 +468,61 @@ TEST_CASE("HomeHubViewModel: clone destination folders keep drive roots and must
     CHECK_FALSE(hub.isCloning());
     CHECK(hub.lastError().contains(QStringLiteral("full path")));
     CHECK_FALSE(std::filesystem::exists(std::filesystem::current_path() / "repos"));
+}
+
+TEST_CASE("HomeHubViewModel keeps non-ASCII repository paths and names", "[desktop][mvvm][utf8]")
+{
+    TestContext ctx;
+    HomeHubViewModel vm(*ctx.repoService, *ctx.groupService, *ctx.workspaceService);
+
+    // A folder name outside the Windows ANSI code page ("progetto è 文档")
+    const QString folderName = QStringLiteral("progetto è 文档");
+    const auto repoPath = ctx.tempDir / gf::desktop::qStringToPath(folderName);
+    std::filesystem::create_directories(repoPath / ".git");
+
+    REQUIRE(vm.addRepository(gf::desktop::pathToQString(repoPath)));
+    const auto repos = ctx.repoService->getAllRepositories();
+    REQUIRE(repos.has_value());
+    const auto it = std::ranges::find_if(*repos, [&](const auto& r) { return r.localPath == repoPath; });
+    REQUIRE(it != repos->end());
+    CHECK(QString::fromStdString(it->displayName) == folderName); // name from the folder, as UTF-8
+    CHECK(gf::desktop::pathToQString(it->localPath).endsWith(folderName));
+}
+
+TEST_CASE("A clone in progress is single and stopped when the app closes", "[desktop][mvvm][clone][lifetime]")
+{
+    ensureQtApp();
+    const auto parent = std::filesystem::temp_directory_path() / "gf_clone_lifetime";
+    std::error_code cleanupEc;
+    std::filesystem::remove_all(parent, cleanupEc); // best effort: Windows may still hold a handle
+    std::filesystem::create_directories(parent);
+
+    QElapsedTimer closing;
+    {
+        gf::desktop::AppBootstrap bootstrap(":memory:");
+        bootstrap.initialize();
+        auto& hub = bootstrap.homeHubViewModel();
+        QSignalSpy started(&hub, &HomeHubViewModel::isCloningChanged);
+        // Non-routable address: the connection hangs until git's own timeout
+        const QString url = QStringLiteral("https://10.255.255.1/team/repo.git");
+        hub.cloneRepositoryAsync(url, gf::desktop::pathToQString(parent), QStringLiteral("one"));
+        REQUIRE(hub.isCloning());
+        hub.cloneRepositoryAsync(url, gf::desktop::pathToQString(parent), QStringLiteral("two")); // ignored
+        hub.resetCloneState(); // closing the dialog must not reset a running clone
+        CHECK(hub.isCloning());
+        CHECK(started.count() == 1);
+        closing.start(); // the bootstrap (and the hub) are destroyed while git is connecting
+    }
+    // The destructor killed git and joined the thread instead of leaving it running on a dead object
+    CHECK(closing.elapsed() < 10000);
+    // ...including the helpers git started (git-remote-https): nothing keeps the folder open afterwards
+    std::error_code endEc;
+    QElapsedTimer released;
+    released.start();
+    do
+    {
+        endEc.clear();
+        std::filesystem::remove_all(parent, endEc);
+    } while (endEc && released.elapsed() < 3000 && (QTest::qWait(50), true));
+    CHECK_FALSE(endEc);
 }

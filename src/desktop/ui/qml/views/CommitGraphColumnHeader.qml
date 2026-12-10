@@ -114,7 +114,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
-                text: "BRANCH / TAG"
+                text: qsTr("BRANCH / TAG")
                 color: headerBar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -134,8 +134,9 @@ Rectangle {
             }
         }
 
-        // Col 2: GRAPH
+        // Col 2: GRAPH (hidden in a line history)
         Item {
+            visible: headerBar.effGraphWidth > 0
             Layout.preferredWidth: headerBar.effGraphWidth
             Layout.minimumWidth: headerBar.effGraphWidth
             Layout.maximumWidth: headerBar.effGraphWidth
@@ -148,7 +149,7 @@ Rectangle {
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
-                text: "GRAPH"
+                text: qsTr("GRAPH")
                 color: headerBar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -182,7 +183,7 @@ Rectangle {
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
-                text: "COMMIT MESSAGE"
+                text: qsTr("COMMIT MESSAGE")
                 color: headerBar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -217,7 +218,7 @@ Rectangle {
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
-                text: "AUTHOR"
+                text: qsTr("AUTHOR")
                 color: headerBar.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true
@@ -251,7 +252,7 @@ Rectangle {
                 anchors.rightMargin: 10
                 spacing: 4
                 Text {
-                    text: "COMMIT DATE / TIME"
+                    text: qsTr("COMMIT DATE / TIME")
                     color: headerBar.theme.textMuted
                     font.pixelSize: 10
                     font.bold: true

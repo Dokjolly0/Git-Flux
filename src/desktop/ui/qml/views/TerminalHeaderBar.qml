@@ -141,7 +141,7 @@ Rectangle {
             fontBold: true
             iconName: "stop"
             iconColor: textColor
-            text: "Stop"
+            text: qsTr("Stop")
             tooltipText: qsTr("Stop the running command (%1)").arg(FluxShortcuts.labels["terminal.interrupt"])
             onClicked: {
                 if (headerBar.terminalVm) {

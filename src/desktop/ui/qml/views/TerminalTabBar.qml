@@ -231,11 +231,12 @@ ScrollView {
                     iconColor: shellPickerMenu.opened ? tabScroll.theme.borderFocus : tabScroll.theme.textSecondary
                     hoverIconColor: iconColor
                     tooltipText: qsTr("Open a new tab with a specific shell")
-                    onClicked: shellPickerMenu.open()
+                    onClicked: shellPickerMenu.toggle()
 
                     FluxMenu {
                         id: shellPickerMenu
                         y: shellMenuBtn.height + 4
+                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
                         Repeater {
                             model: tabScroll.terminalVm ? tabScroll.terminalVm.availableShells : []

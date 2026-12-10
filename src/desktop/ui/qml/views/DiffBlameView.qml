@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import "../themes"
 
 Item {
     id: blameRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var panel: null
     readonly property var diffViewer: panel ? panel.diffViewer : null
@@ -19,7 +18,9 @@ Item {
         anchors.fill: parent
         anchors.bottomMargin: blameHScrollBar.visible ? 12 : 0
         focus: true
-        model: blameRoot.visible && blameRoot.diffViewer ? blameRoot.diffViewer.blameLines : null
+        model: blameRoot.visible && blameRoot.diffViewer ? blameRoot.diffViewer.blameModel : null
+        reuseItems: true
+        cacheBuffer: 400
         boundsBehavior: Flickable.StopAtBounds
         maximumFlickVelocity: 6000
         flickDeceleration: 1000
@@ -42,91 +43,108 @@ Item {
         }
 
         delegate: DiffSelectableRow {
+            id: blameRow
             isHeaderRow: false
             codeEdit: blameCodeText
             width: blameListView.width
             height: 22
             color: index % 2 === 0 ? blameRoot.theme.canvas : blameRoot.theme.surface
 
-            RowLayout {
-                anchors.fill: parent
-                spacing: 8
+            ListView.onPooled: {
+                blameCodeText.clearSelectionForPool();
+            }
 
-                Rectangle {
-                    Layout.preferredWidth: 310
-                    Layout.fillHeight: true
-                    color: blameRoot.theme.inputBg
-                    border.color: blameRoot.theme.borderSubtle
-                    border.width: 1
+            ListView.onReused: {
+                blameCodeText.syncSelection();
+            }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        spacing: 6
+            // Flat metadata gutter (zero nested RowLayouts)
+            Rectangle {
+                id: blameGutter
+                x: 0
+                y: 0
+                width: 310
+                height: parent.height
+                color: blameRoot.theme.inputBg
+                border.color: blameRoot.theme.borderSubtle
+                border.width: 1
 
-                        FluxAvatarBadge {
-                            Layout.preferredWidth: 16
-                            Layout.preferredHeight: 16
-                            avatarUrl: modelData.avatarUrl || ""
-                            initials: modelData.initials || "??"
-                            avatarColor: modelData.color || blameRoot.theme.accentPurple
-                            maskColor: blameRoot.theme.inputBg
-                            initialsFontSize: 8
-                        }
-
-                        Text {
-                            text: modelData.shortSha || ""
-                            color: blameRoot.theme.borderFocus
-                            font.family: blameRoot.panel ? blameRoot.panel.monoFont : "Consolas"
-                            font.pixelSize: 10
-                            Layout.preferredWidth: 54
-                        }
-
-                        Text {
-                            text: modelData.author || ""
-                            color: blameRoot.theme.textPrimary
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-
-                        Text {
-                            text: modelData.date || ""
-                            color: blameRoot.theme.textMuted
-                            font.pixelSize: 10
-                        }
-
-                        Text {
-                            text: modelData.lineNumber || ""
-                            color: blameRoot.theme.textSecondary
-                            font.family: blameRoot.panel ? blameRoot.panel.monoFont : "Consolas"
-                            font.pixelSize: 10
-                            Layout.preferredWidth: 28
-                            horizontalAlignment: Text.AlignRight
-                        }
-                    }
+                FluxAvatarBadge {
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 16
+                    avatarUrl: model.avatarUrl || ""
+                    initials: model.initials || "??"
+                    avatarColor: model.color || blameRoot.theme.accentPurple
+                    maskColor: blameRoot.theme.inputBg
+                    initialsFontSize: 8
                 }
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
+                Text {
+                    x: 28
+                    width: 54
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: model.shortSha || ""
+                    color: blameRoot.theme.borderFocus
+                    font.family: blameRoot.panel ? blameRoot.panel.monoFont : "Consolas"
+                    font.pixelSize: 10
+                }
 
-                    DiffCodeText {
-                        id: blameCodeText
-                        panel: blameRoot.panel
-                        selTargetName: "blame"
-                        rowIndex: index
-                        x: 6 - (blameRoot.panel ? blameRoot.panel.horizontalScrollX : 0)
-                        width: Math.max(parent.width - 6, blameRoot.panel ? blameRoot.panel.maxCodeWidth : 0)
-                        height: implicitHeight
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.richContent || modelData.content || ""
-                        color: blameRoot.theme.textPrimary
-                        font.pixelSize: 11
-                        wrapMode: TextEdit.NoWrap
-                    }
+                Text {
+                    x: 86
+                    width: 112
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: model.author || ""
+                    color: blameRoot.theme.textPrimary
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    x: 202
+                    width: 72
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: model.date || ""
+                    color: blameRoot.theme.textMuted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    x: 276
+                    width: 28
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: model.lineNumber || ""
+                    color: blameRoot.theme.textSecondary
+                    font.family: blameRoot.panel ? blameRoot.panel.monoFont : "Consolas"
+                    font.pixelSize: 10
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+
+            Item {
+                anchors.left: blameGutter.right
+                anchors.leftMargin: 8
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                clip: true
+
+                DiffCodeText {
+                    id: blameCodeText
+                    panel: blameRoot.panel
+                    selTargetName: "blame"
+                    rowIndex: index
+                    wrapEnabled: false
+                    x: 6 - (blameRoot.panel ? blameRoot.panel.horizontalScrollX : 0)
+                    width: Math.max(parent.width - 6, implicitWidth)
+                    height: implicitHeight
+                    anchors.verticalCenter: parent.verticalCenter
+                    styledText: model.styledContent || model.content || ""
+                    plainText: model.content || ""
+                    color: blameRoot.theme.textPrimary
+                    fontPixelSize: 11
                 }
             }
 

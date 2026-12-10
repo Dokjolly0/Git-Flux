@@ -5,7 +5,10 @@
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 TEST_CASE (
 "CryptoVault: Argon2id KDF + AES-256-GCM encryption and decryption"
@@ -39,6 +42,94 @@ TEST_CASE (
     tamperedSecret.ciphertextHex[0] = tamperedSecret.ciphertextHex[0] == 'a' ? 'b' : 'a';
     auto tamperedRes = gf::infra::security::CryptoVault::decryptWithMasterSecret(tamperedSecret, masterSecret);
     CHECK(!tamperedRes.has_value());
+}
+
+TEST_CASE("CryptoVault keeps its master key safe and never replaces an unreadable one", "[crypto][security]")
+{
+    namespace fs = std::filesystem;
+    using gf::infra::security::CryptoVault;
+    const fs::path dir = fs::temp_directory_path() / "gf_vault_key_test";
+    fs::remove_all(dir);
+    const fs::path keyFile = dir / ".vault_key";
+    const auto readKeyFile = [&]
+    {
+        std::ifstream in(keyFile, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+
+    SECTION("A new key is created once and decrypts across instances")
+    {
+        gf::core::git::bo::EncryptedSecret secret;
+        {
+            CryptoVault vault(dir);
+            auto enc = vault.encrypt("ghp_token");
+            REQUIRE(enc.has_value());
+            secret = *enc;
+        }
+        const std::string stored = readKeyFile();
+        REQUIRE_FALSE(stored.empty());
+#ifdef _WIN32
+        CHECK(stored.starts_with("dpapi:")); // not readable by another user or machine
+#endif
+        CryptoVault again(dir);
+        auto dec = again.decrypt(secret);
+        REQUIRE(dec.has_value());
+        CHECK(*dec == "ghp_token");
+        CHECK(readKeyFile() == stored);
+    }
+
+    SECTION("A key written in clear by an older version still works (and is protected on Windows)")
+    {
+        const std::string legacy(64, 'a');
+        fs::create_directories(dir);
+        std::ofstream(keyFile, std::ios::binary) << legacy;
+        auto secret = CryptoVault::encryptWithMasterSecret("old token", legacy);
+        REQUIRE(secret.has_value());
+
+        CryptoVault vault(dir);
+        auto dec = vault.decrypt(*secret);
+        REQUIRE(dec.has_value());
+        CHECK(*dec == "old token");
+#ifdef _WIN32
+        CHECK(readKeyFile().starts_with("dpapi:"));
+        CryptoVault after(dir);
+        CHECK(after.decrypt(*secret).value_or("") == "old token");
+#endif
+    }
+
+    SECTION("A corrupted key file is an error, not a reason to overwrite it")
+    {
+        fs::create_directories(dir);
+        std::ofstream(keyFile, std::ios::binary) << "dpapi:zz-not-a-key";
+        CryptoVault vault(dir);
+        CHECK_FALSE(vault.encrypt("x").has_value());
+        CHECK(readKeyFile() == "dpapi:zz-not-a-key");
+    }
+    fs::remove_all(dir);
+}
+
+TEST_CASE("CryptoVault rejects truncated GCM components and loose hex", "[crypto][security]")
+{
+    using gf::infra::security::CryptoVault;
+    const std::string master = "vault-master-secret-for-tests-0001";
+    auto enc = CryptoVault::encryptWithMasterSecret("secret value", master);
+    REQUIRE(enc.has_value());
+
+    auto shortTag = *enc;
+    shortTag.tagHex = shortTag.tagHex.substr(0, 8); // 4-byte tag, accepted by OpenSSL itself
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(shortTag, master).has_value());
+    auto longIv = *enc;
+    longIv.ivHex += "00000000";
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(longIv, master).has_value());
+    auto shortSalt = *enc;
+    shortSalt.saltHex = shortSalt.saltHex.substr(0, 16);
+    CHECK_FALSE(CryptoVault::decryptWithMasterSecret(shortSalt, master).has_value());
+
+    CHECK(CryptoVault::fromHex("+a").empty());
+    CHECK(CryptoVault::fromHex("-1").empty());
+    CHECK(CryptoVault::fromHex(" a").empty());
+    CHECK(CryptoVault::fromHex("zz").empty());
+    CHECK(CryptoVault::fromHex("0aFf") == std::vector<unsigned char>{0x0a, 0xff});
 }
 
 TEST_CASE (
@@ -88,7 +179,7 @@ TEST_CASE (
     profile.providerType = gf::core::git::bo::GitProviderType::GitHub;
     profile.displayName = "GitHub";
     profile.host = "github.com";
-    profile.username = "Dokjolly0";
+    profile.username = "octocat";
     profile.tokenSecret.ciphertextHex = "abcdef123456";
     profile.tokenSecret.saltHex = "112233445566";
     profile.tokenSecret.ivHex = "aabbccddeeff";
@@ -107,20 +198,20 @@ TEST_CASE (
     CHECK(loaded.id == "github");
     CHECK(loaded.displayName == "GitHub");
     CHECK(loaded.host == "github.com");
-    CHECK(loaded.username == "Dokjolly0");
+    CHECK(loaded.username == "octocat");
     CHECK(loaded.tokenSecret.ciphertextHex == "abcdef123456");
     CHECK(loaded.hasToken == true);
     CHECK(loaded.preferredProtocol == "ssh");
 
     // 3. Update profile
     profile.preferredProtocol = "https";
-    profile.username = "DokjollyUpdated";
+    profile.username = "octocatUpdated";
     REQUIRE(store.saveProfile(profile).has_value());
 
     auto allUpdatedRes = store.getAllProfiles();
     REQUIRE(allUpdatedRes.has_value());
     REQUIRE(allUpdatedRes->size() == 1);
-    CHECK(allUpdatedRes->front().username == "DokjollyUpdated");
+    CHECK(allUpdatedRes->front().username == "octocatUpdated");
     CHECK(allUpdatedRes->front().preferredProtocol == "https");
 
     // 4. Delete profile
@@ -167,9 +258,6 @@ TEST_CASE (
         }
     }
 }
-
-#include <algorithm>
-#include <fstream>
 
 namespace
 {
@@ -313,14 +401,14 @@ TEST_CASE (
     using namespace gf::core::git::bl;
 
     SECTION("ssh -T greetings are successes with the account name") {
-        const std::string github = "Hi Dokjolly0! You've successfully authenticated, but GitHub does not provide shell access.";
+        const std::string github = "Hi octocat! You've successfully authenticated, but GitHub does not provide shell access.";
         CHECK(classifyRemoteAccessOutput(github) == RemoteAccessIssue::None);
-        CHECK(extractSshGreetingAccount(github) == "Dokjolly0");
+        CHECK(extractSshGreetingAccount(github) == "octocat");
 
-        const std::string forgejo = "Hi there, Dokjolly! You've successfully authenticated with the key named pc, "
+        const std::string forgejo = "Hi there, octocat! You've successfully authenticated with the key named pc, "
                                     "but Forgejo does not provide shell access.";
         CHECK(classifyRemoteAccessOutput(forgejo) == RemoteAccessIssue::None);
-        CHECK(extractSshGreetingAccount(forgejo) == "Dokjolly");
+        CHECK(extractSshGreetingAccount(forgejo) == "octocat");
 
         const std::string gitlab = "Welcome to GitLab, @jane.doe!";
         CHECK(classifyRemoteAccessOutput(gitlab) == RemoteAccessIssue::None);
@@ -349,7 +437,7 @@ TEST_CASE (
     }
 
     SECTION("remote URL helpers") {
-        CHECK(extractRemoteHost("git@GitHub.com:Dokjolly0/Git-Flux.git") == "github.com");
+        CHECK(extractRemoteHost("git@GitHub.com:octocat/Git-Flux.git") == "github.com");
         CHECK(extractRemoteHost("ssh://git@git.example.dev:2222/a/b.git") == "git.example.dev");
         CHECK(extractRemoteHost("https://user:tok@gitlab.com/a/b.git") == "gitlab.com");
         CHECK(extractRemoteHost("mygitea:a/b.git") == "mygitea");
@@ -370,4 +458,66 @@ TEST_CASE (
     CHECK(gf::git::bl::isHttpRemoteUrl("http://192.168.1.122:3000/a/b.git"));
     CHECK_FALSE(gf::git::bl::isHttpRemoteUrl("git@github.com:a/b.git"));
     CHECK_FALSE(gf::git::bl::isHttpRemoteUrl("ssh://git@host/a.git"));
+
+    // A-15: IPv6 host normalization aligns extractRemoteHost() and bracketed host inputs
+    {
+        const std::string extracted = gf::core::git::bl::extractRemoteHost("https://[::1]:8443/u/repo.git");
+        CHECK(extracted == "::1");
+
+        gf::git::bo::GitCommand cmdFromExtracted{.args = {"fetch"}};
+        gf::git::bl::applyHttpsCredential(cmdFromExtracted, {.username = "u", .password = "tok", .host = extracted});
+        gf::git::bo::GitCommand cmdFromBracketed{.args = {"fetch"}};
+        gf::git::bl::applyHttpsCredential(cmdFromBracketed, {.username = "u", .password = "tok", .host = "[::1]"});
+
+        auto envVal = [](const gf::git::bo::GitCommand& c, const std::string_view key) -> std::string
+        {
+            for (const auto& [k, v] : c.extraEnvironment) if (k == key) return v;
+            return {};
+        };
+        CHECK(envVal(cmdFromExtracted, "GF_GIT_HOST") == "::1");
+        CHECK(envVal(cmdFromBracketed, "GF_GIT_HOST") == "::1");
+        // Verify dash-safe unquoted bracket stripping (no quoted "${hb#\[}" which dash treats literally)
+        REQUIRE(cmdFromExtracted.args.size() >= 4);
+        CHECK(cmdFromExtracted.args[3].find("hb=${hb#\\[}") != std::string::npos);
+        CHECK(cmdFromExtracted.args[3].find("hb=\"${hb#\\[}\"") == std::string::npos);
+    }
+}
+
+TEST_CASE("CryptoVault does not delete .vault_key when file_size fails", "[crypto][security][regression]")
+{
+    const auto dir = std::filesystem::temp_directory_path() / "gf-crypto-filesize-err";
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    // Placing a directory at `.vault_key` forces std::filesystem::file_size(keyPath, ec) to report an error
+    // on every platform while exists(keyPath) is true. CryptoVault must fail without removing `.vault_key`.
+    const auto keyPath = dir / ".vault_key";
+    REQUIRE(std::filesystem::create_directories(keyPath, ec));
+
+    gf::infra::security::CryptoVault vault(dir);
+    auto enc = vault.encrypt("top-secret-token");
+    CHECK_FALSE(enc.has_value());
+    CHECK(enc.error() == "The vault key path is not a regular file");
+    CHECK(std::filesystem::exists(keyPath, ec));
+    CHECK(std::filesystem::is_directory(keyPath, ec));
+
+    // A dangling symlink at `.vault_key` must also be rejected immediately without creating or deleting anything
+    const auto symlinkDir = std::filesystem::temp_directory_path() / "gf-crypto-dangling-link";
+    std::filesystem::remove_all(symlinkDir, ec);
+    REQUIRE(std::filesystem::create_directories(symlinkDir, ec));
+    const auto outsideTarget = symlinkDir / "nonexistent_outside_key";
+    const auto linkKeyPath = symlinkDir / ".vault_key";
+    std::error_code symEc;
+    std::filesystem::create_symlink(outsideTarget, linkKeyPath, symEc);
+    if (!symEc)
+    {
+        gf::infra::security::CryptoVault linkVault(symlinkDir);
+        auto linkEnc = linkVault.encrypt("top-secret-token");
+        CHECK_FALSE(linkEnc.has_value());
+        CHECK(linkEnc.error() == "The vault key path is not a regular file");
+        CHECK(std::filesystem::is_symlink(std::filesystem::symlink_status(linkKeyPath, ec)));
+        CHECK_FALSE(std::filesystem::exists(outsideTarget, ec));
+    }
+
+    std::filesystem::remove_all(symlinkDir, ec);
+    std::filesystem::remove_all(dir, ec);
 }

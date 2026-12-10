@@ -5,7 +5,7 @@ import "../themes"
 
 Rectangle {
     id: tocRoot
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var diffViewer: null
 
@@ -30,7 +30,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                text: "SOMMARIO DOCUMENTO"
+                text: qsTr("DOCUMENT OUTLINE")
                 color: tocRoot.theme.textMuted
                 font.pixelSize: 10
                 font.bold: true

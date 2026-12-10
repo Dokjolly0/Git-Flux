@@ -124,7 +124,7 @@ namespace gf::desktop
                                            gf::git::bl::GitConflictService& conflictService,
                                            gf::git::bl::GitRepositoryWatcherService* watcherService = nullptr,
                                            QObject* parent = nullptr);
-        ~WorkspaceSessionViewModel() override = default;
+        ~WorkspaceSessionViewModel() override;
 
         void setGroupService(groups::bl::GroupService* groupService) noexcept { m_groupService = groupService; }
         /// Source of the tab number mode (multi-digit numbers and the wait for the second digit) and of the
@@ -222,6 +222,8 @@ namespace gf::desktop
         void terminalChanged();
         void rebaseStatusChanged();
         void rebaseSucceeded(const QString& message);
+        /// A rebase step failed before git could run it or with an error (not a conflict); translated.
+        void rebaseFailed(const QString& message);
 
     private:
         [[nodiscard]] QString activeRepoId() const;

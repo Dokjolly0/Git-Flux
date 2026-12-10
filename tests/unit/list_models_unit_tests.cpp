@@ -139,13 +139,7 @@ TEST_CASE (
                 .content = "line 2 added"
             }
         };
-        std::vector<QString> richLines = {
-            QStringLiteral("@@ -1,2 +1,3 @@"),
-            QStringLiteral("line 1"),
-            QStringLiteral("line 2 added")
-        };
-
-        diffModel.setRows(std::move(lines), std::move(richLines));
+        diffModel.setRows(std::move(lines));
         // 1 hunk header + 2 lines = 3
         REQUIRE(diffModel.rowCount() == 3);
 
@@ -178,36 +172,36 @@ TEST_CASE (
     std::vector<gf::core::git::bo::RemoteRepositoryItem> items = {
         {
             .name = "Git-Flux",
-            .fullName = "Dokjolly0/Git-Flux",
+            .fullName = "octocat/Git-Flux",
             .description = "Modern local-first desktop Git client",
             .isPrivate = false,
             .defaultBranch = "main",
-            .httpsUrl = "https://github.com/Dokjolly0/Git-Flux.git",
-            .sshUrl = "git@github.com:Dokjolly0/Git-Flux.git",
+            .httpsUrl = "https://github.com/octocat/Git-Flux.git",
+            .sshUrl = "git@github.com:octocat/Git-Flux.git",
             .updatedAt = "2026-11-08",
             .starsCount = 42,
             .forksCount = 5
         },
         {
             .name = "agentic-seek",
-            .fullName = "Dokjolly0/agentic-seek",
+            .fullName = "octocat/agentic-seek",
             .description = "Autonomous AI agent search system",
             .isPrivate = true,
             .defaultBranch = "develop",
-            .httpsUrl = "https://github.com/Dokjolly0/agentic-seek.git",
-            .sshUrl = "git@github.com:Dokjolly0/agentic-seek.git",
+            .httpsUrl = "https://github.com/octocat/agentic-seek.git",
+            .sshUrl = "git@github.com:octocat/agentic-seek.git",
             .updatedAt = "2026-11-07",
             .starsCount = 10,
             .forksCount = 1
         },
         {
             .name = "angular-library",
-            .fullName = "Dokjolly0/angular-library",
+            .fullName = "octocat/angular-library",
             .description = "Reusable enterprise UI components",
             .isPrivate = false,
             .defaultBranch = "master",
-            .httpsUrl = "https://github.com/Dokjolly0/angular-library.git",
-            .sshUrl = "git@github.com:Dokjolly0/angular-library.git",
+            .httpsUrl = "https://github.com/octocat/angular-library.git",
+            .sshUrl = "git@github.com:octocat/angular-library.git",
             .updatedAt = "2026-10-20",
             .starsCount = 3,
             .forksCount = 0
@@ -222,13 +216,13 @@ TEST_CASE (
     // Default protocol is SSH
     CHECK(model.selectedProtocol() == "ssh");
     auto repo0 = model.getRepoAt(0);
-    CHECK(repo0["activeCloneUrl"].toString() == "git@github.com:Dokjolly0/Git-Flux.git");
+    CHECK(repo0["activeCloneUrl"].toString() == "git@github.com:octocat/Git-Flux.git");
 
     // Switch protocol to HTTPS
     model.setSelectedProtocol("https");
     CHECK(model.selectedProtocol() == "https");
     repo0 = model.getRepoAt(0);
-    CHECK(repo0["activeCloneUrl"].toString() == "https://github.com/Dokjolly0/Git-Flux.git");
+    CHECK(repo0["activeCloneUrl"].toString() == "https://github.com/octocat/Git-Flux.git");
 
     // Real-time search filter by repository name
     model.setSearchFilter("agent");
@@ -247,11 +241,11 @@ TEST_CASE (
     CHECK(fluxRepo["name"].toString() == "Git-Flux");
 
     // cloneUrlFor looks through every repository, also the ones hidden by the search filter, for the protocol
-    CHECK(model.cloneUrlFor("Dokjolly0/agentic-seek") == "https://github.com/Dokjolly0/agentic-seek.git");
+    CHECK(model.cloneUrlFor("octocat/agentic-seek") == "https://github.com/octocat/agentic-seek.git");
     model.setSelectedProtocol("ssh");
-    CHECK(model.cloneUrlFor("Dokjolly0/agentic-seek") == "git@github.com:Dokjolly0/agentic-seek.git");
+    CHECK(model.cloneUrlFor("octocat/agentic-seek") == "git@github.com:octocat/agentic-seek.git");
     model.setSelectedProtocol("https");
-    CHECK(model.cloneUrlFor("Dokjolly0/unknown").isEmpty());
+    CHECK(model.cloneUrlFor("octocat/unknown").isEmpty());
     CHECK(model.cloneUrlFor("").isEmpty());
 
     // Clear filter
@@ -269,3 +263,31 @@ TEST_CASE (
     CHECK(model.searchFilter().isEmpty());
 }
 
+
+TEST_CASE("RemoteRepoListModel replaces its data inside the model reset", "[unit][models][lifetime]")
+{
+    ensureQtApp();
+    using namespace gf::desktop::viewmodels;
+    RemoteRepoListModel model;
+    std::vector<gf::core::git::bo::RemoteRepositoryItem> many;
+    for (int i = 0; i < 5; ++i)
+    {
+        many.push_back({.name = "repo" + std::to_string(i), .fullName = "team/repo" + std::to_string(i)});
+    }
+    model.setRepositories(many);
+    REQUIRE(model.rowCount() == 5);
+
+    // A view reads the rows it still has when the reset starts: they must be the old, valid ones
+    int readsBeforeReset = 0;
+    QObject::connect(&model, &QAbstractItemModel::modelAboutToBeReset, &model, [&]()
+    {
+        for (int row = 0; row < 5; ++row)
+        {
+            const auto map = model.getRepoAt(row);
+            if (map.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("repo"))) ++readsBeforeReset;
+        }
+    });
+    model.setRepositories({{.name = "only", .fullName = "team/only"}});
+    CHECK(readsBeforeReset == 5);
+    CHECK(model.rowCount() == 1);
+}

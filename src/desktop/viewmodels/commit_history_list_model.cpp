@@ -2,9 +2,14 @@
 #include "desktop/services/author_avatar_helper.hpp"
 
 #include <QDateTime>
+#include <QFont>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QVariantMap>
+#include <utility>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string_view>
 #include <unordered_map>
@@ -78,7 +83,7 @@ namespace gf::desktop
 
         /// Extracts `Co-authored-by: Name <email>` trailers from a commit body, skipping the
         /// main author and duplicates (matched by e-mail, case-insensitive).
-        QVariantList computeCoAuthors(const git::bo::GitCommitLogItem& c)
+        QVariantList computeCoAuthors(const git::bo::GitCommitLogItem& c, const bool allowOnlineAvatars)
         {
             static const QRegularExpression kCoAuthorRe(
                 QStringLiteral("^\\s*co-authored-by\\s*:\\s*(.*?)\\s*<([^>]*)>\\s*$"),
@@ -105,7 +110,9 @@ namespace gf::desktop
                 QVariantMap entry;
                 entry[QStringLiteral("name")] = displayName;
                 entry[QStringLiteral("email")] = email;
-                entry[QStringLiteral("avatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(displayName, email);
+                entry[QStringLiteral("avatarUrl")] = allowOnlineAvatars
+                    ? AuthorAvatarHelper::computeAvatarUrl(displayName, email)
+                    : QString();
                 entry[QStringLiteral("initials")] = AuthorAvatarHelper::computeInitials(displayName);
                 entry[QStringLiteral("color")] = AuthorAvatarHelper::computeAuthorColor(displayName, email);
                 result.append(entry);
@@ -177,7 +184,7 @@ namespace gf::desktop
                 return list;
             }
         case AuthorAvatarUrlRole:
-            return computeCommitAvatarUrl(c);
+            return m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
         case AuthorInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         case AuthorColorRole:
@@ -192,8 +199,10 @@ namespace gf::desktop
         case CommitterDateFormattedRole:
             return formatCommitDate(QString::fromStdString(c.committerDateIso));
         case CommitterAvatarUrlRole:
-            return AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
-                                                        QString::fromStdString(c.committerEmail));
+            return m_onlineAvatarLookup
+                ? AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
+                                                       QString::fromStdString(c.committerEmail))
+                : QString();
         case CommitterInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.committerName));
         case GraphLaneRole:
@@ -221,6 +230,27 @@ namespace gf::desktop
         case InferredBranchBgColorRole:
             if (const auto* info = inferredBranchForCommit(c)) return info->bgColor;
             return QString{};
+        case LineRangeStartRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->startLine;
+            return 0;
+        case LineRangeEndRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->endLine;
+            return 0;
+        case LineAdditionsRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->additions;
+            return 0;
+        case LineDeletionsRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->deletions;
+            return 0;
+        case TouchesSelectionRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->touchesBlock;
+            return false;
+        case HistoryPathRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->path;
+            return QString{};
+        case LineBlockDeletedRole:
+            if (const auto* line = lineInfoForCommit(c)) return line->blockDeleted;
+            return false;
         default:
             return {};
         }
@@ -258,7 +288,14 @@ namespace gf::desktop
             {BranchCommitCountRole, "branchCommitCount"},
             {InferredBranchRole, "inferredBranch"},
             {InferredBranchColorRole, "inferredBranchColor"},
-            {InferredBranchBgColorRole, "inferredBranchBgColor"}
+            {InferredBranchBgColorRole, "inferredBranchBgColor"},
+            {LineRangeStartRole, "lineRangeStart"},
+            {LineRangeEndRole, "lineRangeEnd"},
+            {LineAdditionsRole, "lineAdditions"},
+            {LineDeletionsRole, "lineDeletions"},
+            {TouchesSelectionRole, "touchesSelection"},
+            {HistoryPathRole, "historyPath"},
+            {LineBlockDeletedRole, "lineBlockDeleted"}
         };
     }
 
@@ -280,18 +317,20 @@ namespace gf::desktop
         map[QStringLiteral("authorEmail")] = QString::fromStdString(c.authorEmail);
         map[QStringLiteral("authorDate")] = QString::fromStdString(c.authorDateIso);
         map[QStringLiteral("authorDateFormatted")] = formatCommitDate(QString::fromStdString(c.authorDateIso));
-        map[QStringLiteral("authorAvatarUrl")] = computeCommitAvatarUrl(c);
+        map[QStringLiteral("authorAvatarUrl")] = m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
         map[QStringLiteral("authorInitials")] = AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         map[QStringLiteral("authorColor")] = AuthorAvatarHelper::computeAuthorColor(
             QString::fromStdString(c.authorName), QString::fromStdString(c.authorEmail));
 
-        map[QStringLiteral("coAuthors")] = computeCoAuthors(c);
+        map[QStringLiteral("coAuthors")] = computeCoAuthors(c, m_onlineAvatarLookup);
 
         map[QStringLiteral("committerName")] = QString::fromStdString(c.committerName);
         map[QStringLiteral("committerEmail")] = QString::fromStdString(c.committerEmail);
         map[QStringLiteral("committerDateFormatted")] = formatCommitDate(QString::fromStdString(c.committerDateIso));
-        map[QStringLiteral("committerAvatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(
-            QString::fromStdString(c.committerName), QString::fromStdString(c.committerEmail));
+        map[QStringLiteral("committerAvatarUrl")] = m_onlineAvatarLookup
+            ? AuthorAvatarHelper::computeAvatarUrl(
+                QString::fromStdString(c.committerName), QString::fromStdString(c.committerEmail))
+            : QString();
         map[QStringLiteral("committerInitials")] = AuthorAvatarHelper::computeInitials(
             QString::fromStdString(c.committerName));
 
@@ -334,6 +373,14 @@ namespace gf::desktop
             map[QStringLiteral("inferredBranchColor")] = QString{};
             map[QStringLiteral("inferredBranchBgColor")] = QString{};
         }
+        const auto* line = lineInfoForCommit(c);
+        map[QStringLiteral("lineRangeStart")] = line ? line->startLine : 0;
+        map[QStringLiteral("lineRangeEnd")] = line ? line->endLine : 0;
+        map[QStringLiteral("lineAdditions")] = line ? line->additions : 0;
+        map[QStringLiteral("lineDeletions")] = line ? line->deletions : 0;
+        map[QStringLiteral("touchesSelection")] = line ? line->touchesBlock : false;
+        map[QStringLiteral("historyPath")] = line ? line->path : QString{};
+        map[QStringLiteral("lineBlockDeleted")] = line ? line->blockDeleted : false;
         if (c.sha == "WIP")
         {
             QVariantMap wipDec;
@@ -382,12 +429,174 @@ namespace gf::desktop
         return remoteCandidate;
     }
 
+    void CommitHistoryListModel::beginReset()
+    {
+        if (m_resetDepth++ == 0) beginResetModel();
+    }
+
+    void CommitHistoryListModel::endReset()
+    {
+        if (--m_resetDepth > 0) return;
+        endResetModel();
+        if (std::exchange(m_pendingMaxLanes, false)) emit maxLanesChanged();
+        if (std::exchange(m_pendingColumnWidths, false)) emit preferredColumnWidthsChanged();
+        emit filteredCommitsCountChanged();
+    }
+
+    void CommitHistoryListModel::notifyMaxLanes()
+    {
+        if (m_resetDepth > 0) m_pendingMaxLanes = true;
+        else emit maxLanesChanged();
+    }
+
+    void CommitHistoryListModel::notifyColumnWidths()
+    {
+        if (m_resetDepth > 0) m_pendingColumnWidths = true;
+        else emit preferredColumnWidthsChanged();
+    }
+
     void CommitHistoryListModel::rebuildGraph()
     {
         auto layout = CommitGraphLayoutEngine::buildGraphLayout(m_commits);
         m_graphItems = std::move(layout.items);
         m_maxLanes = layout.maxLanes;
-        emit maxLanesChanged();
+        notifyMaxLanes();
+        recomputePreferredColumnWidths();
+    }
+
+    void CommitHistoryListModel::recomputePreferredColumnWidths()
+    {
+        constexpr int kDefaultBranchWidth = 140;
+        constexpr int kMinBranchWidth = 110;
+        constexpr int kMaxBranchWidth = 480;
+        constexpr int kDefaultMessageWidth = 220;
+        constexpr int kMinMessageWidth = 140;
+        constexpr int kMaxMessageWidth = 1200;
+
+        int nextBranchWidth = kDefaultBranchWidth;
+        int nextMessageWidth = kDefaultMessageWidth;
+
+        if (!m_commits.empty())
+        {
+            const bool hasGui = QGuiApplication::instance() != nullptr;
+            QFont badgeFont;
+            badgeFont.setPixelSize(11);
+            badgeFont.setWeight(QFont::Bold);
+            QFont countFont;
+            countFont.setPixelSize(10);
+            countFont.setWeight(QFont::Medium);
+            QFont subjectFont;
+            subjectFont.setPixelSize(12);
+
+            const auto measureText = [hasGui](const QString& text, const QFont& font, const double fallbackCharWidth) -> double
+            {
+                if (text.isEmpty())
+                {
+                    return 0.0;
+                }
+                if (hasGui)
+                {
+                    return QFontMetricsF(font).horizontalAdvance(text);
+                }
+                return static_cast<double>(text.size()) * fallbackCharWidth;
+            };
+
+            int maxRowBranchWidth = 0;
+            std::vector<int> messageWidths;
+            messageWidths.reserve(m_commits.size());
+
+            for (const auto& c : m_commits)
+            {
+                const QString subject = QString::fromStdString(c.subject);
+                const int msgW = static_cast<int>(std::ceil(measureText(subject, subjectFont, 6.8))) + 16 + 20;
+                messageWidths.push_back(msgW);
+
+                if (c.sha == "WIP" || c.refDecorations.empty())
+                {
+                    continue;
+                }
+
+                const QVariantList decs = computeStructuredDecorations(c.refDecorations, m_knownRemotes);
+                if (decs.isEmpty())
+                {
+                    continue;
+                }
+
+                // Match CommitGraphRefCell primary selection: prefer HEAD decoration, otherwise first.
+                qsizetype primaryIdx = 0;
+                for (qsizetype i = 0; i < decs.size(); ++i)
+                {
+                    if (decs[i].toMap().value(QStringLiteral("isHead")).toBool())
+                    {
+                        primaryIdx = i;
+                        break;
+                    }
+                }
+                const QVariantMap primary = decs[primaryIdx].toMap();
+                QString label = primary.value(QStringLiteral("label")).toString();
+                if (label.isEmpty())
+                {
+                    label = primary.value(QStringLiteral("name")).toString();
+                }
+
+                // BadgeLabel icon slots: 12px icon + 4px spacing each.
+                double iconsW = 0.0;
+                if (!primary.value(QStringLiteral("iconName")).toString().isEmpty()) iconsW += 16.0;
+                if (!primary.value(QStringLiteral("trailingIconName")).toString().isEmpty()) iconsW += 16.0;
+                if (!primary.value(QStringLiteral("secondaryTrailingIconName")).toString().isEmpty()) iconsW += 16.0;
+
+                const int badgeW = std::max(
+                    24, static_cast<int>(std::ceil(measureText(label, badgeFont, 6.6) + iconsW)) + 14);
+
+                int moreChipW = 0;
+                if (decs.size() > 1)
+                {
+                    const QString moreText = QStringLiteral("+%1").arg(decs.size() - 1);
+                    moreChipW = static_cast<int>(std::ceil(measureText(moreText, badgeFont, 6.6))) + 12 + 4;
+                }
+
+                int countAreaW = 0;
+                const int branchCount = branchCommitCountForCommit(c);
+                if (branchCount > 0)
+                {
+                    const QString countText =
+                        QCoreApplication::translate("CommitGraphRefCell", "%1 commits").arg(branchCount);
+                    // pill padding (12) + right connector (10) + spacing/margins (6)
+                    countAreaW = static_cast<int>(std::ceil(measureText(countText, countFont, 5.8))) + 12 + 10 + 6;
+                }
+
+                // leftMargin (6) + badge + optional +N chip + optional count pill + min connector (8) + breathing room (4)
+                const int rowBranchW = 6 + badgeW + moreChipW + countAreaW + 8 + 4;
+                if (rowBranchW > maxRowBranchWidth)
+                {
+                    maxRowBranchWidth = rowBranchW;
+                }
+            }
+
+            if (maxRowBranchWidth > 0)
+            {
+                nextBranchWidth = std::clamp(maxRowBranchWidth, kMinBranchWidth, kMaxBranchWidth);
+            }
+
+            if (!messageWidths.empty())
+            {
+                const std::size_t n = messageWidths.size();
+                // For fewer than 20 commits a single commit is > 5%, so keep the max;
+                // from 20+ commits take the 95th percentile (dropping the longest 5% outliers).
+                const std::size_t p95Idx = (n < 20) ? (n - 1) : (((n - 1) * 95) / 100);
+                std::nth_element(messageWidths.begin(),
+                                 messageWidths.begin() + static_cast<std::ptrdiff_t>(p95Idx),
+                                 messageWidths.end());
+                nextMessageWidth = std::clamp(messageWidths[p95Idx], kMinMessageWidth, kMaxMessageWidth);
+            }
+        }
+
+        if (m_preferredBranchColWidth != nextBranchWidth || m_preferredMessageColWidth != nextMessageWidth)
+        {
+            m_preferredBranchColWidth = nextBranchWidth;
+            m_preferredMessageColWidth = nextMessageWidth;
+            notifyColumnWidths();
+        }
     }
 
     int CommitHistoryListModel::indexOfSha(const QString& sha) const
@@ -414,10 +623,10 @@ namespace gf::desktop
         {
             return;
         }
-        beginResetModel();
+        beginReset();
         m_searchFilter = trimmed;
         applyWipAndRebuild();
-        endResetModel();
+        endReset();
         emit searchFilterChanged(m_searchFilter);
     }
 
@@ -545,12 +754,13 @@ namespace gf::desktop
             return;
         }
         m_knownRemotes = std::move(remotes);
-        if (!m_rawCommits.empty())
+        if (!m_rawCommits.empty() && !m_inferredBranchesExternal)
         {
             computeInferredBranches();
         }
         if (!m_commits.empty())
         {
+            recomputePreferredColumnWidths();
             emit dataChanged(index(0, 0),
                              index(static_cast<int>(m_commits.size()) - 1, 0),
                              {StructuredDecorationsRole, InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});
@@ -559,8 +769,10 @@ namespace gf::desktop
 
     void CommitHistoryListModel::setCommits(std::vector<gf::git::bo::GitCommitLogItem> commits, bool isFullDag)
     {
-        beginResetModel();
+        beginReset();
         m_isFullDag = isFullDag;
+        m_inferredBranchesExternal = false;
+        m_lineHistoryInfo.clear();
         m_rawCommits = std::move(commits);
         m_headSha = findHeadSha(m_rawCommits);
         computeBranchCommitCounts();
@@ -578,10 +790,66 @@ namespace gf::desktop
             m_reachableCountCache.rehash(0);
             m_reachableVisitStamp.shrink_to_fit();
         }
-        endResetModel();
+        endReset();
         indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
         resolveMissingAvatarsFromGitHub();
+    }
+
+    void CommitHistoryListModel::setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred)
+    {
+        m_inferredBranches = std::move(inferred);
+        m_inferredBranchesExternal = true;
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0, 0),
+                             index(static_cast<int>(m_commits.size()) - 1, 0),
+                             {InferredBranchRole, InferredBranchColorRole, InferredBranchBgColorRole});
+        }
+    }
+
+    void CommitHistoryListModel::setLineHistoryInfo(std::unordered_map<std::string, LineHistoryInfo> info)
+    {
+        m_lineHistoryInfo = std::move(info);
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0, 0),
+                             index(static_cast<int>(m_commits.size()) - 1, 0),
+                             {LineRangeStartRole, LineRangeEndRole, LineAdditionsRole, LineDeletionsRole,
+                              TouchesSelectionRole, HistoryPathRole, LineBlockDeletedRole});
+        }
+    }
+
+    int CommitHistoryListModel::nextRowTouchingSelection(const int fromRow, const int step) const
+    {
+        if (step == 0 || m_lineHistoryInfo.empty()) return -1;
+        const int direction = step > 0 ? 1 : -1;
+        for (int row = fromRow + direction; row >= 0 && row < static_cast<int>(m_commits.size()); row += direction)
+        {
+            if (const auto* line = lineInfoForCommit(m_commits[static_cast<std::size_t>(row)]); line && line->touchesBlock)
+            {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    std::vector<std::string> CommitHistoryListModel::commitShas() const
+    {
+        std::vector<std::string> shas;
+        shas.reserve(m_rawCommits.size());
+        for (const auto& c : m_rawCommits)
+        {
+            if (c.sha != "WIP") shas.push_back(c.sha);
+        }
+        return shas;
+    }
+
+    const LineHistoryInfo* CommitHistoryListModel::lineInfoForCommit(const git::bo::GitCommitLogItem& commit) const noexcept
+    {
+        if (m_lineHistoryInfo.empty()) return nullptr;
+        const auto it = m_lineHistoryInfo.find(commit.sha);
+        return it == m_lineHistoryInfo.end() ? nullptr : &it->second;
     }
 
     void CommitHistoryListModel::setWip(bool hasWip, int changedFilesCount)
@@ -602,10 +870,10 @@ namespace gf::desktop
             emit dataChanged(index(0, 0), index(0, 0), {SubjectRole});
             return;
         }
-        beginResetModel();
+        beginReset();
         m_hasWip = hasWip;
         m_wipCount = changedFilesCount;
         applyWipAndRebuild();
-        endResetModel();
+        endReset();
     }
 } // namespace gf::desktop

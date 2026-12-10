@@ -7,7 +7,7 @@ import "../themes"
 Rectangle {
     id: row
 
-    property FluxTheme theme: FluxTheme {}
+    property FluxTheme theme: Theme
     property var entry: ({})
     // Keyboard cursor of the search results
     property bool highlighted: false

@@ -1,5 +1,6 @@
 #include "infrastructure/git/native/native_git_ops_internal.hpp"
 #include "core/modules/git/bl/commit_log_parser.hpp"
+#include "core/modules/git/bl/line_log_parser.hpp"
 
 #include <ctime>
 #include <sstream>
@@ -19,6 +20,7 @@ namespace gf::infra::git
             return std::vector<gf::git::bo::CommitFileChange>{};
         }
 
+        if (auto bad = detail::rejectOptionLike({commitSha}, "git show")) return std::unexpected(*bad);
         // 1. Run git show -m --first-parent --name-status --format="" <commitSha>
         auto diffTreeRes = detail::runGitChecked(
             m_executor, repoPath,
@@ -42,13 +44,15 @@ namespace gf::infra::git
             std::string nline;
             while (std::getline(nss, nline))
             {
-                while (!nline.empty() && (nline.back() == '\r' || nline.back() == ' ')) nline.pop_back();
+                // Only the CR: a trailing space can be part of a file name
+                while (!nline.empty() && nline.back() == '\r') nline.pop_back();
                 if (nline.empty()) continue;
                 std::string pathStr;
                 detail::NumStatEntry entry;
                 if (detail::parseNumstatLine(nline, pathStr, entry))
                 {
-                    numstatMap[pathStr] = entry;
+                    // Renames are "{old => new}" in numstat: key by the new path, like name-status
+                    numstatMap[detail::normalizeNumstatPath(pathStr)] = entry;
                 }
             }
         }
@@ -59,7 +63,7 @@ namespace gf::infra::git
         std::string dline;
         while (std::getline(dss, dline))
         {
-            while (!dline.empty() && (dline.back() == '\r' || dline.back() == ' ')) dline.pop_back();
+            while (!dline.empty() && dline.back() == '\r') dline.pop_back();
             if (dline.empty()) continue;
 
             gf::git::bo::CommitFileChange change;
@@ -86,6 +90,7 @@ namespace gf::infra::git
             return std::vector<gf::git::bo::BlameLine>{};
         }
 
+        if (auto bad = detail::rejectOptionLike({revision}, "git blame")) return std::unexpected(*bad);
         std::vector<std::string> args = {"blame", "--line-porcelain"};
         if (!revision.empty())
         {
@@ -216,6 +221,11 @@ namespace gf::infra::git
         }
         if (options.revisionRange.has_value() && !options.revisionRange->empty())
         {
+            // "--all" is the one option the callers pass as a range
+            if (*options.revisionRange != "--all")
+            {
+                if (auto bad = detail::rejectOptionLike({*options.revisionRange}, "git log")) return std::unexpected(*bad);
+            }
             args.push_back(*options.revisionRange);
         }
 
@@ -325,7 +335,7 @@ namespace gf::infra::git
             if (end == std::string_view::npos) end = out.size();
             std::string_view line = out.substr(start, end - start);
             if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-            if (!line.empty()) files.emplace_back(line);
+            if (!line.empty()) files.push_back(gf::git::bl::unquoteGitPath(line));
             start = end + 1;
         }
         return files;
@@ -408,6 +418,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::createTag(const std::filesystem::path& repoPath,
                                       const gf::git::bo::CreateTagOptions& options)
     {
+        if (auto bad = detail::rejectOptionLike({options.name, options.targetCommit.value_or(std::string{})}, "git tag")) return std::unexpected(*bad);
         std::vector<std::string> args{"tag"};
         if (options.force) args.emplace_back("-f");
         if (options.message.has_value())
@@ -451,6 +462,7 @@ namespace gf::infra::git
     NativeRepositoryGitOps::deleteTag(const std::filesystem::path& repoPath,
                                       const std::string& tagName)
     {
+        if (auto bad = detail::rejectOptionLike({tagName}, "git tag -d")) return std::unexpected(*bad);
         auto res = detail::runGitChecked(
             m_executor, repoPath, {"tag", "-d", tagName}, "delete the tag", "git tag -d",
             [](const gf::git::bo::GitProcessResult& exec, const std::string& label)
@@ -465,5 +477,120 @@ namespace gf::infra::git
             });
         if (!res) return std::unexpected(res.error());
         return {};
+    }
+    namespace
+    {
+        /// `git log` on a revision that does not exist (yet): no history rather than an error.
+        [[nodiscard]] bool isMissingHistory(const std::string& stderrBytes)
+        {
+            return stderrBytes.find("does not have any commits yet") != std::string::npos ||
+                stderrBytes.find("non ha ancora alcun commit") != std::string::npos ||
+                stderrBytes.find("unknown revision or path not in the working tree") != std::string::npos;
+        }
+
+        [[nodiscard]] gf::git::ports::GitOpsError logError(const int exitCode, std::string message)
+        {
+            return gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::ExecutionFailed,
+                .exitCode = exitCode,
+                .message = std::move(message),
+                .command = "git log"
+            };
+        }
+    } // namespace
+
+    std::expected<void, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getLineHistory(const std::filesystem::path& repoPath,
+                                           const gf::git::bo::LineHistoryOptions& options,
+                                           const std::function<void(gf::git::bo::LineHistoryCommit&&)>& onCommit,
+                                           const std::stop_token stopToken)
+    {
+        if (options.path.empty() || options.startLine <= 0 || options.endLine < options.startLine)
+        {
+            return std::unexpected(gf::git::ports::GitOpsError{
+                .kind = gf::git::ports::GitOpsError::Kind::InvalidOperation,
+                .message = "Invalid line range",
+                .command = "git log"
+            });
+        }
+
+        if (auto bad = detail::rejectOptionLike({options.startRevision}, "git log -L")) return std::unexpected(*bad);
+        gf::git::bl::LineLogParser parser(options.path, [&onCommit](gf::git::bo::LineHistoryCommit&& c)
+        {
+            if (onCommit) onCommit(std::move(c));
+        });
+        const gf::git::bo::GitCommand cmd{
+            .args = {
+                "log",
+                "-L" + std::to_string(options.startLine) + "," + std::to_string(options.endLine) + ":" + options.path,
+                "--format=" + std::string(gf::git::bl::MarkedLogStream::kFormat),
+                "--no-color", "--no-ext-diff", "--no-textconv",
+                options.startRevision.empty() ? std::string("HEAD") : options.startRevision
+            },
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+            // -L diffs every commit that touches the file: slow on long histories; stopToken ends it sooner
+            .timeout = std::chrono::minutes{5},
+            .onStdoutChunk = [&parser](const std::string_view chunk) { parser.feed(chunk); },
+            .captureStdout = false
+        };
+
+        auto exec = m_executor.execute(cmd, stopToken);
+        if (!exec)
+        {
+            return std::unexpected(logError(-1, "Unable to retrieve the line history: " + exec.error().message));
+        }
+        if (exec->cancelled || stopToken.stop_requested())
+        {
+            return std::unexpected(logError(exec->exitCode, "Line history cancelled"));
+        }
+        if (exec->timedOut)
+        {
+            return std::unexpected(logError(exec->exitCode, "Line history timed out"));
+        }
+        if (exec->exitCode != 0)
+        {
+            if (isMissingHistory(exec->stderrBytes)) return {};
+            return std::unexpected(logError(exec->exitCode, exec->stderrBytes));
+        }
+        parser.finish();
+        return {};
+    }
+
+    std::expected<std::vector<gf::git::bo::FileHistoryCommit>, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                                    const std::string& startRevision,
+                                                    const std::string& filePath,
+                                                    const std::stop_token stopToken)
+    {
+        if (filePath.empty()) return std::vector<gf::git::bo::FileHistoryCommit>{};
+        if (auto bad = detail::rejectOptionLike({startRevision}, "git log --follow")) return std::unexpected(*bad);
+
+        const gf::git::bo::GitCommand cmd{
+            .args = {
+                "log", "--follow", "--date-order", "--name-only", "--no-color",
+                "--format=" + std::string(gf::git::bl::MarkedLogStream::kFormat),
+                startRevision.empty() ? std::string("HEAD") : startRevision,
+                "--", filePath
+            },
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+            .timeout = std::chrono::milliseconds{60'000}
+        };
+        auto exec = m_executor.execute(cmd, stopToken);
+        if (!exec)
+        {
+            return std::unexpected(logError(-1, "Unable to retrieve the file history: " + exec.error().message));
+        }
+        if (exec->cancelled || stopToken.stop_requested())
+        {
+            return std::unexpected(logError(exec->exitCode, "File history cancelled"));
+        }
+        if (exec->exitCode != 0)
+        {
+            if (isMissingHistory(exec->stderrBytes)) return std::vector<gf::git::bo::FileHistoryCommit>{};
+            return std::unexpected(logError(exec->exitCode, exec->stderrBytes));
+        }
+        return gf::git::bl::parseFileHistoryWithPaths(exec->stdoutBytes, filePath);
     }
 } // namespace gf::infra::git

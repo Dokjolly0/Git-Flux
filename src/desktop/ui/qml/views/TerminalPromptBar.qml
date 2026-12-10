@@ -19,13 +19,23 @@ Rectangle {
     signal tabShortcutRequested(var keyEvent)
 
     readonly property bool isStdinMode: Boolean(promptBar.terminalVm && promptBar.terminalVm.isRunning)
+    readonly property bool isPasswordMode: Boolean(promptBar.terminalVm && promptBar.terminalVm.isRunning && promptBar.terminalVm.isPasswordPrompt)
     readonly property alias cmdInput: cmdInput
     readonly property alias inputHost: inputHost
     readonly property alias replaceStartMetrics: replaceStartMetrics
 
+    onIsPasswordModeChanged: {
+        if (!isPasswordMode && cmdInput.text.length > 0) {
+            promptBar.setSuppressCompletionRequested(true);
+            cmdInput.text = "";
+            promptBar.setSuppressCompletionRequested(false);
+        }
+    }
+
     signal resetCompletionSelectionRequested()
     signal moveCompletionSelectionRequested(int delta)
     signal applyCompletionRequested(int index)
+    signal acceptGhostRequested()
     signal navigateHistoryRequested(int direction)
     signal setAutoScrollRequested(bool enabled)
     signal setSuppressCompletionRequested(bool suppressed)
@@ -119,8 +129,9 @@ Rectangle {
 
             Text {
                 id: stdinPillText
+                objectName: "stdinPillText"
                 anchors.centerIn: parent
-                text: "stdin ›"
+                text: promptBar.isPasswordMode ? qsTr("password ›") : "stdin ›"
                 color: promptBar.theme.warningText
                 font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
                 font.pixelSize: 10
@@ -154,9 +165,11 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 visible: cmdInput.text.length === 0
-                text: promptBar.isStdinMode
-                    ? qsTr("stdin mode: type input for the active process (%1 to interrupt)...").arg(FluxShortcuts.labels["terminal.interrupt"])
-                    : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.labels["terminal.suggest"])
+                text: promptBar.isPasswordMode
+                    ? qsTr("Password required: type password and press Enter (%1 to interrupt)...").arg(FluxShortcuts.labels["terminal.interrupt"])
+                    : (promptBar.isStdinMode
+                        ? qsTr("stdin mode: type input for the active process (%1 to interrupt)...").arg(FluxShortcuts.labels["terminal.interrupt"])
+                        : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.labels["terminal.suggest"]))
                 color: promptBar.isStdinMode ? promptBar.theme.warningText : promptBar.theme.textPlaceholder
                 font.family: cmdInput.font.family
                 font.pixelSize: 12
@@ -184,6 +197,7 @@ Rectangle {
                 objectName: "cmdInput"
                 anchors.fill: parent
                 verticalAlignment: TextInput.AlignVCenter
+                echoMode: promptBar.isPasswordMode ? TextInput.Password : TextInput.Normal
                 color: promptBar.theme.textPrimary
                 selectionColor: promptBar.theme.selectionBg
                 selectedTextColor: promptBar.theme.selectionText
@@ -194,7 +208,9 @@ Rectangle {
 
                 onTextChanged: {
                     if (promptBar.suppressCompletionOnTextChange || !promptBar.terminalVm) return;
-                    promptBar.terminalVm.setActiveInputDraft(text, cursorPosition);
+                    if (!promptBar.isPasswordMode) {
+                        promptBar.terminalVm.setActiveInputDraft(text, cursorPosition);
+                    }
                     if (promptBar.terminalVm.isRunning) {
                         promptBar.terminalVm.dismissCompletions();
                         return;
@@ -205,7 +221,9 @@ Rectangle {
 
                 onCursorPositionChanged: {
                     if (promptBar.suppressCompletionOnTextChange || !promptBar.terminalVm) return;
-                    promptBar.terminalVm.setActiveInputDraft(text, cursorPosition);
+                    if (!promptBar.isPasswordMode) {
+                        promptBar.terminalVm.setActiveInputDraft(text, cursorPosition);
+                    }
                     if (promptBar.terminalVm.hasCompletions && !promptBar.terminalVm.isRunning) {
                         promptBar.terminalVm.updateCompletions(text, cursorPosition, false);
                     }
@@ -236,7 +254,7 @@ Rectangle {
                         cursorPosition === text.length &&
                         selectedText.length === 0) {
                         event.accepted = true;
-                        promptBar.applyCompletionRequested(0);
+                        promptBar.acceptGhostRequested();
                     } else {
                         event.accepted = false;
                     }

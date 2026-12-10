@@ -13,6 +13,8 @@
 #include <fstream>
 #include <mutex>
 #include <thread>
+#include <vector>
+#include <cstddef>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -25,7 +27,11 @@
 #else
 #include <cerrno>
 #include <csignal>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 #endif
 
@@ -247,6 +253,15 @@ namespace gf::infra::terminal
                 }
             }
 
+            void emitPasswordPromptChanged(const bool awaitingPassword)
+            {
+                if (m_callbacks.onPasswordPromptChanged)
+                {
+                    std::scoped_lock cbLock(m_callbackMutex);
+                    m_callbacks.onPasswordPromptChanged(awaitingPassword);
+                }
+            }
+
             void runIoAndWait()
             {
                 auto* self = static_cast<Derived*>(this);
@@ -269,9 +284,11 @@ namespace gf::infra::terminal
                 res.finalWorkingDirectory = readAndCleanupCwdFile(m_cwdFilePath, !res.wasCancelled);
                 m_cwdFilePath.clear();
 
-                if (m_callbacks.onFinished)
+                // Called through a copy: the callback may drop the last reference to this handle, which
+                // destroys m_callbacks while the function would still be running
+                if (const auto onFinished = m_callbacks.onFinished)
                 {
-                    m_callbacks.onFinished(res);
+                    onFinished(res);
                 }
             }
 
@@ -280,7 +297,7 @@ namespace gf::infra::terminal
             std::chrono::steady_clock::time_point m_startTime;
             std::atomic<bool> m_running{true};
             std::atomic<bool> m_cancelled{false};
-            std::mutex m_stdinMutex;
+            mutable std::mutex m_stdinMutex;
             std::mutex m_callbackMutex;
             std::thread m_waiterThread;
         };
@@ -383,11 +400,17 @@ namespace gf::infra::terminal
 
             [[nodiscard]] int waitForExitCode() const
             {
-                DWORD exitCode = 1;
-                if (m_process && m_process != INVALID_HANDLE_VALUE)
+                // Read under the lock like terminate() and closeOsHandles(), wait without holding it
+                HANDLE process = nullptr;
                 {
-                    WaitForSingleObject(m_process, INFINITE);
-                    GetExitCodeProcess(m_process, &exitCode);
+                    std::scoped_lock procLock(m_procMutex);
+                    process = m_process;
+                }
+                DWORD exitCode = 1;
+                if (process && process != INVALID_HANDLE_VALUE)
+                {
+                    WaitForSingleObject(process, INFINITE);
+                    GetExitCodeProcess(process, &exitCode);
                 }
                 return static_cast<int>(exitCode);
             }
@@ -410,9 +433,69 @@ namespace gf::infra::terminal
             HANDLE m_stdinWrite{nullptr};
             HANDLE m_stdoutRead{nullptr};
             HANDLE m_stderrRead{nullptr};
-            std::mutex m_procMutex;
+            mutable std::mutex m_procMutex;
         };
 #else
+        [[nodiscard]] bool openPosixPty(int& outMasterFd, int& outSlaveFd)
+        {
+            const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
+            if (master < 0)
+            {
+                return false;
+            }
+            ::fcntl(master, F_SETFD, FD_CLOEXEC);
+            if (::grantpt(master) != 0 || ::unlockpt(master) != 0)
+            {
+                ::close(master);
+                return false;
+            }
+
+            std::string slavePath;
+#ifdef __linux__
+            char slaveBuf[256];
+            if (::ptsname_r(master, slaveBuf, sizeof(slaveBuf)) != 0)
+            {
+                ::close(master);
+                return false;
+            }
+            slavePath.assign(slaveBuf);
+#else
+            {
+                static std::mutex s_ptsnameMutex;
+                std::scoped_lock lock(s_ptsnameMutex);
+                const char* name = ::ptsname(master);
+                if (!name || !*name)
+                {
+                    ::close(master);
+                    return false;
+                }
+                slavePath.assign(name);
+            }
+#endif
+
+            const int slave = ::open(slavePath.c_str(), O_RDWR | O_NOCTTY);
+            if (slave < 0)
+            {
+                ::close(master);
+                return false;
+            }
+
+            struct termios tio{};
+            if (::tcgetattr(slave, &tio) == 0)
+            {
+                tio.c_oflag &= ~static_cast<tcflag_t>(ONLCR);
+                ::tcsetattr(slave, TCSANOW, &tio);
+            }
+            struct winsize ws{};
+            ws.ws_row = 24;
+            ws.ws_col = 120;
+            ::ioctl(slave, TIOCSWINSZ, &ws);
+
+            outMasterFd = master;
+            outSlaveFd = slave;
+            return true;
+        }
+
         class PosixTerminalProcessHandle final : public TerminalProcessHandleBase<PosixTerminalProcessHandle>
         {
             friend class TerminalProcessHandleBase<PosixTerminalProcessHandle>;
@@ -421,6 +504,7 @@ namespace gf::infra::terminal
                                        const int stdinFd,
                                        const int stdoutFd,
                                        const int stderrFd,
+                                       const int ptyMasterFd,
                                        tbo::TerminalExecutionCallbacks callbacks,
                                        std::filesystem::path cwdFilePath = {})
                 : TerminalProcessHandleBase(std::move(callbacks), std::move(cwdFilePath))
@@ -428,16 +512,65 @@ namespace gf::infra::terminal
                 , m_stdinFd(stdinFd)
                 , m_stdoutFd(stdoutFd)
                 , m_stderrFd(stderrFd)
+                , m_ptyMasterFd(ptyMasterFd)
             {
                 startWaiter();
             }
 
-            ~PosixTerminalProcessHandle() override { shutdownWaiterAndCleanup(); }
+            ~PosixTerminalProcessHandle() override
+            {
+                if (m_running.load(std::memory_order_acquire))
+                {
+                    // Send initial SIGTERM/Ctrl+C if terminate() was not already called, then allow a short
+                    // grace period before escalating to SIGKILL (even when m_cancelled was already set).
+                    if (!m_cancelled.load(std::memory_order_acquire))
+                    {
+                        terminate();
+                    }
+                    for (int i = 0; i < 20 && m_running.load(std::memory_order_acquire); ++i)
+                    {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                    }
+                    forceKillIfStillRunning();
+                }
+                shutdownWaiterAndCleanup();
+            }
+
+            [[nodiscard]] bool isPasswordPrompt() const override
+            {
+                std::scoped_lock lock(m_stdinMutex);
+                if (m_ptyMasterFd < 0 || !m_running.load(std::memory_order_acquire))
+                {
+                    return false;
+                }
+                struct termios tio{};
+                if (::tcgetattr(m_ptyMasterFd, &tio) != 0)
+                {
+                    return false;
+                }
+                return (tio.c_lflag & ECHO) == 0;
+            }
+
+            [[nodiscard]] bool echoesStdin() const override
+            {
+                std::scoped_lock lock(m_stdinMutex);
+                if (m_ptyMasterFd < 0 || !m_running.load(std::memory_order_acquire))
+                {
+                    return false;
+                }
+                struct termios tio{};
+                if (::tcgetattr(m_ptyMasterFd, &tio) != 0)
+                {
+                    return false;
+                }
+                return (tio.c_lflag & ECHO) != 0;
+            }
 
             bool writeStdin(const std::string_view utf8Data) override
             {
                 std::scoped_lock lock(m_stdinMutex);
-                if (m_stdinFd < 0 || !m_running.load(std::memory_order_acquire))
+                const int fd = (m_ptyMasterFd >= 0) ? m_ptyMasterFd : m_stdinFd;
+                if (fd < 0 || !m_running.load(std::memory_order_acquire))
                 {
                     return false;
                 }
@@ -445,7 +578,7 @@ namespace gf::infra::terminal
                 std::size_t remaining = utf8Data.size();
                 while (remaining > 0)
                 {
-                    const ssize_t written = ::write(m_stdinFd, ptr, remaining);
+                    const ssize_t written = ::write(fd, ptr, remaining);
                     if (written <= 0)
                     {
                         if (written < 0 && errno == EINTR) continue;
@@ -459,20 +592,99 @@ namespace gf::infra::terminal
 
             void terminate() override
             {
-                m_cancelled.store(true, std::memory_order_release);
+                const bool alreadyCancelled = m_cancelled.exchange(true, std::memory_order_acq_rel);
                 {
                     std::scoped_lock lock(m_stdinMutex);
-                    if (m_stdinFd >= 0) { ::close(m_stdinFd); m_stdinFd = -1; }
+                    if (m_ptyMasterFd >= 0)
+                    {
+                        // Deliver Ctrl+C (VINTR) through the PTY so the kernel sends SIGINT to the
+                        // foreground process group — including setuid processes such as sudo.
+                        const char ctrlC = '\x03';
+                        const ssize_t ignored = ::write(m_ptyMasterFd, &ctrlC, 1);
+                        (void)ignored;
+                    }
+                    else if (m_stdinFd >= 0)
+                    {
+                        ::close(m_stdinFd);
+                        m_stdinFd = -1;
+                    }
                 }
                 if (m_pid > 0 && m_running.load(std::memory_order_acquire))
                 {
-                    ::kill(-m_pid, SIGTERM);
+                    ::kill(-m_pid, alreadyCancelled ? SIGKILL : SIGTERM);
+                }
+            }
+
+            void forceKillIfStillRunning()
+            {
+                if (m_pid > 0 && m_running.load(std::memory_order_acquire))
+                {
+                    ::kill(-m_pid, SIGKILL);
                 }
             }
 
         private:
             void readStreamLoop(const bool isStdout)
             {
+                if (isStdout && m_ptyMasterFd >= 0)
+                {
+                    const int fd = m_ptyMasterFd;
+                    char buffer[4096];
+                    bool lastPasswordPrompt = false;
+                    auto syncPasswordPrompt = [&]()
+                    {
+                        const bool nowPassword = isPasswordPrompt();
+                        if (nowPassword != lastPasswordPrompt)
+                        {
+                            lastPasswordPrompt = nowPassword;
+                            emitPasswordPromptChanged(nowPassword);
+                        }
+                    };
+
+                    while (true)
+                    {
+                        struct pollfd pfd{};
+                        pfd.fd = fd;
+                        pfd.events = POLLIN;
+                        const int ready = ::poll(&pfd, 1, 40);
+                        if (ready < 0)
+                        {
+                            if (errno == EINTR) continue;
+                            break;
+                        }
+                        if (ready == 0)
+                        {
+                            syncPasswordPrompt();
+                            continue;
+                        }
+                        if ((pfd.revents & (POLLIN | POLLHUP)) != 0)
+                        {
+                            const ssize_t n = ::read(fd, buffer, sizeof(buffer));
+                            if (n > 0)
+                            {
+                                emitOutput(tbo::TerminalOutputStream::Stdout,
+                                           std::string_view(buffer, static_cast<std::size_t>(n)));
+                                syncPasswordPrompt();
+                                continue;
+                            }
+                            if (n == 0 || errno != EINTR)
+                            {
+                                break;
+                            }
+                        }
+                        else if ((pfd.revents & (POLLERR | POLLNVAL)) != 0)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (lastPasswordPrompt)
+                    {
+                        emitPasswordPromptChanged(false);
+                    }
+                    return;
+                }
+
                 const int fd = isStdout ? m_stdoutFd : m_stderrFd;
                 const auto stream = isStdout ? tbo::TerminalOutputStream::Stdout : tbo::TerminalOutputStream::Stderr;
                 char buffer[4096];
@@ -508,6 +720,7 @@ namespace gf::infra::terminal
             void closeOsHandles()
             {
                 std::scoped_lock lock(m_stdinMutex);
+                if (m_ptyMasterFd >= 0) { ::close(m_ptyMasterFd); m_ptyMasterFd = -1; }
                 if (m_stdinFd >= 0) { ::close(m_stdinFd); m_stdinFd = -1; }
                 if (m_stdoutFd >= 0) { ::close(m_stdoutFd); m_stdoutFd = -1; }
                 if (m_stderrFd >= 0) { ::close(m_stderrFd); m_stderrFd = -1; }
@@ -517,6 +730,7 @@ namespace gf::infra::terminal
             int m_stdinFd{-1};
             int m_stdoutFd{-1};
             int m_stderrFd{-1};
+            int m_ptyMasterFd{-1};
         };
 #endif
 
@@ -572,13 +786,13 @@ namespace gf::infra::terminal
                     {
                         if (existing.executablePath == p) return;
                     }
-                    shells.push_back({tbo::TerminalShellKind::PosixShell, p.filename().string(), label, p});
+                    shells.push_back({tbo::TerminalShellKind::PosixShell, core::pathToUtf8(p.filename()), label, p});
                 }
             };
             if (const char* envShell = std::getenv("SHELL"); envShell && *envShell)
             {
                 const std::filesystem::path sp(envShell);
-                addIfExists(sp, sp.filename().string());
+                addIfExists(sp, core::pathToUtf8(sp.filename()));
             }
             addIfExists("/bin/bash", "bash");
             addIfExists("/usr/bin/zsh", "zsh");
@@ -725,12 +939,36 @@ namespace gf::infra::terminal
                 SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info));
             }
 
-            STARTUPINFOW si{};
-            si.cb = sizeof(STARTUPINFOW);
-            si.dwFlags = STARTF_USESTDHANDLES;
-            si.hStdInput = stdinRead;
-            si.hStdOutput = stdoutWrite;
-            si.hStdError = stderrWrite;
+            STARTUPINFOEXW siEx{};
+            siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+            siEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+            siEx.StartupInfo.hStdInput = stdinRead;
+            siEx.StartupInfo.hStdOutput = stdoutWrite;
+            siEx.StartupInfo.hStdError = stderrWrite;
+
+            // Inherit only these three ends: without a handle list the shell also inherited every other
+            // inheritable handle of the app (pipes of git commands spawned at the same time), whose readers
+            // then never saw EOF while the shell lived
+            HANDLE inheritList[] = {stdinRead, stdoutWrite, stderrWrite};
+            SIZE_T attrListSize = 0;
+            InitializeProcThreadAttributeList(nullptr, 1, 0, &attrListSize);
+            std::vector<std::byte> attrListStorage(attrListSize);
+            auto* attrList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrListStorage.data());
+            bool hasAttrList = false;
+            if (attrListSize > 0 && InitializeProcThreadAttributeList(attrList, 1, 0, &attrListSize))
+            {
+                if (UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritList,
+                                              sizeof(inheritList), nullptr, nullptr))
+                {
+                    siEx.lpAttributeList = attrList;
+                    hasAttrList = true;
+                }
+                else
+                {
+                    DeleteProcThreadAttributeList(attrList);
+                }
+            }
+            if (!hasAttrList) siEx.StartupInfo.cb = sizeof(STARTUPINFOW);
 
             PROCESS_INFORMATION pi{};
             std::wstring envBlock = process::buildWindowsEnvironmentBlock(withTerminalEnvDefaults(extraEnv));
@@ -738,8 +976,11 @@ namespace gf::infra::terminal
 
             const BOOL created = CreateProcessW(
                 applicationPath.empty() ? nullptr : applicationPath.c_str(), cmdLine.data(),
-                nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
-                envBlock.data(), workDirW.c_str(), &si, &pi);
+                nullptr, nullptr, TRUE,
+                CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
+                    (hasAttrList ? EXTENDED_STARTUPINFO_PRESENT : 0),
+                envBlock.data(), workDirW.c_str(), &siEx.StartupInfo, &pi);
+            if (hasAttrList) DeleteProcThreadAttributeList(attrList);
 
             CloseHandle(stdinRead);
             CloseHandle(stdoutWrite);
@@ -758,7 +999,11 @@ namespace gf::infra::terminal
                                        std::to_string(err) + ").");
             }
 
-            if (job) AssignProcessToJobObject(job, pi.hProcess);
+            if (job && !AssignProcessToJobObject(job, pi.hProcess))
+            {
+                CloseHandle(job);
+                job = nullptr; // terminate() falls back to TerminateProcess
+            }
             ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
 
@@ -800,18 +1045,23 @@ namespace gf::infra::terminal
                       "trap __gf_save_cwd EXIT\n" + request.commandLine);
             }
 
+            int ptyMasterFd = -1;
+            int ptySlaveFd = -1;
             int stdinPipe[2] = {-1, -1};
             int stdoutPipe[2] = {-1, -1};
             int stderrPipe[2] = {-1, -1};
             std::error_code ec;
-            if (::pipe(stdinPipe) != 0 || ::pipe(stdoutPipe) != 0 || ::pipe(stderrPipe) != 0)
+
+            const bool usePty = openPosixPty(ptyMasterFd, ptySlaveFd);
+            if (::pipe(stderrPipe) != 0 || (!usePty && (::pipe(stdinPipe) != 0 || ::pipe(stdoutPipe) != 0)))
             {
-                for (const int fd : {stdinPipe[0], stdinPipe[1], stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
+                for (const int fd : {ptyMasterFd, ptySlaveFd, stdinPipe[0], stdinPipe[1],
+                                     stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
                 {
                     if (fd >= 0) ::close(fd);
                 }
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
-                return std::unexpected(std::string("Unable to create POSIX pipes."));
+                return std::unexpected(std::string("Unable to create POSIX terminal I/O descriptors."));
             }
 
             const auto envStorage = process::buildPosixEnvironment(withTerminalEnvDefaults(extraEnv));
@@ -829,9 +1079,10 @@ namespace gf::infra::terminal
             const pid_t pid = ::fork();
             if (pid < 0)
             {
-                for (const int fd : {stdinPipe[0], stdinPipe[1], stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
+                for (const int fd : {ptyMasterFd, ptySlaveFd, stdinPipe[0], stdinPipe[1],
+                                     stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
                 {
-                    ::close(fd);
+                    if (fd >= 0) ::close(fd);
                 }
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
                 return std::unexpected(std::string("fork() failed."));
@@ -839,14 +1090,24 @@ namespace gf::infra::terminal
 
             if (pid == 0)
             {
-                ::setpgid(0, 0);
-                ::dup2(stdinPipe[0], STDIN_FILENO);
-                ::dup2(stdoutPipe[1], STDOUT_FILENO);
+                ::setsid();
+                if (usePty)
+                {
+                    ::ioctl(ptySlaveFd, TIOCSCTTY, 0);
+                    ::dup2(ptySlaveFd, STDIN_FILENO);
+                    ::dup2(ptySlaveFd, STDOUT_FILENO);
+                }
+                else
+                {
+                    ::dup2(stdinPipe[0], STDIN_FILENO);
+                    ::dup2(stdoutPipe[1], STDOUT_FILENO);
+                }
                 ::dup2(stderrPipe[1], STDERR_FILENO);
 
-                for (const int fd : {stdinPipe[0], stdinPipe[1], stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
+                for (const int fd : {ptyMasterFd, ptySlaveFd, stdinPipe[0], stdinPipe[1],
+                                     stdoutPipe[0], stdoutPipe[1], stderrPipe[0], stderrPipe[1]})
                 {
-                    ::close(fd);
+                    if (fd > STDERR_FILENO) ::close(fd);
                 }
 
                 if (::chdir(workDirUtf8.c_str()) != 0) _exit(126);
@@ -854,12 +1115,25 @@ namespace gf::infra::terminal
                 _exit(127);
             }
 
-            ::close(stdinPipe[0]);
-            ::close(stdoutPipe[1]);
+            if (usePty)
+            {
+                ::close(ptySlaveFd);
+            }
+            else
+            {
+                ::close(stdinPipe[0]);
+                ::close(stdoutPipe[1]);
+            }
             ::close(stderrPipe[1]);
 
             return std::make_shared<PosixTerminalProcessHandle>(
-                pid, stdinPipe[1], stdoutPipe[0], stderrPipe[0], std::move(callbacks), std::move(cwdFilePath));
+                pid,
+                usePty ? -1 : stdinPipe[1],
+                usePty ? -1 : stdoutPipe[0],
+                stderrPipe[0],
+                usePty ? ptyMasterFd : -1,
+                std::move(callbacks),
+                std::move(cwdFilePath));
         }
 #endif
     } // namespace

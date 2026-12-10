@@ -75,7 +75,9 @@ namespace gf::infra::git
 
         if (revision.empty() || revision == "WORKTREE")
         {
-            const auto fullPath = repoPath / core::utf8ToPath(filePath);
+            const auto inside = detail::resolveInsideRepo(repoPath, filePath, "read file");
+            if (!inside) return std::unexpected(inside.error());
+            const auto& fullPath = *inside;
             std::error_code ec;
             if (!std::filesystem::exists(fullPath, ec) || !std::filesystem::is_regular_file(fullPath, ec))
             {
@@ -126,6 +128,8 @@ namespace gf::infra::git
         std::string normPath = filePath;
         std::ranges::replace(normPath, '\\', '/');
         const std::string targetRev = revision == "INDEX" ? std::string(":0") : revision;
+        if (auto bad = detail::rejectOptionLike({targetRev}, "git cat-file")) return std::unexpected(*bad);
+
         const std::string spec = targetRev + ":" + normPath;
 
         // First probe exact blob size with `git cat-file -s` so oversized objects never OOM.

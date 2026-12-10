@@ -4,7 +4,7 @@ MouseArea {
     id: selMouse
     property var panel: null
     property ListView listView: null
-    property string viewType: "inline" // "inline", "split", "blame"
+    property string viewType: "inline" // "inline", "split", "hunk", "blame"
     // Split view showing one column only (added / deleted file): "left", "right" or "" for both
     property string splitSingleSide: ""
 
@@ -31,6 +31,9 @@ MouseArea {
         }
         if (viewType === "inline") {
             return (mouseX >= 108) ? "inline" : "";
+        }
+        if (viewType === "hunk") {
+            return (mouseX >= 116) ? "hunk" : "";
         }
         if (viewType === "blame") {
             return (mouseX >= 318) ? "blame" : "";
@@ -62,7 +65,8 @@ MouseArea {
         else if (t === "split-right") ce = rowItem.rightCodeEdit;
         else ce = rowItem.codeEdit;
 
-        if (!ce) return { index: idx, isHeader: false, col: 0, codeEdit: null, target: t };
+        // A disabled cell (the empty side of a split row, a header) holds no text to select
+        if (!ce || ce.rowDisabled === true) return { index: idx, isHeader: false, col: 0, codeEdit: null, target: t };
 
         const pt = mapToItem(ce, mouseX, mouseY);
         const cx = Math.max(0, Math.min(ce.width, pt.x));
@@ -118,7 +122,7 @@ MouseArea {
 
         if (mouse.button === Qt.RightButton) {
             const rHit = hitTest(mouse.x, mouse.y, "");
-            if (rHit && !rHit.isHeader && rHit.target !== "") {
+            if (rHit && !rHit.isHeader && rHit.codeEdit && rHit.target !== "") {
                 panel.contextMenuRow = rHit.index;
                 panel.contextMenuTarget = rHit.target;
                 panel.contextMenuHunkIndex = -1;
@@ -137,7 +141,7 @@ MouseArea {
         }
 
         const hit = hitTest(mouse.x, mouse.y, "");
-        if (!hit || hit.isHeader || hit.target === "") {
+        if (!hit || hit.isHeader || !hit.codeEdit || hit.target === "") {
             mouse.accepted = false;
             return;
         }
@@ -161,10 +165,28 @@ MouseArea {
         panel.selectionStateChanged();
     }
 
+    function isHoveringHeaderOrGutter(mouseX, mouseY) {
+        if (!listView || listView.count <= 0) return true;
+        const target = resolveTargetAt(mouseX);
+        if (target === "") return true;
+        const targetY = mouseY + listView.contentY;
+        const minY = listView.originY + 1;
+        const maxY = Math.max(minY, listView.originY + listView.contentHeight - 1);
+        const clampedY = Math.max(minY, Math.min(maxY, targetY));
+        const idx = listView.indexAt(Math.max(10, Math.min(width - 10, mouseX)), clampedY);
+        if (idx < 0) return true;
+        const rowItem = listView.itemAtIndex(idx) as DiffSelectableRow;
+        if (!rowItem || rowItem.isHeaderRow === true) return true;
+        let ce = null;
+        if (target === "split-left") ce = rowItem.leftCodeEdit;
+        else if (target === "split-right") ce = rowItem.rightCodeEdit;
+        else ce = rowItem.codeEdit;
+        return !ce || ce.rowDisabled === true;
+    }
+
     onPositionChanged: (mouse) => {
         if (!isSelecting) {
-            const h = hitTest(mouse.x, mouse.y, "");
-            hoveringHeader = (!h || h.isHeader || h.target === "");
+            hoveringHeader = isHoveringHeaderOrGutter(mouse.x, mouse.y);
             return;
         }
         if ((mouse.buttons & Qt.LeftButton) === 0) {
@@ -180,14 +202,13 @@ MouseArea {
         if (!panel || mouse.button !== Qt.LeftButton) return;
         const hit = hitTest(mouse.x, mouse.y, "");
         if (!hit || hit.isHeader || !hit.codeEdit || hit.target === "") return;
-        hit.codeEdit.cursorPosition = hit.col;
-        hit.codeEdit.selectWord();
+        const word = hit.codeEdit.selectWordAt(hit.col);
         panel.selTarget = hit.target;
         panel.selHunkIndex = -1;
         panel.selAnchorRow = hit.index;
-        panel.selAnchorCol = hit.codeEdit.selectionStart;
+        panel.selAnchorCol = word.start;
         panel.selFocusRow = hit.index;
-        panel.selFocusCol = hit.codeEdit.selectionEnd;
+        panel.selFocusCol = word.end;
         panel.selectionStateChanged();
         isSelecting = false;
     }

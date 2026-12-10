@@ -303,3 +303,51 @@ TEST_CASE("TerminalDockPanel: Per-tab color customization via rename dialog, qui
     CHECK(promptBranchChipText->property("color").toString().compare(QStringLiteral("#38bdf8"), Qt::CaseInsensitive) == 0);
 }
 
+
+TEST_CASE("TerminalDockPanel: a tab dialog keeps its tab when other tabs close", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& panelObj = fx.panelObj;
+
+    vm.createTab();
+    vm.createTab();
+    REQUIRE(vm.tabs().size() == 3);
+    vm.renameTab(2, QStringLiteral("target"));
+    const int targetId = vm.tabs().at(2).toMap().value(QStringLiteral("id")).toInt();
+
+    QObject* dialogs = nullptr;
+    for (auto* obj : panelObj->findChildren<QObject*>())
+    {
+        if (QString::fromLatin1(obj->metaObject()->className()).startsWith(QLatin1String("TerminalTabDialogs")))
+        {
+            dialogs = obj;
+            break;
+        }
+    }
+    REQUIRE(dialogs != nullptr);
+    auto* renameDialog = panelObj->findChild<QObject*>(QStringLiteral("renameTabDialog"));
+    REQUIRE(renameDialog != nullptr);
+
+    QMetaObject::invokeMethod(dialogs, "openRename", Q_ARG(QVariant, 2), Q_ARG(QVariant, QStringLiteral("target")),
+                              Q_ARG(QVariant, QString()));
+    QCoreApplication::processEvents();
+    vm.closeTab(0); // the dialog's tab is now at index 1, and index 2 no longer exists
+    QCoreApplication::processEvents();
+
+    auto* renameInput = panelObj->findChild<QQuickItem*>(QStringLiteral("renameTabInput"));
+    REQUIRE(renameInput != nullptr);
+    renameInput->setProperty("text", QStringLiteral("renamed"));
+    QMetaObject::invokeMethod(renameDialog, "submitRename");
+    QCoreApplication::processEvents();
+
+    REQUIRE(vm.tabs().size() == 2);
+    for (const auto& t : vm.tabs())
+    {
+        const auto tab = t.toMap();
+        if (tab.value(QStringLiteral("id")).toInt() == targetId)
+            CHECK(tab.value(QStringLiteral("title")).toString() == QStringLiteral("renamed"));
+        else
+            CHECK(tab.value(QStringLiteral("title")).toString() != QStringLiteral("renamed"));
+    }
+}

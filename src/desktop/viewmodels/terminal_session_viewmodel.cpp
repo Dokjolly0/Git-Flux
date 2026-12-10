@@ -53,7 +53,7 @@ namespace gf::desktop
         , m_catalogService(catalogService)
         , m_gitExecutor(gitExecutor)
     {
-        m_bgPool.setMaxThreadCount(2);
+        m_bgPool.setMaxThreadCount(4);
         connect(this, &TerminalSessionViewModel::activeTabChanged,
                 this, &TerminalSessionViewModel::activeTabColorChanged);
     }
@@ -75,10 +75,9 @@ namespace gf::desktop
                 }
             }
         }
-        for (auto& handle : runningHandles)
-        {
-            handle->wait();
-        }
+        // Release handles directly so ~PosixTerminalProcessHandle() runs its grace period + SIGKILL
+        // before joining its waiter thread (calling wait() first would hang if a child ignores SIGTERM).
+        runningHandles.clear();
         m_bgPool.waitForDone();
     }
 
@@ -148,7 +147,7 @@ namespace gf::desktop
             m[QStringLiteral("shellId")] = tab->shellId;
             m[QStringLiteral("accentColor")] = tab->accentColor;
             m[QStringLiteral("workingDir")] = tab->currentWorkingDir;
-            m[QStringLiteral("relativeDir")] = formatRelativeDir(tab->repoRootPath, tab->currentWorkingDir);
+            m[QStringLiteral("relativeDir")] = formatRelativeDir(*tab);
             list.append(m);
         }
         return list;
@@ -201,7 +200,7 @@ namespace gf::desktop
     void TerminalSessionViewModel::setActiveInputDraft(const QString& text, const int cursorPos)
     {
         auto* tab = activeTab();
-        if (!tab) return;
+        if (!tab || tab->isPasswordPrompt) return;
         tab->inputDraft = text;
         const int maxPos = static_cast<int>(text.size());
         tab->inputCursorPos = (cursorPos < 0) ? maxPos : std::clamp(cursorPos, 0, maxPos);
@@ -280,6 +279,12 @@ namespace gf::desktop
         return tab && tab->isRunning;
     }
 
+    bool TerminalSessionViewModel::isPasswordPrompt() const noexcept
+    {
+        const auto* tab = activeTab();
+        return tab && tab->isRunning && tab->isPasswordPrompt;
+    }
+
     bool TerminalSessionViewModel::anyTabRunning() const noexcept
     {
         for (const auto& [key, bucket] : m_buckets)
@@ -312,7 +317,7 @@ namespace gf::desktop
     {
         const auto* tab = activeTab();
         if (!tab) return QStringLiteral("/");
-        return formatRelativeDir(tab->repoRootPath, tab->currentWorkingDir);
+        return formatRelativeDir(*tab);
     }
 
     QString TerminalSessionViewModel::activeBranch() const
@@ -499,9 +504,14 @@ namespace gf::desktop
 
         for (auto& tab : it->second->tabs)
         {
-            if (tab->activeProcess)
+            if (auto proc = std::move(tab->activeProcess))
             {
-                tab->activeProcess->terminate();
+                proc->terminate();
+                // Let the handle destructor run off the GUI thread (reaches POSIX grace period + SIGKILL)
+                m_bgPool.start([h = std::move(proc)]() mutable
+                {
+                    h.reset();
+                });
             }
         }
         m_buckets.erase(it);
@@ -527,9 +537,13 @@ namespace gf::desktop
         {
             for (auto& tab : bucket->tabs)
             {
-                if (tab->activeProcess)
+                if (auto proc = std::move(tab->activeProcess))
                 {
-                    tab->activeProcess->terminate();
+                    proc->terminate();
+                    m_bgPool.start([h = std::move(proc)]() mutable
+                    {
+                        h.reset();
+                    });
                 }
             }
         }
@@ -601,6 +615,7 @@ namespace gf::desktop
         tab->id = m_nextTabId++;
         tab->title = QStringLiteral("Terminal %1").arg(bucketPtr->nextTabNumber++);
         tab->repoRootPath = QDir::cleanPath(m_activeRepoPath);
+        tab->repoRootCanonical = QFileInfo(tab->repoRootPath).canonicalFilePath();
         tab->currentWorkingDir = tab->repoRootPath;
         tab->branch = m_activeBranch;
         tab->shellId = resolvedShell;
@@ -632,9 +647,15 @@ namespace gf::desktop
             return;
         }
 
-        if (bucket->tabs[static_cast<std::size_t>(index)]->activeProcess)
+        if (auto proc = std::move(bucket->tabs[static_cast<std::size_t>(index)]->activeProcess))
         {
-            bucket->tabs[static_cast<std::size_t>(index)]->activeProcess->terminate();
+            proc->terminate();
+            // Offload handle destruction so closing a tab never blocks the GUI thread and always reaches
+            // ~PosixTerminalProcessHandle()'s grace period + SIGKILL escalation.
+            m_bgPool.start([h = std::move(proc)]() mutable
+            {
+                h.reset();
+            });
         }
 
         bucket->tabs.erase(bucket->tabs.begin() + index);
@@ -707,26 +728,42 @@ namespace gf::desktop
         emit activeTabChanged();
     }
 
-    QString TerminalSessionViewModel::formatRelativeDir(const QString& repoRoot, const QString& currentDir) const
+    QString TerminalSessionViewModel::formatRelativeDir(const TerminalTabState& tab) const
     {
-        const QString cleanRoot = QDir::cleanPath(repoRoot);
-        const QString cleanCur = QDir::cleanPath(currentDir);
-        if (cleanRoot.isEmpty() || cleanCur.compare(cleanRoot, Qt::CaseInsensitive) == 0)
+        const QString cleanRoot = QDir::cleanPath(tab.repoRootPath);
+        const QString cleanCur = QDir::cleanPath(tab.currentWorkingDir);
+        if (cleanRoot.isEmpty())
         {
             return QStringLiteral("/");
         }
-        QDir rootDir(cleanRoot);
-        const QString rel = rootDir.relativeFilePath(cleanCur);
-        if (!rel.startsWith(QStringLiteral("..")))
+        const auto tryRelative = [&cleanCur](const QString& root) -> QString
         {
-            return QStringLiteral("/") + rel;
+            if (root.isEmpty()) return {};
+            if (cleanCur.compare(root, Qt::CaseInsensitive) == 0) return QStringLiteral("/");
+            const QString rel = QDir(root).relativeFilePath(cleanCur);
+            if (!rel.startsWith(QStringLiteral(".."))) return QStringLiteral("/") + rel;
+            return {};
+        };
+
+        if (QString direct = tryRelative(cleanRoot); !direct.isEmpty())
+        {
+            return direct;
+        }
+        // cd stores canonical paths: compare against the root resolved once at tab creation
+        // (macOS /var -> /private/var, Windows 8.3 short names) instead of hitting the disk on every call.
+        if (!tab.repoRootCanonical.isEmpty() && tab.repoRootCanonical != cleanRoot)
+        {
+            if (QString canonical = tryRelative(tab.repoRootCanonical); !canonical.isEmpty())
+            {
+                return canonical;
+            }
         }
         return QDir::toNativeSeparators(cleanCur);
     }
 
     QString TerminalSessionViewModel::buildPromptPrefix(const TerminalTabState& tab) const
     {
-        const QString rel = formatRelativeDir(tab.repoRootPath, tab.currentWorkingDir);
+        const QString rel = formatRelativeDir(tab);
         const QString br = tab.branch.isEmpty() ? m_activeBranch : tab.branch;
         QString prefix = m_activeRepoName.isEmpty() ? QFileInfo(tab.repoRootPath).fileName() : m_activeRepoName;
         if (!br.isEmpty())

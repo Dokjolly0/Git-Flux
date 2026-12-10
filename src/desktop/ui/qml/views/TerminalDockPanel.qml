@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Rectangle {
     id: panelRoot
-    FluxTheme { id: fluxTheme }
+    readonly property FluxTheme fluxTheme: Theme
     FluxClipboard { id: clipboardBridge }
 
     color: fluxTheme.inputBg
@@ -107,7 +107,7 @@ Rectangle {
         const tabs = terminalVm.tabs;
         if (!tabs || index < 0 || index >= tabs.length) return;
         const tab = tabs[index];
-        tabDialogs.openRename(index, (tab && tab.title) ? tab.title : "Terminal", (tab && tab.accentColor) ? tab.accentColor : "");
+        tabDialogs.openRename(index, (tab && tab.title) ? tab.title : qsTr("Terminal"), (tab && tab.accentColor) ? tab.accentColor : "");
     }
 
     function openTabColorDialog(index) {
@@ -115,7 +115,7 @@ Rectangle {
         const tabs = terminalVm.tabs;
         if (!tabs || index < 0 || index >= tabs.length) return;
         const tab = tabs[index];
-        tabDialogs.openColorPicker(index, (tab && tab.title) ? tab.title : "Terminal", (tab && tab.accentColor) ? tab.accentColor : "");
+        tabDialogs.openColorPicker(index, (tab && tab.title) ? tab.title : qsTr("Terminal"), (tab && tab.accentColor) ? tab.accentColor : "");
     }
 
     function applyShellToTab(index, shellId) {
@@ -182,6 +182,20 @@ Rectangle {
             cmdInput.forceActiveFocus();
             return;
         }
+        if (res && res.accepted) {
+            suppressCompletionOnTextChange = true;
+            cmdInput.text = res.text;
+            cmdInput.cursorPosition = res.cursorPos;
+            suppressCompletionOnTextChange = false;
+            terminalVm.setActiveInputDraft(res.text, res.cursorPos);
+            completionPopup.resetSelection();
+            cmdInput.forceActiveFocus();
+        }
+    }
+
+    function applyAcceptedGhost() {
+        if (!terminalVm) return;
+        const res = terminalVm.acceptGhostText(cmdInput.text, cmdInput.cursorPosition);
         if (res && res.accepted) {
             suppressCompletionOnTextChange = true;
             cmdInput.text = res.text;
@@ -489,6 +503,7 @@ Rectangle {
                 onResetCompletionSelectionRequested: completionPopup.resetSelection()
                 onMoveCompletionSelectionRequested: function (delta) { completionPopup.moveSelection(delta); }
                 onApplyCompletionRequested: function (idx) { panelRoot.applyAcceptedCompletion(idx); }
+                onAcceptGhostRequested: panelRoot.applyAcceptedGhost()
                 onNavigateHistoryRequested: function (dir) { panelRoot.navigateCommandHistory(dir); }
                 onSetAutoScrollRequested: function (enabled) { panelRoot.autoScroll = enabled; }
                 onSetSuppressCompletionRequested: function (sup) { panelRoot.suppressCompletionOnTextChange = sup; }
@@ -500,6 +515,8 @@ Rectangle {
     TerminalCompletionPopup {
         id: completionPopup
         completionModel: panelRoot.terminalVm ? panelRoot.terminalVm.completionModel : null
+        // Never over the pager, which owns the keyboard while open
+        visible: totalCount > 0 && !(panelRoot.terminalVm && panelRoot.terminalVm.pagerActive)
         enterWillComplete: Boolean(
             panelRoot.terminalVm &&
             panelRoot.terminalVm.hasCompletions &&

@@ -1,5 +1,7 @@
 #include "support/terminal_test_prelude.hpp"
 
+#include <algorithm>
+
 TEST_CASE("TerminalDockPanel: Single click on output without selecting text returns focus to prompt for Up/Down and Ctrl+V", "[qml][ui][terminal]")
 {
     TerminalDockPanelFixture fx;
@@ -52,8 +54,8 @@ TEST_CASE("TerminalDockPanel: Drag selection keeps output focused for Ctrl+C, wh
     auto* outputEdit = fx.outputEdit;
     auto* cmdInput = fx.cmdInput;
 
-    const QPoint startPt = outputEdit->mapToScene(QPointF(10, 12)).toPoint();
-    const QPoint endPt = outputEdit->mapToScene(QPointF(260, 48)).toPoint();
+    const QPoint startPt = outputEdit->mapToScene(QPointF(8, 12)).toPoint();
+    const QPoint endPt = outputEdit->mapToScene(QPointF(std::max<qreal>(320.0, outputEdit->width() - 10.0), 72)).toPoint();
     QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, startPt);
     QTest::mouseMove(&window, endPt, 10);
     QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, endPt);
@@ -179,5 +181,84 @@ TEST_CASE("TerminalDockPanel: While a command is running, prompt highlights stdi
     QTest::keyClick(&window, Qt::Key_Up);
     QCoreApplication::processEvents();
     CHECK(cmdInput->property("text").toString().contains(QStringLiteral("echo")));
+}
+
+#ifndef _WIN32
+TEST_CASE("TerminalDockPanel: PTY no-echo prompt switches prompt bar into masked password mode without leaking the secret", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* panelItem = fx.panelItem;
+    auto* outputEdit = fx.outputEdit;
+    auto* cmdInput = fx.cmdInput;
+
+    auto* promptBar = panelItem->findChild<QQuickItem*>(QStringLiteral("promptBar"));
+    auto* stdinPillText = panelItem->findChild<QQuickItem*>(QStringLiteral("stdinPillText"));
+    REQUIRE(promptBar != nullptr);
+    REQUIRE(stdinPillText != nullptr);
+
+    vm.executeCommand(QStringLiteral(
+        "stty -echo </dev/tty && printf '[sudo] Password: ' >/dev/tty && IFS= read -r pw </dev/tty && stty echo </dev/tty && printf '\\nAUTH_LEN=%d\\n' \"${#pw}\""));
+    REQUIRE(QTest::qWaitFor([&]() { return vm.isPasswordPrompt(); }, 3000));
+    QCoreApplication::processEvents();
+
+    CHECK(promptBar->property("isPasswordMode").toBool());
+    CHECK(cmdInput->property("echoMode").toInt() == 2); // TextInput.Password
+    CHECK(stdinPillText->property("text").toString().contains(QStringLiteral("password"), Qt::CaseInsensitive));
+    CHECK(outputEdit->property("text").toString().contains(QStringLiteral("[sudo] Password:")));
+
+    // Typing a secret must not persist it into the tab draft
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+    QGuiApplication::clipboard()->setText(QStringLiteral("top_secret_42"));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(vm.activeInputDraft().isEmpty());
+
+    QTest::keyClick(&window, Qt::Key_Return);
+    REQUIRE(vm.waitForIdle(5000));
+    QCoreApplication::processEvents();
+
+    CHECK_FALSE(vm.isRunning());
+    CHECK_FALSE(vm.isPasswordPrompt());
+    CHECK_FALSE(promptBar->property("isPasswordMode").toBool());
+    CHECK(cmdInput->property("echoMode").toInt() == 0); // TextInput.Normal
+    CHECK(outputEdit->property("text").toString().contains(QStringLiteral("AUTH_LEN=13")));
+    CHECK_FALSE(outputEdit->property("text").toString().contains(QStringLiteral("top_secret_42")));
+}
+#endif
+
+TEST_CASE("TerminalDockPanel: History autosuggestions appear as ghost text and accept on Right Arrow", "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* cmdInput = fx.cmdInput;
+
+    // Fixture history contains:
+    //   [0] "echo alpha_line beta_line gamma_line"
+    //   [1] "echo second_cmd"
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+
+    // Typing "echo " matches the most recent command ("echo second_cmd")
+    QGuiApplication::clipboard()->setText(QStringLiteral("echo "));
+    QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(vm.ghostText() == QStringLiteral("second_cmd"));
+
+    // Narrowing to "echo alpha" matches the earlier command
+    cmdInput->setProperty("text", QStringLiteral("echo alpha"));
+    cmdInput->setProperty("cursorPosition", 10);
+    vm.updateCompletions(QStringLiteral("echo alpha"), 10, false);
+    QCoreApplication::processEvents();
+    CHECK(vm.ghostText() == QStringLiteral("_line beta_line gamma_line"));
+
+    // Pressing Right Arrow at the end of input accepts the full history command
+    QTest::keyClick(&window, Qt::Key_Right);
+    QCoreApplication::processEvents();
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+    CHECK(vm.ghostText().isEmpty());
 }
 

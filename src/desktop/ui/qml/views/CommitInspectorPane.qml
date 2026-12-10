@@ -6,7 +6,7 @@ import "FluxUiUtils.js" as UiUtils
 
 Rectangle {
     id: inspector
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var sessionVm: null
     property var branchManager: null
@@ -14,6 +14,10 @@ Rectangle {
     property var commitFiles: []
     property var selectedFile: null
     property bool isDiffOpen: false
+    // Part of the diff sidebar (file/line history): the commit header is compacted to leave room
+    property bool isSidebarLayout: false
+    // Line history: the commit details take the place of the file list (the diff shows the one file)
+    property bool isLineHistoryMode: false
     property bool isWipSelected: false
     property bool isStashSelected: false
     property bool isMultiSelectMode: false
@@ -229,6 +233,7 @@ Rectangle {
             selectedCommit: inspector.selectedCommit
             isStashSelected: inspector.isStashSelected
             isMultiSelectMode: inspector.isMultiSelectMode
+            compact: inspector.isSidebarLayout && !inspector.isLineHistoryMode
             onStartMessageEditRequested: inspector.startMessageEditRequested()
             onCreateBranchRequested: function (sha) { inspector.createBranchRequested(sha); }
         }
@@ -270,6 +275,7 @@ Rectangle {
         }
 
         CommitFileFilterToolbar {
+            visible: !inspector.isLineHistoryMode
             Layout.fillWidth: true
             theme: inspector.theme
             sessionVm: inspector.sessionVm
@@ -301,8 +307,15 @@ Rectangle {
             onFileSearchQueryEdited: function (q) { inspector.fileSearchQuery = q; }
         }
 
+        Item {
+            visible: inspector.isLineHistoryMode
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
         CommitFilesPane {
-            visible: !inspector.isWipSelected && (!inspector.isMultiSelectMode || inspector.multiSelectViewMode === "total")
+            visible: !inspector.isLineHistoryMode && !inspector.isWipSelected
+                && (!inspector.isMultiSelectMode || inspector.multiSelectViewMode === "total")
             Layout.fillWidth: true
             Layout.fillHeight: true
             pathFiles: inspector.sortedPathFiles

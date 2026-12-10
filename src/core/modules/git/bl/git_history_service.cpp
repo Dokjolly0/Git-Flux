@@ -1,5 +1,6 @@
 #include "core/modules/git/bl/git_history_service.hpp"
 #include "core/modules/git/bl/git_validation.hpp"
+#include "core/modules/git/bl/line_log_parser.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
 
 namespace gf::git::bl
@@ -12,6 +13,66 @@ namespace gf::git::bl
     bool GitHistoryService::isValidTagName(const std::string_view name) noexcept
     {
         return isValidRefName(name);
+    }
+
+    std::expected<void, ports::GitOpsError>
+    GitHistoryService::getLineHistory(const std::filesystem::path& repoPath,
+                                      const bo::LineHistoryOptions& options,
+                                      const std::function<void(bo::LineHistoryCommit&&)>& onCommit,
+                                      const std::stop_token stopToken) const
+    {
+        if (auto valid = validateRepoPath(repoPath, "history"); !valid)
+        {
+            return std::unexpected(valid.error());
+        }
+        if (auto validPath = validateRelativeFilePath(options.path, "history"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+        return m_gitOps.getLineHistory(repoPath, options, onCommit, stopToken);
+    }
+
+    std::expected<std::optional<std::pair<int, int>>, ports::GitOpsError>
+    GitHistoryService::mapIndexRangeToHead(const std::filesystem::path& repoPath,
+                                           const std::string& filePath,
+                                           const int startLine,
+                                           const int endLine) const
+    {
+        if (auto valid = validateRepoPath(repoPath, "history"); !valid)
+        {
+            return std::unexpected(valid.error());
+        }
+        if (auto validPath = validateRelativeFilePath(filePath, "history"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+        auto staged = m_gitOps.getFileDiff(repoPath, filePath, bo::DiffScope::Staged);
+        if (!staged)
+        {
+            return std::unexpected(staged.error());
+        }
+        if (staged->isNewFile)
+        {
+            return std::optional<std::pair<int, int>>{}; // the whole file is new in the index
+        }
+        return bl::mapIndexRangeToHead(*staged, startLine, endLine);
+    }
+
+    std::expected<std::vector<bo::FileHistoryCommit>, ports::GitOpsError>
+    GitHistoryService::getFileHistoryWithPaths(const std::filesystem::path& repoPath,
+                                               const std::string& startRevision,
+                                               const std::string& filePath,
+                                               const std::stop_token stopToken) const
+    {
+        if (auto valid = validateRepoPath(repoPath, "history"); !valid)
+        {
+            return std::unexpected(valid.error());
+        }
+        if (auto validPath = validateRelativeFilePath(filePath, "history"); !validPath)
+        {
+            return std::unexpected(validPath.error());
+        }
+        return m_gitOps.getFileHistoryWithPaths(repoPath, startRevision, filePath, stopToken);
     }
 
     std::expected<std::vector<bo::GitCommitLogItem>, ports::GitOpsError>

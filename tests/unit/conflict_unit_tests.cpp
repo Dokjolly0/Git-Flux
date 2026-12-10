@@ -468,3 +468,60 @@ TEST_CASE (
         CHECK(mockOps.lastApplyOptions.autoStage == true);
     }
 }
+
+TEST_CASE("ConflictMarkerParser: exact markers, nested and unterminated blocks", "[unit][conflict][parser]")
+{
+    using gf::git::bl::ConflictMarkerParser;
+
+    SECTION("A line of more than seven '=' is content, not the separator")
+    {
+        const std::string text = "<<<<<<< HEAD\n"
+                                 "==========\n"
+                                 "ours\n"
+                                 "=======\n"
+                                 "theirs\n"
+                                 ">>>>>>> feature\n";
+        const auto hunks = ConflictMarkerParser::parseHunks(text);
+        REQUIRE(hunks.size() == 1);
+        CHECK(hunks[0].oursContent == "==========\nours\n");
+        CHECK(hunks[0].theirsContent == "theirs\n");
+    }
+
+    SECTION("A '<<<<<<<' inside an open conflict is content")
+    {
+        const std::string text = "<<<<<<< HEAD\n"
+                                 "<<<<<<< not a new block\n"
+                                 "=======\n"
+                                 "theirs\n"
+                                 ">>>>>>> feature\n";
+        const auto hunks = ConflictMarkerParser::parseHunks(text);
+        REQUIRE(hunks.size() == 1);
+        CHECK(hunks[0].oursContent == "<<<<<<< not a new block\n");
+    }
+
+    SECTION("An unterminated block is plain text for both parsing and reconstruction")
+    {
+        const std::string text = "keep 1\n"
+                                 "<<<<<<< HEAD\n"
+                                 "ours\n"
+                                 "=======\n"
+                                 "theirs\n"
+                                 "keep 2\n";
+        CHECK(ConflictMarkerParser::parseHunks(text).empty());
+        const auto rebuilt = ConflictMarkerParser::reconstruct(text, {});
+        REQUIRE(rebuilt.has_value());
+        CHECK(*rebuilt == text); // nothing truncated
+    }
+
+    SECTION("Resolved conflicts are replaced, the rest kept")
+    {
+        const std::string text = "a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> x\nb\n";
+        auto hunks = ConflictMarkerParser::parseHunks(text);
+        REQUIRE(hunks.size() == 1);
+        hunks[0].chosenSide = gf::git::bo::ConflictSide::Theirs;
+        hunks[0].isResolved = true;
+        const auto rebuilt = ConflictMarkerParser::reconstruct(text, hunks);
+        REQUIRE(rebuilt.has_value());
+        CHECK(*rebuilt == "a\ntheirs\nb\n");
+    }
+}

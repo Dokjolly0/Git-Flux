@@ -7,6 +7,9 @@
 #include <vector>
 #include <filesystem>
 #include <functional>
+#include <optional>
+#include <stop_token>
+#include <unordered_map>
 #include <string>
 
 #include "core/modules/git/bo/https_credential_models.hpp"
@@ -39,6 +42,16 @@ namespace gf::desktop
         Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
         Q_PROPERTY(QString remoteUrl READ remoteUrl NOTIFY remoteUrlChanged)
         Q_PROPERTY(QString fileHistoryPath READ fileHistoryPath NOTIFY fileHistoryPathChanged)
+        // Line history (history of a selection): file, block and commit it was taken from. Active when
+        // lineHistoryPath is not empty; exclusive with the file history.
+        Q_PROPERTY(bool lineHistoryActive READ lineHistoryActive NOTIFY lineHistoryChanged)
+        Q_PROPERTY(QString lineHistoryPath READ lineHistoryPath NOTIFY lineHistoryChanged)
+        Q_PROPERTY(int lineHistoryStartLine READ lineHistoryStartLine NOTIFY lineHistoryChanged)
+        Q_PROPERTY(int lineHistoryEndLine READ lineHistoryEndLine NOTIFY lineHistoryChanged)
+        Q_PROPERTY(QString lineHistoryRevision READ lineHistoryRevision NOTIFY lineHistoryChanged)
+        // true: every commit of the file is listed, the ones that touched the block are marked
+        Q_PROPERTY(bool lineHistoryShowAll READ lineHistoryShowAll NOTIFY lineHistoryChanged)
+        Q_PROPERTY(bool isLoadingLineHistory READ isLoadingLineHistory NOTIFY lineHistoryLoadingChanged)
         Q_PROPERTY(bool hasConflicts READ hasConflicts NOTIFY conflictsChanged)
         // Id of the operation started by the last call (read right after calling it; matched by
         // operationFinished). 0 when no operation was ever started.
@@ -98,6 +111,13 @@ namespace gf::desktop
             m_httpsCredentialResolver = std::move(resolver);
         }
         [[nodiscard]] QString fileHistoryPath() const noexcept { return m_fileHistoryPath; }
+        [[nodiscard]] bool lineHistoryActive() const noexcept { return !m_lineHistory.path.isEmpty(); }
+        [[nodiscard]] QString lineHistoryPath() const noexcept { return m_lineHistory.path; }
+        [[nodiscard]] int lineHistoryStartLine() const noexcept { return m_lineHistory.startLine; }
+        [[nodiscard]] int lineHistoryEndLine() const noexcept { return m_lineHistory.endLine; }
+        [[nodiscard]] QString lineHistoryRevision() const noexcept { return m_lineHistory.revision; }
+        [[nodiscard]] bool lineHistoryShowAll() const noexcept { return m_lineHistoryShowAll; }
+        [[nodiscard]] bool isLoadingLineHistory() const noexcept { return m_isLoadingLineHistory; }
         [[nodiscard]] bool hasConflicts() const noexcept { return m_hasConflicts; }
         [[nodiscard]] int lastOperationId() const noexcept { return m_lastOperationId; }
 
@@ -157,10 +177,12 @@ namespace gf::desktop
     Q_INVOKABLE bool rebaseBranch(const QString& sourceBranch, const QString& targetBranch);
     Q_INVOKABLE bool abortMerge();
 
-    Q_INVOKABLE bool fetchRemote(const QString& remoteName = "origin", bool allRemotes = false);
-    Q_INVOKABLE bool pullRemote(const QString& remoteName = "origin", const QString& strategy = "default",
+    // An empty remote name means the branch's upstream remote, else "origin", else the first remote
+    // (resolveRemoteName)
+    Q_INVOKABLE bool fetchRemote(const QString& remoteName = QString(), bool allRemotes = false);
+    Q_INVOKABLE bool pullRemote(const QString& remoteName = QString(), const QString& strategy = "default",
                                 const QString& branchName = QString());
-    Q_INVOKABLE bool pushRemote(const QString& remoteName = "origin", bool setUpstream = false, bool force = false,
+    Q_INVOKABLE bool pushRemote(const QString& remoteName = QString(), bool setUpstream = false, bool force = false,
                                 bool tags = false, bool forceUnconditional = false,
                                 const QString& branchName = QString());
     bool setRemoteUrl(const QString& remoteName, const QString& newUrl);
@@ -187,6 +209,14 @@ namespace gf::desktop
     /// `git log --follow` completes; a newer request or clearFileHistory() supersedes it.
     Q_INVOKABLE bool loadFileHistory(const QString& filePath);
     Q_INVOKABLE void clearFileHistory();
+    /// Asynchronous (`git log -L` on the read lane, stoppable): lists the commits that changed lines
+    /// `startLine`-`endLine` of `filePath` as of `revision` (a sha, "HEAD", or "INDEX" for line numbers of
+    /// the staged version, converted to HEAD first). lineHistoryChanged is emitted when the list is
+    /// applied; lineHistoryUnavailable(message) when the lines have no history or git fails.
+    Q_INVOKABLE bool loadLineHistory(const QString& filePath, int startLine, int endLine, const QString& revision);
+    Q_INVOKABLE void clearLineHistory();
+    /// Lists every commit of the file (loaded on first use, then kept) or only the ones of the block.
+    Q_INVOKABLE void setLineHistoryShowAll(bool showAll);
     /// Asynchronous: the tracked files arrive with repositoryFilesLoaded(files).
     Q_INVOKABLE void requestRepositoryFiles();
 
@@ -198,6 +228,9 @@ namespace gf::desktop
         void statusMessageChanged();
         void remoteUrlChanged();
         void fileHistoryPathChanged();
+        void lineHistoryChanged();
+        void lineHistoryLoadingChanged();
+        void lineHistoryUnavailable(const QString& message);
         void conflictsChanged();
         void branchSwitched(const QString& newBranch);
         void operationCompleted(bool success, const QString& message);
@@ -232,8 +265,28 @@ namespace gf::desktop
         struct RefreshSnapshot;
 
         void startBackgroundRefresh();
+        /// `lineHistoryShas` set: line history mode, the listed commits are kept and only their branches
+        /// (and branches/remotes) are reloaded.
         [[nodiscard]] RefreshSnapshot loadSnapshot(const std::filesystem::path& repoPath,
-                                                   const std::string& fileHistoryPath) const;
+                                                   const std::string& fileHistoryPath,
+                                                   const std::optional<std::vector<std::string>>& lineHistoryShas) const;
+        /// Worker thread. Branch of each commit of a filtered (file or line history) list, inferred on the
+        /// full graph of the repository like the hover badge of the normal graph.
+        [[nodiscard]] std::unordered_map<std::string, InferredBranchInfo>
+        inferFileHistoryBranches(const std::filesystem::path& repoPath,
+                                 const std::vector<std::string>& filteredShas,
+                                 const QStringList& knownRemotes) const;
+        [[nodiscard]] std::unordered_map<std::string, InferredBranchInfo>
+        inferFileHistoryBranches(const std::filesystem::path& repoPath,
+                                 const std::vector<git::bo::GitCommitLogItem>& filtered,
+                                 const QStringList& knownRemotes) const;
+        /// Ends the running `git log -L` / file list of the line history (if any) and drops its result.
+        void stopLineHistoryWork();
+        /// Forgets the line history state (no signal, no reload).
+        void resetLineHistoryState();
+        void setLoadingLineHistory(bool loading);
+        /// Shows the line history list (only the block's commits, or every commit of the file).
+        void applyLineHistoryList();
         void applySnapshot(RefreshSnapshot& snapshot);
         void updateBusy();
 
@@ -296,6 +349,24 @@ namespace gf::desktop
         LatestRequest m_commitFilesRequest;
         LatestRequest m_multiCommitFilesRequest;
         LatestRequest m_fileHistoryRequest;
+        LatestRequest m_lineHistoryRequest;
+
+        struct LineHistoryState
+        {
+            QString path;      // the file at `revision`; empty: no line history
+            int startLine = 0;
+            int endLine = 0;
+            QString revision;  // commit the history starts from
+        };
+        LineHistoryState m_lineHistory;
+        bool m_lineHistoryShowAll = false;
+        bool m_isLoadingLineHistory = false;
+        std::stop_source m_lineHistoryStop;
+        // Kept while the mode is active so the "all file commits" switch needs no new `git log -L`
+        std::vector<git::bo::LineHistoryCommit> m_lineHistoryCommits;
+        std::vector<git::bo::FileHistoryCommit> m_lineHistoryFileCommits; // loaded on first "show all"
+        bool m_lineHistoryFileCommitsLoaded = false;
+        std::unordered_map<std::string, InferredBranchInfo> m_lineHistoryBranches;
         LatestRequest m_repositoryFilesRequest;
         LatestRequest m_fastForwardRequest;
 

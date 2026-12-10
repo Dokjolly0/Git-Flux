@@ -1,15 +1,17 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "../themes"
 
 Dialog {
     id: root
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
     title: qsTr("3-way conflict resolver")
     modal: true
-    width: 920
-    height: 650
+    // Never taller (or wider) than the window: the window's minimum height is 640
+    width: Math.min(920, Overlay.overlay ? Overlay.overlay.width - 32 : 920)
+    height: Math.min(650, Overlay.overlay ? Overlay.overlay.height - 32 : 650)
     padding: 16
     header: null
     anchors.centerIn: Overlay.overlay
@@ -232,7 +234,8 @@ Dialog {
                                             baseColor: root.theme.successBg
                                             hoverColor: root.theme.success
                                             baseBorderColor: root.theme.successText
-                                            textColor: root.theme.selectionText
+                                            textColor: root.theme.successText
+                                            hoverTextColor: root.theme.selectionText
                                             animDuration: 110
                                             onClicked: {
                                                 if (root.conflictResolver) {
@@ -361,7 +364,8 @@ Dialog {
                                         baseColor: root.theme.warningBg
                                         hoverColor: root.theme.warning
                                         baseBorderColor: root.theme.warningText
-                                        textColor: root.theme.selectionText
+                                        textColor: root.theme.warningText
+                                        hoverTextColor: root.theme.selectionText
                                         onClicked: {
                                             if (root.conflictResolver) {
                                                 root.conflictResolver.resolveHunk(model.hunkIndex, 3, customInput.text);
@@ -431,13 +435,14 @@ Dialog {
                 Layout.preferredHeight: 34
                 leftPadding: 16
                 rightPadding: 16
-                enabled: root.conflictResolver && root.conflictResolver.allResolved
+                enabled: root.conflictResolver && root.conflictResolver.allResolved && !root.conflictResolver.isBusy
                 baseColor: root.theme.successBg
                 hoverColor: root.theme.success
                 disabledColor: root.theme.surface
                 baseBorderColor: root.theme.successText
                 disabledBorderColor: root.theme.border
-                textColor: root.theme.selectionText
+                textColor: root.theme.successText
+                hoverTextColor: root.theme.selectionText
                 fontBold: true
                 onClicked: {
                     if (root.conflictResolver) {

@@ -6,7 +6,7 @@ import GitFlux.Native
 
 Item {
     id: pane
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property var pathFiles: []
     property var treeModel: []
@@ -115,7 +115,7 @@ Item {
             Text {
                 id: untrackedPillText
                 anchors.centerIn: parent
-                text: "Untracked"
+                text: qsTr("Untracked")
                 color: pane.theme.accentTeal
                 font.pixelSize: 9
                 font.bold: true

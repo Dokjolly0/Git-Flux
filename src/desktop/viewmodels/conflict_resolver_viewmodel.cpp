@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/conflict_resolver_viewmodel.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_conflict_service.hpp"
@@ -129,7 +130,7 @@ namespace gf::desktop
         // On the shared git executor: the stages read here are those left by the merge/rebase
         // queued before.
         auto& service = m_conflictService;
-        const std::filesystem::path path(m_repoPath.toStdString());
+        const std::filesystem::path path = qStringToPath(m_repoPath);
         m_executor->run(this,
                         [&service, isCurrent = m_loadRequest.guard(id), path,
                             file = relativeFilePath.toStdString()]()
@@ -201,7 +202,7 @@ namespace gf::desktop
             return false;
         }
 
-        const std::filesystem::path path(m_repoPath.toStdString());
+        const std::filesystem::path path = qStringToPath(m_repoPath);
         gf::git::bo::ApplyConflictResolutionOptions opts{
             .filePath = m_currentFilePath.toStdString(),
             .resolvedContent = *reconstructed,

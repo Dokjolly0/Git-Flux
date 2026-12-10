@@ -6,7 +6,7 @@ import "../themes"
 Rectangle {
     id: root
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property string text: ""
     property string iconName: "" // the FluxIcons catalog, shown before the main label
@@ -84,6 +84,8 @@ Rectangle {
             Layout.preferredHeight: 30
             Layout.preferredWidth: 24
             hoverEnabled: true
+            // The menu runs the same kind of action: not while the main one is disabled (operation running)
+            enabled: root.mainEnabled
             background: Rectangle {
                 color: (arrowBtn.down || splitMenu.opened)
                     ? theme.cardHover
@@ -99,11 +101,12 @@ Rectangle {
                     color: splitMenu.opened ? root.theme.borderFocus : root.theme.textSecondary
                 }
             }
-            onClicked: splitMenu.open()
+            onClicked: splitMenu.toggle()
 
             FluxMenu {
                 id: splitMenu
                 y: arrowBtn.height + 4
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
             }
         }
     }

@@ -1,4 +1,5 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/git/bl/git_branch_service.hpp"
@@ -232,7 +233,7 @@ namespace gf::desktop
         const auto repoPath = m_repoPath;
         runOperation(
             QCoreApplication::translate("BranchManagerViewModel", "Creating the worktree in %1...").arg(targetPath),
-            [&service, repoPath, path = targetPath.toStdString(), ref = commitOrBranch.trimmed().toStdString()]()
+            [&service, repoPath, path = qStringToPath(targetPath), ref = commitOrBranch.trimmed().toStdString()]()
             {
                 return service.createWorktree(repoPath, path, ref);
             },
@@ -479,33 +480,50 @@ namespace gf::desktop
         logOpts.pathFilter = cleanPath.toStdString();
         logOpts.dateOrder = true;
 
+        // Exclusive with the line history: a running `git log -L` is useless now
+        stopLineHistoryWork();
         const auto id = m_fileHistoryRequest.next();
         ++m_pendingOperations;
         updateBusy();
         auto& service = m_historyService;
         const auto repoPath = m_repoPath;
+        using LogResult = decltype(service.getCommitHistory(repoPath, logOpts));
+        struct Fetched
+        {
+            LogResult log;
+            std::unordered_map<std::string, InferredBranchInfo> branches;
+        };
         m_readExecutor->run(this,
-                            [&service, isCurrent = m_fileHistoryRequest.guard(id), repoPath, logOpts]()
+                            [this, &service, isCurrent = m_fileHistoryRequest.guard(id), repoPath, logOpts,
+                                remotes = m_commitHistoryModel.knownRemotes()]()
                             {
-                                using Result = decltype(service.getCommitHistory(repoPath, logOpts));
                                 if (!isCurrent())
                                 {
-                                    return std::optional<Result>{};
+                                    return std::optional<Fetched>{};
                                 }
-                                return std::optional<Result>{service.getCommitHistory(repoPath, logOpts)};
+                                Fetched fetched{.log = service.getCommitHistory(repoPath, logOpts), .branches = {}};
+                                if (fetched.log && !fetched.log->empty() && isCurrent())
+                                {
+                                    fetched.branches = inferFileHistoryBranches(repoPath, *fetched.log, remotes);
+                                }
+                                return std::optional<Fetched>{std::move(fetched)};
                             },
                             [this, id, repoPath, cleanPath](auto fetched)
                             {
                                 --m_pendingOperations;
                                 if (fetched && m_fileHistoryRequest.isCurrent(id) && repoPath == m_repoPath)
                                 {
-                                    auto& logRes = *fetched;
+                                    auto& logRes = fetched->log;
                                     if (logRes)
                                     {
                                         ++m_generation;
+                                        const bool hadLineHistory = lineHistoryActive();
+                                        resetLineHistoryState();
                                         m_fileHistoryPath = cleanPath;
                                         m_commitHistoryModel.setWip(false, 0);
                                         m_commitHistoryModel.setCommits(std::move(*logRes), false);
+                                        m_commitHistoryModel.setInferredBranches(std::move(fetched->branches));
+                                        if (hadLineHistory) emit lineHistoryChanged();
                                         emit fileHistoryPathChanged();
                                     }
                                     else

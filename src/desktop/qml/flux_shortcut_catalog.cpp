@@ -53,6 +53,14 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Clone a remote repository"), {{"Ctrl+Shift+O"}}, QKeySequence::New},
             {"app.refresh", "general", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Refresh"), {{}}, QKeySequence::Refresh},
+            {"repo.codeStats", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Show repository code statistics"), {{"Ctrl+Shift+L"}}},
+            {"repo.secretScan", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Scan repository for secrets"), {{"Ctrl+Shift+K"}}},
+            {"repo.changelog", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Generate repository changelog"), {{"Ctrl+Shift+G"}}},
+            {"repo.codeSearch", "general", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Search code across repository or tabs"), {{"Ctrl+Shift+F"}}},
 
             // ---- Repository tabs
             {"tabs.closeActive", "tabs", "window",
@@ -86,6 +94,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Filter commits"), {{"Ctrl+F"}}},
             {"history.fileHistory", "history", "window",
              QT_TRANSLATE_NOOP("FluxShortcuts", "File history"), {{"Ctrl+H"}}},
+            {"history.selectionHistory", "history", "window",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "History of the selected lines"), {{"Ctrl+Shift+H"}}},
 
             // ---- Integrated terminal
             {"terminal.toggle", "terminal", "window",
@@ -593,13 +603,14 @@ namespace gf::desktop
             return tr("\"%1\" is not a valid key.").arg(portableKey);
         }
         const auto chord = (*key)[0];
+        const bool isDefaultForCommand = defaultKeySequences(id).contains(*key);
         const bool hasCommandModifier =
             (chord.keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0;
-        if (!hasCommandModifier && !isFunctionKey(chord.key()))
+        if (!hasCommandModifier && !isFunctionKey(chord.key()) && !isDefaultForCommand)
         {
             return tr("Add Ctrl, Alt or Meta: without them the key is needed for typing (function keys excepted).");
         }
-        if (reservedKeys().contains(*key) && !defaultKeySequences(id).contains(*key))
+        if (reservedKeys().contains(*key) && !isDefaultForCommand)
         {
             return tr("%1 is reserved for text editing or the system.")
                 .arg(key->toString(QKeySequence::NativeText));

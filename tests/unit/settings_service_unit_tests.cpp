@@ -3,6 +3,8 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "support/fake_settings_store.hpp"
 
+#include <map>
+
 using namespace gf::settings::bo;
 using gf::settings::bl::SettingsService;
 using gf::settings::bl::SettingsServiceError;
@@ -63,6 +65,51 @@ TEST_CASE("SettingsService ignores invalid persisted values", "[unit][settings][
     const auto loaded = service.loadAll();
     REQUIRE(loaded.has_value());
     REQUIRE(*loaded == AppSettings{});
+}
+
+TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setDiffDefaultViewMode(DiffViewMode::Hunk));
+    REQUIRE(service.setDiffDefaultContextLines(42));
+    REQUIRE(service.setDiffWrapCode(true));
+    REQUIRE(service.setDiffWrapMarkdown(false));
+    REQUIRE(service.setDiffMarkdownPreview(true));
+    REQUIRE(service.setDiffSvgPreview(true));
+    REQUIRE(service.setDiffSidebarOnRight(true));
+    CHECK_FALSE(service.loadAll()->onlineAvatarLookup); // privacy: off until the user turns it on
+    REQUIRE(service.setOnlineAvatarLookup(true));
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->diffDefaultViewMode == DiffViewMode::Hunk);
+    CHECK(loaded->diffDefaultContextLines == 42);
+    CHECK(loaded->diffWrapCode);
+    CHECK_FALSE(loaded->diffWrapMarkdown);
+    CHECK(loaded->diffMarkdownPreview);
+    CHECK(loaded->diffSvgPreview);
+    CHECK(loaded->diffSidebarOnRight);
+    CHECK(loaded->onlineAvatarLookup);
+    CHECK(store.data.at("history.online_avatars") == "true");
+    CHECK(store.data.at("diff.sidebar_side") == "right");
+    CHECK(store.data.at("diff.default_view_mode") == "hunk");
+
+    // Negative = whole file, too large = clamped
+    REQUIRE(service.setDiffDefaultContextLines(-7));
+    CHECK(service.loadAll()->diffDefaultContextLines == kDiffContextFullFile);
+    REQUIRE(service.setDiffDefaultContextLines(999999));
+    CHECK(service.loadAll()->diffDefaultContextLines == kMaxDiffContextLines);
+
+    // Invalid persisted values fall back to the defaults
+    store.data["diff.default_view_mode"] = "blame";
+    store.data["diff.default_context_lines"] = "many";
+    store.data["diff.sidebar_side"] = "top";
+    loaded = service.loadAll();
+    CHECK(loaded->diffDefaultViewMode == kDefaultDiffViewMode);
+    CHECK(loaded->diffDefaultContextLines == kDefaultDiffContextLines);
+    CHECK_FALSE(loaded->diffSidebarOnRight);
 }
 
 TEST_CASE("SettingsService refuses to hide the last visible Home column", "[unit][settings][service]")
@@ -201,4 +248,32 @@ TEST_CASE("SettingsService replaces every shortcut customization at once", "[uni
     // Persisted rows with an invalid id are ignored
     store.data["shortcuts.bad id"] = "z";
     REQUIRE(service.loadAll()->shortcutOverrides.empty());
+}
+
+TEST_CASE("SettingsService persists and clamps diffMaxLines including unlimited", "[unit][settings][service][diff]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.loadAll()->diffMaxLines == kDefaultDiffMaxLines);
+
+    REQUIRE(service.setDiffMaxLines(12000));
+    REQUIRE(store.data.at("diff.max_lines") == "12000");
+    REQUIRE(service.loadAll()->diffMaxLines == 12000);
+
+    // 0 and negative values mean unlimited (full file)
+    REQUIRE(service.setDiffMaxLines(0));
+    REQUIRE(service.loadAll()->diffMaxLines == kDiffMaxLinesUnlimited);
+    REQUIRE(service.setDiffMaxLines(-5));
+    REQUIRE(service.loadAll()->diffMaxLines == kDiffMaxLinesUnlimited);
+
+    // Positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines]
+    REQUIRE(service.setDiffMaxLines(10));
+    REQUIRE(service.loadAll()->diffMaxLines == kMinDiffMaxLines);
+    REQUIRE(service.setDiffMaxLines(5'000'000));
+    REQUIRE(service.loadAll()->diffMaxLines == kMaxDiffMaxLines);
+
+    // Out-of-range stored values are clamped on load
+    store.data["diff.max_lines"] = "42";
+    REQUIRE(service.loadAll()->diffMaxLines == kMinDiffMaxLines);
 }

@@ -5,7 +5,7 @@ import "../themes"
 CheckBox {
     id: control
 
-    readonly property FluxTheme theme: FluxTheme {}
+    readonly property FluxTheme theme: Theme
 
     property color textColor: theme.textSecondary
     property color checkedTextColor: theme.textPrimary

@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to **Git Flux** are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- **Official Plugins Subsystem (`Settings > Plugins`):**
+  - Curated first-party plugin architecture (Zero-Qt Core ports/services + `NativeExternalProcessRunner` with Win32 Job Objects / POSIX `posix_spawn` + `PluginPrebuiltInstaller` with HTTPS host allowlist, manual redirect validation, SHA-256 verification, and anti-Zip-Slip extraction).
+  - Binary resolution modes per plugin: **Managed prebuilt download**, **System `PATH`**, or **Custom executable path** (with architectural hooks prepared for future third-party plugins, currently disabled by policy).
+  - **Tokei (`v12.1.2`) — Code Statistics (`Ctrl+Shift+L`):** language breakdown chart and sortable/filterable table (files, lines, code, comments, blanks) with Markdown summary export.
+  - **Gitleaks (`v8.30.1`) — Secret Scanner (`Ctrl+Shift+K`):** scan working tree, staged changes, or Git history for hardcoded secrets, tokens, and API keys with optional redaction and Markdown export.
+  - **git-cliff (`v2.14.2`) — Changelog Generator (`Ctrl+Shift+G`):** generate structured Markdown changelogs (Unreleased, Latest Tag, Full History) with chunked virtualized `ListView` preview/raw modes, clipboard copy, and safe in-repo `CHANGELOG.md` export.
+  - **ripgrep (`16.0.0`) — Code Search (`Ctrl+Shift+F`):** fast full-text and regex search across the active repository or all open workspace tabs with match highlighting, glob filters, and location copy.
+  - Redesigned `Settings > Plugins` page with distinct color-accented cards, collapsible configuration drawers, pinned search bar, Search button, and status filters (`All` / `Enabled` / `Installed`).
+  - Unified **Plugins** toolbar menu in `WorkspaceSessionView` showing only enabled, ready plugins.
+  - Cross-platform prebuilt assets across Windows (x64 & ARM64), Linux (x64 & ARM64), and macOS (x64 & ARM64).
+- **Integrated Terminal Upgrades:**
+  - Shell-aware command completion, `PATH` executable discovery, and inline ghost-text autosuggestions.
+  - PTY no-echo password prompt detection with masked input in the prompt bar.
+- **File & Line History (`git log -L`):**
+  - Streamed line-range history (`Ctrl+Shift+H`) and file history (`Ctrl+H`) with resizable commit/files sidebar and block-restricted diffs.
+  - Customizable diff defaults (view mode, context lines, word wrap, rich preview defaults, and max diff lines limit).
+- **CI & Unified Packaging Version:**
+  - Dedicated multi-platform CI workflow (`.github/workflows/ci.yml`) running Linux (Ubuntu 24.04 / Qt 6.4), Windows (MSVC x64 / Qt 6.7), and macOS (Clang / Homebrew Qt 6) builds, test suites, and startup smoke tests on `develop` and pull requests.
+  - `dry_run` default and branch guards on `.github/workflows/release.yml` so manual runs cannot accidentally publish releases, WinGet PRs, or GitHub Pages.
+  - Unified version resolution (`scripts/package/read_version.sh` and `package_windows.ps1`) reading directly from `CMakeLists.txt`, backed by automated packaging-version consistency tests.
+
+### Performance
+
+- **Virtualized `ChangelogModal` Rendering:** chunked Markdown splitting on the worker thread and `ListView` virtualization eliminate Qt Quick's per-`TextEdit` glyph-node limits on large (>100 KB / 1,800+ line) changelogs while reducing GPU memory and scroll latency.
+- **Diff Viewer & Memory Reclamation:** C++ models for Split, Hunk, and Blame views, lazy pane loading, lightweight `StyledText` highlighting in NoWrap mode, shared QML theme singleton, diff viewer unloading on close, Qt Quick scene graph cache release, and Windows Segment Heap enablement.
+- **Markdown Preview:** block-specific subtrees in rich Markdown diff/preview.
+
+### Security & Stability
+
+- Completed full security and concurrency audit remediation (`docs/audit-remediation.md`):
+  - Single-call `symlink_status` and key protection in `CryptoVault`, NTFS junction and symlink boundary hardening, repo-confined file/discard operations, and Git option-injection refusal.
+  - Safe `PATH` lookup restricted to absolute directories (CWE-427), direct process spawning without shell invocation, and credential environment isolation.
+  - Strict UTF-8 path conversion on Windows, guarded shutdown teardown order across watcher/terminal/clone workers, and opt-in GitHub avatar lookup.
+- Fixed multiple UI/UX issues across commit history graph, commit box drafts, branch/stash managers, modals, keyboard shortcuts, and `SessionTabBar` hover menu determinism on Windows.
+
+### Localization (i18n)
+
+- Completed full Italian translation catalog (`1,597` finished entries, `0` unfinished, `0` vanished).
+- Routed all plugin Core catalog summaries, diagnostics, and installer/process errors through `CoreMessages` + `translateCoreMessage()`, with live EN↔IT retranslation in `AppBootstrap`.
+- Replaced all remaining hardcoded Italian and untranslated English strings across QML views and added automated QML hardcoded-Italian regression guards.
+
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- Settings modal persisted in SQLite (`general.language`, clone defaults, Home column visibility, multi-commit selection scope, theme selection, and customizable keyboard shortcuts).
+- Runtime English / Italian localization (`LanguageManager` + `git_flux_it.ts`) with system locale detection on first run.
+- Multi-platform distribution packaging (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`, Windows `.zip` / Inno Setup `.exe`, macOS `.dmg` / `.zip`, APT repository on GitHub Pages, and WinGet manifests).
+- Git Profiles & encrypted `CryptoVault` credential storage with HTTPS/SSH diagnostics.
+
+## [0.1.0] - 2026-11-07
+
+### Added
+
+- Initial public release of Git Flux (Phases 1–5): Zero-Qt C++23 Clean Architecture Core, native `posix_spawn` / Win32 Job Objects Git executor, SQLite catalog (Repositories, Groups, Workspaces), Quick Open, multi-tab sessions, Working Tree / Staging / Diff Viewer, Branch & Stash Managers, Commit History Graph, Interactive Rebase & 3-Way Conflict Resolver, debounced File System Watcher, and Multi-Repository Batch Coordinator.

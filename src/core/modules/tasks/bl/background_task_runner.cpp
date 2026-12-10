@@ -64,7 +64,7 @@ namespace gf::tasks::bl
                                                ProgressCallback onProgress,
                                                CompletionCallback onCompleted)
     {
-        if (!executable || m_shutdown.load())
+        if (!executable)
         {
             return {};
         }
@@ -85,6 +85,11 @@ namespace gf::tasks::bl
             };
 
             std::lock_guard lock(m_mutex);
+            // Checked under the lock that shutdown() takes: no task slips in after the workers are gone
+            if (m_shutdown.load())
+            {
+                return {};
+            }
             m_runningStopSources.emplace(taskId, item.stopSource);
             m_taskQueue.push(std::move(item));
         }
@@ -120,12 +125,22 @@ namespace gf::tasks::bl
 
     void BackgroundTaskRunner::shutdown()
     {
-        if (m_shutdown.exchange(true))
         {
-            return;
+            std::lock_guard lock(m_mutex);
+            if (m_shutdown.exchange(true))
+            {
+                return;
+            }
+            // Cancel every queued/running task while still holding m_mutex so no worker can pop and start
+            // a queued task in the window between setting m_shutdown and requesting stop.
+            for (auto& source : m_runningStopSources | std::views::values)
+            {
+                source.request_stop();
+            }
         }
 
-        cancelAll();
+        // Queued tasks are cancelled, not dropped: the workers drain the queue and every task gets its
+        // completion callback (state Cancelled) without running
         m_cv.notify_all();
 
         for (auto& worker : m_workers)
@@ -148,7 +163,7 @@ namespace gf::tasks::bl
 
     void BackgroundTaskRunner::workerThreadLoop()
     {
-        while (!m_shutdown.load())
+        while (true)
         {
             std::optional<TaskItem> item;
             {
@@ -188,7 +203,20 @@ namespace gf::tasks::bl
             else
             {
                 TaskProgressSinkImpl sink(item->stopSource.get_token(), std::move(item->onProgress));
-                const auto execResult = item->executable(sink);
+                // A throwing task must not terminate the app from this thread: it becomes a failure
+                std::expected<void, std::string> execResult;
+                try
+                {
+                    execResult = item->executable(sink);
+                }
+                catch (const std::exception& e)
+                {
+                    execResult = std::unexpected(std::string("Task failed: ") + e.what());
+                }
+                catch (...)
+                {
+                    execResult = std::unexpected(std::string("Task failed with an unknown error"));
+                }
 
                 const auto endTime = std::chrono::steady_clock::now();
                 report.durationMs = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime);
@@ -210,7 +238,14 @@ namespace gf::tasks::bl
 
             if (const CompletionCallback onCompletedCopy = std::move(item->onCompleted); onCompletedCopy)
             {
-                onCompletedCopy(report);
+                try
+                {
+                    onCompletedCopy(report);
+                }
+                catch (...)
+                {
+                    // the callback's problem: the worker keeps serving the queue
+                }
             }
 
             {

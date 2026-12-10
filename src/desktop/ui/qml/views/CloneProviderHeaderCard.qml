@@ -123,6 +123,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    objectName: "sshProtocolPill"
                     width: 44
                     height: 26
                     radius: 4
@@ -130,9 +131,12 @@ ColumnLayout {
                     color: isSelected ? providerHeader.theme.accentBlue : providerHeader.theme.inputBg
                     border.color: isSelected ? providerHeader.theme.accentCyan : providerHeader.theme.border
                     Text {
+                        objectName: "sshProtocolPillText"
                         anchors.centerIn: parent
                         text: "SSH"
-                        color: parent.isSelected ? providerHeader.theme.textPrimary : providerHeader.theme.textMuted
+                        color: parent.isSelected
+                            ? providerHeader.theme.readableOn(providerHeader.theme.selectionText, parent.color)
+                            : providerHeader.theme.textSecondary
                         font.pixelSize: 11
                         font.bold: true
                     }
@@ -149,6 +153,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    objectName: "httpsProtocolPill"
                     width: 52
                     height: 26
                     radius: 4
@@ -156,9 +161,12 @@ ColumnLayout {
                     color: isSelected ? providerHeader.theme.accentBlue : providerHeader.theme.inputBg
                     border.color: isSelected ? providerHeader.theme.accentCyan : providerHeader.theme.border
                     Text {
+                        objectName: "httpsProtocolPillText"
                         anchors.centerIn: parent
                         text: "HTTPS"
-                        color: parent.isSelected ? providerHeader.theme.textPrimary : providerHeader.theme.textMuted
+                        color: parent.isSelected
+                            ? providerHeader.theme.readableOn(providerHeader.theme.selectionText, parent.color)
+                            : providerHeader.theme.textSecondary
                         font.pixelSize: 11
                         font.bold: true
                     }

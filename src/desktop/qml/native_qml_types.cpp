@@ -32,6 +32,7 @@ namespace gf::desktop
             registerSingleton<SmoothScrollRegistry>("SmoothScrollRegistry");
             qmlRegisterType<CommitGraphRoutesItem>(kUri, 1, 0, "CommitGraphRoutes");
             qmlRegisterType<CircularAvatarMaskItem>(kUri, 1, 0, "CircularAvatarMask");
+            qmlRegisterType<ModalOverlayWatcher>(kUri, 1, 0, "ModalOverlayWatcher");
             qmlRegisterModule(kUri, 1, 0);
             return true;
         }();

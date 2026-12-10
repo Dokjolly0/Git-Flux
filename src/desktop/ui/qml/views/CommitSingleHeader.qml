@@ -12,6 +12,8 @@ ColumnLayout {
     property var selectedCommit: null
     property bool isStashSelected: false
     property bool isMultiSelectMode: false
+    // Next to an open diff the files matter most: only hash, actions and subject are shown
+    property bool compact: false
 
     signal startMessageEditRequested()
     signal createBranchRequested(string startPoint)
@@ -88,7 +90,7 @@ ColumnLayout {
             Text {
                 id: applyStashQuickText
                 anchors.centerIn: parent
-                text: "Apply"
+                text: qsTr("Apply")
                 color: header.theme.infoText
                 font.pixelSize: 11
                 font.bold: true
@@ -121,7 +123,7 @@ ColumnLayout {
             Text {
                 id: dropStashQuickText
                 anchors.centerIn: parent
-                text: "Drop"
+                text: qsTr("Drop")
                 color: header.theme.dangerText
                 font.pixelSize: 11
                 font.bold: true
@@ -235,7 +237,7 @@ ColumnLayout {
     ScrollView {
         id: bodyScroll
         SmoothWheelScroller {}
-        visible: header.selectedCommit && header.selectedCommit.body && header.selectedCommit.body.length > 0
+        visible: !header.compact && header.selectedCommit && header.selectedCommit.body && header.selectedCommit.body.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(bodyText.implicitHeight, 200)
         clip: true
@@ -258,6 +260,7 @@ ColumnLayout {
 
     // Author Card
     Rectangle {
+        visible: !header.compact
         Layout.fillWidth: true
         Layout.preferredHeight: 52
         radius: 8
@@ -310,7 +313,7 @@ ColumnLayout {
             RowLayout {
                 spacing: 4
                 Text {
-                    text: "parent:"
+                    text: qsTr("parent:")
                     color: header.theme.textMuted
                     font.pixelSize: 11
                 }
@@ -332,7 +335,7 @@ ColumnLayout {
     ColumnLayout {
         id: coAuthorsSection
         readonly property var coAuthors: (header.selectedCommit && header.selectedCommit.coAuthors) ? header.selectedCommit.coAuthors : []
-        visible: coAuthors.length > 0
+        visible: !header.compact && coAuthors.length > 0
         Layout.fillWidth: true
         spacing: 4
 

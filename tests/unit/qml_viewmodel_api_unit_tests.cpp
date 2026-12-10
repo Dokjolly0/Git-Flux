@@ -45,6 +45,12 @@ TEST_CASE (
     const std::map<QString, const QMetaObject*> receivers{
         {QStringLiteral("diffViewer"), &DiffViewModel::staticMetaObject},
         {QStringLiteral("branchManager"), &BranchManagerViewModel::staticMetaObject},
+        {QStringLiteral("sessionVm"), &WorkspaceSessionViewModel::staticMetaObject},
+        {QStringLiteral("workspaceSessionVm"), &WorkspaceSessionViewModel::staticMetaObject},
+        {QStringLiteral("workingTree"), &WorkingTreeViewModel::staticMetaObject},
+        {QStringLiteral("stashManager"), &StashManagerViewModel::staticMetaObject},
+        {QStringLiteral("conflictResolver"), &ConflictResolverViewModel::staticMetaObject},
+        {QStringLiteral("homeHubVm"), &HomeHubViewModel::staticMetaObject},
     };
 
     std::map<QString, std::set<QString>> callable;
@@ -53,7 +59,7 @@ TEST_CASE (
         callable[identifier] = qmlCallableMethods(*meta);
     }
 
-    const QRegularExpression callPattern(QStringLiteral(R"(\b(diffViewer|branchManager)\.(\w+)\s*\()"));
+    const QRegularExpression callPattern(QStringLiteral(R"(\b(diffViewer|branchManager|sessionVm|workspaceSessionVm|workingTree|stashManager|conflictResolver|homeHubVm)\.(\w+)\s*\()"));
     int checkedCalls = 0;
 
     QDirIterator it(QString::fromStdString(qmlRootDir().string()), {QStringLiteral("*.qml")}, QDir::Files,

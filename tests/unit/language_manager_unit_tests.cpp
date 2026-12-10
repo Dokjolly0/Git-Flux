@@ -61,10 +61,10 @@ TEST_CASE("LanguageManager detects Italian system locales and falls back to Engl
           AppLanguage::English);
 }
 
-TEST_CASE("LanguageManager installs and removes the translator when switching language", "[unit][i18n]")
+TEST_CASE("LanguageManager installs and removes the translator without mutating global QLocale", "[unit][i18n]")
 {
     gf::tests::ensureQtApp();
-    LocaleGuard guard;
+    const QLocale initialDefaultLocale = QLocale();
     QQmlEngine engine;
     LanguageManager manager(&engine, fakeFactory());
 
@@ -72,15 +72,18 @@ TEST_CASE("LanguageManager installs and removes the translator when switching la
 
     manager.apply(AppLanguage::Italian);
     CHECK(manager.currentLanguage() == AppLanguage::Italian);
+    CHECK(manager.currentLocale().language() == QLocale::Italian);
     CHECK(manager.hasTranslator());
     CHECK(translated() == QStringLiteral("Apri"));
-    CHECK(QLocale().language() == QLocale::Italian);
+    // A-26: never call QLocale::setDefault() at runtime while worker threads may be active
+    CHECK(QLocale() == initialDefaultLocale);
 
     manager.apply(AppLanguage::English);
     CHECK(manager.currentLanguage() == AppLanguage::English);
+    CHECK(manager.currentLocale().language() == QLocale::English);
     CHECK_FALSE(manager.hasTranslator());
     CHECK(translated() == QStringLiteral("Open"));
-    CHECK(QLocale().language() == QLocale::English);
+    CHECK(QLocale() == initialDefaultLocale);
 }
 
 TEST_CASE("LanguageManager applies a language only once and applies English at first use", "[unit][i18n]")
@@ -139,8 +142,9 @@ TEST_CASE("AppBootstrap applies the stored language and follows settings changes
 
     bootstrap.settingsViewModel().setLanguage(QStringLiteral("it"));
     CHECK(manager->currentLanguage() == AppLanguage::Italian);
-    CHECK(QLocale().language() == QLocale::Italian);
+    CHECK(manager->currentLocale().language() == QLocale::Italian);
 
     bootstrap.settingsViewModel().setLanguage(QStringLiteral("en"));
     CHECK(manager->currentLanguage() == AppLanguage::English);
+    CHECK(manager->currentLocale().language() == QLocale::English);
 }
