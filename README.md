@@ -326,6 +326,10 @@ The codebase maintains rigorous automated test coverage divided into:
   verifying staging, remote fetching, merging, rebasing, and watcher auto-flush.
 - **Headless Smoke Test:** Validates that Qt Quick QML components, types, and the Composition Root instantiate
   successfully without display crashes (`git_flux --test-startup`).
+- **Continuous Integration & Release Safety:** `.github/workflows/ci.yml` runs read-only multi-platform builds and tests
+  (Linux Qt 6.4, Windows MSVC Qt 6.7, macOS Homebrew Qt 6) on `develop`, pull requests, and manual dispatches (with
+  optional temporary dry-run packaging artifacts). `.github/workflows/release.yml` restricts GitHub Release, WinGet, and
+  GitHub Pages publication to `main` / `v*` tags and defaults manual `workflow_dispatch` runs to `dry_run: true`.
 
 ---
 

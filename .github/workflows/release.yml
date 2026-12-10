@@ -7,6 +7,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build & package only (skip GitHub Release, WinGet, and GitHub Pages publication)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -239,6 +244,9 @@ jobs:
   publish-release:
     name: 🚀 Create GitHub Release & Upload Packages
     needs: [ quality-gate-test, build-linux, build-windows, build-macos ]
+    if: >
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.release_info.outputs.tag_name }}
