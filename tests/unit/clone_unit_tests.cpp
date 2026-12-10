@@ -4,6 +4,7 @@
 #include "infrastructure/persistence/sqlite/migrations/schema_migrator.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 
 namespace

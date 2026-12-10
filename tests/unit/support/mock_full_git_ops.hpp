@@ -1,5 +1,9 @@
 #pragma once
+#include <atomic>
+#include <chrono>
+#include <mutex>
 #include <optional>
+#include <thread>
 
 #include "viewmodel_test_prelude.hpp"
 

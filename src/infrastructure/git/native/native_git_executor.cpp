@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <format>
+#include <functional>
 #include <thread>
 #include <vector>
 
@@ -21,6 +23,7 @@
 #include <cerrno>
 #include <csignal>
 #include <fcntl.h>
+#include <poll.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -536,21 +539,48 @@ namespace gf::infra::git
                 overrides, {"GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_OPTIONAL_LOCKS", "GIT_EDITOR", "LC_ALL"});
         }
 
-        void drainPosixPipe(const int fd,
-                            std::string* target,
-                            const std::function<void(std::string_view)>& onChunk)
+        void setPosixCloExec(const int fd) noexcept
         {
-            char buf[8192];
-            ssize_t n = 0;
-            while ((n = ::read(fd, buf, sizeof(buf))) > 0)
+            const int flags = ::fcntl(fd, F_GETFD);
+            if (flags >= 0) ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+        }
+
+        void setPosixNonBlock(const int fd) noexcept
+        {
+            const int flags = ::fcntl(fd, F_GETFL);
+            if (flags >= 0) ::fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+        }
+
+        void terminatePosixProcessGroup(const pid_t childPid, int& statusOut, bool& reapedOut) noexcept
+        {
+            ::kill(-childPid, SIGTERM);
+            const auto graceDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{200};
+            while (std::chrono::steady_clock::now() < graceDeadline)
             {
-                if (target) target->append(buf, static_cast<std::size_t>(n));
-                if (onChunk)
+                if (!reapedOut && ::waitpid(childPid, &statusOut, WNOHANG) == childPid)
                 {
-                    onChunk(std::string_view(buf, static_cast<std::size_t>(n)));
+                    reapedOut = true;
                 }
+                // Stop waiting early only once both git and any helper (e.g. git-remote-https) have exited.
+                if (reapedOut && ::kill(-childPid, 0) != 0 && errno == ESRCH)
+                {
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{15});
             }
-            ::close(fd);
+            ::kill(-childPid, SIGKILL);
+            if (!reapedOut)
+            {
+                while (::waitpid(childPid, &statusOut, 0) < 0 && errno == EINTR)
+                {
+                }
+                reapedOut = true;
+            }
+            const auto killDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{500};
+            while (::kill(-childPid, 0) == 0 && std::chrono::steady_clock::now() < killDeadline)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            }
         }
 
         [[nodiscard]] std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
@@ -579,11 +609,22 @@ namespace gf::infra::git
             int errPipe[2]{-1, -1};
             if (::pipe(outPipe) != 0 || ::pipe(errPipe) != 0)
             {
+                if (outPipe[0] >= 0) ::close(outPipe[0]);
+                if (outPipe[1] >= 0) ::close(outPipe[1]);
+                if (errPipe[0] >= 0) ::close(errPipe[0]);
+                if (errPipe[1] >= 0) ::close(errPipe[1]);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
                     .message = "pipe() failed"
                 });
             }
+
+            setPosixCloExec(outPipe[0]);
+            setPosixCloExec(outPipe[1]);
+            setPosixCloExec(errPipe[0]);
+            setPosixCloExec(errPipe[1]);
+            setPosixNonBlock(outPipe[0]);
+            setPosixNonBlock(errPipe[0]);
 
             posix_spawn_file_actions_t actions;
             ::posix_spawn_file_actions_init(&actions);
@@ -594,6 +635,12 @@ namespace gf::infra::git
             ::posix_spawn_file_actions_addclose(&actions, outPipe[1]);
             ::posix_spawn_file_actions_addclose(&actions, errPipe[0]);
             ::posix_spawn_file_actions_addclose(&actions, errPipe[1]);
+
+            // Place git in its own process group so cancel/timeout terminates git AND helpers (e.g. git-remote-https).
+            posix_spawnattr_t attr;
+            ::posix_spawnattr_init(&attr);
+            ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            ::posix_spawnattr_setpgroup(&attr, 0);
 
             std::vector<std::string> argvStorage;
             argvStorage.reserve(fullArgs.size() + 3);
@@ -617,9 +664,10 @@ namespace gf::infra::git
             envPtrs.push_back(nullptr);
 
             pid_t pid = 0;
-            const int spawnRc = ::posix_spawn(&pid, gitExecutablePath.c_str(), &actions, nullptr,
+            const int spawnRc = ::posix_spawn(&pid, gitExecutablePath.c_str(), &actions, &attr,
                                               argvPtrs.data(), envPtrs.data());
             ::posix_spawn_file_actions_destroy(&actions);
+            ::posix_spawnattr_destroy(&attr);
             if (!command.extraEnvironment.empty())
             {
                 for (auto& entry : envStorage) process::secureWipe(entry);
@@ -642,20 +690,153 @@ namespace gf::infra::git
             std::stop_callback stopCb(stopToken, [&]() noexcept
             {
                 cancelledFlag.store(true, std::memory_order_release);
-                ::kill(pid, SIGTERM);
+                ::kill(-pid, SIGTERM);
             });
 
-            std::jthread errThread([fd = errPipe[0], &result, &onChunk = command.onStderrChunk]()
-            {
-                drainPosixPipe(fd, &result.stderrBytes, onChunk);
-            });
-            drainPosixPipe(outPipe[0], command.captureStdout ? &result.stdoutBytes : nullptr, command.onStdoutChunk);
-            errThread.join();
-
+            const auto deadline = startClock + command.timeout;
+            auto postExitDeadline = deadline;
+            bool procExited = false;
+            bool timedOut = false;
+            bool outOpen = true;
+            bool errOpen = true;
             int status = 0;
-            ::waitpid(pid, &status, 0);
+            char buf[16384];
+
+            auto drainFd = [&](const int fd, std::string* target, const std::function<void(std::string_view)>& onChunk,
+                               bool& openFlag)
+            {
+                while (openFlag)
+                {
+                    const ssize_t n = ::read(fd, buf, sizeof(buf));
+                    if (n > 0)
+                    {
+                        if (target) target->append(buf, static_cast<std::size_t>(n));
+                        if (onChunk) onChunk(std::string_view(buf, static_cast<std::size_t>(n)));
+                    }
+                    else if (n == 0)
+                    {
+                        openFlag = false;
+                    }
+                    else if (errno == EAGAIN || errno == EWOULDBLOCK)
+                    {
+                        break;
+                    }
+                    else if (errno == EINTR)
+                    {
+                        continue;
+                    }
+                    else
+                    {
+                        openFlag = false;
+                    }
+                }
+            };
+
+            while (outOpen || errOpen)
+            {
+                if (cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested())
+                {
+                    cancelledFlag.store(true, std::memory_order_release);
+                    break;
+                }
+                const auto now = std::chrono::steady_clock::now();
+                const auto effectiveDeadline = procExited ? postExitDeadline : deadline;
+                if (now >= effectiveDeadline)
+                {
+                    if (!procExited) timedOut = true;
+                    break;
+                }
+
+                if (!procExited && ::waitpid(pid, &status, WNOHANG) == pid)
+                {
+                    procExited = true;
+                    postExitDeadline = std::min(deadline, now + std::chrono::milliseconds{500});
+                }
+
+                struct pollfd fds[2]{};
+                nfds_t nfds = 0;
+                int outIdx = -1;
+                int errIdx = -1;
+                if (outOpen)
+                {
+                    outIdx = static_cast<int>(nfds);
+                    fds[nfds++] = {outPipe[0], POLLIN, 0};
+                }
+                if (errOpen)
+                {
+                    errIdx = static_cast<int>(nfds);
+                    fds[nfds++] = {errPipe[0], POLLIN, 0};
+                }
+
+                const int waitMs = static_cast<int>(std::clamp<std::int64_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(effectiveDeadline - now).count(), 1, 50));
+                const int rc = ::poll(fds, nfds, waitMs);
+                if (rc < 0)
+                {
+                    if (errno == EINTR) continue;
+                    break;
+                }
+                if (rc == 0) continue;
+
+                if (outIdx >= 0 && (fds[outIdx].revents & (POLLIN | POLLHUP | POLLERR)))
+                {
+                    drainFd(outPipe[0], command.captureStdout ? &result.stdoutBytes : nullptr, command.onStdoutChunk,
+                            outOpen);
+                }
+                if (errIdx >= 0 && (fds[errIdx].revents & (POLLIN | POLLHUP | POLLERR)))
+                {
+                    drainFd(errPipe[0], &result.stderrBytes, command.onStderrChunk, errOpen);
+                }
+            }
+
+            ::close(outPipe[0]);
+            ::close(errPipe[0]);
+
+            const bool cancelled = cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested();
+            if (cancelled || timedOut)
+            {
+                terminatePosixProcessGroup(pid, status, procExited);
+                result.cancelled = cancelled;
+                result.timedOut = timedOut && !cancelled;
+                result.exitCode = cancelled ? 130 : -1;
+                result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - startClock);
+                return result;
+            }
+
+            while (!procExited)
+            {
+                const pid_t w = ::waitpid(pid, &status, WNOHANG);
+                if (w == pid)
+                {
+                    procExited = true;
+                    break;
+                }
+                if (w < 0 && errno != EINTR) break;
+
+                if (cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested())
+                {
+                    terminatePosixProcessGroup(pid, status, procExited);
+                    result.cancelled = true;
+                    result.exitCode = 130;
+                    result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - startClock);
+                    return result;
+                }
+                if (std::chrono::steady_clock::now() >= deadline)
+                {
+                    terminatePosixProcessGroup(pid, status, procExited);
+                    result.timedOut = true;
+                    result.exitCode = -1;
+                    result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - startClock);
+                    return result;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            }
+
             result.exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-            result.cancelled = cancelledFlag.load(std::memory_order_acquire);
+            result.cancelled = false;
             result.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - startClock);
             return result;

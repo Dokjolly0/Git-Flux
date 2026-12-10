@@ -102,8 +102,14 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
   replaced (Windows blocks stay sorted as `CreateProcess` requires; on POSIX `getenv` would read the first
   duplicate). Names with `=` or NUL and values with NUL are dropped. The block holding the password is wiped
   right after the process is created.
-- Tests: `tests/unit/core_git_unit_tests.cpp` ("Per-command environment variables...") and, on POSIX,
-  `tests/integration/remote_merge_integration_tests.cpp` ("applyHttpsCredential feeds the token...").
+- **Process tree isolation & cancellation:** On Windows, each git command runs inside a dedicated Job Object; on POSIX
+  (`NativeGitCommandExecutor::executePosix`), each git process is spawned in its own process group (`POSIX_SPAWN_SETPGROUP`,
+  `FD_CLOEXEC` pipes, non-blocking `poll()`), and cancellation or timeout terminates the entire process group `-pid`
+  (`SIGTERM` followed by a 200 ms grace period and `SIGKILL`) so helpers such as `git-remote-https` never outlive a
+  cancelled clone or hold output pipes open.
+- Tests: `tests/unit/core_git_unit_tests.cpp` ("Per-command environment variables..."),
+  `tests/unit/home_hub_viewmodel_unit_tests.cpp` ("A clone in progress is single and stopped when the app closes"), and,
+  on POSIX, `tests/integration/remote_merge_integration_tests.cpp` ("applyHttpsCredential feeds the token...").
 
 ## Provider profiles: late answers and token writes
 

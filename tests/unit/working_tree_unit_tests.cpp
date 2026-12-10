@@ -6,6 +6,7 @@
 #include "infrastructure/git/native/native_repository_git_ops.hpp"
 #include "core/modules/git/ports/git_command_executor.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <memory>
 

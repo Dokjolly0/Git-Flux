@@ -4,6 +4,7 @@
 #include "infrastructure/watcher/native_polling_fs_watcher.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
