@@ -75,8 +75,10 @@ namespace gf::desktop
 
     private slots:
         void recompute();
+        void scanAndRecompute();
 
     private:
+        void scanWindowPopups();
         void trackPopup(QObject* owner);
 
         QPointer<QQuickItem> m_overlay;

@@ -127,6 +127,13 @@ struct TestContext
         tempDir = std::filesystem::temp_directory_path() / "gf_vm_test_env";
         std::filesystem::remove_all(tempDir);
         std::filesystem::create_directories(tempDir);
+        {
+            std::error_code ec;
+            if (const auto canonical = std::filesystem::weakly_canonical(tempDir, ec); !ec)
+            {
+                tempDir = canonical;
+            }
+        }
 
         repoAPath = tempDir / "repo_alpha";
         repoBPath = tempDir / "repo_beta";

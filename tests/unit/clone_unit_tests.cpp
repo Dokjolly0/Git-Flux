@@ -247,6 +247,10 @@ namespace
         {
             std::error_code ec;
             std::filesystem::create_directories(tempDir / ".git", ec);
+            if (const auto canonical = std::filesystem::weakly_canonical(tempDir, ec); !ec)
+            {
+                tempDir = canonical;
+            }
         }
 
         ~CloneTestSetup()

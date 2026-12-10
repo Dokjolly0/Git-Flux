@@ -37,6 +37,10 @@ namespace
     /// First item (pre-order) whose "text" property equals `text`: the control comes before its content.
     QQuickItem* findItemByText(QQuickItem* root, const QString& text)
     {
+        if (!root)
+        {
+            return nullptr;
+        }
         if (root->property("text").toString() == text)
         {
             return root;
@@ -53,6 +57,10 @@ namespace
 
     QQuickItem* findItemByObjectName(QQuickItem* root, const QString& name)
     {
+        if (!root)
+        {
+            return nullptr;
+        }
         if (root->objectName() == name)
         {
             return root;
@@ -82,6 +90,21 @@ namespace
             bootstrap.registerWithQml(*engine);
             window.resize(760, 480);
             window.show();
+        }
+
+        ~SettingsUiFixture()
+        {
+            window.hide();
+            QCoreApplication::processEvents();
+            if (auto* content = window.contentItem())
+            {
+                const auto children = content->childItems();
+                for (QQuickItem* child : children)
+                {
+                    if (child) child->setParentItem(nullptr);
+                }
+            }
+            engine.reset();
         }
 
         SettingsViewModel& vm() { return bootstrap.settingsViewModel(); }
@@ -443,10 +466,17 @@ TEST_CASE("Settings Shortcuts page turns on multi-digit tab numbers and sets the
     CHECK(findItemByObjectName(general, QStringLiteral("multiDigitTabNumbersCheck")) == nullptr);
     delete general;
 
-    fx.window.resize(760, 1600);
+    fx.window.resize(760, 620);
     auto* page = fx.createPage("SettingsShortcutsPage.qml");
-    page->setHeight(1580);
+    page->setHeight(600);
     QTest::qWait(30);
+
+    // Filter first so the tab-numbers row stays within the visible viewport on compact CI screens (e.g. 1024x768)
+    auto* search = findItemByObjectName(page, QStringLiteral("shortcutSearchField"));
+    REQUIRE(search != nullptr);
+    search->setProperty("text", QStringLiteral("multi-digit"));
+    QTest::qWait(30);
+    CHECK(page->property("groups").toList().size() == 1);
 
     auto* check = findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck"));
     auto* delay = findItemByObjectName(page, QStringLiteral("tabNumberDelaySelector"));
@@ -479,14 +509,6 @@ TEST_CASE("Settings Shortcuts page turns on multi-digit tab numbers and sets the
     const QString description = page->property("tabNumbersDescription").toString();
     CHECK(description.contains(QKeySequence(QStringLiteral("Alt+1")).toString(QKeySequence::NativeText)));
     CHECK_FALSE(description.contains(ctrl1));
-
-    // The search keeps the mode visible when it matches it
-    auto* search = findItemByObjectName(page, QStringLiteral("shortcutSearchField"));
-    REQUIRE(search != nullptr);
-    search->setProperty("text", QStringLiteral("multi-digit"));
-    QTest::qWait(30);
-    CHECK(findItemByObjectName(page, QStringLiteral("multiDigitTabNumbersCheck")) != nullptr);
-    CHECK(page->property("groups").toList().size() == 1);
 }
 
 namespace
@@ -508,11 +530,18 @@ TEST_CASE("Settings Shortcuts page records keys and moves a key used by another 
           "[unit][settings][qml][shortcuts]")
 {
     SettingsUiFixture fx;
-    fx.window.resize(760, 1600);
+    fx.window.resize(760, 620);
     auto* page = fx.createPage("SettingsShortcutsPage.qml");
-    page->setHeight(1580);
+    page->setHeight(600);
     fx.window.requestActivate();
+    REQUIRE(QTest::qWaitForWindowExposed(&fx.window));
     QTest::qWait(50);
+
+    // Narrow to "close all" so the target row is always well inside compact CI screens (e.g. 1024x768)
+    auto* search = findItemByObjectName(page, QStringLiteral("shortcutSearchField"));
+    REQUIRE(search != nullptr);
+    search->setProperty("text", QStringLiteral("close all"));
+    QTest::qWait(30);
 
     auto* catalog = fx.engine->singletonInstance<QObject*>(qmlTypeId("GitFlux.Native", 1, 0, "FluxShortcuts"));
     REQUIRE(catalog != nullptr);

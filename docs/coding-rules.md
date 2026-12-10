@@ -38,3 +38,24 @@ allocations and `std::filesystem` calls without `std::error_code` can throw: eit
   (`git-remote-https`, ssh), not only `git.exe`.
 - Tests: `tests/unit/fs_watcher_unit_tests.cpp` ("unregisters and waits for callbacks in flight"),
   `tests/unit/home_hub_viewmodel_unit_tests.cpp` ("A clone in progress is single and stopped...").
+
+## Qt 6.4 QML compatibility (Ubuntu 24.04)
+
+Ubuntu 24.04 ships Qt 6.4, which differs from Qt 6.6+/6.7+ in two QML areas:
+
+- `import QtQuick.Controls.Basic` alone does not expose the attached `Overlay` and `SplitHandle` types on Qt 6.4
+  (causing `ReferenceError: Overlay is not defined` / `SplitHandle is not defined`). Any QML file referencing
+  `Overlay.` or `SplitHandle.` must include `import QtQuick.Controls` before `import QtQuick.Controls.Basic`.
+  Guarded by `tests/unit/ui_utils_unit_tests.cpp`
+  ("QML files using Overlay or SplitHandle import QtQuick.Controls for Qt 6.4 compatibility").
+- Avoid `pragma ComponentBehavior: Bound` in QML files loaded via `Loader`, because Qt 6.4 rejects creating
+  bound components inside a Loader's child context.
+
+## Cross-platform CI test hygiene
+
+- Canonicalize temporary paths returned by `std::filesystem::temp_directory_path()` with
+  `std::filesystem::weakly_canonical` when asserting equality against `RepositoryService` paths: Windows runners
+  expose 8.3 short paths (`RUNNER~1`) in `%TEMP%` while Git/OS APIs expand them to `runneradmin`, and macOS
+  resolves `/var` to `/private/var`.
+- Do not rely on QML test windows taller than ~640 px on Windows CI (`1024x768` virtual screen clamps tall
+  windows), and wait for `QTest::qWaitForWindowExposed(&window)` before sending synthetic mouse events.

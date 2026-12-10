@@ -357,7 +357,8 @@ TEST_CASE("CommitFileFilterToolbar preserves fileSearchQuery binding after Escap
     REQUIRE(host != nullptr);
     host->setParentItem(window.contentItem());
     window.show();
-    QCoreApplication::processEvents();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(30);
 
     auto* clearMouse = host->findChild<QQuickItem*>(QStringLiteral("clearFileSearchMouse"));
     REQUIRE(clearMouse != nullptr);
@@ -538,7 +539,8 @@ TEST_CASE("DiffListSelectionMouseArea ignores disabled empty cells in split view
     REQUIRE(host != nullptr);
     host->setParentItem(window.contentItem());
     window.show();
-    QCoreApplication::processEvents();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    QTest::qWait(30);
 
     auto* selMouse = host->findChild<QQuickItem*>(QStringLiteral("selMouse"));
     REQUIRE(selMouse != nullptr);
