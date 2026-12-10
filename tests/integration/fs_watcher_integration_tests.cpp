@@ -76,8 +76,10 @@ TEST_CASE (
     GitRepositoryWatcherService watcherService(watcher, 50ms, 200ms);
 
     std::vector<FsDebouncedBatch> batches;
+    std::atomic<int> batchCount{0}; // readable while the auto-flush thread appends to batches
     watcherService.setBatchCallback([&](const FsDebouncedBatch& b) {
         batches.push_back(b);
+        batchCount.fetch_add(1, std::memory_order_release);
     });
 
     auto watchRes = watcherService.startWatching(repo.path);
@@ -155,8 +157,13 @@ TEST_CASE (
             ofs.close();
         }
 
-        // Wait a small window for worker to pick up
-        std::this_thread::sleep_for(150ms);
+        // Wait for the worker to pick it up (poll 50 ms + debounce): a fixed 150 ms was too short on slow
+        // CI runners (macOS), so wait for the first batch with a generous deadline instead.
+        const auto deadline = std::chrono::steady_clock::now() + 5s;
+        while (batchCount.load(std::memory_order_acquire) == 0 && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(10ms);
+        }
 
         watcherService.stopAutoFlush();
         watcher.stop();
