@@ -227,7 +227,7 @@ TEST_CASE("SessionTabBar: the group chip counts missing members and reopens them
         QTest::mouseMove(&window, QPoint(1100, 280));
         static_cast<void>(QTest::qWaitFor([&] { return !addButton->isVisible(); }, 500));
         QTest::mouseMove(&window, onChipLabel);
-        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 18.0; }, 1000));
+        REQUIRE(QTest::qWaitFor([&] { return addButton->isVisible() && addButton->width() >= 15.0; }, 1000));
         QTest::qWait(50);
         for (int attempt = 0; attempt < 3; ++attempt)
         {

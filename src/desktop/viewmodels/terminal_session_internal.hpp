@@ -34,6 +34,9 @@ namespace gf::desktop
         int id = 0;
         QString title;
         QString repoRootPath;
+        // repoRootPath with symlinks resolved, computed once: cd stores canonical paths
+        // (macOS /var -> /private/var), so formatRelativeDir matches without per-call syscalls.
+        QString repoRootCanonical;
         QString currentWorkingDir;
         QString previousWorkingDir;
         QString branch;

@@ -174,7 +174,7 @@ namespace gf::desktop
         if (m_overlay)
         {
             m_overlay->installEventFilter(this);
-            connect(m_overlay, &QQuickItem::childrenChanged, this, &ModalOverlayWatcher::scanAndRecompute);
+            connect(m_overlay, &QQuickItem::childrenChanged, this, &ModalOverlayWatcher::recompute);
             connect(m_overlay, &QQuickItem::windowChanged, this, &ModalOverlayWatcher::scanAndRecompute);
         }
         emit overlayChanged();
@@ -186,7 +186,7 @@ namespace gf::desktop
         if (watched == m_overlay &&
             (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved))
         {
-            scanAndRecompute();
+            recompute();
         }
         return QObject::eventFilter(watched, event);
     }
@@ -197,6 +197,8 @@ namespace gf::desktop
         // On Qt 6.4, nested Dialog/Popup items without an explicit `parent: Overlay.overlay` keep their
         // popupItem under their visual parent rather than under Overlay.overlay->childItems(), so scanning
         // the owning QQuickWindow ensures every modal popup at any nesting depth is tracked reactively.
+        // This walks the whole object tree: run it only when the overlay/window changes, never on the
+        // overlay's children changes (every tooltip and menu), where recompute() picks up opened popups.
         if (QQuickWindow* win = m_overlay->window())
         {
             const auto descendants = win->findChildren<QObject*>();

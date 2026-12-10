@@ -147,7 +147,7 @@ namespace gf::desktop
             m[QStringLiteral("shellId")] = tab->shellId;
             m[QStringLiteral("accentColor")] = tab->accentColor;
             m[QStringLiteral("workingDir")] = tab->currentWorkingDir;
-            m[QStringLiteral("relativeDir")] = formatRelativeDir(tab->repoRootPath, tab->currentWorkingDir);
+            m[QStringLiteral("relativeDir")] = formatRelativeDir(*tab);
             list.append(m);
         }
         return list;
@@ -317,7 +317,7 @@ namespace gf::desktop
     {
         const auto* tab = activeTab();
         if (!tab) return QStringLiteral("/");
-        return formatRelativeDir(tab->repoRootPath, tab->currentWorkingDir);
+        return formatRelativeDir(*tab);
     }
 
     QString TerminalSessionViewModel::activeBranch() const
@@ -615,6 +615,7 @@ namespace gf::desktop
         tab->id = m_nextTabId++;
         tab->title = QStringLiteral("Terminal %1").arg(bucketPtr->nextTabNumber++);
         tab->repoRootPath = QDir::cleanPath(m_activeRepoPath);
+        tab->repoRootCanonical = QFileInfo(tab->repoRootPath).canonicalFilePath();
         tab->currentWorkingDir = tab->repoRootPath;
         tab->branch = m_activeBranch;
         tab->shellId = resolvedShell;
@@ -727,44 +728,42 @@ namespace gf::desktop
         emit activeTabChanged();
     }
 
-    QString TerminalSessionViewModel::formatRelativeDir(const QString& repoRoot, const QString& currentDir) const
+    QString TerminalSessionViewModel::formatRelativeDir(const TerminalTabState& tab) const
     {
-        const QString cleanRoot = QDir::cleanPath(repoRoot);
-        const QString cleanCur = QDir::cleanPath(currentDir);
-        if (cleanRoot.isEmpty() || cleanCur.compare(cleanRoot, Qt::CaseInsensitive) == 0)
+        const QString cleanRoot = QDir::cleanPath(tab.repoRootPath);
+        const QString cleanCur = QDir::cleanPath(tab.currentWorkingDir);
+        if (cleanRoot.isEmpty())
         {
             return QStringLiteral("/");
         }
-        const auto tryRelative = [](const QString& root, const QString& cur) -> QString
+        const auto tryRelative = [&cleanCur](const QString& root) -> QString
         {
-            if (root.isEmpty() || cur.isEmpty()) return {};
-            if (cur.compare(root, Qt::CaseInsensitive) == 0) return QStringLiteral("/");
-            QDir rootDir(root);
-            const QString rel = rootDir.relativeFilePath(cur);
-            if (!rel.startsWith(QStringLiteral("..")))
-            {
-                return QStringLiteral("/") + rel;
-            }
+            if (root.isEmpty()) return {};
+            if (cleanCur.compare(root, Qt::CaseInsensitive) == 0) return QStringLiteral("/");
+            const QString rel = QDir(root).relativeFilePath(cleanCur);
+            if (!rel.startsWith(QStringLiteral(".."))) return QStringLiteral("/") + rel;
             return {};
         };
 
-        if (const QString direct = tryRelative(cleanRoot, cleanCur); !direct.isEmpty())
+        if (QString direct = tryRelative(cleanRoot); !direct.isEmpty())
         {
             return direct;
         }
-        // Resolve symlinks / platform aliases (e.g. macOS /var -> /private/var or Windows 8.3 short paths)
-        const QString canonRoot = QFileInfo(cleanRoot).canonicalFilePath();
-        const QString canonCur = QFileInfo(cleanCur).canonicalFilePath();
-        if (const QString canonical = tryRelative(canonRoot, canonCur); !canonical.isEmpty())
+        // cd stores canonical paths: compare against the root resolved once at tab creation
+        // (macOS /var -> /private/var, Windows 8.3 short names) instead of hitting the disk on every call.
+        if (!tab.repoRootCanonical.isEmpty() && tab.repoRootCanonical != cleanRoot)
         {
-            return canonical;
+            if (QString canonical = tryRelative(tab.repoRootCanonical); !canonical.isEmpty())
+            {
+                return canonical;
+            }
         }
         return QDir::toNativeSeparators(cleanCur);
     }
 
     QString TerminalSessionViewModel::buildPromptPrefix(const TerminalTabState& tab) const
     {
-        const QString rel = formatRelativeDir(tab.repoRootPath, tab.currentWorkingDir);
+        const QString rel = formatRelativeDir(tab);
         const QString br = tab.branch.isEmpty() ? m_activeBranch : tab.branch;
         QString prefix = m_activeRepoName.isEmpty() ? QFileInfo(tab.repoRootPath).fileName() : m_activeRepoName;
         if (!br.isEmpty())

@@ -804,6 +804,9 @@ namespace gf::infra::git
                 return result;
             }
 
+            // Both pipes hit EOF, so git is normally already exiting: back off from 100 us instead of a fixed
+            // 10 ms sleep, which would add up to 10 ms of latency to every git command.
+            auto reapBackoff = std::chrono::microseconds{100};
             while (!procExited)
             {
                 const pid_t w = ::waitpid(pid, &status, WNOHANG);
@@ -832,7 +835,8 @@ namespace gf::infra::git
                         std::chrono::steady_clock::now() - startClock);
                     return result;
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+                std::this_thread::sleep_for(reapBackoff);
+                reapBackoff = std::min(reapBackoff * 2, std::chrono::microseconds{10'000});
             }
 
             result.exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -1;

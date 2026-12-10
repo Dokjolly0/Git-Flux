@@ -221,7 +221,7 @@ namespace gf::desktop
                                    bool cancelled,
                                    const QString& newWorkingDir);
         [[nodiscard]] QString buildPromptPrefix(const TerminalTabState& tab) const;
-        [[nodiscard]] QString formatRelativeDir(const QString& repoRoot, const QString& currentDir) const;
+        [[nodiscard]] QString formatRelativeDir(const TerminalTabState& tab) const;
 
         gf::terminal::ports::ITerminalProcessRunner* m_processRunner{nullptr};
         gf::terminal::bl::GitCatalogService* m_catalogService{nullptr};
