@@ -4,14 +4,19 @@
 #include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace gf::plugins::ports
 {
+    /// Optional line-level streaming callback invoked from the runner thread as stdout/stderr arrives.
+    using ExternalProcessOutputCallback = std::function<void(bool isStdErr, std::string_view line)>;
+
     struct ExternalProcessRequest
     {
         std::filesystem::path executable;
@@ -19,6 +24,10 @@ namespace gf::plugins::ports
         std::filesystem::path workingDirectory;
         std::chrono::milliseconds timeout{std::chrono::seconds(60)};
         std::size_t maxOutputBytes = 32U * 1024U * 1024U; // 32 MiB safety cap
+        /// Extra or overridden environment variables applied only to the child process (e.g. GOMAXPROCS).
+        std::vector<std::pair<std::string, std::string>> extraEnvironment;
+        /// Optional callback invoked incrementally for each completed line of stdout/stderr.
+        ExternalProcessOutputCallback onOutputLine;
     };
 
     struct ExternalProcessResult
