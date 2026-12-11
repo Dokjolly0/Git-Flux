@@ -26,7 +26,8 @@ namespace gf::plugins::bl
         [[nodiscard]] std::expected<bo::SecretScanReport, bo::PluginError>
         scanRepository(const std::filesystem::path& repositoryPath,
                        const std::optional<bo::SecretScanOptions>& overrideOptions = std::nullopt,
-                       std::stop_token stopToken = {}) const;
+                       std::stop_token stopToken = {},
+                       bo::SecretScanProgressCallback onProgress = {}) const;
 
         [[nodiscard]] static std::string formatReportAsMarkdown(const bo::SecretScanReport& report,
                                                                 std::string_view repositoryDisplayName = {});

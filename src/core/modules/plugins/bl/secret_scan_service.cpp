@@ -32,7 +32,8 @@ namespace gf::plugins::bl
     std::expected<bo::SecretScanReport, bo::PluginError>
     SecretScanService::scanRepository(const std::filesystem::path& repositoryPath,
                                       const std::optional<bo::SecretScanOptions>& overrideOptions,
-                                      const std::stop_token stopToken) const
+                                      const std::stop_token stopToken,
+                                      bo::SecretScanProgressCallback onProgress) const
     {
         auto active = pluginManager_.resolveActiveProvider(bo::PluginCapability::SecretScanner);
         if (!active) return std::unexpected(active.error());
@@ -75,7 +76,8 @@ namespace gf::plugins::bl
         const bo::SecretScanOptions options =
             overrideOptions.value_or(PluginSettingsCodec::extractSecretScanOptions(pluginState.config));
 
-        auto report = provider->scanRepository(pluginState.resolvedBinaryPath, repositoryPath, options, stopToken);
+        auto report = provider->scanRepository(
+            pluginState.resolvedBinaryPath, repositoryPath, options, stopToken, std::move(onProgress));
         if (!report) return report;
 
         if (!pluginState.detectedVersion.empty())

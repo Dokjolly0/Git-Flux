@@ -26,6 +26,7 @@ namespace gf::plugins::ports
         scanRepository(const std::filesystem::path& binaryPath,
                        const std::filesystem::path& repositoryPath,
                        const bo::SecretScanOptions& options,
-                       std::stop_token stopToken = {}) const = 0;
+                       std::stop_token stopToken = {},
+                       bo::SecretScanProgressCallback onProgress = {}) const = 0;
     };
 } // namespace gf::plugins::ports

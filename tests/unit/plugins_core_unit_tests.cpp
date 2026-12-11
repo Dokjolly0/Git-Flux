@@ -462,10 +462,48 @@ TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter bui
 
     const auto dirArgs = GitleaksSecretScannerAdapter::buildArguments(
         gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"),
-        SecretScanOptions{SecretScanScope::WorkingTree, false});
+        SecretScanOptions{SecretScanScope::WorkingTree, false},
+        gf::core::utf8ToPath("/tmp/cfg.toml"));
     REQUIRE(dirArgs.has_value());
     CHECK((*dirArgs)[0] == "dir");
     CHECK(std::ranges::find(*dirArgs, "--redact") == dirArgs->end());
+    CHECK(std::ranges::find(*dirArgs, "--no-color") != dirArgs->end());
+    CHECK(std::ranges::find(*dirArgs, "--max-target-megabytes") != dirArgs->end());
+    CHECK(std::ranges::find(*dirArgs, "--config") != dirArgs->end());
+    CHECK(std::ranges::find(*dirArgs, "/tmp/cfg.toml") != dirArgs->end());
+
+    // GitHistory passes --log-opts when historyCommitLimit > 0 and omits it when 0 (All)
+    SecretScanOptions histOpts;
+    histOpts.scope = SecretScanScope::GitHistory;
+    histOpts.historyCommitLimit = 250;
+    const auto histArgs = GitleaksSecretScannerAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"), histOpts);
+    REQUIRE(histArgs.has_value());
+    CHECK((*histArgs)[0] == "git");
+    CHECK(std::ranges::find(*histArgs, "--log-opts") != histArgs->end());
+    CHECK(std::ranges::find(*histArgs, "-n 250") != histArgs->end());
+
+    histOpts.historyCommitLimit = 0;
+    const auto fullHistArgs = GitleaksSecretScannerAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"), histOpts);
+    REQUIRE(fullHistArgs.has_value());
+    CHECK(std::ranges::find(*fullHistArgs, "--log-opts") == fullHistArgs->end());
+
+    // TOML gitignore allowlist config builder escapes paths and anchors to repo root
+    const std::string toml = GitleaksSecretScannerAdapter::buildGitIgnoreConfigToml(
+        gf::core::utf8ToPath("/tmp/my.repo"), {"build/", "third_party/libwebrtc/", "gen/a.pb.go"});
+    CHECK(toml.find("useDefault = true") != std::string::npos);
+    CHECK(toml.find(R"(my\\.repo)") != std::string::npos);
+    CHECK(toml.find("build") != std::string::npos);
+    CHECK(toml.find("libwebrtc") != std::string::npos);
+    CHECK(toml.find(R"(a\\.pb\\.go$)") != std::string::npos);
+
+    // Progress line sanitizer strips ANSI codes, zerolog timestamps, and never echoes raw Secret lines
+    CHECK(GitleaksSecretScannerAdapter::sanitizeProgressLine("\x1b[90m3:29PM\x1b[0m INF 494 commits scanned.")
+          == "494 commits scanned.");
+    CHECK(GitleaksSecretScannerAdapter::sanitizeProgressLine("Secret: ghp_supersecret").empty());
+    CHECK(GitleaksSecretScannerAdapter::computeGoMaxProcs(0) >= 1);
+    CHECK(GitleaksSecretScannerAdapter::computeGoMaxProcs(3) == 3);
 
     // End-to-end via SecretScanService
     OfficialPluginCatalog catalog;
@@ -479,9 +517,18 @@ TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter bui
     GitleaksSecretScannerAdapter adapter(runner);
     SecretScanService svc(manager, {&adapter});
 
-    const auto scanRes = svc.scanRepository(gf::core::utf8ToPath("/tmp/repo"));
+    std::vector<std::string> progressMessages;
+    const auto scanRes = svc.scanRepository(
+        gf::core::utf8ToPath("/tmp/repo"),
+        std::nullopt,
+        {},
+        [&](const SecretScanProgress& p) { progressMessages.push_back(p.message); });
     REQUIRE(scanRes.has_value());
     REQUIRE(scanRes->findings.size() == 1);
+    CHECK_FALSE(progressMessages.empty());
+    REQUIRE_FALSE(runner.recordedRequests.empty());
+    const auto& env = runner.recordedRequests.back().extraEnvironment;
+    CHECK(std::ranges::any_of(env, [](const auto& kv) { return kv.first == "GOMAXPROCS" && !kv.second.empty(); }));
     const std::string md = SecretScanService::formatReportAsMarkdown(*scanRes, "GitFlux");
     CHECK(md.find("### Secret Scan Report — GitFlux") != std::string::npos);
     CHECK(md.find("`github-pat`") != std::string::npos);

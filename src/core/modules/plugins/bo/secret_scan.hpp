@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,10 +35,22 @@ namespace gf::plugins::bo
         return std::nullopt;
     }
 
+    struct SecretScanProgress
+    {
+        std::string message;
+    };
+
+    using SecretScanProgressCallback = std::function<void(const SecretScanProgress&)>;
+
     struct SecretScanOptions
     {
         SecretScanScope scope = SecretScanScope::WorkingTree;
         bool redactSecrets = true;
+        bool respectGitIgnore = true;  // WorkingTree only: skip .gitignore paths and .git/
+        int maxTargetMegabytes = 5;    // 0 = unlimited per-file size
+        int historyCommitLimit = 500;  // GitHistory only: 0 = scan entire commit history
+        int timeoutSeconds = 300;      // clamped to [30, 1800]
+        int maxCpuThreads = 0;         // 0 = auto-throttle to max(1, hw_threads / 2) via GOMAXPROCS
 
         [[nodiscard]] bool operator==(const SecretScanOptions&) const = default;
     };
