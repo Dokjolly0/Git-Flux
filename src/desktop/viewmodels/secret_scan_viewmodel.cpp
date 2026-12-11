@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -83,6 +84,7 @@ namespace gf::desktop
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;
                         }
                         emit self->stateChanged();
+                        ui_utils::trimHeap();
                         return;
                     }
 
@@ -99,6 +101,7 @@ namespace gf::desktop
                     self->m_affectedFiles = static_cast<int>(files.size());
                     self->rebuildFindings();
                     emit self->stateChanged();
+                    ui_utils::trimHeap();
                 },
                 Qt::QueuedConnection);
         });
@@ -118,6 +121,7 @@ namespace gf::desktop
         stopWorker();
         m_isScanning = false;
         emit stateChanged();
+        ui_utils::trimHeap();
     }
 
     void SecretScanViewModel::setScope(const QString& scope)

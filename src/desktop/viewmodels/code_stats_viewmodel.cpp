@@ -2,6 +2,7 @@
 #include "core/modules/plugins/bl/tokei_json_parser.hpp"
 #include "core/shared/accent_palette.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -130,6 +131,7 @@ namespace gf::desktop
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;
                         }
                         emit self->stateChanged();
+                        ui_utils::trimHeap();
                         return;
                     }
 
@@ -143,6 +145,7 @@ namespace gf::desktop
                     self->m_totalBlanks = static_cast<qint64>(self->m_report->totalBlanks);
                     self->rebuildViewLists();
                     emit self->stateChanged();
+                    ui_utils::trimHeap();
                 },
                 Qt::QueuedConnection);
         });
@@ -162,6 +165,7 @@ namespace gf::desktop
         stopWorker();
         m_isAnalyzing = false;
         emit stateChanged();
+        ui_utils::trimHeap();
     }
 
     void CodeStatsViewModel::setSortBy(const QString& sortBy)

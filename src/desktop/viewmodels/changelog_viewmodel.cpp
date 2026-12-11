@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/changelog_viewmodel.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -231,6 +232,7 @@ namespace gf::desktop
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;
                         }
                         emit self->stateChanged();
+                        ui_utils::trimHeap();
                         return;
                     }
 
@@ -240,6 +242,7 @@ namespace gf::desktop
                     self->m_markdown = std::move(markdownQStr);
                     self->m_markdownChunks = std::move(chunks);
                     emit self->stateChanged();
+                    ui_utils::trimHeap();
                 },
                 Qt::QueuedConnection);
         });
@@ -259,6 +262,7 @@ namespace gf::desktop
         stopWorker();
         m_isGenerating = false;
         emit stateChanged();
+        ui_utils::trimHeap();
     }
 
     void ChangelogViewModel::setScope(const QString& scope)
