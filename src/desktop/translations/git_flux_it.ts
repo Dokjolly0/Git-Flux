@@ -3131,6 +3131,18 @@ Autore: %1</translation>
         <translation>Impossibile leggere il report JSON di Gitleaks.</translation>
     </message>
     <message>
+        <source>Resolving .gitignore exclusions...</source>
+        <translation>Risoluzione esclusioni .gitignore in corso...</translation>
+    </message>
+    <message>
+        <source>Running Gitleaks scan...</source>
+        <translation>Esecuzione scansione Gitleaks in corso...</translation>
+    </message>
+    <message>
+        <source>Parsing Gitleaks report...</source>
+        <translation>Analisi del report Gitleaks in corso...</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Unable to resolve temporary directory for Gitleaks report.</source>
         <translation>Impossibile risolvere la cartella temporanea per il report di Gitleaks.</translation>
@@ -6507,9 +6519,84 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>%1 • %2 ms</translation>
     </message>
     <message>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>%1 • %2</source>
+        <translation>%1 • %2</translation>
+    </message>
+    <message>
+        <source>Respect .gitignore</source>
+        <translation>Rispetta .gitignore</translation>
+    </message>
+    <message>
+        <source>Commits:</source>
+        <translation>Commit:</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tutti</translation>
+    </message>
+    <message>
+        <source>Max file:</source>
+        <translation>File max:</translation>
+    </message>
+    <message>
+        <source>Any</source>
+        <translation>Qualsiasi</translation>
+    </message>
+    <message>
+        <source>Timeout:</source>
+        <translation>Timeout:</translation>
+    </message>
+    <message>
+        <source>Ready to scan repository</source>
+        <translation>Pronto per scansionare il repository</translation>
+    </message>
+    <message>
+        <source>Scans only currently staged changes before committing.</source>
+        <translation>Scansiona solo le modifiche attualmente in stage prima del commit.</translation>
+    </message>
+    <message>
+        <source>Scans the last %1 commits in Git history for leaked credentials.</source>
+        <translation>Scansiona gli ultimi %1 commit della storia Git alla ricerca di credenziali esposte.</translation>
+    </message>
+    <message>
+        <source>Scans the entire Git commit history. Large repositories may take several minutes.</source>
+        <translation>Scansiona l&apos;intera storia dei commit Git. I repository grandi possono richiedere diversi minuti.</translation>
+    </message>
+    <message>
+        <source>Scans working tree files while skipping .git/ and paths matched by .gitignore.</source>
+        <translation>Scansiona i file del working tree saltando .git/ e i percorsi esclusi da .gitignore.</translation>
+    </message>
+    <message>
+        <source>Scans every file in the working directory, including build artifacts and ignored folders.</source>
+        <translation>Scansiona ogni file nella directory di lavoro, inclusi gli artefatti di build e le cartelle ignorate.</translation>
+    </message>
+    <message>
+        <source>Start Scan</source>
+        <translation>Avvia scansione</translation>
+    </message>
+    <message>
+        <source>Elapsed: %1 / %2</source>
+        <translation>Trascorso: %1 / %2</translation>
+    </message>
+    <message>
         <location line="+8"/>
         <source>Close</source>
         <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::SecretScanViewModel</name>
+    <message>
+        <source>Preparing Gitleaks scan...</source>
+        <translation>Preparazione scansione Gitleaks in corso...</translation>
     </message>
 </context>
 <context>

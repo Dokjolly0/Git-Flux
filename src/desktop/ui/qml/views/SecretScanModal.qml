@@ -17,16 +17,30 @@ Dialog {
 
     function openForRepository(repoPath, repoName) {
         root.copiedFeedback = false;
-        root.open();
         if (root.secretScanVm) {
-            root.secretScanVm.scanRepository(repoPath, repoName);
+            root.secretScanVm.prepareRepository(repoPath, repoName);
         }
+        root.open();
+    }
+
+    function formatDuration(ms) {
+        const totalSeconds = Math.max(0, Math.floor((ms || 0) / 1000));
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        const mm = minutes < 10 ? ("0" + minutes) : String(minutes);
+        const ss = seconds < 10 ? ("0" + seconds) : String(seconds);
+        return mm + ":" + ss;
+    }
+
+    function formatElapsedBadge(ms) {
+        if (!ms || ms < 1000) return qsTr("%1 ms").arg(ms || 0);
+        return qsTr("%1 s").arg((ms / 1000.0).toFixed(1));
     }
 
     title: qsTr("Secret Scanner")
     modal: true
-    width: 860
-    height: 600
+    width: 880
+    height: 620
     padding: 0
     anchors.centerIn: Overlay.overlay
 
@@ -54,15 +68,15 @@ Dialog {
     }
 
     contentItem: Item {
-        implicitWidth: 860
-        implicitHeight: 480
+        implicitWidth: 880
+        implicitHeight: 500
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 12
+            spacing: 10
 
-            // Scope & Options Toolbar
+            // Primary Scope & Filter Toolbar
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -90,17 +104,174 @@ Dialog {
                 FluxTextField {
                     Layout.fillWidth: true
                     placeholderText: qsTr("Filter by rule or file...")
+                    enabled: Boolean(root.secretScanVm && root.secretScanVm.hasReport)
                     text: root.secretScanVm ? root.secretScanVm.filterText : ""
                     onTextEdited: if (root.secretScanVm) root.secretScanVm.setFilterText(text)
                 }
             }
 
-            // 1. Loading State
+            // Secondary Performance & Scope Controls
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                FluxCheckBox {
+                    visible: Boolean(!root.secretScanVm || root.secretScanVm.scope === "working_tree")
+                    text: qsTr("Respect .gitignore")
+                    checked: root.secretScanVm ? root.secretScanVm.respectGitIgnore : true
+                    enabled: Boolean(root.secretScanVm && !root.secretScanVm.isScanning)
+                    onToggled: if (root.secretScanVm) root.secretScanVm.setRespectGitIgnore(checked)
+                }
+
+                RowLayout {
+                    visible: Boolean(root.secretScanVm && root.secretScanVm.scope === "git_history")
+                    spacing: 6
+
+                    Text {
+                        text: qsTr("Commits:")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                    }
+
+                    FluxSegmentedControl {
+                        enabled: Boolean(root.secretScanVm && !root.secretScanVm.isScanning)
+                        options: [
+                            { value: "200", label: "200" },
+                            { value: "500", label: "500" },
+                            { value: "2000", label: "2000" },
+                            { value: "0", label: qsTr("All") }
+                        ]
+                        currentValue: root.secretScanVm ? String(root.secretScanVm.historyCommitLimit) : "500"
+                        onActivated: function (value) {
+                            if (root.secretScanVm) root.secretScanVm.setHistoryCommitLimit(parseInt(value, 10));
+                        }
+                    }
+                }
+
+                RowLayout {
+                    spacing: 6
+
+                    Text {
+                        text: qsTr("Max file:")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                    }
+
+                    FluxSegmentedControl {
+                        enabled: Boolean(root.secretScanVm && !root.secretScanVm.isScanning)
+                        options: [
+                            { value: "5", label: "5 MB" },
+                            { value: "20", label: "20 MB" },
+                            { value: "0", label: qsTr("Any") }
+                        ]
+                        currentValue: root.secretScanVm ? String(root.secretScanVm.maxTargetMegabytes) : "5"
+                        onActivated: function (value) {
+                            if (root.secretScanVm) root.secretScanVm.setMaxTargetMegabytes(parseInt(value, 10));
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                RowLayout {
+                    spacing: 6
+
+                    Text {
+                        text: qsTr("Timeout:")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                    }
+
+                    FluxSegmentedControl {
+                        enabled: Boolean(root.secretScanVm && !root.secretScanVm.isScanning)
+                        options: [
+                            { value: "180", label: "3m" },
+                            { value: "300", label: "5m" },
+                            { value: "600", label: "10m" }
+                        ]
+                        currentValue: root.secretScanVm ? String(root.secretScanVm.timeoutSeconds) : "300"
+                        onActivated: function (value) {
+                            if (root.secretScanVm) root.secretScanVm.setTimeoutSeconds(parseInt(value, 10));
+                        }
+                    }
+                }
+            }
+
+            // 0. Ready / Idle State (configure options before starting scan)
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: Boolean(root.secretScanVm && root.secretScanVm.isScanning)
+                visible: Boolean(root.secretScanVm && !root.secretScanVm.isScanning
+                                 && !root.secretScanVm.hasReport && root.secretScanVm.errorMessage.length === 0)
                 spacing: 12
+
+                Item { Layout.fillHeight: true }
+
+                FluxIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    theme: root.theme
+                    name: "lock"
+                    size: 32
+                    color: root.theme.accentCyan
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Ready to scan repository")
+                    color: root.theme.textPrimary
+                    font.pixelSize: 15
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: 560
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: root.theme.textMuted
+                    font.pixelSize: 12
+                    text: {
+                        if (!root.secretScanVm) return "";
+                        if (root.secretScanVm.scope === "staged") {
+                            return qsTr("Scans only currently staged changes before committing.");
+                        }
+                        if (root.secretScanVm.scope === "git_history") {
+                            return root.secretScanVm.historyCommitLimit > 0
+                                ? qsTr("Scans the last %1 commits in Git history for leaked credentials.")
+                                    .arg(root.secretScanVm.historyCommitLimit)
+                                : qsTr("Scans the entire Git commit history. Large repositories may take several minutes.");
+                        }
+                        return root.secretScanVm.respectGitIgnore
+                            ? qsTr("Scans working tree files while skipping .git/ and paths matched by .gitignore.")
+                            : qsTr("Scans every file in the working directory, including build artifacts and ignored folders.");
+                    }
+                }
+
+                FluxActionButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    iconName: "lock"
+                    text: qsTr("Start Scan")
+                    Layout.preferredHeight: 36
+                    horizontalPadding: 18
+                    fontPixelSize: 12
+                    baseColor: root.theme.infoBg
+                    hoverColor: root.theme.cardHover
+                    baseBorderColor: root.theme.info
+                    hoverBorderColor: root.theme.accentCyan
+                    textColor: root.theme.accentCyan
+                    onClicked: if (root.secretScanVm) root.secretScanVm.refresh()
+                }
+
+                Item { Layout.fillHeight: true }
+            }
+
+            // 1. Loading State with animated spinner, live elapsed timer, and progress feedback
+            ColumnLayout {
+                id: scanLoadingState
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: Boolean(root.secretScanVm && root.secretScanVm.isScanning)
+                spacing: 10
 
                 Item { Layout.fillHeight: true }
 
@@ -113,6 +284,14 @@ Dialog {
                         name: "loading"
                         size: 20
                         color: root.theme.accentCyan
+
+                        RotationAnimation on rotation {
+                            from: 0
+                            to: 360
+                            duration: 950
+                            loops: Animation.Infinite
+                            running: scanLoadingState.visible
+                        }
                     }
 
                     Text {
@@ -123,8 +302,32 @@ Dialog {
                     }
                 }
 
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.secretScanVm
+                        ? qsTr("Elapsed: %1 / %2")
+                            .arg(root.formatDuration(root.secretScanVm.liveElapsedMs))
+                            .arg(root.formatDuration(root.secretScanVm.timeoutSeconds * 1000))
+                        : ""
+                    color: root.theme.accentCyan
+                    font.pixelSize: 12
+                    font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: 640
+                    visible: Boolean(root.secretScanVm && root.secretScanVm.progressMessage.length > 0)
+                    text: root.secretScanVm ? root.secretScanVm.progressMessage : ""
+                    color: root.theme.textMuted
+                    font.pixelSize: 11
+                    font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                    elide: Text.ElideMiddle
+                }
+
                 FluxActionButton {
                     Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
                     text: qsTr("Cancel")
                     Layout.preferredHeight: 32
                     fontPixelSize: 11
@@ -379,8 +582,8 @@ Dialog {
         horizontalMargin: 18
 
         FluxActionButton {
-            iconName: "refresh"
-            text: qsTr("Rescan")
+            iconName: root.secretScanVm && root.secretScanVm.hasReport ? "refresh" : "lock"
+            text: root.secretScanVm && root.secretScanVm.hasReport ? qsTr("Rescan") : qsTr("Start Scan")
             Layout.preferredHeight: 34
             fontPixelSize: 12
             enabled: Boolean(root.secretScanVm && !root.secretScanVm.isScanning)
@@ -410,7 +613,7 @@ Dialog {
                 const ver = root.secretScanVm.providerVersion.length > 0
                     ? ("Gitleaks v" + root.secretScanVm.providerVersion)
                     : "Gitleaks";
-                return qsTr("%1 • %2 ms").arg(ver).arg(root.secretScanVm.elapsedMs);
+                return qsTr("%1 • %2").arg(ver).arg(root.formatElapsedBadge(root.secretScanVm.elapsedMs));
             }
             color: root.theme.textMuted
             font.pixelSize: 11

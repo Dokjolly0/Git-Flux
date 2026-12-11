@@ -404,8 +404,18 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
             {"RuleID":"aws-key","Description":"AWS Access Key","File":"app/env.txt","StartLine":4,"EndLine":4,"Secret":"AKIA1234567890ABCDEF","Commit":"1234567890abcdef","Author":"Bob","Date":"2026-12-08","Entropy":3.9}
         ])";
 
+        vm.prepareRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
+        CHECK_FALSE(vm.isScanning());
+        CHECK_FALSE(vm.hasReport());
+        CHECK(vm.repositoryName() == QStringLiteral("DemoRepo"));
+        CHECK(vm.respectGitIgnore());
+        CHECK(vm.historyCommitLimit() == 500);
+        CHECK(vm.maxTargetMegabytes() == 5);
+        CHECK(vm.timeoutSeconds() == 300);
+
         vm.scanRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
         REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isScanning(); }));
+        INFO("SecretScanViewModel error: " << vm.errorMessage().toStdString());
         REQUIRE(vm.hasReport());
         CHECK(vm.totalFindings() == 1);
         CHECK(vm.affectedFiles() == 1);
@@ -416,6 +426,19 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         CHECK(vm.findings().isEmpty());
         vm.setFilterText(QStringLiteral("env.txt"));
         CHECK(vm.findings().size() == 1);
+
+        // Switching scope clears stale report without auto-launching a scan
+        vm.setScope(QStringLiteral("git_history"));
+        CHECK_FALSE(vm.isScanning());
+        CHECK_FALSE(vm.hasReport());
+        vm.setHistoryCommitLimit(200);
+        CHECK(vm.historyCommitLimit() == 200);
+        vm.setMaxTargetMegabytes(20);
+        CHECK(vm.maxTargetMegabytes() == 20);
+        vm.setTimeoutSeconds(600);
+        CHECK(vm.timeoutSeconds() == 600);
+        vm.setRespectGitIgnore(false);
+        CHECK_FALSE(vm.respectGitIgnore());
     }
 
     // 2. ChangelogViewModel (git-cliff)

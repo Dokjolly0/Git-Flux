@@ -2,8 +2,10 @@
 
 #include "core/modules/plugins/bl/secret_scan_service.hpp"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QVariantList>
 
 #include <atomic>
@@ -24,8 +26,14 @@ namespace gf::desktop
         Q_PROPERTY(QString repositoryName READ repositoryName NOTIFY stateChanged)
         Q_PROPERTY(QString providerVersion READ providerVersion NOTIFY stateChanged)
         Q_PROPERTY(qint64 elapsedMs READ elapsedMs NOTIFY stateChanged)
+        Q_PROPERTY(qint64 liveElapsedMs READ liveElapsedMs NOTIFY progressChanged)
+        Q_PROPERTY(QString progressMessage READ progressMessage NOTIFY progressChanged)
         Q_PROPERTY(QString scope READ scope NOTIFY optionsChanged)
         Q_PROPERTY(bool redactSecrets READ redactSecrets NOTIFY optionsChanged)
+        Q_PROPERTY(bool respectGitIgnore READ respectGitIgnore NOTIFY optionsChanged)
+        Q_PROPERTY(int historyCommitLimit READ historyCommitLimit NOTIFY optionsChanged)
+        Q_PROPERTY(int maxTargetMegabytes READ maxTargetMegabytes NOTIFY optionsChanged)
+        Q_PROPERTY(int timeoutSeconds READ timeoutSeconds NOTIFY optionsChanged)
         Q_PROPERTY(QString filterText READ filterText NOTIFY viewDataChanged)
         Q_PROPERTY(int totalFindings READ totalFindings NOTIFY stateChanged)
         Q_PROPERTY(int affectedFiles READ affectedFiles NOTIFY stateChanged)
@@ -43,8 +51,14 @@ namespace gf::desktop
         [[nodiscard]] QString repositoryName() const { return m_repositoryName; }
         [[nodiscard]] QString providerVersion() const { return m_providerVersion; }
         [[nodiscard]] qint64 elapsedMs() const noexcept { return m_elapsedMs; }
+        [[nodiscard]] qint64 liveElapsedMs() const noexcept { return m_liveElapsedMs; }
+        [[nodiscard]] QString progressMessage() const { return m_progressMessage; }
         [[nodiscard]] QString scope() const { return m_scope; }
         [[nodiscard]] bool redactSecrets() const noexcept { return m_redactSecrets; }
+        [[nodiscard]] bool respectGitIgnore() const noexcept { return m_respectGitIgnore; }
+        [[nodiscard]] int historyCommitLimit() const noexcept { return m_historyCommitLimit; }
+        [[nodiscard]] int maxTargetMegabytes() const noexcept { return m_maxTargetMegabytes; }
+        [[nodiscard]] int timeoutSeconds() const noexcept { return m_timeoutSeconds; }
         [[nodiscard]] QString filterText() const { return m_filterText; }
         [[nodiscard]] int totalFindings() const noexcept { return m_totalFindings; }
         [[nodiscard]] int affectedFiles() const noexcept { return m_affectedFiles; }
@@ -52,21 +66,29 @@ namespace gf::desktop
         [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
         [[nodiscard]] bool missingBinaryError() const noexcept { return m_missingBinaryError; }
 
+        /// Selects the target repository without launching a scan automatically.
+        Q_INVOKABLE void prepareRepository(const QString& repoPath, const QString& repoName);
         Q_INVOKABLE void scanRepository(const QString& repoPath, const QString& repoName);
         Q_INVOKABLE void refresh();
         Q_INVOKABLE void cancel();
         Q_INVOKABLE void setScope(const QString& scope);
         Q_INVOKABLE void setRedactSecrets(bool redact);
+        Q_INVOKABLE void setRespectGitIgnore(bool respect);
+        Q_INVOKABLE void setHistoryCommitLimit(int limit);
+        Q_INVOKABLE void setMaxTargetMegabytes(int megabytes);
+        Q_INVOKABLE void setTimeoutSeconds(int seconds);
         Q_INVOKABLE void setFilterText(const QString& text);
         Q_INVOKABLE bool copyReportAsMarkdown() const;
 
     signals:
         void stateChanged();
         void optionsChanged();
+        void progressChanged();
         void viewDataChanged();
 
     private:
         void stopWorker();
+        void clearReportState();
         void rebuildFindings();
 
         plugins::bl::SecretScanService& m_secretScanService;
@@ -76,8 +98,14 @@ namespace gf::desktop
         QString m_repositoryName;
         QString m_providerVersion;
         qint64 m_elapsedMs = 0;
+        qint64 m_liveElapsedMs = 0;
+        QString m_progressMessage;
         QString m_scope = QStringLiteral("working_tree");
         bool m_redactSecrets = true;
+        bool m_respectGitIgnore = true;
+        int m_historyCommitLimit = 500;
+        int m_maxTargetMegabytes = 5;
+        int m_timeoutSeconds = 300;
         QString m_filterText;
         int m_totalFindings = 0;
         int m_affectedFiles = 0;
@@ -86,6 +114,9 @@ namespace gf::desktop
 
         std::optional<plugins::bo::SecretScanReport> m_report;
         QVariantList m_findings;
+
+        QTimer m_elapsedTimer;
+        QElapsedTimer m_scanClock;
 
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_workerThread;
