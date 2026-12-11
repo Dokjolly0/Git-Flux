@@ -424,6 +424,7 @@ TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter bui
             "File": "src/config.env",
             "StartLine": 12,
             "EndLine": 12,
+            "Match": "GH_TOKEN=ghp_1234567890abcdef1234567890",
             "Secret": "ghp_1234567890abcdef1234567890",
             "Commit": "abcdef1234567890",
             "Author": "Alice",
@@ -441,7 +442,21 @@ TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter bui
     CHECK((*masked)[0].secretPreview.starts_with("ghp"));
     CHECK((*masked)[0].secretPreview.ends_with("890"));
     CHECK((*masked)[0].secretPreview.find("1234567890") == std::string::npos);
+    CHECK((*masked)[0].matchedText == "GH_TOKEN=REDACTED");
     CHECK((*masked)[0].entropy == Catch::Approx(4.25));
+
+    const auto unmasked = GitleaksJsonParser::parse(kReport, false);
+    REQUIRE(unmasked.has_value());
+    CHECK((*unmasked)[0].matchedText == "GH_TOKEN=ghp_1234567890abcdef1234567890");
+
+    const auto redactedReport = GitleaksJsonParser::parse(
+        R"json([{"Secret":"REDACTED","Match":"GH_TOKEN=REDACTED"}])json");
+    REQUIRE(redactedReport.has_value());
+    CHECK((*redactedReport)[0].matchedText == "GH_TOKEN=REDACTED");
+
+    const auto missingSecret = GitleaksJsonParser::parse(R"json([{"Match":"GH_TOKEN=unknown"}])json");
+    REQUIRE(missingSecret.has_value());
+    CHECK((*missingSecret)[0].matchedText.empty());
 
     // Empty / null reports produce 0 findings cleanly
     CHECK(GitleaksJsonParser::parse("[]", true)->empty());

@@ -45,6 +45,7 @@ Dialog {
     anchors.centerIn: Overlay.overlay
 
     onClosed: {
+        findingDialog.close();
         if (root.secretScanVm && root.secretScanVm.isScanning) {
             root.secretScanVm.cancel();
         }
@@ -487,6 +488,7 @@ Dialog {
                         ScrollBar.vertical: FluxScrollBar {}
 
                         delegate: Rectangle {
+                            id: findingRow
                             required property int index
                             required property var modelData
 
@@ -516,6 +518,7 @@ Dialog {
                                             id: ruleLbl
                                             anchors.centerIn: parent
                                             text: modelData.ruleId
+                                            textFormat: Text.PlainText
                                             color: root.theme.dangerText
                                             font.pixelSize: 10
                                             font.bold: true
@@ -526,6 +529,7 @@ Dialog {
                                     Text {
                                         Layout.fillWidth: true
                                         text: modelData.file + ":" + modelData.startLine
+                                        textFormat: Text.PlainText
                                         color: root.theme.accentCyan
                                         font.pixelSize: 12
                                         font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
@@ -534,10 +538,22 @@ Dialog {
 
                                     Text {
                                         visible: modelData.commit.length > 0
-                                        text: modelData.commit
+                                        text: modelData.commit.slice(0, 8)
+                                        textFormat: Text.PlainText
                                         color: root.theme.textMuted
                                         font.pixelSize: 11
                                         font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                                    }
+
+                                    FluxActionButton {
+                                        objectName: "inspectSecretFindingButton"
+                                        text: qsTr("Inspect")
+                                        Layout.preferredHeight: 26
+                                        fontPixelSize: 11
+                                        onClicked: {
+                                            findingDialog.finding = findingRow.modelData;
+                                            findingDialog.open();
+                                        }
                                     }
                                 }
 
@@ -548,6 +564,7 @@ Dialog {
                                     Text {
                                         Layout.fillWidth: true
                                         text: modelData.description
+                                        textFormat: Text.PlainText
                                         color: root.theme.textSecondary
                                         font.pixelSize: 11
                                         elide: Text.ElideRight
@@ -556,6 +573,9 @@ Dialog {
                                     Text {
                                         visible: modelData.secretPreview.length > 0
                                         text: modelData.secretPreview
+                                        textFormat: Text.PlainText
+                                        Layout.maximumWidth: findingsList.width / 2
+                                        elide: Text.ElideRight
                                         color: root.theme.warningText
                                         font.pixelSize: 11
                                         font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
@@ -573,6 +593,100 @@ Dialog {
                         font.pixelSize: 12
                     }
                 }
+            }
+        }
+    }
+
+    Dialog {
+        id: findingDialog
+        objectName: "secretFindingDialog"
+
+        property var finding: null
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        width: Math.min(680, parent ? parent.width - 32 : 680)
+        height: Math.min(400, parent ? parent.height - 32 : 400)
+        padding: 18
+        title: qsTr("Secret finding")
+        onClosed: finding = null
+
+        background: FluxModalBackground {}
+
+        header: FluxModalHeader {
+            iconName: "lock"
+            titleText: findingDialog.title
+            onCloseRequested: findingDialog.close()
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            Text {
+                objectName: "secretFindingLocation"
+                Layout.fillWidth: true
+                text: {
+                    const finding = findingDialog.finding;
+                    if (!finding) return "";
+                    if (!finding.startLine) return finding.file;
+                    const lines = finding.endLine > finding.startLine
+                        ? finding.startLine + "–" + finding.endLine : String(finding.startLine);
+                    return finding.file + ":" + lines;
+                }
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                color: root.theme.accentCyan
+            }
+
+            Text {
+                objectName: "secretFindingCommit"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: findingDialog.finding && findingDialog.finding.commit
+                    ? qsTr("Commit %1").arg(findingDialog.finding.commit) : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                color: root.theme.textSecondary
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: findingDialog.finding ? findingDialog.finding.ruleId : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                color: root.theme.textSecondary
+            }
+
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+
+                TextArea {
+                    objectName: "secretFindingExcerpt"
+                    text: {
+                        const finding = findingDialog.finding;
+                        if (!finding) return "";
+                        return finding.matchedText || finding.secretPreview || qsTr("No excerpt available.");
+                    }
+                    textFormat: TextEdit.PlainText
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    color: root.theme.textPrimary
+                    font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
+                }
+            }
+        }
+
+        footer: FluxModalFooter {
+            Item { Layout.fillWidth: true }
+            FluxActionButton {
+                text: qsTr("Close")
+                Layout.preferredHeight: 34
+                onClicked: findingDialog.close()
             }
         }
     }

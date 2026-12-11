@@ -6587,6 +6587,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Trascorso: %1 / %2</translation>
     </message>
     <message>
+        <source>Inspect</source>
+        <translation>Ispeziona</translation>
+    </message>
+    <message>
+        <source>Secret finding</source>
+        <translation>Dettagli della segnalazione</translation>
+    </message>
+    <message>
+        <source>Commit %1</source>
+        <translation>Commit %1</translation>
+    </message>
+    <message>
+        <source>No excerpt available.</source>
+        <translation>Nessun estratto disponibile.</translation>
+    </message>
+    <message>
         <location line="+8"/>
         <source>Close</source>
         <translation>Chiudi</translation>

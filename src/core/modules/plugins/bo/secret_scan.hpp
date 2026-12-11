@@ -67,6 +67,7 @@ namespace gf::plugins::bo
         std::string author;
         std::string date;
         double entropy = 0.0;
+        std::string matchedText; // The scan's source excerpt, with the detected value masked by default
 
         [[nodiscard]] bool operator==(const SecretFinding&) const = default;
     };

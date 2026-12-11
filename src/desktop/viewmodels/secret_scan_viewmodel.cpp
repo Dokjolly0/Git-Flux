@@ -221,8 +221,12 @@ namespace gf::desktop
     void SecretScanViewModel::setRedactSecrets(const bool redact)
     {
         if (m_redactSecrets == redact) return;
+        if (m_isScanning) cancel();
         m_redactSecrets = redact;
+        clearReportState();
         emit optionsChanged();
+        emit stateChanged();
+        emit viewDataChanged();
     }
 
     void SecretScanViewModel::setRespectGitIgnore(const bool respect)
@@ -291,8 +295,8 @@ namespace gf::desktop
             row[QStringLiteral("startLine")] = static_cast<qint64>(f.startLine);
             row[QStringLiteral("endLine")] = static_cast<qint64>(f.endLine);
             row[QStringLiteral("secretPreview")] = QString::fromStdString(f.secretPreview);
-            const QString fullCommit = QString::fromStdString(f.commit);
-            row[QStringLiteral("commit")] = fullCommit.size() > 8 ? fullCommit.left(8) : fullCommit;
+            row[QStringLiteral("matchedText")] = QString::fromStdString(f.matchedText);
+            row[QStringLiteral("commit")] = QString::fromStdString(f.commit);
             row[QStringLiteral("author")] = QString::fromStdString(f.author);
             row[QStringLiteral("date")] = QString::fromStdString(f.date);
             row[QStringLiteral("entropy")] = f.entropy;
