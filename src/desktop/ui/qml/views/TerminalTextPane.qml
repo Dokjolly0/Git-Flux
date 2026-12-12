@@ -116,7 +116,7 @@ Flickable {
         selectionColor: flickRoot.fluxTheme.selectionBg
         selectedTextColor: flickRoot.fluxTheme.selectionText
         font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-        font.pixelSize: 12
+        font.pixelSize: flickRoot.terminalVm ? flickRoot.terminalVm.fontSize : 12
 
         MouseArea {
             anchors.fill: parent

@@ -280,6 +280,13 @@ namespace gf::desktop
         cursor.endEditBlock();
     }
 
+    void TerminalOutputListModel::setMaxLines(const int maxLines)
+    {
+        if (maxLines <= 0 || maxLines == m_maxLines) return;
+        m_maxLines = maxLines;
+        trimIfNeeded();
+    }
+
     void TerminalOutputListModel::trimIfNeeded()
     {
         if (!m_dropOldest || static_cast<int>(m_entries.size()) <= m_maxLines) return;

@@ -46,6 +46,10 @@ namespace gf::desktop
                                          bool dropOldest = true);
         ~TerminalOutputListModel() override;
 
+        /// Lines kept before the oldest are dropped (models that drop the oldest only); a lower limit trims now.
+        void setMaxLines(int maxLines);
+        [[nodiscard]] int maxLines() const noexcept { return m_maxLines; }
+
         [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
         [[nodiscard]] QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
         [[nodiscard]] QHash<int, QByteArray> roleNames() const override;

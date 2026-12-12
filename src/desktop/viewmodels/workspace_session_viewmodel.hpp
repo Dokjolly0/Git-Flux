@@ -247,6 +247,8 @@ namespace gf::desktop
         /// Activates the tab of repoId, if open.
         void activateRepository(const QString& repoId);
         void addTabInternal(const QString& repoId, const QString& name, const QString& path);
+        /// After an open: shows the terminal when a tab was added and the terminal settings ask for it.
+        void revealTerminalForNewTabs();
         /// Stops the watcher and the terminals of a tab that is about to be removed.
         void releaseTabResources(const SessionTabItem& tab);
         /// Records repositories the user closed, as one entry of the reopen history.
@@ -290,6 +292,10 @@ namespace gf::desktop
         QString m_lastSavedWorkspaceTabs; // same for the workspace's own memory (workspace, tabs, active tab)
         int m_activeTabIndex = -1;
         bool m_isRebaseInProgress{false};
+        // A repository was opened in a new tab: the terminal follows the "open on repository open" preference
+        // once the tab is active. Not set while the last session is restored at startup.
+        bool m_tabAddedSinceReveal{false};
+        bool m_restoringSession{false};
         QString m_currentGroupName;
         QString m_currentGroupColor;
         QString m_currentWorkspaceId;

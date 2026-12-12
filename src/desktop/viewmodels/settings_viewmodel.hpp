@@ -68,11 +68,34 @@ namespace gf::desktop
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
         Q_PROPERTY(int tabNumberDelayMs READ tabNumberDelayMs WRITE setTabNumberDelayMs NOTIFY tabNumberDelayMsChanged)
+        // Integrated terminal (TerminalSettings): every property notifies terminalSettingsChanged.
+        // "hidden" | "restore" | "open": whether the terminal is shown at startup
+        Q_PROPERTY(QString terminalStartupMode READ terminalStartupMode WRITE setTerminalStartupMode
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(bool terminalOpenOnRepositoryOpen READ terminalOpenOnRepositoryOpen
+                       WRITE setTerminalOpenOnRepositoryOpen NOTIFY terminalSettingsChanged)
+        // Id of a detected shell; "" = the first one detected
+        Q_PROPERTY(QString terminalDefaultShell READ terminalDefaultShell WRITE setTerminalDefaultShell
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(int terminalFontSize READ terminalFontSize WRITE setTerminalFontSize NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(bool terminalPagerEnabled READ terminalPagerEnabled WRITE setTerminalPagerEnabled
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(int terminalPagerThreshold READ terminalPagerThreshold WRITE setTerminalPagerThreshold
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(int terminalScrollbackLines READ terminalScrollbackLines WRITE setTerminalScrollbackLines
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(bool terminalInlineSuggestions READ terminalInlineSuggestions WRITE setTerminalInlineSuggestions
+                       NOTIFY terminalSettingsChanged)
+        Q_PROPERTY(bool terminalSmartEnter READ terminalSmartEnter WRITE setTerminalSmartEnter
+                       NOTIFY terminalSettingsChanged)
         Q_PROPERTY(bool terminalHistoryEnabled READ terminalHistoryEnabled WRITE setTerminalHistoryEnabled
-                       NOTIFY terminalHistoryEnabledChanged)
+                       NOTIFY terminalSettingsChanged)
         // 0 = unlimited
         Q_PROPERTY(int terminalHistoryMaxEntries READ terminalHistoryMaxEntries WRITE setTerminalHistoryMaxEntries
-                       NOTIFY terminalHistoryMaxEntriesChanged)
+                       NOTIFY terminalSettingsChanged)
+        // Limits of the numeric terminal settings: {fontSize, pagerThreshold, scrollbackLines, historyMaxEntries},
+        // each a map {min, max, default}
+        Q_PROPERTY(QVariantMap terminalLimits READ terminalLimits CONSTANT)
         // Keyboard shortcut customizations: command id -> stored keys (FluxShortcutCatalog's format). Edited
         // through the FluxShortcuts singleton, which validates the keys and follows this property.
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
@@ -99,8 +122,22 @@ namespace gf::desktop
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
         [[nodiscard]] bool onlineAvatarLookup() const noexcept { return m_settings.onlineAvatarLookup; }
-        [[nodiscard]] bool terminalHistoryEnabled() const noexcept { return m_settings.terminalHistoryEnabled; }
-        [[nodiscard]] int terminalHistoryMaxEntries() const noexcept { return m_settings.terminalHistoryMaxEntries; }
+        [[nodiscard]] const gf::settings::bo::TerminalSettings& terminalSettings() const noexcept
+        {
+            return m_settings.terminal;
+        }
+        [[nodiscard]] QString terminalStartupMode() const;
+        [[nodiscard]] bool terminalOpenOnRepositoryOpen() const noexcept { return m_settings.terminal.openOnRepositoryOpen; }
+        [[nodiscard]] QString terminalDefaultShell() const;
+        [[nodiscard]] int terminalFontSize() const noexcept { return m_settings.terminal.fontSize; }
+        [[nodiscard]] bool terminalPagerEnabled() const noexcept { return m_settings.terminal.pagerEnabled; }
+        [[nodiscard]] int terminalPagerThreshold() const noexcept { return m_settings.terminal.pagerThreshold; }
+        [[nodiscard]] int terminalScrollbackLines() const noexcept { return m_settings.terminal.scrollbackLines; }
+        [[nodiscard]] bool terminalInlineSuggestions() const noexcept { return m_settings.terminal.inlineSuggestions; }
+        [[nodiscard]] bool terminalSmartEnter() const noexcept { return m_settings.terminal.smartEnter; }
+        [[nodiscard]] bool terminalHistoryEnabled() const noexcept { return m_settings.terminal.historyEnabled; }
+        [[nodiscard]] int terminalHistoryMaxEntries() const noexcept { return m_settings.terminal.historyMaxEntries; }
+        [[nodiscard]] static QVariantMap terminalLimits();
         [[nodiscard]] QString diffSidebarSide() const
         {
             return m_settings.diffSidebarOnRight ? QStringLiteral("right") : QStringLiteral("left");
@@ -132,6 +169,17 @@ namespace gf::desktop
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
         void setOnlineAvatarLookup(bool enabled);
+        /// Unknown modes are ignored.
+        void setTerminalStartupMode(const QString& mode);
+        void setTerminalOpenOnRepositoryOpen(bool enabled);
+        void setTerminalDefaultShell(const QString& shellId);
+        /// The numbers are clamped to their limits (see terminalLimits); 0 history entries means unlimited.
+        void setTerminalFontSize(int size);
+        void setTerminalPagerEnabled(bool enabled);
+        void setTerminalPagerThreshold(int lines);
+        void setTerminalScrollbackLines(int lines);
+        void setTerminalInlineSuggestions(bool enabled);
+        void setTerminalSmartEnter(bool enabled);
         void setTerminalHistoryEnabled(bool enabled);
         void setTerminalHistoryMaxEntries(int entries);
         /// Values other than "left" / "right" are ignored.
@@ -162,8 +210,7 @@ namespace gf::desktop
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
         void onlineAvatarLookupChanged(bool enabled);
-        void terminalHistoryEnabledChanged(bool enabled);
-        void terminalHistoryMaxEntriesChanged(int entries);
+        void terminalSettingsChanged();
         void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
@@ -174,6 +221,9 @@ namespace gf::desktop
         /// Applies a service result: on failure records the error and returns false.
         bool report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result);
         void setHomeColumnVisible(gf::settings::bo::HomeColumn column, bool visible);
+        /// Applies `change` to a copy of the terminal settings and saves it when the result differs.
+        template <typename Change>
+        void updateTerminal(Change&& change);
 
         const gf::settings::bl::SettingsService& m_service;
         gf::settings::bo::AppSettings m_settings;

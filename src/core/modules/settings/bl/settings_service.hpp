@@ -69,9 +69,9 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
 
-        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminalHistoryEnabled(bool enabled) const;
-        /// 0 means unlimited; positive values are clamped to [kMinTerminalHistoryMaxEntries, kMaxTerminalHistoryMaxEntries].
-        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminalHistoryMaxEntries(int entries) const;
+        /// Every terminal preference at once; numbers are clamped to their limits and only the values that
+        /// differ from the stored ones are written.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminal(const bo::TerminalSettings& terminal) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
         [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;
 

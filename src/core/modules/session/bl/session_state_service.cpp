@@ -162,6 +162,8 @@ namespace gf::session::bl
         appendEntry(out, "window.maximized", layout.window.maximized ? "true" : "false");
         appendEntry(out, "inspector.width", std::to_string(bo::clampInspectorWidth(layout.inspectorWidth)));
         appendEntry(out, "terminal.height", std::to_string(bo::clampTerminalHeight(layout.terminalHeight)));
+        appendEntry(out, "terminal.visible", layout.terminalVisible ? "true" : "false");
+        appendEntry(out, "terminal.maximized", layout.terminalMaximized ? "true" : "false");
         appendEntry(out, "diff_sidebar.width", std::to_string(bo::clampDiffSidebarWidth(layout.diffSidebarWidth)));
         appendEntry(out, "diff_sidebar.list_permille",
                     std::to_string(bo::clampDiffSidebarListPermille(layout.diffSidebarListPermille)));
@@ -178,6 +180,14 @@ namespace gf::session::bl
             if (key == "window.maximized")
             {
                 window.maximized = value == "true";
+            }
+            else if (key == "terminal.visible")
+            {
+                layout.terminalVisible = value == "true";
+            }
+            else if (key == "terminal.maximized")
+            {
+                layout.terminalMaximized = value == "true";
             }
             else if (!number)
             {

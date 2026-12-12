@@ -25,6 +25,16 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
+    // Integrated terminal (TerminalSettings)
+    inline constexpr std::string_view kTerminalStartupMode = "terminal.startup_mode"; // hidden | restore | open
+    inline constexpr std::string_view kTerminalOpenOnRepositoryOpen = "terminal.open_on_repository_open";
+    inline constexpr std::string_view kTerminalDefaultShell = "terminal.default_shell"; // "" = first detected
+    inline constexpr std::string_view kTerminalFontSize = "terminal.font_size";
+    inline constexpr std::string_view kTerminalPagerEnabled = "terminal.pager_enabled";
+    inline constexpr std::string_view kTerminalPagerThreshold = "terminal.pager_threshold";
+    inline constexpr std::string_view kTerminalScrollbackLines = "terminal.scrollback_lines";
+    inline constexpr std::string_view kTerminalInlineSuggestions = "terminal.inline_suggestions";
+    inline constexpr std::string_view kTerminalSmartEnter = "terminal.smart_enter";
     inline constexpr std::string_view kTerminalHistoryEnabled = "terminal.history_enabled";
     inline constexpr std::string_view kTerminalHistoryMaxEntries = "terminal.history_max_entries";
 

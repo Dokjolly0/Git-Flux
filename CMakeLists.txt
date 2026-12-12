@@ -373,6 +373,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_session_viewmodel.cpp
             src/desktop/viewmodels/terminal_session_execution.cpp
             src/desktop/viewmodels/terminal_session_history.cpp
+            src/desktop/viewmodels/terminal_startup.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/theme/flux_icon_provider.cpp
             src/desktop/qml/circular_avatar_mask_item.cpp
@@ -904,6 +905,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/support/qt_app_cleanup_listener.cpp
                 tests/unit/terminal_session_viewmodel_unit_tests.cpp
                 tests/unit/terminal_history_viewmodel_unit_tests.cpp
+                tests/unit/terminal_preferences_unit_tests.cpp
                 tests/unit/terminal_dock_input_unit_tests.cpp
                 tests/unit/terminal_dock_tabs_unit_tests.cpp
                 tests/unit/terminal_dock_feedback_unit_tests.cpp

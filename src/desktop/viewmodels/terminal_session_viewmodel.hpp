@@ -3,6 +3,8 @@
 #include "desktop/viewmodels/terminal_completion_list_model.hpp"
 #include "desktop/viewmodels/terminal_output_list_model.hpp"
 
+#include "core/modules/settings/bo/terminal_settings.hpp"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -61,6 +63,8 @@ namespace gf::desktop
         Q_PROPERTY(TerminalCompletionListModel* completionModel READ completionModel CONSTANT)
         Q_PROPERTY(bool isVisible READ isVisible WRITE setIsVisible NOTIFY visibilityChanged)
         Q_PROPERTY(bool isMaximized READ isMaximized WRITE setIsMaximized NOTIFY maximizedChanged)
+        // Pixel size of the output and prompt text (terminal settings)
+        Q_PROPERTY(int fontSize READ fontSize NOTIFY fontSizeChanged)
         Q_PROPERTY(bool isRunning READ isRunning NOTIFY runningStateChanged)
         Q_PROPERTY(bool isPasswordPrompt READ isPasswordPrompt NOTIFY runningStateChanged)
         Q_PROPERTY(bool anyTabRunning READ anyTabRunning NOTIFY runningStateChanged)
@@ -121,6 +125,14 @@ namespace gf::desktop
         void setIsVisible(bool visible);
 
         [[nodiscard]] bool isMaximized() const noexcept { return m_isMaximized; }
+        [[nodiscard]] int fontSize() const noexcept { return m_fontSize; }
+
+        /// Applies the terminal preferences: default shell of new tabs, font size, pager, lines kept per tab,
+        /// inline suggestions, Enter on unfinished commands and history saving. The opening preferences are
+        /// the bootstrap's and the workspace session's business.
+        void applySettings(const gf::settings::bo::TerminalSettings& settings);
+        /// Shell id new tabs use: the preferred one when it was detected, else the first detected one.
+        [[nodiscard]] QString defaultShellId() const;
         void setIsMaximized(bool maximized);
 
         [[nodiscard]] bool isRunning() const noexcept;
@@ -203,6 +215,7 @@ namespace gf::desktop
         void activeBranchChanged();
         void visibilityChanged();
         void maximizedChanged();
+        void fontSizeChanged();
         void runningStateChanged();
         void pagerStateChanged();
         void completionsChanged();
@@ -268,6 +281,15 @@ namespace gf::desktop
 
         bool m_isVisible = false;
         bool m_isMaximized = false;
+
+        // Terminal preferences (applySettings); the defaults match the settings' defaults
+        QString m_preferredShellId;
+        int m_fontSize = gf::settings::bo::kDefaultTerminalFontSize;
+        bool m_pagerEnabled = true;
+        int m_pagerThreshold = gf::settings::bo::kDefaultTerminalPagerThreshold;
+        int m_scrollbackLines = gf::settings::bo::kDefaultTerminalScrollbackLines;
+        bool m_inlineSuggestions = true;
+        bool m_smartEnter = true;
         int m_nextTabId = 1;
 
         // Autocomplete state

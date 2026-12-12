@@ -782,11 +782,14 @@ namespace gf::infra::terminal
                 std::error_code ec;
                 if (!p.empty() && std::filesystem::exists(p, ec))
                 {
+                    // Ids name the shell for tabs and settings: one per name, the first path found wins
+                    // (/bin/zsh and /usr/bin/zsh are the same shell, often the same file)
+                    const std::string id = core::pathToUtf8(p.filename());
                     for (const auto& existing : shells)
                     {
-                        if (existing.executablePath == p) return;
+                        if (existing.executablePath == p || existing.id == id) return;
                     }
-                    shells.push_back({tbo::TerminalShellKind::PosixShell, core::pathToUtf8(p.filename()), label, p});
+                    shells.push_back({tbo::TerminalShellKind::PosixShell, id, label, p});
                 }
             };
             if (const char* envShell = std::getenv("SHELL"); envShell && *envShell)

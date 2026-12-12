@@ -442,7 +442,8 @@ namespace gf::desktop
         QString fullHistoryCmd;
         if (!inputText.isEmpty() && clampedCursor == static_cast<int>(inputText.size()))
         {
-            if (const auto* bucket = activeBucket())
+            const auto* bucket = m_inlineSuggestions ? activeBucket() : nullptr;
+            if (bucket)
             {
                 for (qsizetype i = bucket->history.size() - 1; i >= 0; --i)
                 {

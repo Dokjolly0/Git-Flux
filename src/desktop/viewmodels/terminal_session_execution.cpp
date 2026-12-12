@@ -229,7 +229,7 @@ namespace gf::desktop
             if (t->activeCommandCanPage)
             {
                 const int pagedCount = t->pagerModel->count();
-                if (!t->pagerActive && !closedEarly && pagedCount <= kTerminalPagerLineThreshold)
+                if (!t->pagerActive && !closedEarly && pagedCount <= m_pagerThreshold)
                 {
                     t->pagerModel->copyLinesTo(*t->outputModel);
                     t->pagerModel->clear();
@@ -287,7 +287,7 @@ namespace gf::desktop
                                                          const int headerId,
                                                          const QString& trimmed)
     {
-        const bool canPage = shouldPaginateCommand(trimmed.toStdString());
+        const bool canPage = m_pagerEnabled && shouldPaginateCommand(trimmed.toStdString());
 
         tab.isRunning = true;
         tab.isPasswordPrompt = false;
@@ -403,6 +403,7 @@ namespace gf::desktop
     bool TerminalSessionViewModel::needsContinuation(const QString& commandLine) const
     {
         using gf::terminal::bo::TerminalShellKind;
+        if (!m_smartEnter) return false;
         const auto* tab = activeTab();
         TerminalShellKind kind = tab ? gf::terminal::bo::shellKindFromId(tab->shellId.toStdString())
                                      : TerminalShellKind::Auto;
@@ -540,7 +541,7 @@ namespace gf::desktop
 
         if (routeToPager)
         {
-            if (!tab.pagerActive && tab.pagerModel->count() > kTerminalPagerLineThreshold)
+            if (!tab.pagerActive && tab.pagerModel->count() > m_pagerThreshold)
             {
                 tab.pagerActive = true;
             }

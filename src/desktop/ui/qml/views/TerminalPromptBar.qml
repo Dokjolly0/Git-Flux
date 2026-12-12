@@ -18,6 +18,9 @@ Rectangle {
 
     signal tabShortcutRequested(var keyEvent)
 
+    // Text size of the command and of what sits on its first line (terminal settings)
+    readonly property int fontSize: promptBar.terminalVm ? promptBar.terminalVm.fontSize : 12
+
     readonly property bool isStdinMode: Boolean(promptBar.terminalVm && promptBar.terminalVm.isRunning)
     readonly property bool isPasswordMode: Boolean(promptBar.terminalVm && promptBar.terminalVm.isRunning && promptBar.terminalVm.isPasswordPrompt)
     readonly property alias cmdInput: cmdInput
@@ -117,7 +120,7 @@ Rectangle {
                 : "repo"
             color: promptBar.effectiveActiveAccent
             font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-            font.pixelSize: 12
+            font.pixelSize: promptBar.fontSize
             font.bold: true
         }
 
@@ -212,7 +215,7 @@ Rectangle {
                         : qsTr("Type a Git command (e.g. git c...) or shell — Tab completes, %1 suggests").arg(FluxShortcuts.labels["terminal.suggest"]))
                 color: promptBar.isStdinMode ? promptBar.theme.warningText : promptBar.theme.textPlaceholder
                 font.family: cmdInput.font.family
-                font.pixelSize: 12
+                font.pixelSize: promptBar.fontSize
                 elide: Text.ElideRight
                 width: parent.width
             }
@@ -310,7 +313,7 @@ Rectangle {
                         ? (Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase)
                         : (Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase)
                     font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
-                    font.pixelSize: 12
+                    font.pixelSize: promptBar.fontSize
                     selectByMouse: !promptBar.isPasswordMode
 
                     onCursorRectangleChanged: inputFlick.ensureVisible(cursorRectangle)

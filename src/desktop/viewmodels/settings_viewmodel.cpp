@@ -199,21 +199,105 @@ namespace gf::desktop
         emit onlineAvatarLookupChanged(enabled);
     }
 
+    template <typename Change>
+    void SettingsViewModel::updateTerminal(Change&& change)
+    {
+        bo::TerminalSettings next = m_settings.terminal;
+        change(next);
+        next = next.normalized();
+        if (next == m_settings.terminal) return;
+        if (!report(m_service.setTerminal(next))) return;
+        m_settings.terminal = std::move(next);
+        emit terminalSettingsChanged();
+    }
+
+    QString SettingsViewModel::terminalStartupMode() const
+    {
+        return QString::fromUtf8(bo::toCode(m_settings.terminal.startupMode));
+    }
+
+    QString SettingsViewModel::terminalDefaultShell() const
+    {
+        return QString::fromStdString(m_settings.terminal.defaultShell);
+    }
+
+    QVariantMap SettingsViewModel::terminalLimits()
+    {
+        const auto limits = [](const int min, const int max, const int def)
+        {
+            return QVariantMap{{QStringLiteral("min"), min}, {QStringLiteral("max"), max},
+                               {QStringLiteral("default"), def}};
+        };
+        return {
+            {QStringLiteral("fontSize"),
+             limits(bo::kMinTerminalFontSize, bo::kMaxTerminalFontSize, bo::kDefaultTerminalFontSize)},
+            {QStringLiteral("pagerThreshold"),
+             limits(bo::kMinTerminalPagerThreshold, bo::kMaxTerminalPagerThreshold,
+                    bo::kDefaultTerminalPagerThreshold)},
+            {QStringLiteral("scrollbackLines"),
+             limits(bo::kMinTerminalScrollbackLines, bo::kMaxTerminalScrollbackLines,
+                    bo::kDefaultTerminalScrollbackLines)},
+            {QStringLiteral("historyMaxEntries"),
+             limits(bo::kMinTerminalHistoryMaxEntries, bo::kMaxTerminalHistoryMaxEntries,
+                    bo::kDefaultTerminalHistoryMaxEntries)},
+        };
+    }
+
+    void SettingsViewModel::setTerminalStartupMode(const QString& mode)
+    {
+        const auto parsed = bo::parseTerminalStartupMode(mode.toStdString());
+        if (!parsed) return;
+        updateTerminal([&](bo::TerminalSettings& t) { t.startupMode = *parsed; });
+    }
+
+    void SettingsViewModel::setTerminalOpenOnRepositoryOpen(const bool enabled)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.openOnRepositoryOpen = enabled; });
+    }
+
+    void SettingsViewModel::setTerminalDefaultShell(const QString& shellId)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.defaultShell = shellId.trimmed().toStdString(); });
+    }
+
+    void SettingsViewModel::setTerminalFontSize(const int size)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.fontSize = size; });
+    }
+
+    void SettingsViewModel::setTerminalPagerEnabled(const bool enabled)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.pagerEnabled = enabled; });
+    }
+
+    void SettingsViewModel::setTerminalPagerThreshold(const int lines)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.pagerThreshold = lines; });
+    }
+
+    void SettingsViewModel::setTerminalScrollbackLines(const int lines)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.scrollbackLines = lines; });
+    }
+
+    void SettingsViewModel::setTerminalInlineSuggestions(const bool enabled)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.inlineSuggestions = enabled; });
+    }
+
+    void SettingsViewModel::setTerminalSmartEnter(const bool enabled)
+    {
+        updateTerminal([&](bo::TerminalSettings& t) { t.smartEnter = enabled; });
+    }
+
     void SettingsViewModel::setTerminalHistoryEnabled(const bool enabled)
     {
-        if (enabled == m_settings.terminalHistoryEnabled) return;
-        if (!report(m_service.setTerminalHistoryEnabled(enabled))) return;
-        m_settings.terminalHistoryEnabled = enabled;
-        emit terminalHistoryEnabledChanged(enabled);
+        updateTerminal([&](bo::TerminalSettings& t) { t.historyEnabled = enabled; });
     }
 
     void SettingsViewModel::setTerminalHistoryMaxEntries(const int entries)
     {
-        const int clamped = bo::clampTerminalHistoryMaxEntries(entries);
-        if (clamped == m_settings.terminalHistoryMaxEntries) return;
-        if (!report(m_service.setTerminalHistoryMaxEntries(clamped))) return;
-        m_settings.terminalHistoryMaxEntries = clamped;
-        emit terminalHistoryMaxEntriesChanged(clamped);
+        updateTerminal([&](bo::TerminalSettings& t) { t.historyMaxEntries = entries; });
     }
 
     void SettingsViewModel::setDiffSidebarSide(const QString& side)

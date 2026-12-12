@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../themes"
 
-// Terminal area: what the integrated terminal remembers between sessions.
+// Terminal area: when the integrated terminal opens, its shell, look and behaviour, and the command history.
 ColumnLayout {
     id: page
 
@@ -13,6 +13,55 @@ ColumnLayout {
     property var terminalVm: typeof terminalSessionVm !== "undefined" ? terminalSessionVm : null
     property bool customLimitExpanded: false
     property bool clearArmed: false
+
+    readonly property var limits: page.settingsVm ? page.settingsVm.terminalLimits : ({})
+    // Shells the terminal detected on this computer, after "Automatic" (the first one detected)
+    readonly property var shellOptions: {
+        const options = [{ value: "", label: qsTr("Automatic") }];
+        const shells = page.terminalVm ? page.terminalVm.availableShells : [];
+        for (let i = 0; i < shells.length; ++i) {
+            options.push({ value: shells[i].id, label: shells[i].displayName });
+        }
+        // A preferred shell that is not installed here any more stays visible (new tabs use "Automatic")
+        const current = page.settingsVm ? page.settingsVm.terminalDefaultShell : "";
+        if (current.length > 0 && !options.some(function (o) { return o.value === current; })) {
+            options.push({ value: current, label: qsTr("%1 (not found)").arg(current) });
+        }
+        return options;
+    }
+
+    function limit(name, key, fallback) {
+        const entry = page.limits[name];
+        return entry !== undefined ? entry[key] : fallback;
+    }
+
+    // Number setting edited as text: clamped to [minimum, maximum] when editing ends, reset if not a number
+    component IntSettingField: FluxTextField {
+        id: field
+        property int value: 0
+        property int minimum: 0
+        property int maximum: 0
+        signal committed(int value)
+
+        Layout.preferredWidth: 110
+        // Only digits; the range is checked on commit (a validator range would block editingFinished)
+        validator: IntValidator { bottom: 0 }
+        onEditingFinished: {
+            const parsed = parseInt(text.trim(), 10);
+            if (isNaN(parsed)) {
+                text = String(field.value);
+                return;
+            }
+            const clamped = Math.max(field.minimum, Math.min(field.maximum, parsed));
+            text = String(clamped);
+            if (clamped !== field.value) field.committed(clamped);
+        }
+
+        Binding on text {
+            value: String(field.value)
+            when: !field.activeFocus
+        }
+    }
 
     readonly property bool historyEnabled: page.settingsVm ? page.settingsVm.terminalHistoryEnabled : true
     readonly property int currentMaxEntries: page.settingsVm ? page.settingsVm.terminalHistoryMaxEntries : 10000
@@ -35,6 +84,166 @@ ColumnLayout {
     }
 
     spacing: 20
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Opening")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("At startup")
+            description: qsTr("Whether the terminal is shown when GitFlux starts. \"As last time\" reopens it only "
+                              + "if it was open when GitFlux was closed, maximized or not.")
+
+            FluxSegmentedControl {
+                objectName: "terminalStartupModeControl"
+                options: [
+                    { value: "hidden", label: qsTr("Closed") },
+                    { value: "restore", label: qsTr("As last time") },
+                    { value: "open", label: qsTr("Open") }
+                ]
+                currentValue: page.settingsVm ? page.settingsVm.terminalStartupMode : "hidden"
+                onActivated: function (value) {
+                    if (page.settingsVm) page.settingsVm.terminalStartupMode = value;
+                }
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("When opening a repository")
+            description: qsTr("Shows the terminal when you open a repository, group or workspace in new tabs. "
+                              + "Switching between open tabs leaves it as it is.")
+
+            FluxCheckBox {
+                objectName: "terminalOpenOnRepositoryCheck"
+                text: qsTr("Open the terminal")
+                checked: page.settingsVm ? page.settingsVm.terminalOpenOnRepositoryOpen : false
+                onToggled: if (page.settingsVm) page.settingsVm.terminalOpenOnRepositoryOpen = checked
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Shell")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Default shell")
+            description: qsTr("Shell of new terminal tabs. Open tabs keep theirs; the tab menu changes it for one tab.")
+
+            FluxSegmentedControl {
+                objectName: "terminalDefaultShellControl"
+                options: page.shellOptions
+                currentValue: page.settingsVm ? page.settingsVm.terminalDefaultShell : ""
+                onActivated: function (value) {
+                    if (page.settingsVm) page.settingsVm.terminalDefaultShell = value;
+                }
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Appearance")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Font size")
+            description: qsTr("Size of the terminal output and of the command line, in pixels (%1 – %2).")
+                .arg(page.limit("fontSize", "min", 9)).arg(page.limit("fontSize", "max", 20))
+
+            IntSettingField {
+                objectName: "terminalFontSizeField"
+                Layout.preferredWidth: 70
+                value: page.settingsVm ? page.settingsVm.terminalFontSize : 12
+                minimum: page.limit("fontSize", "min", 9)
+                maximum: page.limit("fontSize", "max", 20)
+                onCommitted: function (value) { page.settingsVm.terminalFontSize = value; }
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Behaviour")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Built-in pager")
+            description: qsTr("Long output of commands such as git log, git diff or git show opens in a scrollable "
+                              + "pager (q closes it) instead of filling the terminal.")
+
+            FluxCheckBox {
+                objectName: "terminalPagerEnabledCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.terminalPagerEnabled : true
+                onToggled: if (page.settingsVm) page.settingsVm.terminalPagerEnabled = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            enabled: page.settingsVm ? page.settingsVm.terminalPagerEnabled : true
+            opacity: enabled ? 1.0 : 0.5
+            title: qsTr("Open the pager after")
+            description: qsTr("Lines of output past which the pager opens (%1 – %2).")
+                .arg(page.limit("pagerThreshold", "min", 5)).arg(page.limit("pagerThreshold", "max", 1000))
+
+            IntSettingField {
+                objectName: "terminalPagerThresholdField"
+                Layout.preferredWidth: 80
+                value: page.settingsVm ? page.settingsVm.terminalPagerThreshold : 28
+                minimum: page.limit("pagerThreshold", "min", 5)
+                maximum: page.limit("pagerThreshold", "max", 1000)
+                onCommitted: function (value) { page.settingsVm.terminalPagerThreshold = value; }
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Lines kept per tab")
+            description: qsTr("Output lines each terminal tab keeps; the oldest are removed past it (%1 – %2).")
+                .arg(page.limit("scrollbackLines", "min", 500)).arg(page.limit("scrollbackLines", "max", 100000))
+
+            IntSettingField {
+                objectName: "terminalScrollbackField"
+                value: page.settingsVm ? page.settingsVm.terminalScrollbackLines : 5000
+                minimum: page.limit("scrollbackLines", "min", 500)
+                maximum: page.limit("scrollbackLines", "max", 100000)
+                onCommitted: function (value) { page.settingsVm.terminalScrollbackLines = value; }
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Inline suggestions")
+            description: qsTr("While you type, shows in grey the most recent matching command of the history; "
+                              + "Right arrow accepts it.")
+
+            FluxCheckBox {
+                objectName: "terminalInlineSuggestionsCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.terminalInlineSuggestions : true
+                onToggled: if (page.settingsVm) page.settingsVm.terminalInlineSuggestions = checked
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Continue unfinished commands")
+            description: qsTr("Enter starts a new line when the command is not finished yet: a trailing \\, an "
+                              + "open quote or a trailing && or |. Ctrl+Enter always runs the command.")
+
+            FluxCheckBox {
+                objectName: "terminalSmartEnterCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.terminalSmartEnter : true
+                onToggled: if (page.settingsVm) page.settingsVm.terminalSmartEnter = checked
+            }
+        }
+    }
 
     SettingsSection {
         Layout.fillWidth: true

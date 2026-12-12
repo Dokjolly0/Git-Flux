@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
+#include <QScopeGuard>
 
 #include <filesystem>
 #include <system_error>
@@ -87,6 +88,7 @@ namespace gf::desktop
                 setActiveTabIndex(firstNewIndex);
             }
         }
+        revealTerminalForNewTabs();
     }
 
     void WorkspaceSessionViewModel::openGroup(const QString& groupName,
@@ -190,6 +192,7 @@ namespace gf::desktop
             }
         }
         setActiveTabIndex(targetIndex);
+        revealTerminalForNewTabs();
     }
 
     QStringList WorkspaceSessionViewModel::workspaceTabsToRestore(const QString& workspaceId,
@@ -281,6 +284,9 @@ namespace gf::desktop
             return false;
         }
         const auto& saved = *savedRes;
+        // The terminal's startup preference decides whether it is shown, not "open on repository open"
+        m_restoringSession = true;
+        const auto restoring = qScopeGuard([this] { m_restoringSession = false; });
 
         QStringList repoIds;
         for (const auto& id : saved.openRepositoryIds)

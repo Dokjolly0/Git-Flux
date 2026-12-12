@@ -178,6 +178,9 @@ TEST_CASE("Settings Terminal page turns history saving off and changes the limit
 {
     SettingsUiFixture fx;
     auto* page = fx.createPage("SettingsTerminalPage.qml");
+    // The whole page on screen: the controls are clicked where they really are
+    fx.window.resize(760, 2000);
+    page->setHeight(1950);
     auto& terminalVm = fx.bootstrap.terminalViewModel();
     CHECK(fx.vm().terminalHistoryEnabled());
     CHECK(terminalVm.historyPersistenceEnabled());
@@ -186,7 +189,7 @@ TEST_CASE("Settings Terminal page turns history saving off and changes the limit
     REQUIRE(enabledCheck != nullptr);
     SettingsUiFixture::click(fx.window, enabledCheck);
     CHECK_FALSE(fx.vm().terminalHistoryEnabled());
-    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->terminalHistoryEnabled);
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->terminal.historyEnabled);
     CHECK_FALSE(terminalVm.historyPersistenceEnabled());
 
     SettingsUiFixture::click(fx.window, enabledCheck);
@@ -196,7 +199,75 @@ TEST_CASE("Settings Terminal page turns history saving off and changes the limit
     REQUIRE(unlimited != nullptr);
     SettingsUiFixture::click(fx.window, unlimited);
     CHECK(fx.vm().terminalHistoryMaxEntries() == 0);
-    CHECK(fx.bootstrap.settingsService().loadAll()->terminalHistoryMaxEntries == 0);
+    CHECK(fx.bootstrap.settingsService().loadAll()->terminal.historyMaxEntries == 0);
+}
+
+TEST_CASE("Settings Terminal page edits opening, shell, appearance and behaviour", "[unit][settings][qml][terminal]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsTerminalPage.qml");
+    // The whole page on screen: the controls are clicked where they really are
+    fx.window.resize(760, 2000);
+    page->setHeight(1950);
+    auto& terminalVm = fx.bootstrap.terminalViewModel();
+    const auto stored = [&fx] { return fx.bootstrap.settingsService().loadAll()->terminal; };
+
+    // Opening
+    auto* asLastTime = findItemByText(page, QStringLiteral("As last time"));
+    REQUIRE(asLastTime != nullptr);
+    SettingsUiFixture::click(fx.window, asLastTime);
+    CHECK(fx.vm().terminalStartupMode() == QStringLiteral("restore"));
+    CHECK(stored().startupMode == gf::settings::bo::TerminalStartupMode::Restore);
+
+    auto* openOnRepo = gf::tests::findItemByName(page, QStringLiteral("terminalOpenOnRepositoryCheck"));
+    REQUIRE(openOnRepo != nullptr);
+    SettingsUiFixture::click(fx.window, openOnRepo);
+    CHECK(stored().openOnRepositoryOpen);
+
+    // Shell: "Automatic" first, then the shells detected here
+    auto* shellControl = gf::tests::findItemByName(page, QStringLiteral("terminalDefaultShellControl"));
+    REQUIRE(shellControl != nullptr);
+    const auto shellOptions = shellControl->property("options").toList();
+    REQUIRE(shellOptions.size() == terminalVm.availableShells().size() + 1);
+    CHECK(shellOptions.front().toMap().value(QStringLiteral("value")).toString().isEmpty());
+
+    // Numbers are clamped when editing ends and reach the terminal at once
+    const auto commitField = [page](const char* name, const QString& text)
+    {
+        auto* field = gf::tests::findItemByName(page, QString::fromLatin1(name));
+        REQUIRE(field != nullptr);
+        field->setProperty("text", text);
+        QMetaObject::invokeMethod(field, "editingFinished");
+        return field;
+    };
+    auto* fontField = commitField("terminalFontSizeField", QStringLiteral("16"));
+    CHECK(fx.vm().terminalFontSize() == 16);
+    CHECK(terminalVm.fontSize() == 16);
+    commitField("terminalFontSizeField", QStringLiteral("99"));
+    CHECK(fx.vm().terminalFontSize() == gf::settings::bo::kMaxTerminalFontSize);
+    CHECK(fontField->property("text").toString() == QString::number(gf::settings::bo::kMaxTerminalFontSize));
+    commitField("terminalScrollbackField", QStringLiteral("20000"));
+    CHECK(stored().scrollbackLines == 20000);
+    CHECK(terminalVm.activeOutputModel()->maxLines() > 0);
+
+    // Behaviour
+    auto* pagerCheck = gf::tests::findItemByName(page, QStringLiteral("terminalPagerEnabledCheck"));
+    REQUIRE(pagerCheck != nullptr);
+    SettingsUiFixture::click(fx.window, pagerCheck);
+    CHECK_FALSE(stored().pagerEnabled);
+    commitField("terminalPagerThresholdField", QStringLiteral("100"));
+    CHECK(stored().pagerThreshold == 100);
+
+    auto* smartEnter = gf::tests::findItemByName(page, QStringLiteral("terminalSmartEnterCheck"));
+    REQUIRE(smartEnter != nullptr);
+    SettingsUiFixture::click(fx.window, smartEnter);
+    CHECK_FALSE(stored().smartEnter);
+    CHECK_FALSE(terminalVm.needsContinuation(QStringLiteral("echo \\")));
+
+    auto* suggestions = gf::tests::findItemByName(page, QStringLiteral("terminalInlineSuggestionsCheck"));
+    REQUIRE(suggestions != nullptr);
+    SettingsUiFixture::click(fx.window, suggestions);
+    CHECK_FALSE(stored().inlineSuggestions);
 }
 
 TEST_CASE("SettingsModal opens the Plugins page and renders distinct searchable cards", "[unit][settings][qml][plugins]")

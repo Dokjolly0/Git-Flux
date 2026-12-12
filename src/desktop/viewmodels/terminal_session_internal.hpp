@@ -14,7 +14,6 @@
 
 namespace gf::desktop
 {
-    inline constexpr int kTerminalPagerLineThreshold = 28;
 
     [[nodiscard]] inline std::string_view trimTerminalSv(std::string_view sv) noexcept
     {

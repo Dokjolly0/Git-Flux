@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/viewmodels/terminal_startup.hpp"
 #include "desktop/services/qt_path.hpp"
 
 #include "desktop/qml/flux_shortcut_catalog.hpp"
@@ -190,18 +191,13 @@ namespace gf::desktop
             m_gitExecutor.get(),
             m_terminalHistoryStore.get()
         );
-        m_terminalVm->setHistoryPersistence(m_settingsVm->terminalHistoryEnabled(),
-                                            m_settingsVm->terminalHistoryMaxEntries());
-        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalHistoryEnabledChanged, m_terminalVm.get(),
-                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()](const bool enabled)
+        m_terminalVm->applySettings(m_settingsVm->terminalSettings());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalSettingsChanged, m_terminalVm.get(),
+                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()]
                          {
-                             vm->setHistoryPersistence(enabled, settings->terminalHistoryMaxEntries());
+                             vm->applySettings(settings->terminalSettings());
                          });
-        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalHistoryMaxEntriesChanged, m_terminalVm.get(),
-                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()](const int entries)
-                         {
-                             vm->setHistoryPersistence(settings->terminalHistoryEnabled(), entries);
-                         });
+        setUpTerminalStartup(*m_terminalVm, *m_sessionLayoutVm, m_settingsVm->terminalSettings().startupMode);
         m_terminalVm->warmUpCatalog();
         m_workspaceSessionVm = std::make_unique<WorkspaceSessionViewModel>(
             *m_repoService,
