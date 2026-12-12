@@ -37,6 +37,7 @@ Rectangle {
     signal applyCompletionRequested(int index)
     signal acceptGhostRequested()
     signal navigateHistoryRequested(int direction)
+    signal historySearchRequested(string query)
     signal setAutoScrollRequested(bool enabled)
     signal setSuppressCompletionRequested(bool suppressed)
 
@@ -325,6 +326,15 @@ Rectangle {
                         event.accepted = true;
                         promptBar.terminalVm.updateCompletions(text, cursorPosition, true);
                         promptBar.resetCompletionSelectionRequested();
+                        return;
+                    }
+
+                    // Reverse search in the repository's command history
+                    if (FluxShortcuts.matches("terminal.historySearch", event.key, event.modifiers)) {
+                        event.accepted = true;
+                        if (!promptBar.terminalVm.isRunning) {
+                            promptBar.historySearchRequested(text);
+                        }
                         return;
                     }
 

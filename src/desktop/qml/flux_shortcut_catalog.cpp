@@ -110,6 +110,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Show completion suggestions"), {{"Ctrl+Space"}}},
             {"terminal.interrupt", "terminal", "terminal",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Interrupt the running command"), {{"Ctrl+C"}}},
+            {"terminal.historySearch", "terminal", "terminal",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Search the command history"), {{"Ctrl+R"}}},
         };
 
         struct CategoryEntry

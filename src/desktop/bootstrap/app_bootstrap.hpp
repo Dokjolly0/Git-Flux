@@ -88,6 +88,7 @@ namespace gf::desktop
         [[nodiscard]] WorkspaceSessionViewModel& workspaceSessionViewModel() noexcept;
         [[nodiscard]] ThemeManager& themeManager() noexcept;
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
+        [[nodiscard]] TerminalSessionViewModel& terminalViewModel() noexcept;
         [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
         [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
         [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;

@@ -1,6 +1,7 @@
 #include "support/terminal_test_prelude.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 TEST_CASE("TerminalDockPanel: Single click on output without selecting text returns focus to prompt for Up/Down and Ctrl+V", "[qml][ui][terminal]")
 {
@@ -262,3 +263,56 @@ TEST_CASE("TerminalDockPanel: History autosuggestions appear as ghost text and a
     CHECK(vm.ghostText().isEmpty());
 }
 
+
+TEST_CASE("TerminalDockPanel: Ctrl+R searches the command history and inserts the chosen command without running it",
+          "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* cmdInput = fx.cmdInput;
+    auto* popup = fx.panelItem->findChild<QQuickItem*>(QStringLiteral("terminalHistorySearchPopup"));
+    auto* searchField = fx.panelItem->findChild<QQuickItem*>(QStringLiteral("historySearchField"));
+    REQUIRE(popup != nullptr);
+    REQUIRE(searchField != nullptr);
+
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+    const QString outputBefore = fx.outputEdit->property("text").toString();
+
+    // Ctrl+R opens the search with every command, newest first
+    QTest::keyClick(&window, Qt::Key_R, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    REQUIRE(popup->isVisible());
+    CHECK(searchField->hasActiveFocus());
+    REQUIRE(popup->property("results").toList().size() == 2);
+    CHECK(popup->property("results").toList().front().toMap().value(QStringLiteral("command")).toString()
+          == QStringLiteral("echo second_cmd"));
+
+    // Typing narrows the matches
+    for (const char c : std::string_view("alpha"))
+    {
+        QTest::keyClick(&window, c);
+    }
+    REQUIRE(QTest::qWaitFor([&]() { return popup->property("results").toList().size() == 1; }, 2000));
+
+    // Enter puts the command in the prompt, closes the search and runs nothing
+    QTest::keyClick(&window, Qt::Key_Return);
+    QCoreApplication::processEvents();
+    CHECK_FALSE(popup->isVisible());
+    CHECK(cmdInput->hasActiveFocus());
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+    CHECK(vm.activeInputDraft() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+    CHECK_FALSE(vm.isRunning());
+    CHECK(fx.outputEdit->property("text").toString() == outputBefore);
+
+    // Escape closes the search and leaves the prompt as it was
+    QTest::keyClick(&window, Qt::Key_R, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    REQUIRE(popup->isVisible());
+    QTest::keyClick(&window, Qt::Key_Escape);
+    QCoreApplication::processEvents();
+    CHECK_FALSE(popup->isVisible());
+    CHECK(cmdInput->hasActiveFocus());
+    CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
+}

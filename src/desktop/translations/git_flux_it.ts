@@ -4556,6 +4556,10 @@ Autore: %1</translation>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
+    <message>
+        <source>Search the command history</source>
+        <translation>Cerca nella cronologia dei comandi</translation>
+    </message>
 </context>
 <context>
     <name>ForcePushConfirmModal</name>
@@ -6609,6 +6613,88 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsTerminalPage</name>
+    <message>
+        <source>Command history</source>
+        <translation>Cronologia dei comandi</translation>
+    </message>
+    <message>
+        <source>Save command history</source>
+        <translation>Salva la cronologia dei comandi</translation>
+    </message>
+    <message>
+        <source>Remembers the commands run in each repository&apos;s terminal, shared by all its tabs and restored at the next start. Commands starting with a space and commands that contain a password or token are never saved.</source>
+        <translation>Ricorda i comandi eseguiti nel terminale di ogni repository, condivisi da tutte le sue schede e ripristinati al riavvio. I comandi che iniziano con uno spazio e quelli che contengono una password o un token non vengono mai salvati.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <source>Commands kept per repository</source>
+        <translation>Comandi conservati per repository</translation>
+    </message>
+    <message>
+        <source>Distinct commands saved for each repository; the least recently used are removed first. Up/Down and suggestions use the latest 1,000; Ctrl+R searches all of them.</source>
+        <translation>Comandi distinti salvati per ogni repository; vengono rimossi per primi quelli usati meno di recente. Su/Giù e i suggerimenti usano gli ultimi 1.000; Ctrl+R li cerca tutti.</translation>
+    </message>
+    <message>
+        <source>Unlimited</source>
+        <translation>Illimitati</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <source>Custom limit</source>
+        <translation>Limite personalizzato</translation>
+    </message>
+    <message>
+        <source>Allowed range: 100 – 1,000,000 commands.</source>
+        <translation>Intervallo consentito: 100 – 1.000.000 comandi.</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation>Cancella cronologia</translation>
+    </message>
+    <message>
+        <source>Forgets the commands of every repository, both saved and in open terminals.</source>
+        <translation>Dimentica i comandi di tutti i repository, sia salvati sia nei terminali aperti.</translation>
+    </message>
+    <message>
+        <source>Click again to clear</source>
+        <translation>Clicca di nuovo per cancellare</translation>
+    </message>
+    <message>
+        <source>Clear all history</source>
+        <translation>Cancella tutta la cronologia</translation>
+    </message>
+</context>
+<context>
+    <name>TerminalHistorySearchPopup</name>
+    <message>
+        <source>Search command history…</source>
+        <translation>Cerca nella cronologia dei comandi…</translation>
+    </message>
+    <message>
+        <source>No matching commands</source>
+        <translation>Nessun comando corrispondente</translation>
+    </message>
+    <message>
+        <source>No commands yet</source>
+        <translation>Ancora nessun comando</translation>
+    </message>
+    <message>
+        <source>↑↓ select · Enter insert · Esc close</source>
+        <translation>↑↓ seleziona · Invio inserisci · Esc chiudi</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::SecretScanViewModel</name>
     <message>
         <source>Preparing Gitleaks scan...</source>
@@ -7041,6 +7127,10 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+120"/>
         <source>Close</source>
         <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
     </message>
 </context>
 <context>
@@ -8017,6 +8107,10 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+16"/>
         <source>Close tab</source>
         <translation>Chiudi scheda</translation>
+    </message>
+    <message>
+        <source>Clear repository history</source>
+        <translation>Cancella cronologia del repository</translation>
     </message>
 </context>
 <context>

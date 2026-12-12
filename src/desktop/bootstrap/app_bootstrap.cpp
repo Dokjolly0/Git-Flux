@@ -474,6 +474,11 @@ namespace gf::desktop
         return *m_settingsVm;
     }
 
+    TerminalSessionViewModel& AppBootstrap::terminalViewModel() noexcept
+    {
+        return *m_terminalVm;
+    }
+
     PluginsViewModel& AppBootstrap::pluginsViewModel() noexcept
     {
         return *m_pluginsVm;

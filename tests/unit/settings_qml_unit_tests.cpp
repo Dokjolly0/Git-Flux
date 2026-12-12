@@ -171,7 +171,32 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
          {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))}}));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
-    CHECK(modal->property("areas").toList().size() == 5);
+    CHECK(modal->property("areas").toList().size() == 6);
+}
+
+TEST_CASE("Settings Terminal page turns history saving off and changes the limit", "[unit][settings][qml]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsTerminalPage.qml");
+    auto& terminalVm = fx.bootstrap.terminalViewModel();
+    CHECK(fx.vm().terminalHistoryEnabled());
+    CHECK(terminalVm.historyPersistenceEnabled());
+
+    auto* enabledCheck = gf::tests::findItemByName(page, QStringLiteral("terminalHistoryEnabledCheck"));
+    REQUIRE(enabledCheck != nullptr);
+    SettingsUiFixture::click(fx.window, enabledCheck);
+    CHECK_FALSE(fx.vm().terminalHistoryEnabled());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->terminalHistoryEnabled);
+    CHECK_FALSE(terminalVm.historyPersistenceEnabled());
+
+    SettingsUiFixture::click(fx.window, enabledCheck);
+    CHECK(terminalVm.historyPersistenceEnabled());
+
+    auto* unlimited = findItemByText(page, QStringLiteral("Unlimited"));
+    REQUIRE(unlimited != nullptr);
+    SettingsUiFixture::click(fx.window, unlimited);
+    CHECK(fx.vm().terminalHistoryMaxEntries() == 0);
+    CHECK(fx.bootstrap.settingsService().loadAll()->terminalHistoryMaxEntries == 0);
 }
 
 TEST_CASE("SettingsModal opens the Plugins page and renders distinct searchable cards", "[unit][settings][qml][plugins]")
@@ -189,7 +214,7 @@ TEST_CASE("SettingsModal opens the Plugins page and renders distinct searchable 
     REQUIRE(modal != nullptr);
 
     QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("plugins")));
-    CHECK(modal->property("currentArea").toInt() == 4);
+    CHECK(modal->property("currentArea").toInt() == 5);
 
     QQuickItem* searchField = nullptr;
     QQuickItem* searchBtn = nullptr;
@@ -665,5 +690,5 @@ TEST_CASE("The shortcut cheat sheet lists the keys and leads to their settings",
     QMetaObject::invokeMethod(sheet, "customizeRequested");
     CHECK_FALSE(sheet->property("visible").toBool());
     CHECK(modal->property("visible").toBool());
-    CHECK(modal->property("currentArea").toInt() == 3);
+    CHECK(modal->property("currentArea").toInt() == 4); // shortcuts
 }

@@ -516,6 +516,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsGeneralPage.qml
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
+            src/desktop/ui/qml/views/SettingsTerminalPage.qml
             src/desktop/ui/qml/views/SettingsShortcutsPage.qml
             src/desktop/ui/qml/views/SettingsPluginsPage.qml
             src/desktop/ui/qml/views/CodeStatsModal.qml
@@ -546,6 +547,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/EditCommitMessageModal.qml
             src/desktop/ui/qml/views/ForcePushConfirmModal.qml
             src/desktop/ui/qml/views/TerminalCompletionPopup.qml
+            src/desktop/ui/qml/views/TerminalHistorySearchPopup.qml
             src/desktop/ui/qml/views/TerminalTextPane.qml
             src/desktop/ui/qml/views/TerminalTabDialogs.qml
             src/desktop/ui/qml/views/TerminalTabMenus.qml

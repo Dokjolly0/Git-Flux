@@ -193,6 +193,22 @@ Rectangle {
         }
     }
 
+    function openHistorySearch(query) {
+        if (!terminalVm || terminalVm.isRunning) return;
+        terminalVm.dismissCompletions();
+        historySearchPopup.open(query);
+    }
+
+    function insertHistoryCommand(command) {
+        if (!terminalVm) return;
+        suppressCompletionOnTextChange = true;
+        cmdInput.text = command;
+        cmdInput.cursorPosition = command.length;
+        suppressCompletionOnTextChange = false;
+        terminalVm.setActiveInputDraft(command, command.length);
+        cmdInput.forceActiveFocus();
+    }
+
     function applyAcceptedGhost() {
         if (!terminalVm) return;
         const res = terminalVm.acceptGhostText(cmdInput.text, cmdInput.cursorPosition);
@@ -505,6 +521,7 @@ Rectangle {
                 onApplyCompletionRequested: function (idx) { panelRoot.applyAcceptedCompletion(idx); }
                 onAcceptGhostRequested: panelRoot.applyAcceptedGhost()
                 onNavigateHistoryRequested: function (dir) { panelRoot.navigateCommandHistory(dir); }
+                onHistorySearchRequested: function (query) { panelRoot.openHistorySearch(query); }
                 onSetAutoScrollRequested: function (enabled) { panelRoot.autoScroll = enabled; }
                 onSetSuppressCompletionRequested: function (sup) { panelRoot.suppressCompletionOnTextChange = sup; }
             }
@@ -536,6 +553,22 @@ Rectangle {
 
         onItemAccepted: function (idx) {
             panelRoot.applyAcceptedCompletion(idx);
+        }
+    }
+
+    // CTRL+R HISTORY SEARCH
+    TerminalHistorySearchPopup {
+        id: historySearchPopup
+        terminalVm: panelRoot.terminalVm
+        width: Math.min(620, Math.max(320, panelRoot.width - 24))
+        x: 12
+        y: promptBar.mapToItem(panelRoot, 0, 0).y - height - 6
+
+        onCommandChosen: function (command) { panelRoot.insertHistoryCommand(command); }
+        onClosed: function (restoreFocus) {
+            if (restoreFocus && panelRoot.terminalVm && panelRoot.terminalVm.isVisible && !panelRoot.isPagerOpen) {
+                cmdInput.forceActiveFocus();
+            }
         }
     }
 
