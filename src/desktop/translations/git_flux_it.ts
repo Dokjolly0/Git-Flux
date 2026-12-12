@@ -7781,8 +7781,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>Tab / Enter complete  •  ↑↓ navigate  •  Shift+Enter run  •  Esc close</source>
-        <translation>Tab / Invio completa  •  ↑↓ naviga  •  Shift+Invio esegui  •  Esc chiudi</translation>
+        <source>Tab / Enter complete  •  ↑↓ navigate  •  Ctrl+Enter run  •  Esc close</source>
+        <translation>Tab / Invio completa  •  ↑↓ naviga  •  Ctrl+Invio esegui  •  Esc chiudi</translation>
     </message>
     <message>
         <location line="+1"/>

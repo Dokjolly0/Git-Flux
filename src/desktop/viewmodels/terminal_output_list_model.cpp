@@ -15,6 +15,33 @@ namespace gf::desktop
 {
     namespace
     {
+        /// A command as HTML for its header line: each line of a multi-line command on its own row, the rows
+        /// after the first behind a "> " continuation prompt, with their indentation kept.
+        [[nodiscard]] QString commandTextHtml(const QString& command)
+        {
+            const QStringList lines = command.split(QLatin1Char('\n'));
+            QString html;
+            for (qsizetype i = 0; i < lines.size(); ++i)
+            {
+                const QString& line = lines[i];
+                qsizetype indent = 0;
+                while (indent < line.size() && (line[indent] == QLatin1Char(' ') || line[indent] == QLatin1Char('\t')))
+                {
+                    ++indent;
+                }
+                if (i > 0)
+                {
+                    html += QStringLiteral("<br/><span style=\"color:#64748B;\">&gt;</span>&nbsp;");
+                }
+                for (qsizetype k = 0; k < indent; ++k)
+                {
+                    html += line[k] == QLatin1Char('\t') ? QStringLiteral("&nbsp;&nbsp;&nbsp;&nbsp;") : QStringLiteral("&nbsp;");
+                }
+                html += line.mid(indent).toHtmlEscaped();
+            }
+            return html;
+        }
+
         /// Which model currently renders into each QML text document (one owner per document). Entries are
         /// removed when the document or the model goes away, and owners are QPointers: a document reallocated
         /// at the address of a destroyed one can never reach a dead model.
@@ -162,7 +189,7 @@ namespace gf::desktop
             }
 
             return QStringLiteral("<span style=\"color:#38BDF8;font-weight:700;\">%1</span>&nbsp;<span style=\"color:#F8FAFC;font-weight:700;\">%2</span>%3")
-                .arg(entry.promptPrefix.toHtmlEscaped(), entry.plainText.toHtmlEscaped(), statusHtml);
+                .arg(entry.promptPrefix.toHtmlEscaped(), commandTextHtml(entry.plainText), statusHtml);
         }
 
         if (entry.richHtml.isEmpty())

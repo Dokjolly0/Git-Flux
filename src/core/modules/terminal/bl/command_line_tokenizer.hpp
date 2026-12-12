@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/modules/terminal/bo/terminal_models.hpp"
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -41,5 +43,10 @@ namespace gf::terminal::bl
         /// Returns true if the command line contains unquoted shell control/chaining
         /// operators (`&&`, `||`, `;`, `|`, `&`, `>`, `<`, or newline).
         [[nodiscard]] static bool containsShellOperators(std::string_view input) noexcept;
+
+        /// True when `shell` would ask for more input after this (possibly multi-line) command instead of running
+        /// it: an escaped line end (`\` in POSIX shells, a backtick in PowerShell, `^` in cmd), an unclosed quote,
+        /// or a trailing `&&`, `||` or `|`. `Auto` is treated as a POSIX shell.
+        [[nodiscard]] static bool needsContinuation(std::string_view input, bo::TerminalShellKind shell) noexcept;
     };
 } // namespace gf::terminal::bl

@@ -72,19 +72,23 @@ Rectangle {
         commandChosen(command);
     }
 
-    // Matches are highlighted case-insensitively, like the search itself
-    function highlighted(command) {
+    // One row per command: each line break of a multi-line command shows as a dimmed "\n".
+    // Matches are highlighted case-insensitively, like the search itself.
+    function highlighted(fullCommand) {
         const escape = function (s) {
             return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         };
+        // A control character stands for each line break while matching and escaping
+        const command = fullCommand.replace(/\r?\n/g, "\u0001");
         const needle = searchField.text.trim();
-        if (needle.length === 0) return escape(command);
-        const at = command.toLowerCase().indexOf(needle.toLowerCase());
-        if (at < 0) return escape(command);
-        return escape(command.slice(0, at))
-            + "<span style=\"color:" + fluxTheme.accentCyan + ";font-weight:700;\">"
-            + escape(command.slice(at, at + needle.length)) + "</span>"
-            + escape(command.slice(at + needle.length));
+        const at = needle.length > 0 ? command.toLowerCase().indexOf(needle.toLowerCase()) : -1;
+        const html = at < 0
+            ? escape(command)
+            : escape(command.slice(0, at))
+                + "<span style=\"color:" + fluxTheme.accentCyan + ";font-weight:700;\">"
+                + escape(command.slice(at, at + needle.length)) + "</span>"
+                + escape(command.slice(at + needle.length));
+        return html.replace(/\u0001/g, "<span style=\"color:" + fluxTheme.textMuted + ";\"> \\n </span>");
     }
 
     Timer {

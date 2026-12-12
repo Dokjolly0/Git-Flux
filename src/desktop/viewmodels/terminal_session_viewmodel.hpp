@@ -159,6 +159,9 @@ namespace gf::desktop
         Q_INVOKABLE void setActiveInputDraft(const QString& text, int cursorPos = -1);
 
         Q_INVOKABLE void executeCommand(const QString& commandLine);
+        /// True when the active tab's shell would wait for more input after `commandLine` (line continuation,
+        /// open quote, trailing && / || / |): Enter then starts a new line instead of running it.
+        Q_INVOKABLE bool needsContinuation(const QString& commandLine) const;
         Q_INVOKABLE void interruptRunningCommand();
         Q_INVOKABLE void clearActiveOutput();
         Q_INVOKABLE QString copyActiveOutput() const;

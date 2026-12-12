@@ -316,3 +316,102 @@ TEST_CASE("TerminalDockPanel: Ctrl+R searches the command history and inserts th
     CHECK(cmdInput->hasActiveFocus());
     CHECK(cmdInput->property("text").toString() == QStringLiteral("echo alpha_line beta_line gamma_line"));
 }
+
+TEST_CASE("TerminalDockPanel: Multi-line commands keep their lines in the prompt, the history and the output",
+          "[qml][ui][terminal]")
+{
+    TerminalDockPanelFixture fx;
+    auto& vm = fx.vm;
+    auto& window = fx.window;
+    auto* cmdInput = fx.cmdInput;
+    auto* promptBar = fx.panelItem->findChild<QQuickItem*>(QStringLiteral("promptBar"));
+    REQUIRE(promptBar != nullptr);
+    const qreal singleLineHeight = promptBar->height();
+
+    const auto setInput = [&](const QString& text)
+    {
+        cmdInput->setProperty("text", text);
+        cmdInput->setProperty("cursorPosition", static_cast<int>(text.size()));
+        QCoreApplication::processEvents();
+    };
+    const auto type = [&](std::string_view chars)
+    {
+        for (const char c : chars) QTest::keyClick(&window, c);
+        QCoreApplication::processEvents();
+    };
+
+    cmdInput->forceActiveFocus();
+    QCoreApplication::processEvents();
+
+    SECTION("A pasted multi-line command keeps its line breaks and the prompt grows to show them")
+    {
+        QGuiApplication::clipboard()->setText(QStringLiteral("echo one \\\r\n  two \\\r\n  three"));
+        QTest::keyClick(&window, Qt::Key_V, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString().count(QLatin1Char('\n')) == 2);
+        REQUIRE(QTest::qWaitFor([&]() { return promptBar->height() > singleLineHeight * 1.5; }, 2000));
+
+        QTest::keyClick(&window, Qt::Key_Return);
+        REQUIRE(vm.waitForIdle(5000));
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString().isEmpty());
+        // Run as one command (the shell joined the continued lines), saved with its lines, CRLF normalized
+        CHECK(vm.copyActiveOutput().contains(QStringLiteral("one two three")));
+        CHECK(vm.historyPrevious(QString()) == QStringLiteral("echo one \\\n  two \\\n  three"));
+        // The output header shows the continuation lines on their own rows
+        const QString outputHtml = fx.outputEdit->property("text").toString();
+        CHECK(outputHtml.contains(QStringLiteral("&gt;")));
+        REQUIRE(QTest::qWaitFor([&]() { return promptBar->height() == singleLineHeight; }, 2000));
+
+        // Ctrl+R lists it on one row, its line breaks shown as a dimmed "\\n"
+        auto* popup = fx.panelItem->findChild<QQuickItem*>(QStringLiteral("terminalHistorySearchPopup"));
+        REQUIRE(popup != nullptr);
+        QVariant row;
+        QMetaObject::invokeMethod(popup, "highlighted", Q_RETURN_ARG(QVariant, row),
+                                  Q_ARG(QVariant, QStringLiteral("echo one \\\n  two")));
+        CHECK(row.toString().startsWith(QStringLiteral("echo one \\<span")));
+        CHECK(row.toString().contains(QStringLiteral("> \\n </span>  two")));
+        CHECK_FALSE(row.toString().contains(QLatin1Char('\n')));
+    }
+
+    SECTION("Shift+Enter starts a new line; Up moves inside the command before reaching the history")
+    {
+        type("echo a");
+        QTest::keyClick(&window, Qt::Key_Return, Qt::ShiftModifier);
+        type("echo b");
+        CHECK(cmdInput->property("text").toString() == QStringLiteral("echo a\necho b"));
+        CHECK_FALSE(vm.isRunning());
+
+        // Up from the second line moves to the first, leaving the command alone
+        QTest::keyClick(&window, Qt::Key_Up);
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString() == QStringLiteral("echo a\necho b"));
+        CHECK(cmdInput->property("cursorPosition").toInt() <= 6);
+
+        // From the first line, Up browses the history
+        QTest::keyClick(&window, Qt::Key_Up);
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString() == QStringLiteral("echo second_cmd"));
+    }
+
+    SECTION("Enter on an unfinished command starts a new line; Ctrl+Enter runs it anyway")
+    {
+        setInput(QStringLiteral("echo joined \\"));
+        QTest::keyClick(&window, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString() == QStringLiteral("echo joined \\\n"));
+        CHECK_FALSE(vm.isRunning());
+
+        type("lines");
+        QTest::keyClick(&window, Qt::Key_Return);
+        REQUIRE(vm.waitForIdle(5000));
+        CHECK(vm.copyActiveOutput().contains(QStringLiteral("joined lines")));
+
+        setInput(QStringLiteral("echo forced &&"));
+        QTest::keyClick(&window, Qt::Key_Return, Qt::ControlModifier);
+        REQUIRE(vm.waitForIdle(5000));
+        QCoreApplication::processEvents();
+        CHECK(cmdInput->property("text").toString().isEmpty());
+        CHECK(vm.copyActiveOutput().contains(QStringLiteral("echo forced &&")));
+    }
+}

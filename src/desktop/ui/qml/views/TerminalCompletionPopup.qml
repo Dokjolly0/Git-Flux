@@ -270,7 +270,7 @@ Rectangle {
                             ? qsTr("Enter run  •  ↓ / Tab pick parameter  •  Esc close")
                             : qsTr("Enter / Tab run  •  Esc close"))
                         : (popupRoot.enterWillComplete
-                            ? qsTr("Tab / Enter complete  •  ↑↓ navigate  •  Shift+Enter run  •  Esc close")
+                            ? qsTr("Tab / Enter complete  •  ↑↓ navigate  •  Ctrl+Enter run  •  Esc close")
                             : qsTr("Tab complete  •  ↑↓ navigate  •  Enter run  •  Esc close"))
                     color: fluxTheme.textMuted
                     font.pixelSize: 10

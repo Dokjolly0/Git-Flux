@@ -216,6 +216,51 @@ TEST_CASE("CommandLineTokenizer handles quotes, cursor position and chained comm
     }
 }
 
+TEST_CASE("CommandLineTokenizer::needsContinuation follows each shell's line continuation rules", "[terminal][tokenizer]")
+{
+    using K = TerminalShellKind;
+
+    SECTION("POSIX shells: escaped line end, open quote, trailing && / || / |")
+    {
+        for (const K kind : {K::PosixShell, K::GitBash, K::Auto})
+        {
+            CHECK(CommandLineTokenizer::needsContinuation("cmake --preset x \\", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("cmake --preset x \\\n  && cmake --build \\", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("git commit -m \"first line", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("echo 'it is", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("make &&", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("make ||  ", kind));
+            CHECK(CommandLineTokenizer::needsContinuation("git log |", kind));
+
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("", kind));
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("git status", kind));
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("cmake --preset x \\\n  && cmake --build y", kind));
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("echo a\\\\", kind));   // escaped backslash
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("echo \\ ", kind));       // escaped space
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("echo don\\'t", kind));   // escaped quote
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("echo 'a\\'", kind));     // literal in single quotes
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("git commit -m \"one\ntwo\"", kind));
+            CHECK_FALSE(CommandLineTokenizer::needsContinuation("sleep 5 &", kind));
+        }
+    }
+
+    SECTION("PowerShell continues after a backtick, not a backslash")
+    {
+        CHECK(CommandLineTokenizer::needsContinuation("Get-ChildItem `", K::PowerShell));
+        CHECK(CommandLineTokenizer::needsContinuation("Write-Host \"open", K::PowerShell));
+        CHECK(CommandLineTokenizer::needsContinuation("Get-Process |", K::PowerShell));
+        CHECK_FALSE(CommandLineTokenizer::needsContinuation("cd C:\\", K::PowerShell));
+    }
+
+    SECTION("cmd continues only after a caret")
+    {
+        CHECK(CommandLineTokenizer::needsContinuation("dir ^", K::Cmd));
+        CHECK_FALSE(CommandLineTokenizer::needsContinuation("cd C:\\", K::Cmd));
+        CHECK_FALSE(CommandLineTokenizer::needsContinuation("echo \"open", K::Cmd));
+        CHECK_FALSE(CommandLineTokenizer::needsContinuation("dir |", K::Cmd));
+    }
+}
+
 TEST_CASE("GitCatalogService parses git help -a, aliases, and subcommand options", "[terminal][catalog]")
 {
     SECTION("parseHelpAllOutput extracts all categories and ignores guides")

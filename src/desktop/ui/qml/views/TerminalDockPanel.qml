@@ -506,7 +506,7 @@ Rectangle {
                 id: promptBar
                 visible: !panelRoot.isPagerOpen
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
+                Layout.preferredHeight: implicitHeight
                 theme: fluxTheme
                 terminalVm: panelRoot.terminalVm
                 effectiveActiveAccent: panelRoot.effectiveActiveAccent
@@ -545,7 +545,7 @@ Rectangle {
         )
         width: Math.min(580, Math.max(320, panelRoot.width - 24))
         x: {
-            const desiredX = promptBar.inputHost.mapToItem(panelRoot, promptBar.replaceStartMetrics.advanceWidth, 0).x - 8;
+            const desiredX = cmdInput.mapToItem(panelRoot, promptBar.replaceStartX, 0).x - 8;
             const maxX = Math.max(12, panelRoot.width - width - 12);
             return Math.max(12, Math.min(desiredX, maxX));
         }

@@ -1,6 +1,7 @@
 #include "desktop/viewmodels/terminal_session_internal.hpp"
 
 #include "core/modules/terminal/bl/ansi_parser.hpp"
+#include "core/modules/terminal/bl/command_line_tokenizer.hpp"
 #include "core/shared/utf8_path.hpp"
 
 #include <QDir>
@@ -399,8 +400,28 @@ namespace gf::desktop
         tab.activeProcess = std::move(*started);
     }
 
-    void TerminalSessionViewModel::executeCommand(const QString& commandLine)
+    bool TerminalSessionViewModel::needsContinuation(const QString& commandLine) const
     {
+        using gf::terminal::bo::TerminalShellKind;
+        const auto* tab = activeTab();
+        TerminalShellKind kind = tab ? gf::terminal::bo::shellKindFromId(tab->shellId.toStdString())
+                                     : TerminalShellKind::Auto;
+        if (kind == TerminalShellKind::Auto && m_processRunner)
+        {
+            // "auto" runs the first available shell
+            const auto shells = m_processRunner->availableShells();
+            if (!shells.empty()) kind = shells.front().kind;
+        }
+        return gf::terminal::bl::CommandLineTokenizer::needsContinuation(commandLine.toStdString(), kind);
+    }
+
+    void TerminalSessionViewModel::executeCommand(const QString& rawCommandLine)
+    {
+        // Pasted Windows line ends would reach the shell as stray carriage returns (and break a trailing `\`)
+        QString commandLine = rawCommandLine;
+        commandLine.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+        commandLine.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+
         dismissCompletions();
         resetHistoryNavigation();
 
