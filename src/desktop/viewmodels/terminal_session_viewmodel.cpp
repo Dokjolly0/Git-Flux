@@ -47,11 +47,13 @@ namespace gf::desktop
         gf::terminal::ports::ITerminalProcessRunner* processRunner,
         gf::terminal::bl::GitCatalogService* catalogService,
         gf::git::ports::IGitCommandExecutor* gitExecutor,
+        gf::terminal::ports::ITerminalHistoryStore* historyStore,
         QObject* parent)
         : QObject(parent)
         , m_processRunner(processRunner)
         , m_catalogService(catalogService)
         , m_gitExecutor(gitExecutor)
+        , m_historyStore(historyStore)
     {
         m_bgPool.setMaxThreadCount(4);
         connect(this, &TerminalSessionViewModel::activeTabChanged,
@@ -396,23 +398,19 @@ namespace gf::desktop
 
         if (!m_activeRepoKey.empty() && !m_activeRepoPath.isEmpty())
         {
-            auto& bucketPtr = m_buckets[m_activeRepoKey];
-            if (!bucketPtr)
-            {
-                bucketPtr = std::make_unique<RepoTerminalBucket>();
-            }
-            bucketPtr->repoId = repoId;
-            bucketPtr->repoName = repoName;
-            bucketPtr->repoPath = repoPath;
+            RepoTerminalBucket& bucket = obtainActiveBucket();
+            bucket.repoId = repoId;
+            bucket.repoName = repoName;
+            bucket.repoPath = repoPath;
             if (!m_activeBranch.isEmpty())
             {
-                bucketPtr->branch = m_activeBranch;
-                for (auto& tab : bucketPtr->tabs)
+                bucket.branch = m_activeBranch;
+                for (auto& tab : bucket.tabs)
                 {
                     tab->branch = m_activeBranch;
                 }
             }
-            if (m_isVisible && bucketPtr->tabs.empty())
+            if (m_isVisible && bucket.tabs.empty())
             {
                 createTab();
             }
@@ -565,6 +563,14 @@ namespace gf::desktop
     void TerminalSessionViewModel::ensureInitialTabForActiveRepo()
     {
         if (m_activeRepoKey.empty() || m_activeRepoPath.isEmpty()) return;
+        if (obtainActiveBucket().tabs.empty())
+        {
+            createTab();
+        }
+    }
+
+    TerminalSessionViewModel::RepoTerminalBucket& TerminalSessionViewModel::obtainActiveBucket()
+    {
         auto& bucketPtr = m_buckets[m_activeRepoKey];
         if (!bucketPtr)
         {
@@ -573,11 +579,9 @@ namespace gf::desktop
             bucketPtr->repoName = m_activeRepoName;
             bucketPtr->repoPath = m_activeRepoPath;
             bucketPtr->branch = m_activeBranch;
+            loadBucketHistory(*bucketPtr);
         }
-        if (bucketPtr->tabs.empty())
-        {
-            createTab();
-        }
+        return *bucketPtr;
     }
 
     int TerminalSessionViewModel::createTab(const QString& shellId)
@@ -587,15 +591,7 @@ namespace gf::desktop
             return -1;
         }
 
-        auto& bucketPtr = m_buckets[m_activeRepoKey];
-        if (!bucketPtr)
-        {
-            bucketPtr = std::make_unique<RepoTerminalBucket>();
-            bucketPtr->repoId = m_activeRepoId;
-            bucketPtr->repoName = m_activeRepoName;
-            bucketPtr->repoPath = m_activeRepoPath;
-            bucketPtr->branch = m_activeBranch;
-        }
+        RepoTerminalBucket* const bucketPtr = &obtainActiveBucket();
 
         QString resolvedShell = shellId;
         if (resolvedShell.isEmpty() && m_processRunner)

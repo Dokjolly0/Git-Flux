@@ -96,6 +96,7 @@ add_library(gf_application STATIC
         src/core/modules/terminal/bl/git_completion_helpers.cpp
         src/core/modules/terminal/bl/script_parameter_analyzer.cpp
         src/core/modules/terminal/bl/shell_command_catalog.cpp
+        src/core/modules/terminal/bl/terminal_history_policy.cpp
         src/core/modules/plugins/bl/official_plugin_catalog.cpp
         src/core/modules/plugins/bl/plugin_settings_codec.cpp
         src/core/modules/plugins/bl/plugin_manager_service.cpp
@@ -205,6 +206,7 @@ add_library(gf_persistence_sqlite STATIC
         src/infrastructure/persistence/repositories/sqlite_repository_store.cpp
         src/infrastructure/persistence/groups/sqlite_group_store.cpp
         src/infrastructure/persistence/settings/sqlite_settings_store.cpp
+        src/infrastructure/persistence/terminal/sqlite_terminal_history_store.cpp
         src/infrastructure/persistence/workspaces/sqlite_workspace_store.cpp
         src/infrastructure/persistence/profiles/sqlite_profile_store.cpp
         src/infrastructure/security/crypto_vault.cpp
@@ -370,6 +372,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_output_list_model.cpp
             src/desktop/viewmodels/terminal_session_viewmodel.cpp
             src/desktop/viewmodels/terminal_session_execution.cpp
+            src/desktop/viewmodels/terminal_session_history.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/theme/flux_icon_provider.cpp
             src/desktop/qml/circular_avatar_mask_item.cpp
@@ -819,6 +822,7 @@ if (GF_BUILD_TESTING)
             tests/unit/syntax_highlighter_unit_tests.cpp
             tests/unit/crypto_and_profiles_unit_tests.cpp
             tests/unit/terminal_unit_tests.cpp
+            tests/unit/terminal_history_policy_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
@@ -840,6 +844,7 @@ if (GF_BUILD_TESTING)
             tests/integration/suite_a_git_integration_tests.cpp
             tests/integration/sqlite_stores_integration_tests.cpp
             tests/integration/sqlite_settings_store_integration_tests.cpp
+            tests/integration/sqlite_terminal_history_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp
@@ -896,6 +901,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/flux_ui_kit_qml_unit_tests.cpp
                 tests/unit/support/qt_app_cleanup_listener.cpp
                 tests/unit/terminal_session_viewmodel_unit_tests.cpp
+                tests/unit/terminal_history_viewmodel_unit_tests.cpp
                 tests/unit/terminal_dock_input_unit_tests.cpp
                 tests/unit/terminal_dock_tabs_unit_tests.cpp
                 tests/unit/terminal_dock_feedback_unit_tests.cpp

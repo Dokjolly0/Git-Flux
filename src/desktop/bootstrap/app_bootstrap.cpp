@@ -133,6 +133,8 @@ namespace gf::desktop
         m_groupStore = std::make_unique<infra::persistence::groups::SqliteGroupStore>(*m_connection);
         m_workspaceStore = std::make_unique<infra::persistence::workspaces::SqliteWorkspaceStore>(*m_connection);
         m_settingsStore = std::make_unique<infra::persistence::settings::SqliteSettingsStore>(*m_connection);
+        m_terminalHistoryStore =
+            std::make_unique<infra::persistence::terminal::SqliteTerminalHistoryStore>(*m_connection);
 
         m_repoService = std::make_unique<repositories::bl::RepositoryService>(*m_repoStore);
         m_groupService = std::make_unique<groups::bl::GroupService>(*m_groupStore, *m_repoStore);
@@ -185,8 +187,21 @@ namespace gf::desktop
         m_terminalVm = std::make_unique<TerminalSessionViewModel>(
             m_terminalProcessRunner.get(),
             m_gitCatalogService.get(),
-            m_gitExecutor.get()
+            m_gitExecutor.get(),
+            m_terminalHistoryStore.get()
         );
+        m_terminalVm->setHistoryPersistence(m_settingsVm->terminalHistoryEnabled(),
+                                            m_settingsVm->terminalHistoryMaxEntries());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalHistoryEnabledChanged, m_terminalVm.get(),
+                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()](const bool enabled)
+                         {
+                             vm->setHistoryPersistence(enabled, settings->terminalHistoryMaxEntries());
+                         });
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalHistoryMaxEntriesChanged, m_terminalVm.get(),
+                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()](const int entries)
+                         {
+                             vm->setHistoryPersistence(settings->terminalHistoryEnabled(), entries);
+                         });
         m_terminalVm->warmUpCatalog();
         m_workspaceSessionVm = std::make_unique<WorkspaceSessionViewModel>(
             *m_repoService,

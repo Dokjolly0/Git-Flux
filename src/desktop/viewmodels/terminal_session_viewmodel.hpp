@@ -22,6 +22,7 @@
 #include "core/modules/terminal/bl/git_catalog_service.hpp"
 #include "core/modules/terminal/bo/git_completion_models.hpp"
 #include "core/modules/terminal/bo/terminal_models.hpp"
+#include "core/modules/terminal/ports/terminal_history_store.hpp"
 #include "core/modules/terminal/ports/terminal_process_port.hpp"
 #else
 namespace gf::git::ports
@@ -32,6 +33,7 @@ namespace gf::terminal::ports
 {
     class ITerminalProcessRunner;
     class ITerminalProcessHandle;
+    class ITerminalHistoryStore;
 }
 namespace gf::terminal::bl
 {
@@ -85,6 +87,7 @@ namespace gf::desktop
         TerminalSessionViewModel(gf::terminal::ports::ITerminalProcessRunner* processRunner,
                                  gf::terminal::bl::GitCatalogService* catalogService,
                                  gf::git::ports::IGitCommandExecutor* gitExecutor,
+                                 gf::terminal::ports::ITerminalHistoryStore* historyStore = nullptr,
                                  QObject* parent = nullptr);
         ~TerminalSessionViewModel() override;
 
@@ -166,6 +169,18 @@ namespace gf::desktop
         Q_INVOKABLE QString historyPrevious(const QString& currentInput);
         Q_INVOKABLE QString historyNext();
 
+        /// Whether commands are saved to the history store, and how many distinct commands to keep per
+        /// repository (0 = unlimited). Lowering the limit trims the saved history right away.
+        void setHistoryPersistence(bool enabled, int maxEntries);
+        [[nodiscard]] bool historyPersistenceEnabled() const noexcept { return m_historyPersistenceEnabled; }
+        /// Forgets the active repository's history, in memory and on disk.
+        Q_INVOKABLE void clearActiveRepoHistory();
+        /// Forgets the history of every repository, in memory and on disk.
+        Q_INVOKABLE void clearAllHistory();
+        /// Commands of the active repository containing `query` (case-insensitive), most recent first.
+        /// Each item is a map with `command`, `workingDir` and `lastUsedAtMs`.
+        Q_INVOKABLE QVariantList searchHistory(const QString& query, int limit = 50);
+
         Q_INVOKABLE void updateCompletions(const QString& inputText, int cursorPos, bool explicitTrigger = false);
         Q_INVOKABLE bool shouldEnterAcceptCompletion(int selectedIndex,
                                                      bool userNavigated,
@@ -203,6 +218,14 @@ namespace gf::desktop
         [[nodiscard]] TerminalTabState* findTabById(int tabId) noexcept;
 
         void ensureInitialTabForActiveRepo();
+        /// The active repository's bucket, created (and its saved history loaded) on first use.
+        [[nodiscard]] RepoTerminalBucket& obtainActiveBucket();
+        void loadBucketHistory(RepoTerminalBucket& bucket);
+        void recordHistory(RepoTerminalBucket& bucket,
+                           const QString& rawLine,
+                           const QString& trimmed,
+                           const QString& workingDir);
+        [[nodiscard]] bool canPersistHistory(const RepoTerminalBucket& bucket) const noexcept;
         void sendStdinLine(const QString& text);
         void resetHistoryNavigation();
         void refreshRepoCompletionContext();
@@ -226,6 +249,9 @@ namespace gf::desktop
         gf::terminal::ports::ITerminalProcessRunner* m_processRunner{nullptr};
         gf::terminal::bl::GitCatalogService* m_catalogService{nullptr};
         gf::git::ports::IGitCommandExecutor* m_gitExecutor{nullptr};
+        gf::terminal::ports::ITerminalHistoryStore* m_historyStore{nullptr};
+        bool m_historyPersistenceEnabled = true;
+        int m_historyMaxEntries = 10'000; // matches the settings default; 0 = unlimited
 
         TerminalCompletionListModel m_completionModel;
         TerminalOutputListModel m_emptyOutputModel;

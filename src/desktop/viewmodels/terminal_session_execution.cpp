@@ -423,13 +423,9 @@ namespace gf::desktop
             return;
         }
 
-        if (tab->history.isEmpty() || tab->history.back() != trimmed)
+        if (auto* bucket = activeBucket())
         {
-            tab->history.append(trimmed);
-            if (tab->history.size() > 500)
-            {
-                tab->history.removeFirst();
-            }
+            recordHistory(*bucket, commandLine, trimmed, tab->currentWorkingDir);
         }
 
         const int headerId = prepareExternalCommandHeader(*tab, trimmed);

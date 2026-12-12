@@ -340,18 +340,20 @@ namespace gf::desktop
     QString TerminalSessionViewModel::historyPrevious(const QString& currentInput)
     {
         auto* tab = activeTab();
-        if (!tab || tab->history.isEmpty()) return currentInput;
+        const auto* bucket = activeBucket();
+        if (!tab || !bucket || bucket->history.isEmpty()) return currentInput;
+        const QStringList& history = bucket->history;
 
-        if (tab->historyCursor < 0)
+        if (tab->historyCursor < 0 || tab->historyCursor >= static_cast<int>(history.size()))
         {
             tab->historyDraft = currentInput;
-            tab->historyCursor = static_cast<int>(tab->history.size()) - 1;
+            tab->historyCursor = static_cast<int>(history.size()) - 1;
         }
         else if (tab->historyCursor > 0)
         {
             --tab->historyCursor;
         }
-        const QString result = tab->history[tab->historyCursor];
+        const QString result = history[tab->historyCursor];
         tab->inputDraft = result;
         tab->inputCursorPos = static_cast<int>(result.size());
         return result;
@@ -361,11 +363,13 @@ namespace gf::desktop
     {
         auto* tab = activeTab();
         if (!tab || tab->historyCursor < 0) return {};
+        const auto* bucket = activeBucket();
+        const qsizetype historySize = bucket ? bucket->history.size() : 0;
 
-        if (tab->historyCursor + 1 < static_cast<int>(tab->history.size()))
+        if (tab->historyCursor + 1 < static_cast<int>(historySize))
         {
             ++tab->historyCursor;
-            const QString result = tab->history[tab->historyCursor];
+            const QString result = bucket->history[tab->historyCursor];
             tab->inputDraft = result;
             tab->inputCursorPos = static_cast<int>(result.size());
             return result;
@@ -431,18 +435,18 @@ namespace gf::desktop
         m_replaceLength = std::max(0, replaceEnd16 - replaceStart16);
 
         // Compute inline ghost text when cursor is at the end of input:
-        // 1. Prefer most-recent matching command from this tab's history (Fish / Zsh autosuggestions).
+        // 1. Prefer most-recent matching command from this repository's history (Fish / Zsh autosuggestions).
         // 2. Otherwise fall back to the top completion suggestion if it extends the active prefix.
         QString nextGhost;
         bool fromHistory = false;
         QString fullHistoryCmd;
         if (!inputText.isEmpty() && clampedCursor == static_cast<int>(inputText.size()))
         {
-            if (const auto* tab = activeTab())
+            if (const auto* bucket = activeBucket())
             {
-                for (qsizetype i = tab->history.size() - 1; i >= 0; --i)
+                for (qsizetype i = bucket->history.size() - 1; i >= 0; --i)
                 {
-                    const QString& histEntry = tab->history[i];
+                    const QString& histEntry = bucket->history[i];
                     if (histEntry.size() > inputText.size() &&
                         histEntry.startsWith(inputText, Qt::CaseInsensitive))
                     {
