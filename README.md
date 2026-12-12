@@ -187,6 +187,27 @@ GitFlux/
 
 ---
 
+## 📦 Installation (Linux)
+
+Every Linux package ships its own Qt, so it does not depend on the distribution's Qt packages. They run on any
+distribution with **glibc 2.39 or newer**: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch Linux, openSUSE Tumbleweed.
+Ubuntu 22.04 and older are not supported.
+
+| Distribution             | Package                                  | Install                                                     |
+|:-------------------------|:-----------------------------------------|:------------------------------------------------------------|
+| **Any (one line)**       | —                                        | `curl -fsSL https://dokjolly0.github.io/Git-Flux/install.sh \| sudo bash` |
+| **Ubuntu / Debian**      | `git-flux_<v>_amd64.deb` (or APT repo)   | `sudo apt install ./git-flux_<v>_amd64.deb`                 |
+| **Fedora / openSUSE**    | `git-flux-<v>-1.x86_64.rpm`              | `sudo dnf install ./git-flux-<v>-1.x86_64.rpm`              |
+| **Arch / Manjaro**       | `git-flux-<v>-1-x86_64.pkg.tar.zst`      | `sudo pacman -U git-flux-<v>-1-x86_64.pkg.tar.zst`          |
+| **Any distribution**     | `git-flux-<v>-x86_64.AppImage`           | `chmod +x git-flux-*.AppImage && ./git-flux-*.AppImage`     |
+| **Any, no install**      | `git-flux-<v>-linux-x86_64.tar.gz`       | extract, then run `git-flux-<v>/git_flux`                   |
+
+The deb, rpm and Arch packages install into `/opt/git-flux` with a `git_flux` command in `/usr/bin`, and use the
+system's OpenSSL 3. The AppImage and the tarball also carry OpenSSL. Downloads are on the
+[releases page](https://github.com/Dokjolly0/Git-Flux/releases/latest).
+
+---
+
 ## 🛠️ Prerequisites & Toolchain
 
 ### Platform Support
@@ -198,7 +219,7 @@ Git Flux targets **Linux**, **macOS**, and **Windows** using native OS Git proce
 | **C++ Compiler**    | GCC 13+ / Clang 16+ / MSVC 2022 | Must support ISO C++23 (`-std=c++23`)                       |
 | **CMake**           | 3.25+                           | Required for `CMakePresets.json` version 6                  |
 | **Build Generator** | Ninja / Visual Studio           | Ninja is recommended for ultra-fast builds                  |
-| **Qt Framework**    | Qt 6.6+                         | Components: `Core`, `Gui`, `Quick`, `Qml`, `QuickControls2` |
+| **Qt Framework**    | Qt 6.12 LTS (`.qt-version`)     | Components: `Core`, `Gui`, `Quick`, `Qml`, `QuickControls2`, `Svg`, `LinguistTools` |
 | **Git CLI**         | 2.30+                           | Standard system Git installed and available in `$PATH`      |
 
 ---
@@ -206,6 +227,16 @@ Git Flux targets **Linux**, **macOS**, and **Windows** using native OS Git proce
 ## 🚀 Quick Start (Linux)
 
 Git Flux includes ready-to-use developer scripts in [`scripts/linux/`](scripts/linux/):
+
+### 0. Install the Project's Qt
+
+The project builds with exactly the Qt version in [`.qt-version`](.qt-version) (Qt 6.12 LTS), the same one CI and the
+release use; CMake refuses older versions. Install it once with aqtinstall and point the build at it:
+
+```bash
+./scripts/linux/install_qt.sh                     # installs into ~/Qt
+export QT_ROOT_DIR=$HOME/Qt/6.12.1/gcc_64         # add to your shell profile
+```
 
 ### 1. Build the Desktop Application
 
@@ -343,9 +374,12 @@ The codebase maintains rigorous automated test coverage divided into:
 - **Headless Smoke Test:** Validates that Qt Quick QML components, types, and the Composition Root instantiate
   successfully without display crashes (`git_flux --test-startup`).
 - **Continuous Integration & Release Safety:** `.github/workflows/ci.yml` runs read-only multi-platform builds and tests
-  (Linux Qt 6.4, Windows MSVC Qt 6.7, macOS Homebrew Qt 6) on `develop`, pull requests, and manual dispatches (with
-  optional temporary dry-run packaging artifacts). `.github/workflows/release.yml` restricts GitHub Release, WinGet, and
-  GitHub Pages publication to `main` / `v*` tags and defaults manual `workflow_dispatch` runs to `dry_run: true`.
+  (Ubuntu 24.04, Windows MSVC 2022 and macOS, all with the Qt from `.qt-version`) on `develop`, pull requests, and manual
+  dispatches (with optional temporary dry-run packaging artifacts). `.github/workflows/release.yml` builds the Linux
+  packages from one AppDir (`scripts/package/package_all_linux.sh`), installs and starts each one in clean Ubuntu 24.04 /
+  26.04, Debian 13, Fedora and Arch containers (`scripts/package/verify_linux_package.sh`), restricts GitHub Release,
+  WinGet, and GitHub Pages publication to `main` / `v*` tags and defaults manual `workflow_dispatch` runs to
+  `dry_run: true`.
 
 ---
 

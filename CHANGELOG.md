@@ -3,6 +3,30 @@
 All notable changes to **Git Flux** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Linux packages with Qt included:** AppImage, `.deb`, `.rpm`, Arch `.pkg.tar.zst` and a portable `.tar.gz`, all built
+  from one AppDir (`scripts/package/package_all_linux.sh`). They no longer depend on the distribution's Qt and run on
+  glibc 2.39+: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch Linux, openSUSE Tumbleweed. Native Wayland and X11.
+- Every Linux package is installed and started in clean distribution containers before a release is published.
+- The one-line installer covers openSUSE and falls back to the AppImage on other distributions.
+
+### Changed
+
+- **Qt 6.12 LTS everywhere:** one Qt version, pinned in `.qt-version`, for local builds, CI and releases on Linux,
+  Windows (MSVC 2022) and macOS. `scripts/linux/install_qt.sh` installs it locally; CMake refuses older versions.
+
+### Removed
+
+- Support for Ubuntu 22.04 and older distributions, and for building with Qt older than 6.12.
+
+### Fixed
+
+- Windows build (ambiguous `buildWindowsEnvironmentBlock`) and translations build on older Qt versions in CI.
+- Terminal history on Windows: a long command no longer breaks it (MSVC regex complexity limit).
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
