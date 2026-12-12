@@ -53,13 +53,6 @@ namespace gf::infra::process
                 && name.find('\0') == std::string_view::npos;
         }
 
-        [[nodiscard]] bool isValidEnvKey(const std::string_view key) noexcept
-        {
-            return !key.empty()
-                && key.find('=') == std::string_view::npos
-                && key.find('\0') == std::string_view::npos;
-        }
-
         struct LineStreamEmitter
         {
             bool isStdErr = false;
@@ -324,71 +317,6 @@ namespace gf::infra::process
                 }
             }
         }
-
-        [[nodiscard]] std::wstring utf8ToWide(const std::string_view text)
-        {
-            if (text.empty()) return {};
-            const int needed = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-            if (needed <= 0) return {};
-            std::wstring wide(static_cast<std::size_t>(needed), L'\0');
-            MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), needed);
-            return wide;
-        }
-
-        [[nodiscard]] std::vector<wchar_t>
-        buildWindowsEnvironmentBlock(const std::vector<std::pair<std::string, std::string>>& extraEnv)
-        {
-            std::vector<std::pair<std::wstring, std::wstring>> entries;
-            if (LPWCH raw = GetEnvironmentStringsW())
-            {
-                const wchar_t* cur = raw;
-                while (*cur != L'\0')
-                {
-                    const std::wstring_view item(cur);
-                    cur += item.size() + 1;
-                    // Skip Windows per-drive hidden vars like "=C:=C:\..." when matching keys cleanly
-                    const std::size_t eq = item.find(L'=', item.starts_with(L'=') ? 1 : 0);
-                    if (eq != std::wstring_view::npos)
-                    {
-                        entries.emplace_back(std::wstring(item.substr(0, eq)), std::wstring(item.substr(eq + 1)));
-                    }
-                }
-                FreeEnvironmentStringsW(raw);
-            }
-
-            for (const auto& [k, v] : extraEnv)
-            {
-                if (!isValidEnvKey(k) || v.find('\0') != std::string::npos) continue;
-                std::wstring wk = utf8ToWide(k);
-                std::wstring wv = utf8ToWide(v);
-                bool replaced = false;
-                for (auto& [ek, ev] : entries)
-                {
-                    if (_wcsicmp(ek.c_str(), wk.c_str()) == 0)
-                    {
-                        ev = wv;
-                        replaced = true;
-                        break;
-                    }
-                }
-                if (!replaced)
-                {
-                    entries.emplace_back(std::move(wk), std::move(wv));
-                }
-            }
-
-            std::vector<wchar_t> block;
-            for (const auto& [ek, ev] : entries)
-            {
-                block.insert(block.end(), ek.begin(), ek.end());
-                block.push_back(L'=');
-                block.insert(block.end(), ev.begin(), ev.end());
-                block.push_back(L'\0');
-            }
-            if (block.empty()) block.push_back(L'\0');
-            block.push_back(L'\0');
-            return block;
-        }
 #endif
     } // namespace
 
@@ -486,7 +414,8 @@ namespace gf::infra::process
         si.hStdError = stderrPipe.childWrite.h;
 
         PROCESS_INFORMATION pi{};
-        std::vector<wchar_t> envBlock;
+        // Sorted as CreateProcess requires; overrides with an invalid name or a NUL in the value are skipped
+        std::wstring envBlock;
         DWORD creationFlags = CREATE_NO_WINDOW | CREATE_SUSPENDED;
         LPVOID envPtr = nullptr;
         if (!request.extraEnvironment.empty())
@@ -753,7 +682,7 @@ namespace gf::infra::process
             }
             for (const auto& [k, v] : request.extraEnvironment)
             {
-                if (!isValidEnvKey(k) || v.find('\0') != std::string::npos) continue;
+                if (!isValidEnvironmentEntry(k, v)) continue;
                 const std::string prefix = k + "=";
                 std::string entry = prefix + v;
                 bool replaced = false;

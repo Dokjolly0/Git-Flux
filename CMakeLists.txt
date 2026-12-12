@@ -728,11 +728,21 @@ if (GF_BUILD_DESKTOP)
     # class's strings under its bare name instead of gf::desktop::Name, the context tr() uses at runtime.
     # SOURCE_TARGETS also keeps it off the other targets (tests, Catch2...). The QML files are listed apart.
     file(GLOB_RECURSE GF_TR_QML_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/ui/qml/*.qml")
-    qt_add_translations(git_flux
-            TS_FILES src/desktop/translations/git_flux_it.ts
-            SOURCE_TARGETS git_flux gf_desktop_viewmodels
-            SOURCES ${GF_TR_QML_SOURCES}
-    )
+    if (Qt6_VERSION VERSION_GREATER_EQUAL 6.7)
+        qt_add_translations(git_flux
+                TS_FILES src/desktop/translations/git_flux_it.ts
+                SOURCE_TARGETS git_flux gf_desktop_viewmodels
+                SOURCES ${GF_TR_QML_SOURCES}
+        )
+    else ()
+        # SOURCE_TARGETS arrived in Qt 6.7 (the Ubuntu 24.04 CI has 6.4): list the sources instead, which
+        # builds the .qm files the same way. Refresh the .ts files with Qt 6.7 or later only.
+        get_target_property(GF_TR_CPP_SOURCES gf_desktop_viewmodels SOURCES)
+        qt_add_translations(git_flux
+                TS_FILES src/desktop/translations/git_flux_it.ts
+                SOURCES ${GF_TR_CPP_SOURCES} ${GF_TR_QML_SOURCES} src/desktop/main.cpp
+        )
+    endif ()
 
     gf_deploy_runtime_dlls(git_flux)
 
