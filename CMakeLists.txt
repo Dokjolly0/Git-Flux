@@ -723,12 +723,15 @@ if (GF_BUILD_DESKTOP)
     )
     # Translations: English is the source language (no .ts needed); Italian is embedded as :/i18n/git_flux_it.qm.
     # Run the `update_translations` target to refresh the .ts files after changing qsTr()/tr() strings.
-    # lupdate scans the QML files, main.cpp and the C++ ViewModels/services (library gf_desktop_viewmodels).
-    get_target_property(GF_TR_CPP_SOURCES gf_desktop_viewmodels SOURCES)
+    # lupdate scans the C++ of the application and of its ViewModels/services (library gf_desktop_viewmodels),
+    # each with its target's include paths: without them it cannot find a class's header and files the
+    # class's strings under its bare name instead of gf::desktop::Name, the context tr() uses at runtime.
+    # SOURCE_TARGETS also keeps it off the other targets (tests, Catch2...). The QML files are listed apart.
     file(GLOB_RECURSE GF_TR_QML_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/ui/qml/*.qml")
     qt_add_translations(git_flux
             TS_FILES src/desktop/translations/git_flux_it.ts
-            SOURCES ${GF_TR_CPP_SOURCES} ${GF_TR_QML_SOURCES} src/desktop/main.cpp
+            SOURCE_TARGETS git_flux gf_desktop_viewmodels
+            SOURCES ${GF_TR_QML_SOURCES}
     )
 
     gf_deploy_runtime_dlls(git_flux)

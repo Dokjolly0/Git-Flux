@@ -65,7 +65,7 @@
 <context>
     <name>BatchProgressModal</name>
     <message>
-        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+13"/>
+        <location filename="../ui/qml/views/BatchProgressModal.qml" line="+14"/>
         <source>Batch operation</source>
         <translation>Operazione Batch</translation>
     </message>
@@ -156,7 +156,7 @@
 <context>
     <name>BranchManagerModal</name>
     <message>
-        <location filename="../ui/qml/views/BranchManagerModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/BranchManagerModal.qml" line="+10"/>
         <location line="+15"/>
         <source>Branch management &amp; remote sync</source>
         <translation>Gestione Branch &amp; Sincronizzazione Remota</translation>
@@ -609,7 +609,7 @@
 <context>
     <name>ChangelogModal</name>
     <message>
-        <location filename="../ui/qml/views/ChangelogModal.qml" line="+26"/>
+        <location filename="../ui/qml/views/ChangelogModal.qml" line="+27"/>
         <location line="+26"/>
         <source>Changelog Generator</source>
         <translation>Generatore Changelog</translation>
@@ -675,7 +675,7 @@
         <translation>Riprova</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+67"/>
         <source>No commits matched the selected changelog scope.</source>
         <translation>Nessun commit trovato per l&apos;intervallo di changelog selezionato.</translation>
     </message>
@@ -772,7 +772,7 @@
 <context>
     <name>CloneRepositoryModal</name>
     <message>
-        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+12"/>
+        <location filename="../ui/qml/views/CloneRepositoryModal.qml" line="+13"/>
         <location line="+233"/>
         <source>Clone repository</source>
         <translation>Clona Repository</translation>
@@ -910,7 +910,7 @@
 <context>
     <name>CodeSearchModal</name>
     <message>
-        <location filename="../ui/qml/views/CodeSearchModal.qml" line="+45"/>
+        <location filename="../ui/qml/views/CodeSearchModal.qml" line="+46"/>
         <source>Code Search</source>
         <translation>Ricerca codice</translation>
     </message>
@@ -1008,7 +1008,7 @@
 <context>
     <name>CodeStatsModal</name>
     <message>
-        <location filename="../ui/qml/views/CodeStatsModal.qml" line="+25"/>
+        <location filename="../ui/qml/views/CodeStatsModal.qml" line="+26"/>
         <location line="+26"/>
         <source>Code Statistics</source>
         <translation>Statistiche codice</translation>
@@ -1310,7 +1310,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+112"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+113"/>
         <location line="+235"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
@@ -1774,7 +1774,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+49"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+50"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -1981,7 +1981,7 @@ Autore: %1</translation>
 <context>
     <name>CommitWipFilesSplitPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+85"/>
+        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+86"/>
         <source>Unstaged / untracked changes</source>
         <translation>Modifiche Unstaged / Untracked</translation>
     </message>
@@ -2010,7 +2010,7 @@ Autore: %1</translation>
 <context>
     <name>ConflictResolverModal</name>
     <message>
-        <location filename="../ui/qml/views/ConflictResolverModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/ConflictResolverModal.qml" line="+10"/>
         <source>3-way conflict resolver</source>
         <translation>Risolutore Conflitti a 3 Vie</translation>
     </message>
@@ -3011,7 +3011,7 @@ Autore: %1</translation>
         <translation>Nessun plugin di scansione segreti è attualmente abilitato.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Plugin archive contains an unsafe entry path (Zip-Slip rejected).</source>
         <translation>L&apos;archivio del plugin contiene un percorso non sicuro (Zip-Slip rifiutato).</translation>
     </message>
@@ -3046,7 +3046,7 @@ Autore: %1</translation>
         <translation>Il percorso del repository non può essere vuoto.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+3"/>
         <source>SHA-256 checksum mismatch for downloaded plugin binary.</source>
         <translation>Checksum SHA-256 non corrispondente per il binario scaricato del plugin.</translation>
     </message>
@@ -3131,19 +3131,22 @@ Autore: %1</translation>
         <translation>Impossibile leggere il report JSON di Gitleaks.</translation>
     </message>
     <message>
+        <location line="-18"/>
         <source>Resolving .gitignore exclusions...</source>
         <translation>Risoluzione esclusioni .gitignore in corso...</translation>
     </message>
     <message>
+        <location line="+1"/>
         <source>Running Gitleaks scan...</source>
         <translation>Esecuzione scansione Gitleaks in corso...</translation>
     </message>
     <message>
+        <location line="-9"/>
         <source>Parsing Gitleaks report...</source>
         <translation>Analisi del report Gitleaks in corso...</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+27"/>
         <source>Unable to resolve temporary directory for Gitleaks report.</source>
         <translation>Impossibile risolvere la cartella temporanea per il report di Gitleaks.</translation>
     </message>
@@ -3486,7 +3489,7 @@ Autore: %1</translation>
 <context>
     <name>CreateBranchModal</name>
     <message>
-        <location filename="../ui/qml/views/CreateBranchModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/CreateBranchModal.qml" line="+10"/>
         <location line="+35"/>
         <source>Create new branch</source>
         <translation>Crea Nuovo Branch</translation>
@@ -3530,7 +3533,7 @@ Autore: %1</translation>
 <context>
     <name>CreateTagModal</name>
     <message>
-        <location filename="../ui/qml/views/CreateTagModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/CreateTagModal.qml" line="+10"/>
         <location line="+36"/>
         <source>Create new tag</source>
         <translation>Crea Nuovo Tag</translation>
@@ -3579,7 +3582,7 @@ Autore: %1</translation>
 <context>
     <name>CreateWorktreeModal</name>
     <message>
-        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+11"/>
+        <location filename="../ui/qml/views/CreateWorktreeModal.qml" line="+12"/>
         <location line="+41"/>
         <source>Create Git worktree</source>
         <translation>Crea Git Worktree</translation>
@@ -3633,7 +3636,7 @@ Autore: %1</translation>
 <context>
     <name>CustomServerPopup</name>
     <message>
-        <location filename="../ui/qml/views/CustomServerPopup.qml" line="+76"/>
+        <location filename="../ui/qml/views/CustomServerPopup.qml" line="+77"/>
         <source>Add custom Git server</source>
         <translation>Aggiungi server Git personalizzato</translation>
     </message>
@@ -4178,7 +4181,7 @@ Autore: %1</translation>
 <context>
     <name>EditCommitMessageModal</name>
     <message>
-        <location filename="../ui/qml/views/EditCommitMessageModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/EditCommitMessageModal.qml" line="+10"/>
         <location line="+87"/>
         <source>Edit commit message</source>
         <translation>Modifica Messaggio Commit</translation>
@@ -4272,7 +4275,7 @@ Autore: %1</translation>
 <context>
     <name>FileHistoryModal</name>
     <message>
-        <location filename="../ui/qml/views/FileHistoryModal.qml" line="+17"/>
+        <location filename="../ui/qml/views/FileHistoryModal.qml" line="+18"/>
         <source>File history</source>
         <translation>Cronologia File (File History)</translation>
     </message>
@@ -4328,7 +4331,7 @@ Autore: %1</translation>
 <context>
     <name>FluxConfirmDialog</name>
     <message>
-        <location filename="../ui/qml/views/FluxConfirmDialog.qml" line="+16"/>
+        <location filename="../ui/qml/views/FluxConfirmDialog.qml" line="+17"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -4537,7 +4540,7 @@ Autore: %1</translation>
         <translation>Interrompi il comando in esecuzione</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+12"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -4557,6 +4560,7 @@ Autore: %1</translation>
         <translation>Terminale</translation>
     </message>
     <message>
+        <location line="-13"/>
         <source>Search the command history</source>
         <translation>Cerca nella cronologia dei comandi</translation>
     </message>
@@ -4564,7 +4568,7 @@ Autore: %1</translation>
 <context>
     <name>ForcePushConfirmModal</name>
     <message>
-        <location filename="../ui/qml/views/ForcePushConfirmModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/ForcePushConfirmModal.qml" line="+10"/>
         <source>Confirm force push</source>
         <translation>Conferma Force Push</translation>
     </message>
@@ -5056,7 +5060,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubDialogs</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+122"/>
+        <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+123"/>
         <source>Select the project folder or the .git folder</source>
         <translation>Seleziona cartella del progetto o cartella .git</translation>
     </message>
@@ -5270,7 +5274,7 @@ Autore: %1</translation>
 <context>
     <name>HomeHubView</name>
     <message>
-        <location filename="../ui/qml/views/HomeHubView.qml" line="+78"/>
+        <location filename="../ui/qml/views/HomeHubView.qml" line="+79"/>
         <source>The repository &apos;%1&apos; is already part of the group &apos;%2&apos;.</source>
         <translation>Il repository &apos;%1&apos; fa già parte del gruppo &apos;%2&apos;.</translation>
     </message>
@@ -5948,7 +5952,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>PullRequestModal</name>
     <message>
-        <location filename="../ui/qml/views/PullRequestModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/PullRequestModal.qml" line="+10"/>
         <location line="+38"/>
         <source>Create pull request</source>
         <translation>Crea Pull Request</translation>
@@ -6427,8 +6431,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SecretScanModal</name>
     <message>
-        <location filename="../ui/qml/views/SecretScanModal.qml" line="+25"/>
-        <location line="+26"/>
+        <location filename="../ui/qml/views/SecretScanModal.qml" line="+40"/>
+        <location line="+27"/>
         <source>Secret Scanner</source>
         <translation>Scansione segreti</translation>
     </message>
@@ -6463,12 +6467,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Filtra per regola o file...</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+192"/>
         <source>Scanning repository with Gitleaks...</source>
         <translation>Scansione del repository con Gitleaks in corso...</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+33"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -6498,12 +6502,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>%1 potenziali segreti rilevati in %2 file</translation>
     </message>
     <message>
-        <location line="+109"/>
+        <location line="+128"/>
         <source>No matching findings.</source>
         <translation>Nessun risultato corrispondente.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+109"/>
         <source>Rescan</source>
         <translation>Riesegui scansione</translation>
     </message>
@@ -6518,187 +6522,116 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Copia Markdown</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <source>%1 • %2 ms</source>
-        <translation>%1 • %2 ms</translation>
-    </message>
-    <message>
+        <location line="-673"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
+        <location line="+1"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
+        <location line="+693"/>
         <source>%1 • %2</source>
         <translation>%1 • %2</translation>
     </message>
     <message>
+        <location line="-609"/>
         <source>Respect .gitignore</source>
         <translation>Rispetta .gitignore</translation>
     </message>
     <message>
+        <location line="+11"/>
         <source>Commits:</source>
         <translation>Commit:</translation>
     </message>
     <message>
+        <location line="+11"/>
         <source>All</source>
         <translation>Tutti</translation>
     </message>
     <message>
+        <location line="+13"/>
         <source>Max file:</source>
         <translation>File max:</translation>
     </message>
     <message>
+        <location line="+10"/>
         <source>Any</source>
         <translation>Qualsiasi</translation>
     </message>
     <message>
+        <location line="+15"/>
         <source>Timeout:</source>
         <translation>Timeout:</translation>
     </message>
     <message>
+        <location line="+40"/>
         <source>Ready to scan repository</source>
         <translation>Pronto per scansionare il repository</translation>
     </message>
     <message>
+        <location line="+16"/>
         <source>Scans only currently staged changes before committing.</source>
         <translation>Scansiona solo le modifiche attualmente in stage prima del commit.</translation>
     </message>
     <message>
+        <location line="+4"/>
         <source>Scans the last %1 commits in Git history for leaked credentials.</source>
         <translation>Scansiona gli ultimi %1 commit della storia Git alla ricerca di credenziali esposte.</translation>
     </message>
     <message>
+        <location line="+2"/>
         <source>Scans the entire Git commit history. Large repositories may take several minutes.</source>
         <translation>Scansiona l&apos;intera storia dei commit Git. I repository grandi possono richiedere diversi minuti.</translation>
     </message>
     <message>
+        <location line="+3"/>
         <source>Scans working tree files while skipping .git/ and paths matched by .gitignore.</source>
         <translation>Scansiona i file del working tree saltando .git/ e i percorsi esclusi da .gitignore.</translation>
     </message>
     <message>
+        <location line="+1"/>
         <source>Scans every file in the working directory, including build artifacts and ignored folders.</source>
         <translation>Scansiona ogni file nella directory di lavoro, inclusi gli artefatti di build e le cartelle ignorate.</translation>
     </message>
     <message>
+        <location line="+7"/>
+        <location line="+446"/>
         <source>Start Scan</source>
         <translation>Avvia scansione</translation>
     </message>
     <message>
+        <location line="-391"/>
         <source>Elapsed: %1 / %2</source>
         <translation>Trascorso: %1 / %2</translation>
     </message>
     <message>
+        <location line="+241"/>
         <source>Inspect</source>
         <translation>Ispeziona</translation>
     </message>
     <message>
+        <location line="+63"/>
         <source>Secret finding</source>
         <translation>Dettagli della segnalazione</translation>
     </message>
     <message>
+        <location line="+35"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
     <message>
+        <location line="+24"/>
         <source>No excerpt available.</source>
         <translation>Nessun estratto disponibile.</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+15"/>
+        <location line="+51"/>
         <source>Close</source>
         <translation>Chiudi</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsTerminalPage</name>
-    <message>
-        <source>Command history</source>
-        <translation>Cronologia dei comandi</translation>
-    </message>
-    <message>
-        <source>Save command history</source>
-        <translation>Salva la cronologia dei comandi</translation>
-    </message>
-    <message>
-        <source>Remembers the commands run in each repository&apos;s terminal, shared by all its tabs and restored at the next start. Commands starting with a space and commands that contain a password or token are never saved.</source>
-        <translation>Ricorda i comandi eseguiti nel terminale di ogni repository, condivisi da tutte le sue schede e ripristinati al riavvio. I comandi che iniziano con uno spazio e quelli che contengono una password o un token non vengono mai salvati.</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Attivo</translation>
-    </message>
-    <message>
-        <source>Commands kept per repository</source>
-        <translation>Comandi conservati per repository</translation>
-    </message>
-    <message>
-        <source>Distinct commands saved for each repository; the least recently used are removed first. Up/Down and suggestions use the latest 1,000; Ctrl+R searches all of them.</source>
-        <translation>Comandi distinti salvati per ogni repository; vengono rimossi per primi quelli usati meno di recente. Su/Giù e i suggerimenti usano gli ultimi 1.000; Ctrl+R li cerca tutti.</translation>
-    </message>
-    <message>
-        <source>Unlimited</source>
-        <translation>Illimitati</translation>
-    </message>
-    <message>
-        <source>Custom</source>
-        <translation>Personalizzato</translation>
-    </message>
-    <message>
-        <source>Custom limit</source>
-        <translation>Limite personalizzato</translation>
-    </message>
-    <message>
-        <source>Allowed range: 100 – 1,000,000 commands.</source>
-        <translation>Intervallo consentito: 100 – 1.000.000 comandi.</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation>Applica</translation>
-    </message>
-    <message>
-        <source>Clear history</source>
-        <translation>Cancella cronologia</translation>
-    </message>
-    <message>
-        <source>Forgets the commands of every repository, both saved and in open terminals.</source>
-        <translation>Dimentica i comandi di tutti i repository, sia salvati sia nei terminali aperti.</translation>
-    </message>
-    <message>
-        <source>Click again to clear</source>
-        <translation>Clicca di nuovo per cancellare</translation>
-    </message>
-    <message>
-        <source>Clear all history</source>
-        <translation>Cancella tutta la cronologia</translation>
-    </message>
-</context>
-<context>
-    <name>TerminalHistorySearchPopup</name>
-    <message>
-        <source>Search command history…</source>
-        <translation>Cerca nella cronologia dei comandi…</translation>
-    </message>
-    <message>
-        <source>No matching commands</source>
-        <translation>Nessun comando corrispondente</translation>
-    </message>
-    <message>
-        <source>No commands yet</source>
-        <translation>Ancora nessun comando</translation>
-    </message>
-    <message>
-        <source>↑↓ select · Enter insert · Esc close</source>
-        <translation>↑↓ seleziona · Invio inserisci · Esc chiudi</translation>
-    </message>
-</context>
-<context>
-    <name>gf::desktop::SecretScanViewModel</name>
-    <message>
-        <source>Preparing Gitleaks scan...</source>
-        <translation>Preparazione scansione Gitleaks in corso...</translation>
     </message>
 </context>
 <context>
@@ -7093,7 +7026,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+20"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+21"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -7108,7 +7041,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Commit</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Shortcuts</source>
         <translation>Scorciatoie</translation>
     </message>
@@ -7124,11 +7057,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+120"/>
+        <location line="+126"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
+        <location line="-149"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
@@ -7496,7 +7430,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsShortcutsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+57"/>
+        <location filename="../ui/qml/views/SettingsShortcutsPage.qml" line="+94"/>
         <source>Multi-digit tab numbers</source>
         <translation>Numeri di scheda a più cifre</translation>
     </message>
@@ -7537,17 +7471,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+372"/>
+        <location line="+403"/>
         <source>Reset all</source>
         <translation>Ripristina tutto</translation>
     </message>
     <message>
-        <location line="-322"/>
+        <location line="-353"/>
         <source>No command matches the search.</source>
         <translation>Nessun comando corrisponde alla ricerca.</translation>
     </message>
     <message>
-        <location line="+237"/>
+        <location line="+268"/>
         <source>Enabled</source>
         <translation>Attivo</translation>
     </message>
@@ -7567,7 +7501,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location line="-211"/>
+        <location line="-242"/>
         <source>While the terminal has focus</source>
         <translation>Quando il terminale ha il focus</translation>
     </message>
@@ -7582,12 +7516,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Clicca per cambiare il tasto</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+76"/>
         <source>Add a key</source>
         <translation>Aggiungi un tasto</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+18"/>
         <source>Restore the default keys (%1)</source>
         <translation>Ripristina i tasti predefiniti (%1)</translation>
     </message>
@@ -7597,7 +7531,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>nessuno</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+32"/>
         <source>%1 is already used by %2. Move it to this command?</source>
         <translation>%1 è già usato da %2. Spostarlo su questo comando?</translation>
     </message>
@@ -7649,9 +7583,230 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsTerminalPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsTerminalPage.qml" line="+251"/>
+        <source>Command history</source>
+        <translation>Cronologia dei comandi</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Save command history</source>
+        <translation>Salva la cronologia dei comandi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remembers the commands run in each repository&apos;s terminal, shared by all its tabs and restored at the next start. Commands starting with a space and commands that contain a password or token are never saved.</source>
+        <translation>Ricorda i comandi eseguiti nel terminale di ogni repository, condivisi da tutte le sue schede e ripristinati al riavvio. I comandi che iniziano con uno spazio e quelli che contengono una password o un token non vengono mai salvati.</translation>
+    </message>
+    <message>
+        <location line="-76"/>
+        <location line="+47"/>
+        <location line="+15"/>
+        <location line="+20"/>
+        <source>Enabled</source>
+        <translation>Attivo</translation>
+    </message>
+    <message>
+        <location line="-242"/>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>%1 (not found)</source>
+        <translation>%1 (non trovata)</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <source>Opening</source>
+        <translation>Apertura</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>At startup</source>
+        <translation>All&apos;avvio</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Whether the terminal is shown when GitFlux starts. &quot;As last time&quot; reopens it only if it was open when GitFlux was closed, maximized or not.</source>
+        <translation>Se mostrare il terminale all&apos;avvio di GitFlux. &quot;Come l&apos;ultima volta&quot; lo riapre solo se era aperto alla chiusura di GitFlux, ingrandito o no.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Closed</source>
+        <translation>Chiuso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>As last time</source>
+        <translation>Come l&apos;ultima volta</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open</source>
+        <translation>Aperto</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>When opening a repository</source>
+        <translation>All&apos;apertura di un repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows the terminal when you open a repository, group or workspace in new tabs. Switching between open tabs leaves it as it is.</source>
+        <translation>Mostra il terminale quando apri un repository, un gruppo o un workspace in nuove schede. Passare da una scheda aperta all&apos;altra lo lascia com&apos;è.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Open the terminal</source>
+        <translation>Apri il terminale</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Shell</source>
+        <translation>Shell</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Default shell</source>
+        <translation>Shell predefinita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shell of new terminal tabs. Open tabs keep theirs; the tab menu changes it for one tab.</source>
+        <translation>Shell delle nuove schede del terminale. Le schede aperte mantengono la loro; il menu della scheda la cambia per una sola scheda.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Appearance</source>
+        <translation>Aspetto</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Font size</source>
+        <translation>Dimensione del carattere</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Size of the terminal output and of the command line, in pixels (%1 – %2).</source>
+        <translation>Dimensione dell&apos;output del terminale e della riga di comando, in pixel (%1 – %2).</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Behaviour</source>
+        <translation>Comportamento</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Built-in pager</source>
+        <translation>Pager integrato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Long output of commands such as git log, git diff or git show opens in a scrollable pager (q closes it) instead of filling the terminal.</source>
+        <translation>L&apos;output lungo di comandi come git log, git diff o git show si apre in un pager scorrevole (q lo chiude) invece di riempire il terminale.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Open the pager after</source>
+        <translation>Apri il pager oltre</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lines of output past which the pager opens (%1 – %2).</source>
+        <translation>Righe di output oltre le quali si apre il pager (%1 – %2).</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Lines kept per tab</source>
+        <translation>Righe conservate per scheda</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Output lines each terminal tab keeps; the oldest are removed past it (%1 – %2).</source>
+        <translation>Righe di output conservate da ogni scheda del terminale; oltre il limite vengono rimosse le più vecchie (%1 – %2).</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Inline suggestions</source>
+        <translation>Suggerimenti in linea</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>While you type, shows in grey the most recent matching command of the history; Right arrow accepts it.</source>
+        <translation>Mentre scrivi, mostra in grigio il comando più recente della cronologia che corrisponde; la freccia destra lo accetta.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Continue unfinished commands</source>
+        <translation>Continua i comandi non terminati</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Enter starts a new line when the command is not finished yet: a trailing %1, an open quote or a trailing &amp;&amp; or |. Ctrl+Enter always runs the command.</source>
+        <translation>Invio va a capo quando il comando non è ancora terminato: un %1 finale, una virgoletta aperta o un &amp;&amp; o | finale. Ctrl+Invio esegue sempre il comando.</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>Commands kept per repository</source>
+        <translation>Comandi conservati per repository</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Distinct commands saved for each repository; the least recently used are removed first. Up/Down and suggestions use the latest 1,000; Ctrl+R searches all of them.</source>
+        <translation>Comandi distinti salvati per ogni repository; vengono rimossi per primi quelli usati meno di recente. Su/Giù e i suggerimenti usano gli ultimi 1.000; Ctrl+R li cerca tutti.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Unlimited</source>
+        <translation>Illimitati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Custom limit</source>
+        <translation>Limite personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allowed range: 100 – 1,000,000 commands.</source>
+        <translation>Intervallo consentito: 100 – 1.000.000 comandi.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Clear history</source>
+        <translation>Cancella cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Forgets the commands of every repository, both saved and in open terminals.</source>
+        <translation>Dimentica i comandi di tutti i repository, sia salvati sia nei terminali aperti.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Click again to clear</source>
+        <translation>Clicca di nuovo per cancellare</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Clear all history</source>
+        <translation>Cancella tutta la cronologia</translation>
+    </message>
+</context>
+<context>
     <name>ShortcutCheatSheet</name>
     <message>
-        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+46"/>
+        <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+47"/>
         <location line="+18"/>
         <source>Keyboard shortcuts</source>
         <translation>Scorciatoie da tastiera</translation>
@@ -7703,7 +7858,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>StashManagerModal</name>
     <message>
-        <location filename="../ui/qml/views/StashManagerModal.qml" line="+9"/>
+        <location filename="../ui/qml/views/StashManagerModal.qml" line="+10"/>
         <location line="+23"/>
         <source>Stash management</source>
         <translation>Gestione Stash</translation>
@@ -7809,7 +7964,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Terminale</translation>
     </message>
     <message>
-        <location line="+98"/>
+        <location line="+114"/>
         <location line="+11"/>
         <location line="+231"/>
         <source>Copied to the clipboard</source>
@@ -7911,9 +8066,32 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>TerminalHistorySearchPopup</name>
+    <message>
+        <location filename="../ui/qml/views/TerminalHistorySearchPopup.qml" line="+110"/>
+        <source>Search command history…</source>
+        <translation>Cerca nella cronologia dei comandi…</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>No matching commands</source>
+        <translation>Nessun comando corrispondente</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>No commands yet</source>
+        <translation>Ancora nessun comando</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>↑↓ select · Enter insert · Esc close</source>
+        <translation>↑↓ seleziona · Invio inserisci · Esc chiudi</translation>
+    </message>
+</context>
+<context>
     <name>TerminalOutputListModel</name>
     <message>
-        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+342"/>
+        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+376"/>
         <source>… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).</source>
         <translation>… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).</translation>
     </message>
@@ -7921,7 +8099,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalPagerFooter</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPagerFooter.qml" line="+62"/>
+        <location filename="../ui/qml/views/TerminalPagerFooter.qml" line="+67"/>
         <source>Line %1 / %2</source>
         <translation>Riga %1 / %2</translation>
     </message>
@@ -7959,12 +8137,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalPromptBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+134"/>
+        <location filename="../ui/qml/views/TerminalPromptBar.qml" line="+190"/>
         <source>password ›</source>
         <translation>password ›</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+22"/>
         <source>Password required: type password and press Enter (%1 to interrupt)...</source>
         <translation>Password richiesta: inserisci la password e premi Invio (%1 per interrompere)...</translation>
     </message>
@@ -7982,12 +8160,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalSessionViewModel</name>
     <message>
-        <location filename="../viewmodels/terminal_session_viewmodel.cpp" line="+625"/>
+        <location filename="../viewmodels/terminal_session_viewmodel.cpp" line="+662"/>
         <source>GitFlux CLI • Root: %1  (type `git ` for autocompletion of all commands)</source>
         <translation>GitFlux CLI • Root: %1  (digita `git ` per l&apos;autocompletamento di tutti i comandi)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/terminal_session_execution.cpp" line="+135"/>
+        <location filename="../viewmodels/terminal_session_execution.cpp" line="+136"/>
         <source>cd: directory not found: %1</source>
         <translation>cd: directory non trovata: %1</translation>
     </message>
@@ -8033,7 +8211,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalTabDialogs</name>
     <message>
-        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+102"/>
+        <location filename="../ui/qml/views/TerminalTabDialogs.qml" line="+103"/>
         <source>Command running</source>
         <translation>Comando in esecuzione</translation>
     </message>
@@ -8104,11 +8282,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Shell: %1</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+25"/>
         <source>Close tab</source>
         <translation>Chiudi scheda</translation>
     </message>
     <message>
+        <location line="-9"/>
         <source>Clear repository history</source>
         <translation>Cancella cronologia del repository</translation>
     </message>
@@ -8313,7 +8492,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+174"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+210"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -8481,7 +8660,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::ChangelogViewModel</name>
     <message>
-        <location filename="../viewmodels/changelog_viewmodel.cpp" line="+160"/>
+        <location filename="../viewmodels/changelog_viewmodel.cpp" line="+315"/>
         <source>Saved %1</source>
         <translation>Salvato %1</translation>
     </message>
@@ -8489,7 +8668,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::CodeSearchViewModel</name>
     <message>
-        <location filename="../viewmodels/code_search_viewmodel.cpp" line="+104"/>
+        <location filename="../viewmodels/code_search_viewmodel.cpp" line="+105"/>
         <source>No open repository available to search.</source>
         <translation>Nessun repository aperto disponibile per la ricerca.</translation>
     </message>
@@ -8497,7 +8676,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::CodeStatsViewModel</name>
     <message>
-        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+231"/>
+        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+235"/>
         <source>Other</source>
         <translation>Altro</translation>
     </message>
@@ -8505,7 +8684,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::FluxShortcutCatalog</name>
     <message>
-        <location filename="../qml/flux_shortcut_catalog.cpp" line="+478"/>
+        <location filename="../qml/flux_shortcut_catalog.cpp" line="+491"/>
         <source>&quot;%1&quot; is not a valid key.</source>
         <translation>&quot;%1&quot; non è un tasto valido.</translation>
     </message>
@@ -8617,6 +8796,14 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+35"/>
         <source>Managed plugin binary removed.</source>
         <translation>Binario gestito del plugin rimosso.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::SecretScanViewModel</name>
+    <message>
+        <location filename="../viewmodels/secret_scan_viewmodel.cpp" line="+91"/>
+        <source>Preparing Gitleaks scan...</source>
+        <translation>Preparazione scansione Gitleaks in corso...</translation>
     </message>
 </context>
 </TS>

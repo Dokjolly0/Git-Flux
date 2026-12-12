@@ -233,8 +233,9 @@ ColumnLayout {
         SettingsRow {
             Layout.fillWidth: true
             title: qsTr("Continue unfinished commands")
-            description: qsTr("Enter starts a new line when the command is not finished yet: a trailing \\, an "
-                              + "open quote or a trailing && or |. Ctrl+Enter always runs the command.")
+            // The backslash is an argument: lupdate drops it from the source text, which then never matches
+            description: qsTr("Enter starts a new line when the command is not finished yet: a trailing %1, an "
+                              + "open quote or a trailing && or |. Ctrl+Enter always runs the command.").arg("\\")
 
             FluxCheckBox {
                 objectName: "terminalSmartEnterCheck"
