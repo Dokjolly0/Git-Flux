@@ -285,22 +285,11 @@ if (GF_BUILD_DESKTOP)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTORCC ON)
 
-    if (UNIX AND NOT APPLE)
-        if (EXISTS "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Quick")
-            list(PREPEND CMAKE_PREFIX_PATH
-                    "$ENV{HOME}/.local/qt6-declarative/usr"
-                    "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake"
-            )
-            set(Qt6Quick_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Quick" CACHE PATH "Path to Qt6Quick")
-            set(Qt6Qml_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Qml" CACHE PATH "Path to Qt6Qml")
-            set(Qt6QmlTools_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6QmlTools" CACHE PATH "Path to Qt6QmlTools")
-            set(Qt6QuickControls2_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6QuickControls2" CACHE PATH "Path to Qt6QuickControls2")
-        endif ()
-    endif ()
-
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
+    # The Qt version in .qt-version (CI and release install exactly that one); scripts/linux/install_qt.sh
+    # installs it locally, then QT_ROOT_DIR points the presets at it
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
     if (GF_BUILD_TESTING)
-        find_package(Qt6 REQUIRED COMPONENTS Test)
+        find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     endif ()
     if (COMMAND qt_policy)
         if (QT_KNOWN_POLICY_QTP0001)
@@ -728,21 +717,11 @@ if (GF_BUILD_DESKTOP)
     # class's strings under its bare name instead of gf::desktop::Name, the context tr() uses at runtime.
     # SOURCE_TARGETS also keeps it off the other targets (tests, Catch2...). The QML files are listed apart.
     file(GLOB_RECURSE GF_TR_QML_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/ui/qml/*.qml")
-    if (Qt6_VERSION VERSION_GREATER_EQUAL 6.7)
-        qt_add_translations(git_flux
-                TS_FILES src/desktop/translations/git_flux_it.ts
-                SOURCE_TARGETS git_flux gf_desktop_viewmodels
-                SOURCES ${GF_TR_QML_SOURCES}
-        )
-    else ()
-        # SOURCE_TARGETS arrived in Qt 6.7 (the Ubuntu 24.04 CI has 6.4): list the sources instead, which
-        # builds the .qm files the same way. Refresh the .ts files with Qt 6.7 or later only.
-        get_target_property(GF_TR_CPP_SOURCES gf_desktop_viewmodels SOURCES)
-        qt_add_translations(git_flux
-                TS_FILES src/desktop/translations/git_flux_it.ts
-                SOURCES ${GF_TR_CPP_SOURCES} ${GF_TR_QML_SOURCES} src/desktop/main.cpp
-        )
-    endif ()
+    qt_add_translations(git_flux
+            TS_FILES src/desktop/translations/git_flux_it.ts
+            SOURCE_TARGETS git_flux gf_desktop_viewmodels
+            SOURCES ${GF_TR_QML_SOURCES}
+    )
 
     gf_deploy_runtime_dlls(git_flux)
 

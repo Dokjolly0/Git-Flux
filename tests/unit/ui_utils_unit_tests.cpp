@@ -195,39 +195,3 @@ TEST_CASE("QML converts file URLs only through UiUtils", "[ui][utils][qml]")
     }
     CHECK(scanned > 50);
 }
-
-TEST_CASE("QML files using Overlay or SplitHandle import QtQuick.Controls for Qt 6.4 compatibility",
-          "[ui][utils][qml]")
-{
-    // On Qt 6.4 (Ubuntu 24.04), `import QtQuick.Controls.Basic` alone does not expose the attached
-    // `Overlay` or `SplitHandle` types; files referencing them must also `import QtQuick.Controls`.
-    const auto qmlDir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
-        / "src" / "desktop" / "ui" / "qml";
-    const QRegularExpression attachedRef(QStringLiteral(R"(\b(?:Overlay|SplitHandle)\.)"));
-    const QRegularExpression controlsImport(QStringLiteral(R"(^\s*import\s+QtQuick\.Controls\s*$)"),
-                                            QRegularExpression::MultilineOption);
-    int checked = 0;
-    QDirIterator it(QString::fromStdString(qmlDir.string()), {QStringLiteral("*.qml")},
-                    QDir::Files, QDirIterator::Subdirectories);
-    while (it.hasNext())
-    {
-        const QString path = it.next();
-        QFile file(path);
-        REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
-        const QString text = QString::fromUtf8(file.readAll());
-        QString stripped;
-        for (const QString& line : text.split(QLatin1Char('\n')))
-        {
-            const qsizetype commentPos = line.indexOf(QLatin1String("//"));
-            stripped += (commentPos >= 0 ? line.left(commentPos) : line);
-            stripped += QLatin1Char('\n');
-        }
-        if (attachedRef.match(stripped).hasMatch())
-        {
-            ++checked;
-            INFO(path.toStdString());
-            CHECK(controlsImport.match(stripped).hasMatch());
-        }
-    }
-    CHECK(checked >= 25);
-}

@@ -356,8 +356,8 @@ namespace gf::desktop
 
     FluxShortcutCatalog::FluxShortcutCatalog(QObject* parent)
         : QObject(parent),
-          m_keys(new QQmlPropertyMap(this)),
-          m_labels(new QQmlPropertyMap(this))
+          m_keys(QQmlPropertyMap::create(this)),
+          m_labels(QQmlPropertyMap::create(this))
     {
         apply({});
     }

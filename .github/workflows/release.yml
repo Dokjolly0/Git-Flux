@@ -16,6 +16,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # aqtinstall 3.3.0 (the latest on PyPI) cannot find the Windows kits Qt publishes per compiler since 6.11:
+  # pinned to the master commit that includes the fix (miurahr/aqtinstall#1000). Keep scripts/linux/install_qt.sh in step.
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
+
 jobs:
   # ==============================================================================
   # 1. QUALITY GATE — Run all test suites before any packaging/release
@@ -30,7 +35,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install System Dependencies & Qt 6
+      - name: Install Build Tools & Qt Runtime Libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -39,27 +44,42 @@ jobs:
             ninja-build \
             git \
             libgl1-mesa-dev \
+            libegl1 \
             libssl-dev \
+            libfontconfig1 \
             libxkbcommon-dev \
-            xvfb \
-            qt6-base-dev \
-            qt6-base-dev-tools \
-            qt6-declarative-dev \
-            qt6-declarative-dev-tools \
-            qt6-svg-dev \
-            qt6-tools-dev \
-            qt6-l10n-tools \
-            qml6-module-qtquick \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates \
-            qml6-module-qtquick-window \
-            qml6-module-qtquick-dialogs \
-            qml6-module-qtquick-shapes \
-            qml6-module-qtqml-workerscript \
-            qml6-module-qtcore \
-            qml6-module-qtqml \
-            qml6-module-qtqml-models
+            libxkbcommon-x11-0 \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-randr0 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1 \
+            xvfb
+
+      - name: Set up Python (aqtinstall)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Read the pinned Qt version (.qt-version)
+        id: qt
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < .qt-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt ${{ steps.qt.outputs.version }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ steps.qt.outputs.version }}
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          cache: true
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
 
       - name: Run Full Health Check (scripts/linux/check.sh)
         run: |
@@ -88,25 +108,41 @@ jobs:
             rpm \
             zstd \
             libgl1-mesa-dev \
+            libegl1 \
             libssl-dev \
-            qt6-base-dev \
-            qt6-base-dev-tools \
-            qt6-declarative-dev \
-            qt6-declarative-dev-tools \
-            qt6-svg-dev \
-            qt6-tools-dev \
-            qt6-l10n-tools \
-            qml6-module-qtquick \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates \
-            qml6-module-qtquick-window \
-            qml6-module-qtquick-dialogs \
-            qml6-module-qtquick-shapes \
-            qml6-module-qtqml-workerscript \
-            qml6-module-qtcore \
-            qml6-module-qtqml \
-            qml6-module-qtqml-models
+            libfontconfig1 \
+            libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-randr0 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1
+
+      - name: Set up Python (aqtinstall)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Read the pinned Qt version (.qt-version)
+        id: qt
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < .qt-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt ${{ steps.qt.outputs.version }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ steps.qt.outputs.version }}
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          cache: true
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
 
       - name: Build Desktop Application (git_flux)
         run: |
@@ -158,13 +194,26 @@ jobs:
         with:
           arch: x64
 
-      - name: Install Qt 6
+      - name: Set up Python (aqtinstall)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Read the pinned Qt version (.qt-version)
+        id: qt
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < .qt-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt ${{ steps.qt.outputs.version }}
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.7.2'
+          version: ${{ steps.qt.outputs.version }}
           host: 'windows'
           target: 'desktop'
-          arch: 'win64_msvc2019_64'
+          arch: 'win64_msvc2022_64'
+          cache: true
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
 
       - name: Ensure OpenSSL is available
         shell: pwsh
@@ -188,7 +237,7 @@ jobs:
           }
 
       - name: Configure CMake
-        run: cmake -B build/qt-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release -DGF_BUILD_DESKTOP=ON -DGF_BUILD_TESTING=OFF -DGF_BUILD_BENCHMARKS=OFF
+        run: cmake -B build/qt-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" -DGF_BUILD_DESKTOP=ON -DGF_BUILD_TESTING=OFF -DGF_BUILD_BENCHMARKS=OFF
 
       - name: Build git_flux
         run: cmake --build build/qt-msvc --target git_flux
@@ -222,14 +271,33 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install Qt 6 & Ninja via Homebrew
-        run: |
-          brew install qt@6 ninja
-          echo "$(brew --prefix qt@6)/bin" >> $GITHUB_PATH
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Set up Python (aqtinstall)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Read the pinned Qt version (.qt-version)
+        id: qt
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < .qt-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Qt ${{ steps.qt.outputs.version }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ steps.qt.outputs.version }}
+          host: 'mac'
+          target: 'desktop'
+          arch: 'clang_64'
+          cache: true
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
 
       - name: Build and Package macOS App & DMG
         run: |
-          CMAKE_PREFIX_PATH="$(brew --prefix qt@6)" bash scripts/package/package_macos.sh
+          CMAKE_PREFIX_PATH="$QT_ROOT_DIR" bash scripts/package/package_macos.sh
 
       - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v4

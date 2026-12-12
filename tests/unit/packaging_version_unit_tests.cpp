@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <regex>
@@ -84,4 +85,26 @@ TEST_CASE("Packaging manifests and scripts stay aligned with CMakeLists.txt proj
     CHECK(readTextFile(root / "scripts/package/generate_pages.sh").find("read_version.sh") != std::string::npos);
     CHECK(readTextFile(root / "scripts/package/package_windows.ps1").find("CMakeLists.txt") != std::string::npos);
     CHECK(readTextFile(root / ".github/workflows/release.yml").find("read_version.sh") != std::string::npos);
+}
+
+TEST_CASE("The Qt version in .qt-version is the minimum CMake asks for", "[unit][packaging][version]")
+{
+    const auto root = repoRoot();
+    std::string pinned = readTextFile(root / ".qt-version");
+    while (!pinned.empty() && std::isspace(static_cast<unsigned char>(pinned.back()))) pinned.pop_back();
+    REQUIRE(std::regex_match(pinned, std::regex(R"([0-9]+\.[0-9]+\.[0-9]+)")));
+    const std::string majorMinor = pinned.substr(0, pinned.rfind('.'));
+
+    // Every find_package(Qt6 ...) names the same major.minor as the version CI and the release install
+    const std::string cmakeText = readTextFile(root / "CMakeLists.txt");
+    const std::regex findQt(R"(find_package\(Qt6\s+([0-9]+\.[0-9]+)\s)");
+    int found = 0;
+    for (auto it = std::sregex_iterator(cmakeText.begin(), cmakeText.end(), findQt); it != std::sregex_iterator();
+         ++it)
+    {
+        ++found;
+        CHECK((*it)[1].str() == majorMinor);
+    }
+    CHECK(found >= 2);
+    CHECK_FALSE(std::regex_search(cmakeText, std::regex(R"(find_package\(Qt6\s+REQUIRED)")));
 }

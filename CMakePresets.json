@@ -41,7 +41,7 @@
         "GF_BUILD_DESKTOP": "ON",
         "GF_BUILD_TESTING": "ON",
         "GF_BUILD_BENCHMARKS": "ON",
-        "CMAKE_PREFIX_PATH": "C:/Qt/6.6.2/msvc2019_64"
+        "CMAKE_PREFIX_PATH": "$env{QT_ROOT_DIR}"
       },
       "condition": {
         "type": "equals",
@@ -77,7 +77,8 @@
         "CMAKE_BUILD_TYPE": "Release",
         "GF_BUILD_DESKTOP": "ON",
         "GF_BUILD_TESTING": "ON",
-        "GF_BUILD_BENCHMARKS": "ON"
+        "GF_BUILD_BENCHMARKS": "ON",
+        "CMAKE_PREFIX_PATH": "$env{QT_ROOT_DIR}"
       },
       "condition": {
         "type": "equals",
