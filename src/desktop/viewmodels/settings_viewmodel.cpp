@@ -199,6 +199,23 @@ namespace gf::desktop
         emit onlineAvatarLookupChanged(enabled);
     }
 
+    void SettingsViewModel::setTerminalHistoryEnabled(const bool enabled)
+    {
+        if (enabled == m_settings.terminalHistoryEnabled) return;
+        if (!report(m_service.setTerminalHistoryEnabled(enabled))) return;
+        m_settings.terminalHistoryEnabled = enabled;
+        emit terminalHistoryEnabledChanged(enabled);
+    }
+
+    void SettingsViewModel::setTerminalHistoryMaxEntries(const int entries)
+    {
+        const int clamped = bo::clampTerminalHistoryMaxEntries(entries);
+        if (clamped == m_settings.terminalHistoryMaxEntries) return;
+        if (!report(m_service.setTerminalHistoryMaxEntries(clamped))) return;
+        m_settings.terminalHistoryMaxEntries = clamped;
+        emit terminalHistoryMaxEntriesChanged(clamped);
+    }
+
     void SettingsViewModel::setDiffSidebarSide(const QString& side)
     {
         const QString normalized = side.trimmed().toLower();

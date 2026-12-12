@@ -154,6 +154,19 @@ namespace gf::settings::bl
             if (*v == "left") settings.diffSidebarOnRight = false;
             else if (*v == "right") settings.diffSidebarOnRight = true;
         }
+        if (const auto* v = find(values, keys::kTerminalHistoryEnabled))
+        {
+            settings.terminalHistoryEnabled = parseBool(*v, settings.terminalHistoryEnabled);
+        }
+        if (const auto* v = find(values, keys::kTerminalHistoryMaxEntries))
+        {
+            int entries = 0;
+            const auto [end, ec] = std::from_chars(v->data(), v->data() + v->size(), entries);
+            if (ec == std::errc{} && end == v->data() + v->size())
+            {
+                settings.terminalHistoryMaxEntries = bo::clampTerminalHistoryMaxEntries(entries);
+            }
+        }
         if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
         {
             settings.multiDigitTabNumbers = parseBool(*v, settings.multiDigitTabNumbers);
@@ -290,6 +303,16 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setDiffSvgPreview(const bool enabled) const
     {
         return put(keys::kDiffSvgPreview, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setTerminalHistoryEnabled(const bool enabled) const
+    {
+        return put(keys::kTerminalHistoryEnabled, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setTerminalHistoryMaxEntries(const int entries) const
+    {
+        return put(keys::kTerminalHistoryMaxEntries, std::to_string(bo::clampTerminalHistoryMaxEntries(entries)));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setOnlineAvatarLookup(const bool enabled) const

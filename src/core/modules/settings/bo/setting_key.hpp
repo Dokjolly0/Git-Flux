@@ -25,6 +25,8 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
+    inline constexpr std::string_view kTerminalHistoryEnabled = "terminal.history_enabled";
+    inline constexpr std::string_view kTerminalHistoryMaxEntries = "terminal.history_max_entries";
 
     // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their

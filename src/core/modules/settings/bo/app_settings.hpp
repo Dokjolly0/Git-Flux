@@ -26,6 +26,12 @@ namespace gf::settings::bo
     inline constexpr int kMaxDiffContextLines = 5000;
     inline constexpr int kDefaultDiffContextLines = 10;
 
+    // Distinct commands saved per repository by the terminal history; 0 means unlimited
+    inline constexpr int kTerminalHistoryUnlimited = 0;
+    inline constexpr int kMinTerminalHistoryMaxEntries = 100;
+    inline constexpr int kMaxTerminalHistoryMaxEntries = 1'000'000;
+    inline constexpr int kDefaultTerminalHistoryMaxEntries = 10'000;
+
     [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
     {
         return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
@@ -38,6 +44,17 @@ namespace gf::settings::bo
             return kDiffMaxLinesUnlimited;
         }
         return lines < kMinDiffMaxLines ? kMinDiffMaxLines : (lines > kMaxDiffMaxLines ? kMaxDiffMaxLines : lines);
+    }
+
+    [[nodiscard]] constexpr int clampTerminalHistoryMaxEntries(const int entries) noexcept
+    {
+        if (entries <= 0)
+        {
+            return kTerminalHistoryUnlimited;
+        }
+        return entries < kMinTerminalHistoryMaxEntries
+                   ? kMinTerminalHistoryMaxEntries
+                   : (entries > kMaxTerminalHistoryMaxEntries ? kMaxTerminalHistoryMaxEntries : entries);
     }
 
     [[nodiscard]] constexpr int clampDiffContextLines(const int lines) noexcept
@@ -81,6 +98,10 @@ namespace gf::settings::bo
         // Tabs: Ctrl+digits read multi-digit tab numbers (Ctrl+1, Ctrl+2 = tab 12) instead of 1-8 + last
         bool multiDigitTabNumbers = false;
         int tabNumberDelayMs = kDefaultTabNumberDelayMs;
+
+        // Terminal: commands run in each repository's terminal are saved and restored at the next start
+        bool terminalHistoryEnabled = true;
+        int terminalHistoryMaxEntries = kDefaultTerminalHistoryMaxEntries;
 
         // Keyboard shortcuts: command id -> customized keys, in the desktop catalog's own text format (opaque
         // to the core). Commands at their default keys are absent; an empty value means "no key".

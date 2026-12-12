@@ -68,6 +68,11 @@ namespace gf::desktop
         Q_PROPERTY(bool multiDigitTabNumbers READ multiDigitTabNumbers WRITE setMultiDigitTabNumbers
                        NOTIFY multiDigitTabNumbersChanged)
         Q_PROPERTY(int tabNumberDelayMs READ tabNumberDelayMs WRITE setTabNumberDelayMs NOTIFY tabNumberDelayMsChanged)
+        Q_PROPERTY(bool terminalHistoryEnabled READ terminalHistoryEnabled WRITE setTerminalHistoryEnabled
+                       NOTIFY terminalHistoryEnabledChanged)
+        // 0 = unlimited
+        Q_PROPERTY(int terminalHistoryMaxEntries READ terminalHistoryMaxEntries WRITE setTerminalHistoryMaxEntries
+                       NOTIFY terminalHistoryMaxEntriesChanged)
         // Keyboard shortcut customizations: command id -> stored keys (FluxShortcutCatalog's format). Edited
         // through the FluxShortcuts singleton, which validates the keys and follows this property.
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
@@ -94,6 +99,8 @@ namespace gf::desktop
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
         [[nodiscard]] bool onlineAvatarLookup() const noexcept { return m_settings.onlineAvatarLookup; }
+        [[nodiscard]] bool terminalHistoryEnabled() const noexcept { return m_settings.terminalHistoryEnabled; }
+        [[nodiscard]] int terminalHistoryMaxEntries() const noexcept { return m_settings.terminalHistoryMaxEntries; }
         [[nodiscard]] QString diffSidebarSide() const
         {
             return m_settings.diffSidebarOnRight ? QStringLiteral("right") : QStringLiteral("left");
@@ -125,6 +132,8 @@ namespace gf::desktop
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
         void setOnlineAvatarLookup(bool enabled);
+        void setTerminalHistoryEnabled(bool enabled);
+        void setTerminalHistoryMaxEntries(int entries);
         /// Values other than "left" / "right" are ignored.
         void setDiffSidebarSide(const QString& side);
         void setMultiDigitTabNumbers(bool enabled);
@@ -153,6 +162,8 @@ namespace gf::desktop
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
         void onlineAvatarLookupChanged(bool enabled);
+        void terminalHistoryEnabledChanged(bool enabled);
+        void terminalHistoryMaxEntriesChanged(int entries);
         void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);

@@ -68,6 +68,10 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSidebarOnRight(bool onRight) const;
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
+
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminalHistoryEnabled(bool enabled) const;
+        /// 0 means unlimited; positive values are clamped to [kMinTerminalHistoryMaxEntries, kMaxTerminalHistoryMaxEntries].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminalHistoryMaxEntries(int entries) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
         [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;
 
