@@ -61,9 +61,9 @@ fetch_tool() {
     return 1
 }
 
-# Builds the AppDir unless it is already there for this version.
+# Builds the AppDir from the current sources (incremental), unless package_all_linux.sh has just built it.
 ensure_appdir() {
-    if [ ! -x "${APPDIR}/usr/bin/git_flux" ] || [ "$(cat "${APPDIR}/.gf-version" 2>/dev/null)" != "${VERSION}" ]; then
+    if [ "${GF_APPDIR_READY:-0}" != "1" ]; then
         bash "${GF_PKG_SCRIPT_DIR}/build_appdir.sh"
     fi
 }

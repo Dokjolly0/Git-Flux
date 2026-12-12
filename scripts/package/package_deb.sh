@@ -44,6 +44,9 @@ for entry in "${DEP_ENTRIES[@]}"; do
     entry="$(echo "${entry}" | xargs)"
     name="${entry%% *}"
     [[ -z "${entry}" || "${entry}" == *'${'* || -n "${BUNDLED_PKGS[${name}]:-}" ]] && continue
+    # The machine's own Qt packages (and their private-ABI virtual packages) when it has Qt installed:
+    # Qt is bundled, so they never apply
+    [[ "${name}" == qt6-* || "${name}" == libqt6* || "${name}" == qml6-* || "${name}" == *-private-abi ]] && continue
     SHLIBS="${SHLIBS:+${SHLIBS}, }${entry}"
 done
 if [ -z "${SHLIBS}" ]; then

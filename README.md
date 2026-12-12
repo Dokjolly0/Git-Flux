@@ -206,6 +206,17 @@ The deb, rpm and Arch packages install into `/opt/git-flux` with a `git_flux` co
 system's OpenSSL 3. The AppImage and the tarball also carry OpenSSL. Downloads are on the
 [releases page](https://github.com/Dokjolly0/Git-Flux/releases/latest).
 
+To build the packages yourself (into `build/packages`):
+
+```bash
+export QT_ROOT_DIR=$HOME/Qt/6.12.1/gcc_64            # scripts/linux/install_qt.sh
+./scripts/package/package_linux_in_docker.sh         # all formats, in Ubuntu 24.04 like the release
+./scripts/package/package_linux_in_docker.sh package_deb.sh   # only the .deb
+sudo apt install ./build/packages/git-flux_*_amd64.deb
+```
+
+The scripts in `scripts/package/` also run directly on the host, but the packages then need that host's glibc or newer.
+
 ---
 
 ## 🛠️ Prerequisites & Toolchain

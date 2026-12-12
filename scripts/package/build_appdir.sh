@@ -21,7 +21,15 @@ if [ -z "${QT_ROOT_DIR:-}" ] || [ ! -x "${QT_ROOT_DIR}/bin/qmake" ]; then
     exit 1
 fi
 
-BUILD_DIR="${ROOT_DIR}/build/qt-linux-dist"
+# One build folder per distribution: a container build and a host build must not share a CMake cache
+BUILD_DIR="${ROOT_DIR}/build/qt-linux-dist-$(. /etc/os-release && echo "${ID}${VERSION_ID:-}")"
+
+# The packages run on the glibc they were built with and newer: the release builds on Ubuntu 24.04 (2.39)
+GLIBC_VERSION="$(ldd --version | awk 'NR == 1 { print $NF }')"
+if [ "$(printf '%s\n' "${GLIBC_VERSION}" 2.39 | sort -V | tail -1)" != "2.39" ]; then
+    echo "⚠️  Building with glibc ${GLIBC_VERSION}: the packages will only run on distributions with glibc >= ${GLIBC_VERSION}."
+    echo "   For packages that run everywhere (glibc 2.39+), use scripts/package/package_linux_in_docker.sh."
+fi
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "🧱 Building the Git Flux ${VERSION} AppDir (Qt from ${QT_ROOT_DIR})"
@@ -72,7 +80,7 @@ done
 # libssl.so.3 at runtime, so linuxdeploy is told about it): some distributions have already moved to OpenSSL 4
 # (Arch). The deb, rpm and Arch packages drop the pair again and depend on the system's OpenSSL 3, which gets the
 # distribution's security updates (stage_system_install in linux_common.sh).
-SSL_PATH="$(ldconfig -p | awk '$1 == "libssl.so.3" && /x86-64/ { print $NF; exit }')"
+SSL_PATH="$(ldconfig -p | awk '$1 == "libssl.so.3" && /x86-64/ && !found { print $NF; found = 1 }')"
 if [ -z "${SSL_PATH}" ]; then
     echo "✖ libssl.so.3 not found on the build machine (sudo apt install libssl3t64)" >&2
     exit 1

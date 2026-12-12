@@ -14,6 +14,7 @@ echo "🚀 Git Flux ${VERSION} — Building All Linux Packages"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 bash "${GF_PKG_SCRIPT_DIR}/build_appdir.sh"
+export GF_APPDIR_READY=1
 bash "${GF_PKG_SCRIPT_DIR}/package_appimage.sh"
 bash "${GF_PKG_SCRIPT_DIR}/package_tarball.sh"
 bash "${GF_PKG_SCRIPT_DIR}/package_deb.sh"

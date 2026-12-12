@@ -84,6 +84,7 @@ jobs:
           target: 'desktop'
           arch: 'linux_gcc_64'
           cache: true
+          modules: 'qttasktree'
           aqtsource: ${{ env.AQT_SOURCE }}
           setup-python: false
 
@@ -145,6 +146,7 @@ jobs:
           target: 'desktop'
           arch: 'win64_msvc2022_64'
           cache: true
+          modules: 'qttasktree'
           aqtsource: ${{ env.AQT_SOURCE }}
           setup-python: false
 
@@ -234,6 +236,7 @@ jobs:
           target: 'desktop'
           arch: 'clang_64'
           cache: true
+          modules: 'qttasktree'
           aqtsource: ${{ env.AQT_SOURCE }}
           setup-python: false
 

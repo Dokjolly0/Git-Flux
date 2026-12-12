@@ -21,7 +21,10 @@ VENV_DIR="${HOME}/.local/share/gitflux-tools/aqt-venv"
 AQT_SOURCE="git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4"
 QT_DIR="${INSTALL_ROOT}/${QT_VERSION}/gcc_64"
 
-if [ -x "${QT_DIR}/bin/qmake" ] || [ -x "${QT_DIR}/bin/qtpaths" ]; then
+# Qt Task Tree: optional for the app, but without it CMake warns that QmlAssetDownloader cannot be found
+QT_MODULES=(qttasktree)
+
+if [ -x "${QT_DIR}/bin/qmake" ] && [ -d "${QT_DIR}/lib/cmake/Qt6TaskTree" ]; then
     echo "✔ Qt ${QT_VERSION} is already installed in ${QT_DIR}"
 else
     if [ ! -x "${VENV_DIR}/bin/aqt" ]; then
@@ -31,7 +34,8 @@ else
     fi
     echo "⬇️  Installing Qt ${QT_VERSION} (linux_gcc_64) in ${INSTALL_ROOT}..."
     # The base install holds every module the app uses (Quick, QuickControls2, Svg, LinguistTools, Wayland)
-    "${VENV_DIR}/bin/aqt" install-qt linux desktop "${QT_VERSION}" linux_gcc_64 --outputdir "${INSTALL_ROOT}"
+    "${VENV_DIR}/bin/aqt" install-qt linux desktop "${QT_VERSION}" linux_gcc_64 --outputdir "${INSTALL_ROOT}" \
+        -m "${QT_MODULES[@]}"
 fi
 
 echo ""
