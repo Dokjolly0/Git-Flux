@@ -70,7 +70,7 @@
     - **Tokei (`Ctrl+Shift+L`):** Instant repository code statistics by language with chart, filter/sort, and Markdown
       export.
     - **Gitleaks (`Ctrl+Shift+K`):** Secret, API key, and token scanner across working tree, staged changes, or Git
-      history.
+      history, with scan limits set before starting, live progress, and per-finding inspection.
     - **git-cliff (`Ctrl+Shift+G`):** Conventional Commits Markdown changelog generator with virtualized preview and
       safe in-repo `CHANGELOG.md` export.
     - **ripgrep (`Ctrl+Shift+F`):** Full-text and regex code search across the active repository or all open workspace
@@ -78,9 +78,15 @@
 - **💻 Integrated Terminal:**
     - Multi-tab native terminal docked per repository with shell-aware command completion, `PATH` executable discovery,
       ghost-text autosuggestions, and PTY no-echo password prompt masking.
+    - Command history saved per repository (secrets and space-prefixed lines are not saved) with **Ctrl+R** search.
+    - Multi-line commands: Shift+Enter adds a line, and Enter continues an unfinished command following the active
+      shell's rules.
+    - Preferences for opening at startup or with a repository, default shell, font size, pager, scrollback, and
+      suggestions.
 - **⚙️ Settings & Localization:**
     - **Settings modal** persisted in the local SQLite database: language, themes, default clone folder, visible Home
-      sections, diff defaults, customizable keyboard shortcuts, and plugin configuration.
+      sections, diff defaults, terminal preferences and history, customizable keyboard shortcuts, and plugin
+      configuration.
     - **English and Italian UI**, switchable at runtime without a restart (the system language is used on first run).
       See [docs/settings-and-i18n.md](docs/settings-and-i18n.md) and [CHANGELOG.md](CHANGELOG.md).
 

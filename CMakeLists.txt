@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(GitFlux
-        VERSION 0.3.0
+        VERSION 0.4.0
         DESCRIPTION "Git Flux — Modern local-first desktop Git client"
         LANGUAGES C CXX
 )

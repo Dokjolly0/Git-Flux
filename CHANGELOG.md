@@ -5,18 +5,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
 ### Added
 
 - **Linux packages with Qt included:** AppImage, `.deb`, `.rpm`, Arch `.pkg.tar.zst` and a portable `.tar.gz`, all built
-  from one AppDir (`scripts/package/package_all_linux.sh`). They no longer depend on the distribution's Qt and run on
-  glibc 2.39+: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch Linux, openSUSE Tumbleweed. Native Wayland and X11.
-- Every Linux package is installed and started in clean distribution containers before a release is published.
-- The one-line installer covers openSUSE and falls back to the AppImage on other distributions.
+  from one AppDir (`scripts/package/package_all_linux.sh`, or `package_linux_in_docker.sh` to build in Ubuntu 24.04 like
+  the release). They no longer depend on the distribution's Qt and run on glibc 2.39+: Ubuntu 24.04+, Debian 13+,
+  Fedora 40+, Arch Linux, openSUSE Tumbleweed. Native Wayland and X11.
+  - The deb, rpm and Arch packages install into `/opt/git-flux` and use the system's OpenSSL 3; the AppImage and the
+    tarball carry their own.
+  - Every package is installed and started in clean Ubuntu 24.04/26.04, Debian 13, Fedora and Arch containers before
+    a release is published.
+  - The one-line installer covers openSUSE and falls back to the AppImage on other distributions.
+- **Terminal command history per repository:**
+  - Saved in SQLite and shared by every tab of the repository (each tab keeps its own Up/Down position); a command run
+    again moves to the newest position instead of repeating.
+  - Lines starting with a space are not saved; lines longer than 4 KiB or containing obvious credentials (URL
+    passwords, GitHub/GitLab/AWS/Slack/`sk-` tokens, PEM private keys) stay in memory only.
+  - **Ctrl+R** history search popup (customizable shortcut): filters as you type, Enter puts the command in the prompt
+    without running it.
+  - `Settings > Terminal`: save on/off, commands kept per repository (1,000 / 10,000 / 50,000 / unlimited / custom),
+    clear all history; "Clear repository history" in the terminal tab menu.
+- **Multi-line commands:** the prompt wraps and grows up to 8 lines. Enter runs, Shift+Enter adds a line, Enter also
+  adds a line when the shell would wait for more input (trailing `\`, `` ` `` or `^`, open quotes, trailing operators,
+  following the active shell), Ctrl+Enter always runs. The history and the output keep the line breaks.
+- **Terminal preferences (`Settings > Terminal`):** open the terminal at startup (closed, as last time, open) or when
+  opening a repository, default shell for new tabs, font size, built-in pager on/off and its line threshold, lines
+  kept per tab, inline suggestions, smart Enter.
+- **Secret scanner (Gitleaks):** choose scope, ignored files, maximum file size, history depth and timeout before
+  starting; live progress with elapsed time and cancellation; inspect each finding (source excerpt, file and lines,
+  rule, commit) with the redaction policy applied. Repository `.gitleaks.toml` rules are extended, not replaced.
+- Plugins stream their output line by line and can set environment variables for the child process.
 
 ### Changed
 
 - **Qt 6.12 LTS everywhere:** one Qt version, pinned in `.qt-version`, for local builds, CI and releases on Linux,
   Windows (MSVC 2022) and macOS. `scripts/linux/install_qt.sh` installs it locally; CMake refuses older versions.
+- Branch, stash, conflict and plugin dialogs load only when opened, and memory is given back to the system after
+  plugin operations.
 
 ### Removed
 
@@ -26,6 +53,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Windows build (ambiguous `buildWindowsEnvironmentBlock`) and translations build on older Qt versions in CI.
 - Terminal history on Windows: a long command no longer breaks it (MSVC regex complexity limit).
+- Plugin JSON decimals (e.g. Gitleaks entropy) are parsed the same under every desktop locale.
+- The same shell is no longer listed twice when `$SHELL` and `/bin` point to it.
+- Italian translations are kept by `lupdate` and cover the new terminal settings.
 
 ## [0.3.0] - 2026-12-10
 
