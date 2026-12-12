@@ -94,11 +94,8 @@ jobs:
       - name: Test Linux Packaging (Optional Dry-Run)
         if: github.event_name == 'workflow_dispatch' && inputs.package_artifacts == true
         run: |
-          sudo apt-get install -y --no-install-recommends rpm zstd
-          bash scripts/package/package_deb.sh
-          bash scripts/package/package_rpm.sh
-          bash scripts/package/package_arch.sh
-          bash scripts/package/package_tarball.sh
+          sudo apt-get install -y --no-install-recommends rpm zstd dpkg-dev file
+          bash scripts/package/package_all_linux.sh
 
       - name: Upload Linux Dry-Run Artifacts
         if: github.event_name == 'workflow_dispatch' && inputs.package_artifacts == true

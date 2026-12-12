@@ -7,12 +7,14 @@ arch=('x86_64')
 url="https://github.com/dokjolly/GitFlux"
 license=('MIT')
 depends=(
-    'qt6-base'
-    'qt6-declarative'
+    'qt6-base>=6.12'
+    'qt6-declarative>=6.12'
+    'qt6-svg>=6.12'
     'git'
     'sqlite'
 )
 makedepends=(
+    'qt6-tools>=6.12'
     'cmake'
     'ninja'
     'gcc'

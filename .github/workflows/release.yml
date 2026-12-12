@@ -86,10 +86,11 @@ jobs:
           xvfb-run -a bash scripts/linux/check.sh
 
   # ==============================================================================
-  # 2. LINUX DISTRIBUTIONS (Debian, Ubuntu, Fedora, Arch Linux, Portable Tarball)
+  # 2. LINUX PACKAGES — one AppDir with Qt bundled, built on the oldest supported distribution
+  #    (Ubuntu 24.04, glibc 2.39): AppImage, portable tarball, deb, rpm, Arch
   # ==============================================================================
   build-linux:
-    name: 🐧 Package Linux (Debian, Ubuntu, Fedora, Arch)
+    name: 🐧 Package Linux (AppImage, deb, rpm, Arch, tar.gz)
     needs: quality-gate-test
     runs-on: ubuntu-24.04
 
@@ -107,6 +108,8 @@ jobs:
             git \
             rpm \
             zstd \
+            dpkg-dev \
+            file \
             libgl1-mesa-dev \
             libegl1 \
             libssl-dev \
@@ -144,26 +147,9 @@ jobs:
           aqtsource: ${{ env.AQT_SOURCE }}
           setup-python: false
 
-      - name: Build Desktop Application (git_flux)
+      - name: Build the AppDir (Qt bundled) and every Linux package
         run: |
-          cmake --preset linux-qt-release
-          cmake --build --preset linux-qt-release -j $(nproc) --target git_flux
-
-      - name: Package for Debian / Ubuntu (.deb)
-        run: |
-          bash scripts/package/package_deb.sh
-
-      - name: Package for Fedora / RHEL (.rpm)
-        run: |
-          bash scripts/package/package_rpm.sh
-
-      - name: Package for Arch Linux (.pkg.tar.zst)
-        run: |
-          bash scripts/package/package_arch.sh
-
-      - name: Package Generic Linux Tarball (.tar.gz)
-        run: |
-          bash scripts/package/package_tarball.sh
+          bash scripts/package/package_all_linux.sh
 
       - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v4
@@ -171,6 +157,42 @@ jobs:
           name: packages-linux
           path: build/packages/*
           if-no-files-found: error
+
+  # ==============================================================================
+  # 2b. LINUX PACKAGES — install each one in a clean container of its distribution and start it
+  # ==============================================================================
+  verify-linux-packages:
+    name: ✅ Verify ${{ matrix.package }} on ${{ matrix.image }}
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'ubuntu:24.04', package: '*.deb' }
+          - { image: 'ubuntu:26.04', package: '*.deb' }
+          - { image: 'debian:13', package: '*.deb' }
+          - { image: 'fedora:latest', package: '*.rpm' }
+          - { image: 'archlinux:latest', package: '*.pkg.tar.zst' }
+          - { image: 'ubuntu:24.04', package: '*.AppImage' }
+          - { image: 'archlinux:latest', package: '*.AppImage' }
+          - { image: 'fedora:latest', package: '*.tar.gz' }
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Linux Packages
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-linux
+          path: packages
+
+      - name: Install & Start
+        shell: bash
+        run: |
+          bash scripts/package/verify_linux_package.sh packages/${{ matrix.package }}
 
   # ==============================================================================
   # 3. WINDOWS PACKAGING (x64 ZIP with windeployqt)
@@ -311,7 +333,7 @@ jobs:
   # ==============================================================================
   publish-release:
     name: 🚀 Create GitHub Release & Upload Packages
-    needs: [ quality-gate-test, build-linux, build-windows, build-macos ]
+    needs: [ quality-gate-test, build-linux, verify-linux-packages, build-windows, build-macos ]
     if: >
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       (github.event_name != 'workflow_dispatch' || inputs.dry_run != true)
@@ -369,10 +391,12 @@ jobs:
             Automated release built and tested against main branch commit `${{ github.sha }}`.
 
             ### Available Distribution Packages:
+            Every Linux package bundles Qt and runs on glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch Linux, openSUSE Tumbleweed).
+            - **Any Linux distribution**: `.AppImage` (download, `chmod +x`, run)
             - **Ubuntu / Debian**: `.deb` package
-            - **Fedora / Red Hat**: `.rpm` package
+            - **Fedora / openSUSE**: `.rpm` package
             - **Arch Linux / Manjaro**: `.pkg.tar.zst` package
-            - **Generic Linux**: `.tar.gz` portable standalone archive
+            - **Generic Linux**: `.tar.gz` portable archive (extract anywhere and run `git_flux`)
             - **Windows**: `.exe` setup installer & `.zip` portable bundle (includes Qt runtime)
             - **macOS**: `.dmg` installer & `.zip` bundle
 

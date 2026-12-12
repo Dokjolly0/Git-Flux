@@ -1,66 +1,40 @@
 #!/usr/bin/env bash
+# Git Flux — Arch Linux package (.pkg.tar.zst), with Qt bundled in /opt/git-flux
 set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/linux_common.sh"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-BUILD_DIR="${ROOT_DIR}/build/qt-linux"
-PACKAGE_DIR="${ROOT_DIR}/build/packages"
-VERSION="${VERSION:-$("${SCRIPT_DIR}/read_version.sh")}"
 PKGREL="1"
-ARCH="x86_64"
-
+ensure_appdir
 mkdir -p "${PACKAGE_DIR}"
-STAGE_DIR=$(mktemp -d)
+OUTPUT="${PACKAGE_DIR}/${PKG_NAME}-${VERSION}-${PKGREL}-${ARCH}.pkg.tar.zst"
+echo "📦 Packaging for Arch Linux ($(basename "${OUTPUT}"))..."
+
+STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "${STAGE_DIR}"' EXIT
+ROOT="${STAGE_DIR}/root"
+stage_system_install "${ROOT}"
 
-echo "📦 Packaging for Arch Linux (git-flux-${VERSION}-${PKGREL}-${ARCH}.pkg.tar.zst)..."
-
-if [ ! -f "${BUILD_DIR}/git_flux" ]; then
-    echo "🔨 Building git_flux target first..."
-    cmake --build "${BUILD_DIR}" --target git_flux
-fi
-
-# Install into staging directory
-DESTDIR="${STAGE_DIR}" cmake --install "${BUILD_DIR}" --prefix /usr > /dev/null
-
-# Compute installed size in bytes
-SIZE=$(du -sb "${STAGE_DIR}" | awk '{print $1}')
+SIZE=$(du -sb "${ROOT}" | awk '{print $1}')
 BUILD_DATE=$(date +%s)
+# The system libraries the bundle links to (everything else is in /opt/git-flux/lib), by Arch package.
+# openssl-3, not openssl: Arch's openssl is already 4.x, and Qt 6.12 uses OpenSSL 3
+DEPENDS=(glibc gcc-libs zlib fontconfig freetype2 libglvnd libx11 libxcb wayland e2fsprogs libgpg-error openssl-3 git)
 
-# Create .PKGINFO
-cat << EOF > "${STAGE_DIR}/.PKGINFO"
-pkgname = git-flux
-pkgbase = git-flux
-pkgver = ${VERSION}-${PKGREL}
-pkgdesc = Git Flux — Modern local-first desktop Git client
-url = https://github.com/dokjolly/GitFlux
-builddate = ${BUILD_DATE}
-packager = GitFlux Team <support@gitflux.org>
-size = ${SIZE}
-arch = ${ARCH}
-license = MIT
-depend = qt6-base
-depend = qt6-declarative
-depend = qt6-svg
-depend = git
-EOF
+{
+    echo "pkgname = ${PKG_NAME}"
+    echo "pkgbase = ${PKG_NAME}"
+    echo "pkgver = ${VERSION}-${PKGREL}"
+    echo "pkgdesc = ${PKG_SUMMARY}"
+    echo "url = ${PKG_URL}"
+    echo "builddate = ${BUILD_DATE}"
+    echo "packager = ${PKG_MAINTAINER}"
+    echo "size = ${SIZE}"
+    echo "arch = ${ARCH}"
+    echo "license = ${PKG_LICENSE}"
+    for dep in "${DEPENDS[@]}"; do echo "depend = ${dep}"; done
+} > "${ROOT}/.PKGINFO"
 
-# Create .BUILDINFO
-cat << EOF > "${STAGE_DIR}/.BUILDINFO"
-format = 2
-pkgname = git-flux
-pkgver = ${VERSION}-${PKGREL}
-pkgarch = ${ARCH}
-pkgbuild_sha256sum = 0
-builddate = ${BUILD_DATE}
-packager = GitFlux Team <support@gitflux.org>
-buildenv = (check !sign)
-installed = qt6-base qt6-declarative qt6-svg git
-EOF
+(cd "${ROOT}" && tar --zstd --owner=0 --group=0 -cf "${OUTPUT}" .PKGINFO opt usr)
 
-# Create tar.zst archive with Arch package format
-OUTPUT_PKG="${PACKAGE_DIR}/git-flux-${VERSION}-${PKGREL}-${ARCH}.pkg.tar.zst"
-(cd "${STAGE_DIR}" && tar --zstd -cf "${OUTPUT_PKG}" .PKGINFO .BUILDINFO usr)
-
-echo "✔ Arch Linux package created: ${OUTPUT_PKG}"
-ls -lh "${OUTPUT_PKG}"
+echo "✔ Arch Linux package created: ${OUTPUT}"
+ls -lh "${OUTPUT}"

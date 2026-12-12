@@ -10,13 +10,17 @@ Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  gcc-c++
 BuildRequires:  cmake >= 3.25
 BuildRequires:  ninja-build
-BuildRequires:  qt6-qtbase-devel
-BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtbase-devel >= 6.12
+BuildRequires:  qt6-qtdeclarative-devel >= 6.12
+BuildRequires:  qt6-qtsvg-devel >= 6.12
+BuildRequires:  qt6-qttools-devel >= 6.12
+BuildRequires:  openssl-devel
 BuildRequires:  sqlite-devel
 
 Requires:       git
-Requires:       qt6-qtbase
-Requires:       qt6-qtdeclarative
+Requires:       qt6-qtbase >= 6.12
+Requires:       qt6-qtdeclarative >= 6.12
+Requires:       qt6-qtsvg >= 6.12
 
 %description
 Git Flux is a high-performance, modern local-first Git client engineered in C++23
@@ -41,6 +45,7 @@ conflict resolution, stash management, and multi-repository workspaces.
 %{_bindir}/git_flux
 %{_datadir}/applications/git-flux.desktop
 %{_datadir}/icons/hicolor/256x256/apps/git-flux.png
+%{_datadir}/icons/hicolor/512x512/apps/git-flux.png
 %{_datadir}/pixmaps/git-flux.png
 %{_datadir}/metainfo/com.gitflux.GitFlux.metainfo.xml
 

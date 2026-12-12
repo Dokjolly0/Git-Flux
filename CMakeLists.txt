@@ -736,10 +736,13 @@ if (GF_BUILD_DESKTOP)
         install(FILES packaging/linux/git-flux.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
         )
-        install(FILES assets/logo.png
-                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-                RENAME git-flux.png
-        )
+        # The icon theme only takes the standard sizes (assets/logo.png is 500x500)
+        foreach (gf_icon_size IN ITEMS 256 512)
+            install(FILES packaging/linux/icons/git-flux-${gf_icon_size}.png
+                    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${gf_icon_size}x${gf_icon_size}/apps
+                    RENAME git-flux.png
+            )
+        endforeach ()
         install(FILES assets/logo.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps
                 RENAME git-flux.png
@@ -966,7 +969,7 @@ if (GF_BUILD_BENCHMARKS)
 endif ()
 
 # ==============================================================================
-# 6. PACKAGING & DISTRIBUTION (CPack: DEB, RPM, TGZ, NSIS, ZIP, DragNDrop)
+# 6. PACKAGING & DISTRIBUTION (CPack: NSIS, ZIP, DragNDrop; Linux packages: scripts/package)
 # ==============================================================================
 if (GF_BUILD_DESKTOP)
     include(GNUInstallDirs)
@@ -982,27 +985,8 @@ if (GF_BUILD_DESKTOP)
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
 
-    # Debian / Ubuntu (.deb)
-    set(CPACK_DEBIAN_PACKAGE_NAME "git-flux")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "GitFlux Team <support@gitflux.org>")
-    set(CPACK_DEBIAN_PACKAGE_SECTION "devel")
-    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtquick-dialogs, qml6-module-qtquick-shapes, qml6-module-qtqml-workerscript, qml6-module-qtcore, qml6-module-qtqml, qml6-module-qtqml-models")
-    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "git")
-    set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/dokjolly/GitFlux")
-
-    # Fedora / Red Hat (.rpm)
-    set(CPACK_RPM_PACKAGE_NAME "git-flux")
-    set(CPACK_RPM_PACKAGE_SUMMARY ${CPACK_PACKAGE_DESCRIPTION_SUMMARY})
-    set(CPACK_RPM_PACKAGE_GROUP "Development/Tools")
-    set(CPACK_RPM_PACKAGE_LICENSE "MIT")
-    set(CPACK_RPM_PACKAGE_URL "https://github.com/dokjolly/GitFlux")
-    set(CPACK_RPM_PACKAGE_AUTOREQPROV ON)
-    set(CPACK_RPM_PACKAGE_REQUIRES "git")
-    # Use the canonical RPM naming (<name>-<version>-<release>.<arch>.rpm)
-    set(CPACK_RPM_PACKAGE_RELEASE "1")
-    set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
+    # The Linux packages (AppImage, tar.gz, deb, rpm, Arch) bundle Qt and are built from one AppDir by
+    # scripts/package/package_all_linux.sh, not by CPack
 
     # Windows (NSIS / ZIP)
     set(CPACK_NSIS_DISPLAY_NAME "Git Flux")

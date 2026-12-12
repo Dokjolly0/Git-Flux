@@ -1,35 +1,31 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Git Flux — Linux Universal Packaging Script (Debian, Ubuntu, Fedora, Arch)
+# Git Flux — All Linux packages from one AppDir with Qt bundled
+# ==============================================================================
+# Usage: QT_ROOT_DIR=<qt>/gcc_64 ./scripts/package/package_all_linux.sh
+# Build on the oldest supported distribution (Ubuntu 24.04, glibc 2.39), as the
+# release does: the packages then run on every newer one.
 # ==============================================================================
 set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/linux_common.sh"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "🚀 Git Flux — Building All Linux Distribution Packages"
+echo "🚀 Git Flux ${VERSION} — Building All Linux Packages"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
-# 1. Debian & Ubuntu (.deb)
-bash "${SCRIPT_DIR}/package_deb.sh"
-
-# 2. Arch Linux (.pkg.tar.zst)
-bash "${SCRIPT_DIR}/package_arch.sh"
-
-# 3. Generic Linux Tarball (.tar.gz)
-bash "${SCRIPT_DIR}/package_tarball.sh"
-
-# 4. Fedora / RHEL (.rpm)
-if command -v rpmbuild &>/dev/null || command -v rpm &>/dev/null; then
-    bash "${SCRIPT_DIR}/package_rpm.sh"
+bash "${GF_PKG_SCRIPT_DIR}/build_appdir.sh"
+bash "${GF_PKG_SCRIPT_DIR}/package_appimage.sh"
+bash "${GF_PKG_SCRIPT_DIR}/package_tarball.sh"
+bash "${GF_PKG_SCRIPT_DIR}/package_deb.sh"
+bash "${GF_PKG_SCRIPT_DIR}/package_arch.sh"
+if command -v rpmbuild > /dev/null; then
+    bash "${GF_PKG_SCRIPT_DIR}/package_rpm.sh"
 else
-    echo "ℹ️  Skipping RPM build (rpmbuild not installed locally). Will be built in GitHub Actions CI."
+    echo "ℹ️  Skipping the RPM (rpmbuild not installed: sudo apt install rpm)."
 fi
 
 echo ""
 echo "============================================================"
-echo "📦 GENERATED PACKAGES SUMMARY:"
-echo "============================================================"
-ls -lh "${ROOT_DIR}/build/packages"
+echo "📦 GENERATED PACKAGES:"
+ls -lh "${PACKAGE_DIR}"
 echo "============================================================"
