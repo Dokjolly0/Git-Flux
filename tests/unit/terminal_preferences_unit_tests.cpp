@@ -111,10 +111,17 @@ TEST_CASE("Terminal settings drive the pager, the lines kept, suggestions, Enter
 
     SECTION("Enter continues unfinished commands only while the setting is on")
     {
-        CHECK(vm.needsContinuation(QStringLiteral("echo one \\")));
+        // Ends with the active shell's escape character: ^ in cmd, ` in PowerShell, \ elsewhere
+        using gf::terminal::bo::TerminalShellKind;
+        const auto kind = gf::terminal::bo::shellKindFromId(activeShell(vm).toStdString());
+        const QString unfinished = QStringLiteral("echo one ")
+            + (kind == TerminalShellKind::Cmd ? QStringLiteral("^")
+                                              : kind == TerminalShellKind::PowerShell ? QStringLiteral("`")
+                                                                                       : QStringLiteral("\\"));
+        CHECK(vm.needsContinuation(unfinished));
         settings.smartEnter = false;
         vm.applySettings(settings);
-        CHECK_FALSE(vm.needsContinuation(QStringLiteral("echo one \\")));
+        CHECK_FALSE(vm.needsContinuation(unfinished));
     }
 
     SECTION("The font size is clamped and notified once per change")

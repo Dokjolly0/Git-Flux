@@ -25,6 +25,30 @@ TEST_CASE("TerminalHistoryPolicy keeps overly long lines in memory only", "[term
     CHECK(TerminalHistoryPolicy::decide(atLimit + "a") == HistoryDecision::MemoryOnly);
 }
 
+TEST_CASE("TerminalHistoryPolicy scans long lines in linear time on every standard library", "[terminal][history]")
+{
+    // MSVC's std::regex threw error_complexity on lines like these when the URL check was a regex
+    const std::size_t size = gf::terminal::bo::kMaxPersistedCommandBytes;
+    CHECK(TerminalHistoryPolicy::decide(std::string(size, 'a')) == HistoryDecision::Persist);
+    std::string schemes;
+    while (schemes.size() + 8 <= size) schemes += "ab+c.d://";
+    CHECK(TerminalHistoryPolicy::decide(schemes) == HistoryDecision::Persist);
+    CHECK(TerminalHistoryPolicy::decide(std::string(size - 40, 'x') + " https://me:pw@example.com/r.git") ==
+          HistoryDecision::MemoryOnly);
+}
+
+TEST_CASE("TerminalHistoryPolicy finds a password only in the user:password@ part of a URL", "[terminal][history]")
+{
+    CHECK(TerminalHistoryPolicy::containsLikelySecret("git clone https://user:s3cret@github.com/o/r.git"));
+    CHECK(TerminalHistoryPolicy::containsLikelySecret("git+ssh://deploy:pw@host/x"));
+    CHECK(TerminalHistoryPolicy::containsLikelySecret("x1http://u:p@h"));
+    CHECK_FALSE(TerminalHistoryPolicy::containsLikelySecret("git clone ssh://git@github.com/o/r.git"));
+    CHECK_FALSE(TerminalHistoryPolicy::containsLikelySecret("git clone https://github.com/o/r.git"));
+    CHECK_FALSE(TerminalHistoryPolicy::containsLikelySecret("curl https://host:8080/path"));
+    CHECK_FALSE(TerminalHistoryPolicy::containsLikelySecret("echo ://user:pw@host"));
+    CHECK_FALSE(TerminalHistoryPolicy::containsLikelySecret("open https://user:@host"));
+}
+
 TEST_CASE("TerminalHistoryPolicy keeps likely secrets in memory only", "[terminal][history]")
 {
     const char* secrets[] = {

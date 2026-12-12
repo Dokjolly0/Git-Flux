@@ -343,6 +343,9 @@ TEST_CASE("TerminalDockPanel: Multi-line commands keep their lines in the prompt
     cmdInput->forceActiveFocus();
     QCoreApplication::processEvents();
 
+    // The two sections that run a continued command check how a POSIX shell joins the lines; cmd and PowerShell
+    // continue with other characters (CommandLineTokenizer's own tests cover them)
+#ifndef _WIN32
     SECTION("A pasted multi-line command keeps its line breaks and the prompt grows to show them")
     {
         QGuiApplication::clipboard()->setText(QStringLiteral("echo one \\\r\n  two \\\r\n  three"));
@@ -374,6 +377,8 @@ TEST_CASE("TerminalDockPanel: Multi-line commands keep their lines in the prompt
         CHECK_FALSE(row.toString().contains(QLatin1Char('\n')));
     }
 
+#endif
+
     SECTION("Shift+Enter starts a new line; Up moves inside the command before reaching the history")
     {
         type("echo a");
@@ -394,6 +399,7 @@ TEST_CASE("TerminalDockPanel: Multi-line commands keep their lines in the prompt
         CHECK(cmdInput->property("text").toString() == QStringLiteral("echo second_cmd"));
     }
 
+#ifndef _WIN32
     SECTION("Enter on an unfinished command starts a new line; Ctrl+Enter runs it anyway")
     {
         setInput(QStringLiteral("echo joined \\"));
@@ -414,4 +420,5 @@ TEST_CASE("TerminalDockPanel: Multi-line commands keep their lines in the prompt
         CHECK(cmdInput->property("text").toString().isEmpty());
         CHECK(vm.copyActiveOutput().contains(QStringLiteral("echo forced &&")));
     }
+#endif
 }
