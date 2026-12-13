@@ -2,6 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
+#include "core/modules/plugins/bl/history_inventory_reader.hpp"
 #include "core/modules/plugins/bl/history_rewrite_safety.hpp"
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
@@ -624,4 +625,72 @@ TEST_CASE("git-filter-repo applies identity, message, tag and folder operations"
     INFO((extracted ? std::string() : extracted.error().message));
     REQUIRE(extracted.has_value());
     CHECK(sandbox.git({"ls-tree", "-r", "--name-only", "HEAD"}) == "secrets/.env\nsrc/app.cpp");
+}
+
+TEST_CASE("HistoryInventoryReader lists every path, identity and tag of the history", "[integration][plugins][history][inventory]")
+{
+    FilterRepoSandbox sandbox("gf_history_inventory_it");
+    sandbox.buildHistory();
+    // Same content at two paths (empty files): both paths are listed.
+    sandbox.write("pkg/__init__.py", "");
+    sandbox.write("pkg/sub/__init__.py", "");
+    sandbox.write("dir with space/file name.txt", "x");
+    sandbox.git({"add", "-A"});
+    sandbox.git({"-c", "user.name=Alice", "-c", "user.email=alice@x.org", "commit", "-q", "-m", "more"});
+    sandbox.git({"tag", "v1.0"});
+    sandbox.git({"tag", "-a", "v2.0", "-m", "two"});
+
+    HistoryInventoryReader reader(*sandbox.executor);
+    const auto inv = reader.read(sandbox.repo);
+    INFO((inv ? std::string() : inv.error().message));
+    REQUIRE(inv.has_value());
+    CHECK_FALSE(inv->truncated);
+
+    const auto find = [&inv](const std::string& path, const bool dir) -> const HistoryPathEntry*
+    {
+        for (const auto& p : inv->paths)
+        {
+            if (p.path == path && p.isDirectory == dir) return &p;
+        }
+        return nullptr;
+    };
+    const auto* big = find("big.bin", false);
+    REQUIRE(big != nullptr);
+    CHECK_FALSE(big->inHead);
+    CHECK(big->maxBlobBytes == 200000);
+    CHECK(big->versions == 1);
+    CHECK(big->diskBytes > 0);
+
+    const auto* app = find("src/app.cpp", false);
+    REQUIRE(app != nullptr);
+    CHECK(app->inHead);
+    CHECK(app->versions == 2);
+
+    CHECK(find("pkg/__init__.py", false) != nullptr);
+    CHECK(find("pkg/sub/__init__.py", false) != nullptr);
+    CHECK(find("dir with space/file name.txt", false) != nullptr);
+    const auto* pkg = find("pkg", true);
+    REQUIRE(pkg != nullptr);
+    CHECK(pkg->fileCount == 2);
+    CHECK(pkg->inHead);
+    const auto* secrets = find("secrets", true);
+    REQUIRE(secrets != nullptr);
+    CHECK(secrets->fileCount == 1);
+
+    // Parents right before their content.
+    std::vector<std::string> order;
+    for (const auto& p : inv->paths) order.push_back(p.path);
+    const auto pos = [&order](const std::string& p) { return std::ranges::find(order, p) - order.begin(); };
+    CHECK(pos("pkg") < pos("pkg/__init__.py"));
+    CHECK(pos("pkg/__init__.py") < pos("pkg/sub"));
+    CHECK(pos("pkg/sub") < pos("pkg/sub/__init__.py"));
+
+    REQUIRE(inv->identities.size() == 2);
+    CHECK(inv->identities[0] == HistoryIdentity{"Tester", "tester@gitflux.local", 3});
+    CHECK(inv->identities[1].email == "alice@x.org");
+    CHECK(inv->tags == std::vector<std::string>{"v1.0", "v2.0"});
+
+    CHECK(HistoryInventoryReader::pathLess("a/b", "a.txt"));
+    CHECK(HistoryInventoryReader::pathLess("a", "a/b"));
+    CHECK_FALSE(HistoryInventoryReader::pathLess("b", "a/z"));
 }

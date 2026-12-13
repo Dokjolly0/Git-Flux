@@ -67,6 +67,10 @@ namespace gf::plugins::bl
                 std::stop_token stopToken = {},
                 bo::HistoryRewriteProgressCallback onProgress = {}) const;
 
+        /// Every path, identity and tag of the history, read with git (no plugin needed).
+        [[nodiscard]] std::expected<bo::HistoryInventory, bo::PluginError>
+        inventory(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;
+
         /// Checks that the repository can be rewritten and takes the snapshot used afterwards.
         [[nodiscard]] std::expected<bo::RewritePreflight, bo::PluginError>
         preflight(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;

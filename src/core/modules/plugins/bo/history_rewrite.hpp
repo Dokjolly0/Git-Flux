@@ -196,6 +196,48 @@ namespace gf::plugins::bo
     inline constexpr std::string_view kDefaultTextReplacement = "***REMOVED***";
 
     // ==========================================================================================
+    // Inventory: what the history contains, to pick from instead of typing
+    // ==========================================================================================
+
+    /// A path that exists in at least one commit (directories without the trailing '/').
+    struct HistoryPathEntry
+    {
+        std::string path;
+        bool isDirectory = false;
+        /// Still present in HEAD.
+        bool inHead = false;
+        /// Distinct file versions first seen at this path (files), files below (directories).
+        std::uint32_t versions = 0;
+        std::uint32_t fileCount = 0;
+        /// Space taken in the object store by every version (packed when packed).
+        std::uint64_t diskBytes = 0;
+        /// Largest single version (what --strip-blobs-bigger-than compares).
+        std::uint64_t maxBlobBytes = 0;
+
+        [[nodiscard]] bool operator==(const HistoryPathEntry&) const = default;
+    };
+
+    struct HistoryIdentity
+    {
+        std::string name;
+        std::string email;
+        /// Commits authored or committed with this identity.
+        std::uint64_t commits = 0;
+
+        [[nodiscard]] bool operator==(const HistoryIdentity&) const = default;
+    };
+
+    struct HistoryInventory
+    {
+        /// Sorted by path, '/' before any other character (parents right before their content).
+        std::vector<HistoryPathEntry> paths;
+        /// Most commits first.
+        std::vector<HistoryIdentity> identities;
+        std::vector<std::string> tags;
+        bool truncated = false;
+    };
+
+    // ==========================================================================================
     // Safety net: preflight checks, repository snapshot and verified backups
     // ==========================================================================================
 

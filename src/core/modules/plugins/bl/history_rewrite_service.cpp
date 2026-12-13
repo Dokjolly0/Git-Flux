@@ -1,6 +1,7 @@
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/git/bl/https_credential.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
+#include "core/modules/plugins/bl/history_inventory_reader.hpp"
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
 #include "core/shared/string_utils.hpp"
@@ -76,6 +77,17 @@ namespace gf::plugins::bl
             if (chosen.is_absolute()) return chosen;
         }
         return config_.defaultBackupRoot;
+    }
+
+    std::expected<bo::HistoryInventory, bo::PluginError>
+    HistoryRewriteService::inventory(const std::filesystem::path& repositoryPath, const std::stop_token stopToken) const
+    {
+        if (git_ == nullptr)
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::InvalidArgument,
+                                                   "History rewriting is not available in this build."});
+        }
+        return HistoryInventoryReader(*git_).read(repositoryPath, stopToken);
     }
 
     std::expected<bo::RewritePreflight, bo::PluginError>
