@@ -3566,6 +3566,31 @@ Autore: %1</translation>
         <translation>preparare la riscrittura</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>read the objects of the repository</source>
+        <translation>leggere gli oggetti del repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>read the history</source>
+        <translation>leggere la cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>list the objects of the history</source>
+        <translation>elencare gli oggetti della cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>read the authors of the history</source>
+        <translation>leggere gli autori della cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>list the tags</source>
+        <translation>elencare i tag</translation>
+    </message>
+    <message>
         <location line="+5"/>
         <source>The rewrite failed and the automatic restore failed too. Restore manually from: </source>
         <translation>La riscrittura non è riuscita e neanche il ripristino automatico. Ripristina manualmente da: </translation>
@@ -5545,7 +5570,7 @@ Autore: %1</translation>
 <context>
     <name>HistoryRewriteModal</name>
     <message>
-        <location filename="../ui/qml/views/HistoryRewriteModal.qml" line="+46"/>
+        <location filename="../ui/qml/views/HistoryRewriteModal.qml" line="+72"/>
         <location line="+33"/>
         <source>History Cleanup</source>
         <translation>Pulizia Cronologia</translation>
@@ -5556,39 +5581,139 @@ Autore: %1</translation>
         <translation>Pulizia Cronologia — %1</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>1. Analyze</source>
-        <translation>1. Analizza</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>2. Plan</source>
-        <translation>2. Pianifica</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>3. Review</source>
-        <translation>3. Verifica</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>4. Done</source>
-        <translation>4. Fatto</translation>
-    </message>
-    <message>
-        <location line="+41"/>
+        <location line="+470"/>
+        <location line="+1150"/>
         <source>Backups</source>
         <translation>Backup</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="-1096"/>
         <source>Open Plugin Settings...</source>
         <translation>Apri impostazioni plugin...</translation>
     </message>
     <message>
+        <location line="-594"/>
+        <location line="+722"/>
+        <source>Files and Folders</source>
+        <translation>File e cartelle</translation>
+    </message>
+    <message>
+        <location line="-721"/>
+        <location line="+845"/>
+        <source>Large Files</source>
+        <translation>File grandi</translation>
+    </message>
+    <message>
+        <location line="-844"/>
+        <location line="+912"/>
+        <source>Secrets in Files</source>
+        <translation>Segreti nei file</translation>
+    </message>
+    <message>
+        <location line="-911"/>
+        <location line="+931"/>
+        <source>Commit Messages</source>
+        <translation>Messaggi di commit</translation>
+    </message>
+    <message>
+        <location line="-930"/>
+        <location line="+959"/>
+        <source>Authors</source>
+        <translation>Autori</translation>
+    </message>
+    <message>
+        <location line="-958"/>
+        <location line="+1155"/>
+        <source>Folder Structure</source>
+        <translation>Struttura delle cartelle</translation>
+    </message>
+    <message>
+        <location line="-1154"/>
+        <location line="+1264"/>
+        <source>Tags</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <location line="-1123"/>
+        <source>No path matches the search.</source>
+        <translation>Nessun percorso corrisponde alla ricerca.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Search paths...</source>
+        <translation>Cerca percorsi...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Size</source>
+        <translation>Dimensione</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>List</source>
+        <translation>Lista</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tree</source>
+        <translation>Albero</translation>
+    </message>
+    <message>
+        <location line="+115"/>
+        <source>gone</source>
+        <translation>rimossa</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>deleted</source>
+        <translation>eliminato</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>1 file</source>
+        <translation>1 file</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 files</source>
+        <translation>%1 file</translation>
+    </message>
+    <message>
         <location line="+49"/>
-        <source>Analyzing history with git-filter-repo...</source>
-        <translation>Analisi della cronologia con git-filter-repo...</translation>
+        <source>Replace with ***REMOVED***</source>
+        <translation>Sostituisci con ***REMOVED***</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
+    <message>
+        <location line="+68"/>
+        <location line="+51"/>
+        <location line="+827"/>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <location line="-867"/>
+        <source>Nothing to replace yet.</source>
+        <translation>Ancora niente da sostituire.</translation>
+    </message>
+    <message>
+        <location line="+164"/>
+        <source>Try Again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Reading the history...</source>
+        <translation>Lettura della cronologia...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -5631,325 +5756,340 @@ Autore: %1</translation>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+37"/>
-        <source>Find what weighs on the history</source>
-        <translation>Scopri cosa appesantisce la cronologia</translation>
+        <location line="+28"/>
+        <source>Everything that is not selected is removed from every commit. Selecting a folder keeps all of it.</source>
+        <translation>Tutto ciò che non è selezionato viene rimosso da ogni commit. Selezionando una cartella la si mantiene per intero.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>What you select is removed from every commit, including files deleted long ago that still take space. Selecting a folder removes all of it.</source>
+        <translation>Ciò che selezioni viene rimosso da ogni commit, compresi i file eliminati da tempo che occupano ancora spazio. Selezionando una cartella la si rimuove per intero.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Remove selected</source>
+        <translation>Rimuovi selezionati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keep only selected</source>
+        <translation>Mantieni solo selezionati</translation>
     </message>
     <message>
         <location line="+13"/>
-        <source>The analysis reads the whole history and lists the largest files, directories and extensions, including files deleted long ago that still take space. It changes nothing.</source>
-        <translation>L&apos;analisi legge l&apos;intera cronologia ed elenca i file, le cartelle e le estensioni più grandi, compresi i file eliminati da tempo che occupano ancora spazio. Non modifica nulla.</translation>
+        <source>%1 files in the history, %2 no longer in HEAD</source>
+        <translation>%1 file nella cronologia, %2 non più in HEAD</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <location line="+931"/>
-        <source>Analyze History</source>
-        <translation>Analizza Cronologia</translation>
+        <location line="+24"/>
+        <location line="+403"/>
+        <source>Nothing selected.</source>
+        <translation>Nessuna selezione.</translation>
     </message>
     <message>
-        <location line="-903"/>
-        <source>Commits</source>
-        <translation>Commit</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Files</source>
-        <translation>File</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Packed size</source>
-        <translation>Dimensione compressa</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Deleted, still stored</source>
-        <translation>Eliminati, ancora presenti</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <location line="+43"/>
-        <source>Paths</source>
-        <translation>Percorsi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Deleted</source>
-        <translation>Eliminati</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Directories</source>
-        <translation>Cartelle</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Extensions</source>
-        <translation>Estensioni</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Blobs</source>
-        <translation>Blob</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Filter by name...</source>
-        <translation>Filtra per nome...</translation>
-    </message>
-    <message>
-        <location line="+61"/>
-        <source>deleted %1</source>
-        <translation>eliminato %1</translation>
-    </message>
-    <message>
-        <location line="+27"/>
-        <source>Remove from history (adds it to the plan)</source>
-        <translation>Rimuovi dalla cronologia (lo aggiunge al piano)</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Nothing to show.</source>
-        <translation>Niente da mostrare.</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Only the largest entries of each list are shown.</source>
-        <translation>Sono mostrate solo le voci più grandi di ogni elenco.</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Add an operation</source>
-        <translation>Aggiungi un&apos;operazione</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Remove files or folders</source>
-        <translation>Rimuovi file o cartelle</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Keep only some files or folders</source>
-        <translation>Mantieni solo alcuni file o cartelle</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Remove big files</source>
-        <translation>Rimuovi i file grandi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Replace text in files</source>
-        <translation>Sostituisci testo nei file</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Replace text in commit messages</source>
-        <translation>Sostituisci testo nei messaggi di commit</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Fix an author name or email</source>
-        <translation>Correggi nome o email di un autore</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Move a file or folder</source>
-        <translation>Sposta un file o una cartella</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Keep only one folder, as the new root</source>
-        <translation>Mantieni solo una cartella, come nuova radice</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Move everything into a folder</source>
-        <translation>Sposta tutto in una cartella</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Rename tags</source>
-        <translation>Rinomina i tag</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Removes these files or folders from every commit. One path per line, relative to the repository root.</source>
-        <translation>Rimuove questi file o cartelle da ogni commit. Un percorso per riga, relativo alla radice del repository.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Keeps only these files or folders and removes everything else from every commit.</source>
-        <translation>Mantiene solo questi file o cartelle e rimuove tutto il resto da ogni commit.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Removes every file version bigger than this size from the whole history.</source>
-        <translation>Rimuove dall&apos;intera cronologia ogni versione di file più grande di questa dimensione.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Replaces each text (one per line, e.g. a leaked password) in every version of every file.</source>
-        <translation>Sostituisce ogni testo (uno per riga, ad es. una password trapelata) in ogni versione di ogni file.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Replaces each text (one per line) in every commit and tag message.</source>
-        <translation>Sostituisce ogni testo (uno per riga) in ogni messaggio di commit e di tag.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Commits by this email (and name, if given) get the new name and/or email, as with a .mailmap file.</source>
-        <translation>I commit con questa email (e questo nome, se indicato) ricevono il nuovo nome e/o la nuova email, come con un file .mailmap.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Keeps only the history of this folder and moves its content to the root of the repository.</source>
-        <translation>Mantiene solo la cronologia di questa cartella e ne sposta il contenuto nella radice del repository.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Moves every file of every commit into this folder, e.g. before merging the repository into another one.</source>
-        <translation>Sposta ogni file di ogni commit in questa cartella, ad es. prima di unire il repository in un altro.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Renames every tag starting with the old prefix so that it starts with the new one (either may be empty).</source>
-        <translation>Rinomina ogni tag che inizia con il vecchio prefisso in modo che inizi con il nuovo (entrambi possono essere vuoti).</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Moves a file or folder in every commit. Folders end with &apos;/&apos;; leave the new path empty to move a folder&apos;s content to the root.</source>
-        <translation>Sposta un file o una cartella in ogni commit. Le cartelle terminano con &apos;/&apos;; lascia vuoto il nuovo percorso per spostare il contenuto di una cartella nella radice.</translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>text to remove</source>
-        <translation>testo da rimuovere</translation>
+        <location line="-402"/>
+        <source>1 file selected</source>
+        <translation>1 file selezionato</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>path/to/file
-folder/</source>
-        <translation>percorso/del/file
-cartella/</translation>
+        <source>%1 files selected</source>
+        <translation>%1 file selezionati</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Hide Patterns</source>
+        <translation>Nascondi pattern</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Patterns...</source>
+        <translation>Pattern...</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Match files by name pattern, such as *.log</source>
+        <translation>Seleziona i file con un pattern sul nome, come *.log</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Clear Selection</source>
+        <translation>Annulla selezione</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>One pattern per line, e.g. *.log or build/*.tmp</source>
+        <translation>Un pattern per riga, es. *.log o build/*.tmp</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location line="+401"/>
+        <location line="+65"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="-451"/>
+        <source>Removes every version of every file bigger than the limit, wherever it is in the history.</source>
+        <translation>Rimuove ogni versione di ogni file più grande del limite, ovunque si trovi nella cronologia.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Remove files bigger than</source>
+        <translation>Rimuovi i file più grandi di</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>e.g. 10M</source>
+        <translation>es. 10M</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Use a size such as 500K, 10M or 1G.</source>
+        <translation>Usa una dimensione come 500K, 10M o 1G.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>1 file in the history has a bigger version:</source>
+        <translation>1 file nella cronologia ha una versione più grande:</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 files in the history have a bigger version:</source>
+        <translation>%1 file nella cronologia hanno una versione più grande:</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>No file is bigger than this.</source>
+        <translation>Nessun file supera questa dimensione.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Enter a size to see which files would be removed.</source>
+        <translation>Inserisci una dimensione per vedere quali file verrebbero rimossi.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Replaces a text, such as a leaked password or token, in every version of every file. The files stay; only the text changes.</source>
+        <translation>Sostituisce un testo, come una password o un token trapelati, in ogni versione di ogni file. I file restano; cambia solo il testo.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Text to remove, e.g. a token</source>
+        <translation>Testo da rimuovere, es. un token</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Replaces a text in every commit and tag message.</source>
+        <translation>Sostituisce un testo in ogni messaggio di commit e di tag.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Text to remove from messages</source>
+        <translation>Testo da rimuovere dai messaggi</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Pick an identity to give its commits a new name or email, as a .mailmap file would.</source>
+        <translation>Scegli un&apos;identità per dare ai suoi commit un nuovo nome o una nuova email, come farebbe un file .mailmap.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Search authors...</source>
+        <translation>Cerca autori...</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>1 commit</source>
+        <translation>1 commit</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 commits</source>
+        <translation>%1 commit</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>No author matches the search.</source>
+        <translation>Nessun autore corrisponde alla ricerca.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Commits by %1</source>
+        <translation>Commit di %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pick an author on the left.</source>
+        <translation>Scegli un autore a sinistra.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Add Correction</source>
+        <translation>Aggiungi correzione</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Pick a file or folder to move it in every commit, or make a folder the new root of the repository.</source>
+        <translation>Scegli un file o una cartella da spostare in ogni commit, oppure rendi una cartella la nuova radice del repository.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>New path (empty = repository root)</source>
+        <translation>Nuovo percorso (vuoto = radice del repository)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Move</source>
+        <translation>Sposta</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Make It the Root</source>
+        <translation>Rendila la radice</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Keep only this folder&apos;s history, with its content at the root</source>
+        <translation>Mantieni solo la cronologia di questa cartella, con il suo contenuto nella radice</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Move everything into</source>
+        <translation>Sposta tutto in</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Folder, e.g. legacy/app</source>
+        <translation>Cartella, es. legacy/app</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>New root: %1/</source>
+        <translation>Nuova radice: %1/</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Everything moves into %1/</source>
+        <translation>Tutto viene spostato in %1/</translation>
     </message>
     <message>
         <location line="+9"/>
-        <source>Lines are patterns (* and ? wildcards)</source>
-        <translation>Le righe sono pattern (caratteri jolly * e ?)</translation>
+        <source>(repository root)</source>
+        <translation>(radice del repository)</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Replacement (default: ***REMOVED***)</source>
-        <translation>Sostituzione (predefinita: ***REMOVED***)</translation>
+        <location line="+13"/>
+        <source>Renames every tag that starts with a prefix. Either prefix may be empty.</source>
+        <translation>Rinomina ogni tag che inizia con un prefisso. Entrambi i prefissi possono essere vuoti.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Folder, e.g. libs/core</source>
-        <translation>Cartella, ad es. libs/core</translation>
+        <location line="+105"/>
+        <source>This repository has no tags.</source>
+        <translation>Questo repository non ha tag.</translation>
     </message>
     <message>
-        <location line="+14"/>
-        <source>Current email (required)</source>
-        <translation>Email attuale (obbligatoria)</translation>
+        <location line="+20"/>
+        <source>Review the rewrite</source>
+        <translation>Verifica la riscrittura</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Every commit id changes. A verified backup of the whole repository is taken first and restored automatically if anything fails. Afterwards the branches must be force-pushed, and everyone else must clone the repository again: merging an old clone brings the removed content back.</source>
+        <translation>Cambia l&apos;id di ogni commit. Prima viene creato un backup verificato dell&apos;intero repository, ripristinato automaticamente se qualcosa non va a buon fine. Dopo, i branch vanno pubblicati con un force push e tutti gli altri devono clonare di nuovo il repository: unire un vecchio clone riporta indietro il contenuto rimosso.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>Current name (optional)</source>
-        <translation>Nome attuale (facoltativo)</translation>
+        <source>Changes</source>
+        <translation>Modifiche</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+44"/>
+        <source>Checks</source>
+        <translation>Controlli</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>The repository can be rewritten.</source>
+        <translation>Il repository può essere riscritto.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Confirm</source>
+        <translation>Conferma</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Type %1 to confirm.</source>
+        <translation>Scrivi %1 per confermare.</translation>
+    </message>
+    <message>
+        <location line="+123"/>
+        <source>%1 (replaces %2 on %3)</source>
+        <translation>%1 (sostituisce %2 su %3)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 (new on %2)</source>
+        <translation>%1 (nuovo su %2)</translation>
+    </message>
+    <message>
+        <location line="+177"/>
+        <source>Nothing to change yet.</source>
+        <translation>Ancora nessuna modifica.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 change planned</source>
+        <translation>1 modifica pianificata</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 changes planned</source>
+        <translation>%1 modifiche pianificate</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Clear All</source>
+        <translation>Svuota tutto</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>New Cleanup</source>
+        <translation>Nuova pulizia</translation>
+    </message>
+    <message>
+        <location line="-736"/>
         <source>New email</source>
         <translation>Nuova email</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="-7"/>
         <source>New name</source>
         <translation>Nuovo nome</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Size, e.g. 10M</source>
-        <translation>Dimensione, ad es. 10M</translation>
-    </message>
-    <message>
-        <location line="+7"/>
+        <location line="+177"/>
         <source>Old prefix, e.g. v</source>
         <translation>Vecchio prefisso, ad es. v</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Current path, e.g. old/folder/</source>
-        <translation>Percorso attuale, ad es. vecchia/cartella/</translation>
-    </message>
-    <message>
-        <location line="+7"/>
+        <location line="+13"/>
         <source>New prefix, e.g. release-</source>
         <translation>Nuovo prefisso, ad es. release-</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>New path, e.g. new/folder/</source>
-        <translation>Nuovo percorso, ad es. nuova/cartella/</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Add to Plan</source>
-        <translation>Aggiungi al Piano</translation>
-    </message>
-    <message>
-        <location line="+58"/>
-        <source>Rewrite plan</source>
-        <translation>Piano di riscrittura</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Clear</source>
-        <translation>Svuota</translation>
-    </message>
-    <message>
-        <location line="+56"/>
-        <source>Remove this operation</source>
-        <translation>Rimuovi questa operazione</translation>
-    </message>
-    <message>
-        <location line="+21"/>
+        <location line="+142"/>
         <source>and %1 more</source>
         <translation>e altri %1</translation>
     </message>
     <message>
-        <location line="+14"/>
-        <source>The plan is empty. Add operations on the left, or use the trash button next to an entry of the analysis.</source>
-        <translation>Il piano è vuoto. Aggiungi operazioni a sinistra, oppure usa il pulsante cestino accanto a una voce dell&apos;analisi.</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>This rewrites every commit of the repository</source>
-        <translation>Questa operazione riscrive ogni commit del repository</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>All commit ids change. A verified backup of the whole repository is created first and restored automatically if anything fails. Afterwards the branches must be force-pushed and every collaborator must clone the repository again: merging old clones brings the removed content back.</source>
-        <translation>Tutti gli id dei commit cambiano. Prima viene creato un backup verificato dell&apos;intero repository, ripristinato automaticamente se qualcosa va storto. Dopo, i branch vanno pubblicati con force push e ogni collaboratore deve clonare di nuovo il repository: fare merge dei vecchi cloni riporta indietro il contenuto rimosso.</translation>
-    </message>
-    <message>
-        <location line="+66"/>
+        <location line="+64"/>
         <source>Backup folder: %1</source>
         <translation>Cartella dei backup: %1</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>Type %1 to confirm</source>
-        <translation>Digita %1 per confermare</translation>
-    </message>
-    <message>
-        <location line="+31"/>
+        <location line="+48"/>
         <source>Repository restored from the backup</source>
         <translation>Repository ripristinato dal backup</translation>
     </message>
@@ -5959,12 +6099,17 @@ cartella/</translation>
         <translation>Cronologia riscritta</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+10"/>
+        <source>Result</source>
+        <translation>Risultato</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>%1 commits rewritten, %2 emptied commits removed, %3 references changed.</source>
         <translation>%1 commit riscritti, %2 commit rimasti vuoti rimossi, %3 riferimenti modificati.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+11"/>
         <source>Backup (%1): %2</source>
         <translation>Backup (%1): %2</translation>
     </message>
@@ -5974,37 +6119,22 @@ cartella/</translation>
         <translation>Rimuovere un segreto dalla cronologia non lo rende di nuovo sicuro: chi ha clonato o fatto fork del repository lo possiede ancora. Revoca e ruota le credenziali trapelate.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+9"/>
         <source>Publish the rewritten branches</source>
         <translation>Pubblica i branch riscritti</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+9"/>
         <source>Each branch is pushed only if the remote still has the commit it had before the rewrite (force with lease): new work pushed by others is never overwritten.</source>
         <translation>Ogni branch viene pushato solo se il remote ha ancora il commit che aveva prima della riscrittura (force with lease): il lavoro pushato da altri non viene mai sovrascritto.</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>Remote</source>
-        <translation>Remote</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>%1 (replaces %2 on the remote)</source>
-        <translation>%1 (sostituisce %2 sul remote)</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 (new on the remote)</source>
-        <translation>%1 (nuovo sul remote)</translation>
-    </message>
-    <message>
-        <location line="+7"/>
+        <location line="+28"/>
         <source>Force Push with Lease</source>
         <translation>Force Push con Lease</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+49"/>
         <source>A backup is taken before every rewrite. Restoring one puts back every branch, tag and remote as they were, and discards any later commit.</source>
         <translation>Prima di ogni riscrittura viene creato un backup. Ripristinarne uno riporta ogni branch, tag e remote com&apos;erano, e scarta i commit successivi.</translation>
     </message>
@@ -6014,7 +6144,7 @@ cartella/</translation>
         <translation>Digita %1 per ripristinare</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+58"/>
         <source>%1 · %2 · HEAD %3</source>
         <translation>%1 · %2 · HEAD %3</translation>
     </message>
@@ -6029,37 +6159,17 @@ cartella/</translation>
         <translation>Ripristina</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>No backups for this repository.</source>
         <translation>Nessun backup per questo repository.</translation>
     </message>
     <message>
-        <location line="+17"/>
-        <source>Analyze Again</source>
-        <translation>Analizza di Nuovo</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Copied</source>
-        <translation>Copiato</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Copy Markdown</source>
-        <translation>Copia Markdown</translation>
-    </message>
-    <message>
-        <location line="+15"/>
+        <location line="+53"/>
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
     <message>
-        <location line="+15"/>
-        <source>Plan the Cleanup</source>
-        <translation>Pianifica la Pulizia</translation>
-    </message>
-    <message>
-        <location line="+0"/>
+        <location line="+9"/>
         <source>Review</source>
         <translation>Verifica</translation>
     </message>
@@ -6069,7 +6179,7 @@ cartella/</translation>
         <translation>Riscrivi Cronologia</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+12"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -9867,17 +9977,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::HistoryRewriteViewModel</name>
     <message>
-        <location filename="../viewmodels/history_rewrite_viewmodel.cpp" line="+171"/>
-        <source>Analyzing repository history...</source>
-        <translation>Analisi della cronologia del repository...</translation>
+        <location filename="../viewmodels/history_rewrite_viewmodel.cpp" line="+179"/>
+        <source>Reading the repository history...</source>
+        <translation>Lettura della cronologia del repository...</translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+84"/>
         <source>Cancelling: restoring the repository from the backup...</source>
         <translation>Annullamento: ripristino del repository dal backup...</translation>
     </message>
     <message>
-        <location line="+192"/>
+        <location line="+136"/>
         <source>Keep only these paths</source>
         <translation>Mantieni solo questi percorsi</translation>
     </message>
@@ -9967,12 +10077,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Inserisci almeno un testo da sostituire.</translation>
     </message>
     <message>
-        <location line="+73"/>
-        <source>Files without an extension cannot be selected by extension.</source>
-        <translation>I file senza estensione non possono essere selezionati per estensione.</translation>
-    </message>
-    <message>
-        <location line="+89"/>
+        <location line="+418"/>
         <source>Checking the repository...</source>
         <translation>Controllo del repository...</translation>
     </message>
@@ -9987,7 +10092,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Preparazione della riscrittura...</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+110"/>
         <source>Choose at least one branch to push.</source>
         <translation>Scegli almeno un branch da pushare.</translation>
     </message>

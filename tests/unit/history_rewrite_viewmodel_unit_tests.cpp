@@ -139,63 +139,96 @@ namespace
     };
 } // namespace
 
-TEST_CASE("HistoryRewriteViewModel analyzes asynchronously and filters the report", "[viewmodel][plugins][history]")
+TEST_CASE("HistoryPathListModel lists, filters, nests and selects history paths", "[viewmodel][plugins][history][paths]")
 {
     gf::tests::ensureQtApp();
-    HistoryVmFixture fx;
-    HistoryRewriteViewModel vm(fx.service);
+    const auto entry = [](std::string path, const bool dir, const bool inHead, const std::uint64_t bytes, const std::uint32_t files = 1)
+    {
+        return HistoryPathEntry{.path = std::move(path), .isDirectory = dir, .inHead = inHead, .versions = 1,
+                                .fileCount = files, .diskBytes = bytes, .maxBlobBytes = bytes};
+    };
+    // HistoryInventory order: parents first, '/' before other characters.
+    const std::vector<HistoryPathEntry> paths{
+        entry("assets", true, false, 3000, 1),
+        entry("assets/video.bin", false, false, 3000),
+        entry("config", true, true, 20, 2),
+        entry("config/.env", false, true, 10),
+        entry("config/app.ini", false, true, 10),
+        entry("logs", true, true, 30, 2),
+        entry("logs/a.log", false, true, 15),
+        entry("logs/b.log", false, true, 15),
+        entry("README.md", false, true, 5),
+    };
+    HistoryPathListModel model;
+    QSignalSpy selection(&model, &HistoryPathListModel::selectionChanged);
+    model.setInventory(paths);
+    CHECK(model.totalFiles() == 6);
 
-    vm.prepareRepository(fx.repoPath(), QStringLiteral("Demo"));
-    CHECK(vm.repositoryName() == QStringLiteral("Demo"));
-    CHECK_FALSE(vm.hasAnalysis());
+    // Flat list: every path, full names.
+    REQUIRE(model.rowCount() == 9);
+    const auto at = [&model](const int row, const int role) { return model.data(model.index(row), role); };
+    CHECK(at(1, HistoryPathListModel::NameRole).toString() == QStringLiteral("assets/video.bin"));
+    CHECK_FALSE(at(1, HistoryPathListModel::InHeadRole).toBool());
 
-    // Plugin disabled: the error asks for the plugin settings.
-    vm.analyze();
-    REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isBusy(); }));
-    CHECK_FALSE(vm.hasAnalysis());
-    CHECK_FALSE(vm.errorMessage().isEmpty());
-    CHECK(vm.missingBinaryError());
-    vm.clearError();
-    CHECK(vm.errorMessage().isEmpty());
+    model.setFilterText(QStringLiteral(".LOG"));
+    REQUIRE(model.rowCount() == 2);
+    CHECK(at(0, HistoryPathListModel::PathRole).toString() == QStringLiteral("logs/a.log"));
+    model.setFilterText({});
 
-    fx.enablePlugin();
-    vm.analyze();
-    CHECK(vm.isBusy());
-    CHECK(vm.busyTask() == QStringLiteral("analyze"));
-    REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isBusy(); }));
-    INFO(vm.errorMessage().toStdString());
-    REQUIRE(vm.hasAnalysis());
-    CHECK(vm.analysisSummary().value(QStringLiteral("commitCount")).toLongLong() == 3);
-    CHECK(vm.analysisSummary().value(QStringLiteral("deletedCount")).toLongLong() == 1);
-    REQUIRE(vm.analysisRows().size() == 2);
-    CHECK(vm.analysisRows().at(0).toMap().value(QStringLiteral("deletedOn")).toString() == QStringLiteral("2025-01-02"));
+    model.setSortMode(QStringLiteral("size"));
+    CHECK(at(0, HistoryPathListModel::PathRole).toString() == QStringLiteral("assets"));
+    model.setSortMode(QStringLiteral("name"));
 
-    vm.setAnalysisFilter(QStringLiteral("MAIN"));
-    REQUIRE(vm.analysisRows().size() == 1);
-    CHECK(vm.analysisRows().at(0).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("src/main.cpp"));
-    vm.setAnalysisFilter({});
+    // Tree: folders first, collapsed; a search opens the folders leading to the matches.
+    model.setViewMode(QStringLiteral("tree"));
+    REQUIRE(model.rowCount() == 4);
+    CHECK(at(0, HistoryPathListModel::NameRole).toString() == QStringLiteral("assets"));
+    CHECK(at(3, HistoryPathListModel::NameRole).toString() == QStringLiteral("README.md"));
+    model.toggleExpanded(2);
+    REQUIRE(model.rowCount() == 6);
+    CHECK(at(3, HistoryPathListModel::NameRole).toString() == QStringLiteral("a.log"));
+    CHECK(at(3, HistoryPathListModel::DepthRole).toInt() == 1);
+    model.collapseAll();
+    model.setFilterText(QStringLiteral("env"));
+    REQUIRE(model.rowCount() == 2);
+    CHECK(at(0, HistoryPathListModel::PathRole).toString() == QStringLiteral("config"));
+    CHECK(at(1, HistoryPathListModel::PathRole).toString() == QStringLiteral("config/.env"));
 
-    vm.setAnalysisView(QStringLiteral("blobs"));
-    CHECK(vm.analysisView() == QStringLiteral("blobs"));
-    REQUIRE(vm.analysisRows().size() == 1);
-    CHECK(vm.analysisRows().at(0).toMap().value(QStringLiteral("objectId")).toString().size() == 40);
-    vm.setAnalysisView(QStringLiteral("bogus"));
-    CHECK(vm.analysisView() == QStringLiteral("blobs"));
-    vm.setAnalysisView(QStringLiteral("extensions"));
-    CHECK(vm.analysisRows().size() == 2);
+    // A folder covers its content; unchecking one entry keeps the rest of the folder.
+    model.setFilterText({});
+    model.setViewMode(QStringLiteral("flat"));
+    model.toggleChecked(5); // logs
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("logs/")});
+    CHECK(model.selectedFileCount() == 2);
+    CHECK(at(6, HistoryPathListModel::CheckStateRole).toInt() == 1);
+    model.toggleChecked(6); // logs/a.log
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("logs/b.log")});
+    CHECK(at(5, HistoryPathListModel::CheckStateRole).toInt() == 2);
+    model.toggleChecked(3); // config/.env
+    CHECK(model.selectedCount() == 2);
+    CHECK(selection.count() >= 3);
 
-    // A long analysis can be cancelled; the previous report stays.
-    fx.provider.delayMs.store(2000);
-    vm.analyze();
-    vm.cancel();
-    CHECK_FALSE(vm.isBusy());
-    CHECK(vm.errorMessage().isEmpty());
-    CHECK(vm.hasAnalysis());
+    model.selectPaths({QStringLiteral("config/"), QStringLiteral("unknown.txt")});
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("config/")});
+    CHECK(model.contains(QStringLiteral("config/")));
+    CHECK(model.contains(QStringLiteral("README.md")));
+    CHECK_FALSE(model.contains(QStringLiteral("readme.md")));
+    model.clearSelection();
+    CHECK(model.selectedCount() == 0);
 
-    // Another repository starts from scratch.
-    vm.prepareRepository(pathToQString(fx.tmp.root), QStringLiteral("Other"));
-    CHECK_FALSE(vm.hasAnalysis());
-    CHECK(vm.analysisRows().isEmpty());
+    // Single selection, folders only.
+    model.setSelectionMode(QStringLiteral("single"));
+    model.setDirectoriesOnly(true);
+    REQUIRE(model.rowCount() == 3);
+    model.toggleChecked(1);
+    model.toggleChecked(2);
+    CHECK(model.selectedPath() == QStringLiteral("logs/"));
+    model.setDirectoriesOnly(false);
+
+    // Large-file preview: only files bigger than the limit, biggest first.
+    model.setMinBlobBytes(12);
+    REQUIRE(model.rowCount() == 3);
+    CHECK(at(0, HistoryPathListModel::PathRole).toString() == QStringLiteral("assets/video.bin"));
 }
 
 TEST_CASE("HistoryRewriteViewModel edits a typed rewrite plan", "[viewmodel][plugins][history][plan]")
@@ -216,9 +249,10 @@ TEST_CASE("HistoryRewriteViewModel edits a typed rewrite plan", "[viewmodel][plu
     CHECK_FALSE(HistoryRewriteViewModel::parseSizeText(QStringLiteral("-5M")).has_value());
 
     // Review needs a plan.
+    CHECK(vm.page() == QStringLiteral("plan"));
     vm.setPage(QStringLiteral("review"));
-    CHECK(vm.page() == QStringLiteral("analysis"));
-    vm.setPage(QStringLiteral("plan"));
+    CHECK(vm.page() == QStringLiteral("plan"));
+    vm.setPage(QStringLiteral("analysis"));
     CHECK(vm.page() == QStringLiteral("plan"));
 
     CHECK_FALSE(vm.addPathsOperation(false, QStringLiteral("  \n "), false));
@@ -259,22 +293,29 @@ TEST_CASE("HistoryRewriteViewModel edits a typed rewrite plan", "[viewmodel][plu
     vm.removePlanOperation(99);
     CHECK(vm.planOperations().size() == 3);
 
-    // Rows of the analysis go to the "remove" operation (extensions as patterns, directories as folders).
-    fx.enablePlugin();
-    vm.analyze();
-    REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isBusy(); }));
-    REQUIRE(vm.hasAnalysis());
-    vm.clearPlan();
+    // The editors read the plan back; secrets stay masked.
+    const auto state = vm.planState();
+    CHECK(state.value(QStringLiteral("pathMode")).toString() == QStringLiteral("remove"));
+    CHECK(state.value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("secrets/.env"), QStringLiteral("big.bin")});
+    CHECK(state.value(QStringLiteral("patterns")).toStringList() == QStringList{QStringLiteral("*.log")});
+    CHECK(state.value(QStringLiteral("stripBytes")).toLongLong() == 20LL * 1024 * 1024);
+    CHECK(state.value(QStringLiteral("stripInput")).toString() == QStringLiteral("20M"));
+    REQUIRE(state.value(QStringLiteral("replace")).toList().size() == 2);
+    CHECK_FALSE(state.value(QStringLiteral("replace")).toList().at(0).toMap().value(QStringLiteral("text")).toString().contains(QStringLiteral("supersecret")));
+    const auto counts = state.value(QStringLiteral("counts")).toMap();
+    CHECK(counts.value(QStringLiteral("files")).toInt() == 3);
+    CHECK(counts.value(QStringLiteral("large")).toInt() == 1);
+    CHECK(counts.value(QStringLiteral("text")).toInt() == 2);
+
+    vm.removeReplaceText(0);
+    CHECK(vm.planState().value(QStringLiteral("replace")).toList().size() == 1);
+    vm.removeReplaceText(0);
+    CHECK(vm.planOperations().size() == 2);
+    CHECK(vm.setLargeFileLimit({}));
+    CHECK(vm.planOperations().size() == 1);
+    vm.removeOperationKind(QStringLiteral("remove"));
     CHECK_FALSE(vm.hasPlan());
-    vm.setAnalysisView(QStringLiteral("extensions"));
-    CHECK(vm.addAnalysisRowToPlan(0));
-    vm.setAnalysisView(QStringLiteral("blobs"));
-    CHECK(vm.addAnalysisRowToPlan(0));
-    CHECK_FALSE(vm.addAnalysisRowToPlan(42));
-    const auto details = vm.planOperations().at(0).toMap().value(QStringLiteral("details")).toStringList();
-    CHECK(details.size() == 2);
-    CHECK(details.at(0).contains(QStringLiteral("*.mp4")));
-    CHECK(details.at(1) == QStringLiteral("assets/video.mp4"));
+    CHECK(vm.addPathsOperation(false, QStringLiteral("a.txt"), false));
 
     // Without a git executor the review reports that rewriting is unavailable; the button stays disabled.
     vm.setPage(QStringLiteral("review"));
@@ -495,4 +536,74 @@ TEST_CASE("HistoryRewriteViewModel plans identities, messages, folders and tags"
     CHECK(ops.at(2).toMap().value(QStringLiteral("title")).toString().contains(QStringLiteral("old")));
     CHECK(ops.at(3).toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("tags"));
     CHECK(ops.at(4).toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("extract"));
+}
+
+TEST_CASE("HistoryRewriteViewModel loads the inventory and plans from the pickers", "[viewmodel][plugins][history][paths]")
+{
+    gf::tests::ensureQtApp();
+    GitVmRig rig;
+    const auto repo = rig.tmp.root / "repo";
+    rig.run({"init", "-q", "-b", "main"}, repo);
+    rig.run({"config", "user.name", "T"}, repo);
+    rig.run({"config", "user.email", "t@x"}, repo);
+    rig.run({"config", "commit.gpgsign", "false"}, repo);
+    std::filesystem::create_directories(repo / "logs");
+    std::ofstream(repo / "logs" / "a.log") << "a\n";
+    std::ofstream(repo / "logs" / "b.log") << "b\n";
+    std::ofstream(repo / "secret.env") << "TOKEN=1\n";
+    std::ofstream(repo / "README.md") << "readme\n";
+    rig.run({"add", "-A"}, repo);
+    rig.run({"commit", "-q", "-m", "one"}, repo);
+    rig.run({"rm", "-q", "secret.env"}, repo);
+    rig.run({"commit", "-q", "-m", "two"}, repo);
+    rig.run({"tag", "v1"}, repo);
+
+    HistoryRewriteViewModel vm(*rig.service);
+    vm.prepareRepository(pathToQString(repo), QStringLiteral("repo"));
+    // A plan made before the inventory arrives (secret scan) shows up in the picker.
+    REQUIRE(vm.addPathsOperation(false, QStringLiteral("secret.env"), false));
+    CHECK_FALSE(vm.hasInventory());
+    vm.loadInventory();
+    CHECK(vm.busyTask() == QStringLiteral("inventory"));
+    REQUIRE(waitUntilIdle(10000, [&vm]() { return !vm.isBusy(); }));
+    INFO(vm.errorMessage().toStdString());
+    REQUIRE(vm.hasInventory());
+    const auto summary = vm.inventorySummary();
+    CHECK(summary.value(QStringLiteral("fileCount")).toLongLong() == 4);
+    CHECK(summary.value(QStringLiteral("deletedCount")).toLongLong() == 1);
+    CHECK(vm.tags() == QStringList{QStringLiteral("v1")});
+    REQUIRE(vm.identities().size() == 1);
+    CHECK(vm.identities().front().toMap().value(QStringLiteral("email")).toString() == QStringLiteral("t@x"));
+
+    auto* paths = vm.pathModel();
+    CHECK(paths->selectedPaths() == QStringList{QStringLiteral("secret.env")});
+    CHECK(vm.pickModel()->rowCount() == 5);
+
+    // Picking a folder updates the plan; patterns come from the advanced field.
+    paths->setFilterText(QStringLiteral("logs"));
+    REQUIRE(paths->rowCount() == 3);
+    paths->toggleChecked(0);
+    REQUIRE(vm.applyPathSelection(false, QStringLiteral("*.tmp\n")));
+    auto state = vm.planState();
+    CHECK(state.value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/"), QStringLiteral("secret.env")});
+    CHECK(state.value(QStringLiteral("patterns")).toStringList() == QStringList{QStringLiteral("*.tmp")});
+
+    // Keep only: the same selection, the other operation.
+    REQUIRE(vm.applyPathSelection(true, {}));
+    CHECK(vm.planState().value(QStringLiteral("pathMode")).toString() == QStringLiteral("keep"));
+
+    // Refused together with "extract folder": the picker returns to what the plan holds.
+    REQUIRE(vm.setExtractSubdirectory(QStringLiteral("docs")) == false);
+    vm.removeOperationKind(QStringLiteral("keep"));
+    CHECK(paths->selectedCount() == 0);
+    REQUIRE(vm.setExtractSubdirectory(QStringLiteral("logs")));
+    paths->setFilterText({});
+    paths->toggleChecked(0);
+    CHECK_FALSE(vm.applyPathSelection(false, {}));
+    CHECK(paths->selectedCount() == 0);
+
+    // A rewrite or another repository makes the inventory stale.
+    vm.prepareRepository(pathToQString(rig.tmp.root), QStringLiteral("other"));
+    CHECK_FALSE(vm.hasInventory());
+    CHECK(vm.pathModel()->rowCount() == 0);
 }

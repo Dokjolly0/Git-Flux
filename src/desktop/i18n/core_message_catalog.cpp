@@ -298,6 +298,11 @@ namespace gf::desktop
             QT_TRANSLATE_NOOP("CoreMessages", "find the Git directory"),
             QT_TRANSLATE_NOOP("CoreMessages", "create the backup folder"),
             QT_TRANSLATE_NOOP("CoreMessages", "prepare the rewrite"),
+            QT_TRANSLATE_NOOP("CoreMessages", "read the objects of the repository"),
+            QT_TRANSLATE_NOOP("CoreMessages", "read the history"),
+            QT_TRANSLATE_NOOP("CoreMessages", "list the objects of the history"),
+            QT_TRANSLATE_NOOP("CoreMessages", "read the authors of the history"),
+            QT_TRANSLATE_NOOP("CoreMessages", "list the tags"),
         };
 
         // Messages followed by a dynamic part (a name, a path, an error text...).

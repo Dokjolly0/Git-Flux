@@ -5,8 +5,9 @@ import QtQuick.Layouts
 import "../themes"
 
 // History Cleanup modal backed by HistoryRewriteViewModel (git-filter-repo official plugin).
-// Wizard: Analyze (read-only) -> Plan (typed operations) -> Review (preflight checks, typed confirmation)
-// -> Done (summary, lease-protected force push). Backups of past rewrites can be restored from any page.
+// Laid out like Settings: one sidebar entry per kind of change, each editing the plan directly (what is picked is
+// what will be removed). Review runs the preflight checks and asks for the repository name; Done offers the
+// lease-protected force push. Backups of past rewrites can be restored from the sidebar.
 Dialog {
     id: root
 
@@ -14,26 +15,47 @@ Dialog {
     readonly property string monoFont: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
 
     property var historyRewriteVm: null
-    property bool copiedFeedback: false
+    property string section: "files"
+    property string filesMode: "remove"
+    property bool showPatterns: false
 
-    readonly property bool busy: Boolean(root.historyRewriteVm && root.historyRewriteVm.isBusy)
-    readonly property bool hasAnalysis: Boolean(root.historyRewriteVm && root.historyRewriteVm.hasAnalysis)
-    readonly property string errorText: root.historyRewriteVm ? root.historyRewriteVm.errorMessage : ""
-    readonly property string page: root.historyRewriteVm ? root.historyRewriteVm.page : "analysis"
-    readonly property bool hasPlan: Boolean(root.historyRewriteVm && root.historyRewriteVm.hasPlan)
-    readonly property var rewriteSummary: root.historyRewriteVm ? root.historyRewriteVm.rewriteSummary : ({})
-    readonly property var pageIndex: ({ "analysis": 0, "plan": 1, "review": 2, "done": 3, "backups": 4 })
+    readonly property var vm: root.historyRewriteVm
+    readonly property bool busy: Boolean(root.vm && root.vm.isBusy)
+    readonly property string errorText: root.vm ? root.vm.errorMessage : ""
+    readonly property string page: root.vm ? root.vm.page : "plan"
+    readonly property bool hasPlan: Boolean(root.vm && root.vm.hasPlan)
+    readonly property bool hasInventory: Boolean(root.vm && root.vm.hasInventory)
+    readonly property var planState: root.vm ? root.vm.planState : ({})
+    readonly property var counts: root.planState.counts || ({})
+    readonly property var rewriteSummary: root.vm ? root.vm.rewriteSummary : ({})
+    readonly property bool showSidebar: root.page === "plan" || root.page === "backups"
+
+    readonly property var sections: [
+        { key: "files", title: qsTr("Files and Folders"), iconName: "folder" },
+        { key: "large", title: qsTr("Large Files"), iconName: "file-archive" },
+        { key: "text", title: qsTr("Secrets in Files"), iconName: "key" },
+        { key: "messages", title: qsTr("Commit Messages"), iconName: "commit" },
+        { key: "authors", title: qsTr("Authors"), iconName: "blame" },
+        { key: "structure", title: qsTr("Folder Structure"), iconName: "group" },
+        { key: "tags", title: qsTr("Tags"), iconName: "tag" }
+    ]
 
     signal openPluginSettingsRequested()
     // The history of the repository changed (rewrite or restore): the session must reload it.
     signal repositoryRewritten()
 
     function openForRepository(repoPath, repoName) {
-        root.copiedFeedback = false;
-        if (root.historyRewriteVm) {
-            root.historyRewriteVm.prepareRepository(repoPath, repoName);
-        }
+        if (root.vm) root.vm.prepareRepository(repoPath, repoName);
         root.open();
+        root.ensureInventory();
+    }
+
+    // The pickers need the inventory of the history: read it (with git) whenever the plan page shows without it.
+    function ensureInventory() {
+        if (root.vm && root.visible && root.page === "plan" && !root.hasInventory && !root.busy
+                && root.errorText.length === 0) {
+            root.vm.loadInventory();
+        }
     }
 
     function formatDuration(ms) {
@@ -43,1222 +65,1771 @@ Dialog {
         return (minutes < 10 ? "0" + minutes : String(minutes)) + ":" + (seconds < 10 ? "0" + seconds : String(seconds));
     }
 
+    function applyFiles() {
+        if (root.vm) root.vm.applyPathSelection(root.filesMode === "keep", patternsArea.text);
+    }
+
     title: qsTr("History Cleanup")
     modal: true
-    width: Math.min(980, parent ? parent.width - 40 : 980)
-    height: Math.min(680, parent ? parent.height - 40 : 680)
+    width: Math.min(1080, parent ? parent.width - 40 : 1080)
+    height: Math.min(720, parent ? parent.height - 40 : 720)
     padding: 0
     anchors.centerIn: Overlay.overlay
     closePolicy: root.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
 
     onClosed: {
-        if (root.historyRewriteVm && (root.historyRewriteVm.busyTask === "analyze"
-                                      || root.historyRewriteVm.busyTask === "preflight")) {
-            root.historyRewriteVm.cancel();
-        }
+        if (root.vm && (root.vm.busyTask === "inventory" || root.vm.busyTask === "preflight")) root.vm.cancel();
     }
 
     Connections {
-        target: root.historyRewriteVm
+        target: root.vm
         function onRepositoryRewritten() { root.repositoryRewritten(); }
-    }
-
-    Timer {
-        id: copiedResetTimer
-        interval: 1800
-        repeat: false
-        onTriggered: root.copiedFeedback = false
+        function onStateChanged() { root.ensureInventory(); }
+        function onPlanChanged() {
+            // The plan may change from elsewhere (secret scan, Clear All): the editors follow it unless in use.
+            if (root.planState.pathMode) root.filesMode = root.planState.pathMode;
+            if (!sizeField.activeFocus) {
+                sizeField.text = root.planState.stripInput || "";
+                root.vm.largeFileModel.minBlobBytes = root.planState.stripBytes || 0;
+            }
+            if (!patternsArea.activeFocus) patternsArea.text = (root.planState.patterns || []).join("\n");
+        }
     }
 
     background: FluxModalBackground {}
 
     header: FluxModalHeader {
         iconName: "history"
-        titleText: root.historyRewriteVm && root.historyRewriteVm.repositoryName.length > 0
-            ? qsTr("History Cleanup — %1").arg(root.historyRewriteVm.repositoryName)
+        titleText: root.vm && root.vm.repositoryName.length > 0
+            ? qsTr("History Cleanup — %1").arg(root.vm.repositoryName)
             : qsTr("History Cleanup")
         onCloseRequested: if (!root.busy) root.close()
     }
 
-    contentItem: Item {
-        implicitWidth: 980
-        implicitHeight: 560
+    // ---------------------------------------------------------------------------------------------------------
+    // Reusable pieces
+    // ---------------------------------------------------------------------------------------------------------
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 10
+    component SectionHeader: ColumnLayout {
+        id: sectionHeader
+        property string title: ""
+        property string description: ""
+        Layout.fillWidth: true
+        spacing: 4
 
-            // Steps
-            RowLayout {
-                objectName: "historyRewriteSteps"
+        Text {
+            Layout.fillWidth: true
+            text: sectionHeader.title
+            color: root.theme.textPrimary
+            font.pixelSize: 15
+            font.bold: true
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: sectionHeader.description
+            wrapMode: Text.WordWrap
+            color: root.theme.textMuted
+            font.pixelSize: root.theme.fontCaption
+        }
+    }
+
+    // Checkbox look of FluxCheckBox with a third, "something inside is selected" state.
+    component TriCheck: Rectangle {
+        property int checkValue: 0 // 0 none, 1 checked, 2 partial
+        property bool hovered: false
+        implicitWidth: 16
+        implicitHeight: 16
+        radius: root.theme.radiusXs
+        color: checkValue === 1 ? (hovered ? root.theme.accentBlueHover : root.theme.accentBlue)
+                                : (hovered ? root.theme.cardHover : root.theme.inputBg)
+        border.color: checkValue !== 0 ? root.theme.borderFocus : (hovered ? root.theme.borderHighlight : root.theme.border)
+        border.width: 1
+
+        FluxIcon {
+            anchors.centerIn: parent
+            theme: root.theme
+            name: parent.checkValue === 2 ? "remove" : "check"
+            size: 11
+            color: parent.checkValue === 1 ? root.theme.selectionText : root.theme.accentCyan
+            visible: parent.checkValue !== 0
+        }
+    }
+
+    component Card: Rectangle {
+        radius: root.theme.radiusMd
+        color: root.theme.card
+        border.color: root.theme.borderSubtle
+        border.width: 1
+        clip: true
+    }
+
+    component EmptyText: Text {
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        color: root.theme.textMuted
+        font.pixelSize: root.theme.fontCaption
+    }
+
+    // Every path of the history, as a flat list or a tree, with search. `pathList` is a HistoryPathListModel.
+    component PathPicker: ColumnLayout {
+        id: picker
+        property var pathList: null
+        property bool treeToggle: true
+        property bool sortToggle: true
+        property bool showMaxBlob: false
+        property string emptyText: qsTr("No path matches the search.")
+        signal toggled(int row)
+
+        readonly property bool checkable: Boolean(picker.pathList && picker.pathList.selectionMode !== "none")
+        readonly property bool tree: Boolean(picker.pathList && picker.pathList.viewMode === "tree")
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            FluxTextField {
+                objectName: "historyPathSearch"
                 Layout.fillWidth: true
-                spacing: 6
+                placeholderText: qsTr("Search paths...")
+                showClearButton: true
+                text: picker.pathList ? picker.pathList.filterText : ""
+                onTextChanged: if (picker.pathList && picker.pathList.filterText !== text) picker.pathList.filterText = text
+            }
 
-                Repeater {
-                    model: [
-                        { page: "analysis", label: qsTr("1. Analyze") },
-                        { page: "plan", label: qsTr("2. Plan") },
-                        { page: "review", label: qsTr("3. Review") },
-                        { page: "done", label: qsTr("4. Done") }
-                    ]
+            FluxSegmentedControl {
+                visible: picker.sortToggle && !picker.tree
+                options: [
+                    { value: "name", label: qsTr("Name") },
+                    { value: "size", label: qsTr("Size") }
+                ]
+                currentValue: picker.pathList ? picker.pathList.sortMode : "name"
+                onActivated: function (value) { if (picker.pathList) picker.pathList.sortMode = value; }
+            }
 
-                    delegate: Rectangle {
-                        id: stepChip
-                        required property var modelData
-                        readonly property bool current: root.page === modelData.page
-                        implicitHeight: 26
-                        implicitWidth: stepLabel.implicitWidth + 22
-                        radius: 13
-                        color: current ? root.theme.infoBg : "transparent"
-                        border.color: current ? root.theme.accentCyan : root.theme.borderSubtle
-                        border.width: 1
-                        opacity: stepMouse.enabled || current ? 1.0 : 0.55
+            FluxSegmentedControl {
+                objectName: "historyPathViewMode"
+                visible: picker.treeToggle
+                options: [
+                    { value: "flat", label: qsTr("List") },
+                    { value: "tree", label: qsTr("Tree") }
+                ]
+                currentValue: picker.pathList ? picker.pathList.viewMode : "flat"
+                onActivated: function (value) { if (picker.pathList) picker.pathList.viewMode = value; }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ListView {
+                id: pathListView
+                objectName: "historyPathList"
+                anchors.fill: parent
+                anchors.margins: 4
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: picker.pathList
+                reuseItems: true
+                ScrollBar.vertical: FluxScrollBar {}
+
+                delegate: Rectangle {
+                    id: pathRow
+                    required property int index
+                    required property string path
+                    required property string name
+                    required property int depth
+                    required property bool isDirectory
+                    required property bool inHead
+                    required property string sizeText
+                    required property string maxBlobText
+                    required property int fileCount
+                    required property bool expanded
+                    required property bool hasChildren
+                    required property int checkState
+
+                    width: pathListView.width
+                    height: 28
+                    radius: root.theme.radiusSm
+                    color: pathRow.checkState === 1 ? Qt.alpha(root.theme.accentBlue, 0.18)
+                                                    : (rowMouse.containsMouse ? root.theme.cardHover : "transparent")
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: picker.checkable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (!picker.checkable || !picker.pathList) return;
+                            picker.pathList.toggleChecked(pathRow.index);
+                            picker.toggled(pathRow.index);
+                        }
+                        onDoubleClicked: if (picker.tree && pathRow.hasChildren && picker.pathList) picker.pathList.toggleExpanded(pathRow.index)
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8 + pathRow.depth * 16
+                        anchors.rightMargin: 10
+                        spacing: 6
+
+                        TriCheck {
+                            visible: picker.checkable
+                            checkValue: pathRow.checkState
+                            hovered: rowMouse.containsMouse
+                        }
+
+                        Item {
+                            visible: picker.tree
+                            implicitWidth: 14
+                            implicitHeight: 14
+
+                            FluxIcon {
+                                anchors.centerIn: parent
+                                visible: pathRow.hasChildren
+                                theme: root.theme
+                                name: pathRow.expanded ? "chevron-down" : "chevron-right"
+                                size: 13
+                                color: root.theme.textMuted
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: pathRow.hasChildren
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (picker.pathList) picker.pathList.toggleExpanded(pathRow.index)
+                            }
+                        }
+
+                        FluxIcon {
+                            theme: root.theme
+                            name: pathRow.isDirectory ? (pathRow.expanded && picker.tree ? "folder-open" : "folder") : "file"
+                            size: 14
+                            color: pathRow.isDirectory ? root.theme.accentCyan : root.theme.textSecondary
+                        }
 
                         Text {
-                            id: stepLabel
-                            anchors.centerIn: parent
-                            text: stepChip.modelData.label
-                            color: stepChip.current ? root.theme.accentCyan : root.theme.textSecondary
-                            font.pixelSize: 11
-                            font.bold: stepChip.current
-                        }
-
-                        MouseArea {
-                            id: stepMouse
-                            anchors.fill: parent
-                            enabled: !root.busy && !stepChip.current
-                                     && (stepChip.modelData.page !== "review" || root.hasPlan)
-                                     && (stepChip.modelData.page !== "done" || root.page === "done")
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage(stepChip.modelData.page)
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                FluxActionButton {
-                    objectName: "historyRewriteBackupsButton"
-                    iconName: "file-archive"
-                    text: qsTr("Backups")
-                    Layout.preferredHeight: 26
-                    fontPixelSize: 11
-                    enabled: !root.busy && root.page !== "backups"
-                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage("backups")
-                }
-            }
-
-            // Error banner
-            Rectangle {
-                objectName: "historyRewriteErrorBanner"
-                Layout.fillWidth: true
-                visible: root.errorText.length > 0 && !root.busy
-                implicitHeight: errorRow.implicitHeight + 16
-                radius: root.theme.radiusMd
-                color: root.theme.dangerBg
-                border.color: root.theme.danger
-                border.width: 1
-
-                RowLayout {
-                    id: errorRow
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 8
-
-                    FluxIcon {
-                        theme: root.theme
-                        name: "warning"
-                        size: 14
-                        color: root.theme.dangerText
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.errorText
-                        textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
-                        color: root.theme.dangerText
-                        font.pixelSize: 12
-                    }
-
-                    FluxActionButton {
-                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.missingBinaryError)
-                        iconName: "settings"
-                        text: qsTr("Open Plugin Settings...")
-                        Layout.preferredHeight: 28
-                        fontPixelSize: 11
-                        onClicked: {
-                            root.close();
-                            root.openPluginSettingsRequested();
-                        }
-                    }
-
-                    FluxIconButton {
-                        iconName: "close"
-                        onClicked: if (root.historyRewriteVm) root.historyRewriteVm.clearError()
-                    }
-                }
-            }
-
-            // Busy state: spinner, live elapsed time and the tool's progress
-            ColumnLayout {
-                id: busyState
-                objectName: "historyRewriteBusyState"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: root.busy
-                spacing: 10
-
-                Item { Layout.fillHeight: true }
-
-                RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 10
-
-                    FluxIcon {
-                        theme: root.theme
-                        name: "loading"
-                        size: 20
-                        color: root.theme.accentCyan
-
-                        RotationAnimation on rotation {
-                            from: 0
-                            to: 360
-                            duration: 950
-                            loops: Animation.Infinite
-                            running: busyState.visible
-                        }
-                    }
-
-                    Text {
-                        text: {
-                            const task = root.historyRewriteVm ? root.historyRewriteVm.busyTask : "";
-                            if (task === "analyze") return qsTr("Analyzing history with git-filter-repo...");
-                            if (task === "preflight") return qsTr("Checking the repository...");
-                            if (task === "rewrite") return qsTr("Rewriting history with git-filter-repo...");
-                            if (task === "push") return qsTr("Force-pushing...");
-                            if (task === "restore") return qsTr("Restoring from the backup...");
-                            return qsTr("Working...");
-                        }
-                        color: root.theme.textPrimary
-                        font.pixelSize: 13
-                        font.bold: true
-                    }
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: root.historyRewriteVm ? qsTr("Elapsed: %1").arg(root.formatDuration(root.historyRewriteVm.liveElapsedMs)) : ""
-                    color: root.theme.accentCyan
-                    font.pixelSize: 12
-                    font.family: root.monoFont
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.maximumWidth: 700
-                    visible: text.length > 0
-                    text: root.historyRewriteVm ? root.historyRewriteVm.progressMessage : ""
-                    textFormat: Text.PlainText
-                    color: root.theme.textMuted
-                    font.pixelSize: 11
-                    font.family: root.monoFont
-                    elide: Text.ElideMiddle
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.maximumWidth: 640
-                    visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.busyTask === "rewrite")
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("The repository is locked until the rewrite ends. Cancelling restores it from the backup.")
-                    color: root.theme.textMuted
-                    font.pixelSize: 11
-                }
-
-                FluxActionButton {
-                    objectName: "historyRewriteCancelButton"
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.busyTask !== "restore")
-                    text: qsTr("Cancel")
-                    Layout.preferredHeight: 32
-                    fontPixelSize: 11
-                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.cancel()
-                }
-
-                Item { Layout.fillHeight: true }
-            }
-
-            StackLayout {
-                objectName: "historyRewritePages"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: !root.busy
-                currentIndex: root.pageIndex[root.page] !== undefined ? root.pageIndex[root.page] : 0
-
-            // Page 1: analysis
-            Item {
-            // Idle: nothing analyzed yet
-            ColumnLayout {
-                objectName: "historyRewriteIdleState"
-                anchors.fill: parent
-                visible: !root.hasAnalysis
-                spacing: 12
-
-                Item { Layout.fillHeight: true }
-
-                FluxIcon {
-                    Layout.alignment: Qt.AlignHCenter
-                    theme: root.theme
-                    name: "history"
-                    size: 32
-                    color: root.theme.accentCyan
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("Find what weighs on the history")
-                    color: root.theme.textPrimary
-                    font.pixelSize: 15
-                    font.bold: true
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.maximumWidth: 600
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    color: root.theme.textMuted
-                    font.pixelSize: 12
-                    text: qsTr("The analysis reads the whole history and lists the largest files, directories and extensions, including files deleted long ago that still take space. It changes nothing.")
-                }
-
-                FluxActionButton {
-                    objectName: "historyRewriteAnalyzeButton"
-                    Layout.alignment: Qt.AlignHCenter
-                    iconName: "search"
-                    text: qsTr("Analyze History")
-                    Layout.preferredHeight: 36
-                    horizontalPadding: 18
-                    fontPixelSize: 12
-                    baseColor: root.theme.infoBg
-                    hoverColor: root.theme.cardHover
-                    baseBorderColor: root.theme.info
-                    hoverBorderColor: root.theme.accentCyan
-                    textColor: root.theme.accentCyan
-                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.analyze()
-                }
-
-                Item { Layout.fillHeight: true }
-            }
-
-            // Analysis results
-            ColumnLayout {
-                objectName: "historyRewriteAnalysisState"
-                anchors.fill: parent
-                visible: root.hasAnalysis
-                spacing: 10
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Repeater {
-                        model: root.historyRewriteVm && root.hasAnalysis ? [
-                            { label: qsTr("Commits"), value: String(root.historyRewriteVm.analysisSummary.commitCount) },
-                            { label: qsTr("Files"), value: String(root.historyRewriteVm.analysisSummary.fileCount) },
-                            { label: qsTr("Packed size"), value: root.historyRewriteVm.analysisSummary.packedText },
-                            { label: qsTr("Deleted, still stored"),
-                              value: qsTr("%1 · %2").arg(root.historyRewriteVm.analysisSummary.deletedCount)
-                                         .arg(root.historyRewriteVm.analysisSummary.deletedPackedText) }
-                        ] : []
-
-                        delegate: Rectangle {
-                            required property var modelData
                             Layout.fillWidth: true
-                            implicitHeight: 58
-                            radius: root.theme.radiusMd
-                            color: root.theme.card
-                            border.color: root.theme.borderSubtle
-                            border.width: 1
+                            text: pathRow.name + (pathRow.isDirectory ? "/" : "")
+                            textFormat: Text.PlainText
+                            color: pathRow.inHead ? root.theme.textPrimary : root.theme.textSecondary
+                            font.pixelSize: 12
+                            elide: picker.tree ? Text.ElideRight : Text.ElideMiddle
+                        }
 
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 2
+                        Rectangle {
+                            visible: !pathRow.inHead
+                            implicitHeight: 16
+                            implicitWidth: deletedLabel.implicitWidth + 10
+                            radius: 8
+                            color: root.theme.surfaceElevated
 
-                                Text {
-                                    text: modelData.label
-                                    color: root.theme.textMuted
-                                    font.pixelSize: 11
-                                }
-
-                                Text {
-                                    text: modelData.value
-                                    color: root.theme.textPrimary
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                    font.family: root.monoFont
-                                }
+                            Text {
+                                id: deletedLabel
+                                anchors.centerIn: parent
+                                text: pathRow.isDirectory ? qsTr("gone") : qsTr("deleted")
+                                color: root.theme.textMuted
+                                font.pixelSize: 10
                             }
                         }
-                    }
-                }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
+                        Text {
+                            visible: pathRow.isDirectory
+                            text: pathRow.fileCount === 1 ? qsTr("1 file") : qsTr("%1 files").arg(pathRow.fileCount)
+                            color: root.theme.textMuted
+                            font.pixelSize: 11
+                        }
 
-                    FluxSegmentedControl {
-                        objectName: "historyRewriteAnalysisView"
-                        options: [
-                            { value: "paths", label: qsTr("Paths") },
-                            { value: "deleted", label: qsTr("Deleted") },
-                            { value: "directories", label: qsTr("Directories") },
-                            { value: "extensions", label: qsTr("Extensions") },
-                            { value: "blobs", label: qsTr("Blobs") }
-                        ]
-                        currentValue: root.historyRewriteVm ? root.historyRewriteVm.analysisView : "paths"
-                        onActivated: function (value) {
-                            if (root.historyRewriteVm) root.historyRewriteVm.setAnalysisView(value);
+                        Text {
+                            Layout.preferredWidth: 72
+                            horizontalAlignment: Text.AlignRight
+                            text: picker.showMaxBlob ? pathRow.maxBlobText : pathRow.sizeText
+                            color: root.theme.textMuted
+                            font.pixelSize: 11
+                            font.family: root.monoFont
                         }
                     }
-
-                    FluxTextField {
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Filter by name...")
-                        text: root.historyRewriteVm ? root.historyRewriteVm.analysisFilter : ""
-                        onTextEdited: if (root.historyRewriteVm) root.historyRewriteVm.setAnalysisFilter(text)
-                    }
                 }
+            }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: root.theme.radiusMd
-                    color: root.theme.card
-                    border.color: root.theme.borderSubtle
-                    border.width: 1
-                    clip: true
+            EmptyText {
+                anchors.centerIn: parent
+                width: parent.width - 40
+                visible: pathListView.count === 0
+                text: picker.emptyText
+            }
+        }
+    }
 
-                    ListView {
-                        id: analysisList
-                        objectName: "historyRewriteAnalysisList"
+    // A list of "text → replacement" (secrets are masked by the ViewModel) with a form to add more.
+    component ReplacementEditor: ColumnLayout {
+        id: editor
+        property var rows: []
+        property string textPlaceholder: ""
+        signal addRequested(string text, string replacement)
+        signal removeRequested(int index)
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            FluxTextField {
+                id: findField
+                objectName: "historyReplaceFind"
+                Layout.fillWidth: true
+                placeholderText: editor.textPlaceholder
+                onAccepted: addButton.clicked()
+            }
+            FluxTextField {
+                id: withField
+                Layout.preferredWidth: 220
+                placeholderText: qsTr("Replace with ***REMOVED***")
+                onAccepted: addButton.clicked()
+            }
+            FluxActionButton {
+                id: addButton
+                objectName: "historyReplaceAdd"
+                iconName: "add"
+                text: qsTr("Add")
+                Layout.preferredHeight: 30
+                enabled: findField.text.length > 0
+                onClicked: {
+                    if (findField.text.length === 0) return;
+                    editor.addRequested(findField.text, withField.text);
+                    findField.text = "";
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ListView {
+                id: replacementList
+                anchors.fill: parent
+                anchors.margins: 4
+                clip: true
+                model: editor.rows
+                ScrollBar.vertical: FluxScrollBar {}
+
+                delegate: Rectangle {
+                    id: replacementRow
+                    required property int index
+                    required property var modelData
+                    width: replacementList.width
+                    height: 32
+                    radius: root.theme.radiusSm
+                    color: replacementMouse.containsMouse ? root.theme.cardHover : "transparent"
+
+                    MouseArea {
+                        id: replacementMouse
                         anchors.fill: parent
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: root.historyRewriteVm ? root.historyRewriteVm.analysisRows : []
-                        ScrollBar.vertical: FluxScrollBar {}
+                        hoverEnabled: true
+                    }
 
-                        delegate: Rectangle {
-                            id: analysisRow
-                            required property int index
-                            required property var modelData
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 4
+                        spacing: 8
 
-                            width: analysisList.width
-                            implicitHeight: 34
-                            color: (index % 2 === 1) ? root.theme.surface : "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 10
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: analysisRow.modelData.name
-                                    textFormat: Text.PlainText
-                                    color: root.theme.textPrimary
-                                    font.pixelSize: 12
-                                    font.family: root.monoFont
-                                    elide: Text.ElideMiddle
-                                }
-
-                                Rectangle {
-                                    visible: analysisRow.modelData.deletedOn.length > 0
-                                    radius: 4
-                                    implicitHeight: 18
-                                    implicitWidth: deletedLbl.implicitWidth + 10
-                                    color: root.theme.warningBg
-                                    border.color: root.theme.warning
-                                    border.width: 1
-
-                                    Text {
-                                        id: deletedLbl
-                                        anchors.centerIn: parent
-                                        text: qsTr("deleted %1").arg(analysisRow.modelData.deletedOn)
-                                        color: root.theme.warningText
-                                        font.pixelSize: 10
-                                    }
-                                }
-
-                                Text {
-                                    Layout.preferredWidth: 90
-                                    horizontalAlignment: Text.AlignRight
-                                    text: analysisRow.modelData.packedText
-                                    color: root.theme.accentCyan
-                                    font.pixelSize: 12
-                                    font.family: root.monoFont
-                                }
-
-                                Text {
-                                    Layout.preferredWidth: 90
-                                    horizontalAlignment: Text.AlignRight
-                                    text: analysisRow.modelData.unpackedText
-                                    color: root.theme.textMuted
-                                    font.pixelSize: 11
-                                    font.family: root.monoFont
-                                }
-
-                                FluxIconButton {
-                                    objectName: "historyRewriteAddRowButton"
-                                    iconName: "delete"
-                                    tooltipText: qsTr("Remove from history (adds it to the plan)")
-                                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.addAnalysisRowToPlan(analysisRow.index)
-                                }
-                            }
+                        Text {
+                            text: replacementRow.modelData.text
+                            textFormat: Text.PlainText
+                            color: root.theme.textPrimary
+                            font.pixelSize: 12
+                            font.family: root.monoFont
+                        }
+                        FluxIcon {
+                            theme: root.theme
+                            name: "forward"
+                            size: 12
+                            color: root.theme.textMuted
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: replacementRow.modelData.replacement
+                            textFormat: Text.PlainText
+                            color: root.theme.textSecondary
+                            font.pixelSize: 12
+                            font.family: root.monoFont
+                            elide: Text.ElideRight
+                        }
+                        FluxIconButton {
+                            iconName: "close"
+                            tooltipText: qsTr("Remove")
+                            onClicked: editor.removeRequested(replacementRow.index)
                         }
                     }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: analysisList.count === 0
-                        text: qsTr("Nothing to show.")
-                        color: root.theme.textMuted
-                        font.pixelSize: 12
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: Boolean(root.historyRewriteVm && root.hasAnalysis && root.historyRewriteVm.analysisSummary.truncated)
-                    text: qsTr("Only the largest entries of each list are shown.")
-                    color: root.theme.textMuted
-                    font.pixelSize: 11
                 }
             }
-            }
 
-            // Page 2: plan
-            RowLayout {
-                objectName: "historyRewritePlanPage"
-                spacing: 14
+            EmptyText {
+                anchors.centerIn: parent
+                width: parent.width - 40
+                visible: replacementList.count === 0
+                text: qsTr("Nothing to replace yet.")
+            }
+        }
+    }
+
+    // A row of the plan shown in the side lists ("current: X  [x]").
+    component PlanChip: Rectangle {
+        id: chip
+        property string text: ""
+        property string iconName: ""
+        signal removeRequested()
+        Layout.fillWidth: true
+        implicitHeight: 32
+        radius: root.theme.radiusSm
+        color: root.theme.surface
+        border.color: root.theme.borderSubtle
+        border.width: 1
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 4
+            spacing: 8
+            FluxIcon {
+                visible: chip.iconName.length > 0
+                theme: root.theme
+                name: chip.iconName
+                size: 13
+                color: root.theme.accentCyan
+            }
+            Text {
+                Layout.fillWidth: true
+                text: chip.text
+                textFormat: Text.PlainText
+                color: root.theme.textPrimary
+                font.pixelSize: 12
+                elide: Text.ElideMiddle
+            }
+            FluxIconButton {
+                iconName: "close"
+                tooltipText: qsTr("Remove")
+                onClicked: chip.removeRequested()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Content
+    // ---------------------------------------------------------------------------------------------------------
+
+    contentItem: Item {
+        implicitWidth: 1080
+        implicitHeight: 600
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            Rectangle {
+                objectName: "historyRewriteSidebar"
+                visible: root.showSidebar
+                Layout.preferredWidth: 210
+                Layout.fillHeight: true
+                color: root.theme.surface
 
                 ColumnLayout {
-                    Layout.preferredWidth: 430
-                    Layout.fillHeight: true
-                    spacing: 8
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 4
 
-                    Text {
-                        text: qsTr("Add an operation")
-                        color: root.theme.textPrimary
-                        font.pixelSize: 13
-                        font.bold: true
-                    }
-
-                    ComboBox {
-                        id: operationKind
-                        objectName: "historyRewriteOperationKind"
-                        readonly property string value: currentValue || "remove"
-                        Layout.fillWidth: true
-                        textRole: "label"
-                        valueRole: "value"
-                        model: [
-                            { value: "remove", label: qsTr("Remove files or folders") },
-                            { value: "keep", label: qsTr("Keep only some files or folders") },
-                            { value: "strip", label: qsTr("Remove big files") },
-                            { value: "replace", label: qsTr("Replace text in files") },
-                            { value: "messages", label: qsTr("Replace text in commit messages") },
-                            { value: "identities", label: qsTr("Fix an author name or email") },
-                            { value: "rename", label: qsTr("Move a file or folder") },
-                            { value: "extract", label: qsTr("Keep only one folder, as the new root") },
-                            { value: "nest", label: qsTr("Move everything into a folder") },
-                            { value: "tags", label: qsTr("Rename tags") }
-                        ]
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: root.theme.textMuted
-                        font.pixelSize: 11
-                        text: {
-                            switch (operationKind.value) {
-                            case "remove": return qsTr("Removes these files or folders from every commit. One path per line, relative to the repository root.");
-                            case "keep": return qsTr("Keeps only these files or folders and removes everything else from every commit.");
-                            case "strip": return qsTr("Removes every file version bigger than this size from the whole history.");
-                            case "replace": return qsTr("Replaces each text (one per line, e.g. a leaked password) in every version of every file.");
-                            case "messages": return qsTr("Replaces each text (one per line) in every commit and tag message.");
-                            case "identities": return qsTr("Commits by this email (and name, if given) get the new name and/or email, as with a .mailmap file.");
-                            case "extract": return qsTr("Keeps only the history of this folder and moves its content to the root of the repository.");
-                            case "nest": return qsTr("Moves every file of every commit into this folder, e.g. before merging the repository into another one.");
-                            case "tags": return qsTr("Renames every tag starting with the old prefix so that it starts with the new one (either may be empty).");
-                            default: return qsTr("Moves a file or folder in every commit. Folders end with '/'; leave the new path empty to move a folder's content to the root.");
+                    Repeater {
+                        model: root.sections
+                        delegate: SettingsNavItem {
+                            required property var modelData
+                            objectName: "historyRewriteNav_" + modelData.key
+                            Layout.fillWidth: true
+                            iconName: modelData.iconName
+                            label: modelData.title
+                            badgeText: (root.counts[modelData.key] || 0) > 0 ? String(root.counts[modelData.key]) : ""
+                            selected: root.page === "plan" && root.section === modelData.key
+                            onClicked: {
+                                root.section = modelData.key;
+                                if (root.vm && root.page !== "plan") root.vm.setPage("plan");
                             }
                         }
                     }
+
+                    Item { Layout.fillHeight: true }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 150
-                        visible: operationKind.value === "remove" || operationKind.value === "keep"
-                                 || operationKind.value === "replace" || operationKind.value === "messages"
-                        radius: root.theme.radiusMd
-                        color: root.theme.surface
-                        border.color: root.theme.borderSubtle
-                        border.width: 1
+                        Layout.preferredHeight: 1
+                        color: root.theme.border
+                    }
 
-                        ScrollView {
-                            anchors.fill: parent
-                            anchors.margins: 4
-                            TextArea {
-                                id: operationLines
-                                objectName: "historyRewriteOperationLines"
-                                textFormat: TextEdit.PlainText
-                                wrapMode: TextEdit.NoWrap
-                                selectByMouse: true
-                                color: root.theme.textPrimary
-                                font.family: root.monoFont
-                                font.pixelSize: 12
-                                placeholderText: (operationKind.value === "replace" || operationKind.value === "messages")
-                                    ? qsTr("text to remove") : qsTr("path/to/file\nfolder/")
-                                placeholderTextColor: root.theme.textMuted
+                    SettingsNavItem {
+                        objectName: "historyRewriteNav_backups"
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        iconName: "stash-pop"
+                        label: qsTr("Backups")
+                        selected: root.page === "backups"
+                        onClicked: if (root.vm && !root.busy) root.vm.setPage("backups")
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: root.showSidebar
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                color: root.theme.border
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.margins: 20
+                spacing: 12
+
+                // Error banner
+                Rectangle {
+                    objectName: "historyRewriteErrorBanner"
+                    Layout.fillWidth: true
+                    visible: root.errorText.length > 0 && !root.busy
+                    implicitHeight: errorRow.implicitHeight + 16
+                    radius: root.theme.radiusMd
+                    color: root.theme.dangerBg
+                    border.color: root.theme.danger
+                    border.width: 1
+
+                    RowLayout {
+                        id: errorRow
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 8
+
+                        FluxIcon {
+                            theme: root.theme
+                            name: "warning"
+                            size: 14
+                            color: root.theme.dangerText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.errorText
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            color: root.theme.dangerText
+                            font.pixelSize: 12
+                        }
+                        FluxActionButton {
+                            visible: Boolean(root.vm && root.vm.missingBinaryError)
+                            iconName: "settings"
+                            text: qsTr("Open Plugin Settings...")
+                            Layout.preferredHeight: 28
+                            onClicked: {
+                                root.close();
+                                root.openPluginSettingsRequested();
                             }
                         }
-                    }
-
-                    FluxCheckBox {
-                        id: globCheck
-                        visible: operationKind.value === "remove" || operationKind.value === "keep"
-                        text: qsTr("Lines are patterns (* and ? wildcards)")
-                    }
-
-                    FluxTextField {
-                        id: replacementField
-                        objectName: "historyRewriteReplacementField"
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "replace" || operationKind.value === "messages"
-                        placeholderText: qsTr("Replacement (default: ***REMOVED***)")
-                    }
-
-                    FluxTextField {
-                        id: dirField
-                        objectName: "historyRewriteDirectoryField"
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "extract" || operationKind.value === "nest"
-                        placeholderText: qsTr("Folder, e.g. libs/core")
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "identities"
-                        columns: 2
-                        columnSpacing: 8
-                        rowSpacing: 6
-
-                        FluxTextField {
-                            id: oldEmailField
-                            objectName: "historyRewriteOldEmailField"
-                            Layout.fillWidth: true
-                            placeholderText: qsTr("Current email (required)")
+                        FluxActionButton {
+                            visible: !root.hasInventory && root.page === "plan"
+                            iconName: "refresh"
+                            text: qsTr("Try Again")
+                            Layout.preferredHeight: 28
+                            onClicked: if (root.vm) { root.vm.clearError(); root.vm.loadInventory(); }
                         }
-                        FluxTextField {
-                            id: oldNameField
-                            Layout.fillWidth: true
-                            placeholderText: qsTr("Current name (optional)")
-                        }
-                        FluxTextField {
-                            id: newEmailField
-                            Layout.fillWidth: true
-                            placeholderText: qsTr("New email")
-                        }
-                        FluxTextField {
-                            id: newNameField
-                            Layout.fillWidth: true
-                            placeholderText: qsTr("New name")
+                        FluxIconButton {
+                            iconName: "close"
+                            onClicked: if (root.vm) root.vm.clearError()
                         }
                     }
+                }
 
-                    FluxTextField {
-                        id: sizeField
-                        objectName: "historyRewriteSizeField"
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "strip"
-                        placeholderText: qsTr("Size, e.g. 10M")
-                    }
+                // Busy state: spinner, live elapsed time and the tool's progress
+                ColumnLayout {
+                    id: busyState
+                    objectName: "historyRewriteBusyState"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: root.busy
+                    spacing: 10
 
-                    FluxTextField {
-                        id: renameFromField
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "rename" || operationKind.value === "tags"
-                        placeholderText: operationKind.value === "tags" ? qsTr("Old prefix, e.g. v")
-                                                                        : qsTr("Current path, e.g. old/folder/")
-                    }
+                    Item { Layout.fillHeight: true }
 
-                    FluxTextField {
-                        id: renameToField
-                        Layout.fillWidth: true
-                        visible: operationKind.value === "rename" || operationKind.value === "tags"
-                        placeholderText: operationKind.value === "tags" ? qsTr("New prefix, e.g. release-")
-                                                                        : qsTr("New path, e.g. new/folder/")
-                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 10
 
-                    FluxActionButton {
-                        objectName: "historyRewriteAddOperationButton"
-                        iconName: "add"
-                        text: qsTr("Add to Plan")
-                        Layout.preferredHeight: 32
-                        fontPixelSize: 12
-                        onClicked: {
-                            const vm = root.historyRewriteVm;
-                            if (!vm) return;
-                            let ok = false;
-                            switch (operationKind.value) {
-                            case "remove": ok = vm.addPathsOperation(false, operationLines.text, globCheck.checked); break;
-                            case "keep": ok = vm.addPathsOperation(true, operationLines.text, globCheck.checked); break;
-                            case "strip": ok = vm.setStripBlobsBiggerThan(sizeField.text); break;
-                            case "replace": ok = vm.addReplaceText(operationLines.text, replacementField.text); break;
-                            case "messages": ok = vm.addMessageReplacement(operationLines.text, replacementField.text); break;
-                            case "identities":
-                                ok = vm.addIdentityMapping(oldNameField.text, oldEmailField.text, newNameField.text, newEmailField.text);
-                                break;
-                            case "extract": ok = vm.setExtractSubdirectory(dirField.text); break;
-                            case "nest": ok = vm.setMoveToSubdirectory(dirField.text); break;
-                            case "tags": ok = vm.setTagRename(renameFromField.text, renameToField.text); break;
-                            default: ok = vm.addRenamePath(renameFromField.text, renameToField.text); break;
+                        FluxIcon {
+                            theme: root.theme
+                            name: "loading"
+                            size: 20
+                            color: root.theme.accentCyan
+
+                            RotationAnimation on rotation {
+                                from: 0
+                                to: 360
+                                duration: 950
+                                loops: Animation.Infinite
+                                running: busyState.visible
                             }
-                            if (ok) {
-                                operationLines.text = "";
-                                sizeField.text = "";
-                                renameFromField.text = "";
-                                renameToField.text = "";
-                                dirField.text = "";
-                                oldEmailField.text = "";
-                                oldNameField.text = "";
-                                newEmailField.text = "";
-                                newNameField.text = "";
+                        }
+
+                        Text {
+                            text: {
+                                const task = root.vm ? root.vm.busyTask : "";
+                                if (task === "inventory") return qsTr("Reading the history...");
+                                if (task === "preflight") return qsTr("Checking the repository...");
+                                if (task === "rewrite") return qsTr("Rewriting history with git-filter-repo...");
+                                if (task === "push") return qsTr("Force-pushing...");
+                                if (task === "restore") return qsTr("Restoring from the backup...");
+                                return qsTr("Working...");
                             }
+                            color: root.theme.textPrimary
+                            font.pixelSize: 13
+                            font.bold: true
                         }
                     }
 
                     Text {
-                        objectName: "historyRewritePlanError"
-                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignHCenter
+                        text: root.vm ? qsTr("Elapsed: %1").arg(root.formatDuration(root.vm.liveElapsedMs)) : ""
+                        color: root.theme.accentCyan
+                        font.pixelSize: 12
+                        font.family: root.monoFont
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.maximumWidth: 700
                         visible: text.length > 0
-                        text: root.historyRewriteVm ? root.historyRewriteVm.planError : ""
+                        text: root.vm ? root.vm.progressMessage : ""
                         textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
-                        color: root.theme.dangerText
+                        color: root.theme.textMuted
                         font.pixelSize: 11
+                        font.family: root.monoFont
+                        elide: Text.ElideMiddle
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.maximumWidth: 640
+                        visible: Boolean(root.vm && root.vm.busyTask === "rewrite")
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: qsTr("The repository is locked until the rewrite ends. Cancelling restores it from the backup.")
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                    }
+
+                    FluxActionButton {
+                        objectName: "historyRewriteCancelButton"
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: Boolean(root.vm && root.vm.busyTask !== "restore")
+                        text: qsTr("Cancel")
+                        Layout.preferredHeight: 32
+                        onClicked: if (root.vm) root.vm.cancel()
                     }
 
                     Item { Layout.fillHeight: true }
                 }
 
-                ColumnLayout {
+                StackLayout {
+                    objectName: "historyRewritePages"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 8
+                    visible: !root.busy
+                    currentIndex: ({ "plan": 0, "review": 1, "done": 2, "backups": 3 })[root.page] || 0
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Rewrite plan")
-                            color: root.theme.textPrimary
-                            font.pixelSize: 13
-                            font.bold: true
-                        }
-                        FluxActionButton {
-                            text: qsTr("Clear")
-                            Layout.preferredHeight: 26
-                            fontPixelSize: 11
-                            enabled: root.hasPlan
-                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.clearPlan()
-                        }
-                    }
+                    // ===== Plan: one editor per sidebar entry =====
+                    StackLayout {
+                        objectName: "historyRewritePlanPage"
+                        currentIndex: Math.max(0, root.sections.findIndex(s => s.key === root.section))
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: root.theme.radiusMd
-                        color: root.theme.card
-                        border.color: root.theme.borderSubtle
-                        border.width: 1
-                        clip: true
+                        // --- Files and folders ---
+                        ColumnLayout {
+                            objectName: "historyRewriteFilesSection"
+                            spacing: 10
 
-                        ListView {
-                            id: planList
-                            objectName: "historyRewritePlanList"
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 8
-                            clip: true
-                            model: root.historyRewriteVm ? root.historyRewriteVm.planOperations : []
-                            ScrollBar.vertical: FluxScrollBar {}
+                            SectionHeader {
+                                title: qsTr("Files and Folders")
+                                description: root.filesMode === "keep"
+                                    ? qsTr("Everything that is not selected is removed from every commit. Selecting a folder keeps all of it.")
+                                    : qsTr("What you select is removed from every commit, including files deleted long ago that still take space. Selecting a folder removes all of it.")
+                            }
 
-                            delegate: Rectangle {
-                                id: planItem
-                                required property var modelData
-                                width: planList.width
-                                implicitHeight: planItemCol.implicitHeight + 16
-                                radius: root.theme.radiusMd
-                                color: root.theme.surface
-                                border.color: root.theme.borderSubtle
-                                border.width: 1
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
 
-                                ColumnLayout {
-                                    id: planItemCol
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
+                                FluxSegmentedControl {
+                                    objectName: "historyRewriteFilesMode"
+                                    options: [
+                                        { value: "remove", label: qsTr("Remove selected") },
+                                        { value: "keep", label: qsTr("Keep only selected") }
+                                    ]
+                                    currentValue: root.filesMode
+                                    onActivated: function (value) {
+                                        root.filesMode = value;
+                                        root.applyFiles();
+                                    }
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                Text {
+                                    visible: Boolean(root.vm && root.hasInventory)
+                                    text: root.vm ? qsTr("%1 files in the history, %2 no longer in HEAD")
+                                                        .arg(root.vm.inventorySummary.fileCount || 0)
+                                                        .arg(root.vm.inventorySummary.deletedCount || 0) : ""
+                                    color: root.theme.textMuted
+                                    font.pixelSize: root.theme.fontCaption
+                                }
+                            }
+
+                            PathPicker {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                pathList: root.vm ? root.vm.pathModel : null
+                                onToggled: root.applyFiles()
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Text {
+                                    objectName: "historyRewriteSelectionSummary"
+                                    Layout.fillWidth: true
+                                    text: {
+                                        const m = root.vm ? root.vm.pathModel : null;
+                                        if (!m || m.selectedCount === 0) return qsTr("Nothing selected.");
+                                        return (m.selectedFileCount === 1 ? qsTr("1 file selected") : qsTr("%1 files selected").arg(m.selectedFileCount))
+                                               + " · " + m.selectedSizeText;
+                                    }
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: root.theme.fontCaption
+                                }
+
+                                FluxActionButton {
+                                    text: root.showPatterns ? qsTr("Hide Patterns") : qsTr("Patterns...")
+                                    iconName: "search"
+                                    Layout.preferredHeight: 28
+                                    tooltipText: qsTr("Match files by name pattern, such as *.log")
+                                    onClicked: root.showPatterns = !root.showPatterns
+                                }
+
+                                FluxActionButton {
+                                    text: qsTr("Clear Selection")
+                                    Layout.preferredHeight: 28
+                                    enabled: Boolean(root.vm && root.vm.pathModel.selectedCount > 0)
+                                    onClicked: {
+                                        root.vm.pathModel.clearSelection();
+                                        root.applyFiles();
+                                    }
+                                }
+                            }
+
+                            Card {
+                                id: patternsBox
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 92
+                                visible: root.showPatterns || (root.planState.patterns || []).length > 0
+
+                                RowLayout {
+                                    anchors.fill: parent
                                     anchors.margins: 8
-                                    spacing: 4
+                                    spacing: 8
 
-                                    RowLayout {
+                                    ScrollView {
                                         Layout.fillWidth: true
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: planItem.modelData.title
+                                        Layout.fillHeight: true
+
+                                        TextArea {
+                                            id: patternsArea
+                                            objectName: "historyRewritePatterns"
+                                            textFormat: TextEdit.PlainText
+                                            wrapMode: TextEdit.NoWrap
+                                            selectByMouse: true
                                             color: root.theme.textPrimary
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                        }
-                                        FluxIconButton {
-                                            iconName: "close"
-                                            tooltipText: qsTr("Remove this operation")
-                                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.removePlanOperation(planItem.modelData.index)
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: planItem.modelData.details.slice(0, 8)
-                                        delegate: Text {
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            text: modelData
-                                            textFormat: Text.PlainText
-                                            color: root.theme.textSecondary
-                                            font.pixelSize: 11
                                             font.family: root.monoFont
-                                            elide: Text.ElideMiddle
+                                            font.pixelSize: 12
+                                            placeholderText: qsTr("One pattern per line, e.g. *.log or build/*.tmp")
+                                            placeholderTextColor: root.theme.textMuted
+                                            background: null
                                         }
                                     }
 
-                                    Text {
-                                        visible: planItem.modelData.count > 8
-                                        text: qsTr("and %1 more").arg(planItem.modelData.count - 8)
-                                        color: root.theme.textMuted
-                                        font.pixelSize: 11
+                                    FluxActionButton {
+                                        Layout.alignment: Qt.AlignTop
+                                        text: qsTr("Apply")
+                                        Layout.preferredHeight: 28
+                                        onClicked: root.applyFiles()
                                     }
                                 }
                             }
                         }
 
-                        Text {
-                            anchors.centerIn: parent
-                            width: parent.width - 40
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            visible: planList.count === 0
-                            text: qsTr("The plan is empty. Add operations on the left, or use the trash button next to an entry of the analysis.")
-                            color: root.theme.textMuted
-                            font.pixelSize: 12
-                        }
-                    }
-                }
-            }
+                        // --- Large files ---
+                        ColumnLayout {
+                            objectName: "historyRewriteLargeSection"
+                            spacing: 10
 
-            // Page 3: review
-            Flickable {
-                objectName: "historyRewriteReviewPage"
-                clip: true
-                contentHeight: reviewCol.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: FluxScrollBar {}
+                            SectionHeader {
+                                title: qsTr("Large Files")
+                                description: qsTr("Removes every version of every file bigger than the limit, wherever it is in the history.")
+                            }
 
-                ColumnLayout {
-                    id: reviewCol
-                    width: parent.width - 12
-                    spacing: 10
+                            RowLayout {
+                                spacing: 10
+                                Text {
+                                    text: qsTr("Remove files bigger than")
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: 12
+                                }
+                                FluxTextField {
+                                    id: sizeField
+                                    objectName: "historyRewriteSizeField"
+                                    Layout.preferredWidth: 140
+                                    placeholderText: qsTr("e.g. 10M")
+                                    onTextEdited: {
+                                        if (!root.vm) return;
+                                        const bytes = root.vm.sizeTextToBytes(text);
+                                        if (text.trim().length === 0) root.vm.setLargeFileLimit("");
+                                        else if (bytes > 0) root.vm.setLargeFileLimit(text);
+                                        root.vm.largeFileModel.minBlobBytes = Math.max(0, bytes);
+                                    }
+                                }
+                                Text {
+                                    visible: sizeField.text.trim().length > 0 && root.vm && root.vm.sizeTextToBytes(sizeField.text) < 0
+                                    text: qsTr("Use a size such as 500K, 10M or 1G.")
+                                    color: root.theme.dangerText
+                                    font.pixelSize: root.theme.fontCaption
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
 
-                    Text {
-                        text: qsTr("This rewrites every commit of the repository")
-                        color: root.theme.textPrimary
-                        font.pixelSize: 14
-                        font.bold: true
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: root.theme.textSecondary
-                        font.pixelSize: 12
-                        text: qsTr("All commit ids change. A verified backup of the whole repository is created first and restored automatically if anything fails. Afterwards the branches must be force-pushed and every collaborator must clone the repository again: merging old clones brings the removed content back.")
-                    }
-
-                    Repeater {
-                        model: root.historyRewriteVm ? root.historyRewriteVm.planOperations : []
-                        delegate: Text {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            text: "• " + modelData.title + (modelData.count > 0 ? " (" + modelData.count + ")" : "")
-                            color: root.theme.textPrimary
-                            font.pixelSize: 12
-                        }
-                    }
-
-                    Repeater {
-                        model: root.historyRewriteVm ? root.historyRewriteVm.preflightBlockers : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            objectName: "historyRewriteBlocker"
-                            Layout.fillWidth: true
-                            implicitHeight: blockerText.implicitHeight + 14
-                            radius: root.theme.radiusMd
-                            color: root.theme.dangerBg
-                            border.color: root.theme.danger
-                            border.width: 1
                             Text {
-                                id: blockerText
-                                anchors.fill: parent
-                                anchors.margins: 7
-                                wrapMode: Text.WordWrap
-                                textFormat: Text.PlainText
-                                text: modelData.message + (modelData.detail.length > 0 ? " (" + modelData.detail + ")" : "")
-                                color: root.theme.dangerText
-                                font.pixelSize: 12
+                                visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes > 0)
+                                text: !root.vm ? "" : (root.vm.largeFileModel.count === 1
+                                      ? qsTr("1 file in the history has a bigger version:")
+                                      : qsTr("%1 files in the history have a bigger version:").arg(root.vm.largeFileModel.count))
+                                color: root.theme.textSecondary
+                                font.pixelSize: root.theme.fontCaption
+                            }
+
+                            PathPicker {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes > 0)
+                                pathList: root.vm ? root.vm.largeFileModel : null
+                                treeToggle: false
+                                sortToggle: false
+                                showMaxBlob: true
+                                emptyText: qsTr("No file is bigger than this.")
+                            }
+
+                            EmptyText {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes <= 0)
+                                verticalAlignment: Text.AlignVCenter
+                                text: qsTr("Enter a size to see which files would be removed.")
+                            }
+                        }
+
+                        // --- Secrets in files ---
+                        ColumnLayout {
+                            objectName: "historyRewriteTextSection"
+                            spacing: 10
+
+                            SectionHeader {
+                                title: qsTr("Secrets in Files")
+                                description: qsTr("Replaces a text, such as a leaked password or token, in every version of every file. The files stay; only the text changes.")
+                            }
+
+                            ReplacementEditor {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                rows: root.planState.replace || []
+                                textPlaceholder: qsTr("Text to remove, e.g. a token")
+                                onAddRequested: function (text, replacement) { if (root.vm) root.vm.addReplaceText(text, replacement); }
+                                onRemoveRequested: function (index) { if (root.vm) root.vm.removeReplaceText(index); }
+                            }
+                        }
+
+                        // --- Commit messages ---
+                        ColumnLayout {
+                            objectName: "historyRewriteMessagesSection"
+                            spacing: 10
+
+                            SectionHeader {
+                                title: qsTr("Commit Messages")
+                                description: qsTr("Replaces a text in every commit and tag message.")
+                            }
+
+                            ReplacementEditor {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                rows: root.planState.messages || []
+                                textPlaceholder: qsTr("Text to remove from messages")
+                                onAddRequested: function (text, replacement) { if (root.vm) root.vm.addMessageReplacement(text, replacement); }
+                                onRemoveRequested: function (index) { if (root.vm) root.vm.removeMessageReplacement(index); }
+                            }
+                        }
+
+                        // --- Authors ---
+                        ColumnLayout {
+                            id: authorsSection
+                            objectName: "historyRewriteAuthorsSection"
+                            spacing: 10
+
+                            property var picked: null
+                            readonly property var allIdentities: root.vm ? root.vm.identities : []
+                            readonly property var shownIdentities: {
+                                const q = identitySearch.text.trim().toLowerCase();
+                                if (q.length === 0) return authorsSection.allIdentities;
+                                return authorsSection.allIdentities.filter(i => (i.name + " " + i.email).toLowerCase().indexOf(q) >= 0);
+                            }
+
+                            SectionHeader {
+                                title: qsTr("Authors")
+                                description: qsTr("Pick an identity to give its commits a new name or email, as a .mailmap file would.")
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                spacing: 14
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: 8
+
+                                    FluxTextField {
+                                        id: identitySearch
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Search authors...")
+                                        showClearButton: true
+                                    }
+
+                                    Card {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        ListView {
+                                            id: identityList
+                                            objectName: "historyRewriteIdentityList"
+                                            anchors.fill: parent
+                                            anchors.margins: 4
+                                            clip: true
+                                            model: authorsSection.shownIdentities
+                                            ScrollBar.vertical: FluxScrollBar {}
+
+                                            delegate: Rectangle {
+                                                id: identityRow
+                                                required property var modelData
+                                                readonly property bool isPicked: Boolean(authorsSection.picked
+                                                    && authorsSection.picked.email === modelData.email
+                                                    && authorsSection.picked.name === modelData.name)
+                                                width: identityList.width
+                                                height: 40
+                                                radius: root.theme.radiusSm
+                                                color: isPicked ? Qt.alpha(root.theme.accentBlue, 0.18)
+                                                                : (identityMouse.containsMouse ? root.theme.cardHover : "transparent")
+
+                                                MouseArea {
+                                                    id: identityMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        authorsSection.picked = identityRow.modelData;
+                                                        newNameField.text = identityRow.modelData.name;
+                                                        newEmailField.text = identityRow.modelData.email;
+                                                    }
+                                                }
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 8
+                                                    anchors.rightMargin: 10
+                                                    spacing: 10
+
+                                                    FluxAvatarBadge {
+                                                        theme: root.theme
+                                                        Layout.preferredWidth: 26
+                                                        Layout.preferredHeight: 26
+                                                        initials: (identityRow.modelData.name || "?").split(" ").filter(p => p.length > 0)
+                                                                      .slice(0, 2).map(p => p[0].toUpperCase()).join("") || "?"
+                                                    }
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 0
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: identityRow.modelData.name
+                                                            textFormat: Text.PlainText
+                                                            color: root.theme.textPrimary
+                                                            font.pixelSize: 12
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: identityRow.modelData.email
+                                                            textFormat: Text.PlainText
+                                                            color: root.theme.textMuted
+                                                            font.pixelSize: 11
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        text: identityRow.modelData.commits === 1 ? qsTr("1 commit") : qsTr("%1 commits").arg(identityRow.modelData.commits)
+                                                        color: root.theme.textMuted
+                                                        font.pixelSize: 11
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        EmptyText {
+                                            anchors.centerIn: parent
+                                            width: parent.width - 40
+                                            visible: identityList.count === 0
+                                            text: qsTr("No author matches the search.")
+                                        }
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.preferredWidth: 320
+                                    Layout.fillHeight: true
+                                    spacing: 8
+
+                                    Card {
+                                        Layout.fillWidth: true
+                                        implicitHeight: identityForm.implicitHeight + 24
+
+                                        ColumnLayout {
+                                            id: identityForm
+                                            anchors.fill: parent
+                                            anchors.margins: 12
+                                            spacing: 8
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: authorsSection.picked
+                                                    ? qsTr("Commits by %1").arg(authorsSection.picked.email)
+                                                    : qsTr("Pick an author on the left.")
+                                                textFormat: Text.PlainText
+                                                color: root.theme.textSecondary
+                                                font.pixelSize: 12
+                                                elide: Text.ElideMiddle
+                                            }
+                                            FluxTextField {
+                                                id: newNameField
+                                                objectName: "historyRewriteNewName"
+                                                Layout.fillWidth: true
+                                                enabled: authorsSection.picked !== null
+                                                placeholderText: qsTr("New name")
+                                            }
+                                            FluxTextField {
+                                                id: newEmailField
+                                                objectName: "historyRewriteNewEmail"
+                                                Layout.fillWidth: true
+                                                enabled: authorsSection.picked !== null
+                                                placeholderText: qsTr("New email")
+                                            }
+                                            FluxActionButton {
+                                                objectName: "historyRewriteAddIdentity"
+                                                Layout.alignment: Qt.AlignRight
+                                                iconName: "add"
+                                                text: qsTr("Add Correction")
+                                                Layout.preferredHeight: 30
+                                                enabled: authorsSection.picked !== null
+                                                         && (newNameField.text !== authorsSection.picked.name
+                                                             || newEmailField.text !== authorsSection.picked.email)
+                                                onClicked: {
+                                                    const p = authorsSection.picked;
+                                                    const name = newNameField.text !== p.name ? newNameField.text : "";
+                                                    const email = newEmailField.text !== p.email ? newEmailField.text : "";
+                                                    if (root.vm && root.vm.addIdentityMapping(p.name, p.email, name, email))
+                                                        authorsSection.picked = null;
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: root.planState.identities || []
+                                        delegate: PlanChip {
+                                            required property int index
+                                            required property var modelData
+                                            iconName: "blame"
+                                            text: modelData.oldEmail + "  →  "
+                                                  + [modelData.newName, modelData.newEmail.length > 0 ? "<" + modelData.newEmail + ">" : ""]
+                                                        .filter(s => s.length > 0).join(" ")
+                                            onRemoveRequested: if (root.vm) root.vm.removeIdentityMapping(index)
+                                        }
+                                    }
+
+                                    Item { Layout.fillHeight: true }
+                                }
+                            }
+                        }
+
+                        // --- Folder structure ---
+                        ColumnLayout {
+                            id: structureSection
+                            objectName: "historyRewriteStructureSection"
+                            spacing: 10
+
+                            readonly property string picked: root.vm ? root.vm.pickModel.selectedPath : ""
+
+                            SectionHeader {
+                                title: qsTr("Folder Structure")
+                                description: qsTr("Pick a file or folder to move it in every commit, or make a folder the new root of the repository.")
+                            }
+
+                            PathPicker {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                pathList: root.vm ? root.vm.pickModel : null
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Text {
+                                    Layout.preferredWidth: 220
+                                    text: structureSection.picked.length > 0 ? structureSection.picked : qsTr("Nothing selected.")
+                                    textFormat: Text.PlainText
+                                    color: structureSection.picked.length > 0 ? root.theme.textPrimary : root.theme.textMuted
+                                    font.pixelSize: 12
+                                    font.family: structureSection.picked.length > 0 ? root.monoFont : Qt.application.font.family
+                                    elide: Text.ElideMiddle
+                                }
+                                FluxTextField {
+                                    id: moveToField
+                                    objectName: "historyRewriteMoveTo"
+                                    Layout.fillWidth: true
+                                    enabled: structureSection.picked.length > 0
+                                    placeholderText: qsTr("New path (empty = repository root)")
+                                }
+                                FluxActionButton {
+                                    objectName: "historyRewriteAddMove"
+                                    iconName: "renamed"
+                                    text: qsTr("Move")
+                                    Layout.preferredHeight: 30
+                                    enabled: structureSection.picked.length > 0
+                                    onClicked: {
+                                        if (root.vm && root.vm.addRenamePath(structureSection.picked, moveToField.text)) {
+                                            moveToField.text = "";
+                                            root.vm.pickModel.clearSelection();
+                                        }
+                                    }
+                                }
+                                FluxActionButton {
+                                    objectName: "historyRewriteMakeRoot"
+                                    iconName: "repository"
+                                    text: qsTr("Make It the Root")
+                                    Layout.preferredHeight: 30
+                                    tooltipText: qsTr("Keep only this folder's history, with its content at the root")
+                                    enabled: structureSection.picked.endsWith("/")
+                                    onClicked: if (root.vm && root.vm.setExtractSubdirectory(structureSection.picked.slice(0, -1)))
+                                        root.vm.pickModel.clearSelection()
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Text {
+                                    Layout.preferredWidth: 220
+                                    text: qsTr("Move everything into")
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: 12
+                                }
+                                FluxTextField {
+                                    id: nestField
+                                    objectName: "historyRewriteNestField"
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("Folder, e.g. legacy/app")
+                                    onAccepted: nestButton.clicked()
+                                }
+                                FluxActionButton {
+                                    id: nestButton
+                                    text: qsTr("Apply")
+                                    Layout.preferredHeight: 30
+                                    enabled: nestField.text.trim().length > 0
+                                    onClicked: if (root.vm && root.vm.setMoveToSubdirectory(nestField.text)) nestField.text = ""
+                                }
+                            }
+
+                            PlanChip {
+                                visible: Boolean(root.planState.extract)
+                                iconName: "repository"
+                                text: qsTr("New root: %1/").arg(root.planState.extract || "")
+                                onRemoveRequested: if (root.vm) root.vm.removeOperationKind("extract")
+                            }
+                            PlanChip {
+                                visible: Boolean(root.planState.nest)
+                                iconName: "folder"
+                                text: qsTr("Everything moves into %1/").arg(root.planState.nest || "")
+                                onRemoveRequested: if (root.vm) root.vm.removeOperationKind("nest")
+                            }
+                            Repeater {
+                                model: root.planState.renames || []
+                                delegate: PlanChip {
+                                    required property int index
+                                    required property var modelData
+                                    iconName: "renamed"
+                                    text: modelData.from + "  →  " + (modelData.to.length > 0 ? modelData.to : qsTr("(repository root)"))
+                                    onRemoveRequested: if (root.vm) root.vm.removeRenamePath(index)
+                                }
+                            }
+                        }
+
+                        // --- Tags ---
+                        ColumnLayout {
+                            objectName: "historyRewriteTagsSection"
+                            spacing: 10
+
+                            SectionHeader {
+                                title: qsTr("Tags")
+                                description: qsTr("Renames every tag that starts with a prefix. Either prefix may be empty.")
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                FluxTextField {
+                                    id: tagOldField
+                                    objectName: "historyRewriteTagOld"
+                                    Layout.preferredWidth: 180
+                                    placeholderText: qsTr("Old prefix, e.g. v")
+                                    text: root.planState.tagOld || ""
+                                }
+                                FluxIcon {
+                                    theme: root.theme
+                                    name: "forward"
+                                    size: 13
+                                    color: root.theme.textMuted
+                                }
+                                FluxTextField {
+                                    id: tagNewField
+                                    objectName: "historyRewriteTagNew"
+                                    Layout.preferredWidth: 180
+                                    placeholderText: qsTr("New prefix, e.g. release-")
+                                    text: root.planState.tagNew || ""
+                                }
+                                FluxActionButton {
+                                    text: qsTr("Apply")
+                                    Layout.preferredHeight: 30
+                                    enabled: (tagOldField.text.length > 0 || tagNewField.text.length > 0)
+                                             && (root.planState.tagOld === undefined
+                                                 || tagOldField.text !== root.planState.tagOld || tagNewField.text !== root.planState.tagNew)
+                                    onClicked: if (root.vm) root.vm.setTagRename(tagOldField.text, tagNewField.text)
+                                }
+                                FluxActionButton {
+                                    visible: root.planState.tagOld !== undefined
+                                    text: qsTr("Remove")
+                                    Layout.preferredHeight: 30
+                                    onClicked: {
+                                        if (!root.vm) return;
+                                        root.vm.removeOperationKind("tags");
+                                        tagOldField.text = "";
+                                        tagNewField.text = "";
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+
+                            Card {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+
+                                ListView {
+                                    id: tagList
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    clip: true
+                                    model: root.vm ? root.vm.previewTagRename(tagOldField.text, tagNewField.text) : []
+                                    ScrollBar.vertical: FluxScrollBar {}
+
+                                    delegate: RowLayout {
+                                        id: tagRow
+                                        required property var modelData
+                                        width: tagList.width
+                                        height: 28
+                                        spacing: 8
+
+                                        FluxIcon {
+                                            Layout.leftMargin: 10
+                                            theme: root.theme
+                                            name: "tag"
+                                            size: 13
+                                            color: tagRow.modelData.renamed.length > 0 ? root.theme.accentCyan : root.theme.textMuted
+                                        }
+                                        Text {
+                                            text: tagRow.modelData.name
+                                            textFormat: Text.PlainText
+                                            color: tagRow.modelData.renamed.length > 0 ? root.theme.textSecondary : root.theme.textMuted
+                                            font.pixelSize: 12
+                                            font.family: root.monoFont
+                                            font.strikeout: tagRow.modelData.renamed.length > 0
+                                        }
+                                        FluxIcon {
+                                            visible: tagRow.modelData.renamed.length > 0
+                                            theme: root.theme
+                                            name: "forward"
+                                            size: 12
+                                            color: root.theme.textMuted
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: tagRow.modelData.renamed
+                                            textFormat: Text.PlainText
+                                            color: root.theme.textPrimary
+                                            font.pixelSize: 12
+                                            font.family: root.monoFont
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                EmptyText {
+                                    anchors.centerIn: parent
+                                    width: parent.width - 40
+                                    visible: tagList.count === 0
+                                    text: qsTr("This repository has no tags.")
+                                }
                             }
                         }
                     }
 
-                    Repeater {
-                        model: root.historyRewriteVm ? root.historyRewriteVm.preflightWarnings : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: warningText.implicitHeight + 14
-                            radius: root.theme.radiusMd
-                            color: root.theme.warningBg
-                            border.color: root.theme.warning
-                            border.width: 1
-                            Text {
-                                id: warningText
-                                anchors.fill: parent
-                                anchors.margins: 7
-                                wrapMode: Text.WordWrap
-                                textFormat: Text.PlainText
-                                text: modelData.message + (modelData.detail.length > 0 ? " (" + modelData.detail + ")" : "")
-                                color: root.theme.warningText
-                                font.pixelSize: 12
+                    // ===== Review =====
+                    Flickable {
+                        objectName: "historyRewriteReviewPage"
+                        clip: true
+                        contentHeight: reviewCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: FluxScrollBar {}
+
+                        ColumnLayout {
+                            id: reviewCol
+                            width: parent.width - 12
+                            spacing: 14
+
+                            SectionHeader {
+                                title: qsTr("Review the rewrite")
+                                description: qsTr("Every commit id changes. A verified backup of the whole repository is taken first and restored automatically if anything fails. Afterwards the branches must be force-pushed, and everyone else must clone the repository again: merging an old clone brings the removed content back.")
+                            }
+
+                            SettingsSection {
+                                Layout.fillWidth: true
+                                title: qsTr("Changes")
+
+                                Repeater {
+                                    model: root.vm ? root.vm.planOperations : []
+                                    delegate: ColumnLayout {
+                                        id: reviewOp
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        spacing: 3
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: reviewOp.modelData.title
+                                            color: root.theme.textPrimary
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                        Repeater {
+                                            model: reviewOp.modelData.details.slice(0, 6)
+                                            delegate: Text {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                Layout.leftMargin: 12
+                                                text: modelData
+                                                textFormat: Text.PlainText
+                                                color: root.theme.textSecondary
+                                                font.pixelSize: 11
+                                                font.family: root.monoFont
+                                                elide: Text.ElideMiddle
+                                            }
+                                        }
+                                        Text {
+                                            Layout.leftMargin: 12
+                                            visible: reviewOp.modelData.count > 6
+                                            text: qsTr("and %1 more").arg(reviewOp.modelData.count - 6)
+                                            color: root.theme.textMuted
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsSection {
+                                Layout.fillWidth: true
+                                title: qsTr("Checks")
+
+                                Repeater {
+                                    model: root.vm ? root.vm.preflightBlockers.map(i => Object.assign({ blocking: true }, i))
+                                                     .concat(root.vm.preflightWarnings.map(i => Object.assign({ blocking: false }, i))) : []
+                                    delegate: RowLayout {
+                                        id: checkRow
+                                        required property var modelData
+                                        objectName: modelData.blocking ? "historyRewriteBlocker" : "historyRewriteWarning"
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        FluxIcon {
+                                            Layout.alignment: Qt.AlignTop
+                                            theme: root.theme
+                                            name: checkRow.modelData.blocking ? "error" : "warning"
+                                            size: 14
+                                            color: checkRow.modelData.blocking ? root.theme.dangerText : root.theme.warningText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.WordWrap
+                                            textFormat: Text.PlainText
+                                            text: checkRow.modelData.message
+                                                  + (checkRow.modelData.detail.length > 0 ? " (" + checkRow.modelData.detail + ")" : "")
+                                            color: checkRow.modelData.blocking ? root.theme.dangerText : root.theme.textPrimary
+                                            font.pixelSize: 12
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: Boolean(root.vm && root.vm.hasPreflight && root.vm.preflightBlockers.length === 0)
+                                    spacing: 8
+                                    FluxIcon {
+                                        theme: root.theme
+                                        name: "success"
+                                        size: 14
+                                        color: root.theme.success
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: qsTr("The repository can be rewritten.")
+                                        color: root.theme.textPrimary
+                                        font.pixelSize: 12
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WrapAnywhere
+                                    color: root.theme.textMuted
+                                    font.pixelSize: 11
+                                    text: root.vm ? qsTr("Backup folder: %1").arg(root.vm.backupRootPath) : ""
+                                }
+                            }
+
+                            SettingsSection {
+                                Layout.fillWidth: true
+                                visible: Boolean(root.vm && root.vm.canRewrite)
+                                title: qsTr("Confirm")
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.vm ? qsTr("Type %1 to confirm.").arg(root.vm.repositoryName) : ""
+                                    textFormat: Text.PlainText
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: 12
+                                }
+                                FluxTextField {
+                                    id: confirmField
+                                    objectName: "historyRewriteConfirmField"
+                                    Layout.preferredWidth: 360
+                                    placeholderText: root.vm ? root.vm.repositoryName : ""
+                                }
                             }
                         }
                     }
 
-                    Text {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WrapAnywhere
-                        color: root.theme.textMuted
-                        font.pixelSize: 11
-                        text: root.historyRewriteVm ? qsTr("Backup folder: %1").arg(root.historyRewriteVm.backupRootPath) : ""
-                    }
+                    // ===== Done =====
+                    Flickable {
+                        objectName: "historyRewriteDonePage"
+                        clip: true
+                        contentHeight: doneCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: FluxScrollBar {}
 
-                    Text {
-                        Layout.topMargin: 6
-                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.canRewrite)
-                        text: root.historyRewriteVm ? qsTr("Type %1 to confirm").arg(root.historyRewriteVm.repositoryName) : ""
-                        textFormat: Text.PlainText
-                        color: root.theme.textPrimary
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
+                        ColumnLayout {
+                            id: doneCol
+                            width: parent.width - 12
+                            spacing: 14
 
-                    FluxTextField {
-                        id: confirmField
-                        objectName: "historyRewriteConfirmField"
-                        Layout.preferredWidth: 360
-                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.canRewrite)
-                        placeholderText: root.historyRewriteVm ? root.historyRewriteVm.repositoryName : ""
-                    }
-                }
-            }
+                            RowLayout {
+                                spacing: 10
+                                FluxIcon {
+                                    theme: root.theme
+                                    name: "success"
+                                    size: 20
+                                    color: root.theme.success
+                                }
+                                Text {
+                                    text: root.rewriteSummary.restored ? qsTr("Repository restored from the backup")
+                                                                       : qsTr("History rewritten")
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 15
+                                    font.bold: true
+                                }
+                            }
 
-            // Page 4: done
-            Flickable {
-                objectName: "historyRewriteDonePage"
-                clip: true
-                contentHeight: doneCol.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: FluxScrollBar {}
+                            SettingsSection {
+                                Layout.fillWidth: true
+                                visible: root.rewriteSummary.commitsSeen !== undefined
+                                title: qsTr("Result")
 
-                ColumnLayout {
-                    id: doneCol
-                    width: parent.width - 12
-                    spacing: 10
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 12
+                                    text: qsTr("%1 commits rewritten, %2 emptied commits removed, %3 references changed.")
+                                              .arg(root.rewriteSummary.commitsRewritten || 0)
+                                              .arg(root.rewriteSummary.commitsRemoved || 0)
+                                              .arg(root.rewriteSummary.changedRefs || 0)
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: Boolean(root.rewriteSummary.backupPath)
+                                    wrapMode: Text.WrapAnywhere
+                                    color: root.theme.textMuted
+                                    font.pixelSize: 11
+                                    text: qsTr("Backup (%1): %2").arg(root.rewriteSummary.backupSizeText || "").arg(root.rewriteSummary.backupPath || "")
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: Boolean(root.rewriteSummary.hasSecrets)
+                                    objectName: "historyRewriteRotateReminder"
+                                    spacing: 8
+                                    FluxIcon {
+                                        Layout.alignment: Qt.AlignTop
+                                        theme: root.theme
+                                        name: "warning"
+                                        size: 14
+                                        color: root.theme.warningText
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        color: root.theme.warningText
+                                        font.pixelSize: 12
+                                        text: qsTr("Removing a secret from history does not make it safe again: anyone who cloned or forked the repository still has it. Revoke and rotate the leaked credentials.")
+                                    }
+                                }
+                            }
 
-                    Text {
-                        text: root.rewriteSummary.restored ? qsTr("Repository restored from the backup")
-                                                             : qsTr("History rewritten")
-                        color: root.theme.success
-                        font.pixelSize: 15
-                        font.bold: true
-                    }
+                            SettingsSection {
+                                id: pushSection
+                                Layout.fillWidth: true
+                                visible: Boolean(root.vm && root.vm.pushRemotes.length > 0)
+                                title: qsTr("Publish the rewritten branches")
 
-                    Text {
-                        Layout.fillWidth: true
-                        visible: root.rewriteSummary.commitsSeen !== undefined
-                        wrapMode: Text.WordWrap
-                        color: root.theme.textSecondary
-                        font.pixelSize: 12
-                        text: qsTr("%1 commits rewritten, %2 emptied commits removed, %3 references changed.")
-                                  .arg(root.rewriteSummary.commitsRewritten || 0)
-                                  .arg(root.rewriteSummary.commitsRemoved || 0)
-                                  .arg(root.rewriteSummary.changedRefs || 0)
-                    }
+                                property string remote: root.vm ? root.vm.defaultPushRemote : ""
 
-                    Text {
-                        Layout.fillWidth: true
-                        visible: Boolean(root.rewriteSummary.backupPath)
-                        wrapMode: Text.WrapAnywhere
-                        color: root.theme.textMuted
-                        font.pixelSize: 11
-                        text: qsTr("Backup (%1): %2").arg(root.rewriteSummary.backupSizeText || "").arg(root.rewriteSummary.backupPath || "")
-                    }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    color: root.theme.textMuted
+                                    font.pixelSize: 11
+                                    text: qsTr("Each branch is pushed only if the remote still has the commit it had before the rewrite (force with lease): new work pushed by others is never overwritten.")
+                                }
 
-                    Rectangle {
-                        objectName: "historyRewriteRotateReminder"
-                        Layout.fillWidth: true
-                        visible: Boolean(root.rewriteSummary.hasSecrets)
-                        implicitHeight: rotateText.implicitHeight + 14
-                        radius: root.theme.radiusMd
-                        color: root.theme.warningBg
-                        border.color: root.theme.warning
-                        border.width: 1
-                        Text {
-                            id: rotateText
-                            anchors.fill: parent
-                            anchors.margins: 7
-                            wrapMode: Text.WordWrap
-                            color: root.theme.warningText
-                            font.pixelSize: 12
-                            text: qsTr("Removing a secret from history does not make it safe again: anyone who cloned or forked the repository still has it. Revoke and rotate the leaked credentials.")
+                                FluxSegmentedControl {
+                                    objectName: "historyRewriteRemotePicker"
+                                    visible: root.vm && root.vm.pushRemotes.length > 1
+                                    options: root.vm ? root.vm.pushRemotes.map(r => ({ value: r, label: r })) : []
+                                    currentValue: pushSection.remote
+                                    onActivated: function (value) { pushSection.remote = value; }
+                                }
+
+                                Repeater {
+                                    id: branchRepeater
+                                    model: root.vm ? root.vm.pushBranches : []
+                                    delegate: FluxCheckBox {
+                                        required property var modelData
+                                        readonly property string remoteValue: modelData.remoteValues[pushSection.remote] || ""
+                                        objectName: "historyRewritePushBranch_" + modelData.name
+                                        checked: modelData.changed && remoteValue.length > 0
+                                        text: remoteValue.length > 0
+                                            ? qsTr("%1 (replaces %2 on %3)").arg(modelData.name).arg(remoteValue).arg(pushSection.remote)
+                                            : qsTr("%1 (new on %2)").arg(modelData.name).arg(pushSection.remote)
+                                    }
+                                }
+
+                                FluxActionButton {
+                                    objectName: "historyRewriteForcePushButton"
+                                    iconName: "push"
+                                    text: qsTr("Force Push with Lease")
+                                    Layout.preferredHeight: 32
+                                    variant: "danger"
+                                    onClicked: {
+                                        const branches = [];
+                                        for (let i = 0; i < branchRepeater.count; ++i) {
+                                            const item = branchRepeater.itemAt(i);
+                                            if (item && item.checked) branches.push(item.modelData.name);
+                                        }
+                                        if (root.vm) root.vm.forcePush(pushSection.remote, branches);
+                                    }
+                                }
+
+                                Repeater {
+                                    model: root.vm ? root.vm.pushResults : []
+                                    delegate: RowLayout {
+                                        id: pushResultRow
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        FluxIcon {
+                                            theme: root.theme
+                                            name: pushResultRow.modelData.pushed ? "success" : "error"
+                                            size: 13
+                                            color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.WordWrap
+                                            text: pushResultRow.modelData.branch + "  " + pushResultRow.modelData.summary
+                                            color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
+                                            font.pixelSize: 12
+                                            font.family: root.monoFont
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    // Force push
+                    // ===== Backups =====
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.pushRemotes.length > 0)
-                        spacing: 6
+                        objectName: "historyRewriteBackupsPage"
+                        spacing: 10
 
-                        Text {
-                            Layout.topMargin: 6
-                            text: qsTr("Publish the rewritten branches")
-                            color: root.theme.textPrimary
-                            font.pixelSize: 13
-                            font.bold: true
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            color: root.theme.textMuted
-                            font.pixelSize: 11
-                            text: qsTr("Each branch is pushed only if the remote still has the commit it had before the rewrite (force with lease): new work pushed by others is never overwritten.")
+                        SectionHeader {
+                            title: qsTr("Backups")
+                            description: qsTr("A backup is taken before every rewrite. Restoring one puts back every branch, tag and remote as they were, and discards any later commit.")
                         }
 
                         RowLayout {
                             spacing: 8
                             Text {
-                                text: qsTr("Remote")
+                                text: root.vm ? qsTr("Type %1 to restore").arg(root.vm.repositoryName) : ""
+                                textFormat: Text.PlainText
                                 color: root.theme.textSecondary
                                 font.pixelSize: 12
                             }
-                            ComboBox {
-                                id: remoteCombo
-                                objectName: "historyRewriteRemoteCombo"
-                                Layout.preferredWidth: 200
-                                model: root.historyRewriteVm ? root.historyRewriteVm.pushRemotes : []
-                                currentIndex: root.historyRewriteVm ? Math.max(0, model.indexOf(root.historyRewriteVm.defaultPushRemote)) : 0
+                            FluxTextField {
+                                id: restoreConfirmField
+                                objectName: "historyRewriteRestoreConfirmField"
+                                Layout.preferredWidth: 280
+                                placeholderText: root.vm ? root.vm.repositoryName : ""
                             }
                         }
 
-                        Repeater {
-                            id: branchRepeater
-                            model: root.historyRewriteVm ? root.historyRewriteVm.pushBranches : []
-                            delegate: FluxCheckBox {
-                                required property var modelData
-                                readonly property string remoteValue: modelData.remoteValues[remoteCombo.currentText] || ""
-                                objectName: "historyRewritePushBranch_" + modelData.name
-                                checked: modelData.changed && remoteValue.length > 0
-                                text: remoteValue.length > 0
-                                    ? qsTr("%1 (replaces %2 on the remote)").arg(modelData.name).arg(remoteValue)
-                                    : qsTr("%1 (new on the remote)").arg(modelData.name)
-                            }
-                        }
+                        Card {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
 
-                        FluxActionButton {
-                            objectName: "historyRewriteForcePushButton"
-                            iconName: "push"
-                            text: qsTr("Force Push with Lease")
-                            Layout.preferredHeight: 32
-                            fontPixelSize: 12
-                            variant: "danger"
-                            onClicked: {
-                                const branches = [];
-                                for (let i = 0; i < branchRepeater.count; ++i) {
-                                    const item = branchRepeater.itemAt(i);
-                                    if (item && item.checked) branches.push(item.modelData.name);
-                                }
-                                if (root.historyRewriteVm) root.historyRewriteVm.forcePush(remoteCombo.currentText, branches);
-                            }
-                        }
-
-                        Repeater {
-                            model: root.historyRewriteVm ? root.historyRewriteVm.pushResults : []
-                            delegate: RowLayout {
-                                id: pushResultRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                FluxIcon {
-                                    theme: root.theme
-                                    name: pushResultRow.modelData.pushed ? "success" : "error"
-                                    size: 13
-                                    color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.WordWrap
-                                    text: pushResultRow.modelData.branch + "  " + pushResultRow.modelData.summary
-                                    color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
-                                    font.pixelSize: 12
-                                    font.family: root.monoFont
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Page 5: backups
-            ColumnLayout {
-                objectName: "historyRewriteBackupsPage"
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    color: root.theme.textSecondary
-                    font.pixelSize: 12
-                    text: qsTr("A backup is taken before every rewrite. Restoring one puts back every branch, tag and remote as they were, and discards any later commit.")
-                }
-
-                RowLayout {
-                    spacing: 8
-                    Text {
-                        text: root.historyRewriteVm ? qsTr("Type %1 to restore").arg(root.historyRewriteVm.repositoryName) : ""
-                        textFormat: Text.PlainText
-                        color: root.theme.textSecondary
-                        font.pixelSize: 12
-                    }
-                    FluxTextField {
-                        id: restoreConfirmField
-                        objectName: "historyRewriteRestoreConfirmField"
-                        Layout.preferredWidth: 280
-                        placeholderText: root.historyRewriteVm ? root.historyRewriteVm.repositoryName : ""
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: root.theme.radiusMd
-                    color: root.theme.card
-                    border.color: root.theme.borderSubtle
-                    border.width: 1
-                    clip: true
-
-                    ListView {
-                        id: backupList
-                        objectName: "historyRewriteBackupList"
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 6
-                        clip: true
-                        model: root.historyRewriteVm ? root.historyRewriteVm.backups : []
-                        ScrollBar.vertical: FluxScrollBar {}
-
-                        delegate: Rectangle {
-                            id: backupItem
-                            required property var modelData
-                            width: backupList.width
-                            implicitHeight: backupCol.implicitHeight + 14
-                            radius: root.theme.radiusMd
-                            color: root.theme.surface
-                            border.color: root.theme.borderSubtle
-                            border.width: 1
-
-                            RowLayout {
+                            ListView {
+                                id: backupList
+                                objectName: "historyRewriteBackupList"
                                 anchors.fill: parent
-                                anchors.margins: 7
-                                spacing: 8
+                                anchors.margins: 4
+                                spacing: 2
+                                clip: true
+                                model: root.vm ? root.vm.backups : []
+                                ScrollBar.vertical: FluxScrollBar {}
 
-                                ColumnLayout {
-                                    id: backupCol
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Text {
-                                        text: qsTr("%1 · %2 · HEAD %3").arg(backupItem.modelData.createdText)
-                                                  .arg(backupItem.modelData.sizeText).arg(backupItem.modelData.headCommit)
-                                        color: root.theme.textPrimary
-                                        font.pixelSize: 12
-                                        font.bold: true
+                                delegate: Rectangle {
+                                    id: backupItem
+                                    required property var modelData
+                                    width: backupList.width
+                                    implicitHeight: backupCol.implicitHeight + 16
+                                    radius: root.theme.radiusSm
+                                    color: backupMouse.containsMouse ? root.theme.cardHover : "transparent"
+
+                                    MouseArea {
+                                        id: backupMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
                                     }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: backupItem.modelData.plan.join(" · ")
-                                        textFormat: Text.PlainText
-                                        color: root.theme.textMuted
-                                        font.pixelSize: 11
-                                        elide: Text.ElideRight
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 8
+                                        spacing: 8
+
+                                        FluxIcon {
+                                            theme: root.theme
+                                            name: "file-archive"
+                                            size: 15
+                                            color: root.theme.accentCyan
+                                        }
+
+                                        ColumnLayout {
+                                            id: backupCol
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Text {
+                                                text: qsTr("%1 · %2 · HEAD %3").arg(backupItem.modelData.createdText)
+                                                          .arg(backupItem.modelData.sizeText).arg(backupItem.modelData.headCommit)
+                                                color: root.theme.textPrimary
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: backupItem.modelData.plan.join(" · ")
+                                                textFormat: Text.PlainText
+                                                color: root.theme.textMuted
+                                                font.pixelSize: 11
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        FluxIconButton {
+                                            iconName: "copy"
+                                            tooltipText: qsTr("Copy the backup folder path")
+                                            onClicked: if (root.vm) root.vm.copyBackupPath(backupItem.modelData.index)
+                                        }
+
+                                        FluxActionButton {
+                                            objectName: "historyRewriteRestoreButton"
+                                            text: qsTr("Restore")
+                                            Layout.preferredHeight: 28
+                                            enabled: !root.busy && root.vm
+                                                     && restoreConfirmField.text.trim() === root.vm.repositoryName.trim()
+                                            onClicked: if (root.vm)
+                                                root.vm.restoreBackup(backupItem.modelData.index, restoreConfirmField.text)
+                                        }
                                     }
                                 }
+                            }
 
-                                FluxIconButton {
-                                    iconName: "copy"
-                                    tooltipText: qsTr("Copy the backup folder path")
-                                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.copyBackupPath(backupItem.modelData.index)
-                                }
-
-                                FluxActionButton {
-                                    objectName: "historyRewriteRestoreButton"
-                                    text: qsTr("Restore")
-                                    Layout.preferredHeight: 28
-                                    fontPixelSize: 11
-                                    enabled: !root.busy
-                                    onClicked: if (root.historyRewriteVm)
-                                        root.historyRewriteVm.restoreBackup(backupItem.modelData.index, restoreConfirmField.text)
-                                }
+                            EmptyText {
+                                anchors.centerIn: parent
+                                width: parent.width - 40
+                                visible: backupList.count === 0
+                                text: qsTr("No backups for this repository.")
                             }
                         }
                     }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: backupList.count === 0
-                        text: qsTr("No backups for this repository.")
-                        color: root.theme.textMuted
-                        font.pixelSize: 12
-                    }
                 }
-            }
             }
         }
     }
@@ -1267,55 +1838,61 @@ Dialog {
         footerHeight: 54
         horizontalMargin: 18
 
-        FluxActionButton {
-            visible: root.page === "analysis"
-            iconName: "refresh"
-            text: root.hasAnalysis ? qsTr("Analyze Again") : qsTr("Analyze History")
-            Layout.preferredHeight: 34
-            fontPixelSize: 12
-            enabled: Boolean(root.historyRewriteVm && !root.busy)
-            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.analyze()
-        }
-
-        FluxActionButton {
-            visible: root.page === "analysis"
-            iconName: root.copiedFeedback ? "check" : "copy"
-            text: root.copiedFeedback ? qsTr("Copied") : qsTr("Copy Markdown")
-            Layout.preferredHeight: 34
-            fontPixelSize: 12
-            enabled: root.hasAnalysis && !root.busy
-            onClicked: {
-                if (root.historyRewriteVm && root.historyRewriteVm.copyAnalysisAsMarkdown()) {
-                    root.copiedFeedback = true;
-                    copiedResetTimer.restart();
-                }
+        Text {
+            objectName: "historyRewritePlanSummary"
+            visible: root.page === "plan"
+            text: {
+                const n = root.vm ? root.vm.planOperations.length : 0;
+                if (n === 0) return qsTr("Nothing to change yet.");
+                return n === 1 ? qsTr("1 change planned") : qsTr("%1 changes planned").arg(n);
             }
+            color: root.theme.textSecondary
+            font.pixelSize: 12
+        }
+
+        Text {
+            objectName: "historyRewritePlanError"
+            Layout.fillWidth: true
+            Layout.leftMargin: 10
+            visible: root.page === "plan" && text.length > 0
+            text: root.vm ? root.vm.planError : ""
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: root.theme.dangerText
+            font.pixelSize: 12
+        }
+
+        Item {
+            Layout.fillWidth: true
+            visible: !(root.page === "plan" && root.vm && root.vm.planError.length > 0)
         }
 
         FluxActionButton {
-            visible: root.page === "plan" || root.page === "review" || root.page === "backups"
-            iconName: "back"
-            text: qsTr("Back")
+            visible: root.page === "plan" && root.hasPlan
+            text: qsTr("Clear All")
             Layout.preferredHeight: 34
-            fontPixelSize: 12
             enabled: !root.busy
-            onClicked: {
-                if (!root.historyRewriteVm) return;
-                root.historyRewriteVm.setPage(root.page === "review" ? "plan" : "analysis");
-            }
+            onClicked: if (root.vm) root.vm.clearPlan()
         }
 
-        Item { Layout.fillWidth: true }
+        FluxActionButton {
+            visible: root.page === "review" || root.page === "backups" || root.page === "done"
+            iconName: "back"
+            text: root.page === "done" ? qsTr("New Cleanup") : qsTr("Back")
+            Layout.preferredHeight: 34
+            enabled: !root.busy
+            onClicked: if (root.vm) root.vm.setPage("plan")
+        }
 
         FluxActionButton {
             objectName: "historyRewriteNextButton"
-            visible: root.page === "analysis" || root.page === "plan"
-            text: root.page === "analysis" ? qsTr("Plan the Cleanup") : qsTr("Review")
+            visible: root.page === "plan"
+            text: qsTr("Review")
             iconName: "forward"
+            variant: "primary"
             Layout.preferredHeight: 34
-            fontPixelSize: 12
-            enabled: !root.busy && (root.page === "analysis" || root.hasPlan)
-            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage(root.page === "analysis" ? "plan" : "review")
+            enabled: !root.busy && root.hasPlan
+            onClicked: if (root.vm) root.vm.setPage("review")
         }
 
         FluxActionButton {
@@ -1324,12 +1901,11 @@ Dialog {
             iconName: "warning"
             text: qsTr("Rewrite History")
             Layout.preferredHeight: 34
-            fontPixelSize: 12
             variant: "danger"
-            enabled: Boolean(!root.busy && root.historyRewriteVm && root.historyRewriteVm.canRewrite
-                             && confirmField.text.trim() === root.historyRewriteVm.repositoryName.trim())
+            enabled: Boolean(!root.busy && root.vm && root.vm.canRewrite
+                             && confirmField.text.trim() === root.vm.repositoryName.trim())
             onClicked: {
-                root.historyRewriteVm.rewrite(confirmField.text);
+                root.vm.rewrite(confirmField.text);
                 confirmField.text = "";
             }
         }
@@ -1337,7 +1913,6 @@ Dialog {
         FluxActionButton {
             text: qsTr("Close")
             Layout.preferredHeight: 34
-            fontPixelSize: 12
             enabled: !root.busy
             onClicked: root.close()
         }

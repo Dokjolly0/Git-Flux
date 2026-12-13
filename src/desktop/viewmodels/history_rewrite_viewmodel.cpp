@@ -19,6 +19,9 @@ namespace gf::desktop
         : QObject(parent)
         , m_service(service)
     {
+        m_pickModel.setSelectionMode(QStringLiteral("single"));
+        m_largeFileModel.setSelectionMode(QStringLiteral("none"));
+        m_largeFileModel.setViewMode(QStringLiteral("flat"));
         m_elapsedTimer.setInterval(250);
         connect(&m_elapsedTimer, &QTimer::timeout, this, [this]()
         {
@@ -136,13 +139,10 @@ namespace gf::desktop
             stopWorker();
             m_elapsedTimer.stop();
             m_busyTask.clear();
-            m_analysis.reset();
-            m_analysisSummary.clear();
-            m_analysisRows.clear();
-            m_analysisFilter.clear();
+            resetInventory();
             m_errorMessage.clear();
             m_missingBinaryError = false;
-            m_page = QStringLiteral("analysis");
+            m_page = QStringLiteral("plan");
             m_plan = {};
             m_planError.clear();
             m_preflight.reset();
@@ -155,23 +155,31 @@ namespace gf::desktop
         m_repositoryName = repoName;
         emit stateChanged();
         emit progressChanged();
-        emit analysisChanged();
+        emit inventoryChanged();
         emit planChanged();
         emit reviewChanged();
         emit rewriteChanged();
         emit backupsChanged();
     }
 
-    void HistoryRewriteViewModel::analyze()
+    void HistoryRewriteViewModel::resetInventory()
+    {
+        m_inventory.reset();
+        m_pathModel.clear();
+        m_pickModel.clear();
+        m_largeFileModel.clear();
+    }
+
+    void HistoryRewriteViewModel::loadInventory()
     {
         if (m_repositoryPath.isEmpty() || isBusy()) return;
         const auto repo = qStringToPath(m_repositoryPath);
-        using Result = std::expected<plugins::bo::RepoAnalysisReport, plugins::bo::PluginError>;
+        using Result = std::expected<plugins::bo::HistoryInventory, plugins::bo::PluginError>;
         runTask<Result>(
-            QStringLiteral("analyze"), tr("Analyzing repository history..."),
-            [this, repo](std::stop_token stop, plugins::bo::HistoryRewriteProgressCallback progress)
+            QStringLiteral("inventory"), tr("Reading the repository history..."),
+            [this, repo](std::stop_token stop, plugins::bo::HistoryRewriteProgressCallback)
             {
-                return m_service.analyze(repo, stop, std::move(progress));
+                return m_service.inventory(repo, stop);
             },
             [this](Result&& result)
             {
@@ -180,29 +188,64 @@ namespace gf::desktop
                     setError(result.error());
                     return;
                 }
-                m_analysis = std::move(*result);
-                QVariantMap summary;
-                summary[QStringLiteral("commitCount")] = static_cast<qint64>(m_analysis->commitCount);
-                summary[QStringLiteral("fileCount")] = static_cast<qint64>(m_analysis->fileCount);
-                summary[QStringLiteral("directoryCount")] = static_cast<qint64>(m_analysis->directoryCount);
-                summary[QStringLiteral("extensionCount")] = static_cast<qint64>(m_analysis->extensionCount);
-                summary[QStringLiteral("packedText")] = formatBytes(m_analysis->totalPackedBytes);
-                summary[QStringLiteral("unpackedText")] = formatBytes(m_analysis->totalUnpackedBytes);
-                summary[QStringLiteral("deletedCount")] = static_cast<qint64>(m_analysis->deletedPaths.size());
-                std::uint64_t deletedBytes = 0;
-                for (const auto& d : m_analysis->deletedPaths) deletedBytes += d.packedBytes;
-                summary[QStringLiteral("deletedPackedText")] = formatBytes(deletedBytes);
-                summary[QStringLiteral("truncated")] = m_analysis->truncated;
-                summary[QStringLiteral("providerVersion")] = QString::fromStdString(m_analysis->providerVersion);
-                summary[QStringLiteral("elapsedMs")] = static_cast<qint64>(m_analysis->elapsedMs);
-                m_analysisSummary = std::move(summary);
-                rebuildAnalysisRows();
+                m_inventory = std::move(*result);
+                m_pathModel.setInventory(m_inventory->paths);
+                m_pickModel.setInventory(m_inventory->paths);
+                m_largeFileModel.setInventory(m_inventory->paths);
+                syncPathSelectionFromPlan();
+                emit inventoryChanged();
             });
+    }
+
+    QVariantMap HistoryRewriteViewModel::inventorySummary() const
+    {
+        QVariantMap summary;
+        if (!m_inventory) return summary;
+        qint64 files = 0;
+        qint64 deleted = 0;
+        std::uint64_t bytes = 0;
+        for (const auto& p : m_inventory->paths)
+        {
+            if (p.isDirectory) continue;
+            ++files;
+            if (!p.inHead) ++deleted;
+            bytes += p.diskBytes;
+        }
+        summary[QStringLiteral("fileCount")] = files;
+        summary[QStringLiteral("deletedCount")] = deleted;
+        summary[QStringLiteral("sizeText")] = formatBytes(bytes);
+        summary[QStringLiteral("identityCount")] = static_cast<qint64>(m_inventory->identities.size());
+        summary[QStringLiteral("tagCount")] = static_cast<qint64>(m_inventory->tags.size());
+        summary[QStringLiteral("truncated")] = m_inventory->truncated;
+        return summary;
+    }
+
+    QVariantList HistoryRewriteViewModel::identities() const
+    {
+        QVariantList list;
+        if (!m_inventory) return list;
+        for (const auto& id : m_inventory->identities)
+        {
+            QVariantMap item;
+            item[QStringLiteral("name")] = QString::fromStdString(id.name);
+            item[QStringLiteral("email")] = QString::fromStdString(id.email);
+            item[QStringLiteral("commits")] = static_cast<qint64>(id.commits);
+            list.append(std::move(item));
+        }
+        return list;
+    }
+
+    QStringList HistoryRewriteViewModel::tags() const
+    {
+        QStringList list;
+        if (!m_inventory) return list;
+        for (const auto& t : m_inventory->tags) list << QString::fromStdString(t);
+        return list;
     }
 
     void HistoryRewriteViewModel::cancel()
     {
-        if (m_busyTask == QStringLiteral("analyze") || m_busyTask == QStringLiteral("preflight"))
+        if (m_busyTask == QStringLiteral("inventory") || m_busyTask == QStringLiteral("preflight"))
         {
             stopWorker();
             finishTask();
@@ -231,89 +274,9 @@ namespace gf::desktop
         emit stateChanged();
     }
 
-    void HistoryRewriteViewModel::setAnalysisView(const QString& view)
-    {
-        static const QStringList kViews{QStringLiteral("paths"), QStringLiteral("deleted"),
-                                        QStringLiteral("directories"), QStringLiteral("extensions"),
-                                        QStringLiteral("blobs")};
-        if (!kViews.contains(view) || m_analysisView == view) return;
-        m_analysisView = view;
-        rebuildAnalysisRows();
-    }
-
-    void HistoryRewriteViewModel::setAnalysisFilter(const QString& text)
-    {
-        if (m_analysisFilter == text) return;
-        m_analysisFilter = text;
-        rebuildAnalysisRows();
-    }
-
     QString HistoryRewriteViewModel::formatBytes(const std::uint64_t bytes)
     {
         return QLocale().formattedDataSize(static_cast<qint64>(bytes), 1, QLocale::DataSizeTraditionalFormat);
-    }
-
-    void HistoryRewriteViewModel::rebuildAnalysisRows()
-    {
-        m_analysisRows.clear();
-        if (m_analysis)
-        {
-            const QString filter = m_analysisFilter.trimmed().toLower();
-            const auto matches = [&filter](const QString& text)
-            {
-                return filter.isEmpty() || text.toLower().contains(filter);
-            };
-
-            if (m_analysisView == QStringLiteral("blobs"))
-            {
-                for (const auto& b : m_analysis->blobs)
-                {
-                    QStringList paths;
-                    for (const auto& p : b.paths) paths << QString::fromStdString(p);
-                    const QString name = paths.join(QStringLiteral(", "));
-                    if (!matches(name) && !matches(QString::fromStdString(b.objectId))) continue;
-                    QVariantMap row;
-                    row[QStringLiteral("name")] = name;
-                    row[QStringLiteral("paths")] = paths;
-                    row[QStringLiteral("objectId")] = QString::fromStdString(b.objectId);
-                    row[QStringLiteral("packedBytes")] = static_cast<qint64>(b.packedBytes);
-                    row[QStringLiteral("packedText")] = formatBytes(b.packedBytes);
-                    row[QStringLiteral("unpackedText")] = formatBytes(b.unpackedBytes);
-                    row[QStringLiteral("deletedOn")] = QString();
-                    m_analysisRows.append(std::move(row));
-                }
-            }
-            else
-            {
-                const std::vector<plugins::bo::AnalysisSizeEntry>* rows = &m_analysis->paths;
-                if (m_analysisView == QStringLiteral("deleted")) rows = &m_analysis->deletedPaths;
-                else if (m_analysisView == QStringLiteral("directories")) rows = &m_analysis->directories;
-                else if (m_analysisView == QStringLiteral("extensions")) rows = &m_analysis->extensions;
-                for (const auto& r : *rows)
-                {
-                    const QString name = QString::fromStdString(r.name);
-                    if (!matches(name)) continue;
-                    QVariantMap row;
-                    row[QStringLiteral("name")] = name;
-                    row[QStringLiteral("paths")] = QStringList{name};
-                    row[QStringLiteral("objectId")] = QString();
-                    row[QStringLiteral("packedBytes")] = static_cast<qint64>(r.packedBytes);
-                    row[QStringLiteral("packedText")] = formatBytes(r.packedBytes);
-                    row[QStringLiteral("unpackedText")] = formatBytes(r.unpackedBytes);
-                    row[QStringLiteral("deletedOn")] = QString::fromStdString(r.deletedOn);
-                    m_analysisRows.append(std::move(row));
-                }
-            }
-        }
-        emit analysisChanged();
-    }
-
-    bool HistoryRewriteViewModel::copyAnalysisAsMarkdown() const
-    {
-        if (!m_analysis) return false;
-        const std::string md =
-            plugins::bl::HistoryRewriteService::formatAnalysisAsMarkdown(*m_analysis, m_repositoryName.toStdString());
-        return copyTextToClipboard(QString::fromStdString(md));
     }
 
     // ============================================================================================
@@ -370,6 +333,28 @@ namespace gf::desktop
         return static_cast<std::uint64_t>(bytes);
     }
 
+    qint64 HistoryRewriteViewModel::sizeTextToBytes(const QString& text) const
+    {
+        const auto bytes = parseSizeText(text);
+        return bytes ? static_cast<qint64>(*bytes) : -1;
+    }
+
+    QVariantList HistoryRewriteViewModel::previewTagRename(const QString& oldPrefix, const QString& newPrefix) const
+    {
+        QVariantList list;
+        const QString from = oldPrefix.trimmed();
+        const QString to = newPrefix.trimmed();
+        for (const QString& tag : tags())
+        {
+            QVariantMap row;
+            row[QStringLiteral("name")] = tag;
+            const bool matches = (!from.isEmpty() || !to.isEmpty()) && tag.startsWith(from);
+            row[QStringLiteral("renamed")] = matches ? to + tag.mid(from.size()) : QString();
+            list.append(std::move(row));
+        }
+        return list;
+    }
+
     void HistoryRewriteViewModel::setPlanError(const QString& message)
     {
         m_planError = message;
@@ -378,7 +363,9 @@ namespace gf::desktop
 
     bool HistoryRewriteViewModel::commitPlan(plugins::bo::RewritePlan candidate)
     {
-        if (auto valid = plugins::bl::HistoryRewritePlanBuilder::validate(candidate); !valid)
+        // An empty plan is "nothing to do yet", not an error.
+        if (auto valid = plugins::bl::HistoryRewritePlanBuilder::validate(candidate);
+            !candidate.operations.empty() && !valid)
         {
             setPlanError(translateCoreMessage(valid.error().message));
             return false;
@@ -691,26 +678,280 @@ namespace gf::desktop
         return commitPlan(std::move(candidate));
     }
 
-    bool HistoryRewriteViewModel::addAnalysisRowToPlan(const int row)
+    namespace
     {
-        if (row < 0 || row >= m_analysisRows.size()) return false;
-        const QVariantMap item = m_analysisRows.at(row).toMap();
-        const QString name = item.value(QStringLiteral("name")).toString();
-        if (m_analysisView == QStringLiteral("extensions"))
+        [[nodiscard]] QString kindOf(const plugins::bo::RewriteOperation& operation)
         {
-            if (!name.startsWith(QLatin1Char('.')) || name.contains(QLatin1Char('/')))
+            return std::visit(
+                [](const auto& op) -> QString
+                {
+                    using T = std::decay_t<decltype(op)>;
+                    if constexpr (std::is_same_v<T, plugins::bo::RemovePaths>) return QStringLiteral("remove");
+                    else if constexpr (std::is_same_v<T, plugins::bo::KeepOnlyPaths>) return QStringLiteral("keep");
+                    else if constexpr (std::is_same_v<T, plugins::bo::StripBlobsBiggerThan>) return QStringLiteral("strip");
+                    else if constexpr (std::is_same_v<T, plugins::bo::ReplaceText>) return QStringLiteral("replace");
+                    else if constexpr (std::is_same_v<T, plugins::bo::ReplaceMessageText>) return QStringLiteral("messages");
+                    else if constexpr (std::is_same_v<T, plugins::bo::RewriteIdentities>) return QStringLiteral("identities");
+                    else if constexpr (std::is_same_v<T, plugins::bo::ExtractSubdirectory>) return QStringLiteral("extract");
+                    else if constexpr (std::is_same_v<T, plugins::bo::MoveToSubdirectory>) return QStringLiteral("nest");
+                    else if constexpr (std::is_same_v<T, plugins::bo::RenameTags>) return QStringLiteral("tags");
+                    else return QStringLiteral("rename");
+                },
+                operation);
+        }
+
+        [[nodiscard]] QVariantList replacementRows(const std::vector<plugins::bo::TextReplacement>& replacements)
+        {
+            QVariantList rows;
+            for (const auto& r : replacements)
             {
-                setPlanError(tr("Files without an extension cannot be selected by extension."));
-                return false;
+                QVariantMap row;
+                row[QStringLiteral("text")] = maskSecret(QString::fromStdString(r.literal));
+                row[QStringLiteral("replacement")] = r.replacement.empty()
+                    ? QString::fromLatin1(plugins::bo::kDefaultTextReplacement)
+                    : QString::fromStdString(r.replacement);
+                rows.append(std::move(row));
             }
-            return addPathsOperation(false, QStringLiteral("*") + name, true);
+            return rows;
         }
-        if (m_analysisView == QStringLiteral("directories"))
+    } // namespace
+
+    QVariantMap HistoryRewriteViewModel::planState() const
+    {
+        QVariantMap state;
+        QStringList paths;
+        QStringList patterns;
+        QString pathMode;
+        QVariantList replace;
+        QVariantList messages;
+        QVariantList identities;
+        QVariantList renames;
+        for (const auto& operation : m_plan.operations)
         {
-            if (name.isEmpty()) return false;
-            return addPathsOperation(false, name.endsWith(QLatin1Char('/')) ? name : name + QLatin1Char('/'), false);
+            std::visit(
+                [&](const auto& op)
+                {
+                    using T = std::decay_t<decltype(op)>;
+                    if constexpr (std::is_same_v<T, plugins::bo::RemovePaths> || std::is_same_v<T, plugins::bo::KeepOnlyPaths>)
+                    {
+                        pathMode = std::is_same_v<T, plugins::bo::KeepOnlyPaths> ? QStringLiteral("keep") : QStringLiteral("remove");
+                        for (const auto& p : op.patterns)
+                        {
+                            (p.kind == plugins::bo::PathMatchKind::Glob ? patterns : paths) << QString::fromStdString(p.pattern);
+                        }
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::StripBlobsBiggerThan>)
+                    {
+                        state[QStringLiteral("stripBytes")] = static_cast<qint64>(op.bytes);
+                        state[QStringLiteral("stripText")] = formatBytes(op.bytes);
+                        // What the size field shows: a form parseSizeText reads back ("10M", "1536K", "100").
+                        QString input = QString::number(op.bytes);
+                        for (const auto& [unit, factor] : {std::pair{'G', 1ULL << 30}, std::pair{'M', 1ULL << 20}, std::pair{'K', 1ULL << 10}})
+                        {
+                            if (op.bytes >= factor && op.bytes % factor == 0)
+                            {
+                                input = QString::number(op.bytes / factor) + QLatin1Char(unit);
+                                break;
+                            }
+                        }
+                        state[QStringLiteral("stripInput")] = input;
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::ReplaceText>) replace = replacementRows(op.replacements);
+                    else if constexpr (std::is_same_v<T, plugins::bo::ReplaceMessageText>) messages = replacementRows(op.replacements);
+                    else if constexpr (std::is_same_v<T, plugins::bo::RewriteIdentities>)
+                    {
+                        for (const auto& m : op.mappings)
+                        {
+                            QVariantMap row;
+                            row[QStringLiteral("oldName")] = QString::fromStdString(m.oldName);
+                            row[QStringLiteral("oldEmail")] = QString::fromStdString(m.oldEmail);
+                            row[QStringLiteral("newName")] = QString::fromStdString(m.newName);
+                            row[QStringLiteral("newEmail")] = QString::fromStdString(m.newEmail);
+                            identities.append(std::move(row));
+                        }
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::ExtractSubdirectory>)
+                        state[QStringLiteral("extract")] = QString::fromStdString(op.directory);
+                    else if constexpr (std::is_same_v<T, plugins::bo::MoveToSubdirectory>)
+                        state[QStringLiteral("nest")] = QString::fromStdString(op.directory);
+                    else if constexpr (std::is_same_v<T, plugins::bo::RenameTags>)
+                    {
+                        state[QStringLiteral("tagOld")] = QString::fromStdString(op.oldPrefix);
+                        state[QStringLiteral("tagNew")] = QString::fromStdString(op.newPrefix);
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::RenamePath>)
+                    {
+                        QVariantMap row;
+                        row[QStringLiteral("from")] = QString::fromStdString(op.from);
+                        row[QStringLiteral("to")] = QString::fromStdString(op.to);
+                        renames.append(std::move(row));
+                    }
+                },
+                operation);
         }
-        return addPathsOperation(false, item.value(QStringLiteral("paths")).toStringList().join(QLatin1Char('\n')), false);
+        state[QStringLiteral("pathMode")] = pathMode;
+        state[QStringLiteral("paths")] = paths;
+        state[QStringLiteral("patterns")] = patterns;
+        state[QStringLiteral("replace")] = replace;
+        state[QStringLiteral("messages")] = messages;
+        state[QStringLiteral("identities")] = identities;
+        state[QStringLiteral("renames")] = renames;
+
+        // Badges of the sections.
+        QVariantMap counts;
+        counts[QStringLiteral("files")] = static_cast<int>(paths.size() + patterns.size());
+        counts[QStringLiteral("large")] = state.contains(QStringLiteral("stripBytes")) ? 1 : 0;
+        counts[QStringLiteral("text")] = static_cast<int>(replace.size());
+        counts[QStringLiteral("messages")] = static_cast<int>(messages.size());
+        counts[QStringLiteral("authors")] = static_cast<int>(identities.size());
+        counts[QStringLiteral("structure")] = static_cast<int>(renames.size()) + (state.contains(QStringLiteral("extract")) ? 1 : 0)
+            + (state.contains(QStringLiteral("nest")) ? 1 : 0);
+        counts[QStringLiteral("tags")] = state.contains(QStringLiteral("tagOld")) ? 1 : 0;
+        state[QStringLiteral("counts")] = counts;
+        return state;
+    }
+
+    void HistoryRewriteViewModel::syncPathSelectionFromPlan()
+    {
+        QStringList literals;
+        for (const auto& operation : m_plan.operations)
+        {
+            const std::vector<plugins::bo::PathPattern>* patterns = nullptr;
+            if (const auto* remove = std::get_if<plugins::bo::RemovePaths>(&operation)) patterns = &remove->patterns;
+            else if (const auto* keep = std::get_if<plugins::bo::KeepOnlyPaths>(&operation)) patterns = &keep->patterns;
+            if (patterns == nullptr) continue;
+            for (const auto& p : *patterns)
+            {
+                if (p.kind == plugins::bo::PathMatchKind::Literal) literals << QString::fromStdString(p.pattern);
+            }
+        }
+        m_pathModel.selectPaths(literals);
+    }
+
+    bool HistoryRewriteViewModel::applyPathSelection(const bool keepOnly, const QString& patternLines)
+    {
+        std::vector<plugins::bo::PathPattern> patterns;
+        // Literal paths the picker does not know (a truncated inventory) stay in the plan.
+        for (const auto& operation : m_plan.operations)
+        {
+            const std::vector<plugins::bo::PathPattern>* current = nullptr;
+            if (const auto* remove = std::get_if<plugins::bo::RemovePaths>(&operation)) current = &remove->patterns;
+            else if (const auto* keep = std::get_if<plugins::bo::KeepOnlyPaths>(&operation)) current = &keep->patterns;
+            if (current == nullptr) continue;
+            for (const auto& p : *current)
+            {
+                if (p.kind == plugins::bo::PathMatchKind::Literal && !m_pathModel.contains(QString::fromStdString(p.pattern)))
+                    patterns.push_back(p);
+            }
+        }
+        for (const QString& path : m_pathModel.selectedPaths())
+        {
+            patterns.push_back({plugins::bo::PathMatchKind::Literal, path.toStdString()});
+        }
+        for (const QString& line : nonEmptyLines(patternLines))
+        {
+            plugins::bo::PathPattern pattern{plugins::bo::PathMatchKind::Glob, line.trimmed().toStdString()};
+            if (std::ranges::find(patterns, pattern) == patterns.end()) patterns.push_back(std::move(pattern));
+        }
+
+        auto candidate = m_plan;
+        std::size_t position = 0;
+        for (std::size_t i = 0; i < candidate.operations.size(); ++i)
+        {
+            const auto kind = kindOf(candidate.operations[i]);
+            if (kind == QStringLiteral("remove") || kind == QStringLiteral("keep"))
+            {
+                position = i;
+                candidate.operations.erase(candidate.operations.begin() + static_cast<std::ptrdiff_t>(i));
+                break;
+            }
+        }
+        if (!patterns.empty())
+        {
+            plugins::bo::RewriteOperation operation = keepOnly
+                ? plugins::bo::RewriteOperation{plugins::bo::KeepOnlyPaths{std::move(patterns)}}
+                : plugins::bo::RewriteOperation{plugins::bo::RemovePaths{std::move(patterns)}};
+            candidate.operations.insert(candidate.operations.begin() + static_cast<std::ptrdiff_t>(position), std::move(operation));
+        }
+        if (commitPlan(std::move(candidate))) return true;
+        // Refused (e.g. together with "extract folder"): the picker goes back to what the plan holds.
+        syncPathSelectionFromPlan();
+        return false;
+    }
+
+    bool HistoryRewriteViewModel::setLargeFileLimit(const QString& sizeText)
+    {
+        if (sizeText.trimmed().isEmpty())
+        {
+            removeOperationKind(QStringLiteral("strip"));
+            return true;
+        }
+        return setStripBlobsBiggerThan(sizeText);
+    }
+
+    void HistoryRewriteViewModel::removeReplaceText(const int index)
+    {
+        auto candidate = m_plan;
+        for (auto it = candidate.operations.begin(); it != candidate.operations.end(); ++it)
+        {
+            auto* replace = std::get_if<plugins::bo::ReplaceText>(&*it);
+            if (replace == nullptr || index < 0 || static_cast<std::size_t>(index) >= replace->replacements.size()) continue;
+            replace->replacements.erase(replace->replacements.begin() + index);
+            if (replace->replacements.empty()) candidate.operations.erase(it);
+            commitPlan(std::move(candidate));
+            return;
+        }
+    }
+
+    void HistoryRewriteViewModel::removeMessageReplacement(const int index)
+    {
+        auto candidate = m_plan;
+        for (auto it = candidate.operations.begin(); it != candidate.operations.end(); ++it)
+        {
+            auto* replace = std::get_if<plugins::bo::ReplaceMessageText>(&*it);
+            if (replace == nullptr || index < 0 || static_cast<std::size_t>(index) >= replace->replacements.size()) continue;
+            replace->replacements.erase(replace->replacements.begin() + index);
+            if (replace->replacements.empty()) candidate.operations.erase(it);
+            commitPlan(std::move(candidate));
+            return;
+        }
+    }
+
+    void HistoryRewriteViewModel::removeIdentityMapping(const int index)
+    {
+        auto candidate = m_plan;
+        for (auto it = candidate.operations.begin(); it != candidate.operations.end(); ++it)
+        {
+            auto* ids = std::get_if<plugins::bo::RewriteIdentities>(&*it);
+            if (ids == nullptr || index < 0 || static_cast<std::size_t>(index) >= ids->mappings.size()) continue;
+            ids->mappings.erase(ids->mappings.begin() + index);
+            if (ids->mappings.empty()) candidate.operations.erase(it);
+            commitPlan(std::move(candidate));
+            return;
+        }
+    }
+
+    void HistoryRewriteViewModel::removeRenamePath(const int index)
+    {
+        int seen = 0;
+        for (std::size_t i = 0; i < m_plan.operations.size(); ++i)
+        {
+            if (!std::holds_alternative<plugins::bo::RenamePath>(m_plan.operations[i])) continue;
+            if (seen++ == index)
+            {
+                removePlanOperation(static_cast<int>(i));
+                return;
+            }
+        }
+    }
+
+    void HistoryRewriteViewModel::removeOperationKind(const QString& kind)
+    {
+        auto candidate = m_plan;
+        std::erase_if(candidate.operations, [&kind](const auto& op) { return kindOf(op) == kind; });
+        if (candidate.operations.size() == m_plan.operations.size()) return;
+        commitPlan(std::move(candidate));
+        if (kind == QStringLiteral("remove") || kind == QStringLiteral("keep")) syncPathSelectionFromPlan();
     }
 
     void HistoryRewriteViewModel::removePlanOperation(const int index)
@@ -719,6 +960,7 @@ namespace gf::desktop
         m_plan.operations.erase(m_plan.operations.begin() + index);
         m_planError.clear();
         m_preflight.reset();
+        syncPathSelectionFromPlan();
         emit planChanged();
         emit reviewChanged();
     }
@@ -728,14 +970,15 @@ namespace gf::desktop
         m_plan = {};
         m_planError.clear();
         m_preflight.reset();
+        syncPathSelectionFromPlan();
         emit planChanged();
         emit reviewChanged();
     }
 
     void HistoryRewriteViewModel::setPage(const QString& page)
     {
-        static const QStringList kPages{QStringLiteral("analysis"), QStringLiteral("plan"), QStringLiteral("review"),
-                                        QStringLiteral("done"), QStringLiteral("backups")};
+        static const QStringList kPages{QStringLiteral("plan"), QStringLiteral("review"), QStringLiteral("done"),
+                                        QStringLiteral("backups")};
         if (isBusy() || !kPages.contains(page) || m_page == page) return;
         if (page == QStringLiteral("review") && !hasPlan()) return;
         if (page == QStringLiteral("done") && !m_outcome) return;
@@ -861,14 +1104,12 @@ namespace gf::desktop
                     return std::holds_alternative<plugins::bo::ReplaceText>(op);
                 });
                 m_rewriteSummary = std::move(summary);
-                // The analysis and the review describe the old history.
-                m_analysis.reset();
-                m_analysisSummary.clear();
-                m_analysisRows.clear();
+                // The inventory and the review describe the old history.
                 m_preflight.reset();
                 m_plan = {};
+                resetInventory();
                 m_page = QStringLiteral("done");
-                emit analysisChanged();
+                emit inventoryChanged();
                 emit planChanged();
                 emit reviewChanged();
                 emit rewriteChanged();
@@ -1031,11 +1272,9 @@ namespace gf::desktop
                 m_outcome.reset();
                 m_rewriteSummary.clear();
                 m_pushResults.clear();
-                m_analysis.reset();
-                m_analysisSummary.clear();
-                m_analysisRows.clear();
+                resetInventory();
                 m_rewriteSummary[QStringLiteral("restored")] = true;
-                emit analysisChanged();
+                emit inventoryChanged();
                 emit rewriteChanged();
             });
     }
@@ -1076,6 +1315,7 @@ namespace gf::desktop
         {
             ok = addPathsOperation(false, filePath, false);
         }
+        syncPathSelectionFromPlan();
         m_page = QStringLiteral("plan");
         m_errorMessage.clear();
         emit stateChanged();

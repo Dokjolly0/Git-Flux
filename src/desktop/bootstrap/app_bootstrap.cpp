@@ -319,6 +319,8 @@ namespace gf::desktop
                                                     "Model provided by BranchManagerViewModel");
         qmlRegisterUncreatableType<CommitHistoryListModel>("GitFlux.Desktop", 1, 0, "CommitHistoryListModel",
                                                            "Model provided by BranchManagerViewModel");
+        qmlRegisterUncreatableType<HistoryPathListModel>("GitFlux.Desktop", 1, 0, "HistoryPathListModel",
+                                                         "Model provided by HistoryRewriteViewModel");
 
         qmlRegisterUncreatableType<HomeHubViewModel>("GitFlux.Desktop", 1, 0, "HomeHubViewModel",
                                                      "ViewModel managed by bootstrap");

@@ -4,6 +4,7 @@
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/theme/theme_palette.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/qml_window_test_support.hpp"
@@ -19,7 +20,9 @@
 #include <QQuickWindow>
 #include <QTest>
 
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -764,4 +767,66 @@ TEST_CASE("The shortcut cheat sheet lists the keys and leads to their settings",
     CHECK_FALSE(sheet->property("visible").toBool());
     CHECK(modal->property("visible").toBool());
     CHECK(modal->property("currentArea").toInt() == 4); // shortcuts
+}
+
+TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review", "[unit][plugins][qml][history]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto repo = std::filesystem::temp_directory_path() / "gf_history_modal_qml_test";
+    std::filesystem::remove_all(repo);
+    std::filesystem::create_directories(repo / "logs");
+    std::ofstream(repo / "logs" / "a.log") << "a\n";
+    std::ofstream(repo / "secret.env") << "TOKEN=1\n";
+    std::ofstream(repo / "README.md") << "readme\n";
+    const std::string git = "git -C \"" + repo.string() + "\" -c user.name=T -c user.email=t@x -c commit.gpgsign=false ";
+    REQUIRE(std::system((git + "init -q -b main").c_str()) == 0);
+    REQUIRE(std::system((git + "add -A").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m one").c_str()) == 0);
+
+    auto& vm = fx.bootstrap.historyRewriteViewModel();
+    const QString path = QString::fromStdString((qmlViewsDir() / "HistoryRewriteModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("historyRewriteVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    QMetaObject::invokeMethod(modal.get(), "openForRepository", Q_ARG(QVariant, QString::fromStdString(repo.string())),
+                              Q_ARG(QVariant, QStringLiteral("gf_history_modal_qml_test")));
+    // The inventory is read on open.
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasInventory() && !vm.isBusy(); }, 10000));
+
+    QQuickItem* list = nullptr;
+    QQuickItem* row = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        list = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyPathList"));
+        if (list == nullptr || !list->isVisible()) return false;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        return row != nullptr && row->width() > 0;
+    }));
+    CHECK(list->property("count").toInt() == 4); // logs/, logs/a.log, README.md, secret.env (case-insensitive)
+
+    // Clicking the "logs" folder puts it in the plan.
+    const QPointF center = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, center.toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasPlan(); }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/")});
+    auto* nav = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNav_files"));
+    REQUIRE(nav != nullptr);
+    CHECK(nav->property("badgeText").toString() == QStringLiteral("1"));
+
+    // Review runs the preflight checks.
+    auto* next = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNextButton"));
+    REQUIRE(next != nullptr);
+    QMetaObject::invokeMethod(next, "clicked");
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.page() == QStringLiteral("review") && vm.hasPreflight(); }, 10000));
+    CHECK(vm.canRewrite());
+
+    modal.reset();
+    std::filesystem::remove_all(repo);
 }

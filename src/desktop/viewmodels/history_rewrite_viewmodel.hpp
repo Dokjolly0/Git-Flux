@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
+#include "desktop/viewmodels/history_path_list_model.hpp"
 
 #include <QElapsedTimer>
 #include <QMetaObject>
@@ -34,18 +35,26 @@ namespace gf::desktop
         Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
         Q_PROPERTY(bool missingBinaryError READ missingBinaryError NOTIFY stateChanged)
 
-        Q_PROPERTY(bool hasAnalysis READ hasAnalysis NOTIFY analysisChanged)
-        Q_PROPERTY(QVariantMap analysisSummary READ analysisSummary NOTIFY analysisChanged)
-        Q_PROPERTY(QString analysisView READ analysisView NOTIFY analysisChanged)
-        Q_PROPERTY(QString analysisFilter READ analysisFilter NOTIFY analysisChanged)
-        Q_PROPERTY(QVariantList analysisRows READ analysisRows NOTIFY analysisChanged)
+        /// What the history contains (read with git): pick paths, identities and tags from it.
+        Q_PROPERTY(bool hasInventory READ hasInventory NOTIFY inventoryChanged)
+        Q_PROPERTY(QVariantMap inventorySummary READ inventorySummary NOTIFY inventoryChanged)
+        /// Remove / keep only: multiple selection, kept in sync with the plan.
+        Q_PROPERTY(gf::desktop::HistoryPathListModel* pathModel READ pathModel CONSTANT)
+        /// Pick one path or folder (extract, rename).
+        Q_PROPERTY(gf::desktop::HistoryPathListModel* pickModel READ pickModel CONSTANT)
+        /// Files a size limit would remove (preview).
+        Q_PROPERTY(gf::desktop::HistoryPathListModel* largeFileModel READ largeFileModel CONSTANT)
+        Q_PROPERTY(QVariantList identities READ identities NOTIFY inventoryChanged)
+        Q_PROPERTY(QStringList tags READ tags NOTIFY inventoryChanged)
 
-        /// "analysis" | "plan" | "review" | "done" | "backups"
+        /// "plan" | "review" | "done" | "backups"
         Q_PROPERTY(QString page READ page NOTIFY stateChanged)
 
         Q_PROPERTY(QVariantList planOperations READ planOperations NOTIFY planChanged)
         Q_PROPERTY(bool hasPlan READ hasPlan NOTIFY planChanged)
         Q_PROPERTY(QString planError READ planError NOTIFY planChanged)
+        /// The plan, as the editors show it: kind -> values (see planState()).
+        Q_PROPERTY(QVariantMap planState READ planState NOTIFY planChanged)
 
         Q_PROPERTY(bool hasPreflight READ hasPreflight NOTIFY reviewChanged)
         Q_PROPERTY(QVariantList preflightBlockers READ preflightBlockers NOTIFY reviewChanged)
@@ -74,16 +83,19 @@ namespace gf::desktop
         [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
         [[nodiscard]] bool missingBinaryError() const noexcept { return m_missingBinaryError; }
 
-        [[nodiscard]] bool hasAnalysis() const noexcept { return m_analysis.has_value(); }
-        [[nodiscard]] QVariantMap analysisSummary() const { return m_analysisSummary; }
-        [[nodiscard]] QString analysisView() const { return m_analysisView; }
-        [[nodiscard]] QString analysisFilter() const { return m_analysisFilter; }
-        [[nodiscard]] QVariantList analysisRows() const { return m_analysisRows; }
+        [[nodiscard]] bool hasInventory() const noexcept { return m_inventory.has_value(); }
+        [[nodiscard]] QVariantMap inventorySummary() const;
+        [[nodiscard]] HistoryPathListModel* pathModel() noexcept { return &m_pathModel; }
+        [[nodiscard]] HistoryPathListModel* pickModel() noexcept { return &m_pickModel; }
+        [[nodiscard]] HistoryPathListModel* largeFileModel() noexcept { return &m_largeFileModel; }
+        [[nodiscard]] QVariantList identities() const;
+        [[nodiscard]] QStringList tags() const;
 
         [[nodiscard]] QString page() const { return m_page; }
         [[nodiscard]] QVariantList planOperations() const;
         [[nodiscard]] bool hasPlan() const noexcept { return !m_plan.operations.empty(); }
         [[nodiscard]] QString planError() const { return m_planError; }
+        [[nodiscard]] QVariantMap planState() const;
 
         [[nodiscard]] bool hasPreflight() const noexcept { return m_preflight.has_value(); }
         [[nodiscard]] QVariantList preflightBlockers() const;
@@ -104,14 +116,11 @@ namespace gf::desktop
 
         /// Selects the repository; resets everything when it changes.
         Q_INVOKABLE void prepareRepository(const QString& repoPath, const QString& repoName);
-        Q_INVOKABLE void analyze();
-        /// Stops the running task (analysis only: a rewrite cannot be interrupted half-way).
+        /// Reads the inventory of the history (paths, identities, tags) for the pickers.
+        Q_INVOKABLE void loadInventory();
+        /// Stops the running task (inventory and checks; a rewrite cannot be interrupted half-way).
         Q_INVOKABLE void cancel();
         Q_INVOKABLE void clearError();
-        /// "paths" | "deleted" | "directories" | "extensions" | "blobs"
-        Q_INVOKABLE void setAnalysisView(const QString& view);
-        Q_INVOKABLE void setAnalysisFilter(const QString& text);
-        Q_INVOKABLE bool copyAnalysisAsMarkdown() const;
 
         /// Back/forward navigation between pages (ignored while busy). "review" also runs the preflight.
         Q_INVOKABLE void setPage(const QString& page);
@@ -134,8 +143,18 @@ namespace gf::desktop
         /// Moves everything into `directory`.
         Q_INVOKABLE bool setMoveToSubdirectory(const QString& directory);
         Q_INVOKABLE bool setTagRename(const QString& oldPrefix, const QString& newPrefix);
-        /// Adds the row of the current analysis view to the "remove paths" operation.
-        Q_INVOKABLE bool addAnalysisRowToPlan(int row);
+        /// Sets the remove / keep-only operation from the selection of pathModel plus patterns (one per line).
+        /// Nothing selected and no pattern = no such operation.
+        Q_INVOKABLE bool applyPathSelection(bool keepOnly, const QString& patternLines);
+        /// Size limit for --strip-blobs-bigger-than; empty text = no limit.
+        Q_INVOKABLE bool setLargeFileLimit(const QString& sizeText);
+        Q_INVOKABLE void removeReplaceText(int index);
+        Q_INVOKABLE void removeMessageReplacement(int index);
+        Q_INVOKABLE void removeIdentityMapping(int index);
+        Q_INVOKABLE void removeRenamePath(int index);
+        /// Removes the operation of one kind ("remove", "keep", "strip", "replace", "messages", "identities",
+        /// "extract", "nest", "tags", "rename").
+        Q_INVOKABLE void removeOperationKind(const QString& kind);
         Q_INVOKABLE void removePlanOperation(int index);
         Q_INVOKABLE void clearPlan();
 
@@ -155,6 +174,10 @@ namespace gf::desktop
         bool planFromSecretFinding(const QString& repoPath, const QString& repoName,
                                    const QString& filePath, const std::string& rawSecret);
 
+        /// parseSizeText for QML: bytes, or -1 when the text is not a size.
+        Q_INVOKABLE qint64 sizeTextToBytes(const QString& text) const;
+        /// "v1.0" with the tag prefix `oldPrefix` replaced by `newPrefix` ("" when it does not start with it).
+        Q_INVOKABLE QVariantList previewTagRename(const QString& oldPrefix, const QString& newPrefix) const;
         [[nodiscard]] static std::optional<std::uint64_t> parseSizeText(const QString& text);
 
         [[nodiscard]] static QString formatBytes(std::uint64_t bytes);
@@ -162,7 +185,7 @@ namespace gf::desktop
     signals:
         void stateChanged();
         void progressChanged();
-        void analysisChanged();
+        void inventoryChanged();
         void planChanged();
         void reviewChanged();
         void rewriteChanged();
@@ -180,7 +203,8 @@ namespace gf::desktop
 
         void finishTask();
         void setError(const plugins::bo::PluginError& error);
-        void rebuildAnalysisRows();
+        void syncPathSelectionFromPlan();
+        void resetInventory();
         void setPlanError(const QString& message);
         bool commitPlan(plugins::bo::RewritePlan candidate);
         [[nodiscard]] bool confirmationMatches(const QString& typed);
@@ -195,13 +219,12 @@ namespace gf::desktop
         QString m_errorMessage;
         bool m_missingBinaryError = false;
 
-        std::optional<plugins::bo::RepoAnalysisReport> m_analysis;
-        QVariantMap m_analysisSummary;
-        QString m_analysisView = QStringLiteral("paths");
-        QString m_analysisFilter;
-        QVariantList m_analysisRows;
+        std::optional<plugins::bo::HistoryInventory> m_inventory;
+        HistoryPathListModel m_pathModel;
+        HistoryPathListModel m_pickModel;
+        HistoryPathListModel m_largeFileModel;
 
-        QString m_page = QStringLiteral("analysis");
+        QString m_page = QStringLiteral("plan");
         plugins::bo::RewritePlan m_plan;
         QString m_planError;
         std::optional<plugins::bo::RewritePreflight> m_preflight;

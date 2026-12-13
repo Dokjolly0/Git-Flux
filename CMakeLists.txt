@@ -310,6 +310,7 @@ if (GF_BUILD_DESKTOP)
     # MVVM ViewModels and Desktop Composition Root
     add_library(gf_desktop_viewmodels STATIC
             src/desktop/viewmodels/repository_list_model.cpp
+            src/desktop/viewmodels/history_path_list_model.cpp
             src/desktop/viewmodels/group_list_model.cpp
             src/desktop/viewmodels/workspace_list_model.cpp
             src/desktop/viewmodels/diff_line_list_model.cpp
