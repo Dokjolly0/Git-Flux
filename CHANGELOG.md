@@ -8,8 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - **History Cleanup with git-filter-repo**, the fifth official plugin (*Plugins → History Cleanup...*):
-  - **Analyze** the whole history without changing it: largest paths, files deleted long ago that still take space,
-    directories, extensions and blobs; any entry can be sent to the cleanup plan. *Copy Markdown* for the report.
+  - **Pick instead of typing:** every path the history ever had, including files deleted long ago that still take
+    space, is listed with its size, as a searchable list or a tree; checking a folder covers its content. Authors and
+    tags are picked from the history too, and a size limit previews the files it would remove. Laid out like Settings,
+    one sidebar entry per kind of change.
   - **Plan** with typed operations only: remove files or folders, keep only some of them, remove big files, replace
     text in files or in commit messages (secrets are always shown masked), fix author names and emails, move a file or
     folder, keep one folder as the new root, move everything into a folder, rename tags.

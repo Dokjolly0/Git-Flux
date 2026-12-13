@@ -75,8 +75,8 @@
       safe in-repo `CHANGELOG.md` export.
     - **ripgrep (`Ctrl+Shift+F`):** Full-text and regex code search across the active repository or all open workspace
       tabs.
-    - **git-filter-repo (History Cleanup):** Analyze what weighs on the history, then remove files, big blobs or leaked
-      secrets from every commit with a typed plan, preflight checks, an automatic verified backup with rollback, and a
+    - **git-filter-repo (History Cleanup):** Pick from every path, author and tag the history ever had, then remove
+      files, big blobs or leaked secrets from every commit with a typed plan, preflight checks, an automatic verified backup with rollback, and a
       lease-protected force push. Needs Python 3 (not bundled).
 - **💻 Integrated Terminal:**
     - Multi-tab native terminal docked per repository with shell-aware command completion, `PATH` executable discovery,
