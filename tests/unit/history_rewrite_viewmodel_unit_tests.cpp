@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/gitignore_matcher.hpp"
+#include "core/modules/plugins/bl/history_cleanup_presets.hpp"
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
@@ -226,6 +228,7 @@ TEST_CASE("HistoryPathListModel lists, filters, nests and selects history paths"
     model.setDirectoriesOnly(false);
 
     // Large-file preview: only files bigger than the limit, biggest first.
+    model.setSortMode(QStringLiteral("blob"));
     model.setMinBlobBytes(12);
     REQUIRE(model.rowCount() == 3);
     CHECK(at(0, HistoryPathListModel::PathRole).toString() == QStringLiteral("assets/video.bin"));
@@ -734,4 +737,300 @@ TEST_CASE("HistoryPathListModel counts the selected files the search hides", "[v
     CHECK(model.hiddenSelectedFileCount() == 2);
     model.setFilterText({});
     CHECK(model.hiddenSelectedFileCount() == 0);
+}
+
+namespace
+{
+    HistoryPathEntry filterEntry(std::string path, const bool dir, const bool inHead, const std::uint64_t bytes,
+                                 const std::uint32_t files = 1, std::vector<std::uint32_t> authors = {})
+    {
+        return HistoryPathEntry{.path = std::move(path), .isDirectory = dir, .inHead = inHead, .versions = 1,
+                                .fileCount = files, .diskBytes = bytes, .maxBlobBytes = bytes, .authors = std::move(authors)};
+    }
+
+    // app/ (in HEAD, one deleted file), build/ (gone), README.md
+    std::vector<HistoryPathEntry> filterInventory()
+    {
+        return {
+            filterEntry("app", true, true, 1110, 3),
+            filterEntry("app/__pycache__", true, false, 100, 1),
+            filterEntry("app/__pycache__/m.pyc", false, false, 100, 1, {1}),
+            filterEntry("app/main.py", false, true, 10, 1, {0}),
+            filterEntry("app/old.py", false, false, 1000, 1, {0, 1}),
+            filterEntry("build", true, false, 5000, 2),
+            filterEntry("build/out.dll", false, false, 4000, 1, {1}),
+            filterEntry("build/out.pdb", false, false, 1000, 1, {1}),
+            filterEntry("README.md", false, true, 5, 1, {0}),
+        };
+    }
+
+    int rowOfPath(const HistoryPathListModel& model, const QString& path)
+    {
+        for (int r = 0; r < model.rowCount(); ++r)
+            if (model.data(model.index(r), HistoryPathListModel::PathRole).toString() == path) return r;
+        return -1;
+    }
+} // namespace
+
+TEST_CASE("HistoryPathListModel filters by status, type, size and author", "[viewmodel][plugins][history][paths][filters]")
+{
+    gf::tests::ensureQtApp();
+    HistoryPathListModel model;
+    model.setInventory(filterInventory());
+    CHECK_FALSE(model.filtersActive());
+    CHECK(model.visibleFileCount() == 6);
+
+    // Folders know how many of their files are gone.
+    const auto at = [&model](const QString& path, const int role)
+    {
+        const int row = rowOfPath(model, path);
+        REQUIRE(row >= 0);
+        return model.data(model.index(row), role);
+    };
+    CHECK(at(QStringLiteral("app"), HistoryPathListModel::DeletedFileCountRole).toInt() == 2);
+    CHECK(at(QStringLiteral("build"), HistoryPathListModel::DeletedFileCountRole).toInt() == 2);
+    CHECK(at(QStringLiteral("README.md"), HistoryPathListModel::DeletedFileCountRole).toInt() == 0);
+    CHECK(at(QStringLiteral("app/main.py"), HistoryPathListModel::TypeRole).toString() == QStringLiteral("python"));
+    CHECK(at(QStringLiteral("app"), HistoryPathListModel::MatchCountRole).toInt() == -1);
+
+    // Only what is gone from HEAD: gone folders and deleted files.
+    model.setStatusFilter(QStringLiteral("historyOnly"));
+    CHECK(model.filtersActive());
+    CHECK(model.activeFilterCount() == 1);
+    CHECK(model.visibleFileCount() == 4);
+    CHECK(rowOfPath(model, QStringLiteral("app")) < 0);
+    CHECK(rowOfPath(model, QStringLiteral("build")) >= 0);
+    CHECK(rowOfPath(model, QStringLiteral("app/old.py")) >= 0);
+
+    // In the tree the folders leading to matches stay, closed, with the number of matches.
+    model.setViewMode(QStringLiteral("tree"));
+    REQUIRE(model.rowCount() == 2); // app, build
+    CHECK(at(QStringLiteral("app"), HistoryPathListModel::MatchCountRole).toInt() == 2);
+    model.toggleExpanded(0);
+    CHECK(model.rowCount() == 4); // app, app/__pycache__, app/old.py, build
+    model.setViewMode(QStringLiteral("flat"));
+
+    // Types: files only, any of the chosen types.
+    model.setStatusFilter(QStringLiteral("all"));
+    model.toggleType(QStringLiteral("compiled"));
+    CHECK(model.typeFilter() == QStringList{QStringLiteral("compiled")});
+    CHECK(model.visibleFileCount() == 3); // m.pyc, out.dll, out.pdb
+    model.toggleType(QStringLiteral("python"));
+    CHECK(model.visibleFileCount() == 5);
+    model.setTypeFilter({});
+
+    // Size: the biggest version.
+    model.setMinBlobBytes(999);
+    CHECK(model.visibleFileCount() == 3); // old.py, out.dll, out.pdb
+    model.setMinBlobBytes(0);
+
+    // Authors: files changed by any of them.
+    model.toggleAuthor(0);
+    CHECK(model.visibleFileCount() == 3); // main.py, old.py, README.md
+    model.setStatusFilter(QStringLiteral("historyOnly"));
+    CHECK(model.visibleFileCount() == 1); // old.py
+    CHECK(model.activeFilterCount() == 2);
+    model.clearFilters();
+    CHECK_FALSE(model.filtersActive());
+    CHECK(model.visibleFileCount() == 6);
+
+    // Types present, biggest first.
+    const auto types = model.availableTypes();
+    REQUIRE(types.size() == 3);
+    CHECK(types.at(0).toMap().value(QStringLiteral("key")).toString() == QStringLiteral("compiled"));
+    CHECK(types.at(0).toMap().value(QStringLiteral("fileCount")).toInt() == 3);
+}
+
+TEST_CASE("HistoryPathListModel selects and unselects what the filters show", "[viewmodel][plugins][history][paths][filters]")
+{
+    gf::tests::ensureQtApp();
+    HistoryPathListModel model;
+    model.setInventory(filterInventory());
+
+    model.setStatusFilter(QStringLiteral("historyOnly"));
+    model.selectVisible();
+    // Whole folders become folders; the deleted file of app/ stays a file.
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("app/__pycache__/"), QStringLiteral("app/old.py"), QStringLiteral("build/")});
+    CHECK(model.selectedFileCount() == 4);
+    CHECK(model.hiddenSelectedFileCount() == 0);
+
+    model.setStatusFilter(QStringLiteral("inHead"));
+    CHECK(model.hiddenSelectedFileCount() == 4);
+    model.setStatusFilter(QStringLiteral("all"));
+
+    // Unselecting the .pdb splits build/.
+    model.setFilterText(QStringLiteral(".pdb"));
+    model.unselectVisible();
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("app/__pycache__/"), QStringLiteral("app/old.py"), QStringLiteral("build/out.dll")});
+    model.setFilterText({});
+
+    // Everything: the folders themselves.
+    model.selectVisible();
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("app/"), QStringLiteral("build/"), QStringLiteral("README.md")});
+    model.unselectVisible();
+    CHECK(model.selectedCount() == 0);
+}
+
+TEST_CASE("HistoryPathListModel shows and edits another model's selection", "[viewmodel][plugins][history][paths][selection]")
+{
+    gf::tests::ensureQtApp();
+    HistoryPathListModel files;
+    HistoryPathListModel large;
+    files.setInventory(filterInventory());
+    large.setInventory(filterInventory());
+    large.setSortMode(QStringLiteral("blob"));
+    large.setMinBlobBytes(999);
+    large.shareSelectionWith(&files);
+    QSignalSpy largeSelection(&large, &HistoryPathListModel::selectionChanged);
+
+    REQUIRE(large.rowCount() == 3);
+    CHECK(large.data(large.index(0), HistoryPathListModel::PathRole).toString() == QStringLiteral("build/out.dll"));
+    large.toggleChecked(0);
+    CHECK(files.selectedPaths() == QStringList{QStringLiteral("build/out.dll")});
+    CHECK(large.selectedPaths() == files.selectedPaths());
+    CHECK(largeSelection.count() >= 1);
+
+    // A folder picked in the file list checks its large files.
+    files.toggleChecked(rowOfPath(files, QStringLiteral("build"))); // partly selected: clears
+    files.toggleChecked(rowOfPath(files, QStringLiteral("build")));
+    CHECK(files.selectedPaths() == QStringList{QStringLiteral("build/")});
+    CHECK(large.data(large.index(rowOfPath(large, QStringLiteral("build/out.pdb"))), HistoryPathListModel::CheckStateRole).toInt() == 1);
+
+    // Unchecking a large file keeps the rest of the folder.
+    large.toggleChecked(rowOfPath(large, QStringLiteral("build/out.dll")));
+    CHECK(files.selectedPaths() == QStringList{QStringLiteral("build/out.pdb")});
+    large.clearSelection();
+    CHECK(files.selectedCount() == 0);
+
+    large.shareSelectionWith(nullptr);
+    large.toggleChecked(0);
+    CHECK(files.selectedCount() == 0);
+    CHECK(large.selectedCount() == 1);
+}
+
+TEST_CASE("HistoryPathListModel matches presets and selects their safe files", "[viewmodel][plugins][history][paths][presets]")
+{
+    gf::tests::ensureQtApp();
+    HistoryPathListModel model;
+    model.setInventory(filterInventory());
+
+    gf::plugins::bl::GitignoreMatcher matcher;
+    matcher.addLine("__pycache__/");
+    matcher.addLine("build/", {}, 1); // to review
+    const auto match = model.matchPreset(matcher);
+    CHECK(match.safeFiles == 1);
+    CHECK(match.reviewFiles == 2);
+    CHECK(match.safeBytes == 100);
+    CHECK(match.reviewBytes == 5000);
+
+    // As a filter: only what it matches, rules to review marked.
+    model.setPresetFilter(match, QStringLiteral("Test"));
+    CHECK(model.presetFilter() == QStringLiteral("Test"));
+    CHECK(model.visibleFileCount() == 3);
+    CHECK(model.data(model.index(rowOfPath(model, QStringLiteral("build/out.dll"))), HistoryPathListModel::PresetReviewRole).toBool());
+    CHECK_FALSE(model.data(model.index(rowOfPath(model, QStringLiteral("app/__pycache__/m.pyc"))), HistoryPathListModel::PresetReviewRole).toBool());
+    model.clearPresetFilter();
+    CHECK_FALSE(model.filtersActive());
+
+    // Applying adds to the selection; the rules to review only on request.
+    model.toggleChecked(rowOfPath(model, QStringLiteral("README.md")));
+    model.selectPresetMatch(match, false);
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("app/__pycache__/"), QStringLiteral("README.md")});
+    model.selectPresetMatch(match, true);
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("app/__pycache__/"), QStringLiteral("build/"), QStringLiteral("README.md")});
+
+    // A new inventory drops the preset filter.
+    model.setPresetFilter(match, QStringLiteral("Test"));
+    model.setInventory(filterInventory());
+    CHECK(model.presetFilter().isEmpty());
+}
+
+TEST_CASE("HistoryRewriteViewModel offers the repository's .gitignore and editable presets", "[viewmodel][plugins][history][presets]")
+{
+    gf::tests::ensureQtApp();
+    GitVmRig rig;
+    const auto repo = rig.tmp.root / "repo";
+    rig.run({"init", "-q", "-b", "main"}, repo);
+    rig.run({"config", "user.name", "T"}, repo);
+    rig.run({"config", "user.email", "t@x"}, repo);
+    rig.run({"config", "commit.gpgsign", "false"}, repo);
+    std::filesystem::create_directories(repo / "app" / "__pycache__");
+    std::filesystem::create_directories(repo / "app" / "local");
+    std::ofstream(repo / "app" / "main.py") << "print()\n";
+    std::ofstream(repo / "app" / "__pycache__" / "main.pyc") << "x\n";
+    std::ofstream(repo / "app" / "local" / "cache.bin") << "x\n";
+    std::ofstream(repo / "debug.log") << "log\n";
+    rig.run({"add", "-A"}, repo);
+    rig.run({"commit", "-q", "-m", "one"}, repo);
+    rig.run({"rm", "-q", "-r", "--cached", "debug.log", "app/__pycache__", "app/local"}, repo);
+    std::ofstream(repo / ".gitignore") << "*.log\n";
+    std::ofstream(repo / "app" / ".gitignore") << "local/\n";
+    rig.run({"add", ".gitignore", "app/.gitignore"}, repo);
+    rig.run({"commit", "-q", "-m", "ignore"}, repo);
+
+    HistoryRewriteViewModel vm(*rig.service);
+    QSignalSpy presetsSpy(&vm, &HistoryRewriteViewModel::presetsChanged);
+    const auto builtInCount = vm.cleanupPresets().size();
+    CHECK(builtInCount == gf::plugins::bl::builtInCleanupPresets().size());
+    vm.prepareRepository(pathToQString(repo), QStringLiteral("repo"));
+    vm.loadInventory();
+    REQUIRE(waitUntilIdle(10000, [&vm]() { return !vm.isBusy(); }));
+    REQUIRE(vm.hasInventory());
+
+    // The .gitignore of the repository comes first, its nested rules rewritten from the root.
+    auto presets = vm.cleanupPresets();
+    REQUIRE(presets.size() == builtInCount + 1);
+    auto gitignore = presets.at(0).toMap();
+    CHECK(gitignore.value(QStringLiteral("isGitignore")).toBool());
+    CHECK_FALSE(gitignore.value(QStringLiteral("editable")).toBool());
+    CHECK(gitignore.value(QStringLiteral("rules")).toString() == QStringLiteral("*.log\napp/**/local/"));
+    CHECK_FALSE(gitignore.value(QStringLiteral("counted")).toBool());
+
+    vm.refreshPresetMatches();
+    presets = vm.cleanupPresets();
+    gitignore = presets.at(0).toMap();
+    CHECK(gitignore.value(QStringLiteral("safeFiles")).toInt() == 2); // debug.log, app/local/cache.bin
+    const auto python = std::ranges::find_if(presets, [](const QVariant& p) { return p.toMap().value(QStringLiteral("id")) == QStringLiteral("python"); });
+    REQUIRE(python != presets.end());
+    const int pythonIndex = python->toMap().value(QStringLiteral("index")).toInt();
+    CHECK(python->toMap().value(QStringLiteral("safeFiles")).toInt() == 1);
+
+    // Preview as a filter, then apply: the selection and then the plan.
+    vm.showPresetMatches(0);
+    CHECK(vm.shownPreset() == 0);
+    CHECK(vm.pathModel()->visibleFileCount() == 2);
+    vm.pathModel()->clearFilters();
+    CHECK(vm.shownPreset() == -1);
+    REQUIRE(vm.applyPreset(pythonIndex, false));
+    REQUIRE(vm.applyPreset(0, false));
+    CHECK(vm.pathModel()->selectedPaths()
+          == QStringList({QStringLiteral("app/__pycache__/"), QStringLiteral("app/local/"), QStringLiteral("debug.log")}));
+    REQUIRE(vm.applyPathSelection(false, {}));
+    CHECK(vm.planState().value(QStringLiteral("counts")).toMap().value(QStringLiteral("files")).toInt() == 3);
+
+    // User presets: create, edit, duplicate a built-in one, delete; stored in the plugin options.
+    const int mine = vm.savePreset(-1, QStringLiteral("Binaries"), QStringLiteral("*.bin\n# comment\n"), QStringLiteral("local/"));
+    REQUIRE(mine >= 0);
+    auto created = vm.cleanupPresets().at(mine).toMap();
+    CHECK(created.value(QStringLiteral("editable")).toBool());
+    CHECK(created.value(QStringLiteral("rules")).toString() == QStringLiteral("*.bin"));
+    CHECK(created.value(QStringLiteral("reviewRules")).toString() == QStringLiteral("local/"));
+    // Counts stay available. cache.bin is inside local/, matched by a rule to review: the folder decides.
+    CHECK(created.value(QStringLiteral("safeFiles")).toInt() == 0);
+    CHECK(created.value(QStringLiteral("reviewFiles")).toInt() == 1);
+    CHECK(vm.savePreset(mine, QStringLiteral("Binaries 2"), QStringLiteral("*.bin"), {}) == mine);
+    CHECK(vm.cleanupPresets().at(mine).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Binaries 2"));
+    CHECK(vm.savePreset(-1, QStringLiteral("  "), QStringLiteral("*.x"), {}) == -1);
+    CHECK(vm.savePreset(-1, QStringLiteral("Empty"), QStringLiteral("# nothing"), {}) == -1);
+
+    const int copy = vm.duplicatePreset(pythonIndex);
+    REQUIRE(copy >= 0);
+    CHECK(vm.cleanupPresets().at(copy).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Python (copy)"));
+    CHECK(vm.cleanupPresets().at(copy).toMap().value(QStringLiteral("editable")).toBool());
+    CHECK_FALSE(vm.deletePreset(pythonIndex)); // built-in
+    CHECK(rig.service->cleanupPresets().size() == builtInCount + 2);
+    REQUIRE(vm.deletePreset(copy));
+    REQUIRE(vm.deletePreset(mine));
+    CHECK(vm.cleanupPresets().size() == builtInCount + 1);
+    CHECK(presetsSpy.count() > 0);
 }
