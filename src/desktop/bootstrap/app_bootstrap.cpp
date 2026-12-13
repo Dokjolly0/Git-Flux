@@ -291,6 +291,8 @@ namespace gf::desktop
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
         m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
+        m_historyRewriteVm->setHttpsCredentialResolver(
+            [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)

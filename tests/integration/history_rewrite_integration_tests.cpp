@@ -523,3 +523,63 @@ TEST_CASE("HistoryRewriteService rewrites a real repository with the real script
     REQUIRE(again.has_value());
     CHECK(sandbox.git({"log", "--all", "--format=%H", "--", "secrets/.env"}).empty());
 }
+
+TEST_CASE("HistoryRewriteService force-pushes rewritten branches only over the expected remote value",
+          "[integration][plugins][history][push]")
+{
+    FilterRepoSandbox sandbox("gf_history_push_it");
+    sandbox.buildHistory();
+    const auto remoteDir = sandbox.root / "remote.git";
+    sandbox.git({"init", "-q", "--bare", gf::core::pathToUtf8(remoteDir)}, sandbox.root);
+    sandbox.git({"remote", "add", "origin", gf::core::pathToUtf8(remoteDir)});
+    sandbox.git({"push", "-q", "-u", "origin", "main"});
+
+    std::ofstream(sandbox.root / "git-filter-repo", std::ios::binary) << "#!/usr/bin/env python3\n";
+    std::ofstream(sandbox.root / "python3", std::ios::binary) << "";
+    HalfwayFailingProvider provider;
+    provider.sandbox = &sandbox;
+    FixedPythonResolver resolver;
+    resolver.interpreter = sandbox.root / "python3";
+    RewriteServiceRig rig(sandbox, provider, resolver, sandbox.root / "git-filter-repo");
+    HistoryRewriteSafety safety(*sandbox.executor);
+
+    // "Rewrite": main gets a new commit id, plus a local-only branch that was never pushed.
+    auto before = safety.snapshot(sandbox.repo);
+    REQUIRE(before.has_value());
+    sandbox.git({"commit", "-q", "--amend", "-m", "rewritten"});
+    sandbox.git({"branch", "local-only"});
+    const std::string rewritten = sandbox.git({"rev-parse", "HEAD"});
+
+    ForcePushRequest request{.remote = "origin", .branches = {"main", "local-only"}, .before = *before};
+    const auto pushed = rig.service->forcePush(sandbox.repo, request);
+    INFO((pushed ? std::string() : pushed.error().message));
+    REQUIRE(pushed.has_value());
+    REQUIRE(pushed->size() == 2);
+    CHECK(std::ranges::all_of(*pushed, [](const auto& r) { return r.pushed; }));
+    CHECK(sandbox.git({"rev-parse", "refs/heads/main"}, remoteDir) == rewritten);
+    CHECK(sandbox.git({"rev-parse", "refs/heads/local-only"}, remoteDir) == rewritten);
+
+    // Someone pushes to the remote meanwhile: the stale lease rejects the push instead of overwriting.
+    const auto other = sandbox.root / "other";
+    sandbox.git({"clone", "-q", "-b", "main", gf::core::pathToUtf8(remoteDir), gf::core::pathToUtf8(other)}, sandbox.root);
+    sandbox.git({"-c", "user.name=O", "-c", "user.email=o@x", "commit", "-q", "--allow-empty", "-m", "theirs"}, other);
+    sandbox.git({"push", "-q", "origin", "main"}, other);
+    const std::string theirs = sandbox.git({"rev-parse", "HEAD"}, other);
+
+    auto beforeSecond = safety.snapshot(sandbox.repo);
+    REQUIRE(beforeSecond.has_value());
+    sandbox.git({"commit", "-q", "--amend", "-m", "rewritten again"});
+    const auto rejected = rig.service->forcePush(sandbox.repo, ForcePushRequest{.remote = "origin", .branches = {"main"},
+                                                                                 .before = *beforeSecond});
+    REQUIRE(rejected.has_value());
+    REQUIRE(rejected->size() == 1);
+    CHECK_FALSE(rejected->front().pushed);
+    CHECK(rejected->front().branch == "main");
+    CHECK(sandbox.git({"rev-parse", "refs/heads/main"}, remoteDir) == theirs);
+
+    // Unknown remotes and option-like names are refused before git runs.
+    CHECK_FALSE(rig.service->forcePush(sandbox.repo, ForcePushRequest{.remote = "--exec=x", .branches = {"main"},
+                                                                       .before = *beforeSecond}).has_value());
+    CHECK_FALSE(rig.service->forcePush(sandbox.repo, ForcePushRequest{.remote = "origin", .branches = {"-f"},
+                                                                       .before = *beforeSecond}).has_value());
+}

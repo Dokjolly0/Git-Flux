@@ -5,7 +5,8 @@ import QtQuick.Layouts
 import "../themes"
 
 // History Cleanup modal backed by HistoryRewriteViewModel (git-filter-repo official plugin).
-// Step 1 analyzes the history (read-only) to show where its weight is.
+// Wizard: Analyze (read-only) -> Plan (typed operations) -> Review (preflight checks, typed confirmation)
+// -> Done (summary, lease-protected force push). Backups of past rewrites can be restored from any page.
 Dialog {
     id: root
 
@@ -18,6 +19,10 @@ Dialog {
     readonly property bool busy: Boolean(root.historyRewriteVm && root.historyRewriteVm.isBusy)
     readonly property bool hasAnalysis: Boolean(root.historyRewriteVm && root.historyRewriteVm.hasAnalysis)
     readonly property string errorText: root.historyRewriteVm ? root.historyRewriteVm.errorMessage : ""
+    readonly property string page: root.historyRewriteVm ? root.historyRewriteVm.page : "analysis"
+    readonly property bool hasPlan: Boolean(root.historyRewriteVm && root.historyRewriteVm.hasPlan)
+    readonly property var rewriteSummary: root.historyRewriteVm ? root.historyRewriteVm.rewriteSummary : ({})
+    readonly property var pageIndex: ({ "analysis": 0, "plan": 1, "review": 2, "done": 3, "backups": 4 })
 
     signal openPluginSettingsRequested()
     // The history of the repository changed (rewrite or restore): the session must reload it.
@@ -47,9 +52,15 @@ Dialog {
     closePolicy: root.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
 
     onClosed: {
-        if (root.historyRewriteVm && root.historyRewriteVm.busyTask === "analyze") {
+        if (root.historyRewriteVm && (root.historyRewriteVm.busyTask === "analyze"
+                                      || root.historyRewriteVm.busyTask === "preflight")) {
             root.historyRewriteVm.cancel();
         }
+    }
+
+    Connections {
+        target: root.historyRewriteVm
+        function onRepositoryRewritten() { root.repositoryRewritten(); }
     }
 
     Timer {
@@ -77,6 +88,66 @@ Dialog {
             anchors.fill: parent
             anchors.margins: 18
             spacing: 10
+
+            // Steps
+            RowLayout {
+                objectName: "historyRewriteSteps"
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { page: "analysis", label: qsTr("1. Analyze") },
+                        { page: "plan", label: qsTr("2. Plan") },
+                        { page: "review", label: qsTr("3. Review") },
+                        { page: "done", label: qsTr("4. Done") }
+                    ]
+
+                    delegate: Rectangle {
+                        id: stepChip
+                        required property var modelData
+                        readonly property bool current: root.page === modelData.page
+                        implicitHeight: 26
+                        implicitWidth: stepLabel.implicitWidth + 22
+                        radius: 13
+                        color: current ? root.theme.infoBg : "transparent"
+                        border.color: current ? root.theme.accentCyan : root.theme.borderSubtle
+                        border.width: 1
+                        opacity: stepMouse.enabled || current ? 1.0 : 0.55
+
+                        Text {
+                            id: stepLabel
+                            anchors.centerIn: parent
+                            text: stepChip.modelData.label
+                            color: stepChip.current ? root.theme.accentCyan : root.theme.textSecondary
+                            font.pixelSize: 11
+                            font.bold: stepChip.current
+                        }
+
+                        MouseArea {
+                            id: stepMouse
+                            anchors.fill: parent
+                            enabled: !root.busy && !stepChip.current
+                                     && (stepChip.modelData.page !== "review" || root.hasPlan)
+                                     && (stepChip.modelData.page !== "done" || root.page === "done")
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage(stepChip.modelData.page)
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                FluxActionButton {
+                    objectName: "historyRewriteBackupsButton"
+                    iconName: "file-archive"
+                    text: qsTr("Backups")
+                    Layout.preferredHeight: 26
+                    fontPixelSize: 11
+                    enabled: !root.busy && root.page !== "backups"
+                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage("backups")
+                }
+            }
 
             // Error banner
             Rectangle {
@@ -161,9 +232,15 @@ Dialog {
                     }
 
                     Text {
-                        text: root.historyRewriteVm && root.historyRewriteVm.busyTask === "analyze"
-                            ? qsTr("Analyzing history with git-filter-repo...")
-                            : qsTr("Working...")
+                        text: {
+                            const task = root.historyRewriteVm ? root.historyRewriteVm.busyTask : "";
+                            if (task === "analyze") return qsTr("Analyzing history with git-filter-repo...");
+                            if (task === "preflight") return qsTr("Checking the repository...");
+                            if (task === "rewrite") return qsTr("Rewriting history with git-filter-repo...");
+                            if (task === "push") return qsTr("Force-pushing...");
+                            if (task === "restore") return qsTr("Restoring from the backup...");
+                            return qsTr("Working...");
+                        }
                         color: root.theme.textPrimary
                         font.pixelSize: 13
                         font.bold: true
@@ -190,9 +267,21 @@ Dialog {
                     elide: Text.ElideMiddle
                 }
 
-                FluxActionButton {
+                Text {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.busyTask === "analyze")
+                    Layout.maximumWidth: 640
+                    visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.busyTask === "rewrite")
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: qsTr("The repository is locked until the rewrite ends. Cancelling restores it from the backup.")
+                    color: root.theme.textMuted
+                    font.pixelSize: 11
+                }
+
+                FluxActionButton {
+                    objectName: "historyRewriteCancelButton"
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.busyTask !== "restore")
                     text: qsTr("Cancel")
                     Layout.preferredHeight: 32
                     fontPixelSize: 11
@@ -202,12 +291,20 @@ Dialog {
                 Item { Layout.fillHeight: true }
             }
 
+            StackLayout {
+                objectName: "historyRewritePages"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !root.busy
+                currentIndex: root.pageIndex[root.page] !== undefined ? root.pageIndex[root.page] : 0
+
+            // Page 1: analysis
+            Item {
             // Idle: nothing analyzed yet
             ColumnLayout {
                 objectName: "historyRewriteIdleState"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: !root.busy && !root.hasAnalysis
+                anchors.fill: parent
+                visible: !root.hasAnalysis
                 spacing: 12
 
                 Item { Layout.fillHeight: true }
@@ -260,9 +357,8 @@ Dialog {
             // Analysis results
             ColumnLayout {
                 objectName: "historyRewriteAnalysisState"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: !root.busy && root.hasAnalysis
+                anchors.fill: parent
+                visible: root.hasAnalysis
                 spacing: 10
 
                 RowLayout {
@@ -416,6 +512,13 @@ Dialog {
                                     font.pixelSize: 11
                                     font.family: root.monoFont
                                 }
+
+                                FluxIconButton {
+                                    objectName: "historyRewriteAddRowButton"
+                                    iconName: "delete"
+                                    tooltipText: qsTr("Remove from history (adds it to the plan)")
+                                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.addAnalysisRowToPlan(analysisRow.index)
+                                }
                             }
                         }
                     }
@@ -437,6 +540,661 @@ Dialog {
                     font.pixelSize: 11
                 }
             }
+            }
+
+            // Page 2: plan
+            RowLayout {
+                objectName: "historyRewritePlanPage"
+                spacing: 14
+
+                ColumnLayout {
+                    Layout.preferredWidth: 430
+                    Layout.fillHeight: true
+                    spacing: 8
+
+                    Text {
+                        text: qsTr("Add an operation")
+                        color: root.theme.textPrimary
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+
+                    FluxSegmentedControl {
+                        id: operationKind
+                        objectName: "historyRewriteOperationKind"
+                        property string value: "remove"
+                        options: [
+                            { value: "remove", label: qsTr("Remove") },
+                            { value: "keep", label: qsTr("Keep only") },
+                            { value: "strip", label: qsTr("Big files") },
+                            { value: "replace", label: qsTr("Text") },
+                            { value: "rename", label: qsTr("Move") }
+                        ]
+                        currentValue: value
+                        onActivated: function (v) { operationKind.value = v; }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        text: {
+                            switch (operationKind.value) {
+                            case "remove": return qsTr("Removes these files or folders from every commit. One path per line, relative to the repository root.");
+                            case "keep": return qsTr("Keeps only these files or folders and removes everything else from every commit.");
+                            case "strip": return qsTr("Removes every file version bigger than this size from the whole history.");
+                            case "replace": return qsTr("Replaces each text (one per line, e.g. a leaked password) in every version of every file.");
+                            default: return qsTr("Moves a file or folder in every commit. Folders end with '/'; leave the new path empty to move a folder's content to the root.");
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 150
+                        visible: operationKind.value === "remove" || operationKind.value === "keep" || operationKind.value === "replace"
+                        radius: root.theme.radiusMd
+                        color: root.theme.surface
+                        border.color: root.theme.borderSubtle
+                        border.width: 1
+
+                        ScrollView {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            TextArea {
+                                id: operationLines
+                                objectName: "historyRewriteOperationLines"
+                                textFormat: TextEdit.PlainText
+                                wrapMode: TextEdit.NoWrap
+                                selectByMouse: true
+                                color: root.theme.textPrimary
+                                font.family: root.monoFont
+                                font.pixelSize: 12
+                                placeholderText: operationKind.value === "replace" ? qsTr("text to remove") : qsTr("path/to/file\nfolder/")
+                                placeholderTextColor: root.theme.textMuted
+                            }
+                        }
+                    }
+
+                    FluxCheckBox {
+                        id: globCheck
+                        visible: operationKind.value === "remove" || operationKind.value === "keep"
+                        text: qsTr("Lines are patterns (* and ? wildcards)")
+                    }
+
+                    FluxTextField {
+                        id: replacementField
+                        objectName: "historyRewriteReplacementField"
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "replace"
+                        placeholderText: qsTr("Replacement (default: ***REMOVED***)")
+                    }
+
+                    FluxTextField {
+                        id: sizeField
+                        objectName: "historyRewriteSizeField"
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "strip"
+                        placeholderText: qsTr("Size, e.g. 10M")
+                    }
+
+                    FluxTextField {
+                        id: renameFromField
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "rename"
+                        placeholderText: qsTr("Current path, e.g. old/folder/")
+                    }
+
+                    FluxTextField {
+                        id: renameToField
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "rename"
+                        placeholderText: qsTr("New path, e.g. new/folder/")
+                    }
+
+                    FluxActionButton {
+                        objectName: "historyRewriteAddOperationButton"
+                        iconName: "add"
+                        text: qsTr("Add to Plan")
+                        Layout.preferredHeight: 32
+                        fontPixelSize: 12
+                        onClicked: {
+                            const vm = root.historyRewriteVm;
+                            if (!vm) return;
+                            let ok = false;
+                            switch (operationKind.value) {
+                            case "remove": ok = vm.addPathsOperation(false, operationLines.text, globCheck.checked); break;
+                            case "keep": ok = vm.addPathsOperation(true, operationLines.text, globCheck.checked); break;
+                            case "strip": ok = vm.setStripBlobsBiggerThan(sizeField.text); break;
+                            case "replace": ok = vm.addReplaceText(operationLines.text, replacementField.text); break;
+                            default: ok = vm.addRenamePath(renameFromField.text, renameToField.text); break;
+                            }
+                            if (ok) {
+                                operationLines.text = "";
+                                sizeField.text = "";
+                                renameFromField.text = "";
+                                renameToField.text = "";
+                            }
+                        }
+                    }
+
+                    Text {
+                        objectName: "historyRewritePlanError"
+                        Layout.fillWidth: true
+                        visible: text.length > 0
+                        text: root.historyRewriteVm ? root.historyRewriteVm.planError : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        color: root.theme.dangerText
+                        font.pixelSize: 11
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Rewrite plan")
+                            color: root.theme.textPrimary
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+                        FluxActionButton {
+                            text: qsTr("Clear")
+                            Layout.preferredHeight: 26
+                            fontPixelSize: 11
+                            enabled: root.hasPlan
+                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.clearPlan()
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: root.theme.radiusMd
+                        color: root.theme.card
+                        border.color: root.theme.borderSubtle
+                        border.width: 1
+                        clip: true
+
+                        ListView {
+                            id: planList
+                            objectName: "historyRewritePlanList"
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 8
+                            clip: true
+                            model: root.historyRewriteVm ? root.historyRewriteVm.planOperations : []
+                            ScrollBar.vertical: FluxScrollBar {}
+
+                            delegate: Rectangle {
+                                id: planItem
+                                required property var modelData
+                                width: planList.width
+                                implicitHeight: planItemCol.implicitHeight + 16
+                                radius: root.theme.radiusMd
+                                color: root.theme.surface
+                                border.color: root.theme.borderSubtle
+                                border.width: 1
+
+                                ColumnLayout {
+                                    id: planItemCol
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 8
+                                    spacing: 4
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: planItem.modelData.title
+                                            color: root.theme.textPrimary
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                        FluxIconButton {
+                                            iconName: "close"
+                                            tooltipText: qsTr("Remove this operation")
+                                            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.removePlanOperation(planItem.modelData.index)
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: planItem.modelData.details.slice(0, 8)
+                                        delegate: Text {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            text: modelData
+                                            textFormat: Text.PlainText
+                                            color: root.theme.textSecondary
+                                            font.pixelSize: 11
+                                            font.family: root.monoFont
+                                            elide: Text.ElideMiddle
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: planItem.modelData.count > 8
+                                        text: qsTr("and %1 more").arg(planItem.modelData.count - 8)
+                                        color: root.theme.textMuted
+                                        font.pixelSize: 11
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            width: parent.width - 40
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            visible: planList.count === 0
+                            text: qsTr("The plan is empty. Add operations on the left, or use the trash button next to an entry of the analysis.")
+                            color: root.theme.textMuted
+                            font.pixelSize: 12
+                        }
+                    }
+                }
+            }
+
+            // Page 3: review
+            Flickable {
+                objectName: "historyRewriteReviewPage"
+                clip: true
+                contentHeight: reviewCol.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: FluxScrollBar {}
+
+                ColumnLayout {
+                    id: reviewCol
+                    width: parent.width - 12
+                    spacing: 10
+
+                    Text {
+                        text: qsTr("This rewrites every commit of the repository")
+                        color: root.theme.textPrimary
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: root.theme.textSecondary
+                        font.pixelSize: 12
+                        text: qsTr("All commit ids change. A verified backup of the whole repository is created first and restored automatically if anything fails. Afterwards the branches must be force-pushed and every collaborator must clone the repository again: merging old clones brings the removed content back.")
+                    }
+
+                    Repeater {
+                        model: root.historyRewriteVm ? root.historyRewriteVm.planOperations : []
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: "• " + modelData.title + (modelData.count > 0 ? " (" + modelData.count + ")" : "")
+                            color: root.theme.textPrimary
+                            font.pixelSize: 12
+                        }
+                    }
+
+                    Repeater {
+                        model: root.historyRewriteVm ? root.historyRewriteVm.preflightBlockers : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            objectName: "historyRewriteBlocker"
+                            Layout.fillWidth: true
+                            implicitHeight: blockerText.implicitHeight + 14
+                            radius: root.theme.radiusMd
+                            color: root.theme.dangerBg
+                            border.color: root.theme.danger
+                            border.width: 1
+                            Text {
+                                id: blockerText
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                                text: modelData.message + (modelData.detail.length > 0 ? " (" + modelData.detail + ")" : "")
+                                color: root.theme.dangerText
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: root.historyRewriteVm ? root.historyRewriteVm.preflightWarnings : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: warningText.implicitHeight + 14
+                            radius: root.theme.radiusMd
+                            color: root.theme.warningBg
+                            border.color: root.theme.warning
+                            border.width: 1
+                            Text {
+                                id: warningText
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                                text: modelData.message + (modelData.detail.length > 0 ? " (" + modelData.detail + ")" : "")
+                                color: root.theme.warningText
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WrapAnywhere
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        text: root.historyRewriteVm ? qsTr("Backup folder: %1").arg(root.historyRewriteVm.backupRootPath) : ""
+                    }
+
+                    Text {
+                        Layout.topMargin: 6
+                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.canRewrite)
+                        text: root.historyRewriteVm ? qsTr("Type %1 to confirm").arg(root.historyRewriteVm.repositoryName) : ""
+                        textFormat: Text.PlainText
+                        color: root.theme.textPrimary
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+
+                    FluxTextField {
+                        id: confirmField
+                        objectName: "historyRewriteConfirmField"
+                        Layout.preferredWidth: 360
+                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.canRewrite)
+                        placeholderText: root.historyRewriteVm ? root.historyRewriteVm.repositoryName : ""
+                    }
+                }
+            }
+
+            // Page 4: done
+            Flickable {
+                objectName: "historyRewriteDonePage"
+                clip: true
+                contentHeight: doneCol.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: FluxScrollBar {}
+
+                ColumnLayout {
+                    id: doneCol
+                    width: parent.width - 12
+                    spacing: 10
+
+                    Text {
+                        text: root.rewriteSummary.restored ? qsTr("Repository restored from the backup")
+                                                             : qsTr("History rewritten")
+                        color: root.theme.success
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.rewriteSummary.commitsSeen !== undefined
+                        wrapMode: Text.WordWrap
+                        color: root.theme.textSecondary
+                        font.pixelSize: 12
+                        text: qsTr("%1 commits rewritten, %2 emptied commits removed, %3 references changed.")
+                                  .arg(root.rewriteSummary.commitsRewritten || 0)
+                                  .arg(root.rewriteSummary.commitsRemoved || 0)
+                                  .arg(root.rewriteSummary.changedRefs || 0)
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: Boolean(root.rewriteSummary.backupPath)
+                        wrapMode: Text.WrapAnywhere
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        text: qsTr("Backup (%1): %2").arg(root.rewriteSummary.backupSizeText || "").arg(root.rewriteSummary.backupPath || "")
+                    }
+
+                    Rectangle {
+                        objectName: "historyRewriteRotateReminder"
+                        Layout.fillWidth: true
+                        visible: Boolean(root.rewriteSummary.hasSecrets)
+                        implicitHeight: rotateText.implicitHeight + 14
+                        radius: root.theme.radiusMd
+                        color: root.theme.warningBg
+                        border.color: root.theme.warning
+                        border.width: 1
+                        Text {
+                            id: rotateText
+                            anchors.fill: parent
+                            anchors.margins: 7
+                            wrapMode: Text.WordWrap
+                            color: root.theme.warningText
+                            font.pixelSize: 12
+                            text: qsTr("Removing a secret from history does not make it safe again: anyone who cloned or forked the repository still has it. Revoke and rotate the leaked credentials.")
+                        }
+                    }
+
+                    // Force push
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: Boolean(root.historyRewriteVm && root.historyRewriteVm.pushRemotes.length > 0)
+                        spacing: 6
+
+                        Text {
+                            Layout.topMargin: 6
+                            text: qsTr("Publish the rewritten branches")
+                            color: root.theme.textPrimary
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            color: root.theme.textMuted
+                            font.pixelSize: 11
+                            text: qsTr("Each branch is pushed only if the remote still has the commit it had before the rewrite (force with lease): new work pushed by others is never overwritten.")
+                        }
+
+                        RowLayout {
+                            spacing: 8
+                            Text {
+                                text: qsTr("Remote")
+                                color: root.theme.textSecondary
+                                font.pixelSize: 12
+                            }
+                            ComboBox {
+                                id: remoteCombo
+                                objectName: "historyRewriteRemoteCombo"
+                                Layout.preferredWidth: 200
+                                model: root.historyRewriteVm ? root.historyRewriteVm.pushRemotes : []
+                                currentIndex: root.historyRewriteVm ? Math.max(0, model.indexOf(root.historyRewriteVm.defaultPushRemote)) : 0
+                            }
+                        }
+
+                        Repeater {
+                            id: branchRepeater
+                            model: root.historyRewriteVm ? root.historyRewriteVm.pushBranches : []
+                            delegate: FluxCheckBox {
+                                required property var modelData
+                                readonly property string remoteValue: modelData.remoteValues[remoteCombo.currentText] || ""
+                                objectName: "historyRewritePushBranch_" + modelData.name
+                                checked: modelData.changed && remoteValue.length > 0
+                                text: remoteValue.length > 0
+                                    ? qsTr("%1 (replaces %2 on the remote)").arg(modelData.name).arg(remoteValue)
+                                    : qsTr("%1 (new on the remote)").arg(modelData.name)
+                            }
+                        }
+
+                        FluxActionButton {
+                            objectName: "historyRewriteForcePushButton"
+                            iconName: "push"
+                            text: qsTr("Force Push with Lease")
+                            Layout.preferredHeight: 32
+                            fontPixelSize: 12
+                            variant: "danger"
+                            onClicked: {
+                                const branches = [];
+                                for (let i = 0; i < branchRepeater.count; ++i) {
+                                    const item = branchRepeater.itemAt(i);
+                                    if (item && item.checked) branches.push(item.modelData.name);
+                                }
+                                if (root.historyRewriteVm) root.historyRewriteVm.forcePush(remoteCombo.currentText, branches);
+                            }
+                        }
+
+                        Repeater {
+                            model: root.historyRewriteVm ? root.historyRewriteVm.pushResults : []
+                            delegate: RowLayout {
+                                id: pushResultRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                FluxIcon {
+                                    theme: root.theme
+                                    name: pushResultRow.modelData.pushed ? "success" : "error"
+                                    size: 13
+                                    color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WordWrap
+                                    text: pushResultRow.modelData.branch + "  " + pushResultRow.modelData.summary
+                                    color: pushResultRow.modelData.pushed ? root.theme.success : root.theme.dangerText
+                                    font.pixelSize: 12
+                                    font.family: root.monoFont
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Page 5: backups
+            ColumnLayout {
+                objectName: "historyRewriteBackupsPage"
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: root.theme.textSecondary
+                    font.pixelSize: 12
+                    text: qsTr("A backup is taken before every rewrite. Restoring one puts back every branch, tag and remote as they were, and discards any later commit.")
+                }
+
+                RowLayout {
+                    spacing: 8
+                    Text {
+                        text: root.historyRewriteVm ? qsTr("Type %1 to restore").arg(root.historyRewriteVm.repositoryName) : ""
+                        textFormat: Text.PlainText
+                        color: root.theme.textSecondary
+                        font.pixelSize: 12
+                    }
+                    FluxTextField {
+                        id: restoreConfirmField
+                        objectName: "historyRewriteRestoreConfirmField"
+                        Layout.preferredWidth: 280
+                        placeholderText: root.historyRewriteVm ? root.historyRewriteVm.repositoryName : ""
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: root.theme.radiusMd
+                    color: root.theme.card
+                    border.color: root.theme.borderSubtle
+                    border.width: 1
+                    clip: true
+
+                    ListView {
+                        id: backupList
+                        objectName: "historyRewriteBackupList"
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 6
+                        clip: true
+                        model: root.historyRewriteVm ? root.historyRewriteVm.backups : []
+                        ScrollBar.vertical: FluxScrollBar {}
+
+                        delegate: Rectangle {
+                            id: backupItem
+                            required property var modelData
+                            width: backupList.width
+                            implicitHeight: backupCol.implicitHeight + 14
+                            radius: root.theme.radiusMd
+                            color: root.theme.surface
+                            border.color: root.theme.borderSubtle
+                            border.width: 1
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 8
+
+                                ColumnLayout {
+                                    id: backupCol
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Text {
+                                        text: qsTr("%1 · %2 · HEAD %3").arg(backupItem.modelData.createdText)
+                                                  .arg(backupItem.modelData.sizeText).arg(backupItem.modelData.headCommit)
+                                        color: root.theme.textPrimary
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: backupItem.modelData.plan.join(" · ")
+                                        textFormat: Text.PlainText
+                                        color: root.theme.textMuted
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                FluxIconButton {
+                                    iconName: "copy"
+                                    tooltipText: qsTr("Copy the backup folder path")
+                                    onClicked: if (root.historyRewriteVm) root.historyRewriteVm.copyBackupPath(backupItem.modelData.index)
+                                }
+
+                                FluxActionButton {
+                                    objectName: "historyRewriteRestoreButton"
+                                    text: qsTr("Restore")
+                                    Layout.preferredHeight: 28
+                                    fontPixelSize: 11
+                                    enabled: !root.busy
+                                    onClicked: if (root.historyRewriteVm)
+                                        root.historyRewriteVm.restoreBackup(backupItem.modelData.index, restoreConfirmField.text)
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: backupList.count === 0
+                        text: qsTr("No backups for this repository.")
+                        color: root.theme.textMuted
+                        font.pixelSize: 12
+                    }
+                }
+            }
+            }
         }
     }
 
@@ -445,6 +1203,7 @@ Dialog {
         horizontalMargin: 18
 
         FluxActionButton {
+            visible: root.page === "analysis"
             iconName: "refresh"
             text: root.hasAnalysis ? qsTr("Analyze Again") : qsTr("Analyze History")
             Layout.preferredHeight: 34
@@ -454,6 +1213,7 @@ Dialog {
         }
 
         FluxActionButton {
+            visible: root.page === "analysis"
             iconName: root.copiedFeedback ? "check" : "copy"
             text: root.copiedFeedback ? qsTr("Copied") : qsTr("Copy Markdown")
             Layout.preferredHeight: 34
@@ -467,7 +1227,47 @@ Dialog {
             }
         }
 
+        FluxActionButton {
+            visible: root.page === "plan" || root.page === "review" || root.page === "backups"
+            iconName: "back"
+            text: qsTr("Back")
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            enabled: !root.busy
+            onClicked: {
+                if (!root.historyRewriteVm) return;
+                root.historyRewriteVm.setPage(root.page === "review" ? "plan" : "analysis");
+            }
+        }
+
         Item { Layout.fillWidth: true }
+
+        FluxActionButton {
+            objectName: "historyRewriteNextButton"
+            visible: root.page === "analysis" || root.page === "plan"
+            text: root.page === "analysis" ? qsTr("Plan the Cleanup") : qsTr("Review")
+            iconName: "forward"
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            enabled: !root.busy && (root.page === "analysis" || root.hasPlan)
+            onClicked: if (root.historyRewriteVm) root.historyRewriteVm.setPage(root.page === "analysis" ? "plan" : "review")
+        }
+
+        FluxActionButton {
+            objectName: "historyRewriteRunButton"
+            visible: root.page === "review"
+            iconName: "warning"
+            text: qsTr("Rewrite History")
+            Layout.preferredHeight: 34
+            fontPixelSize: 12
+            variant: "danger"
+            enabled: Boolean(!root.busy && root.historyRewriteVm && root.historyRewriteVm.canRewrite
+                             && confirmField.text.trim() === root.historyRewriteVm.repositoryName.trim())
+            onClicked: {
+                root.historyRewriteVm.rewrite(confirmField.text);
+                confirmField.text = "";
+            }
+        }
 
         FluxActionButton {
             text: qsTr("Close")

@@ -1,8 +1,12 @@
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
+#include "core/modules/git/bl/https_credential.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
+#include "core/shared/string_utils.hpp"
 #include "core/shared/utf8_path.hpp"
+
+#include <algorithm>
 
 #include <array>
 #include <cstdio>
@@ -34,6 +38,7 @@ namespace gf::plugins::bl
         : pluginManager_(pluginManager)
         , providers_(std::move(providers))
         , config_(std::move(config))
+        , git_(git)
     {
         if (git != nullptr) safety_.emplace(*git);
     }
@@ -178,6 +183,94 @@ namespace gf::plugins::bl
                                                                    static_cast<std::size_t>(std::max(keep, 0)));
         outcome.backup = std::move(*backup);
         return outcome;
+    }
+
+    std::vector<ForcePushRefResult> HistoryRewriteService::parsePushPorcelain(const std::string_view output)
+    {
+        // "<flag>\t<from>:<to>\t<summary>"; flag '!' = rejected, '=' = up to date, others = updated.
+        std::vector<ForcePushRefResult> results;
+        std::size_t pos = 0;
+        while (pos < output.size())
+        {
+            const auto nl = output.find('\n', pos);
+            std::string_view line = output.substr(pos, nl == std::string_view::npos ? output.size() - pos : nl - pos);
+            pos = nl == std::string_view::npos ? output.size() : nl + 1;
+            if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+            if (line.size() < 3 || line[1] != '\t') continue;
+            const auto secondTab = line.find('\t', 2);
+            if (secondTab == std::string_view::npos) continue;
+            const auto refspec = line.substr(2, secondTab - 2);
+            const auto colon = refspec.rfind(':');
+            std::string_view to = colon == std::string_view::npos ? refspec : refspec.substr(colon + 1);
+            constexpr std::string_view kHeads = "refs/heads/";
+            if (to.starts_with(kHeads)) to.remove_prefix(kHeads.size());
+            results.push_back({std::string(to), line[0] != '!', std::string(core::trim(line.substr(secondTab + 1)))});
+        }
+        return results;
+    }
+
+    std::expected<std::vector<ForcePushRefResult>, bo::PluginError>
+    HistoryRewriteService::forcePush(const std::filesystem::path& repositoryPath,
+                                     const ForcePushRequest& request,
+                                     const std::stop_token stopToken) const
+    {
+        const auto invalid = [](std::string message)
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::InvalidArgument, std::move(message)});
+        };
+        if (git_ == nullptr) return invalid("History rewriting is not available in this build.");
+        const auto remotes = request.before.remoteNames();
+        if (request.remote.empty() || request.remote.starts_with('-')
+            || std::ranges::find(remotes, request.remote) == remotes.end())
+        {
+            return invalid("Unknown remote: " + request.remote);
+        }
+        if (request.branches.empty()) return invalid("Choose at least one branch to push.");
+
+        std::vector<std::string> args{"push", "--porcelain", request.remote};
+        std::vector<std::string> refspecs;
+        for (const auto& branch : request.branches)
+        {
+            if (branch.empty() || branch.starts_with('-') || branch.find_first_of(" \t\r\n:~^?*[\\") != std::string::npos)
+            {
+                return invalid("Invalid branch name: " + branch);
+            }
+            const std::string ref = "refs/heads/" + branch;
+            // Empty expected value = the branch must not exist on the remote yet.
+            const std::string expected = request.before.refObjectId("refs/remotes/" + request.remote + "/" + branch);
+            args.push_back("--force-with-lease=" + ref + ":" + expected);
+            refspecs.push_back(ref + ":" + ref);
+        }
+        args.insert(args.end(), refspecs.begin(), refspecs.end());
+
+        git::bo::GitCommand command{
+            .args = std::move(args),
+            .workingDirectory = repositoryPath,
+            .lockPolicy = git::bo::GitLockPolicy::Standard,
+            .timeout = std::chrono::milliseconds{10LL * 60 * 1000},
+        };
+        command.extraEnvironment.emplace_back("GIT_TERMINAL_PROMPT", "0");
+        if (request.httpsCredential) git::bl::applyHttpsCredential(command, request.httpsCredential);
+
+        auto lock = git::bl::RepositoryLockCoordinator::instance().acquire(repositoryPath);
+        auto res = git_->execute(command, stopToken);
+        if (!res)
+        {
+            const auto code = res.error().kind == git::bo::GitErrorKind::Cancelled ? bo::PluginErrorCode::Cancelled
+                                                                                   : bo::PluginErrorCode::ExecutionFailed;
+            return std::unexpected(bo::PluginError{code, res.error().message});
+        }
+        if (res->cancelled) return std::unexpected(bo::PluginError{bo::PluginErrorCode::Cancelled, "Cancelled."});
+        if (res->timedOut) return std::unexpected(bo::PluginError{bo::PluginErrorCode::ExecutionFailed, "Git command timed out."});
+
+        auto results = parsePushPorcelain(res->stdoutBytes);
+        if (results.empty())
+        {
+            std::string details(core::trim(res->stderrBytes));
+            if (details.size() > 1500) details = details.substr(details.size() - 1500);
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::ExecutionFailed, "Force push failed: " + details});
+        }
+        return results;
     }
 
     std::vector<bo::BackupInfo> HistoryRewriteService::listBackups(const std::filesystem::path& repositoryPath) const

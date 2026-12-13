@@ -40,6 +40,27 @@ namespace gf::desktop
         Q_PROPERTY(QString analysisFilter READ analysisFilter NOTIFY analysisChanged)
         Q_PROPERTY(QVariantList analysisRows READ analysisRows NOTIFY analysisChanged)
 
+        /// "analysis" | "plan" | "review" | "done" | "backups"
+        Q_PROPERTY(QString page READ page NOTIFY stateChanged)
+
+        Q_PROPERTY(QVariantList planOperations READ planOperations NOTIFY planChanged)
+        Q_PROPERTY(bool hasPlan READ hasPlan NOTIFY planChanged)
+        Q_PROPERTY(QString planError READ planError NOTIFY planChanged)
+
+        Q_PROPERTY(bool hasPreflight READ hasPreflight NOTIFY reviewChanged)
+        Q_PROPERTY(QVariantList preflightBlockers READ preflightBlockers NOTIFY reviewChanged)
+        Q_PROPERTY(QVariantList preflightWarnings READ preflightWarnings NOTIFY reviewChanged)
+        Q_PROPERTY(bool canRewrite READ canRewrite NOTIFY reviewChanged)
+        Q_PROPERTY(QString backupRootPath READ backupRootPath NOTIFY reviewChanged)
+
+        Q_PROPERTY(QVariantMap rewriteSummary READ rewriteSummary NOTIFY rewriteChanged)
+        Q_PROPERTY(QStringList pushRemotes READ pushRemotes NOTIFY rewriteChanged)
+        Q_PROPERTY(QString defaultPushRemote READ defaultPushRemote NOTIFY rewriteChanged)
+        Q_PROPERTY(QVariantList pushBranches READ pushBranches NOTIFY rewriteChanged)
+        Q_PROPERTY(QVariantList pushResults READ pushResults NOTIFY rewriteChanged)
+
+        Q_PROPERTY(QVariantList backups READ backups NOTIFY backupsChanged)
+
     public:
         explicit HistoryRewriteViewModel(plugins::bl::HistoryRewriteService& service, QObject* parent = nullptr);
         ~HistoryRewriteViewModel() override;
@@ -59,6 +80,28 @@ namespace gf::desktop
         [[nodiscard]] QString analysisFilter() const { return m_analysisFilter; }
         [[nodiscard]] QVariantList analysisRows() const { return m_analysisRows; }
 
+        [[nodiscard]] QString page() const { return m_page; }
+        [[nodiscard]] QVariantList planOperations() const;
+        [[nodiscard]] bool hasPlan() const noexcept { return !m_plan.operations.empty(); }
+        [[nodiscard]] QString planError() const { return m_planError; }
+
+        [[nodiscard]] bool hasPreflight() const noexcept { return m_preflight.has_value(); }
+        [[nodiscard]] QVariantList preflightBlockers() const;
+        [[nodiscard]] QVariantList preflightWarnings() const;
+        [[nodiscard]] bool canRewrite() const noexcept { return m_preflight && m_preflight->canProceed() && hasPlan(); }
+        [[nodiscard]] QString backupRootPath() const;
+
+        [[nodiscard]] QVariantMap rewriteSummary() const { return m_rewriteSummary; }
+        [[nodiscard]] QStringList pushRemotes() const;
+        [[nodiscard]] QString defaultPushRemote() const;
+        [[nodiscard]] QVariantList pushBranches() const;
+        [[nodiscard]] QVariantList pushResults() const { return m_pushResults; }
+
+        [[nodiscard]] QVariantList backups() const;
+
+        using HttpsCredentialResolver = std::function<git::bo::HttpsCredentialLoader(const QString& remoteUrl)>;
+        void setHttpsCredentialResolver(HttpsCredentialResolver resolver) { m_httpsCredentialResolver = std::move(resolver); }
+
         /// Selects the repository; resets everything when it changes.
         Q_INVOKABLE void prepareRepository(const QString& repoPath, const QString& repoName);
         Q_INVOKABLE void analyze();
@@ -70,12 +113,47 @@ namespace gf::desktop
         Q_INVOKABLE void setAnalysisFilter(const QString& text);
         Q_INVOKABLE bool copyAnalysisAsMarkdown() const;
 
+        /// Back/forward navigation between pages (ignored while busy). "review" also runs the preflight.
+        Q_INVOKABLE void setPage(const QString& page);
+
+        // --- Plan editing (operations of the same kind are merged) ---
+        /// One path or glob per line. `keepOnly` = keep only these paths, else remove them.
+        Q_INVOKABLE bool addPathsOperation(bool keepOnly, const QString& lines, bool glob);
+        /// "10M", "500 KB", "1.5G", "1048576".
+        Q_INVOKABLE bool setStripBlobsBiggerThan(const QString& sizeText);
+        /// One literal text per line; empty replacement = "***REMOVED***".
+        Q_INVOKABLE bool addReplaceText(const QString& lines, const QString& replacement);
+        Q_INVOKABLE bool addRenamePath(const QString& from, const QString& to);
+        /// Adds the row of the current analysis view to the "remove paths" operation.
+        Q_INVOKABLE bool addAnalysisRowToPlan(int row);
+        Q_INVOKABLE void removePlanOperation(int index);
+        Q_INVOKABLE void clearPlan();
+
+        /// Runs the preflight checks for the review page.
+        Q_INVOKABLE void runPreflight();
+        /// Rewrites the history; `typedConfirmation` must equal the repository name.
+        Q_INVOKABLE void rewrite(const QString& typedConfirmation);
+        Q_INVOKABLE void forcePush(const QString& remote, const QStringList& branches);
+
+        Q_INVOKABLE void refreshBackups();
+        /// Restores backup `index`; `typedConfirmation` must equal the repository name.
+        Q_INVOKABLE void restoreBackup(int index, const QString& typedConfirmation);
+        Q_INVOKABLE bool copyBackupPath(int index) const;
+
+        [[nodiscard]] static std::optional<std::uint64_t> parseSizeText(const QString& text);
+
         [[nodiscard]] static QString formatBytes(std::uint64_t bytes);
 
     signals:
         void stateChanged();
         void progressChanged();
         void analysisChanged();
+        void planChanged();
+        void reviewChanged();
+        void rewriteChanged();
+        void backupsChanged();
+        /// The repository's refs changed (rewrite, restore or rollback): views must reload it.
+        void repositoryRewritten();
 
     protected:
         /// Runs `work` on the worker thread, then `done(result)` on the GUI thread unless superseded.
@@ -88,6 +166,9 @@ namespace gf::desktop
         void finishTask();
         void setError(const plugins::bo::PluginError& error);
         void rebuildAnalysisRows();
+        void setPlanError(const QString& message);
+        bool commitPlan(plugins::bo::RewritePlan candidate);
+        [[nodiscard]] bool confirmationMatches(const QString& typed);
 
         plugins::bl::HistoryRewriteService& m_service;
 
@@ -104,6 +185,16 @@ namespace gf::desktop
         QString m_analysisView = QStringLiteral("paths");
         QString m_analysisFilter;
         QVariantList m_analysisRows;
+
+        QString m_page = QStringLiteral("analysis");
+        plugins::bo::RewritePlan m_plan;
+        QString m_planError;
+        std::optional<plugins::bo::RewritePreflight> m_preflight;
+        std::optional<plugins::bo::RewriteOutcome> m_outcome;
+        QVariantMap m_rewriteSummary;
+        QVariantList m_pushResults;
+        std::vector<plugins::bo::BackupInfo> m_backups;
+        HttpsCredentialResolver m_httpsCredentialResolver;
 
         QTimer m_elapsedTimer;
         QElapsedTimer m_taskClock;

@@ -527,3 +527,18 @@ TEST_CASE("GitFilterRepoAdapter reads the commit-map and ref-map of a run", "[un
     CHECK(empty.commitsSeen == 0);
     CHECK(empty.changedRefs.empty());
 }
+
+TEST_CASE("HistoryRewriteService parses git push --porcelain output", "[unit][plugins][history][push]")
+{
+    const std::string out = "To https://example.com/repo.git\n"
+                            "+\trefs/heads/main:refs/heads/main\t1a2b3c...4d5e6f (forced update)\n"
+                            "!\trefs/heads/dev:refs/heads/dev\t[rejected] (stale info)\n"
+                            "*\trefs/heads/new:refs/heads/new\t[new branch]\r\n"
+                            "Done\n";
+    const auto results = HistoryRewriteService::parsePushPorcelain(out);
+    REQUIRE(results.size() == 3);
+    CHECK(results[0] == ForcePushRefResult{"main", true, "1a2b3c...4d5e6f (forced update)"});
+    CHECK(results[1] == ForcePushRefResult{"dev", false, "[rejected] (stale info)"});
+    CHECK(results[2] == ForcePushRefResult{"new", true, "[new branch]"});
+    CHECK(HistoryRewriteService::parsePushPorcelain("fatal: unable to access\n").empty());
+}
