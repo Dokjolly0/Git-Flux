@@ -55,6 +55,8 @@ if [ -z "${SHLIBS}" ]; then
 fi
 # libssl is loaded at runtime by Qt's TLS backend, so no ELF file names it
 DEPENDS="${SHLIBS}, libssl3t64 | libssl3, git"
+# The git-filter-repo plugin (History Cleanup) is a Python 3 script; Python is never bundled
+RECOMMENDS="python3"
 
 mkdir -p "${ROOT}/DEBIAN"
 cat > "${ROOT}/DEBIAN/control" << CONTROL
@@ -64,6 +66,7 @@ Architecture: amd64
 Maintainer: ${PKG_MAINTAINER}
 Installed-Size: $(du -sk --exclude=DEBIAN "${ROOT}" | cut -f1)
 Depends: ${DEPENDS}
+Recommends: ${RECOMMENDS}
 Section: devel
 Priority: optional
 Homepage: ${PKG_URL}
@@ -75,4 +78,5 @@ dpkg-deb --root-owner-group -Zxz --build "${ROOT}" "${OUTPUT}" > /dev/null
 
 echo "✔ Debian package created: ${OUTPUT}"
 echo "  Depends: ${DEPENDS}"
+echo "  Recommends: ${RECOMMENDS}"
 ls -lh "${OUTPUT}"

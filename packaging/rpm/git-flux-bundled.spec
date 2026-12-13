@@ -15,6 +15,8 @@ URL:            https://github.com/Dokjolly0/Git-Flux
 ExclusiveArch:  x86_64
 
 Requires:       git
+# The git-filter-repo plugin (History Cleanup) is a Python 3 script; Python is never bundled
+Recommends:     python3
 # Loaded at runtime by Qt's TLS backend, so no ELF file names it
 Requires:       libssl.so.3()(64bit)
 

@@ -13,6 +13,9 @@ depends=(
     'git'
     'sqlite'
 )
+optdepends=(
+    'python: History Cleanup (git-filter-repo plugin)'
+)
 makedepends=(
     'qt6-tools>=6.12'
     'cmake'
