@@ -5571,7 +5571,7 @@ Autore: %1</translation>
     <name>HistoryRewriteModal</name>
     <message>
         <location filename="../ui/qml/views/HistoryRewriteModal.qml" line="+72"/>
-        <location line="+35"/>
+        <location line="+366"/>
         <source>History Cleanup</source>
         <translation>Pulizia Cronologia</translation>
     </message>
@@ -5581,65 +5581,65 @@ Autore: %1</translation>
         <translation>Pulizia Cronologia — %1</translation>
     </message>
     <message>
-        <location line="+478"/>
-        <location line="+1154"/>
+        <location line="+764"/>
+        <location line="+1198"/>
         <source>Backups</source>
         <translation>Backup</translation>
     </message>
     <message>
-        <location line="-1100"/>
+        <location line="-1144"/>
         <source>Open Plugin Settings...</source>
         <translation>Apri impostazioni plugin...</translation>
     </message>
     <message>
-        <location line="-604"/>
-        <location line="+732"/>
+        <location line="-1221"/>
+        <location line="+1349"/>
         <source>Files and Folders</source>
         <translation>File e cartelle</translation>
     </message>
     <message>
-        <location line="-731"/>
-        <location line="+859"/>
+        <location line="-1348"/>
+        <location line="+1488"/>
         <source>Large Files</source>
         <translation>File grandi</translation>
     </message>
     <message>
-        <location line="-858"/>
-        <location line="+926"/>
+        <location line="-1487"/>
+        <location line="+1587"/>
         <source>Secrets in Files</source>
         <translation>Segreti nei file</translation>
     </message>
     <message>
-        <location line="-925"/>
-        <location line="+945"/>
+        <location line="-1586"/>
+        <location line="+1606"/>
         <source>Commit Messages</source>
         <translation>Messaggi di commit</translation>
     </message>
     <message>
-        <location line="-944"/>
-        <location line="+973"/>
+        <location line="-1605"/>
+        <location line="+1634"/>
         <source>Authors</source>
         <translation>Autori</translation>
     </message>
     <message>
-        <location line="-972"/>
-        <location line="+1169"/>
+        <location line="-1633"/>
+        <location line="+1830"/>
         <source>Folder Structure</source>
         <translation>Struttura delle cartelle</translation>
     </message>
     <message>
-        <location line="-1168"/>
-        <location line="+1278"/>
+        <location line="-1829"/>
+        <location line="+1939"/>
         <source>Tags</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location line="-1135"/>
+        <location line="-1389"/>
         <source>No path matches the search.</source>
         <translation>Nessun percorso corrisponde alla ricerca.</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Search paths...</source>
         <translation>Cerca percorsi...</translation>
     </message>
@@ -5664,7 +5664,7 @@ Autore: %1</translation>
         <translation>Albero</translation>
     </message>
     <message>
-        <location line="+123"/>
+        <location line="+322"/>
         <source>gone</source>
         <translation>rimossa</translation>
     </message>
@@ -5674,7 +5674,7 @@ Autore: %1</translation>
         <translation>eliminato</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+14"/>
         <source>1 file</source>
         <translation>1 file</translation>
     </message>
@@ -5684,24 +5684,25 @@ Autore: %1</translation>
         <translation>%1 file</translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+52"/>
         <source>Replace with ***REMOVED***</source>
         <translation>Sostituisci con ***REMOVED***</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-692"/>
+        <location line="+699"/>
         <source>Add</source>
         <translation>Aggiungi</translation>
     </message>
     <message>
         <location line="+68"/>
         <location line="+51"/>
-        <location line="+831"/>
+        <location line="+875"/>
         <source>Remove</source>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <location line="-871"/>
+        <location line="-915"/>
         <source>Nothing to replace yet.</source>
         <translation>Ancora niente da sostituire.</translation>
     </message>
@@ -5751,7 +5752,8 @@ Autore: %1</translation>
         <translation>Il repository resta bloccato fino al termine della riscrittura. Annullando, viene ripristinato dal backup.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-939"/>
+        <location line="+948"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -5781,13 +5783,13 @@ Autore: %1</translation>
         <translation>%1 file nella cronologia, %2 non più in HEAD</translation>
     </message>
     <message>
-        <location line="+24"/>
-        <location line="+407"/>
+        <location line="+26"/>
+        <location line="+449"/>
         <source>Nothing selected.</source>
         <translation>Nessuna selezione.</translation>
     </message>
     <message>
-        <location line="-406"/>
+        <location line="-448"/>
         <source>1 file selected</source>
         <translation>1 file selezionato</translation>
     </message>
@@ -5797,17 +5799,7 @@ Autore: %1</translation>
         <translation>%1 file selezionati</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>1 hidden by the search</source>
-        <translation>1 nascosto dalla ricerca</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 hidden by the search</source>
-        <translation>%1 nascosti dalla ricerca</translation>
-    </message>
-    <message>
-        <location line="+8"/>
+        <location line="+22"/>
         <source>Hide Patterns</source>
         <translation>Nascondi pattern</translation>
     </message>
@@ -5833,33 +5825,23 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+8"/>
-        <location line="+401"/>
+        <location line="+433"/>
         <location line="+65"/>
         <source>Apply</source>
         <translation>Applica</translation>
     </message>
     <message>
-        <location line="-451"/>
-        <source>Removes every version of every file bigger than the limit, wherever it is in the history.</source>
-        <translation>Rimuove ogni versione di ogni file più grande del limite, ovunque si trovi nella cronologia.</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Remove files bigger than</source>
-        <translation>Rimuovi i file più grandi di</translation>
-    </message>
-    <message>
-        <location line="+8"/>
+        <location line="-469"/>
         <source>e.g. 10M</source>
         <translation>es. 10M</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+14"/>
         <source>Use a size such as 500K, 10M or 1G.</source>
         <translation>Usa una dimensione come 500K, 10M o 1G.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+22"/>
         <source>1 file in the history has a bigger version:</source>
         <translation>1 file nella cronologia ha una versione più grande:</translation>
     </message>
@@ -5869,17 +5851,12 @@ Autore: %1</translation>
         <translation>%1 file nella cronologia hanno una versione più grande:</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>No file is bigger than this.</source>
         <translation>Nessun file supera questa dimensione.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Enter a size to see which files would be removed.</source>
-        <translation>Inserisci una dimensione per vedere quali file verrebbero rimossi.</translation>
-    </message>
-    <message>
-        <location line="+11"/>
+        <location line="+35"/>
         <source>Replaces a text, such as a leaked password or token, in every version of every file. The files stay; only the text changes.</source>
         <translation>Sostituisce un testo, come una password o un token trapelati, in ogni versione di ogni file. I file restano; cambia solo il testo.</translation>
     </message>
@@ -5909,17 +5886,296 @@ Autore: %1</translation>
         <translation>Cerca autori...</translation>
     </message>
     <message>
-        <location line="+77"/>
+        <location line="-989"/>
+        <location line="+1066"/>
         <source>1 commit</source>
         <translation>1 commit</translation>
     </message>
     <message>
+        <location line="-1610"/>
+        <location line="+35"/>
+        <source>New Preset</source>
+        <translation>Nuovo preset</translation>
+    </message>
+    <message>
+        <location line="-34"/>
+        <source>Edit Preset</source>
+        <translation>Modifica preset</translation>
+    </message>
+    <message>
         <location line="+0"/>
+        <source>Cleanup Presets</source>
+        <translation>Preset di pulizia</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>A preset selects what its rules (.gitignore syntax) match in the history; you can uncheck anything afterwards. Rules marked to review, such as bin/ or build/, often hold real files: what they match is added only when asked.</source>
+        <translation>Un preset seleziona ciò che le sue regole (sintassi .gitignore) trovano nella cronologia; puoi togliere la spunta a qualsiasi elemento dopo. Le regole da verificare, come bin/ o build/, spesso contengono file veri: ciò che trovano viene aggiunto solo se lo chiedi.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Also add what the rules to review match</source>
+        <translation>Aggiungi anche ciò che trovano le regole da verificare</translation>
+    </message>
+    <message>
+        <location line="+73"/>
+        <source>repository</source>
+        <translation>repository</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>built-in</source>
+        <translation>predefinito</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>yours</source>
+        <translation>tuo</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Counting...</source>
+        <translation>Conteggio...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Matches nothing in this history.</source>
+        <translation>Non trova nulla in questa cronologia.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 file · %1</source>
+        <translation>1 file · %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+398"/>
+        <source>%1 files · %2</source>
+        <translation>%1 file · %2</translation>
+    </message>
+    <message>
+        <location line="-396"/>
+        <source>%1 to review · %2</source>
+        <translation>%1 da verificare · %2</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Stop showing its matches</source>
+        <translation>Smetti di mostrare le corrispondenze</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Show only its matches in the list</source>
+        <translation>Mostra nella lista solo le sue corrispondenze</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Edit</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Duplicate to change it</source>
+        <translation>Duplica per modificarlo</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Add what it matches to the selection</source>
+        <translation>Aggiungi alla selezione ciò che trova</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Name, e.g. Generated data</source>
+        <translation>Nome, ad es. Dati generati</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Rules, one per line, as in a .gitignore (e.g. *.log, build/, !keep.log):</source>
+        <translation>Regole, una per riga, come in un .gitignore (ad es. *.log, build/, !keep.log):</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Rules to review: shown, added only when asked:</source>
+        <translation>Regole da verificare: mostrate, aggiunte solo se lo chiedi:</translation>
+    </message>
+    <message>
+        <location line="+42"/>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Give the preset a name and at least one rule.</source>
+        <translation>Dai un nome al preset e almeno una regola.</translation>
+    </message>
+    <message>
+        <location line="+220"/>
+        <source>All</source>
+        <translation>Tutti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In HEAD</source>
+        <translation>In HEAD</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only in history</source>
+        <translation>Solo nella cronologia</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Type (%1)</source>
+        <translation>Tipo (%1)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>No file in the history.</source>
+        <translation>Nessun file nella cronologia.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Author</source>
+        <translation>Autore</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Author (%1)</source>
+        <translation>Autore (%1)</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+1066"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
     <message>
+        <location line="-1062"/>
+        <source>No author in the history.</source>
+        <translation>Nessun autore nella cronologia.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Bigger than...</source>
+        <translation>Più grandi di...</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Preset: %1</source>
+        <translation>Preset: %1</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Clear Filters</source>
+        <translation>Azzera filtri</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>%1 of %2 files shown</source>
+        <translation>%1 di %2 file mostrati</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Select Shown</source>
+        <translation>Seleziona mostrati</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Unselect Shown</source>
+        <translation>Deseleziona mostrati</translation>
+    </message>
+    <message>
+        <location line="+129"/>
+        <source>to review</source>
+        <translation>da verificare</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>1 match</source>
+        <translation>1 corrispondenza</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 matches</source>
+        <translation>%1 corrispondenze</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1, %2 deleted (%3)</source>
+        <translation>%1, %2 eliminati (%3)</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Nothing matches the filters.</source>
+        <translation>Nessun elemento corrisponde ai filtri.</translation>
+    </message>
+    <message>
+        <location line="+453"/>
+        <source>1 hidden by the filters</source>
+        <translation>1 nascosto dai filtri</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 hidden by the filters</source>
+        <translation>%1 nascosti dai filtri</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Presets...</source>
+        <translation>Preset...</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Select files usually committed by mistake: build output, caches, the repository&apos;s .gitignore...</source>
+        <translation>Seleziona i file aggiunti di solito per errore: output di build, cache, il .gitignore del repository...</translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <source>Files with a version bigger than the size. Check a file to remove it with all its versions, or remove every version bigger than the size, wherever it is.</source>
+        <translation>File con una versione più grande della dimensione. Spunta un file per rimuoverlo con tutte le sue versioni, oppure rimuovi ogni versione più grande della dimensione, ovunque si trovi.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Files bigger than</source>
+        <translation>File più grandi di</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Remove every version bigger than this size, wherever it is (a file that later got smaller keeps its small versions)</source>
+        <translation>Rimuovi ogni versione più grande di questa dimensione, ovunque si trovi (un file diventato più piccolo in seguito mantiene le versioni piccole)</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Checked files are removed with all their versions, like in Files and Folders.</source>
+        <translation>I file spuntati vengono rimossi con tutte le loro versioni, come in File e cartelle.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 file selected for removal in Files and Folders</source>
+        <translation>1 file selezionato per la rimozione in File e cartelle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 files selected for removal in Files and Folders</source>
+        <translation>%1 file selezionati per la rimozione in File e cartelle</translation>
+    </message>
+    <message>
         <location line="+12"/>
+        <source>Enter a size to see the files that have a bigger version.</source>
+        <translation>Inserisci una dimensione per vedere i file che hanno una versione più grande.</translation>
+    </message>
+    <message>
+        <location line="+165"/>
         <source>No author matches the search.</source>
         <translation>Nessun autore corrisponde alla ricerca.</translation>
     </message>
@@ -6189,7 +6445,8 @@ Autore: %1</translation>
         <translation>Riscrivi Cronologia</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-2413"/>
+        <location line="+2425"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -9985,14 +10242,117 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
 </context>
 <context>
+    <name>gf::desktop::HistoryPathListModel</name>
+    <message>
+        <location filename="../viewmodels/history_path_list_model.cpp" line="+28"/>
+        <source>Python</source>
+        <translation>Python</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>C# / .NET</source>
+        <translation>C# / .NET</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>JavaScript / TypeScript</source>
+        <translation>JavaScript / TypeScript</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>HTML / CSS</source>
+        <translation>HTML / CSS</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Java / Kotlin</source>
+        <translation>Java / Kotlin</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>C / C++</source>
+        <translation>C / C++</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rust</source>
+        <translation>Rust</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Go</source>
+        <translation>Go</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Swift</source>
+        <translation>Swift</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ruby</source>
+        <translation>Ruby</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>PHP</source>
+        <translation>PHP</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Scripts</source>
+        <translation>Script</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Configuration and data</source>
+        <translation>Configurazione e dati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Documents and text</source>
+        <translation>Documenti e testo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Images</source>
+        <translation>Immagini</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Audio and video</source>
+        <translation>Audio e video</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archives and packages</source>
+        <translation>Archivi e pacchetti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Compiled files</source>
+        <translation>File compilati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fonts</source>
+        <translation>Font</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Other</source>
+        <translation>Altro</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::HistoryRewriteViewModel</name>
     <message>
-        <location filename="../viewmodels/history_rewrite_viewmodel.cpp" line="+179"/>
+        <location filename="../viewmodels/history_rewrite_viewmodel.cpp" line="+196"/>
         <source>Reading the repository history...</source>
         <translation>Lettura della cronologia del repository...</translation>
     </message>
     <message>
-        <location line="+86"/>
+        <location line="+87"/>
         <source>Cancelling: restoring the repository from the backup...</source>
         <translation>Annullamento: ripristino del repository dal backup...</translation>
     </message>
@@ -10115,6 +10475,56 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+62"/>
         <source>Restoring the repository from the backup...</source>
         <translation>Ripristino del repository dal backup...</translation>
+    </message>
+    <message>
+        <location line="+105"/>
+        <source>.NET / Visual Studio</source>
+        <translation>.NET / Visual Studio</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Node.js / JavaScript</source>
+        <translation>Node.js / JavaScript</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Java / Kotlin (Gradle, Maven)</source>
+        <translation>Java / Kotlin (Gradle, Maven)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>C / C++ / CMake</source>
+        <translation>C / C++ / CMake</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System files (macOS, Windows)</source>
+        <translation>File di sistema (macOS, Windows)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Editor and IDE settings</source>
+        <translation>Impostazioni di editor e IDE</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Logs and temporary files</source>
+        <translation>Log e file temporanei</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Secrets and local environment</source>
+        <translation>Segreti e ambiente locale</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>This repository&apos;s .gitignore</source>
+        <translation>Il .gitignore di questo repository</translation>
+    </message>
+    <message>
+        <location line="+145"/>
+        <source>%1 (copy)</source>
+        <translation>%1 (copia)</translation>
     </message>
 </context>
 <context>

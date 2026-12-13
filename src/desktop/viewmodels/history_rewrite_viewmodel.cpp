@@ -1383,18 +1383,18 @@ namespace gf::desktop
         [[nodiscard]] QString builtInPresetName(const plugins::bo::CleanupPreset& preset)
         {
             static const QHash<QString, const char*> names{
-                {QStringLiteral("dotnet"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", ".NET / Visual Studio")},
-                {QStringLiteral("node"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "Node.js / JavaScript")},
-                {QStringLiteral("java"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "Java / Kotlin (Gradle, Maven)")},
-                {QStringLiteral("cpp"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "C / C++ / CMake")},
-                {QStringLiteral("os"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "System files (macOS, Windows)")},
-                {QStringLiteral("editors"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "Editor and IDE settings")},
-                {QStringLiteral("logs"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "Logs and temporary files")},
-                {QStringLiteral("secrets"), QT_TRANSLATE_NOOP("HistoryRewriteViewModel", "Secrets and local environment")},
+                {QStringLiteral("dotnet"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", ".NET / Visual Studio")},
+                {QStringLiteral("node"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Node.js / JavaScript")},
+                {QStringLiteral("java"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Java / Kotlin (Gradle, Maven)")},
+                {QStringLiteral("cpp"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "C / C++ / CMake")},
+                {QStringLiteral("os"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "System files (macOS, Windows)")},
+                {QStringLiteral("editors"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Editor and IDE settings")},
+                {QStringLiteral("logs"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Logs and temporary files")},
+                {QStringLiteral("secrets"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Secrets and local environment")},
             };
             const auto it = names.constFind(QString::fromStdString(preset.id));
             if (it == names.constEnd()) return QString::fromStdString(preset.name);
-            return QCoreApplication::translate("HistoryRewriteViewModel", it.value());
+            return QCoreApplication::translate("gf::desktop::HistoryRewriteViewModel", it.value());
         }
 
         [[nodiscard]] std::vector<plugins::bo::CleanupPresetRule> rulesFromText(const QString& text, const bool review)

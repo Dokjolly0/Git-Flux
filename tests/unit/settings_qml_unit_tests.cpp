@@ -857,3 +857,138 @@ TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review
     modal.reset();
     std::filesystem::remove_all(repo);
 }
+
+TEST_CASE("HistoryRewriteModal filters paths, applies presets and picks large files", "[unit][plugins][qml][history]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto repo = std::filesystem::temp_directory_path() / "gf_history_modal_filters_qml_test";
+    std::filesystem::remove_all(repo);
+    std::filesystem::create_directories(repo / "app" / "__pycache__");
+    std::ofstream(repo / "app" / "main.py") << "print()\n";
+    std::ofstream(repo / "app" / "__pycache__" / "main.pyc") << "x\n";
+    {
+        std::ofstream big(repo / "big.bin", std::ios::binary);
+        for (int i = 0; i < 20000; ++i) big << static_cast<char>((i * 7919) % 251) << static_cast<char>(i % 13);
+    }
+    std::ofstream(repo / "README.md") << "readme\n";
+    const std::string git = "git -C \"" + repo.string() + "\" -c user.name=T -c user.email=t@x -c commit.gpgsign=false ";
+    REQUIRE(std::system((git + "init -q -b main").c_str()) == 0);
+    REQUIRE(std::system((git + "add -A").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m one").c_str()) == 0);
+    REQUIRE(std::system((git + "rm -q -r app/__pycache__ big.bin").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m two").c_str()) == 0);
+
+    auto& vm = fx.bootstrap.historyRewriteViewModel();
+    const QString path = QString::fromStdString((qmlViewsDir() / "HistoryRewriteModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("historyRewriteVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+    QMetaObject::invokeMethod(modal.get(), "openForRepository", Q_ARG(QVariant, QString::fromStdString(repo.string())),
+                              Q_ARG(QVariant, QStringLiteral("gf_history_modal_filters_qml_test")));
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasInventory() && !vm.isBusy(); }, 10000));
+    auto* content = fx.window.contentItem();
+    const auto find = [content](const char* name) { return gf::tests::findItemByName(content, QString::fromUtf8(name)); };
+    const auto click = [](QQuickItem* item) { QMetaObject::invokeMethod(item, "clicked"); };
+
+    // A folder still in HEAD tells how many of its files are gone.
+    auto* paths = vm.pathModel();
+    paths->setViewMode(QStringLiteral("tree"));
+    QQuickItem* info = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        info = find("historyPathFolderInfo");
+        return info != nullptr && info->isVisible();
+    }));
+    CHECK(info->property("text").toString().startsWith(QStringLiteral("2 files, 1 deleted")));
+
+    // Only what is gone from HEAD, then select all of it: the plan follows.
+    paths->setStatusFilter(QStringLiteral("historyOnly"));
+    auto* shown = find("historyPathVisibleCount");
+    REQUIRE(shown != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return shown->isVisible(); }));
+    CHECK(shown->property("text").toString() == QStringLiteral("2 of 4 files shown"));
+    auto* selectShown = find("historyPathSelectVisible");
+    REQUIRE(selectShown != nullptr);
+    click(selectShown);
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList()
+          == QStringList({QStringLiteral("app/__pycache__/"), QStringLiteral("big.bin")}));
+    auto* clearFilters = find("historyPathClearFilters");
+    REQUIRE(clearFilters != nullptr);
+    CHECK(clearFilters->isVisible());
+    click(clearFilters);
+    CHECK_FALSE(paths->filtersActive());
+    paths->clearSelection();
+    QMetaObject::invokeMethod(modal.get(), "applyFiles");
+    CHECK_FALSE(vm.hasPlan());
+
+    // Presets: the popup counts what they match; Add puts it in the plan.
+    auto* presetsButton = find("historyRewritePresetsButton");
+    REQUIRE(presetsButton != nullptr);
+    click(presetsButton);
+    auto* addPython = static_cast<QQuickItem*>(nullptr);
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        addPython = find("historyPresetAdd_python");
+        return addPython != nullptr && addPython->isEnabled();
+    }));
+    click(addPython);
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("app/__pycache__/")});
+    // The popup stays open to add more presets; Escape closes it, not the modal.
+    auto* presetsPopup = modal->findChild<QObject*>(QStringLiteral("historyPresetsPopup"));
+    REQUIRE(presetsPopup != nullptr);
+    QTest::keyClick(&fx.window, Qt::Key_Escape);
+    // Closed once its exit transition is over: until then it still takes the clicks.
+    REQUIRE(gf::tests::waitUntil([&]() { return !presetsPopup->property("visible").toBool(); }));
+    CHECK(modal->property("visible").toBool());
+    paths->clearSelection();
+    QMetaObject::invokeMethod(modal.get(), "applyFiles");
+
+    // Large files: a checked file joins the selection of Files and Folders; the size limit is its own choice.
+    modal->setProperty("section", QStringLiteral("large"));
+    vm.largeFileModel()->setMinBlobBytes(1000);
+    auto* largePicker = find("historyRewriteLargePicker");
+    REQUIRE(largePicker != nullptr);
+    QQuickItem* largeList = nullptr;
+    QQuickItem* largeRow = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        largeList = gf::tests::findItemByName(largePicker, QStringLiteral("historyPathList"));
+        if (largeList == nullptr || !largeList->isVisible()) return false;
+        QMetaObject::invokeMethod(largeList, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, largeRow), Q_ARG(int, 0));
+        return largeRow != nullptr && largeRow->width() > 0;
+    }));
+    // The section has just been switched: click once the layout has settled.
+    QPointF lastPosition(-1, -1);
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        const QPointF position = largeRow->mapToScene(QPointF(0, 0));
+        const bool settled = position == lastPosition;
+        lastPosition = position;
+        if (!settled) QTest::qWait(50);
+        return settled;
+    }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, largeRow->mapToScene(QPointF(largeRow->width() / 2, largeRow->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasPlan(); }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("big.bin")});
+    CHECK_FALSE(vm.planState().contains(QStringLiteral("stripBytes")));
+
+    auto* sizeField = find("historyRewriteSizeField");
+    auto* stripCheck = find("historyRewriteStripCheck");
+    REQUIRE(sizeField != nullptr);
+    REQUIRE(stripCheck != nullptr);
+    sizeField->setProperty("text", QStringLiteral("1K"));
+    REQUIRE(gf::tests::waitUntil([&]() { return stripCheck->isEnabled(); }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, stripCheck->mapToScene(QPointF(10, stripCheck->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.planState().value(QStringLiteral("stripBytes")).toLongLong() == 1024; }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, stripCheck->mapToScene(QPointF(10, stripCheck->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return !vm.planState().contains(QStringLiteral("stripBytes")); }));
+
+    modal.reset();
+    std::filesystem::remove_all(repo);
+}
