@@ -277,7 +277,12 @@ namespace gf::desktop
         m_historyRewriteService = std::make_unique<plugins::bl::HistoryRewriteService>(
             *m_pluginManagerService,
             std::vector<const plugins::ports::IHistoryRewriterProvider*>{m_gitFilterRepoAdapter.get()},
-            m_gitExecutablePath.has_parent_path() ? m_gitExecutablePath.parent_path() : std::filesystem::path{});
+            m_gitExecutor.get(),
+            plugins::bl::HistoryRewriteServiceConfig{
+                .gitExecutableDirectory = m_gitExecutablePath.has_parent_path() ? m_gitExecutablePath.parent_path()
+                                                                                : std::filesystem::path{},
+                .defaultBackupRoot = pluginsRoot.parent_path() / "backups" / "history-rewrite",
+            });
         m_pluginInstaller = std::make_unique<services::PluginPrebuiltInstaller>(
             pluginsRoot, *m_externalProcessRunner);
         m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);

@@ -3,6 +3,8 @@
 #include "core/modules/plugins/bl/filter_repo_analysis_parser.hpp"
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
+#include "core/modules/plugins/bl/history_rewrite_safety.hpp"
+#include "core/modules/plugins/bl/plugin_settings_codec.hpp"
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
@@ -272,7 +274,7 @@ TEST_CASE("HistoryRewriteService analyzes through the enabled git-filter-repo pl
     resolver.interpreter = python;
     PluginManagerService manager(catalog, store, runner, PlatformTarget::LinuxX64, &resolver);
     GitFilterRepoAdapter adapter(runner);
-    HistoryRewriteService service(manager, {&adapter}, "/usr/local/git/bin");
+    HistoryRewriteService service(manager, {&adapter}, nullptr, {.gitExecutableDirectory = "/usr/local/git/bin", .defaultBackupRoot = {}});
 
     // Disabled plugin: explicit error, no process started.
     const auto disabled = service.analyze(repo);
@@ -402,4 +404,107 @@ TEST_CASE("HistoryRewritePlanBuilder builds files and arguments, never callbacks
     const auto text = HistoryRewritePlanBuilder::describe(plan.operations[3]);
     CHECK(text.find("supersecret") == std::string::npos);
     CHECK(HistoryRewritePlanBuilder::describe(plan.operations[1]) == "Remove paths: #notes.txt, *.zip");
+}
+
+TEST_CASE("HistoryRewriteSafety writes and reads backup manifests", "[unit][plugins][history][backup]")
+{
+    BackupInfo info;
+    info.repositoryPath = "/home/user/caf\xc3\xa9 \"repo\"";
+    info.createdAtUnixMs = 1765600000123;
+    info.headRef = "refs/heads/main";
+    info.headCommit = std::string(40, 'a');
+    info.bundleBytes = 4096;
+    info.planSummary = {"Remove paths: secrets/.env", "Line\nbreak\tand \\ backslash"};
+    info.refs = {{"refs/heads/main", std::string(40, 'a')}, {"refs/tags/v1.0", std::string(40, 'b')}};
+    info.remoteConfig = {{"remote.origin.url", "git@example.com:me/repo.git"},
+                         {"remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"}};
+    info.upstreams = {{"main", "origin", "refs/heads/main"}, {"fix/a.b", "origin", "refs/heads/fix/a.b"}};
+
+    const auto json = HistoryRewriteSafety::writeManifestJson(info);
+    const std::filesystem::path dir = "/backups/repo-1234/20261213-120000-b";
+    const auto read = HistoryRewriteSafety::readManifestJson(json, dir);
+    REQUIRE(read.has_value());
+    CHECK(read->repositoryPath == info.repositoryPath);
+    CHECK(read->createdAtUnixMs == info.createdAtUnixMs);
+    CHECK(read->headRef == info.headRef);
+    CHECK(read->headCommit == info.headCommit);
+    CHECK(read->bundleBytes == 4096);
+    CHECK(read->planSummary == info.planSummary);
+    CHECK(read->refs == info.refs);
+    CHECK(read->remoteConfig == info.remoteConfig);
+    CHECK(read->upstreams == info.upstreams);
+    CHECK(read->bundlePath == dir / "repository.bundle");
+    CHECK(read->manifestPath == dir / "manifest.json");
+
+    // The bundle always sits next to the manifest; anything else is rejected.
+    std::string elsewhere = json;
+    elsewhere.replace(elsewhere.find("\"repository.bundle\""), 19, "\"../../evil.bundle\"");
+    CHECK_FALSE(HistoryRewriteSafety::readManifestJson(elsewhere, dir).has_value());
+    CHECK_FALSE(HistoryRewriteSafety::readManifestJson("{\"format\": 99, \"bundle\": \"repository.bundle\"}", dir).has_value());
+    CHECK_FALSE(HistoryRewriteSafety::readManifestJson("not json", dir).has_value());
+    CHECK(HistoryRewriteSafety::readManifestJson(
+              "{\"format\": 1, \"bundle\": \"repository.bundle\", \"future\": {\"x\": [1, 2]}}", dir)
+              .has_value());
+}
+
+TEST_CASE("HistoryRewriteSafety helpers", "[unit][plugins][history][backup]")
+{
+    CHECK(HistoryRewriteSafety::parseGitVersion("git version 2.43.0\n") == "2.43.0");
+    CHECK(HistoryRewriteSafety::parseGitVersion("git version 2.45.2.windows.1") == "2.45.2");
+    CHECK(HistoryRewriteSafety::parseGitVersion("git version 2.39.3 (Apple Git-146)") == "2.39.3");
+    CHECK_FALSE(HistoryRewriteSafety::parseGitVersion("hg version").has_value());
+
+    const std::filesystem::path root = "/var/backups";
+    const auto a = HistoryRewriteSafety::repositoryBackupDirectory(root, gf::core::utf8ToPath("/home/u/My Repo caf\xc3\xa9"));
+    const auto b = HistoryRewriteSafety::repositoryBackupDirectory(root, gf::core::utf8ToPath("/home/u/My Repo caf\xc3\xa9"));
+    const auto c = HistoryRewriteSafety::repositoryBackupDirectory(root, gf::core::utf8ToPath("/home/v/My Repo caf\xc3\xa9"));
+    CHECK(a == b);
+    CHECK(a != c);
+    CHECK(a.parent_path() == root);
+    const auto name = gf::core::pathToUtf8(a.filename());
+    CHECK(name.starts_with("My_Repo_caf__-"));
+    CHECK(name.find('/') == std::string::npos);
+
+    RepositorySnapshot snap;
+    snap.remoteConfig = {{"remote.origin.url", "u1"}, {"remote.my.fork.url", "u2"}, {"remote.origin.fetch", "f"}};
+    snap.refs = {{"refs/heads/main", "abc"}};
+    CHECK(snap.remoteNames() == std::vector<std::string>{"origin", "my.fork"});
+    CHECK(snap.refObjectId("refs/heads/main") == "abc");
+    CHECK(snap.refObjectId("refs/heads/none").empty());
+
+    PluginUserConfig cfg;
+    CHECK(PluginSettingsCodec::extractHistoryRewriteOptions(cfg) == HistoryRewriteOptions{});
+    cfg.options["backup_dir"] = "  /data/backups ";
+    cfg.options["keep_backups"] = "12";
+    const auto opts = PluginSettingsCodec::extractHistoryRewriteOptions(cfg);
+    CHECK(opts.backupDirectory == "/data/backups");
+    CHECK(opts.keepBackups == 12);
+    cfg.options["keep_backups"] = "-1";
+    CHECK(PluginSettingsCodec::extractHistoryRewriteOptions(cfg).keepBackups == 5);
+}
+
+TEST_CASE("HistoryRewriteService resolves the backup folder and needs git to rewrite", "[unit][plugins][history][service]")
+{
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    FakeFilterRepoRunner runner;
+    FixedRuntimeResolver resolver;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::LinuxX64, &resolver);
+    GitFilterRepoAdapter adapter(runner);
+    const std::filesystem::path defaultRoot = std::filesystem::temp_directory_path() / "gf-default-backups";
+    HistoryRewriteService service(manager, {&adapter}, nullptr, {.gitExecutableDirectory = {}, .defaultBackupRoot = defaultRoot});
+
+    CHECK(service.backupRoot() == defaultRoot);
+    const auto chosen = std::filesystem::temp_directory_path() / "gf chosen backups";
+    REQUIRE(manager.setPluginOption(kGitFilterRepoPluginId, option_keys::kFilterRepoBackupDirectory,
+                                    gf::core::pathToUtf8(chosen)).has_value());
+    CHECK(service.backupRoot() == chosen);
+    REQUIRE(manager.setPluginOption(kGitFilterRepoPluginId, option_keys::kFilterRepoBackupDirectory, "relative/dir").has_value());
+    CHECK(service.backupRoot() == defaultRoot);
+
+    // Without a git executor nothing can be checked, backed up or restored.
+    const auto preflight = service.preflight(std::filesystem::temp_directory_path());
+    REQUIRE_FALSE(preflight.has_value());
+    CHECK(preflight.error().code == PluginErrorCode::InvalidArgument);
+    CHECK(service.listBackups(std::filesystem::temp_directory_path()).empty());
 }

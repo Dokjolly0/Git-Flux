@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/modules/git/ports/git_command_executor.hpp"
+#include "core/modules/plugins/bl/history_rewrite_safety.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
 #include "core/modules/plugins/bo/history_rewrite.hpp"
 #include "core/modules/plugins/ports/history_rewriter_provider.hpp"
@@ -8,6 +10,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -15,13 +18,23 @@
 
 namespace gf::plugins::bl
 {
+    struct HistoryRewriteServiceConfig
+    {
+        /// Directory of GitFlux's git executable (first in the PATH of filter-repo).
+        std::filesystem::path gitExecutableDirectory;
+        /// Backup folder used when the user did not choose one.
+        std::filesystem::path defaultBackupRoot;
+    };
+
     /// Application service for history analysis and rewriting through the enabled HistoryRewriter plugin.
+    /// Without a git executor only the read-only analysis is available.
     class HistoryRewriteService
     {
     public:
         HistoryRewriteService(const PluginManagerService& pluginManager,
                               std::vector<const ports::IHistoryRewriterProvider*> providers,
-                              std::filesystem::path gitExecutableDirectory = {});
+                              git::ports::IGitCommandExecutor* git = nullptr,
+                              HistoryRewriteServiceConfig config = {});
 
         [[nodiscard]] std::expected<bool, bo::PluginError> isAvailable() const;
 
@@ -30,6 +43,21 @@ namespace gf::plugins::bl
         analyze(const std::filesystem::path& repositoryPath,
                 std::stop_token stopToken = {},
                 bo::HistoryRewriteProgressCallback onProgress = {}) const;
+
+        /// Checks that the repository can be rewritten and takes the snapshot used afterwards.
+        [[nodiscard]] std::expected<bo::RewritePreflight, bo::PluginError>
+        preflight(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;
+
+        /// Folder of the backups: the user's choice when absolute, else the default one.
+        [[nodiscard]] std::filesystem::path backupRoot() const;
+
+        [[nodiscard]] std::vector<bo::BackupInfo> listBackups(const std::filesystem::path& repositoryPath) const;
+
+        /// Puts the repository back as recorded in `backup`, holding the repository lock.
+        [[nodiscard]] std::expected<void, bo::PluginError>
+        restoreBackup(const std::filesystem::path& repositoryPath,
+                      const bo::BackupInfo& backup,
+                      std::stop_token stopToken = {}) const;
 
         [[nodiscard]] static std::string formatAnalysisAsMarkdown(const bo::RepoAnalysisReport& report,
                                                                   std::string_view repositoryDisplayName = {},
@@ -48,9 +76,12 @@ namespace gf::plugins::bl
 
         [[nodiscard]] std::expected<ActiveProvider, bo::PluginError> requireProvider() const;
         [[nodiscard]] bo::FilterRepoEnvironment environment(std::chrono::seconds timeout) const;
+        [[nodiscard]] std::expected<const HistoryRewriteSafety*, bo::PluginError> requireSafety() const;
+        [[nodiscard]] bo::HistoryRewriteOptions options() const;
 
         const PluginManagerService& pluginManager_;
         std::vector<const ports::IHistoryRewriterProvider*> providers_;
-        std::filesystem::path gitExecutableDirectory_;
+        HistoryRewriteServiceConfig config_;
+        std::optional<HistoryRewriteSafety> safety_;
     };
 } // namespace gf::plugins::bl

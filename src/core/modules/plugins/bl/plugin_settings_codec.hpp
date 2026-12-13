@@ -3,6 +3,7 @@
 #include "core/modules/plugins/bo/changelog.hpp"
 #include "core/modules/plugins/bo/code_search.hpp"
 #include "core/modules/plugins/bo/code_stats.hpp"
+#include "core/modules/plugins/bo/history_rewrite.hpp"
 #include "core/modules/plugins/bo/plugin_types.hpp"
 #include "core/modules/plugins/bo/secret_scan.hpp"
 #include "core/modules/settings/ports/settings_store.hpp"
@@ -83,5 +84,6 @@ namespace gf::plugins::bl
         [[nodiscard]] static bo::SecretScanOptions extractSecretScanOptions(const bo::PluginUserConfig& config);
         [[nodiscard]] static bo::ChangelogOptions extractChangelogOptions(const bo::PluginUserConfig& config);
         [[nodiscard]] static bo::CodeSearchOptions extractCodeSearchOptions(const bo::PluginUserConfig& config);
+        [[nodiscard]] static bo::HistoryRewriteOptions extractHistoryRewriteOptions(const bo::PluginUserConfig& config);
     };
 } // namespace gf::plugins::bl

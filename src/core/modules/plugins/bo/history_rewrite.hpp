@@ -6,6 +6,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -145,6 +146,128 @@ namespace gf::plugins::bo
 
     inline constexpr std::string_view kDefaultTextReplacement = "***REMOVED***";
 
+    // ==========================================================================================
+    // Safety net: preflight checks, repository snapshot and verified backups
+    // ==========================================================================================
+
+    enum class PreflightIssueCode
+    {
+        // Blockers
+        NotARepository,
+        BareRepository,
+        ShallowRepository,
+        NoCommits,
+        UncommittedChanges,
+        OperationInProgress,
+        GitTooOld,
+        // Warnings
+        UntrackedFiles,
+        LinkedWorktrees,
+        Submodules,
+        RemotesConfigured,
+        DetachedHead
+    };
+
+    [[nodiscard]] constexpr std::string_view toCode(const PreflightIssueCode code) noexcept
+    {
+        switch (code)
+        {
+        case PreflightIssueCode::NotARepository: return "not_a_repository";
+        case PreflightIssueCode::BareRepository: return "bare_repository";
+        case PreflightIssueCode::ShallowRepository: return "shallow_repository";
+        case PreflightIssueCode::NoCommits: return "no_commits";
+        case PreflightIssueCode::UncommittedChanges: return "uncommitted_changes";
+        case PreflightIssueCode::OperationInProgress: return "operation_in_progress";
+        case PreflightIssueCode::GitTooOld: return "git_too_old";
+        case PreflightIssueCode::UntrackedFiles: return "untracked_files";
+        case PreflightIssueCode::LinkedWorktrees: return "linked_worktrees";
+        case PreflightIssueCode::Submodules: return "submodules";
+        case PreflightIssueCode::RemotesConfigured: return "remotes_configured";
+        case PreflightIssueCode::DetachedHead: return "detached_head";
+        }
+        return "not_a_repository";
+    }
+
+    struct PreflightIssue
+    {
+        PreflightIssueCode code = PreflightIssueCode::NotARepository;
+        std::string message;
+        /// Dynamic detail (an operation name, a count, a list of remotes...).
+        std::string detail;
+
+        [[nodiscard]] bool operator==(const PreflightIssue&) const = default;
+    };
+
+    struct RefSnapshot
+    {
+        std::string name;
+        std::string objectId;
+        [[nodiscard]] bool operator==(const RefSnapshot&) const = default;
+    };
+
+    struct BranchUpstream
+    {
+        std::string branch;      // "main"
+        std::string remote;      // "origin"
+        std::string mergeRef;    // "refs/heads/main"
+        [[nodiscard]] bool operator==(const BranchUpstream&) const = default;
+    };
+
+    /// Everything needed to put a repository back as it was and to push its rewrite safely.
+    struct RepositorySnapshot
+    {
+        std::string headRef;       // "refs/heads/main", empty when detached
+        std::string headCommit;
+        std::vector<RefSnapshot> refs;
+        /// `remote.*` configuration entries, in order (filter-repo deletes the origin remote).
+        std::vector<std::pair<std::string, std::string>> remoteConfig;
+        std::vector<BranchUpstream> upstreams;
+
+        [[nodiscard]] bool isDetached() const noexcept { return headRef.empty(); }
+        [[nodiscard]] std::vector<std::string> remoteNames() const;
+        [[nodiscard]] std::string refObjectId(std::string_view refName) const;
+    };
+
+    struct RewritePreflight
+    {
+        std::string gitVersion;
+        std::vector<PreflightIssue> blockers;
+        std::vector<PreflightIssue> warnings;
+        RepositorySnapshot snapshot;
+
+        [[nodiscard]] bool canProceed() const noexcept { return blockers.empty(); }
+    };
+
+    /// A `git bundle --all` of the repository plus a manifest, taken before every rewrite.
+    struct BackupInfo
+    {
+        std::filesystem::path directory;
+        std::filesystem::path bundlePath;
+        std::filesystem::path manifestPath;
+        std::string repositoryPath;
+        std::int64_t createdAtUnixMs = 0;
+        std::string headRef;
+        std::string headCommit;
+        std::uint64_t bundleBytes = 0;
+        std::vector<std::string> planSummary;
+        std::vector<RefSnapshot> refs;
+        std::vector<std::pair<std::string, std::string>> remoteConfig;
+        std::vector<BranchUpstream> upstreams;
+
+        [[nodiscard]] bool operator==(const BackupInfo&) const = default;
+    };
+
+    /// User options of the history rewriter plugin (`plugins.git-filter-repo.opt.*`).
+    struct HistoryRewriteOptions
+    {
+        /// Absolute folder for backups; empty = GitFlux's default (next to its settings).
+        std::string backupDirectory;
+        /// Backups kept per repository after a rewrite (0 = keep all).
+        int keepBackups = 5;
+
+        [[nodiscard]] bool operator==(const HistoryRewriteOptions&) const = default;
+    };
+
     /// What a filter-repo run needs from the host besides the plugin itself.
     struct FilterRepoEnvironment
     {
@@ -153,4 +276,30 @@ namespace gf::plugins::bo
         std::filesystem::path gitExecutableDirectory;
         std::chrono::seconds timeout{std::chrono::minutes(60)};
     };
+
+    inline std::vector<std::string> RepositorySnapshot::remoteNames() const
+    {
+        std::vector<std::string> names;
+        for (const auto& [key, value] : remoteConfig)
+        {
+            // remote.<name>.<variable>: the name may itself contain dots.
+            if (!key.starts_with("remote.")) continue;
+            const auto lastDot = key.rfind('.');
+            if (lastDot <= 7) continue;
+            std::string name = key.substr(7, lastDot - 7);
+            bool known = false;
+            for (const auto& n : names) known = known || n == name;
+            if (!known) names.push_back(std::move(name));
+        }
+        return names;
+    }
+
+    inline std::string RepositorySnapshot::refObjectId(const std::string_view refName) const
+    {
+        for (const auto& ref : refs)
+        {
+            if (ref.name == refName) return ref.objectId;
+        }
+        return {};
+    }
 } // namespace gf::plugins::bo

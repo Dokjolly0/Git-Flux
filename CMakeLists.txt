@@ -115,6 +115,7 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/filter_repo_analysis_parser.cpp
         src/core/modules/plugins/bl/git_filter_repo_adapter.cpp
         src/core/modules/plugins/bl/history_rewrite_plan.cpp
+        src/core/modules/plugins/bl/history_rewrite_safety.cpp
         src/core/modules/plugins/bl/history_rewrite_service.cpp
 )
 target_include_directories(gf_application PUBLIC

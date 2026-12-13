@@ -352,4 +352,24 @@ namespace gf::plugins::bl
         }
         return opts;
     }
+
+    bo::HistoryRewriteOptions PluginSettingsCodec::extractHistoryRewriteOptions(const bo::PluginUserConfig& config)
+    {
+        bo::HistoryRewriteOptions opts;
+        if (const auto it = config.options.find(option_keys::kFilterRepoBackupDirectory); it != config.options.end())
+        {
+            opts.backupDirectory = std::string(core::trim(it->second));
+        }
+        if (const auto it = config.options.find(option_keys::kFilterRepoKeepBackups); it != config.options.end())
+        {
+            int value = 0;
+            const auto text = core::trim(it->second);
+            const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (ec == std::errc{} && ptr == text.data() + text.size() && value >= 0 && value <= 100)
+            {
+                opts.keepBackups = value;
+            }
+        }
+        return opts;
+    }
 } // namespace gf::plugins::bl

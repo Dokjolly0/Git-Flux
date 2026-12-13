@@ -1,4 +1,7 @@
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
+#include "core/modules/git/bl/repository_lock_coordinator.hpp"
+#include "core/modules/plugins/bl/plugin_settings_codec.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <array>
 #include <cstdio>
@@ -25,16 +28,74 @@ namespace gf::plugins::bl
 
     HistoryRewriteService::HistoryRewriteService(const PluginManagerService& pluginManager,
                                                  std::vector<const ports::IHistoryRewriterProvider*> providers,
-                                                 std::filesystem::path gitExecutableDirectory)
+                                                 git::ports::IGitCommandExecutor* git,
+                                                 HistoryRewriteServiceConfig config)
         : pluginManager_(pluginManager)
         , providers_(std::move(providers))
-        , gitExecutableDirectory_(std::move(gitExecutableDirectory))
+        , config_(std::move(config))
     {
+        if (git != nullptr) safety_.emplace(*git);
     }
 
     bo::FilterRepoEnvironment HistoryRewriteService::environment(const std::chrono::seconds timeout) const
     {
-        return bo::FilterRepoEnvironment{.gitExecutableDirectory = gitExecutableDirectory_, .timeout = timeout};
+        return bo::FilterRepoEnvironment{.gitExecutableDirectory = config_.gitExecutableDirectory, .timeout = timeout};
+    }
+
+    std::expected<const HistoryRewriteSafety*, bo::PluginError> HistoryRewriteService::requireSafety() const
+    {
+        if (!safety_)
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::InvalidArgument,
+                                                   "History rewriting is not available in this build."});
+        }
+        return &*safety_;
+    }
+
+    bo::HistoryRewriteOptions HistoryRewriteService::options() const
+    {
+        if (auto state = pluginManager_.getPluginState(bo::kGitFilterRepoPluginId))
+        {
+            return PluginSettingsCodec::extractHistoryRewriteOptions(state->config);
+        }
+        return {};
+    }
+
+    std::filesystem::path HistoryRewriteService::backupRoot() const
+    {
+        const auto opts = options();
+        if (!opts.backupDirectory.empty())
+        {
+            auto chosen = core::utf8ToPath(opts.backupDirectory);
+            if (chosen.is_absolute()) return chosen;
+        }
+        return config_.defaultBackupRoot;
+    }
+
+    std::expected<bo::RewritePreflight, bo::PluginError>
+    HistoryRewriteService::preflight(const std::filesystem::path& repositoryPath, const std::stop_token stopToken) const
+    {
+        auto safety = requireSafety();
+        if (!safety) return std::unexpected(safety.error());
+        return (*safety)->preflight(repositoryPath, stopToken);
+    }
+
+    std::vector<bo::BackupInfo> HistoryRewriteService::listBackups(const std::filesystem::path& repositoryPath) const
+    {
+        const auto root = backupRoot();
+        if (root.empty()) return {};
+        return HistoryRewriteSafety::listBackups(root, repositoryPath);
+    }
+
+    std::expected<void, bo::PluginError>
+    HistoryRewriteService::restoreBackup(const std::filesystem::path& repositoryPath,
+                                         const bo::BackupInfo& backup,
+                                         const std::stop_token stopToken) const
+    {
+        auto safety = requireSafety();
+        if (!safety) return std::unexpected(safety.error());
+        auto lock = git::bl::RepositoryLockCoordinator::instance().acquire(repositoryPath);
+        return (*safety)->restoreBackup(repositoryPath, backup, stopToken);
     }
 
     std::expected<HistoryRewriteService::ActiveProvider, bo::PluginError> HistoryRewriteService::requireProvider() const
