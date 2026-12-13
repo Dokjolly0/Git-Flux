@@ -1008,8 +1008,8 @@
 <context>
     <name>CodeStatsModal</name>
     <message>
-        <location filename="../ui/qml/views/CodeStatsModal.qml" line="+26"/>
-        <location line="+26"/>
+        <location filename="../ui/qml/views/CodeStatsModal.qml" line="+49"/>
+        <location line="+27"/>
         <source>Code Statistics</source>
         <translation>Statistiche codice</translation>
     </message>
@@ -1019,7 +1019,7 @@
         <translation>Statistiche codice — %1</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+51"/>
         <source>Analyzing repository with Tokei...</source>
         <translation>Analisi del repository con Tokei in corso...</translation>
     </message>
@@ -1029,55 +1029,141 @@
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+43"/>
         <source>Open Plugin Settings...</source>
         <translation>Apri impostazioni plugin...</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
+        <source>Exclusions...</source>
+        <translation>Esclusioni...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Retry</source>
         <translation>Riprova</translation>
     </message>
     <message>
-        <location line="+24"/>
-        <location line="+130"/>
-        <location line="+46"/>
+        <location line="+28"/>
+        <location line="+184"/>
+        <location line="+19"/>
+        <location line="+74"/>
         <source>Files</source>
         <translation>File</translation>
     </message>
     <message>
-        <location line="-175"/>
-        <location line="+127"/>
-        <location line="+56"/>
+        <location line="-276"/>
+        <location line="+200"/>
+        <location line="+77"/>
         <source>Code</source>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="-182"/>
-        <location line="+190"/>
+        <location line="-276"/>
+        <location line="+277"/>
         <source>Comments</source>
         <translation>Commenti</translation>
     </message>
     <message>
-        <location line="-189"/>
-        <location line="+197"/>
+        <location line="-276"/>
+        <location line="+277"/>
         <source>Blanks</source>
         <translation>Vuote</translation>
     </message>
     <message>
-        <location line="-196"/>
+        <location line="-276"/>
         <source>Total Lines</source>
         <translation>Righe totali</translation>
     </message>
     <message>
-        <location line="+72"/>
+        <location line="+71"/>
+        <source>No exclusions</source>
+        <translation>Nessuna esclusione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 exclusion active</source>
+        <translation>1 esclusione attiva</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 exclusions active</source>
+        <translation>%1 esclusioni attive</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>ignore files not honoured</source>
+        <translation>file di ignore non rispettati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>.gitignore not honoured</source>
+        <translation>.gitignore non rispettato</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>embedded code included</source>
+        <translation>codice incorporato incluso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>embedded code left out</source>
+        <translation>codice incorporato escluso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>file list partial</source>
+        <translation>elenco dei file parziale</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>approximate: %1</source>
+        <translation>approssimati: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>updating...</source>
+        <translation>aggiornamento...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>files changed since this analysis: refresh</source>
+        <translation>file cambiati dopo questa analisi: aggiorna</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>cached result</source>
+        <translation>risultato in cache</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Manage...</source>
+        <translation>Gestisci...</translation>
+    </message>
+    <message>
+        <location line="+42"/>
         <source>%1: %2% (%3 lines of code)</source>
         <translation>%1: %2% (%3 righe di codice)</translation>
     </message>
     <message>
-        <location line="+45"/>
+        <location line="+46"/>
+        <source>Languages</source>
+        <translation>Linguaggi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folders</source>
+        <translation>Cartelle</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Filter languages...</source>
         <translation>Filtra linguaggi...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Filter paths...</source>
+        <translation>Filtra percorsi...</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -1090,19 +1176,212 @@
         <translation>Nome</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+17"/>
+        <source>Only %1 files</source>
+        <translation>Solo file %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Show all</source>
+        <translation>Mostra tutti</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Collapse all</source>
+        <translation>Comprimi tutto</translation>
+    </message>
+    <message>
+        <location line="+36"/>
         <source>Language</source>
         <translation>Linguaggio</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+1"/>
+        <source>Folder / File</source>
+        <translation>Cartella / File</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Total</source>
         <translation>Totale</translation>
     </message>
     <message>
-        <location line="+122"/>
+        <location line="+44"/>
+        <source>Show the %1 files</source>
+        <translation>Mostra i file %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 lines of code embedded in other files</source>
+        <translation>%1 righe di codice incorporate in altri file</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Tokei could only approximate this language.</source>
+        <translation>Tokei ha potuto contare questo linguaggio solo in modo approssimato.</translation>
+    </message>
+    <message>
+        <location line="+140"/>
+        <location line="+346"/>
+        <source>Exclude this folder</source>
+        <translation>Escludi questa cartella</translation>
+    </message>
+    <message>
+        <location line="-346"/>
+        <location line="+346"/>
+        <source>Exclude this file</source>
+        <translation>Escludi questo file</translation>
+    </message>
+    <message>
+        <location line="-315"/>
+        <source>%1 smaller files not shown: filter to find them.</source>
+        <translation>%1 file più piccoli non mostrati: usa il filtro per trovarli.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>No matching languages found.</source>
         <translation>Nessun linguaggio corrispondente trovato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No matching files found.</source>
+        <translation>Nessun file corrispondente.</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <location line="+364"/>
+        <source>Exclusions</source>
+        <translation>Esclusioni</translation>
+    </message>
+    <message>
+        <location line="-335"/>
+        <source>This repository</source>
+        <translation>Questo repository</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>e.g. vendor/, /docs/, *.min.js</source>
+        <translation>es. vendor/, /docs/, *.min.js</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Patterns follow the .gitignore rules from the repository root: build/ leaves out every folder named build, /build/ only the top one.</source>
+        <translation>I pattern seguono le regole di .gitignore dalla radice del repository: build/ esclude ogni cartella chiamata build, /build/ solo quella in cima.</translation>
+    </message>
+    <message>
+        <location line="+61"/>
+        <source>No patterns for this repository. Right-click a folder or a file to exclude it.</source>
+        <translation>Nessun pattern per questo repository. Fai clic destro su una cartella o un file per escluderlo.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Presets</source>
+        <translation>Preset</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>All repositories</source>
+        <translation>Tutti i repository</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>None</source>
+        <translation>Nessuno</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Edit in Settings...</source>
+        <translation>Modifica nelle Impostazioni...</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Ignore files</source>
+        <translation>File di ignore</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Honour .gitignore, .ignore and .tokeignore</source>
+        <translation>Rispetta .gitignore, .ignore e .tokeignore</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Honour .gitignore</source>
+        <translation>Rispetta .gitignore</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Embedded code</source>
+        <translation>Codice incorporato</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Count code embedded in other files (e.g. code blocks in Markdown)</source>
+        <translation>Conta il codice incorporato in altri file (es. blocchi di codice nel Markdown)</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Copy path</source>
+        <translation>Copia percorso</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Copy as Markdown</source>
+        <translation>Copia come Markdown</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Copy as CSV</source>
+        <translation>Copia come CSV</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Copy as JSON</source>
+        <translation>Copia come JSON</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Save as Markdown...</source>
+        <translation>Salva come Markdown...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Save as CSV...</source>
+        <translation>Salva come CSV...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Save as JSON (with every file)...</source>
+        <translation>Salva come JSON (con tutti i file)...</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>CSV files (*.csv)</source>
+        <translation>File CSV (*.csv)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>JSON files (*.json)</source>
+        <translation>File JSON (*.json)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Markdown files (*.md)</source>
+        <translation>File Markdown (*.md)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Save Code Statistics</source>
+        <translation>Salva statistiche codice</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -1110,22 +1389,28 @@
         <translation>Aggiorna</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Copied</source>
-        <translation>Copiato</translation>
+        <location line="+11"/>
+        <source>Done</source>
+        <translation>Fatto</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Copy Markdown</source>
-        <translation>Copia Markdown</translation>
+        <source>Export</source>
+        <translation>Esporta</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+11"/>
+        <source>Exclusions (%1)</source>
+        <translation>Esclusioni (%1)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>%1 • %2 ms</source>
         <translation>%1 • %2 ms</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-370"/>
+        <location line="+378"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
@@ -8721,8 +9006,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).</source>
-        <translation>Cartelle o pattern glob separati da virgola ignorati da Tokei (es. build, dist, vendor).</translation>
+        <source>Comma-separated folders or glob patterns ignored by Tokei in every repository (e.g. build, dist, vendor). Exclusions for one repository are managed in the Code Statistics window.</source>
+        <translation>Cartelle o pattern glob separati da virgola che Tokei ignora in tutti i repository (es. build, dist, vendor). Le esclusioni di un singolo repository si gestiscono nella finestra Statistiche codice.</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -10167,9 +10452,29 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::CodeStatsViewModel</name>
     <message>
-        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+235"/>
+        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+445"/>
         <source>Other</source>
         <translation>Altro</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>Build output</source>
+        <translation>Output di build</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Dependencies</source>
+        <translation>Dipendenze</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Minified and generated files</source>
+        <translation>File minificati e generati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Lockfiles</source>
+        <translation>Lockfile</translation>
     </message>
 </context>
 <context>

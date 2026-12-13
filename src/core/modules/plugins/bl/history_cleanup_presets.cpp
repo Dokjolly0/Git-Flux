@@ -71,35 +71,8 @@ namespace gf::plugins::bl
         constexpr bool kReview = true;
         constexpr bool kSafe = false;
 
-        void appendJsonString(std::string& out, const std::string_view text)
-        {
-            out.push_back('"');
-            for (const char c : text)
-            {
-                switch (c)
-                {
-                case '"': out.append("\\\""); break;
-                case '\\': out.append("\\\\"); break;
-                case '\n': out.append("\\n"); break;
-                case '\r': out.append("\\r"); break;
-                case '\t': out.append("\\t"); break;
-                default:
-                    if (static_cast<unsigned char>(c) < 0x20u)
-                    {
-                        char buffer[8];
-                        std::snprintf(buffer, sizeof buffer, "\\u%04x", static_cast<unsigned>(static_cast<unsigned char>(c)));
-                        out.append(buffer);
-                    }
-                    else
-                    {
-                        out.push_back(c);
-                    }
-                }
-            }
-            out.push_back('"');
-        }
-
         using detail::PluginJsonReader;
+        using detail::appendJsonString;
 
         /// `["a", "b"]`, calling `onItem` for each string.
         template <typename OnItem>

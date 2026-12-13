@@ -1,5 +1,6 @@
 #include "support/viewmodel_test_prelude.hpp"
 #include "support/mock_full_git_ops.hpp"
+#include "desktop/services/qt_path.hpp"
 
 
 class MockFsWatcherPort final : public gf::git::ports::IFsWatcherPort
@@ -283,6 +284,8 @@ TEST_CASE (
     CHECK(sessionVm.hasOpenTabs());
     CHECK(watcherPort.isWatching(ctx.repoAPath));
 
+    QSignalSpy filesChangedSpy(&sessionVm, &WorkspaceSessionViewModel::repositoryFilesChanged);
+
     // Simulate an event arriving from file system
     gf::git::bo::FsRawEvent event{
         .repositoryPath = ctx.repoAPath,
@@ -297,6 +300,21 @@ TEST_CASE (
     REQUIRE(sessionVm.workingTree()->waitForIdle());
 
     CHECK(mockOps.getStatusCalled);
+    // Only .git changed: the working tree files did not.
+    CHECK(filesChangedSpy.count() == 0);
+
+    // A working tree file changes: the repository and the file are reported.
+    watcherService.onRawEvent(gf::git::bo::FsRawEvent{
+        .repositoryPath = ctx.repoAPath,
+        .changedPath = ctx.repoAPath / "src" / "main.cpp",
+        .changeType = gf::git::bo::FsChangeType::Modified
+    });
+    watcherService.flushAll();
+    QCoreApplication::processEvents();
+    REQUIRE(sessionVm.workingTree()->waitForIdle());
+    REQUIRE(filesChangedSpy.count() == 1);
+    CHECK(filesChangedSpy.at(0).at(0).toString() == pathToQString(ctx.repoAPath));
+    CHECK(filesChangedSpy.at(0).at(1).toStringList() == QStringList{pathToQString(ctx.repoAPath / "src" / "main.cpp")});
 
     // Test checkWorkingTreeUpdates
     mockOps.getStatusCalled = false;

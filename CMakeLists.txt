@@ -347,6 +347,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
             src/desktop/viewmodels/plugins_viewmodel.cpp
+            src/desktop/viewmodels/code_stats_path_list_model.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
             src/desktop/viewmodels/history_rewrite_viewmodel.cpp

@@ -613,6 +613,14 @@ namespace gf::desktop
     {
         QMetaObject::invokeMethod(this, [this, batch]()
         {
+            if (batch.workingTreeChanged)
+            {
+                QStringList changedPaths;
+                changedPaths.reserve(static_cast<qsizetype>(batch.affectedPaths.size()));
+                for (const auto& changed : batch.affectedPaths) changedPaths.append(pathToQString(changed));
+                emit repositoryFilesChanged(pathToQString(batch.repositoryPath), changedPaths);
+            }
+
             const QString currentActive = activeRepoPath();
             if (currentActive.isEmpty())
             {

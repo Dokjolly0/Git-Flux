@@ -754,7 +754,7 @@ ColumnLayout {
                                         SettingsRow {
                                             Layout.fillWidth: true
                                             title: qsTr("Excluded patterns")
-                                            description: qsTr("Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).")
+                                            description: qsTr("Comma-separated folders or glob patterns ignored by Tokei in every repository (e.g. build, dist, vendor). Exclusions for one repository are managed in the Code Statistics window.")
                                             controlWidth: 240
 
                                             FluxTextField {

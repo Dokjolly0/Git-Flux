@@ -36,6 +36,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Script plugins:** official plugins can now be Python 3 scripts. Python is never bundled: GitFlux finds it in
   `PATH` (`py -3` on Windows) or uses the interpreter chosen in the plugin settings, and shows *Python missing*
   otherwise. The Linux packages recommend `python3` (Arch: optional dependency).
+- **Code Statistics (Tokei):**
+  - **Exclusions for each repository**, edited in a side panel of the window and kept in the app settings (the
+    repository is never touched): add patterns, right-click a folder or a file to exclude it, or tick presets (build
+    output, dependencies, minified and generated files, lockfiles). The global patterns of the plugin settings still
+    apply to every repository. `.gitignore`, `.ignore` and `.tokeignore` can be ignored for one repository too.
+  - **Folders and Files views** next to Languages: a folder tree with the lines of everything below each folder, and
+    the biggest files first; clicking a language lists its files.
+  - **Embedded code** (e.g. code blocks in Markdown) is counted under its own language, and can be left out without
+    running Tokei again. A banner tells which exclusions apply and when a language is only approximate.
+  - **Export** as Markdown, CSV or JSON, to the clipboard or to a file (the JSON file lists every file).
+  - Reopening the window reuses the last report for a few minutes, until a file of the repository changes (changes
+    inside `.git`, such as a fetch or a commit, do not count); a report the files moved past is marked as such.
+    *Refresh* always runs Tokei.
+
+### Changed
+
+- **Code Statistics:** Tokei now runs on `.` inside the repository, so exclusion patterns holding a `/` match from the
+  repository root as in `.gitignore` (with an absolute path Tokei ignored them).
 
 ## [0.4.0] - 2026-12-12
 

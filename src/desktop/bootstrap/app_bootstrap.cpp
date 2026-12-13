@@ -287,6 +287,9 @@ namespace gf::desktop
             pluginsRoot, *m_externalProcessRunner);
         m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);
         m_codeStatsVm = std::make_unique<CodeStatsViewModel>(*m_codeStatsService);
+        // A change to the files of an open repository drops its cached code statistics.
+        QObject::connect(m_workspaceSessionVm.get(), &WorkspaceSessionViewModel::repositoryFilesChanged,
+                         m_codeStatsVm.get(), &CodeStatsViewModel::onRepositoryFilesChanged);
         m_secretScanVm = std::make_unique<SecretScanViewModel>(*m_secretScanService);
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
