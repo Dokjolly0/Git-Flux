@@ -117,7 +117,13 @@ namespace gf::desktop
         void setSearchFilter(const QString& filter);
         [[nodiscard]] int totalCommitsCount() const noexcept { return static_cast<int>(m_rawCommits.size()); }
         Q_INVOKABLE [[nodiscard]] QVariantMap getCommit(int index) const;
+        /// The first of targetBranchesAt(): the branch a drop on the row goes to when there is no choice.
         Q_INVOKABLE [[nodiscard]] QString findTargetBranchAt(int index, const QString& excludeBranch) const;
+        /// Every branch a branch dropped on row `index` can target: local branches first, then remote ones, in
+        /// the order of the row's badges, without `excludeBranch` (nor its local/remote counterpart), tags or stashes.
+        Q_INVOKABLE [[nodiscard]] QStringList targetBranchesAt(int index, const QString& excludeBranch) const;
+        /// "<remote>/<branch>" for one of the repository's remotes ("feature/x" is a local branch).
+        Q_INVOKABLE [[nodiscard]] bool isRemoteBranchName(const QString& name) const;
         // Total reachable commits up to `sha` on the full DAG (matches `git rev-list --count <sha>`), or 0 when unavailable.
         Q_INVOKABLE [[nodiscard]] int reachableCommitCount(const QString& sha) const;
         // Line history: the nearest row after (`step` 1) or before (-1) `fromRow` whose commit touched the block, or -1.

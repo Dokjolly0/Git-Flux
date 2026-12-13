@@ -22,6 +22,13 @@ Item {
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
 
+    // "origin/x" for a known remote of the repository ("feature/x" is a local branch).
+    function isRemoteBranchName(name) {
+        const history = menusRoot.branchManager ? menusRoot.branchManager.commitHistory : null;
+        if (history && history.isRemoteBranchName) return history.isRemoteBranchName(name);
+        return String(name || "").startsWith("origin/");
+    }
+
     function resolvePrimaryLocalBranch(decorations) {
         if (!decorations || !decorations.length) {
             return { name: "", isHead: false };
@@ -70,9 +77,20 @@ Item {
         badgeContextMenu.popup();
     }
 
-    function openBranchDropMenu(sourceBranch, targetBranch, x, y) {
+    // `targetChoices`: the branches of the commit the drop can go to. With more than one, the user picks the
+    // target first, then gets the usual actions for it.
+    function openBranchDropMenu(sourceBranch, targetBranch, x, y, targetChoices) {
+        const choices = targetChoices || [];
+        if (choices.length > 1) {
+            branchTargetMenu.sourceBranch = sourceBranch || "";
+            branchTargetMenu.choices = choices;
+            branchTargetMenu.dropX = x;
+            branchTargetMenu.dropY = y;
+            branchTargetMenu.popup(x, y);
+            return;
+        }
         branchDropMenu.sourceBranch = sourceBranch || "";
-        branchDropMenu.targetBranch = targetBranch || "";
+        branchDropMenu.targetBranch = (choices.length === 1 ? choices[0] : targetBranch) || "";
         branchDropMenu.popup(x, y);
     }
 
@@ -496,6 +514,44 @@ Item {
             text: qsTr("Copy name")
             font.pixelSize: 11
             onClicked: menusRoot.clipboard.copy(badgeContextMenu.targetName)
+        }
+    }
+
+    // ==========================================
+    // BRANCH DROP TARGET CHOOSER (several branches on the commit dropped on)
+    // ==========================================
+    FluxMenu {
+        id: branchTargetMenu
+        objectName: "branchTargetMenu"
+        property string sourceBranch: ""
+        property var choices: []
+        property real dropX: 0
+        property real dropY: 0
+
+        FluxMenuItem {
+            enabled: false
+            text: qsTr("Drop '%1' on:").arg(branchTargetMenu.sourceBranch)
+            font.pixelSize: 11
+        }
+        FluxMenuSeparator {}
+        Instantiator {
+            model: branchTargetMenu.choices
+            delegate: FluxMenuItem {
+                required property var modelData
+                objectName: "branchTarget_" + modelData
+                text: modelData
+                iconName: menusRoot.isRemoteBranchName(modelData) ? "cloud" : "branch"
+                font.pixelSize: 11
+                onTriggered: {
+                    const source = branchTargetMenu.sourceBranch;
+                    const target = modelData;
+                    const x = branchTargetMenu.dropX;
+                    const y = branchTargetMenu.dropY;
+                    Qt.callLater(() => menusRoot.openBranchDropMenu(source, target, x, y, [target]));
+                }
+            }
+            onObjectAdded: (index, object) => branchTargetMenu.insertItem(index + 2, object)
+            onObjectRemoved: (index, object) => branchTargetMenu.removeItem(object)
         }
     }
 

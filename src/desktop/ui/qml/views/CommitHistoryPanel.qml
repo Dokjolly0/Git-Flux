@@ -945,8 +945,8 @@ Rectangle {
                         }
                         onBranchDragStarted: function (branchName) { root.draggingBranchName = branchName; }
                         onBranchDragMoved: function (hostX, hostY) { root.updateDragGhostAndTarget(hostX, hostY); }
-                        onBranchDragDropped: function (sourceBranch, targetBranch, hostX, hostY) {
-                            graphMenus.openBranchDropMenu(sourceBranch, targetBranch, hostX, hostY);
+                        onBranchDragDropped: function (sourceBranch, targetBranch, hostX, hostY, targetChoices) {
+                            graphMenus.openBranchDropMenu(sourceBranch, targetBranch, hostX, hostY, targetChoices);
                         }
                         onBranchDragCleared: root.clearBranchDrag()
                         onHoveredTargetRefreshRequested: root.refreshHoveredTarget()

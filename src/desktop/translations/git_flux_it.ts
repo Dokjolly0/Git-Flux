@@ -1595,7 +1595,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+113"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+131"/>
         <location line="+235"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
@@ -1674,12 +1674,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+448"/>
+        <location line="+486"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-441"/>
+        <location line="-479"/>
         <source>Save changes to stash...</source>
         <translation>Salva modifiche in Stash...</translation>
     </message>
@@ -1764,7 +1764,12 @@ Autore: %1</translation>
         <translation>Copia nome</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+19"/>
+        <source>Drop &apos;%1&apos; on:</source>
+        <translation>Rilascia &apos;%1&apos; su:</translation>
+    </message>
+    <message>
+        <location line="+61"/>
         <source>Checking fast-forward...</source>
         <translation>Verifica fast-forward...</translation>
     </message>
@@ -1878,8 +1883,8 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphRefCell</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+196"/>
-        <location line="+169"/>
+        <location filename="../ui/qml/views/CommitGraphRefCell.qml" line="+210"/>
+        <location line="+175"/>
         <source>%1 (synced with %2)</source>
         <translation>%1 (allineato con %2)</translation>
     </message>
@@ -1895,7 +1900,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+86"/>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+563"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+578"/>
         <source>%1 commits</source>
         <translation>%1 commit</translation>
     </message>
@@ -2015,7 +2020,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphTable</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+362"/>
+        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+397"/>
         <source>No commits found for this repository.</source>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
