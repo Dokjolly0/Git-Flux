@@ -496,6 +496,32 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
                   == QStringLiteral("Commit 1234567890abcdef"));
         }
 
+        // History Cleanup hand-off: a redacted report can only send the file.
+        CHECK_FALSE(vm.canCleanHistory());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, false));
+        struct CleanupCall
+        {
+            QString repoPath, repoName, filePath;
+            std::string secret;
+        };
+        std::vector<CleanupCall> cleanupCalls;
+        vm.setHistoryCleanupHandler([&cleanupCalls](const QString& repoPath, const QString& repoName,
+                                                    const QString& filePath, const std::string& secret)
+        {
+            cleanupCalls.push_back({repoPath, repoName, filePath, secret});
+            return true;
+        });
+        CHECK(vm.canCleanHistory());
+        CHECK_FALSE(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, true));
+        CHECK_FALSE(vm.errorMessage().isEmpty());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(7, false));
+        CHECK(vm.sendFindingToHistoryCleanup(0, false));
+        REQUIRE(cleanupCalls.size() == 1);
+        CHECK(cleanupCalls[0].filePath == QStringLiteral("app/env.txt"));
+        CHECK(cleanupCalls[0].repoName == QStringLiteral("DemoRepo"));
+        CHECK(cleanupCalls[0].secret.empty());
+
         vm.setFilterText(QStringLiteral("nomatch"));
         CHECK(vm.findings().isEmpty());
         vm.setFilterText(QStringLiteral("env.txt"));
@@ -521,6 +547,12 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         REQUIRE(vm.findings().size() == 1);
         CHECK(vm.findings().at(0).toMap().value(QStringLiteral("matchedText")).toString()
               == QStringLiteral("ACCESS_KEY=AKIA1234567890ABCDEF"));
+        // Without redaction the raw secret itself can be replaced in history.
+        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK(vm.sendFindingToHistoryCleanup(vm.findings().at(0).toMap().value(QStringLiteral("findingIndex")).toInt(), true));
+        REQUIRE(cleanupCalls.size() == 2);
+        CHECK(cleanupCalls[1].secret == "AKIA1234567890ABCDEF");
+        CHECK(cleanupCalls[1].filePath.isEmpty());
         vm.setRedactSecrets(true);
         CHECK_FALSE(vm.hasReport());
         CHECK(vm.findings().isEmpty());

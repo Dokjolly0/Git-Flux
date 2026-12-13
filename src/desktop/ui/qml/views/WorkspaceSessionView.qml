@@ -880,7 +880,9 @@ Rectangle {
             SecretScanModal {
                 objectName: "secretScanModal"
                 secretScanVm: root.secretScanVm
+                historyCleanupEnabled: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledHistoryRewriterPlugin)
                 onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onHistoryCleanupRequested: Qt.callLater(root.openHistoryRewrite)
                 onClosed: root.unloadLazyModal(secretScanModalLoader)
             }
         }

@@ -293,6 +293,12 @@ namespace gf::desktop
         m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
         m_historyRewriteVm->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
+        m_secretScanVm->setHistoryCleanupHandler(
+            [vm = m_historyRewriteVm.get()](const QString& repoPath, const QString& repoName, const QString& filePath,
+                                            const std::string& rawSecret)
+            {
+                return vm->planFromSecretFinding(repoPath, repoName, filePath, rawSecret);
+            });
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)

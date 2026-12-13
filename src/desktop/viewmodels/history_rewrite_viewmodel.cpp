@@ -910,4 +910,40 @@ namespace gf::desktop
         if (index < 0 || static_cast<std::size_t>(index) >= m_backups.size()) return false;
         return copyTextToClipboard(QDir::toNativeSeparators(pathToQString(m_backups[static_cast<std::size_t>(index)].directory)));
     }
+
+    bool HistoryRewriteViewModel::planFromSecretFinding(const QString& repoPath, const QString& repoName,
+                                                        const QString& filePath, const std::string& rawSecret)
+    {
+        if (isBusy() && m_repositoryPath != repoPath) return false;
+        prepareRepository(repoPath, repoName);
+        if (isBusy()) return false;
+        bool ok = false;
+        if (!rawSecret.empty())
+        {
+            auto candidate = m_plan;
+            plugins::bo::ReplaceText* target = nullptr;
+            for (auto& operation : candidate.operations)
+            {
+                if (auto* replace = std::get_if<plugins::bo::ReplaceText>(&operation)) target = replace;
+            }
+            if (target == nullptr)
+            {
+                candidate.operations.push_back(plugins::bo::ReplaceText{});
+                target = &std::get<plugins::bo::ReplaceText>(candidate.operations.back());
+            }
+            if (std::ranges::none_of(target->replacements, [&rawSecret](const auto& r) { return r.literal == rawSecret; }))
+            {
+                target->replacements.push_back({rawSecret, {}});
+            }
+            ok = commitPlan(std::move(candidate));
+        }
+        else
+        {
+            ok = addPathsOperation(false, filePath, false);
+        }
+        m_page = QStringLiteral("plan");
+        m_errorMessage.clear();
+        emit stateChanged();
+        return ok;
+    }
 } // namespace gf::desktop

@@ -140,6 +140,11 @@ namespace gf::desktop
         Q_INVOKABLE void restoreBackup(int index, const QString& typedConfirmation);
         Q_INVOKABLE bool copyBackupPath(int index) const;
 
+        /// Starts a plan from a secret-scan finding and opens the plan page: removes `filePath` from history,
+        /// or replaces `rawSecret` everywhere (kept in memory only, never shown in full).
+        bool planFromSecretFinding(const QString& repoPath, const QString& repoName,
+                                   const QString& filePath, const std::string& rawSecret);
+
         [[nodiscard]] static std::optional<std::uint64_t> parseSizeText(const QString& text);
 
         [[nodiscard]] static QString formatBytes(std::uint64_t bytes);

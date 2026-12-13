@@ -439,3 +439,28 @@ TEST_CASE("HistoryRewriteViewModel runs the whole wizard: review, rewrite, push,
     CHECK(vm.rewriteSummary().value(QStringLiteral("restored")).toBool());
     CHECK(rewrittenSpy.count() >= 3);
 }
+
+TEST_CASE("HistoryRewriteViewModel plans the purge of a secret-scan finding", "[viewmodel][plugins][history][plan]")
+{
+    gf::tests::ensureQtApp();
+    HistoryVmFixture fx;
+    HistoryRewriteViewModel vm(fx.service);
+
+    CHECK(vm.planFromSecretFinding(fx.repoPath(), QStringLiteral("Demo"), {}, "AKIA1234567890ABCDEF"));
+    CHECK(vm.page() == QStringLiteral("plan"));
+    CHECK(vm.repositoryName() == QStringLiteral("Demo"));
+    // Same secret twice: one replacement only.
+    CHECK(vm.planFromSecretFinding(fx.repoPath(), QStringLiteral("Demo"), {}, "AKIA1234567890ABCDEF"));
+    CHECK(vm.planFromSecretFinding(fx.repoPath(), QStringLiteral("Demo"), QStringLiteral("app/env.txt"), {}));
+    const auto ops = vm.planOperations();
+    REQUIRE(ops.size() == 2);
+    CHECK(ops.at(0).toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("remove"));
+    CHECK(ops.at(0).toMap().value(QStringLiteral("details")).toStringList() == QStringList{QStringLiteral("app/env.txt")});
+    const auto replace = ops.at(1).toMap();
+    CHECK(replace.value(QStringLiteral("count")).toInt() == 1);
+    CHECK_FALSE(replace.value(QStringLiteral("details")).toStringList().join(QString()).contains(QStringLiteral("AKIA1234567890ABCDEF")));
+
+    // Invalid file paths are refused by the plan validation.
+    CHECK_FALSE(vm.planFromSecretFinding(fx.repoPath(), QStringLiteral("Demo"), QStringLiteral("/etc/passwd"), {}));
+    CHECK_FALSE(vm.planError().isEmpty());
+}
