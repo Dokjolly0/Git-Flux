@@ -141,6 +141,11 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
         QUrl(QStringLiteral("https://evil.example.com/tokei.exe"))));
     CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
         QUrl(QStringLiteral("https://github.com:8443/tokei.exe"))));
+    // Single-file script plugins are fetched from the release tag on raw.githubusercontent.com
+    CHECK(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
+    CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("http://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
 
     // Zip-Slip / archive traversal member validation
     CHECK(PluginPrebuiltInstaller::isSafeArchiveMemberName("tokei"));
@@ -219,6 +224,25 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
     CHECK(std::filesystem::is_regular_file(okRes->installedBinaryPath));
     CHECK(installer.uninstallManaged("tokei").has_value());
     CHECK_FALSE(std::filesystem::exists(tmp.root / "tokei"));
+
+    // A platform-independent script keeps its own name (no ".exe" on Windows) and is installed as is
+    PluginDescriptor script;
+    script.id = "git-filter-repo";
+    script.displayName = "git-filter-repo";
+    script.origin = PluginOrigin::Official;
+    script.runtime = PluginRuntime::Python3;
+    script.executableBaseName = "git-filter-repo";
+    script.latestVersion = "2.47.0";
+    PluginReleaseAsset scriptAsset;
+    scriptAsset.platform = PlatformTarget::Any;
+    scriptAsset.downloadUrl = "https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo";
+    scriptAsset.sha256Hex = validHash;
+    scriptAsset.archiveKind = ArchiveKind::RawExecutable;
+    const auto scriptRes = installer.installPrebuilt(script, scriptAsset);
+    REQUIRE(scriptRes.has_value());
+    CHECK(scriptRes->installedBinaryPath == tmp.root / "git-filter-repo" / "2.47.0" / "git-filter-repo");
+    CHECK(std::filesystem::is_regular_file(scriptRes->installedBinaryPath));
+    CHECK(installer.uninstallManaged("git-filter-repo").has_value());
 
     // Third-party descriptor is rejected at installer layer too
     desc.origin = PluginOrigin::ThirdParty;
