@@ -779,6 +779,7 @@ TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review
     std::filesystem::remove_all(repo);
     std::filesystem::create_directories(repo / "logs");
     std::ofstream(repo / "logs" / "a.log") << "a\n";
+    std::ofstream(repo / "logs" / "b.log") << "b\n";
     std::ofstream(repo / "secret.env") << "TOKEN=1\n";
     std::ofstream(repo / "README.md") << "readme\n";
     const std::string git = "git -C \"" + repo.string() + "\" -c user.name=T -c user.email=t@x -c commit.gpgsign=false ";
@@ -822,7 +823,7 @@ TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review
         QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
         return row != nullptr && row->width() > 0;
     }));
-    CHECK(list->property("count").toInt() == 4); // logs/, logs/a.log, README.md, secret.env (case-insensitive)
+    CHECK(list->property("count").toInt() == 5); // logs/, logs/a.log, logs/b.log, README.md, secret.env (case-insensitive)
 
     // Clicking the "logs" folder puts it in the plan.
     const QPointF center = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
@@ -831,7 +832,20 @@ TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review
     CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/")});
     auto* nav = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNav_files"));
     REQUIRE(nav != nullptr);
-    CHECK(nav->property("badgeText").toString() == QStringLiteral("1"));
+    // The badge counts files, not entries: the folder holds two.
+    CHECK(nav->property("badgeText").toString() == QStringLiteral("2"));
+
+    // In the tree, a double click opens a folder and leaves the selection as it was.
+    vm.pathModel()->setViewMode(QStringLiteral("tree"));
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        return row != nullptr && list->property("count").toInt() == 3;
+    }));
+    QTest::mouseDClick(&fx.window, Qt::LeftButton, {}, row->mapToScene(QPointF(row->width() / 2, row->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return list->property("count").toInt() == 5; }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/")});
+    CHECK(vm.pathModel()->selectedPaths() == QStringList{QStringLiteral("logs/")});
 
     // Review runs the preflight checks.
     auto* next = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNextButton"));

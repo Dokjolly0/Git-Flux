@@ -5571,7 +5571,7 @@ Autore: %1</translation>
     <name>HistoryRewriteModal</name>
     <message>
         <location filename="../ui/qml/views/HistoryRewriteModal.qml" line="+72"/>
-        <location line="+33"/>
+        <location line="+35"/>
         <source>History Cleanup</source>
         <translation>Pulizia Cronologia</translation>
     </message>
@@ -5581,60 +5581,60 @@ Autore: %1</translation>
         <translation>Pulizia Cronologia — %1</translation>
     </message>
     <message>
-        <location line="+470"/>
-        <location line="+1150"/>
+        <location line="+478"/>
+        <location line="+1154"/>
         <source>Backups</source>
         <translation>Backup</translation>
     </message>
     <message>
-        <location line="-1096"/>
+        <location line="-1100"/>
         <source>Open Plugin Settings...</source>
         <translation>Apri impostazioni plugin...</translation>
     </message>
     <message>
-        <location line="-594"/>
-        <location line="+722"/>
+        <location line="-604"/>
+        <location line="+732"/>
         <source>Files and Folders</source>
         <translation>File e cartelle</translation>
     </message>
     <message>
-        <location line="-721"/>
-        <location line="+845"/>
+        <location line="-731"/>
+        <location line="+859"/>
         <source>Large Files</source>
         <translation>File grandi</translation>
     </message>
     <message>
-        <location line="-844"/>
-        <location line="+912"/>
+        <location line="-858"/>
+        <location line="+926"/>
         <source>Secrets in Files</source>
         <translation>Segreti nei file</translation>
     </message>
     <message>
-        <location line="-911"/>
-        <location line="+931"/>
+        <location line="-925"/>
+        <location line="+945"/>
         <source>Commit Messages</source>
         <translation>Messaggi di commit</translation>
     </message>
     <message>
-        <location line="-930"/>
-        <location line="+959"/>
+        <location line="-944"/>
+        <location line="+973"/>
         <source>Authors</source>
         <translation>Autori</translation>
     </message>
     <message>
-        <location line="-958"/>
-        <location line="+1155"/>
+        <location line="-972"/>
+        <location line="+1169"/>
         <source>Folder Structure</source>
         <translation>Struttura delle cartelle</translation>
     </message>
     <message>
-        <location line="-1154"/>
-        <location line="+1264"/>
+        <location line="-1168"/>
+        <location line="+1278"/>
         <source>Tags</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location line="-1123"/>
+        <location line="-1135"/>
         <source>No path matches the search.</source>
         <translation>Nessun percorso corrisponde alla ricerca.</translation>
     </message>
@@ -5664,7 +5664,7 @@ Autore: %1</translation>
         <translation>Albero</translation>
     </message>
     <message>
-        <location line="+115"/>
+        <location line="+123"/>
         <source>gone</source>
         <translation>rimossa</translation>
     </message>
@@ -5696,12 +5696,12 @@ Autore: %1</translation>
     <message>
         <location line="+68"/>
         <location line="+51"/>
-        <location line="+827"/>
+        <location line="+831"/>
         <source>Remove</source>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <location line="-867"/>
+        <location line="-871"/>
         <source>Nothing to replace yet.</source>
         <translation>Ancora niente da sostituire.</translation>
     </message>
@@ -5782,12 +5782,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+24"/>
-        <location line="+403"/>
+        <location line="+407"/>
         <source>Nothing selected.</source>
         <translation>Nessuna selezione.</translation>
     </message>
     <message>
-        <location line="-402"/>
+        <location line="-406"/>
         <source>1 file selected</source>
         <translation>1 file selezionato</translation>
     </message>
@@ -5795,6 +5795,16 @@ Autore: %1</translation>
         <location line="+0"/>
         <source>%1 files selected</source>
         <translation>%1 file selezionati</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>1 hidden by the search</source>
+        <translation>1 nascosto dalla ricerca</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 hidden by the search</source>
+        <translation>%1 nascosti dalla ricerca</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -9982,7 +9992,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Lettura della cronologia del repository...</translation>
     </message>
     <message>
-        <location line="+84"/>
+        <location line="+86"/>
         <source>Cancelling: restoring the repository from the backup...</source>
         <translation>Annullamento: ripristino del repository dal backup...</translation>
     </message>
@@ -10077,7 +10087,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Inserisci almeno un testo da sostituire.</translation>
     </message>
     <message>
-        <location line="+418"/>
+        <location line="+421"/>
         <source>Checking the repository...</source>
         <translation>Controllo del repository...</translation>
     </message>

@@ -14,7 +14,8 @@ namespace gf::desktop
 {
     /// Every path of the history (HistoryInventory) as a flat list or a tree, with search and selection.
     /// Selecting a folder selects everything below it; unchecking one entry of a selected folder keeps the rest
-    /// of the folder selected. selectedPaths() gives what the rewrite plan needs ("dir/" for folders).
+    /// of the folder selected; a click on a partly selected folder clears it, and a folder whose whole content gets
+    /// selected becomes the folder itself. selectedPaths() gives what the rewrite plan needs ("dir/" for folders).
     class HistoryPathListModel final : public QAbstractListModel
     {
         Q_OBJECT
@@ -36,6 +37,8 @@ namespace gf::desktop
         Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectionChanged)
         Q_PROPERTY(int selectedFileCount READ selectedFileCount NOTIFY selectionChanged)
         Q_PROPERTY(QString selectedSizeText READ selectedSizeText NOTIFY selectionChanged)
+        /// Selected files the current search leaves out of the list.
+        Q_PROPERTY(int hiddenSelectedFileCount READ hiddenSelectedFileCount NOTIFY selectionChanged)
         /// The single selected path (selectionMode "single"); folders end with '/'.
         Q_PROPERTY(QString selectedPath READ selectedPath NOTIFY selectionChanged)
 
@@ -86,10 +89,14 @@ namespace gf::desktop
         [[nodiscard]] int selectedCount() const;
         [[nodiscard]] int selectedFileCount() const;
         [[nodiscard]] QString selectedSizeText() const;
+        [[nodiscard]] int hiddenSelectedFileCount() const;
         [[nodiscard]] QString selectedPath() const;
 
         /// Checks or unchecks the entry at `row` (a folder covers everything below it).
         Q_INVOKABLE void toggleChecked(int row);
+        /// Puts back the selection as it was before the last toggleChecked (a double click that opens a folder
+        /// must not change what is selected).
+        Q_INVOKABLE void revertLastToggle();
         Q_INVOKABLE void toggleExpanded(int row);
         Q_INVOKABLE void expandAll();
         Q_INVOKABLE void collapseAll();
@@ -99,6 +106,8 @@ namespace gf::desktop
         /// Selects exactly these paths (folders may end with '/'); unknown paths are ignored.
         void selectPaths(const QStringList& paths);
         [[nodiscard]] bool contains(const QString& path) const;
+        /// Files a path stands for: a folder ("dir/") its whole content, a file 1, a path not in the inventory 1.
+        [[nodiscard]] int fileCountOf(const QString& path) const;
 
         [[nodiscard]] static QString formatBytes(std::uint64_t bytes);
 
@@ -129,10 +138,14 @@ namespace gf::desktop
         void appendTree(int node, const std::vector<char>* keep, bool forceExpand);
         void selectionUpdated();
         [[nodiscard]] bool coveredByAncestor(int node) const;
+        /// Search and size filters (not directoriesOnly); `needle` is the trimmed, lower-case search text.
+        [[nodiscard]] bool matchesFilters(const Node& n, const QString& needle) const;
         /// Node of the folder `path` (without '/'), or -1.
         [[nodiscard]] int dirs(const QString& path) const;
         [[nodiscard]] int checkState(int node) const;
         void unselectBelow(int node);
+        /// Turns the folders above `node` whose whole content is selected into one selected folder.
+        void mergeIntoFolders(int node);
 
         std::vector<Node> m_nodes;
         std::vector<int> m_roots;
@@ -141,6 +154,8 @@ namespace gf::desktop
         std::vector<int> m_rows;
         std::vector<char> m_expanded;
         std::vector<char> m_selected;
+        /// Selection before the last toggleChecked (empty when there is nothing to revert).
+        std::vector<char> m_beforeToggle;
         std::vector<int> m_selectedBelow;
         QHash<QString, int> m_index;
         int m_totalFiles = 0;

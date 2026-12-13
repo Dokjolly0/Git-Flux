@@ -607,3 +607,131 @@ TEST_CASE("HistoryRewriteViewModel loads the inventory and plans from the picker
     CHECK_FALSE(vm.hasInventory());
     CHECK(vm.pathModel()->rowCount() == 0);
 }
+
+TEST_CASE("HistoryPathListModel deselects a folder whatever was picked inside it", "[viewmodel][plugins][history][paths][selection]")
+{
+    gf::tests::ensureQtApp();
+    const auto entry = [](std::string path, const bool dir, const std::uint32_t files = 1)
+    {
+        return HistoryPathEntry{.path = std::move(path), .isDirectory = dir, .inHead = true, .versions = 1,
+                                .fileCount = files, .diskBytes = 10ULL * files, .maxBlobBytes = 10};
+    };
+    const std::vector<HistoryPathEntry> paths{
+        entry("src", true, 4),
+        entry("src/a.cpp", false),
+        entry("src/b.cpp", false),
+        entry("src/sub", true, 2),
+        entry("src/sub/c.cpp", false),
+        entry("src/sub/d.cpp", false),
+    };
+    HistoryPathListModel model;
+    model.setInventory(paths);
+    const auto rowOf = [&model](const QString& path)
+    {
+        for (int r = 0; r < model.rowCount(); ++r)
+            if (model.data(model.index(r), HistoryPathListModel::PathRole).toString() == path) return r;
+        return -1;
+    };
+    const auto click = [&](const char* path)
+    {
+        const int row = rowOf(QString::fromUtf8(path));
+        REQUIRE(row >= 0);
+        model.toggleChecked(row);
+    };
+
+    for (const auto* mode : {"flat", "tree"})
+    {
+        DYNAMIC_SECTION("view " << mode)
+        {
+            model.setViewMode(QString::fromUtf8(mode));
+            model.expandAll();
+
+            // Folder on, folder off.
+            click("src");
+            CHECK(model.selectedFileCount() == 4);
+            click("src");
+            CHECK(model.selectedFileCount() == 0);
+
+            // Folder on, one file off (the folder is partial), folder clicked: everything off.
+            click("src");
+            click("src/a.cpp");
+            CHECK(model.selectedFileCount() == 3);
+            click("src");
+            CHECK(model.selectedFileCount() == 0);
+            CHECK(model.selectedCount() == 0);
+
+            // A file deep inside a selected folder, then the folder.
+            click("src");
+            click("src/sub/c.cpp");
+            CHECK(model.selectedFileCount() == 3);
+            click("src");
+            CHECK(model.selectedFileCount() == 0);
+
+            // Two clicks on the same entry give back the selection as it was.
+            click("src");
+            click("src/sub/c.cpp");
+            click("src/sub/c.cpp");
+            CHECK(model.selectedPaths() == QStringList{QStringLiteral("src/")});
+            click("src");
+            CHECK(model.selectedCount() == 0);
+
+            // Picking every file of a folder one by one is the folder.
+            click("src/sub/c.cpp");
+            click("src/sub/d.cpp");
+            CHECK(model.selectedPaths() == QStringList{QStringLiteral("src/sub/")});
+            model.clearSelection();
+        }
+    }
+}
+
+TEST_CASE("HistoryPathListModel reverts the last toggle exactly", "[viewmodel][plugins][history][paths][selection]")
+{
+    gf::tests::ensureQtApp();
+    const auto entry = [](std::string path, const bool dir, const std::uint32_t files = 1)
+    {
+        return HistoryPathEntry{.path = std::move(path), .isDirectory = dir, .inHead = true, .versions = 1,
+                                .fileCount = files, .diskBytes = 10ULL * files, .maxBlobBytes = 10};
+    };
+    HistoryPathListModel model;
+    model.setInventory({entry("src", true, 2), entry("src/a.cpp", false), entry("src/b.cpp", false), entry("z.txt", false)});
+    model.setViewMode(QStringLiteral("tree"));
+    model.expandAll();
+
+    // A partly selected folder: the click clears it, the revert (double click to open it) brings it back.
+    model.toggleChecked(1); // src/a.cpp
+    REQUIRE(model.data(model.index(0), HistoryPathListModel::CheckStateRole).toInt() == 2);
+    model.toggleChecked(0);
+    CHECK(model.selectedCount() == 0);
+    model.revertLastToggle();
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("src/a.cpp")});
+    // Only once, and never across another change of the selection.
+    model.revertLastToggle();
+    CHECK(model.selectedPaths() == QStringList{QStringLiteral("src/a.cpp")});
+    model.toggleChecked(3); // z.txt
+    model.clearSelection();
+    model.revertLastToggle();
+    CHECK(model.selectedCount() == 0);
+}
+
+TEST_CASE("HistoryPathListModel counts the selected files the search hides", "[viewmodel][plugins][history][paths][selection]")
+{
+    gf::tests::ensureQtApp();
+    const auto entry = [](std::string path, const bool dir, const std::uint32_t files = 1)
+    {
+        return HistoryPathEntry{.path = std::move(path), .isDirectory = dir, .inHead = true, .versions = 1,
+                                .fileCount = files, .diskBytes = 10ULL * files, .maxBlobBytes = 10};
+    };
+    HistoryPathListModel model;
+    model.setInventory({entry("logs", true, 2), entry("logs/a.log", false), entry("logs/b.txt", false), entry("z.log", false)});
+    QSignalSpy selection(&model, &HistoryPathListModel::selectionChanged);
+    model.toggleChecked(0); // logs/
+    model.toggleChecked(3); // z.log
+    CHECK(model.hiddenSelectedFileCount() == 0);
+    model.setFilterText(QStringLiteral(".log"));
+    CHECK(model.hiddenSelectedFileCount() == 1); // logs/b.txt, through its folder
+    CHECK(selection.count() == 3);
+    model.setFilterText(QStringLiteral("z."));
+    CHECK(model.hiddenSelectedFileCount() == 2);
+    model.setFilterText({});
+    CHECK(model.hiddenSelectedFileCount() == 0);
+}

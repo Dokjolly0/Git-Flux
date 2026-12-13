@@ -194,6 +194,8 @@ namespace gf::desktop
                 m_largeFileModel.setInventory(m_inventory->paths);
                 syncPathSelectionFromPlan();
                 emit inventoryChanged();
+                // The badges count the files of the folders in the plan, which only the inventory knows.
+                emit planChanged();
             });
     }
 
@@ -799,7 +801,10 @@ namespace gf::desktop
 
         // Badges of the sections.
         QVariantMap counts;
-        counts[QStringLiteral("files")] = static_cast<int>(paths.size() + patterns.size());
+        // Files, not entries: a folder counts its content. A pattern counts once (what it matches is not known here).
+        int fileCount = 0;
+        for (const QString& path : paths) fileCount += m_pathModel.fileCountOf(path);
+        counts[QStringLiteral("files")] = fileCount + static_cast<int>(patterns.size());
         counts[QStringLiteral("large")] = state.contains(QStringLiteral("stripBytes")) ? 1 : 0;
         counts[QStringLiteral("text")] = static_cast<int>(replace.size());
         counts[QStringLiteral("messages")] = static_cast<int>(messages.size());

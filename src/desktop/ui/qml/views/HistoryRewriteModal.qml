@@ -268,7 +268,15 @@ Dialog {
                             picker.pathList.toggleChecked(pathRow.index);
                             picker.toggled(pathRow.index);
                         }
-                        onDoubleClicked: if (picker.tree && pathRow.hasChildren && picker.pathList) picker.pathList.toggleExpanded(pathRow.index)
+                        onDoubleClicked: {
+                            if (!picker.tree || !pathRow.hasChildren || !picker.pathList) return;
+                            // The first click of the double click has toggled the folder: opening it changes nothing.
+                            if (picker.checkable) {
+                                picker.pathList.revertLastToggle();
+                                picker.toggled(pathRow.index);
+                            }
+                            picker.pathList.toggleExpanded(pathRow.index);
+                        }
                     }
 
                     RowLayout {
@@ -807,8 +815,12 @@ Dialog {
                                     text: {
                                         const m = root.vm ? root.vm.pathModel : null;
                                         if (!m || m.selectedCount === 0) return qsTr("Nothing selected.");
-                                        return (m.selectedFileCount === 1 ? qsTr("1 file selected") : qsTr("%1 files selected").arg(m.selectedFileCount))
-                                               + " · " + m.selectedSizeText;
+                                        let text = (m.selectedFileCount === 1 ? qsTr("1 file selected") : qsTr("%1 files selected").arg(m.selectedFileCount))
+                                                   + " · " + m.selectedSizeText;
+                                        if (m.hiddenSelectedFileCount > 0)
+                                            text += " · " + (m.hiddenSelectedFileCount === 1 ? qsTr("1 hidden by the search")
+                                                                                             : qsTr("%1 hidden by the search").arg(m.hiddenSelectedFileCount));
+                                        return text;
                                     }
                                     color: root.theme.textSecondary
                                     font.pixelSize: root.theme.fontCaption

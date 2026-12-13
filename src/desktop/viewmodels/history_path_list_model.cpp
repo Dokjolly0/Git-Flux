@@ -154,6 +154,7 @@ namespace gf::desktop
 
         m_expanded.assign(m_nodes.size(), 0);
         m_selected.assign(m_nodes.size(), 0);
+        m_beforeToggle.clear();
         m_selectedBelow.assign(m_nodes.size(), 0);
         rebuildRows();
         emit inventoryChanged();
@@ -182,6 +183,7 @@ namespace gf::desktop
         m_filterText = text;
         rebuildRows();
         emit viewChanged();
+        emit selectionChanged(); // what the search hides of the selection
     }
 
     void HistoryPathListModel::setSelectionMode(const QString& mode)
@@ -228,8 +230,7 @@ namespace gf::desktop
         const auto matches = [&](const Node& n)
         {
             if (m_directoriesOnly && !n.isDirectory) return false;
-            if (m_minBlobBytes > 0 && (n.isDirectory || n.maxBlobBytes <= m_minBlobBytes)) return false;
-            return needle.isEmpty() || n.lowerPath.contains(needle);
+            return matchesFilters(n, needle);
         };
 
         if (m_viewMode == QStringLiteral("tree") && m_minBlobBytes == 0)
@@ -279,6 +280,28 @@ namespace gf::desktop
         emit layoutRefreshed();
     }
 
+    bool HistoryPathListModel::matchesFilters(const Node& n, const QString& needle) const
+    {
+        if (m_minBlobBytes > 0 && (n.isDirectory || n.maxBlobBytes <= m_minBlobBytes)) return false;
+        return needle.isEmpty() || n.lowerPath.contains(needle);
+    }
+
+    int HistoryPathListModel::hiddenSelectedFileCount() const
+    {
+        const QString needle = m_filterText.trimmed().toLower();
+        if (needle.isEmpty() && m_minBlobBytes == 0) return 0;
+        // Selected files (themselves or through a folder) the search leaves out.
+        int hidden = 0;
+        std::vector<char> covered(m_nodes.size(), 0);
+        for (std::size_t i = 0; i < m_nodes.size(); ++i) // parents come before their content
+        {
+            const int parent = m_nodes[i].parent;
+            covered[i] = m_selected[i] != 0 || (parent >= 0 && covered[static_cast<std::size_t>(parent)] != 0) ? 1 : 0;
+            if (covered[i] != 0 && !m_nodes[i].isDirectory && !matchesFilters(m_nodes[i], needle)) ++hidden;
+        }
+        return hidden;
+    }
+
     bool HistoryPathListModel::coveredByAncestor(const int node) const
     {
         for (int p = m_nodes[static_cast<std::size_t>(node)].parent; p >= 0; p = m_nodes[static_cast<std::size_t>(p)].parent)
@@ -307,6 +330,7 @@ namespace gf::desktop
     {
         if (row < 0 || row >= static_cast<int>(m_rows.size()) || m_selectionMode == QStringLiteral("none")) return;
         const int node = m_rows[static_cast<std::size_t>(row)];
+        m_beforeToggle = m_selected;
 
         if (m_selectionMode == QStringLiteral("single"))
         {
@@ -317,7 +341,13 @@ namespace gf::desktop
             return;
         }
 
-        if (checkState(node) == 1)
+        const int state = checkState(node);
+        if (state == 2)
+        {
+            // Partly selected folder: a click takes it out of the selection as a whole.
+            unselectBelow(node);
+        }
+        else if (state == 1)
         {
             if (m_selected[static_cast<std::size_t>(node)] != 0)
             {
@@ -349,8 +379,31 @@ namespace gf::desktop
         {
             m_selected[static_cast<std::size_t>(node)] = 1;
             unselectBelow(node);
+            mergeIntoFolders(node);
         }
         selectionUpdated();
+    }
+
+    void HistoryPathListModel::revertLastToggle()
+    {
+        if (m_beforeToggle.size() != m_selected.size()) return;
+        m_selected = std::move(m_beforeToggle);
+        m_beforeToggle.clear();
+        selectionUpdated();
+    }
+
+    void HistoryPathListModel::mergeIntoFolders(const int node)
+    {
+        // A folder whose every entry is selected is the folder itself: "dir/" in the plan, one entry in the counts,
+        // and unchecking an entry twice gives back the selection as it was.
+        for (int p = m_nodes[static_cast<std::size_t>(node)].parent; p >= 0; p = m_nodes[static_cast<std::size_t>(p)].parent)
+        {
+            const auto& children = m_nodes[static_cast<std::size_t>(p)].children;
+            const bool all = std::ranges::all_of(children, [this](const int c) { return m_selected[static_cast<std::size_t>(c)] != 0; });
+            if (!all) return;
+            m_selected[static_cast<std::size_t>(p)] = 1;
+            unselectBelow(p);
+        }
     }
 
     void HistoryPathListModel::selectionUpdated()
@@ -391,6 +444,7 @@ namespace gf::desktop
 
     void HistoryPathListModel::clearSelection()
     {
+        m_beforeToggle.clear();
         std::ranges::fill(m_selected, 0);
         selectionUpdated();
     }
@@ -418,6 +472,7 @@ namespace gf::desktop
         }
         if (wanted == m_selected) return;
         m_selected = std::move(wanted);
+        m_beforeToggle.clear();
         selectionUpdated();
     }
 
@@ -425,6 +480,13 @@ namespace gf::desktop
     {
         if (path.endsWith(QLatin1Char('/'))) return dirs(path.chopped(1)) >= 0;
         return m_index.contains(path);
+    }
+
+    int HistoryPathListModel::fileCountOf(const QString& path) const
+    {
+        if (!path.endsWith(QLatin1Char('/'))) return 1;
+        const int id = dirs(path.chopped(1));
+        return id < 0 ? 1 : static_cast<int>(m_nodes[static_cast<std::size_t>(id)].fileCount);
     }
 
     int HistoryPathListModel::selectedCount() const
