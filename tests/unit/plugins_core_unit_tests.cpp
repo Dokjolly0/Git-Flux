@@ -406,12 +406,261 @@ TEST_CASE("TokeiCodeStatsAdapter builds safe arguments and CodeStatsService form
     CHECK(args[5] == "--exclude");
     CHECK(args[6] == "build");
     CHECK(args[7] == "--");
-    CHECK(args[8] == "/tmp/-weird-repo");
+    // Tokei runs inside the repository on ".": the path never reaches the command line.
+    CHECK(args[8] == ".");
+    CHECK(runner.recordedRequests[0].workingDirectory == gf::core::utf8ToPath("/tmp/-weird-repo"));
 
     const std::string md = CodeStatsService::formatReportAsMarkdown(*report, "GitFlux");
     CHECK(md.find("### Code Statistics — GitFlux") != std::string::npos);
     CHECK(md.find("| Rust | 1 | 120 | 10 | 5 | 135 | 100.0% |") != std::string::npos);
     CHECK(md.find("| **Total** | **1** | **120**") != std::string::npos);
+}
+
+TEST_CASE("TokeiJsonParser reads files, embedded code and the inaccurate flag", "[unit][plugins][tokei]")
+{
+    // Shape of `tokei --output json -- .` run inside the repository, with a Bash block inside a Markdown file.
+    constexpr std::string_view kJson = R"json({
+        "Markdown": {
+            "blanks": 10, "code": 0, "comments": 40,
+            "reports": [
+                {"stats": {"blanks": 6, "code": 0, "comments": 30,
+                           "blobs": {"BASH": {"blanks": 1, "code": 3, "comments": 2, "blobs": {}}}},
+                 "name": "./docs/guide.md"},
+                {"stats": {"blanks": 4, "code": 0, "comments": 10, "blobs": {}}, "name": "./README.md"}
+            ],
+            "children": {
+                "BASH": [{"stats": {"blanks": 1, "code": 3, "comments": 2, "blobs": {}}, "name": "./docs/guide.md"}]
+            },
+            "inaccurate": false
+        },
+        "C++": {
+            "blanks": 5, "code": 50, "comments": 5,
+            "reports": [{"stats": {"blanks": 5, "code": 50, "comments": 5, "blobs": {}}, "name": "./src/main.cpp"}],
+            "children": {},
+            "inaccurate": true
+        },
+        "Total": {"blanks": 15, "code": 50, "comments": 45, "reports": [], "children": {}, "inaccurate": false}
+    })json";
+
+    auto parsed = TokeiJsonParser::parse(kJson);
+    REQUIRE(parsed.has_value());
+
+    REQUIRE(parsed->files.size() == 3);
+    CHECK_FALSE(parsed->filesTruncated);
+    const auto guide = std::ranges::find(parsed->files, std::string("docs/guide.md"), &FileCodeStats::path);
+    REQUIRE(guide != parsed->files.end());
+    CHECK(guide->language == "Markdown");
+    CHECK(guide->comments == 30);
+    CHECK(guide->embeddedCode == 3);
+    CHECK(guide->embeddedComments == 2);
+    CHECK(guide->embeddedBlanks == 1);
+    CHECK(guide->lines(false) == 36);
+    CHECK(guide->lines(true) == 42);
+
+    REQUIRE(parsed->ownLanguages.size() == 2);
+    REQUIRE(parsed->embeddedLanguages.size() == 1);
+    CHECK(parsed->embeddedLanguages[0].language == "BASH");
+    CHECK(parsed->embeddedLanguages[0].files == 1);
+
+    // Included by default, like Tokei's own summary: a BASH row with no file of its own.
+    CHECK(parsed->embeddedIncluded);
+    CHECK(parsed->totalFiles == 3);
+    CHECK(parsed->totalCode == 53);
+    REQUIRE(parsed->languages.size() == 3);
+    const auto bash = std::ranges::find(parsed->languages, std::string("BASH"), &LanguageCodeStats::language);
+    REQUIRE(bash != parsed->languages.end());
+    CHECK(bash->files == 0);
+    CHECK(bash->code == 3);
+    CHECK(bash->embeddedCode == 3);
+    const auto cpp = std::ranges::find(parsed->languages, std::string("C++"), &LanguageCodeStats::language);
+    REQUIRE(cpp != parsed->languages.end());
+    CHECK(cpp->inaccurate);
+    CHECK(cpp->codeSharePercent == Catch::Approx(50.0 * 100.0 / 53.0));
+
+    TokeiJsonParser::applyEmbedded(*parsed, false);
+    CHECK_FALSE(parsed->embeddedIncluded);
+    CHECK(parsed->totalCode == 50);
+    CHECK(parsed->totalLines == 110);
+    CHECK(parsed->languages.size() == 2);
+    CHECK(parsed->languages[0].language == "C++");
+    CHECK(parsed->languages[0].codeSharePercent == Catch::Approx(100.0));
+
+    TokeiJsonParser::applyEmbedded(*parsed, true);
+    CHECK(parsed->totalCode == 53);
+    CHECK(parsed->languages.size() == 3);
+}
+
+TEST_CASE("TokeiJsonParser makes file names relative to the repository", "[unit][plugins][tokei]")
+{
+    CHECK(TokeiJsonParser::relativeReportPath("./src/a.cpp", {}) == "src/a.cpp");
+    CHECK(TokeiJsonParser::relativeReportPath("/repo/src/a.cpp", "/repo") == "src/a.cpp");
+    CHECK(TokeiJsonParser::relativeReportPath("/repo/src/a.cpp", "/repo/") == "src/a.cpp");
+    CHECK(TokeiJsonParser::relativeReportPath("/repository/a.cpp", "/repo") == "/repository/a.cpp");
+    CHECK(TokeiJsonParser::relativeReportPath("C:\\work\\repo\\src\\a.cpp", "C:\\work\\repo") == "src/a.cpp");
+    CHECK(TokeiJsonParser::relativeReportPath("/h\xc3\xa9/r\xc3\xa9po/a.rs", "/h\xc3\xa9/r\xc3\xa9po") == "a.rs");
+
+    const auto parsed = TokeiJsonParser::parse(
+        R"json({"Rust":{"blanks":0,"code":1,"comments":0,"reports":[{"name":"/w/r/lib.rs","stats":{"blanks":0,"code":1,"comments":0,"blobs":{}}}]}})json",
+        "/w/r");
+    REQUIRE(parsed.has_value());
+    REQUIRE(parsed->files.size() == 1);
+    CHECK(parsed->files[0].path == "lib.rs");
+}
+
+TEST_CASE("TokeiJsonParser caps the file list but keeps the totals", "[unit][plugins][tokei]")
+{
+    const std::size_t count = TokeiJsonParser::kMaxFileEntries + 3;
+    std::string json = R"({"C":{"blanks":0,"code":)" + std::to_string(count) + R"(,"comments":0,"reports":[)";
+    json.reserve(json.size() + count * 64);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        if (i > 0) json.push_back(',');
+        json += R"({"name":"f)" + std::to_string(i) + R"(.c","stats":{"blanks":0,"code":1,"comments":0,"blobs":{}}})";
+    }
+    json += "]}}";
+
+    const auto parsed = TokeiJsonParser::parse(json);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->filesTruncated);
+    CHECK(parsed->files.size() == TokeiJsonParser::kMaxFileEntries);
+    CHECK(parsed->totalFiles == count);
+    CHECK(parsed->totalCode == count);
+}
+
+TEST_CASE("TokeiCodeStatsAdapter merges global and repository exclusions and the ignore flags",
+          "[unit][plugins][tokei]")
+{
+    CodeStatsOptions options;
+    options.excludePatterns = {"build", " vendor ", ""};
+    options.repositoryExcludePatterns = {"vendor", "/docs/", "*.min.js"};
+
+    auto args = TokeiCodeStatsAdapter::buildArguments(gf::core::utf8ToPath("/repo"), options);
+    REQUIRE(args.has_value());
+    CHECK(*args == std::vector<std::string>{"--output", "json", "--exclude", "build", "--exclude", "vendor",
+                                            "--exclude", "/docs/", "--exclude", "*.min.js", "--", "."});
+
+    options.respectVcsIgnore = false;
+    args = TokeiCodeStatsAdapter::buildArguments(gf::core::utf8ToPath("/repo"), options);
+    REQUIRE(args.has_value());
+    CHECK(std::ranges::count(*args, std::string("--no-ignore-vcs")) == 1);
+    CHECK(std::ranges::count(*args, std::string("--no-ignore")) == 0);
+
+    // --no-ignore implies --no-ignore-vcs: only one flag.
+    options.respectIgnoreFiles = false;
+    args = TokeiCodeStatsAdapter::buildArguments(gf::core::utf8ToPath("/repo"), options);
+    REQUIRE(args.has_value());
+    CHECK(std::ranges::count(*args, std::string("--no-ignore")) == 1);
+    CHECK(std::ranges::count(*args, std::string("--no-ignore-vcs")) == 0);
+    CHECK(args->at(args->size() - 2) == "--");
+    CHECK(args->back() == ".");
+
+    options.repositoryExcludePatterns.push_back("bad\npattern");
+    const auto refused = TokeiCodeStatsAdapter::buildArguments(gf::core::utf8ToPath("/repo"), options);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().code == PluginErrorCode::InvalidArgument);
+}
+
+TEST_CASE("PluginSettingsCodec stores the code statistics settings of each repository",
+          "[unit][plugins][tokei][settings]")
+{
+    RepositoryCodeStatsSettingsMap map;
+    map["/repo/a"] = RepositoryCodeStatsSettings{.excludePatterns = {"vendor/", "na\"me\\"}, .respectIgnoreFiles = true,
+                                                 .respectVcsIgnore = false};
+    map["/repo/b"] = RepositoryCodeStatsSettings{}; // default: left out
+    map["/r\xc3\xa9po"] = RepositoryCodeStatsSettings{.excludePatterns = {"*.min.js"}};
+
+    const std::string json = PluginSettingsCodec::encodeRepositoryCodeStatsSettings(map);
+    CHECK(json.find("/repo/b") == std::string::npos);
+
+    const auto decoded = PluginSettingsCodec::decodeRepositoryCodeStatsSettings(json);
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->size() == 2);
+    CHECK(decoded->at("/repo/a") == map["/repo/a"]);
+    CHECK(decoded->at("/r\xc3\xa9po") == map["/r\xc3\xa9po"]);
+
+    // Unknown keys are skipped, empty text is an empty map, broken JSON is an error.
+    const auto withUnknown = PluginSettingsCodec::decodeRepositoryCodeStatsSettings(
+        R"({"/x":{"exclude":["a"],"future":{"k":[1,2]},"ignoreFiles":false}})");
+    REQUIRE(withUnknown.has_value());
+    CHECK(withUnknown->at("/x").excludePatterns == std::vector<std::string>{"a"});
+    CHECK_FALSE(withUnknown->at("/x").respectIgnoreFiles);
+    CHECK(PluginSettingsCodec::decodeRepositoryCodeStatsSettings("")->empty());
+    CHECK_FALSE(PluginSettingsCodec::decodeRepositoryCodeStatsSettings("{\"/x\":").has_value());
+
+    CHECK(PluginSettingsCodec::normalizeRepositoryKey(gf::core::utf8ToPath("/nowhere/gf-repo/")) ==
+          PluginSettingsCodec::normalizeRepositoryKey(gf::core::utf8ToPath("/nowhere/./gf-repo")));
+}
+
+TEST_CASE("CodeStatsService applies, saves and exports the exclusions of a repository",
+          "[unit][plugins][tokei][service]")
+{
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    MockExternalProcessRunner runner;
+    TempFileGuard tokeiBin("gf_tokei_repo_settings_bin", "tokei.exe");
+    runner.nextResult = ExternalProcessResult{
+        .exitCode = 0,
+        .stdOut = R"({"Rust":{"blanks":5,"code":120,"comments":10,"reports":[{"name":"./src/lib, \"core\".rs","stats":{"blanks":5,"code":120,"comments":10,"blobs":{}}}]}})",
+        .stdErr = "",
+        .elapsedMs = 3
+    };
+
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kTokeiPluginId, "13.0.0", tokeiBin.file).has_value());
+    REQUIRE(manager.setPluginOption(kTokeiPluginId, option_keys::kTokeiExcludePatterns, "target").has_value());
+
+    TokeiCodeStatsAdapter adapter(runner);
+    CodeStatsService service(manager, {&adapter});
+    const auto repoA = tokeiBin.dir / "repoA";
+    const auto repoB = tokeiBin.dir / "repoB";
+
+    CHECK(service.loadRepositorySettings(repoA).isDefault());
+    REQUIRE(service.saveRepositorySettings(
+        repoA, RepositoryCodeStatsSettings{.excludePatterns = {"/docs/"}, .respectIgnoreFiles = true,
+                                           .respectVcsIgnore = false}).has_value());
+    CHECK(service.loadRepositorySettings(repoA).excludePatterns == std::vector<std::string>{"/docs/"});
+    CHECK(service.loadRepositorySettings(repoB).isDefault());
+
+    const auto options = service.loadOptionsFor(repoA);
+    CHECK(options.excludePatterns == std::vector<std::string>{"target"});
+    CHECK(options.repositoryExcludePatterns == std::vector<std::string>{"/docs/"});
+    CHECK_FALSE(options.respectVcsIgnore);
+
+    const auto report = service.analyzeRepository(repoA);
+    REQUIRE(report.has_value());
+    REQUIRE(runner.recordedRequests.size() == 1);
+    const auto& args = runner.recordedRequests[0].arguments;
+    CHECK(std::ranges::count(args, std::string("--no-ignore-vcs")) == 1);
+    CHECK(std::ranges::find(args, std::string("/docs/")) != args.end());
+    CHECK(report->appliedExcludePatterns == std::vector<std::string>{"target", "/docs/"});
+    REQUIRE(report->files.size() == 1);
+    CHECK(report->files[0].path == "src/lib, \"core\".rs");
+
+    // Back to the defaults: the entry goes away.
+    REQUIRE(service.saveRepositorySettings(repoA, RepositoryCodeStatsSettings{}).has_value());
+    CHECK(service.loadRepositorySettings(repoA).isDefault());
+    const auto state = manager.getPluginState(kTokeiPluginId);
+    REQUIRE(state.has_value());
+    CHECK(state->config.options.at(std::string(option_keys::kTokeiRepositorySettings)) == "{}");
+
+    const std::string md = CodeStatsService::formatReportAsMarkdown(*report, "Repo");
+    CHECK(md.find("Excluded: `target`, `/docs/`") != std::string::npos);
+
+    const std::string csv = CodeStatsService::formatReportAsCsv(*report);
+    CHECK(csv.starts_with("Language,Files,Code,Comments,Blanks,Total,Share\r\n"));
+    CHECK(csv.find("Rust,1,120,10,5,135,100.0\r\n") != std::string::npos);
+    CHECK(csv.find("Total,1,120,10,5,135,100.0\r\n") != std::string::npos);
+
+    const std::string json = CodeStatsService::formatReportAsJson(*report, "Re\"po", true);
+    CHECK(json.find(R"("repository": "Re\"po")") != std::string::npos);
+    CHECK(json.find(R"("excluded": ["target", "/docs/"])") != std::string::npos);
+    CHECK(json.find(R"("path": "src/lib, \"core\".rs")") != std::string::npos);
+    CHECK(json.find(R"("name": "Rust", "files": 1, "code": 120)") != std::string::npos);
+    CHECK(CodeStatsService::formatReportAsJson(*report).find("\"files\": [") == std::string::npos);
+
+    const auto& presets = CodeStatsService::builtInExclusionPresets();
+    REQUIRE(presets.size() == 4);
+    CHECK(std::ranges::all_of(presets, [](const CodeStatsExclusionPreset& p) { return !p.patterns.empty(); }));
 }
 
 TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter builds safe CLI args",

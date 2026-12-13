@@ -5,6 +5,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <expected>
 #include <locale>
@@ -40,6 +41,35 @@ namespace gf::plugins::bl::detail
             out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
             out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
         }
+    }
+
+    /// Appends `text` as a JSON string literal (quotes included), escaping quotes, backslashes and controls.
+    inline void appendJsonString(std::string& out, const std::string_view text)
+    {
+        out.push_back('"');
+        for (const char c : text)
+        {
+            switch (c)
+            {
+            case '"': out.append("\\\""); break;
+            case '\\': out.append("\\\\"); break;
+            case '\n': out.append("\\n"); break;
+            case '\r': out.append("\\r"); break;
+            case '\t': out.append("\\t"); break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20u)
+                {
+                    char buffer[8];
+                    std::snprintf(buffer, sizeof buffer, "\\u%04x", static_cast<unsigned>(static_cast<unsigned char>(c)));
+                    out.append(buffer);
+                }
+                else
+                {
+                    out.push_back(c);
+                }
+            }
+        }
+        out.push_back('"');
     }
 
     /// Minimal, zero-dependency, depth-limited JSON reader for plugin stdout parsers.

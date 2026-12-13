@@ -9,6 +9,9 @@
 #include "core/modules/settings/ports/settings_store.hpp"
 
 #include <expected>
+#include <filesystem>
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +23,8 @@ namespace gf::plugins::bl
         inline constexpr std::string_view kTokeiExcludePatterns = "exclude_patterns";
         inline constexpr std::string_view kTokeiIncludeHidden = "include_hidden";
         inline constexpr std::string_view kTokeiSortBy = "sort_by";
+        /// Settings of each repository (JSON, see encodeRepositoryCodeStatsSettings).
+        inline constexpr std::string_view kTokeiRepositorySettings = "repository_settings";
 
         inline constexpr std::string_view kGitleaksDefaultScope = "default_scope";
         inline constexpr std::string_view kGitleaksRedactSecrets = "redact_secrets";
@@ -37,6 +42,9 @@ namespace gf::plugins::bl
         /// User presets of the History Cleanup (JSON, see encodeCleanupPresets).
         inline constexpr std::string_view kFilterRepoCleanupPresets = "cleanup_presets";
     } // namespace option_keys
+
+    /// Code statistics settings by repository, keyed by normalizeRepositoryKey.
+    using RepositoryCodeStatsSettingsMap = std::map<std::string, bo::RepositoryCodeStatsSettings, std::less<>>;
 
     /// Encodes and decodes per-plugin configuration in `app_settings` under `plugins.<pluginId>.*`.
     class PluginSettingsCodec
@@ -83,6 +91,20 @@ namespace gf::plugins::bl
         [[nodiscard]] static std::vector<std::string> parseExcludePatterns(std::string_view rawList);
         [[nodiscard]] static std::string formatExcludePatterns(const std::vector<std::string>& patterns);
         [[nodiscard]] static bo::CodeStatsOptions extractCodeStatsOptions(const bo::PluginUserConfig& config);
+
+        /// The key of a repository in RepositoryCodeStatsSettingsMap: its absolute, normalized UTF-8 path with
+        /// '/' separators and no trailing '/' (lowercase on Windows, where paths ignore case).
+        [[nodiscard]] static std::string normalizeRepositoryKey(const std::filesystem::path& repositoryPath);
+        /// `{"<key>":{"exclude":[...],"ignoreFiles":bool,"vcsIgnore":bool}}`; entries with default settings are left out.
+        [[nodiscard]] static std::string encodeRepositoryCodeStatsSettings(const RepositoryCodeStatsSettingsMap& map);
+        /// Reads encodeRepositoryCodeStatsSettings' output; unknown keys are skipped, empty text is an empty map.
+        [[nodiscard]] static std::expected<RepositoryCodeStatsSettingsMap, bo::PluginError>
+        decodeRepositoryCodeStatsSettings(std::string_view json);
+        /// The settings of `repositoryPath` stored in `config` (defaults when absent or unreadable).
+        [[nodiscard]] static bo::RepositoryCodeStatsSettings
+        extractRepositoryCodeStatsSettings(const bo::PluginUserConfig& config,
+                                           const std::filesystem::path& repositoryPath);
+
         [[nodiscard]] static bo::SecretScanOptions extractSecretScanOptions(const bo::PluginUserConfig& config);
         [[nodiscard]] static bo::ChangelogOptions extractChangelogOptions(const bo::PluginUserConfig& config);
         [[nodiscard]] static bo::CodeSearchOptions extractCodeSearchOptions(const bo::PluginUserConfig& config);

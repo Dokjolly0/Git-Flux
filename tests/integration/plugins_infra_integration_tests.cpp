@@ -1,11 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/process/native_external_process_runner.hpp"
 #include "infrastructure/process/native_process_utils.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <stop_token>
@@ -199,4 +202,59 @@ TEST_CASE("NativeExternalProcessRunner executes real binaries and enforces limit
         CHECK(res.error().kind == ExternalProcessErrorKind::Cancelled);
         CHECK(elapsedMs < 4000);
     }
+}
+
+TEST_CASE("TokeiCodeStatsAdapter runs the real Tokei with repository-anchored exclusions",
+          "[integration][plugins][tokei]")
+{
+    NativeExternalProcessRunner runner;
+    std::filesystem::path tokei;
+    if (const char* fromEnv = std::getenv("GF_TEST_TOKEI"); fromEnv != nullptr && *fromEnv != '\0')
+    {
+        tokei = gf::core::utf8ToPath(fromEnv);
+    }
+    else if (const auto found = runner.findExecutableInPath("tokei"))
+    {
+        tokei = *found;
+    }
+    if (tokei.empty())
+    {
+        SKIP("tokei not available (put it in PATH or set GF_TEST_TOKEI)");
+    }
+
+    TempDirGuard tmp("gf_tokei_real_r\xc3\xa9po");
+    const auto write = [&tmp](const std::string& relative, const std::string& text)
+    {
+        const auto file = tmp.root / gf::core::utf8ToPath(relative);
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary) << text;
+    };
+    write("src/core/a.cpp", "int a() {\n    return 1;\n}\n");
+    write("src/ui/b.cpp", "int b() { return 2; }\n");
+    write("vendor/src/core/c.cpp", "int c() { return 3; }\n");
+    write("docs/guide.md", "# Guide\n\n```bash\necho hi\n```\n");
+
+    gf::plugins::bl::TokeiCodeStatsAdapter adapter(runner);
+    const auto filePaths = [](const gf::plugins::bo::CodeStatsReport& report)
+    {
+        std::vector<std::string> paths;
+        for (const auto& file : report.files) paths.push_back(file.path);
+        std::ranges::sort(paths);
+        return paths;
+    };
+
+    const auto all = adapter.analyzeRepository(tokei, tmp.root, {});
+    REQUIRE(all.has_value());
+    CHECK(filePaths(*all) == std::vector<std::string>{"docs/guide.md", "src/core/a.cpp", "src/ui/b.cpp",
+                                                      "vendor/src/core/c.cpp"});
+    // The Bash block of the Markdown file is counted as embedded code.
+    CHECK(std::ranges::any_of(all->embeddedLanguages, [](const auto& lang) { return lang.code > 0; }));
+
+    // "/src/core/" leaves out the top folder only, not vendor/src/core.
+    gf::plugins::bo::CodeStatsOptions options;
+    options.repositoryExcludePatterns = {"/src/core/", "docs/guide.md"};
+    const auto excluded = adapter.analyzeRepository(tokei, tmp.root, options);
+    REQUIRE(excluded.has_value());
+    CHECK(filePaths(*excluded) == std::vector<std::string>{"src/ui/b.cpp", "vendor/src/core/c.cpp"});
+    CHECK(excluded->embeddedLanguages.empty());
 }

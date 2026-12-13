@@ -9,7 +9,9 @@
 
 namespace gf::plugins::bl
 {
-    /// Adapter invoking the `tokei` CLI (`tokei --output json ... -- <repoPath>`) through IExternalProcessRunner.
+    /// Adapter invoking the `tokei` CLI (`tokei --output json [--hidden] [--no-ignore | --no-ignore-vcs]
+    /// [--exclude <pattern>...] -- .`)
+    /// inside the repository through IExternalProcessRunner.
     class TokeiCodeStatsAdapter final : public ports::ICodeStatsProvider
     {
     public:
@@ -29,6 +31,11 @@ namespace gf::plugins::bl
         /// Exposed for unit testing of CLI argument construction and injection safety.
         [[nodiscard]] static std::expected<std::vector<std::string>, bo::PluginError>
         buildArguments(const std::filesystem::path& repositoryPath, const bo::CodeStatsOptions& options);
+
+        /// Global then repository patterns, trimmed, without empty entries or duplicates.
+        /// Fails when a pattern holds a control character.
+        [[nodiscard]] static std::expected<std::vector<std::string>, bo::PluginError>
+        mergedExcludePatterns(const bo::CodeStatsOptions& options);
 
         /// Parses `tokei --version` stdout (e.g. "tokei 12.1.2 compiled with serialization support: json").
         [[nodiscard]] static std::string parseVersionOutput(std::string_view stdOut);

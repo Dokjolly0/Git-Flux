@@ -1,6 +1,8 @@
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
+#include "core/modules/plugins/bl/plugin_json_reader.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 #include "core/shared/string_utils.hpp"
+#include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -294,6 +296,145 @@ namespace gf::plugins::bl
             }
         }
         return opts;
+    }
+
+    std::string PluginSettingsCodec::normalizeRepositoryKey(const std::filesystem::path& repositoryPath)
+    {
+        std::error_code ec;
+        std::filesystem::path normalized = std::filesystem::weakly_canonical(repositoryPath, ec);
+        if (ec || normalized.empty()) normalized = repositoryPath.lexically_normal();
+
+        std::string key = core::pathToUtf8(normalized);
+        std::ranges::replace(key, '\\', '/');
+        while (key.size() > 1 && key.back() == '/') key.pop_back();
+#ifdef _WIN32
+        std::ranges::transform(key, key.begin(), [](const unsigned char ch) noexcept
+        {
+            return static_cast<char>(std::tolower(ch));
+        });
+#endif
+        return key;
+    }
+
+    std::string PluginSettingsCodec::encodeRepositoryCodeStatsSettings(const RepositoryCodeStatsSettingsMap& map)
+    {
+        std::string out = "{";
+        bool first = true;
+        for (const auto& [key, settings] : map)
+        {
+            if (key.empty() || settings.isDefault()) continue;
+            if (!first) out.push_back(',');
+            first = false;
+            detail::appendJsonString(out, key);
+            out.append(":{\"exclude\":[");
+            for (std::size_t i = 0; i < settings.excludePatterns.size(); ++i)
+            {
+                if (i > 0) out.push_back(',');
+                detail::appendJsonString(out, settings.excludePatterns[i]);
+            }
+            out.append("],\"ignoreFiles\":");
+            out.append(settings.respectIgnoreFiles ? "true" : "false");
+            out.append(",\"vcsIgnore\":");
+            out.append(settings.respectVcsIgnore ? "true" : "false");
+            out.push_back('}');
+        }
+        out.push_back('}');
+        return out;
+    }
+
+    std::expected<RepositoryCodeStatsSettingsMap, bo::PluginError>
+    PluginSettingsCodec::decodeRepositoryCodeStatsSettings(const std::string_view json)
+    {
+        using detail::PluginJsonReader;
+        RepositoryCodeStatsSettingsMap map;
+        PluginJsonReader reader(json);
+        reader.skipWhitespace();
+        if (reader.eof()) return map;
+
+        const auto readBool = [&reader]() -> std::expected<bool, bo::PluginError>
+        {
+            reader.skipWhitespace();
+            const char c = reader.peek();
+            if (c != 't' && c != 'f') return PluginJsonReader::fail("Expected JSON boolean.");
+            if (auto skipped = reader.skipValue(1); !skipped) return std::unexpected(skipped.error());
+            return c == 't';
+        };
+
+        const auto readEntry = [&](bo::RepositoryCodeStatsSettings& settings) -> std::expected<void, bo::PluginError>
+        {
+            if (!reader.consume('{')) return PluginJsonReader::fail("Expected JSON object of repository settings.");
+            if (reader.consume('}')) return {};
+            while (true)
+            {
+                auto field = reader.parseString();
+                if (!field) return std::unexpected(field.error());
+                if (!reader.consume(':')) return PluginJsonReader::fail("Expected ':' in repository settings.");
+                if (*field == "exclude")
+                {
+                    if (!reader.consume('[')) return PluginJsonReader::fail("Expected JSON array of patterns.");
+                    if (!reader.consume(']'))
+                    {
+                        while (true)
+                        {
+                            auto pattern = reader.parseString();
+                            if (!pattern) return std::unexpected(pattern.error());
+                            const std::string_view trimmed = core::trim(*pattern);
+                            if (!trimmed.empty()
+                                && std::ranges::find(settings.excludePatterns, trimmed) == settings.excludePatterns.end())
+                            {
+                                settings.excludePatterns.emplace_back(trimmed);
+                            }
+                            if (reader.consume(',')) continue;
+                            if (reader.consume(']')) break;
+                            return PluginJsonReader::fail("Expected ',' or ']' in patterns.");
+                        }
+                    }
+                }
+                else if (*field == "ignoreFiles" || *field == "vcsIgnore")
+                {
+                    auto flag = readBool();
+                    if (!flag) return std::unexpected(flag.error());
+                    (*field == "ignoreFiles" ? settings.respectIgnoreFiles : settings.respectVcsIgnore) = *flag;
+                }
+                else if (auto skipped = reader.skipValue(1); !skipped)
+                {
+                    return std::unexpected(skipped.error());
+                }
+                if (reader.consume(',')) continue;
+                if (reader.consume('}')) return {};
+                return PluginJsonReader::fail("Expected ',' or '}' in repository settings.");
+            }
+        };
+
+        if (!reader.consume('{')) return PluginJsonReader::fail("Expected JSON object of repository settings.");
+        if (reader.consume('}')) return map;
+        while (true)
+        {
+            auto key = reader.parseString();
+            if (!key) return std::unexpected(key.error());
+            if (!reader.consume(':')) return PluginJsonReader::fail("Expected ':' in repository settings.");
+            bo::RepositoryCodeStatsSettings settings;
+            if (auto read = readEntry(settings); !read) return std::unexpected(read.error());
+            if (!key->empty() && !settings.isDefault()) map[std::move(*key)] = std::move(settings);
+            if (reader.consume(',')) continue;
+            if (reader.consume('}')) break;
+            return PluginJsonReader::fail("Expected ',' or '}' in repository settings.");
+        }
+        reader.skipWhitespace();
+        if (!reader.eof()) return PluginJsonReader::fail("Unexpected trailing characters after repository settings.");
+        return map;
+    }
+
+    bo::RepositoryCodeStatsSettings
+    PluginSettingsCodec::extractRepositoryCodeStatsSettings(const bo::PluginUserConfig& config,
+                                                            const std::filesystem::path& repositoryPath)
+    {
+        const auto it = config.options.find(option_keys::kTokeiRepositorySettings);
+        if (it == config.options.end()) return {};
+        const auto map = decodeRepositoryCodeStatsSettings(it->second);
+        if (!map) return {};
+        const auto entry = map->find(normalizeRepositoryKey(repositoryPath));
+        return entry != map->end() ? entry->second : bo::RepositoryCodeStatsSettings{};
     }
 
     bo::SecretScanOptions PluginSettingsCodec::extractSecretScanOptions(const bo::PluginUserConfig& config)

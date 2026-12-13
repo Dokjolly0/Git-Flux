@@ -1,494 +1,380 @@
 #include "core/modules/plugins/bl/tokei_json_parser.hpp"
+#include "core/modules/plugins/bl/plugin_json_reader.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <cstdint>
-#include <limits>
+#include <map>
 #include <string>
+#include <utility>
 
 namespace gf::plugins::bl
 {
     namespace
     {
-        constexpr int kMaxJsonDepth = 64;
+        using detail::PluginJsonReader;
 
-        void appendUtf8CodePoint(std::string& out, const std::uint32_t cp)
+        struct LineCounts
         {
-            if (cp <= 0x7Fu)
-            {
-                out.push_back(static_cast<char>(cp));
-            }
-            else if (cp <= 0x7FFu)
-            {
-                out.push_back(static_cast<char>(0xC0u | (cp >> 6)));
-                out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-            }
-            else if (cp <= 0xFFFFu)
-            {
-                out.push_back(static_cast<char>(0xE0u | (cp >> 12)));
-                out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
-                out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-            }
-            else if (cp <= 0x10FFFFu)
-            {
-                out.push_back(static_cast<char>(0xF0u | (cp >> 18)));
-                out.push_back(static_cast<char>(0x80u | ((cp >> 12) & 0x3Fu)));
-                out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
-                out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-            }
-        }
+            std::uint64_t code = 0;
+            std::uint64_t comments = 0;
+            std::uint64_t blanks = 0;
 
-        class JsonReader
-        {
-        public:
-            explicit JsonReader(const std::string_view input) noexcept
-                : input_(input)
+            LineCounts& operator+=(const LineCounts& other) noexcept
             {
+                code += other.code;
+                comments += other.comments;
+                blanks += other.blanks;
+                return *this;
             }
 
-            void skipWhitespace() noexcept
-            {
-                while (pos_ < input_.size())
-                {
-                    const char c = input_[pos_];
-                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-                    {
-                        ++pos_;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-            }
-
-            [[nodiscard]] bool eof() const noexcept { return pos_ >= input_.size(); }
-
-            [[nodiscard]] char peek() const noexcept
-            {
-                return pos_ < input_.size() ? input_[pos_] : '\0';
-            }
-
-            bool consume(const char expected) noexcept
-            {
-                skipWhitespace();
-                if (pos_ < input_.size() && input_[pos_] == expected)
-                {
-                    ++pos_;
-                    return true;
-                }
-                return false;
-            }
-
-            [[nodiscard]] std::expected<std::string, bo::PluginError> parseString()
-            {
-                skipWhitespace();
-                if (eof() || input_[pos_] != '"')
-                {
-                    return fail("Expected JSON string.");
-                }
-                ++pos_;
-
-                std::string result;
-                while (pos_ < input_.size())
-                {
-                    const char c = input_[pos_++];
-                    if (c == '"')
-                    {
-                        return result;
-                    }
-                    if (static_cast<unsigned char>(c) < 0x20u)
-                    {
-                        return fail("Unescaped control character in JSON string.");
-                    }
-                    if (c != '\\')
-                    {
-                        result.push_back(c);
-                        continue;
-                    }
-                    if (pos_ >= input_.size())
-                    {
-                        return fail("Unterminated escape sequence in JSON string.");
-                    }
-                    const char esc = input_[pos_++];
-                    switch (esc)
-                    {
-                    case '"': result.push_back('"'); break;
-                    case '\\': result.push_back('\\'); break;
-                    case '/': result.push_back('/'); break;
-                    case 'b': result.push_back('\b'); break;
-                    case 'f': result.push_back('\f'); break;
-                    case 'n': result.push_back('\n'); break;
-                    case 'r': result.push_back('\r'); break;
-                    case 't': result.push_back('\t'); break;
-                    case 'u':
-                    {
-                        auto hi = parseHex4();
-                        if (!hi) return std::unexpected(hi.error());
-                        std::uint32_t cp = *hi;
-                        if (cp >= 0xD800u && cp <= 0xDBFFu)
-                        {
-                            if (pos_ + 2 <= input_.size() && input_[pos_] == '\\' && input_[pos_ + 1] == 'u')
-                            {
-                                pos_ += 2;
-                                auto lo = parseHex4();
-                                if (!lo) return std::unexpected(lo.error());
-                                if (*lo < 0xDC00u || *lo > 0xDFFFu)
-                                {
-                                    return fail("Invalid UTF-16 low surrogate in JSON string.");
-                                }
-                                cp = 0x10000u + (((cp - 0xD800u) << 10) | (*lo - 0xDC00u));
-                            }
-                            else
-                            {
-                                return fail("Missing UTF-16 low surrogate in JSON string.");
-                            }
-                        }
-                        else if (cp >= 0xDC00u && cp <= 0xDFFFu)
-                        {
-                            return fail("Unexpected UTF-16 low surrogate in JSON string.");
-                        }
-                        appendUtf8CodePoint(result, cp);
-                        break;
-                    }
-                    default:
-                        return fail("Invalid escape character in JSON string.");
-                    }
-                }
-                return fail("Unterminated JSON string.");
-            }
-
-            [[nodiscard]] std::expected<std::uint64_t, bo::PluginError> parseUint64()
-            {
-                skipWhitespace();
-                if (eof()) return fail("Expected JSON integer.");
-                const std::size_t start = pos_;
-                if (input_[pos_] == '-')
-                {
-                    return fail("Expected non-negative JSON integer.");
-                }
-                while (pos_ < input_.size() && std::isdigit(static_cast<unsigned char>(input_[pos_])) != 0)
-                {
-                    ++pos_;
-                }
-                if (pos_ == start)
-                {
-                    return fail("Invalid JSON integer.");
-                }
-                std::uint64_t value = 0;
-                const auto [ptr, ec] = std::from_chars(input_.data() + start, input_.data() + pos_, value);
-                if (ec != std::errc{} || ptr != input_.data() + pos_)
-                {
-                    return fail("JSON integer out of range.");
-                }
-                return value;
-            }
-
-            [[nodiscard]] std::expected<std::uint64_t, bo::PluginError> countArrayElements(const int depth)
-            {
-                if (depth > kMaxJsonDepth) return fail("JSON nesting depth exceeded.");
-                if (!consume('[')) return fail("Expected '[' for JSON array.");
-                skipWhitespace();
-                if (consume(']')) return 0ULL;
-
-                std::uint64_t count = 0;
-                while (true)
-                {
-                    if (auto skipped = skipValue(depth + 1); !skipped)
-                    {
-                        return std::unexpected(skipped.error());
-                    }
-                    ++count;
-                    skipWhitespace();
-                    if (consume(',')) continue;
-                    if (consume(']')) return count;
-                    return fail("Expected ',' or ']' in JSON array.");
-                }
-            }
-
-            [[nodiscard]] std::expected<void, bo::PluginError> skipValue(const int depth)
-            {
-                if (depth > kMaxJsonDepth) return fail("JSON nesting depth exceeded.");
-                skipWhitespace();
-                if (eof()) return fail("Unexpected end of JSON input.");
-
-                const char c = peek();
-                if (c == '"')
-                {
-                    auto s = parseString();
-                    if (!s) return std::unexpected(s.error());
-                    return {};
-                }
-                if (c == '{')
-                {
-                    ++pos_;
-                    skipWhitespace();
-                    if (consume('}')) return {};
-                    while (true)
-                    {
-                        auto key = parseString();
-                        if (!key) return std::unexpected(key.error());
-                        if (!consume(':')) return fail("Expected ':' in JSON object.");
-                        if (auto v = skipValue(depth + 1); !v) return v;
-                        skipWhitespace();
-                        if (consume(',')) continue;
-                        if (consume('}')) return {};
-                        return fail("Expected ',' or '}' in JSON object.");
-                    }
-                }
-                if (c == '[')
-                {
-                    auto n = countArrayElements(depth);
-                    if (!n) return std::unexpected(n.error());
-                    return {};
-                }
-                if (c == 't')
-                {
-                    return consumeLiteral("true");
-                }
-                if (c == 'f')
-                {
-                    return consumeLiteral("false");
-                }
-                if (c == 'n')
-                {
-                    return consumeLiteral("null");
-                }
-                if (c == '-' || std::isdigit(static_cast<unsigned char>(c)) != 0)
-                {
-                    return skipNumber();
-                }
-                return fail("Unexpected token in JSON input.");
-            }
-
-        private:
-            [[nodiscard]] static std::unexpected<bo::PluginError> fail(std::string message)
-            {
-                return std::unexpected(bo::PluginError{
-                    .code = bo::PluginErrorCode::ParseError,
-                    .message = std::move(message)
-                });
-            }
-
-            [[nodiscard]] std::expected<std::uint16_t, bo::PluginError> parseHex4()
-            {
-                if (pos_ + 4 > input_.size())
-                {
-                    return fail("Incomplete \\uXXXX escape in JSON string.");
-                }
-                std::uint16_t value = 0;
-                for (int i = 0; i < 4; ++i)
-                {
-                    const char ch = input_[pos_++];
-                    value = static_cast<std::uint16_t>(value << 4);
-                    if (ch >= '0' && ch <= '9') value |= static_cast<std::uint16_t>(ch - '0');
-                    else if (ch >= 'a' && ch <= 'f') value |= static_cast<std::uint16_t>(10 + ch - 'a');
-                    else if (ch >= 'A' && ch <= 'F') value |= static_cast<std::uint16_t>(10 + ch - 'A');
-                    else return fail("Invalid hex digit in \\uXXXX escape.");
-                }
-                return value;
-            }
-
-            [[nodiscard]] std::expected<void, bo::PluginError> consumeLiteral(const std::string_view lit)
-            {
-                if (input_.substr(pos_, lit.size()) != lit)
-                {
-                    return fail("Invalid JSON literal.");
-                }
-                pos_ += lit.size();
-                return {};
-            }
-
-            [[nodiscard]] std::expected<void, bo::PluginError> skipNumber()
-            {
-                if (pos_ < input_.size() && input_[pos_] == '-') ++pos_;
-                if (pos_ >= input_.size() || std::isdigit(static_cast<unsigned char>(input_[pos_])) == 0)
-                {
-                    return fail("Invalid JSON number.");
-                }
-                if (input_[pos_] == '0')
-                {
-                    ++pos_;
-                }
-                else
-                {
-                    while (pos_ < input_.size() && std::isdigit(static_cast<unsigned char>(input_[pos_])) != 0) ++pos_;
-                }
-                if (pos_ < input_.size() && input_[pos_] == '.')
-                {
-                    ++pos_;
-                    if (pos_ >= input_.size() || std::isdigit(static_cast<unsigned char>(input_[pos_])) == 0)
-                    {
-                        return fail("Invalid fractional part in JSON number.");
-                    }
-                    while (pos_ < input_.size() && std::isdigit(static_cast<unsigned char>(input_[pos_])) != 0) ++pos_;
-                }
-                if (pos_ < input_.size() && (input_[pos_] == 'e' || input_[pos_] == 'E'))
-                {
-                    ++pos_;
-                    if (pos_ < input_.size() && (input_[pos_] == '+' || input_[pos_] == '-')) ++pos_;
-                    if (pos_ >= input_.size() || std::isdigit(static_cast<unsigned char>(input_[pos_])) == 0)
-                    {
-                        return fail("Invalid exponent in JSON number.");
-                    }
-                    while (pos_ < input_.size() && std::isdigit(static_cast<unsigned char>(input_[pos_])) != 0) ++pos_;
-                }
-                return {};
-            }
-
-            std::string_view input_;
-            std::size_t pos_ = 0;
+            [[nodiscard]] std::uint64_t lines() const noexcept { return code + comments + blanks; }
         };
 
-        [[nodiscard]] std::expected<bo::LanguageCodeStats, bo::PluginError>
-        parseLanguageObject(JsonReader& reader, std::string languageName)
+        /// The `stats` of a report: its own lines and the lines of every blob embedded in it, at any depth.
+        struct ReportStats
         {
-            if (!reader.consume('{'))
-            {
-                return std::unexpected(bo::PluginError{
-                    .code = bo::PluginErrorCode::ParseError,
-                    .message = "Expected JSON object for language entry."
-                });
-            }
+            LineCounts own;
+            LineCounts embedded;
+        };
 
-            bo::LanguageCodeStats stats;
-            stats.language = std::move(languageName);
+        struct ParsedReport
+        {
+            std::string name;
+            ReportStats stats;
+        };
 
+        /// Embedded code by language, accumulated from the `children` of every language.
+        struct EmbeddedAccumulator
+        {
+            LineCounts lines;
+            std::uint64_t hostFiles = 0;
+        };
+
+        struct ParseState
+        {
+            std::string_view repositoryRoot;
+            bo::CodeStatsReport report;
+            std::map<std::string, EmbeddedAccumulator, std::less<>> embedded;
+        };
+
+        [[nodiscard]] std::unexpected<bo::PluginError> parseError(std::string message)
+        {
+            return PluginJsonReader::fail(std::move(message));
+        }
+
+        /// Calls `onField(name)` for every member of the object at the cursor; `onField` reads the value.
+        template <typename OnField>
+        [[nodiscard]] std::expected<void, bo::PluginError>
+        forEachMember(PluginJsonReader& reader, const int depth, std::string_view what, OnField&& onField)
+        {
+            if (depth > detail::kMaxPluginJsonDepth) return parseError("JSON nesting depth exceeded.");
+            if (!reader.consume('{')) return parseError("Expected JSON object for " + std::string(what) + ".");
             reader.skipWhitespace();
-            if (reader.consume('}'))
-            {
-                return stats;
-            }
-
+            if (reader.consume('}')) return {};
             while (true)
             {
                 auto field = reader.parseString();
                 if (!field) return std::unexpected(field.error());
-                if (!reader.consume(':'))
-                {
-                    return std::unexpected(bo::PluginError{
-                        .code = bo::PluginErrorCode::ParseError,
-                        .message = "Expected ':' after language field name."
-                    });
-                }
-
-                if (*field == "code")
-                {
-                    auto v = reader.parseUint64();
-                    if (!v) return std::unexpected(v.error());
-                    stats.code = *v;
-                }
-                else if (*field == "comments")
-                {
-                    auto v = reader.parseUint64();
-                    if (!v) return std::unexpected(v.error());
-                    stats.comments = *v;
-                }
-                else if (*field == "blanks")
-                {
-                    auto v = reader.parseUint64();
-                    if (!v) return std::unexpected(v.error());
-                    stats.blanks = *v;
-                }
-                else if (*field == "reports")
-                {
-                    auto count = reader.countArrayElements(1);
-                    if (!count) return std::unexpected(count.error());
-                    stats.files = *count;
-                }
-                else
-                {
-                    if (auto skipped = reader.skipValue(1); !skipped)
-                    {
-                        return std::unexpected(skipped.error());
-                    }
-                }
-
+                if (!reader.consume(':')) return parseError("Expected ':' in " + std::string(what) + ".");
+                if (auto read = onField(*field); !read) return read;
                 reader.skipWhitespace();
                 if (reader.consume(',')) continue;
-                if (reader.consume('}')) break;
-                return std::unexpected(bo::PluginError{
-                    .code = bo::PluginErrorCode::ParseError,
-                    .message = "Expected ',' or '}' in language JSON object."
-                });
+                if (reader.consume('}')) return {};
+                return parseError("Expected ',' or '}' in " + std::string(what) + ".");
             }
+        }
+
+        /// Calls `onElement()` for every element of the array at the cursor; `onElement` reads it.
+        template <typename OnElement>
+        [[nodiscard]] std::expected<void, bo::PluginError>
+        forEachElement(PluginJsonReader& reader, const int depth, OnElement&& onElement)
+        {
+            if (depth > detail::kMaxPluginJsonDepth) return parseError("JSON nesting depth exceeded.");
+            if (!reader.consume('[')) return parseError("Expected '[' for JSON array.");
+            reader.skipWhitespace();
+            if (reader.consume(']')) return {};
+            while (true)
+            {
+                if (auto read = onElement(); !read) return read;
+                reader.skipWhitespace();
+                if (reader.consume(',')) continue;
+                if (reader.consume(']')) return {};
+                return parseError("Expected ',' or ']' in JSON array.");
+            }
+        }
+
+        [[nodiscard]] std::expected<void, bo::PluginError>
+        readCount(PluginJsonReader& reader, std::uint64_t& target)
+        {
+            auto value = reader.parseUint64();
+            if (!value) return std::unexpected(value.error());
+            target = *value;
+            return {};
+        }
+
+        [[nodiscard]] std::expected<ReportStats, bo::PluginError>
+        parseStats(PluginJsonReader& reader, const int depth)
+        {
+            ReportStats stats;
+            auto read = forEachMember(reader, depth, "report stats", [&](const std::string_view field)
+                -> std::expected<void, bo::PluginError>
+            {
+                if (field == "code") return readCount(reader, stats.own.code);
+                if (field == "comments") return readCount(reader, stats.own.comments);
+                if (field == "blanks") return readCount(reader, stats.own.blanks);
+                if (field == "blobs")
+                {
+                    // { "<language>": <stats> }: every nested blob counts as embedded in this file.
+                    return forEachMember(reader, depth + 1, "report blobs", [&](std::string_view)
+                        -> std::expected<void, bo::PluginError>
+                    {
+                        auto blob = parseStats(reader, depth + 2);
+                        if (!blob) return std::unexpected(blob.error());
+                        stats.embedded += blob->own;
+                        stats.embedded += blob->embedded;
+                        return {};
+                    });
+                }
+                return reader.skipValue(depth + 1);
+            });
+            if (!read) return std::unexpected(read.error());
+            return stats;
+        }
+
+        [[nodiscard]] std::expected<ParsedReport, bo::PluginError>
+        parseReport(PluginJsonReader& reader, const int depth)
+        {
+            ParsedReport parsed;
+            auto read = forEachMember(reader, depth, "report", [&](const std::string_view field)
+                -> std::expected<void, bo::PluginError>
+            {
+                if (field == "name")
+                {
+                    auto name = reader.parseString();
+                    if (!name) return std::unexpected(name.error());
+                    parsed.name = std::move(*name);
+                    return {};
+                }
+                if (field == "stats")
+                {
+                    auto stats = parseStats(reader, depth + 1);
+                    if (!stats) return std::unexpected(stats.error());
+                    parsed.stats = *stats;
+                    return {};
+                }
+                return reader.skipValue(depth + 1);
+            });
+            if (!read) return std::unexpected(read.error());
+            return parsed;
+        }
+
+        [[nodiscard]] std::expected<bool, bo::PluginError> parseBool(PluginJsonReader& reader)
+        {
+            reader.skipWhitespace();
+            const char c = reader.peek();
+            if (c != 't' && c != 'f') return parseError("Expected JSON boolean.");
+            if (auto skipped = reader.skipValue(1); !skipped) return std::unexpected(skipped.error());
+            return c == 't';
+        }
+
+        [[nodiscard]] std::expected<void, bo::PluginError>
+        parseLanguage(PluginJsonReader& reader, ParseState& state, std::string languageName)
+        {
+            bo::LanguageCodeStats stats;
+            stats.language = std::move(languageName);
+            constexpr int kDepth = 1;
+
+            auto read = forEachMember(reader, kDepth, "language entry", [&](const std::string_view field)
+                -> std::expected<void, bo::PluginError>
+            {
+                if (field == "code") return readCount(reader, stats.code);
+                if (field == "comments") return readCount(reader, stats.comments);
+                if (field == "blanks") return readCount(reader, stats.blanks);
+                if (field == "inaccurate")
+                {
+                    auto flag = parseBool(reader);
+                    if (!flag) return std::unexpected(flag.error());
+                    stats.inaccurate = *flag;
+                    return {};
+                }
+                if (field == "reports")
+                {
+                    return forEachElement(reader, kDepth + 1, [&]() -> std::expected<void, bo::PluginError>
+                    {
+                        auto parsedReport = parseReport(reader, kDepth + 2);
+                        if (!parsedReport) return std::unexpected(parsedReport.error());
+                        ++stats.files;
+                        auto& files = state.report.files;
+                        if (files.size() >= TokeiJsonParser::kMaxFileEntries)
+                        {
+                            state.report.filesTruncated = true;
+                            return {};
+                        }
+                        files.push_back(bo::FileCodeStats{
+                            .path = TokeiJsonParser::relativeReportPath(parsedReport->name, state.repositoryRoot),
+                            .language = stats.language,
+                            .code = parsedReport->stats.own.code,
+                            .comments = parsedReport->stats.own.comments,
+                            .blanks = parsedReport->stats.own.blanks,
+                            .embeddedCode = parsedReport->stats.embedded.code,
+                            .embeddedComments = parsedReport->stats.embedded.comments,
+                            .embeddedBlanks = parsedReport->stats.embedded.blanks
+                        });
+                        return {};
+                    });
+                }
+                if (field == "children")
+                {
+                    // { "<embedded language>": [<report of a host file>, ...] }
+                    return forEachMember(reader, kDepth + 1, "language children",
+                                         [&](const std::string_view embeddedLanguage)
+                        -> std::expected<void, bo::PluginError>
+                    {
+                        auto& accumulator = state.embedded[std::string(embeddedLanguage)];
+                        return forEachElement(reader, kDepth + 2, [&]() -> std::expected<void, bo::PluginError>
+                        {
+                            auto parsedReport = parseReport(reader, kDepth + 3);
+                            if (!parsedReport) return std::unexpected(parsedReport.error());
+                            accumulator.lines += parsedReport->stats.own;
+                            accumulator.lines += parsedReport->stats.embedded;
+                            ++accumulator.hostFiles;
+                            return {};
+                        });
+                    });
+                }
+                return reader.skipValue(kDepth + 1);
+            });
+            if (!read) return read;
 
             stats.lines = stats.code + stats.comments + stats.blanks;
-            return stats;
+            if (stats.files > 0 || stats.lines > 0)
+            {
+                state.report.ownLanguages.push_back(std::move(stats));
+            }
+            return {};
+        }
+
+        [[nodiscard]] std::string toForwardSlashes(const std::string_view text)
+        {
+            std::string out(text);
+            std::ranges::replace(out, '\\', '/');
+            return out;
+        }
+
+        [[nodiscard]] bool startsWithPath(const std::string_view text, const std::string_view prefix) noexcept
+        {
+            if (text.size() < prefix.size()) return false;
+#ifdef _WIN32
+            for (std::size_t i = 0; i < prefix.size(); ++i)
+            {
+                if (std::tolower(static_cast<unsigned char>(text[i]))
+                    != std::tolower(static_cast<unsigned char>(prefix[i])))
+                {
+                    return false;
+                }
+            }
+            return true;
+#else
+            return text.starts_with(prefix);
+#endif
         }
     } // namespace
 
-    std::expected<bo::CodeStatsReport, bo::PluginError>
-    TokeiJsonParser::parse(const std::string_view jsonText)
+    std::string TokeiJsonParser::relativeReportPath(const std::string_view name, const std::string_view repositoryRoot)
     {
-        JsonReader reader(jsonText);
-        if (!reader.consume('{'))
+        std::string path = toForwardSlashes(name);
+        if (!repositoryRoot.empty())
         {
-            return std::unexpected(bo::PluginError{
-                .code = bo::PluginErrorCode::ParseError,
-                .message = "Tokei output did not start with a JSON object."
-            });
+            std::string root = toForwardSlashes(repositoryRoot);
+            while (root.size() > 1 && root.back() == '/') root.pop_back();
+            if (path.size() > root.size() && startsWithPath(path, root) && path[root.size()] == '/')
+            {
+                path.erase(0, root.size() + 1);
+            }
+        }
+        while (path.starts_with("./")) path.erase(0, 2);
+        return path;
+    }
+
+    std::expected<bo::CodeStatsReport, bo::PluginError>
+    TokeiJsonParser::parse(const std::string_view jsonText, const std::string_view repositoryRoot)
+    {
+        PluginJsonReader reader(jsonText);
+        ParseState state;
+        state.repositoryRoot = repositoryRoot;
+
+        reader.skipWhitespace();
+        if (reader.peek() != '{') return parseError("Tokei output did not start with a JSON object.");
+
+        auto read = forEachMember(reader, 0, "top-level Tokei JSON object", [&](const std::string_view languageName)
+            -> std::expected<void, bo::PluginError>
+        {
+            // Tokei emits a top-level "Total" summary object alongside individual languages.
+            // Skip it and aggregate totals directly from the language entries to avoid double counting.
+            if (languageName == "Total") return reader.skipValue(1);
+            return parseLanguage(reader, state, std::string(languageName));
+        });
+        if (!read) return std::unexpected(read.error());
+
+        reader.skipWhitespace();
+        if (!reader.eof()) return parseError("Unexpected trailing characters after Tokei JSON object.");
+
+        for (auto& [language, accumulator] : state.embedded)
+        {
+            if (accumulator.lines.lines() == 0) continue;
+            bo::LanguageCodeStats embedded;
+            embedded.language = language;
+            embedded.files = accumulator.hostFiles;
+            embedded.code = accumulator.lines.code;
+            embedded.comments = accumulator.lines.comments;
+            embedded.blanks = accumulator.lines.blanks;
+            embedded.lines = accumulator.lines.lines();
+            embedded.embeddedCode = accumulator.lines.code;
+            state.report.embeddedLanguages.push_back(std::move(embedded));
         }
 
-        bo::CodeStatsReport report;
-        reader.skipWhitespace();
-        if (!reader.consume('}'))
+        applyEmbedded(state.report, true);
+        return std::move(state.report);
+    }
+
+    void TokeiJsonParser::applyEmbedded(bo::CodeStatsReport& report, const bool includeEmbedded)
+    {
+        report.languages = report.ownLanguages;
+        report.embeddedIncluded = includeEmbedded;
+        if (includeEmbedded)
         {
-            while (true)
+            for (const auto& embedded : report.embeddedLanguages)
             {
-                auto langName = reader.parseString();
-                if (!langName) return std::unexpected(langName.error());
-                if (!reader.consume(':'))
+                auto row = std::ranges::find(report.languages, embedded.language, &bo::LanguageCodeStats::language);
+                if (row == report.languages.end())
                 {
-                    return std::unexpected(bo::PluginError{
-                        .code = bo::PluginErrorCode::ParseError,
-                        .message = "Expected ':' after top-level language key."
-                    });
+                    // Only embedded: no file of its own, the host files are counted by their language.
+                    bo::LanguageCodeStats onlyEmbedded = embedded;
+                    onlyEmbedded.files = 0;
+                    report.languages.push_back(std::move(onlyEmbedded));
+                    continue;
                 }
-
-                if (*langName == "Total")
-                {
-                    // Tokei emits a top-level "Total" summary object alongside individual languages.
-                    // Skip it and aggregate totals directly from the language entries to avoid double counting.
-                    if (auto skipped = reader.skipValue(1); !skipped)
-                    {
-                        return std::unexpected(skipped.error());
-                    }
-                }
-                else
-                {
-                    auto langStats = parseLanguageObject(reader, std::move(*langName));
-                    if (!langStats) return std::unexpected(langStats.error());
-
-                    if (langStats->files > 0 || langStats->lines > 0)
-                    {
-                        report.totalFiles += langStats->files;
-                        report.totalCode += langStats->code;
-                        report.totalComments += langStats->comments;
-                        report.totalBlanks += langStats->blanks;
-                        report.totalLines += langStats->lines;
-                        report.languages.push_back(std::move(*langStats));
-                    }
-                }
-
-                reader.skipWhitespace();
-                if (reader.consume(',')) continue;
-                if (reader.consume('}')) break;
-                return std::unexpected(bo::PluginError{
-                    .code = bo::PluginErrorCode::ParseError,
-                    .message = "Expected ',' or '}' in top-level Tokei JSON object."
-                });
+                row->code += embedded.code;
+                row->comments += embedded.comments;
+                row->blanks += embedded.blanks;
+                row->lines += embedded.lines;
+                row->embeddedCode += embedded.code;
             }
         }
 
-        reader.skipWhitespace();
-        if (!reader.eof())
+        report.totalFiles = 0;
+        report.totalCode = 0;
+        report.totalComments = 0;
+        report.totalBlanks = 0;
+        report.totalLines = 0;
+        for (const auto& lang : report.languages)
         {
-            return std::unexpected(bo::PluginError{
-                .code = bo::PluginErrorCode::ParseError,
-                .message = "Unexpected trailing characters after Tokei JSON object."
-            });
+            report.totalFiles += lang.files;
+            report.totalCode += lang.code;
+            report.totalComments += lang.comments;
+            report.totalBlanks += lang.blanks;
+            report.totalLines += lang.lines;
         }
 
         for (auto& lang : report.languages)
@@ -510,7 +396,6 @@ namespace gf::plugins::bl
         }
 
         sortLanguages(report, bo::CodeStatsSortBy::Code);
-        return report;
     }
 
     void TokeiJsonParser::sortLanguages(bo::CodeStatsReport& report, const bo::CodeStatsSortBy sortBy)
