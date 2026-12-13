@@ -329,6 +329,28 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     CHECK(mapAfterOpts.value(QStringLiteral("includeHidden")).toBool());
     CHECK(mapAfterOpts.value(QStringLiteral("sortBy")).toString() == QStringLiteral("lines"));
 
+    // git-filter-repo backup options: absolute folder only, retention clamped
+    const auto filterRepoItem = [&vm]()
+    {
+        for (const auto& v : vm.plugins())
+        {
+            const auto m = v.toMap();
+            if (m.value(QStringLiteral("id")).toString() == QStringLiteral("git-filter-repo")) return m;
+        }
+        return QVariantMap{};
+    };
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    vm.setHistoryRewriteOptions(QStringLiteral("relative/dir"), 3);
+    CHECK_FALSE(vm.lastError().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    vm.setHistoryRewriteOptions(pathToQString(tmp.root / "backups"), 500);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString() == pathToQString(tmp.root / "backups"));
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 100);
+    vm.setHistoryRewriteOptions({}, 0);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 0);
+
     // Custom path mode works
     vm.setBinaryMode(QStringLiteral("tokei"), QStringLiteral("custom"));
     vm.setCustomBinaryPath(QStringLiteral("tokei"), pathToQString(customBin));

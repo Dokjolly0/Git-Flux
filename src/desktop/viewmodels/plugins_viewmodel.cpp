@@ -159,6 +159,12 @@ namespace gf::desktop
                     static_cast<qsizetype>(plugins::bo::toCode(opts.scope).size()));
                 item[QStringLiteral("stripHeader")] = opts.stripHeader;
             }
+            else if (s.descriptor.id == plugins::bo::kGitFilterRepoPluginId)
+            {
+                const auto opts = PluginSettingsCodec::extractHistoryRewriteOptions(s.config);
+                item[QStringLiteral("backupDirectory")] = QString::fromStdString(opts.backupDirectory);
+                item[QStringLiteral("keepBackups")] = opts.keepBackups;
+            }
             else if (s.descriptor.id == plugins::bo::kRipgrepPluginId)
             {
                 const auto opts = PluginSettingsCodec::extractCodeSearchOptions(s.config);
@@ -443,6 +449,25 @@ namespace gf::desktop
         auto res = m_managerService.setPluginOption(
             pluginId.toStdString(), plugins::bl::PluginManagerService::kInterpreterPathOption, trimmed);
         if (!res) setFeedback(translateCoreMessage(res.error().message), {});
+        else clearFeedback();
+        refresh();
+    }
+
+    void PluginsViewModel::setHistoryRewriteOptions(const QString& backupDirectory, const int keepBackups)
+    {
+        const QString dir = backupDirectory.trimmed();
+        if (!dir.isEmpty() && !qStringToPath(dir).is_absolute())
+        {
+            setFeedback(tr("The backup folder must be an absolute path."), {});
+            return;
+        }
+        auto r1 = m_managerService.setPluginOption(plugins::bo::kGitFilterRepoPluginId,
+                                                   plugins::bl::option_keys::kFilterRepoBackupDirectory, dir.toStdString());
+        auto r2 = m_managerService.setPluginOption(plugins::bo::kGitFilterRepoPluginId,
+                                                   plugins::bl::option_keys::kFilterRepoKeepBackups,
+                                                   std::to_string(std::clamp(keepBackups, 0, 100)));
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
         else clearFeedback();
         refresh();
     }

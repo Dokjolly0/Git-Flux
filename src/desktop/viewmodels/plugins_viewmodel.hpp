@@ -69,6 +69,8 @@ namespace gf::desktop
         Q_INVOKABLE void setGitCliffOptions(const QString& defaultScope, bool stripHeader);
         /// Interpreter used by a script plugin (empty = look it up in PATH).
         Q_INVOKABLE void setInterpreterPath(const QString& pluginId, const QString& path);
+        /// git-filter-repo: backup folder (absolute, empty = default) and backups kept per repository (0 = all).
+        Q_INVOKABLE void setHistoryRewriteOptions(const QString& backupDirectory, int keepBackups);
         Q_INVOKABLE void setRipgrepOptions(const QString& defaultGlobs, bool includeHidden, int maxResults);
         Q_INVOKABLE void clearFeedback();
 

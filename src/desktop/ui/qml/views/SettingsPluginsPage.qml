@@ -16,6 +16,7 @@ ColumnLayout {
     property string customPathTargetPluginId: ""
     property string customPathCurrentValue: ""
     property string interpreterTargetPluginId: ""
+    property string backupFolderTargetPluginId: ""
     property string statusFilter: "all" // "all" | "enabled" | "installed"
     property var expandedIds: ({})
 
@@ -911,6 +912,81 @@ ColumnLayout {
                                         }
                                     }
 
+                                    // git-filter-repo: backups taken before every rewrite
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "git-filter-repo"
+                                        spacing: 12
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Backup folder")
+                                            description: qsTr("A full backup of the repository (git bundle) is saved here before every rewrite. Leave empty for the default folder next to GitFlux's settings.")
+                                            controlWidth: 300
+
+                                            FluxTextField {
+                                                id: backupDirField
+                                                objectName: "pluginBackupDirField_" + pluginCard.modelData.id
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("Default folder")
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setHistoryRewriteOptions(
+                                                            text, pluginCard.modelData.keepBackups !== undefined
+                                                                  ? pluginCard.modelData.keepBackups : 5);
+                                                    }
+                                                }
+
+                                                Binding {
+                                                    target: backupDirField
+                                                    property: "text"
+                                                    value: pluginCard.modelData.backupDirectory || ""
+                                                    when: !backupDirField.activeFocus
+                                                }
+                                            }
+
+                                            FluxActionButton {
+                                                text: qsTr("Browse...")
+                                                Layout.preferredHeight: 34
+                                                fontPixelSize: 11
+                                                onClicked: {
+                                                    page.backupFolderTargetPluginId = pluginCard.modelData.id;
+                                                    backupFolderDialog.keepBackups = pluginCard.modelData.keepBackups !== undefined
+                                                        ? pluginCard.modelData.keepBackups : 5;
+                                                    backupFolderDialog.open();
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Backups to keep")
+                                            description: qsTr("Older backups of the same repository are deleted after a successful rewrite (0 keeps them all).")
+                                            controlWidth: 120
+
+                                            FluxTextField {
+                                                id: keepBackupsField
+                                                objectName: "pluginKeepBackupsField_" + pluginCard.modelData.id
+                                                Layout.fillWidth: true
+                                                validator: IntValidator { bottom: 0; top: 100 }
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setHistoryRewriteOptions(
+                                                            pluginCard.modelData.backupDirectory || "", parseInt(text || "0"));
+                                                    }
+                                                }
+
+                                                Binding {
+                                                    target: keepBackupsField
+                                                    property: "text"
+                                                    value: String(pluginCard.modelData.keepBackups !== undefined
+                                                                  ? pluginCard.modelData.keepBackups : 5)
+                                                    when: !keepBackupsField.activeFocus
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     // ripgrep-specific Options
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -981,6 +1057,17 @@ ColumnLayout {
                 page.pluginsVm.setInterpreterPath(
                     page.interpreterTargetPluginId,
                     UiUtils.urlToLocalPath(selectedFile));
+            }
+        }
+    }
+
+    FolderDialog {
+        id: backupFolderDialog
+        property int keepBackups: 5
+        title: qsTr("Select backup folder")
+        onAccepted: {
+            if (page.pluginsVm && page.backupFolderTargetPluginId.length > 0) {
+                page.pluginsVm.setHistoryRewriteOptions(UiUtils.urlToLocalPath(selectedFolder), backupFolderDialog.keepBackups);
             }
         }
     }
