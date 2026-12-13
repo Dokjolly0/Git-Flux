@@ -559,19 +559,25 @@ Dialog {
                         font.bold: true
                     }
 
-                    FluxSegmentedControl {
+                    ComboBox {
                         id: operationKind
                         objectName: "historyRewriteOperationKind"
-                        property string value: "remove"
-                        options: [
-                            { value: "remove", label: qsTr("Remove") },
-                            { value: "keep", label: qsTr("Keep only") },
-                            { value: "strip", label: qsTr("Big files") },
-                            { value: "replace", label: qsTr("Text") },
-                            { value: "rename", label: qsTr("Move") }
+                        readonly property string value: currentValue || "remove"
+                        Layout.fillWidth: true
+                        textRole: "label"
+                        valueRole: "value"
+                        model: [
+                            { value: "remove", label: qsTr("Remove files or folders") },
+                            { value: "keep", label: qsTr("Keep only some files or folders") },
+                            { value: "strip", label: qsTr("Remove big files") },
+                            { value: "replace", label: qsTr("Replace text in files") },
+                            { value: "messages", label: qsTr("Replace text in commit messages") },
+                            { value: "identities", label: qsTr("Fix an author name or email") },
+                            { value: "rename", label: qsTr("Move a file or folder") },
+                            { value: "extract", label: qsTr("Keep only one folder, as the new root") },
+                            { value: "nest", label: qsTr("Move everything into a folder") },
+                            { value: "tags", label: qsTr("Rename tags") }
                         ]
-                        currentValue: value
-                        onActivated: function (v) { operationKind.value = v; }
                     }
 
                     Text {
@@ -585,6 +591,11 @@ Dialog {
                             case "keep": return qsTr("Keeps only these files or folders and removes everything else from every commit.");
                             case "strip": return qsTr("Removes every file version bigger than this size from the whole history.");
                             case "replace": return qsTr("Replaces each text (one per line, e.g. a leaked password) in every version of every file.");
+                            case "messages": return qsTr("Replaces each text (one per line) in every commit and tag message.");
+                            case "identities": return qsTr("Commits by this email (and name, if given) get the new name and/or email, as with a .mailmap file.");
+                            case "extract": return qsTr("Keeps only the history of this folder and moves its content to the root of the repository.");
+                            case "nest": return qsTr("Moves every file of every commit into this folder, e.g. before merging the repository into another one.");
+                            case "tags": return qsTr("Renames every tag starting with the old prefix so that it starts with the new one (either may be empty).");
                             default: return qsTr("Moves a file or folder in every commit. Folders end with '/'; leave the new path empty to move a folder's content to the root.");
                             }
                         }
@@ -593,7 +604,8 @@ Dialog {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 150
-                        visible: operationKind.value === "remove" || operationKind.value === "keep" || operationKind.value === "replace"
+                        visible: operationKind.value === "remove" || operationKind.value === "keep"
+                                 || operationKind.value === "replace" || operationKind.value === "messages"
                         radius: root.theme.radiusMd
                         color: root.theme.surface
                         border.color: root.theme.borderSubtle
@@ -611,7 +623,8 @@ Dialog {
                                 color: root.theme.textPrimary
                                 font.family: root.monoFont
                                 font.pixelSize: 12
-                                placeholderText: operationKind.value === "replace" ? qsTr("text to remove") : qsTr("path/to/file\nfolder/")
+                                placeholderText: (operationKind.value === "replace" || operationKind.value === "messages")
+                                    ? qsTr("text to remove") : qsTr("path/to/file\nfolder/")
                                 placeholderTextColor: root.theme.textMuted
                             }
                         }
@@ -627,8 +640,46 @@ Dialog {
                         id: replacementField
                         objectName: "historyRewriteReplacementField"
                         Layout.fillWidth: true
-                        visible: operationKind.value === "replace"
+                        visible: operationKind.value === "replace" || operationKind.value === "messages"
                         placeholderText: qsTr("Replacement (default: ***REMOVED***)")
+                    }
+
+                    FluxTextField {
+                        id: dirField
+                        objectName: "historyRewriteDirectoryField"
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "extract" || operationKind.value === "nest"
+                        placeholderText: qsTr("Folder, e.g. libs/core")
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: operationKind.value === "identities"
+                        columns: 2
+                        columnSpacing: 8
+                        rowSpacing: 6
+
+                        FluxTextField {
+                            id: oldEmailField
+                            objectName: "historyRewriteOldEmailField"
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Current email (required)")
+                        }
+                        FluxTextField {
+                            id: oldNameField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Current name (optional)")
+                        }
+                        FluxTextField {
+                            id: newEmailField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("New email")
+                        }
+                        FluxTextField {
+                            id: newNameField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("New name")
+                        }
                     }
 
                     FluxTextField {
@@ -642,15 +693,17 @@ Dialog {
                     FluxTextField {
                         id: renameFromField
                         Layout.fillWidth: true
-                        visible: operationKind.value === "rename"
-                        placeholderText: qsTr("Current path, e.g. old/folder/")
+                        visible: operationKind.value === "rename" || operationKind.value === "tags"
+                        placeholderText: operationKind.value === "tags" ? qsTr("Old prefix, e.g. v")
+                                                                        : qsTr("Current path, e.g. old/folder/")
                     }
 
                     FluxTextField {
                         id: renameToField
                         Layout.fillWidth: true
-                        visible: operationKind.value === "rename"
-                        placeholderText: qsTr("New path, e.g. new/folder/")
+                        visible: operationKind.value === "rename" || operationKind.value === "tags"
+                        placeholderText: operationKind.value === "tags" ? qsTr("New prefix, e.g. release-")
+                                                                        : qsTr("New path, e.g. new/folder/")
                     }
 
                     FluxActionButton {
@@ -668,6 +721,13 @@ Dialog {
                             case "keep": ok = vm.addPathsOperation(true, operationLines.text, globCheck.checked); break;
                             case "strip": ok = vm.setStripBlobsBiggerThan(sizeField.text); break;
                             case "replace": ok = vm.addReplaceText(operationLines.text, replacementField.text); break;
+                            case "messages": ok = vm.addMessageReplacement(operationLines.text, replacementField.text); break;
+                            case "identities":
+                                ok = vm.addIdentityMapping(oldNameField.text, oldEmailField.text, newNameField.text, newEmailField.text);
+                                break;
+                            case "extract": ok = vm.setExtractSubdirectory(dirField.text); break;
+                            case "nest": ok = vm.setMoveToSubdirectory(dirField.text); break;
+                            case "tags": ok = vm.setTagRename(renameFromField.text, renameToField.text); break;
                             default: ok = vm.addRenamePath(renameFromField.text, renameToField.text); break;
                             }
                             if (ok) {
@@ -675,6 +735,11 @@ Dialog {
                                 sizeField.text = "";
                                 renameFromField.text = "";
                                 renameToField.text = "";
+                                dirField.text = "";
+                                oldEmailField.text = "";
+                                oldNameField.text = "";
+                                newEmailField.text = "";
+                                newNameField.text = "";
                             }
                         }
                     }

@@ -464,3 +464,35 @@ TEST_CASE("HistoryRewriteViewModel plans the purge of a secret-scan finding", "[
     CHECK_FALSE(vm.planFromSecretFinding(fx.repoPath(), QStringLiteral("Demo"), QStringLiteral("/etc/passwd"), {}));
     CHECK_FALSE(vm.planError().isEmpty());
 }
+
+TEST_CASE("HistoryRewriteViewModel plans identities, messages, folders and tags", "[viewmodel][plugins][history][plan]")
+{
+    gf::tests::ensureQtApp();
+    HistoryVmFixture fx;
+    HistoryRewriteViewModel vm(fx.service);
+    vm.prepareRepository(fx.repoPath(), QStringLiteral("Demo"));
+
+    CHECK(vm.addIdentityMapping({}, QStringLiteral(" old@x.org "), QStringLiteral("New Name"), QStringLiteral("new@x.org")));
+    // Same identity again: replaced, not duplicated.
+    CHECK(vm.addIdentityMapping({}, QStringLiteral("old@x.org"), QStringLiteral("Newer"), {}));
+    CHECK_FALSE(vm.addIdentityMapping({}, {}, QStringLiteral("X"), {}));
+    CHECK(vm.addMessageReplacement(QStringLiteral("password=hunter2"), {}));
+    CHECK(vm.setMoveToSubdirectory(QStringLiteral("legacy")));
+    CHECK(vm.setMoveToSubdirectory(QStringLiteral("old")));
+    CHECK(vm.setTagRename(QStringLiteral("v"), QStringLiteral("release-")));
+    CHECK_FALSE(vm.setTagRename(QStringLiteral("v"), QStringLiteral("bad name")));
+    CHECK(vm.setExtractSubdirectory(QStringLiteral("libs/core")));
+    CHECK_FALSE(vm.addPathsOperation(false, QStringLiteral("x"), false));
+
+    const auto ops = vm.planOperations();
+    REQUIRE(ops.size() == 5);
+    const auto ids = ops.at(0).toMap();
+    CHECK(ids.value(QStringLiteral("kind")).toString() == QStringLiteral("identities"));
+    CHECK(ids.value(QStringLiteral("details")).toStringList() == QStringList{QStringLiteral("old@x.org → Newer")});
+    const auto messages = ops.at(1).toMap();
+    CHECK(messages.value(QStringLiteral("kind")).toString() == QStringLiteral("messages"));
+    CHECK_FALSE(messages.value(QStringLiteral("details")).toStringList().join(QString()).contains(QStringLiteral("hunter2")));
+    CHECK(ops.at(2).toMap().value(QStringLiteral("title")).toString().contains(QStringLiteral("old")));
+    CHECK(ops.at(3).toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("tags"));
+    CHECK(ops.at(4).toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("extract"));
+}

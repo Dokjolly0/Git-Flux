@@ -583,3 +583,45 @@ TEST_CASE("HistoryRewriteService force-pushes rewritten branches only over the e
     CHECK_FALSE(rig.service->forcePush(sandbox.repo, ForcePushRequest{.remote = "origin", .branches = {"-f"},
                                                                        .before = *beforeSecond}).has_value());
 }
+
+TEST_CASE("git-filter-repo applies identity, message, tag and folder operations", "[integration][plugins][history][rewrite]")
+{
+    FilterRepoTool tool;
+    if (!tool.launch)
+    {
+        SKIP("git-filter-repo or Python 3 not available (set GF_TEST_GIT_FILTER_REPO)");
+    }
+
+    FilterRepoSandbox sandbox("gf_history_more_ops_it");
+    sandbox.buildHistory();
+    sandbox.git({"commit", "-q", "--allow-empty", "-m", "deploy with password=hunter2"});
+    sandbox.git({"tag", "-a", "v1.0", "-m", "first release"});
+    sandbox.git({"tag", "v1.1"});
+
+    GitFilterRepoAdapter adapter(tool.runner);
+    PythonRuntimeResolver resolver(tool.runner);
+    const auto script = gf::core::utf8ToPath(tool.launch->prefixArguments.back());
+    RewriteServiceRig rig(sandbox, adapter, resolver, script);
+
+    const RewritePlan plan{{
+        RewriteIdentities{{{"", "tester@gitflux.local", "Renamed Tester", "renamed@gitflux.local"}}},
+        ReplaceMessageText{{{"password=hunter2", ""}}},
+        RenameTags{"v", "release-"},
+        MoveToSubdirectory{"legacy"},
+    }};
+    const auto outcome = rig.service->rewrite(sandbox.repo, plan);
+    INFO((outcome ? std::string() : outcome.error().message));
+    REQUIRE(outcome.has_value());
+
+    CHECK(sandbox.git({"log", "-1", "--format=%an <%ae>"}) == "Renamed Tester <renamed@gitflux.local>");
+    CHECK(sandbox.git({"log", "--all", "--format=%B"}).find("hunter2") == std::string::npos);
+    CHECK(sandbox.git({"log", "-1", "--format=%s"}) == "deploy with ***REMOVED***");
+    CHECK(sandbox.git({"tag", "--list"}) == "release-1.0\nrelease-1.1");
+    CHECK(sandbox.git({"ls-tree", "-r", "--name-only", "HEAD"}) == "legacy/secrets/.env\nlegacy/src/app.cpp");
+
+    // Extracting the folder again brings the files back to the root.
+    const auto extracted = rig.service->rewrite(sandbox.repo, RewritePlan{{ExtractSubdirectory{"legacy"}}});
+    INFO((extracted ? std::string() : extracted.error().message));
+    REQUIRE(extracted.has_value());
+    CHECK(sandbox.git({"ls-tree", "-r", "--name-only", "HEAD"}) == "secrets/.env\nsrc/app.cpp");
+}

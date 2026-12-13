@@ -381,7 +381,7 @@ TEST_CASE("HistoryRewritePlanBuilder builds files and arguments, never callbacks
         "--invert-paths", "--paths-from-file", pathOf("paths-remove.txt"),
         "--strip-blobs-bigger-than", "5242880",
         "--replace-text", pathOf("replace-text-1.txt"),
-        "--path-rename", "old/:new/",
+        "--path-rename=old/:new/",
     };
     CHECK(built->arguments == expected);
     for (const auto& arg : built->arguments) CHECK(arg.find("callback") == std::string::npos);
@@ -541,4 +541,67 @@ TEST_CASE("HistoryRewriteService parses git push --porcelain output", "[unit][pl
     CHECK(results[1] == ForcePushRefResult{"dev", false, "[rejected] (stale info)"});
     CHECK(results[2] == ForcePushRefResult{"new", true, "[new branch]"});
     CHECK(HistoryRewriteService::parsePushPorcelain("fatal: unable to access\n").empty());
+}
+
+TEST_CASE("HistoryRewritePlanBuilder handles identities, messages, folders and tags", "[unit][plugins][history][plan]")
+{
+    using B = HistoryRewritePlanBuilder;
+    const auto plan = [](std::vector<RewriteOperation> ops) { return RewritePlan{std::move(ops)}; };
+    const auto rejects = [](const RewritePlan& p) { return !B::validate(p).has_value(); };
+
+    CHECK(B::validate(plan({RewriteIdentities{{{"", "old@x.org", "New Name", "new@x.org"}}}})).has_value());
+    CHECK(B::validate(plan({RewriteIdentities{{{"Old", "old@x.org", "", "new@x.org"}}}})).has_value());
+    CHECK(rejects(plan({RewriteIdentities{}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "", "New", "new@x.org"}}}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "old@x.org", "", ""}}}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "old@x.org", "Evil <x@y>", ""}}}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "old@x.org", "# comment", ""}}}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "old@x.org", "a\nb", ""}}}})));
+    CHECK(rejects(plan({RewriteIdentities{{{"", "a@x", "A", ""}}}, RewriteIdentities{{{"", "b@x", "B", ""}}}})));
+
+    CHECK(B::validate(plan({ReplaceMessageText{{{"JIRA-123", "TICKET"}}}})).has_value());
+    CHECK(rejects(plan({ReplaceMessageText{}})));
+
+    CHECK(B::validate(plan({ExtractSubdirectory{"libs/core"}})).has_value());
+    CHECK(rejects(plan({ExtractSubdirectory{"../up"}})));
+    CHECK(rejects(plan({ExtractSubdirectory{"a:b"}})));
+    CHECK(rejects(plan({ExtractSubdirectory{"libs"}, RemovePaths{{{PathMatchKind::Literal, "x"}}}})));
+    CHECK(B::validate(plan({MoveToSubdirectory{"old-repo"}, RemovePaths{{{PathMatchKind::Literal, "x"}}}})).has_value());
+
+    CHECK(B::validate(plan({RenameTags{"v", "release-"}})).has_value());
+    CHECK(B::validate(plan({RenameTags{"", "old/"}})).has_value());
+    CHECK(rejects(plan({RenameTags{"v", "v"}})));
+    CHECK(rejects(plan({RenameTags{"v", "bad name"}})));
+    CHECK(rejects(plan({RenameTags{"v", "a:b"}})));
+    CHECK(rejects(plan({RenameTags{"v", "-x"}})));
+    CHECK(rejects(plan({RenameTags{"v", "a..b"}})));
+    CHECK(rejects(plan({RenameTags{"a", "b"}, RenameTags{"c", "d"}})));
+
+    const std::filesystem::path dir = "/tmp/args";
+    const auto built = B::build(plan({
+        MoveToSubdirectory{"-legacy"},
+        RewriteIdentities{{{"", "old@x.org", "New Name", "new@x.org"}, {"Bob", "bob@old", "", "bob@new"}}},
+        ReplaceMessageText{{{"password=hunter2", ""}}},
+        RenameTags{"v", "release-"},
+        RenamePath{"a.txt", "b.txt"},
+    }), dir);
+    REQUIRE(built.has_value());
+    const auto pathOf = [&dir](const char* name) { return gf::core::pathToUtf8(dir / name); };
+    CHECK(built->arguments == std::vector<std::string>{
+        "--force",
+        "--mailmap", pathOf("mailmap.txt"),
+        "--replace-message", pathOf("replace-message-1.txt"),
+        "--tag-rename=v:release-",
+        "--path-rename=a.txt:b.txt",
+        "--to-subdirectory-filter=-legacy",
+    });
+    REQUIRE(built->files.size() == 2);
+    CHECK(built->files[0].content == "New Name <new@x.org> <old@x.org>\n <bob@new> Bob <bob@old>\n");
+    CHECK_FALSE(built->files[0].sensitive);
+    CHECK(built->files[1].content == "literal:password=hunter2==>***REMOVED***\n");
+    CHECK(built->files[1].sensitive);
+
+    const auto extract = B::build(plan({ExtractSubdirectory{"libs/core/"}}), dir);
+    REQUIRE(extract.has_value());
+    CHECK(extract->arguments == std::vector<std::string>{"--force", "--subdirectory-filter=libs/core/"});
 }

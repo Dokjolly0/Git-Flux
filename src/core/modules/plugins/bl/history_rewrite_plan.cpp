@@ -1,4 +1,5 @@
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
+#include "core/shared/string_utils.hpp"
 #include "core/shared/utf8_path.hpp"
 
 #include <type_traits>
@@ -33,6 +34,70 @@ namespace gf::plugins::bl
             {
                 if (auto ok = HistoryRewritePlanBuilder::validatePath(p.pattern); !ok) return ok;
             }
+            return {};
+        }
+
+        [[nodiscard]] std::expected<void, bo::PluginError> validateReplacements(const std::vector<bo::TextReplacement>& replacements)
+        {
+            if (replacements.empty()) return invalid("Choose at least one text to replace.");
+            if (replacements.size() > HistoryRewritePlanBuilder::kMaxEntriesPerOperation) return invalid("Too many texts to replace.");
+            for (const auto& r : replacements)
+            {
+                if (auto v = validateText(r.literal, false); !v) return v;
+                if (auto v = validateText(r.replacement, true); !v) return v;
+                if (r.replacement.find("==>") != std::string::npos) return invalid("Replacement cannot contain '==>'.");
+            }
+            return {};
+        }
+
+        [[nodiscard]] std::string replacementsFile(const std::vector<bo::TextReplacement>& replacements)
+        {
+            std::string content;
+            for (const auto& r : replacements)
+            {
+                content.append("literal:");
+                content.append(r.literal);
+                content.append("==>");
+                content.append(r.replacement.empty() ? std::string(bo::kDefaultTextReplacement) : r.replacement);
+                content.push_back('\n');
+            }
+            return content;
+        }
+
+        /// A mailmap name or email: one line, none of the characters the mailmap syntax uses.
+        [[nodiscard]] std::expected<void, bo::PluginError> validateIdentityField(const std::string_view value)
+        {
+            if (value.size() > 256) return invalid("Names and emails are limited to 256 characters.");
+            if (hasLineBreakOrNul(value) || value.find_first_of("<>#") != std::string_view::npos)
+                return invalid("Names and emails cannot contain '<', '>', '#' or line breaks.");
+            return {};
+        }
+
+        /// A tag name prefix (may be empty): no characters git refuses in ref names.
+        [[nodiscard]] std::expected<void, bo::PluginError> validateTagPrefix(const std::string_view prefix)
+        {
+            if (prefix.size() > 200) return invalid("Tag prefix is too long.");
+            for (const char c : prefix)
+            {
+                const auto u = static_cast<unsigned char>(c);
+                if (u < 0x20 || u == 0x7F || c == ' ' || c == '~' || c == '^' || c == ':' || c == '?' || c == '*'
+                    || c == '[' || c == '\\')
+                {
+                    return invalid("Tag prefix contains a character not allowed in tag names.");
+                }
+            }
+            if (prefix.find("..") != std::string_view::npos || prefix.find("@{") != std::string_view::npos
+                || prefix.starts_with('/') || prefix.starts_with('-') || prefix.starts_with('.'))
+            {
+                return invalid("Tag prefix contains a character not allowed in tag names.");
+            }
+            return {};
+        }
+
+        [[nodiscard]] std::expected<void, bo::PluginError> validateDirectory(const std::string_view directory)
+        {
+            if (auto v = HistoryRewritePlanBuilder::validatePath(directory); !v) return v;
+            if (directory.find(':') != std::string_view::npos) return invalid("Renamed paths cannot contain ':'.");
             return {};
         }
 
@@ -84,10 +149,12 @@ namespace gf::plugins::bl
         if (plan.operations.size() > kMaxOperations) return invalid("The rewrite plan has too many operations.");
 
         int pathSelections = 0;
+        int identityRewrites = 0;
+        int tagRenames = 0;
         for (const auto& operation : plan.operations)
         {
             auto ok = std::visit(
-                [&pathSelections](const auto& op) -> std::expected<void, bo::PluginError>
+                [&pathSelections, &identityRewrites, &tagRenames](const auto& op) -> std::expected<void, bo::PluginError>
                 {
                     using T = std::decay_t<decltype(op)>;
                     if constexpr (std::is_same_v<T, bo::RemovePaths> || std::is_same_v<T, bo::KeepOnlyPaths>)
@@ -101,16 +168,42 @@ namespace gf::plugins::bl
                         if (op.bytes == 0 || op.bytes > kMax) return invalid("Blob size limit must be between 1 byte and 1 TiB.");
                         return {};
                     }
-                    else if constexpr (std::is_same_v<T, bo::ReplaceText>)
+                    else if constexpr (std::is_same_v<T, bo::ReplaceText> || std::is_same_v<T, bo::ReplaceMessageText>)
                     {
-                        if (op.replacements.empty()) return invalid("Choose at least one text to replace.");
-                        if (op.replacements.size() > kMaxEntriesPerOperation) return invalid("Too many texts to replace.");
-                        for (const auto& r : op.replacements)
+                        return validateReplacements(op.replacements);
+                    }
+                    else if constexpr (std::is_same_v<T, bo::RewriteIdentities>)
+                    {
+                        ++identityRewrites;
+                        if (op.mappings.empty()) return invalid("Choose at least one identity to rewrite.");
+                        if (op.mappings.size() > kMaxEntriesPerOperation) return invalid("Too many identities to rewrite.");
+                        for (const auto& m : op.mappings)
                         {
-                            if (auto v = validateText(r.literal, false); !v) return v;
-                            if (auto v = validateText(r.replacement, true); !v) return v;
-                            if (r.replacement.find("==>") != std::string::npos) return invalid("Replacement cannot contain '==>'.");
+                            for (const auto* field : {&m.oldName, &m.oldEmail, &m.newName, &m.newEmail})
+                            {
+                                if (auto v = validateIdentityField(*field); !v) return v;
+                            }
+                            if (core::trim(m.oldEmail).empty()) return invalid("The current email of an identity is required.");
+                            if (core::trim(m.newName).empty() && core::trim(m.newEmail).empty())
+                                return invalid("Enter the new name or the new email.");
                         }
+                        return {};
+                    }
+                    else if constexpr (std::is_same_v<T, bo::ExtractSubdirectory>)
+                    {
+                        ++pathSelections;
+                        return validateDirectory(op.directory);
+                    }
+                    else if constexpr (std::is_same_v<T, bo::MoveToSubdirectory>)
+                    {
+                        return validateDirectory(op.directory);
+                    }
+                    else if constexpr (std::is_same_v<T, bo::RenameTags>)
+                    {
+                        ++tagRenames;
+                        if (auto v = validateTagPrefix(op.oldPrefix); !v) return v;
+                        if (auto v = validateTagPrefix(op.newPrefix); !v) return v;
+                        if (op.oldPrefix == op.newPrefix) return invalid("The new tag prefix is the same as the old one.");
                         return {};
                     }
                     else if constexpr (std::is_same_v<T, bo::RenamePath>)
@@ -136,8 +229,10 @@ namespace gf::plugins::bl
         }
         if (pathSelections > 1)
         {
-            return invalid("Only one 'remove paths' or 'keep only paths' operation can be part of a plan.");
+            return invalid("A plan can select paths only once: remove paths, keep only paths or extract a folder.");
         }
+        if (identityRewrites > 1) return invalid("A plan can rewrite identities only once.");
+        if (tagRenames > 1) return invalid("A plan can rename tags only once.");
         return {};
     }
 
@@ -151,7 +246,9 @@ namespace gf::plugins::bl
 
         const auto fileArg = [&](std::string fileName) { return core::pathToUtf8(argumentDirectory / core::utf8ToPath(fileName)); };
         std::vector<std::string> renames;
+        std::vector<std::string> nests;
         int replaceFiles = 0;
+        int messageFiles = 0;
 
         for (const auto& operation : plan.operations)
         {
@@ -178,18 +275,42 @@ namespace gf::plugins::bl
                     }
                     else if constexpr (std::is_same_v<T, bo::ReplaceText>)
                     {
-                        std::string content;
-                        for (const auto& r : op.replacements)
-                        {
-                            content.append("literal:");
-                            content.append(r.literal);
-                            content.append("==>");
-                            content.append(r.replacement.empty() ? std::string(bo::kDefaultTextReplacement) : r.replacement);
-                            content.push_back('\n');
-                        }
                         const std::string name = "replace-text-" + std::to_string(++replaceFiles) + ".txt";
-                        invocation.files.push_back({name, std::move(content), true});
+                        invocation.files.push_back({name, replacementsFile(op.replacements), true});
                         invocation.arguments.insert(invocation.arguments.end(), {"--replace-text", fileArg(name)});
+                    }
+                    else if constexpr (std::is_same_v<T, bo::ReplaceMessageText>)
+                    {
+                        const std::string name = "replace-message-" + std::to_string(++messageFiles) + ".txt";
+                        invocation.files.push_back({name, replacementsFile(op.replacements), true});
+                        invocation.arguments.insert(invocation.arguments.end(), {"--replace-message", fileArg(name)});
+                    }
+                    else if constexpr (std::is_same_v<T, bo::RewriteIdentities>)
+                    {
+                        // "New Name <new@x> Old Name <old@x>": an empty new field keeps the old value.
+                        std::string content;
+                        for (const auto& m : op.mappings)
+                        {
+                            content.append(core::trim(m.newName));
+                            content.append(" <").append(core::trim(m.newEmail)).append("> ");
+                            if (!core::trim(m.oldName).empty()) content.append(core::trim(m.oldName)).push_back(' ');
+                            content.append("<").append(core::trim(m.oldEmail)).append(">\n");
+                        }
+                        invocation.files.push_back({"mailmap.txt", std::move(content), false});
+                        invocation.arguments.insert(invocation.arguments.end(), {"--mailmap", fileArg("mailmap.txt")});
+                    }
+                    else if constexpr (std::is_same_v<T, bo::ExtractSubdirectory>)
+                    {
+                        // `=` form: a directory starting with '-' is never read as an option.
+                        invocation.arguments.push_back("--subdirectory-filter=" + op.directory);
+                    }
+                    else if constexpr (std::is_same_v<T, bo::MoveToSubdirectory>)
+                    {
+                        nests.push_back("--to-subdirectory-filter=" + op.directory);
+                    }
+                    else if constexpr (std::is_same_v<T, bo::RenameTags>)
+                    {
+                        invocation.arguments.push_back("--tag-rename=" + op.oldPrefix + ":" + op.newPrefix);
                     }
                     else if constexpr (std::is_same_v<T, bo::RenamePath>)
                     {
@@ -198,11 +319,9 @@ namespace gf::plugins::bl
                 },
                 operation);
         }
-        for (auto& rename : renames)
-        {
-            invocation.arguments.emplace_back("--path-rename");
-            invocation.arguments.push_back(std::move(rename));
-        }
+        // Renames after the path filters; moving everything into a folder last.
+        for (auto& rename : renames) invocation.arguments.push_back("--path-rename=" + std::move(rename));
+        for (auto& nest : nests) invocation.arguments.push_back(std::move(nest));
         return invocation;
     }
 
@@ -235,6 +354,16 @@ namespace gf::plugins::bl
                     return "Replace " + std::to_string(op.replacements.size()) + " text(s) in file contents";
                 else if constexpr (std::is_same_v<T, bo::RenamePath>)
                     return "Rename " + op.from + " to " + (op.to.empty() ? std::string("(root)") : op.to);
+                else if constexpr (std::is_same_v<T, bo::RewriteIdentities>)
+                    return "Rewrite " + std::to_string(op.mappings.size()) + " author identities";
+                else if constexpr (std::is_same_v<T, bo::ReplaceMessageText>)
+                    return "Replace " + std::to_string(op.replacements.size()) + " text(s) in commit messages";
+                else if constexpr (std::is_same_v<T, bo::ExtractSubdirectory>)
+                    return "Extract folder " + op.directory;
+                else if constexpr (std::is_same_v<T, bo::MoveToSubdirectory>)
+                    return "Move everything into folder " + op.directory;
+                else if constexpr (std::is_same_v<T, bo::RenameTags>)
+                    return "Rename tags " + op.oldPrefix + "* to " + op.newPrefix + "*";
                 else return "Operation";
             },
             operation);

@@ -124,6 +124,16 @@ namespace gf::desktop
         /// One literal text per line; empty replacement = "***REMOVED***".
         Q_INVOKABLE bool addReplaceText(const QString& lines, const QString& replacement);
         Q_INVOKABLE bool addRenamePath(const QString& from, const QString& to);
+        /// Commits by `oldEmail` (and `oldName` when set) get the new name and/or email.
+        Q_INVOKABLE bool addIdentityMapping(const QString& oldName, const QString& oldEmail,
+                                            const QString& newName, const QString& newEmail);
+        /// One literal text per line, replaced in commit and tag messages.
+        Q_INVOKABLE bool addMessageReplacement(const QString& lines, const QString& replacement);
+        /// Keeps only `directory`'s history and makes it the root.
+        Q_INVOKABLE bool setExtractSubdirectory(const QString& directory);
+        /// Moves everything into `directory`.
+        Q_INVOKABLE bool setMoveToSubdirectory(const QString& directory);
+        Q_INVOKABLE bool setTagRename(const QString& oldPrefix, const QString& newPrefix);
         /// Adds the row of the current analysis view to the "remove paths" operation.
         Q_INVOKABLE bool addAnalysisRowToPlan(int row);
         Q_INVOKABLE void removePlanOperation(int index);

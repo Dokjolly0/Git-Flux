@@ -136,7 +136,56 @@ namespace gf::plugins::bo
         [[nodiscard]] bool operator==(const RenamePath&) const = default;
     };
 
-    using RewriteOperation = std::variant<RemovePaths, KeepOnlyPaths, StripBlobsBiggerThan, ReplaceText, RenamePath>;
+    /// One author/committer/tagger identity to rewrite: commits with `oldEmail` (and `oldName` when set) get
+    /// `newName` / `newEmail` (an empty field is kept as it was).
+    struct IdentityMapping
+    {
+        std::string oldName;
+        std::string oldEmail;
+        std::string newName;
+        std::string newEmail;
+        [[nodiscard]] bool operator==(const IdentityMapping&) const = default;
+    };
+
+    /// Rewrites names and emails with a mailmap (`--mailmap`).
+    struct RewriteIdentities
+    {
+        std::vector<IdentityMapping> mappings;
+        [[nodiscard]] bool operator==(const RewriteIdentities&) const = default;
+    };
+
+    /// Replaces literal texts in commit and tag messages (`--replace-message`).
+    struct ReplaceMessageText
+    {
+        std::vector<TextReplacement> replacements;
+        [[nodiscard]] bool operator==(const ReplaceMessageText&) const = default;
+    };
+
+    /// Keeps only the history of one directory and makes it the root (`--subdirectory-filter`).
+    struct ExtractSubdirectory
+    {
+        std::string directory;
+        [[nodiscard]] bool operator==(const ExtractSubdirectory&) const = default;
+    };
+
+    /// Moves the whole repository into a directory (`--to-subdirectory-filter`).
+    struct MoveToSubdirectory
+    {
+        std::string directory;
+        [[nodiscard]] bool operator==(const MoveToSubdirectory&) const = default;
+    };
+
+    /// Renames tags starting with `oldPrefix` to start with `newPrefix` (`--tag-rename`).
+    struct RenameTags
+    {
+        std::string oldPrefix;
+        std::string newPrefix;
+        [[nodiscard]] bool operator==(const RenameTags&) const = default;
+    };
+
+    using RewriteOperation = std::variant<RemovePaths, KeepOnlyPaths, StripBlobsBiggerThan, ReplaceText, RenamePath,
+                                          RewriteIdentities, ReplaceMessageText, ExtractSubdirectory,
+                                          MoveToSubdirectory, RenameTags>;
 
     struct RewritePlan
     {

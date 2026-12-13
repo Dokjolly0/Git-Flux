@@ -433,6 +433,48 @@ namespace gf::desktop
                             details << tr("%1 → %2").arg(maskSecret(QString::fromStdString(r.literal)), replacement);
                         }
                     }
+                    else if constexpr (std::is_same_v<T, plugins::bo::ReplaceMessageText>)
+                    {
+                        item[QStringLiteral("kind")] = QStringLiteral("messages");
+                        item[QStringLiteral("title")] = tr("Replace text in commit messages");
+                        for (const auto& r : op.replacements)
+                        {
+                            const QString replacement = r.replacement.empty()
+                                ? QString::fromLatin1(plugins::bo::kDefaultTextReplacement)
+                                : QString::fromStdString(r.replacement);
+                            details << tr("%1 → %2").arg(maskSecret(QString::fromStdString(r.literal)), replacement);
+                        }
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::RewriteIdentities>)
+                    {
+                        item[QStringLiteral("kind")] = QStringLiteral("identities");
+                        item[QStringLiteral("title")] = tr("Rewrite author identities");
+                        for (const auto& m : op.mappings)
+                        {
+                            QString from = QString::fromStdString(m.oldEmail);
+                            if (!m.oldName.empty()) from = QString::fromStdString(m.oldName) + QStringLiteral(" <") + from + QLatin1Char('>');
+                            QStringList to;
+                            if (!m.newName.empty()) to << QString::fromStdString(m.newName);
+                            if (!m.newEmail.empty()) to << QLatin1Char('<') + QString::fromStdString(m.newEmail) + QLatin1Char('>');
+                            details << tr("%1 → %2").arg(from, to.join(QLatin1Char(' ')));
+                        }
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::ExtractSubdirectory>)
+                    {
+                        item[QStringLiteral("kind")] = QStringLiteral("extract");
+                        item[QStringLiteral("title")] = tr("Keep only folder %1, as the new root").arg(QString::fromStdString(op.directory));
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::MoveToSubdirectory>)
+                    {
+                        item[QStringLiteral("kind")] = QStringLiteral("nest");
+                        item[QStringLiteral("title")] = tr("Move everything into folder %1").arg(QString::fromStdString(op.directory));
+                    }
+                    else if constexpr (std::is_same_v<T, plugins::bo::RenameTags>)
+                    {
+                        item[QStringLiteral("kind")] = QStringLiteral("tags");
+                        item[QStringLiteral("title")] = tr("Rename tags %1… to %2…")
+                                                            .arg(QString::fromStdString(op.oldPrefix), QString::fromStdString(op.newPrefix));
+                    }
                     else if constexpr (std::is_same_v<T, plugins::bo::RenamePath>)
                     {
                         item[QStringLiteral("kind")] = QStringLiteral("rename");
@@ -553,6 +595,99 @@ namespace gf::desktop
     {
         auto candidate = m_plan;
         candidate.operations.push_back(plugins::bo::RenamePath{from.trimmed().toStdString(), to.trimmed().toStdString()});
+        return commitPlan(std::move(candidate));
+    }
+
+    bool HistoryRewriteViewModel::addIdentityMapping(const QString& oldName, const QString& oldEmail,
+                                                     const QString& newName, const QString& newEmail)
+    {
+        auto candidate = m_plan;
+        plugins::bo::RewriteIdentities* target = nullptr;
+        for (auto& operation : candidate.operations)
+        {
+            if (auto* ids = std::get_if<plugins::bo::RewriteIdentities>(&operation)) target = ids;
+        }
+        if (target == nullptr)
+        {
+            candidate.operations.push_back(plugins::bo::RewriteIdentities{});
+            target = &std::get<plugins::bo::RewriteIdentities>(candidate.operations.back());
+        }
+        plugins::bo::IdentityMapping mapping{oldName.trimmed().toStdString(), oldEmail.trimmed().toStdString(),
+                                             newName.trimmed().toStdString(), newEmail.trimmed().toStdString()};
+        std::erase_if(target->mappings, [&mapping](const auto& m)
+        {
+            return m.oldEmail == mapping.oldEmail && m.oldName == mapping.oldName;
+        });
+        target->mappings.push_back(std::move(mapping));
+        return commitPlan(std::move(candidate));
+    }
+
+    bool HistoryRewriteViewModel::addMessageReplacement(const QString& lines, const QString& replacement)
+    {
+        const QStringList entries = nonEmptyLines(lines);
+        if (entries.isEmpty())
+        {
+            setPlanError(tr("Enter at least one text to replace."));
+            return false;
+        }
+        auto candidate = m_plan;
+        plugins::bo::ReplaceMessageText* target = nullptr;
+        for (auto& operation : candidate.operations)
+        {
+            if (auto* replace = std::get_if<plugins::bo::ReplaceMessageText>(&operation)) target = replace;
+        }
+        if (target == nullptr)
+        {
+            candidate.operations.push_back(plugins::bo::ReplaceMessageText{});
+            target = &std::get<plugins::bo::ReplaceMessageText>(candidate.operations.back());
+        }
+        const std::string with = replacement.toStdString();
+        for (const QString& entry : entries)
+        {
+            plugins::bo::TextReplacement r{entry.toStdString(), with};
+            const auto same = std::ranges::find_if(target->replacements, [&r](const auto& e) { return e.literal == r.literal; });
+            if (same != target->replacements.end()) same->replacement = r.replacement;
+            else target->replacements.push_back(std::move(r));
+        }
+        return commitPlan(std::move(candidate));
+    }
+
+    namespace
+    {
+        /// Replaces the single operation of type T in `plan`, or appends it.
+        template <typename T>
+        void setSingle(plugins::bo::RewritePlan& plan, T value)
+        {
+            for (auto& operation : plan.operations)
+            {
+                if (auto* existing = std::get_if<T>(&operation))
+                {
+                    *existing = std::move(value);
+                    return;
+                }
+            }
+            plan.operations.push_back(std::move(value));
+        }
+    } // namespace
+
+    bool HistoryRewriteViewModel::setExtractSubdirectory(const QString& directory)
+    {
+        auto candidate = m_plan;
+        setSingle(candidate, plugins::bo::ExtractSubdirectory{directory.trimmed().toStdString()});
+        return commitPlan(std::move(candidate));
+    }
+
+    bool HistoryRewriteViewModel::setMoveToSubdirectory(const QString& directory)
+    {
+        auto candidate = m_plan;
+        setSingle(candidate, plugins::bo::MoveToSubdirectory{directory.trimmed().toStdString()});
+        return commitPlan(std::move(candidate));
+    }
+
+    bool HistoryRewriteViewModel::setTagRename(const QString& oldPrefix, const QString& newPrefix)
+    {
+        auto candidate = m_plan;
+        setSingle(candidate, plugins::bo::RenameTags{oldPrefix.trimmed().toStdString(), newPrefix.trimmed().toStdString()});
         return commitPlan(std::move(candidate));
     }
 
