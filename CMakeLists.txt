@@ -100,6 +100,7 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/official_plugin_catalog.cpp
         src/core/modules/plugins/bl/plugin_settings_codec.cpp
         src/core/modules/plugins/bl/plugin_manager_service.cpp
+        src/core/modules/plugins/bl/python_runtime_resolver.cpp
         src/core/modules/plugins/bl/tokei_json_parser.cpp
         src/core/modules/plugins/bl/tokei_code_stats_adapter.cpp
         src/core/modules/plugins/bl/code_stats_service.cpp
@@ -825,6 +826,7 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
+            tests/unit/plugins_script_runtime_unit_tests.cpp
             tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE

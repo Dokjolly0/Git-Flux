@@ -15,6 +15,7 @@ namespace gf::plugins::bo
     inline constexpr std::string_view kGitleaksPluginId = "gitleaks";
     inline constexpr std::string_view kGitCliffPluginId = "git-cliff";
     inline constexpr std::string_view kRipgrepPluginId = "ripgrep";
+    inline constexpr std::string_view kGitFilterRepoPluginId = "git-filter-repo";
 
     /// Origin of a plugin descriptor.
     /// In v1 only `Official` plugins are accepted by PluginManagerService; `ThirdParty` is reserved
@@ -41,7 +42,8 @@ namespace gf::plugins::bo
         CodeStats,
         SecretScanner,
         ChangelogGenerator,
-        CodeSearch
+        CodeSearch,
+        HistoryRewriter
     };
 
     [[nodiscard]] constexpr std::string_view toCode(const PluginCapability capability) noexcept
@@ -52,8 +54,27 @@ namespace gf::plugins::bo
         case PluginCapability::SecretScanner: return "secret_scanner";
         case PluginCapability::ChangelogGenerator: return "changelog_generator";
         case PluginCapability::CodeSearch: return "code_search";
+        case PluginCapability::HistoryRewriter: return "history_rewriter";
         }
         return "code_stats";
+    }
+
+    /// What runs a plugin's executable. `Native` binaries are spawned directly; a `Python3` plugin is a
+    /// script handed to a Python 3 interpreter found on the system (GitFlux never bundles Python).
+    enum class PluginRuntime
+    {
+        Native,
+        Python3
+    };
+
+    [[nodiscard]] constexpr std::string_view toCode(const PluginRuntime runtime) noexcept
+    {
+        switch (runtime)
+        {
+        case PluginRuntime::Native: return "native";
+        case PluginRuntime::Python3: return "python3";
+        }
+        return "native";
     }
 
     /// How GitFlux locates the executable for a plugin.
@@ -90,6 +111,7 @@ namespace gf::plugins::bo
         DetectedInSystem,
         CustomConfigured,
         MissingBinary,
+        MissingRuntime,
         Error
     };
 
@@ -102,6 +124,7 @@ namespace gf::plugins::bo
         case PluginInstallStatus::DetectedInSystem: return "detected_in_system";
         case PluginInstallStatus::CustomConfigured: return "custom_configured";
         case PluginInstallStatus::MissingBinary: return "missing_binary";
+        case PluginInstallStatus::MissingRuntime: return "missing_runtime";
         case PluginInstallStatus::Error: return "error";
         }
         return "not_installed";
@@ -115,6 +138,8 @@ namespace gf::plugins::bo
         LinuxArm64,
         MacOsX64,
         MacOsArm64,
+        /// Platform-independent asset (e.g. a script run by an interpreter), valid on every platform.
+        Any,
         Unsupported
     };
 
@@ -147,6 +172,7 @@ namespace gf::plugins::bo
         case PlatformTarget::LinuxArm64: return "linux-arm64";
         case PlatformTarget::MacOsX64: return "macos-x64";
         case PlatformTarget::MacOsArm64: return "macos-arm64";
+        case PlatformTarget::Any: return "any";
         case PlatformTarget::Unsupported: return "unsupported";
         }
         return "unsupported";
@@ -191,15 +217,26 @@ namespace gf::plugins::bo
         std::string license;
         PluginOrigin origin = PluginOrigin::Official;
         PluginCapability capability = PluginCapability::CodeStats;
+        PluginRuntime runtime = PluginRuntime::Native;
+        /// Minimum interpreter version ("major.minor") when `runtime` is not Native.
+        std::string minRuntimeVersion;
         std::string executableBaseName;
         std::string latestVersion;
         std::vector<PluginReleaseAsset> releaseAssets;
 
+        /// The asset built for `target`, else a platform-independent (`Any`) asset.
         [[nodiscard]] std::optional<PluginReleaseAsset> findAssetFor(const PlatformTarget target) const
         {
             for (const auto& asset : releaseAssets)
             {
                 if (asset.platform == target)
+                {
+                    return asset;
+                }
+            }
+            for (const auto& asset : releaseAssets)
+            {
+                if (asset.platform == PlatformTarget::Any)
                 {
                     return asset;
                 }
@@ -232,6 +269,11 @@ namespace gf::plugins::bo
         std::filesystem::path detectedSystemPath;
         std::string detectedVersion;
         std::string lastError;
+        /// Interpreter that runs the plugin when its runtime is not Native (empty otherwise).
+        std::filesystem::path runtimeInterpreterPath;
+        /// Arguments placed before the script path (e.g. `-3` for the Windows `py` launcher).
+        std::vector<std::string> runtimeInterpreterArguments;
+        std::string runtimeVersion;
 
         [[nodiscard]] bool isReady() const noexcept
         {
@@ -257,6 +299,16 @@ namespace gf::plugins::bo
         ParseError,
         Cancelled,
         StorageError
+    };
+
+    /// How to launch a ready plugin: `executable prefixArguments... <plugin arguments>`.
+    /// For a script plugin the executable is the interpreter and the script path ends `prefixArguments`.
+    struct PluginLaunchSpec
+    {
+        std::filesystem::path executable;
+        std::vector<std::string> prefixArguments;
+
+        [[nodiscard]] bool operator==(const PluginLaunchSpec&) const = default;
     };
 
     struct PluginError

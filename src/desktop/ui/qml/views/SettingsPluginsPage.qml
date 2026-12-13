@@ -15,6 +15,7 @@ ColumnLayout {
     property var pluginsVm: null
     property string customPathTargetPluginId: ""
     property string customPathCurrentValue: ""
+    property string interpreterTargetPluginId: ""
     property string statusFilter: "all" // "all" | "enabled" | "installed"
     property var expandedIds: ({})
 
@@ -91,6 +92,7 @@ ColumnLayout {
         case "detected_in_system": return qsTr("System PATH");
         case "custom_configured": return qsTr("Custom path");
         case "missing_binary": return qsTr("Binary missing");
+        case "missing_runtime": return qsTr("Python missing");
         case "error": return qsTr("Error");
         default: return qsTr("Not installed");
         }
@@ -103,6 +105,7 @@ ColumnLayout {
         case "custom_configured":
             return page.theme.successText;
         case "missing_binary":
+        case "missing_runtime":
             return page.theme.warningText;
         case "error":
             return page.theme.dangerText;
@@ -118,6 +121,7 @@ ColumnLayout {
         case "custom_configured":
             return page.theme.successBg;
         case "missing_binary":
+        case "missing_runtime":
             return page.theme.warningBg;
         case "error":
             return page.theme.dangerBg;
@@ -689,6 +693,48 @@ ColumnLayout {
                                         }
                                     }
 
+                                    // Interpreter of script plugins (Python 3, never bundled)
+                                    SettingsRow {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.runtime === "python3"
+                                        title: qsTr("Python interpreter")
+                                        description: pluginCard.modelData.runtimeInterpreterPath.length > 0
+                                            ? qsTr("Python %1 at %2").arg(pluginCard.modelData.runtimeVersion)
+                                                .arg(pluginCard.modelData.runtimeInterpreterPath)
+                                            : qsTr("This plugin is a Python script: install Python %1 or newer, or choose an interpreter. Leave empty to look it up in PATH.")
+                                                .arg(pluginCard.modelData.minRuntimeVersion)
+                                        controlWidth: 300
+
+                                        FluxTextField {
+                                            id: interpreterField
+                                            objectName: "pluginInterpreterField_" + pluginCard.modelData.id
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Auto-detect from PATH")
+                                            onEditingFinished: {
+                                                if (page.pluginsVm) {
+                                                    page.pluginsVm.setInterpreterPath(pluginCard.modelData.id, text);
+                                                }
+                                            }
+
+                                            Binding {
+                                                target: interpreterField
+                                                property: "text"
+                                                value: pluginCard.modelData.interpreterPath || ""
+                                                when: !interpreterField.activeFocus
+                                            }
+                                        }
+
+                                        FluxActionButton {
+                                            text: qsTr("Browse...")
+                                            Layout.preferredHeight: 34
+                                            fontPixelSize: 11
+                                            onClicked: {
+                                                page.interpreterTargetPluginId = pluginCard.modelData.id;
+                                                interpreterDialog.open();
+                                            }
+                                        }
+                                    }
+
                                     Rectangle {
                                         Layout.fillWidth: true
                                         height: 1
@@ -920,6 +966,18 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    FileDialog {
+        id: interpreterDialog
+        title: qsTr("Select Python interpreter")
+        onAccepted: {
+            if (page.pluginsVm && page.interpreterTargetPluginId.length > 0) {
+                page.pluginsVm.setInterpreterPath(
+                    page.interpreterTargetPluginId,
+                    UiUtils.urlToLocalPath(selectedFile));
             }
         }
     }

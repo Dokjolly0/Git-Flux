@@ -30,6 +30,7 @@
 #include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "core/modules/plugins/bl/code_stats_service.hpp"
 #include "core/modules/plugins/bl/gitleaks_secret_scanner_adapter.hpp"
+#include "core/modules/plugins/bl/python_runtime_resolver.hpp"
 #include "core/modules/plugins/bl/secret_scan_service.hpp"
 #include "core/modules/plugins/bl/git_cliff_adapter.hpp"
 #include "core/modules/plugins/bl/changelog_service.hpp"
@@ -166,6 +167,7 @@ namespace gf::desktop
 
         std::unique_ptr<plugins::bl::OfficialPluginCatalog> m_pluginCatalog;
         std::unique_ptr<infra::process::NativeExternalProcessRunner> m_externalProcessRunner;
+        std::unique_ptr<plugins::bl::PythonRuntimeResolver> m_pythonRuntimeResolver;
         std::unique_ptr<plugins::bl::PluginManagerService> m_pluginManagerService;
         std::unique_ptr<plugins::bl::TokeiCodeStatsAdapter> m_tokeiAdapter;
         std::unique_ptr<plugins::bl::CodeStatsService> m_codeStatsService;

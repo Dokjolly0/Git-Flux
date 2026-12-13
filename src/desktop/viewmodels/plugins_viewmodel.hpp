@@ -65,6 +65,8 @@ namespace gf::desktop
                                          const QString& sortBy);
         Q_INVOKABLE void setGitleaksOptions(const QString& defaultScope, bool redactSecrets);
         Q_INVOKABLE void setGitCliffOptions(const QString& defaultScope, bool stripHeader);
+        /// Interpreter used by a script plugin (empty = look it up in PATH).
+        Q_INVOKABLE void setInterpreterPath(const QString& pluginId, const QString& path);
         Q_INVOKABLE void setRipgrepOptions(const QString& defaultGlobs, bool includeHidden, int maxResults);
         Q_INVOKABLE void clearFeedback();
 

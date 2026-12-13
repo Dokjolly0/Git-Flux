@@ -86,6 +86,7 @@ namespace gf::desktop
                 case PluginCapability::SecretScanner: hasSecretScanner = true; break;
                 case PluginCapability::ChangelogGenerator: hasChangelog = true; break;
                 case PluginCapability::CodeSearch: hasCodeSearch = true; break;
+                case PluginCapability::HistoryRewriter: break;
                 }
             }
 
@@ -119,6 +120,17 @@ namespace gf::desktop
             item[QStringLiteral("isReady")] = s.isReady();
             item[QStringLiteral("hasPrebuilt")] = s.hasPrebuiltForCurrentPlatform;
             item[QStringLiteral("lastError")] = translateCoreMessage(s.lastError);
+            item[QStringLiteral("runtime")] = QString::fromLatin1(
+                plugins::bo::toCode(s.descriptor.runtime).data(),
+                static_cast<qsizetype>(plugins::bo::toCode(s.descriptor.runtime).size()));
+            item[QStringLiteral("minRuntimeVersion")] = QString::fromStdString(s.descriptor.minRuntimeVersion);
+            item[QStringLiteral("runtimeInterpreterPath")] = pathToQString(s.runtimeInterpreterPath);
+            item[QStringLiteral("runtimeVersion")] = QString::fromStdString(s.runtimeVersion);
+            {
+                const auto it = s.config.options.find(plugins::bl::PluginManagerService::kInterpreterPathOption);
+                item[QStringLiteral("interpreterPath")] =
+                    it != s.config.options.end() ? QString::fromStdString(it->second) : QString();
+            }
 
             if (s.descriptor.id == plugins::bo::kTokeiPluginId)
             {
@@ -415,6 +427,21 @@ namespace gf::desktop
         else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
         else clearFeedback();
 
+        refresh();
+    }
+
+    void PluginsViewModel::setInterpreterPath(const QString& pluginId, const QString& path)
+    {
+        const std::string trimmed = path.trimmed().toStdString();
+        if (!trimmed.empty() && !qStringToPath(path.trimmed()).is_absolute())
+        {
+            setFeedback(tr("The interpreter path must be absolute."), {});
+            return;
+        }
+        auto res = m_managerService.setPluginOption(
+            pluginId.toStdString(), plugins::bl::PluginManagerService::kInterpreterPathOption, trimmed);
+        if (!res) setFeedback(translateCoreMessage(res.error().message), {});
+        else clearFeedback();
         refresh();
     }
 

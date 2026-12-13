@@ -252,8 +252,10 @@ namespace gf::desktop
                 : (m_dbPath.parent_path() / "plugins");
         m_pluginCatalog = std::make_unique<plugins::bl::OfficialPluginCatalog>();
         m_externalProcessRunner = std::make_unique<infra::process::NativeExternalProcessRunner>();
+        m_pythonRuntimeResolver = std::make_unique<plugins::bl::PythonRuntimeResolver>(*m_externalProcessRunner);
         m_pluginManagerService = std::make_unique<plugins::bl::PluginManagerService>(
-            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner);
+            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner, plugins::bo::currentPlatformTarget(),
+            m_pythonRuntimeResolver.get());
         m_tokeiAdapter = std::make_unique<plugins::bl::TokeiCodeStatsAdapter>(*m_externalProcessRunner);
         m_codeStatsService = std::make_unique<plugins::bl::CodeStatsService>(
             *m_pluginManagerService, std::vector<const plugins::ports::ICodeStatsProvider*>{m_tokeiAdapter.get()});

@@ -3,6 +3,7 @@
 #include "core/modules/plugins/bo/plugin_types.hpp"
 #include "core/modules/plugins/ports/external_process_runner.hpp"
 #include "core/modules/plugins/ports/plugin_catalog_provider.hpp"
+#include "core/modules/plugins/ports/script_runtime_resolver.hpp"
 #include "core/modules/settings/ports/settings_store.hpp"
 
 #include <expected>
@@ -24,7 +25,14 @@ namespace gf::plugins::bl
         PluginManagerService(const ports::IPluginCatalogProvider& catalog,
                              settings::ports::ISettingsStore& settingsStore,
                              const ports::IExternalProcessRunner& processRunner,
-                             bo::PlatformTarget platformTarget = bo::currentPlatformTarget()) noexcept;
+                             bo::PlatformTarget platformTarget = bo::currentPlatformTarget(),
+                             const ports::IScriptRuntimeResolver* runtimeResolver = nullptr) noexcept;
+
+        /// Option holding the user's interpreter for script plugins (`plugins.<id>.opt.interpreter_path`).
+        static constexpr std::string_view kInterpreterPathOption = "interpreter_path";
+
+        /// How to launch a ready plugin: directly, or through its interpreter for a script plugin.
+        [[nodiscard]] static bo::PluginLaunchSpec launchSpecFor(const bo::PluginState& state);
 
         [[nodiscard]] bo::PlatformTarget platformTarget() const noexcept { return platformTarget_; }
 
@@ -71,9 +79,12 @@ namespace gf::plugins::bl
 
         [[nodiscard]] static bool isExistingRegularFile(const std::filesystem::path& path) noexcept;
 
+        void resolveRuntime(bo::PluginState& state) const;
+
         const ports::IPluginCatalogProvider& catalog_;
         settings::ports::ISettingsStore& settingsStore_;
         const ports::IExternalProcessRunner& processRunner_;
         bo::PlatformTarget platformTarget_;
+        const ports::IScriptRuntimeResolver* runtimeResolver_;
     };
 } // namespace gf::plugins::bl
