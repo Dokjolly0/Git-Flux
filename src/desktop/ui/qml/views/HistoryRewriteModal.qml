@@ -71,8 +71,10 @@ Dialog {
 
     title: qsTr("History Cleanup")
     modal: true
-    width: Math.min(1080, parent ? parent.width - 40 : 1080)
-    height: Math.min(720, parent ? parent.height - 40 : 720)
+    // Sized on the window overlay, not on `parent` (a 0x0 Loader in the workspace): a size computed from it was
+    // negative and pushed the dialog off-centre.
+    width: Overlay.overlay ? Math.max(720, Math.min(1080, Overlay.overlay.width - 40)) : 1080
+    height: Overlay.overlay ? Math.max(480, Math.min(720, Overlay.overlay.height - 40)) : 720
     padding: 0
     anchors.centerIn: Overlay.overlay
     closePolicy: root.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)

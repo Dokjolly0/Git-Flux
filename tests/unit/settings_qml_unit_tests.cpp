@@ -20,6 +20,7 @@
 #include <QQuickWindow>
 #include <QTest>
 
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -790,15 +791,27 @@ TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review
     QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
     INFO(component.errorString().toStdString());
     REQUIRE(component.isReady());
+    // In the workspace the modal lives in a Loader, a 0x0 item: it must still be centred in the window.
+    QQuickItem loaderLike(fx.window.contentItem());
     std::unique_ptr<QObject> modal(component.createWithInitialProperties(
         {{QStringLiteral("historyRewriteVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
-         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(&loaderLike))}}));
     REQUIRE(modal != nullptr);
 
     QMetaObject::invokeMethod(modal.get(), "openForRepository", Q_ARG(QVariant, QString::fromStdString(repo.string())),
                               Q_ARG(QVariant, QStringLiteral("gf_history_modal_qml_test")));
     // The inventory is read on open.
     REQUIRE(gf::tests::waitUntil([&]() { return vm.hasInventory() && !vm.isBusy(); }, 10000));
+
+    const double dialogWidth = modal->property("width").toDouble();
+    const double dialogHeight = modal->property("height").toDouble();
+    CHECK(dialogWidth == 1080.0);
+    CHECK(dialogHeight == 720.0);
+    auto* popupItem = qvariant_cast<QQuickItem*>(modal->property("contentItem"));
+    REQUIRE(popupItem != nullptr);
+    const QPointF topLeft = popupItem->parentItem()->mapToScene(QPointF(0, 0));
+    CHECK(std::abs(topLeft.x() - (fx.window.width() - dialogWidth) / 2) < 2.0);
+    CHECK(std::abs(topLeft.y() - (fx.window.height() - dialogHeight) / 2) < 2.0);
 
     QQuickItem* list = nullptr;
     QQuickItem* row = nullptr;
