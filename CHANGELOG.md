@@ -55,6 +55,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Code Statistics:** Tokei now runs on `.` inside the repository, so exclusion patterns holding a `/` match from the
   repository root as in `.gitignore` (with an absolute path Tokei ignored them).
 
+- **Commit graph:** hovering a branch badge opens the commit's references, as the "+N" chip does.
+
+### Fixed
+
+- **Commit graph:** a branch dropped on a commit with several branches no longer always goes to the first one: unless
+  it lands right on a badge, a menu lists every branch of the commit (local ones first) before the drop actions.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
