@@ -14,7 +14,6 @@
 
 namespace gf::desktop
 {
-    inline constexpr int kTerminalPagerLineThreshold = 28;
 
     [[nodiscard]] inline std::string_view trimTerminalSv(std::string_view sv) noexcept
     {
@@ -44,8 +43,7 @@ namespace gf::desktop
         QString accentColor;
         std::unique_ptr<TerminalOutputListModel> outputModel;
         std::unique_ptr<TerminalOutputListModel> pagerModel;
-        QStringList history;
-        int historyCursor = -1; // -1 means not browsing history
+        int historyCursor = -1; // -1 means not browsing history; indexes the bucket's shared history
         QString historyDraft;
         QString inputDraft;
         int inputCursorPos = 0;
@@ -77,5 +75,8 @@ namespace gf::desktop
         std::vector<std::unique_ptr<TerminalTabState>> tabs;
         int activeTabIndex = -1;
         int nextTabNumber = 1;
+        // Commands run in any tab of this repository, oldest first, each at most once (the last
+        // kInMemoryHistoryLimit). Shared by every tab; each tab keeps its own navigation cursor.
+        QStringList history;
     };
 } // namespace gf::desktop

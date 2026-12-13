@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
+#include <locale>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -155,9 +157,12 @@ namespace gf::plugins::bl::detail
             const std::size_t start = pos_;
             if (auto s = skipNumber(); !s) return std::unexpected(s.error());
             const std::string token(input_.data() + start, pos_ - start);
-            char* endPtr = nullptr;
-            const double val = std::strtod(token.c_str(), &endPtr);
-            if (endPtr != token.c_str() + token.size()) return fail("Invalid JSON floating-point number.");
+            // Parse with the C ("classic") locale so JSON '.' decimal separators work regardless of LC_NUMERIC.
+            std::istringstream iss(token);
+            iss.imbue(std::locale::classic());
+            double val = 0.0;
+            iss >> val;
+            if (iss.fail() || !iss.eof()) return fail("Invalid JSON floating-point number.");
             return val;
         }
 

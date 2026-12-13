@@ -1,7 +1,9 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
+#include <array>
 #include <charconv>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -56,6 +58,66 @@ namespace gf::settings::bl
             }
             return settings.showRepositories;
         }
+
+        [[nodiscard]] std::optional<int> parseInt(const std::string_view value) noexcept
+        {
+            int out = 0;
+            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), out);
+            if (ec != std::errc{} || end != value.data() + value.size())
+            {
+                return std::nullopt;
+            }
+            return out;
+        }
+
+        /// One "terminal." key: how it is read into and written from TerminalSettings.
+        struct TerminalField
+        {
+            std::string_view key;
+            void (*read)(bo::TerminalSettings&, std::string_view);
+            std::string (*write)(const bo::TerminalSettings&);
+        };
+
+        template <bool bo::TerminalSettings::* Member>
+        [[nodiscard]] constexpr TerminalField boolField(const std::string_view key) noexcept
+        {
+            return {key,
+                    [](bo::TerminalSettings& s, const std::string_view v) { s.*Member = parseBool(v, s.*Member); },
+                    [](const bo::TerminalSettings& s) { return std::string(boolToString(s.*Member)); }};
+        }
+
+        template <int bo::TerminalSettings::* Member, int (*Clamp)(int) noexcept>
+        [[nodiscard]] constexpr TerminalField intField(const std::string_view key) noexcept
+        {
+            return {key,
+                    [](bo::TerminalSettings& s, const std::string_view v)
+                    {
+                        if (const auto n = parseInt(v)) s.*Member = Clamp(*n);
+                    },
+                    [](const bo::TerminalSettings& s) { return std::to_string(Clamp(s.*Member)); }};
+        }
+
+        using TS = bo::TerminalSettings;
+        const std::array kTerminalFields{
+            TerminalField{keys::kTerminalStartupMode,
+                          [](TS& s, const std::string_view v)
+                          {
+                              s.startupMode = bo::parseTerminalStartupMode(v).value_or(s.startupMode);
+                          },
+                          [](const TS& s) { return std::string(bo::toCode(s.startupMode)); }},
+            boolField<&TS::openOnRepositoryOpen>(keys::kTerminalOpenOnRepositoryOpen),
+            TerminalField{keys::kTerminalDefaultShell,
+                          [](TS& s, const std::string_view v) { s.defaultShell = std::string(v); },
+                          [](const TS& s) { return s.defaultShell; }},
+            intField<&TS::fontSize, bo::clampTerminalFontSize>(keys::kTerminalFontSize),
+            boolField<&TS::pagerEnabled>(keys::kTerminalPagerEnabled),
+            intField<&TS::pagerThreshold, bo::clampTerminalPagerThreshold>(keys::kTerminalPagerThreshold),
+            intField<&TS::scrollbackLines, bo::clampTerminalScrollbackLines>(keys::kTerminalScrollbackLines),
+            boolField<&TS::inlineSuggestions>(keys::kTerminalInlineSuggestions),
+            boolField<&TS::smartEnter>(keys::kTerminalSmartEnter),
+            boolField<&TS::historyEnabled>(keys::kTerminalHistoryEnabled),
+            intField<&TS::historyMaxEntries, bo::clampTerminalHistoryMaxEntries>(keys::kTerminalHistoryMaxEntries),
+        };
 
         using ValueMap = std::unordered_map<std::string, std::string>;
 
@@ -153,6 +215,13 @@ namespace gf::settings::bl
         {
             if (*v == "left") settings.diffSidebarOnRight = false;
             else if (*v == "right") settings.diffSidebarOnRight = true;
+        }
+        for (const auto& field : kTerminalFields)
+        {
+            if (const auto* v = find(values, field.key))
+            {
+                field.read(settings.terminal, *v);
+            }
         }
         if (const auto* v = find(values, keys::kMultiDigitTabNumbers))
         {
@@ -290,6 +359,27 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setDiffSvgPreview(const bool enabled) const
     {
         return put(keys::kDiffSvgPreview, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setTerminal(const bo::TerminalSettings& terminal) const
+    {
+        const auto current = loadAll();
+        const bo::TerminalSettings next = terminal.normalized();
+        for (const auto& field : kTerminalFields)
+        {
+            // Only the values that change are written (one row each)
+            const std::string value = field.write(next);
+            if (current && field.write(current->terminal) == value)
+            {
+                continue;
+            }
+            if (const auto res = put(field.key, value); !res)
+            {
+                return res;
+            }
+        }
+        return {};
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setOnlineAvatarLookup(const bool enabled) const

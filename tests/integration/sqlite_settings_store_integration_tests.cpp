@@ -99,12 +99,13 @@ TEST_CASE("Migration V5 creates app_settings and keeps existing data when upgrad
     REQUIRE(groupStore.save(group).has_value());
 
     // Simulate a database that was last migrated to V4.
+    REQUIRE(conn.execute("DROP TABLE terminal_history;").has_value());
     REQUIRE(conn.execute("DROP TABLE app_settings;").has_value());
-    REQUIRE(conn.execute("DELETE FROM schema_migrations WHERE version = 5;").has_value());
+    REQUIRE(conn.execute("DELETE FROM schema_migrations WHERE version >= 5;").has_value());
     REQUIRE(SchemaMigrator::getCurrentVersion(conn).value() == 4);
 
     REQUIRE(SchemaMigrator::migrateToLatest(conn).has_value());
-    REQUIRE(SchemaMigrator::getCurrentVersion(conn).value() == 5);
+    REQUIRE(SchemaMigrator::getCurrentVersion(conn).value() >= 5);
 
     SqliteSettingsStore store(conn);
     REQUIRE(store.set("general.language", "it").has_value());

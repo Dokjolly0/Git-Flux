@@ -87,7 +87,9 @@ $RootDir = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 Set-Location $RootDir
 
 # Auto-detect Qt and OpenSSL in PATH / QT_PLUGIN_PATH
-$QtDir = "C:\Qt\6.6.2\msvc2019_64"
+# Qt: the version in .qt-version, from QT_ROOT_DIR or the Qt installer's default folder
+$QtVersion = (Get-Content (Join-Path $RootDir ".qt-version") -Raw).Trim()
+$QtDir = if ($env:QT_ROOT_DIR) { $env:QT_ROOT_DIR } else { "C:\Qt\$QtVersion\msvc2022_64" }
 if (Test-Path $QtDir) {
     if (-not $env:QT_PLUGIN_PATH) {
         $env:QT_PLUGIN_PATH = Join-Path $QtDir "plugins"

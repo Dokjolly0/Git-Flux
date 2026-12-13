@@ -39,17 +39,13 @@ allocations and `std::filesystem` calls without `std::error_code` can throw: eit
 - Tests: `tests/unit/fs_watcher_unit_tests.cpp` ("unregisters and waits for callbacks in flight"),
   `tests/unit/home_hub_viewmodel_unit_tests.cpp` ("A clone in progress is single and stopped...").
 
-## Qt 6.4 QML compatibility (Ubuntu 24.04)
+## Qt version
 
-Ubuntu 24.04 ships Qt 6.4, which differs from Qt 6.6+/6.7+ in two QML areas:
-
-- `import QtQuick.Controls.Basic` alone does not expose the attached `Overlay` and `SplitHandle` types on Qt 6.4
-  (causing `ReferenceError: Overlay is not defined` / `SplitHandle is not defined`). Any QML file referencing
-  `Overlay.` or `SplitHandle.` must include `import QtQuick.Controls` before `import QtQuick.Controls.Basic`.
-  Guarded by `tests/unit/ui_utils_unit_tests.cpp`
-  ("QML files using Overlay or SplitHandle import QtQuick.Controls for Qt 6.4 compatibility").
-- Avoid `pragma ComponentBehavior: Bound` in QML files loaded via `Loader`, because Qt 6.4 rejects creating
-  bound components inside a Loader's child context.
+The project builds with exactly one Qt version, the one in `.qt-version` (Qt 6.12 LTS): CI and the release
+install it with `install-qt-action`, `scripts/linux/install_qt.sh` installs it locally, and `QT_ROOT_DIR` points
+the CMake presets at it. `find_package(Qt6 6.12 ...)` refuses older versions, so no code needs to stay
+compatible with them. Change `.qt-version` and the `find_package` minimum together
+(`tests/unit/packaging_version_unit_tests.cpp` checks it).
 
 ## Cross-platform CI test hygiene
 

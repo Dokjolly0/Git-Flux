@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
+# Git Flux — portable tarball: the AppDir (Qt included) plus a git_flux launcher, runs from any folder
 set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/linux_common.sh"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-BUILD_DIR="${ROOT_DIR}/build/qt-linux"
-PACKAGE_DIR="${ROOT_DIR}/build/packages"
-VERSION="${VERSION:-$("${SCRIPT_DIR}/read_version.sh")}"
-ARCH="x86_64"
-
+ensure_appdir
 mkdir -p "${PACKAGE_DIR}"
+OUTPUT="${PACKAGE_DIR}/${PKG_NAME}-${VERSION}-linux-${ARCH}.tar.gz"
+echo "📦 Packaging the portable tarball ($(basename "${OUTPUT}"))..."
 
-echo "📦 Packaging Generic Portable Linux Tarball (.tar.gz)..."
+STAGE_DIR="$(mktemp -d)"
+trap 'rm -rf "${STAGE_DIR}"' EXIT
+TOP="${PKG_NAME}-${VERSION}"
+mkdir -p "${STAGE_DIR}/${TOP}"
+cp -a "${APPDIR}/." "${STAGE_DIR}/${TOP}/"
+rm -f "${STAGE_DIR}/${TOP}/.gf-version"
+cat > "${STAGE_DIR}/${TOP}/git_flux" << 'LAUNCHER'
+#!/bin/sh
+# Starts Git Flux from wherever this folder was extracted (follows symlinks, e.g. from ~/.local/bin)
+exec "$(dirname "$(readlink -f "$0")")/AppRun" "$@"
+LAUNCHER
+chmod 755 "${STAGE_DIR}/${TOP}/git_flux"
 
-if [ ! -f "${BUILD_DIR}/git_flux" ]; then
-    echo "🔨 Building git_flux target first..."
-    cmake --build "${BUILD_DIR}" --target git_flux
-fi
+tar -C "${STAGE_DIR}" --owner=0 --group=0 -czf "${OUTPUT}" "${TOP}"
 
-(cd "${BUILD_DIR}" && cpack -G TGZ)
-
-OUTPUT_FILE="${PACKAGE_DIR}/git-flux-${VERSION}-linux-${ARCH}.tar.gz"
-mv "${BUILD_DIR}"/git-flux-*.tar.gz "${OUTPUT_FILE}"
-
-echo "✔ Tarball created: ${OUTPUT_FILE}"
-ls -lh "${OUTPUT_FILE}"
+echo "✔ Tarball created: ${OUTPUT}"
+ls -lh "${OUTPUT}"

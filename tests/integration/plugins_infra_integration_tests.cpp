@@ -98,14 +98,37 @@ TEST_CASE("NativeExternalProcessRunner executes real binaries and enforces limit
         gitInfo->directBinaryPath.empty() ? gitInfo->discoveredInPath : gitInfo->directBinaryPath;
 
     {
+        std::vector<std::string> streamedLines;
         ExternalProcessRequest req;
         req.executable = gitExe;
         req.arguments = {"--version"};
+        req.extraEnvironment = {{"GF_TEST_ENV_VAR", "hello_flux"}};
+        req.onOutputLine = [&](const bool isStdErr, const std::string_view line)
+        {
+            if (!isStdErr && !line.empty()) streamedLines.emplace_back(line);
+        };
         const auto res = runner.run(req);
         REQUIRE(res.has_value());
         CHECK(res->exitCode == 0);
         CHECK(res->stdOut.find("git version") != std::string::npos);
         CHECK(res->elapsedMs >= 0);
+        REQUIRE_FALSE(streamedLines.empty());
+        CHECK(streamedLines[0].find("git version") != std::string::npos);
+    }
+
+    // 2b. extraEnvironment overrides reach the child process cleanly on all platforms
+    {
+        ExternalProcessRequest req;
+        req.executable = gitExe;
+        req.arguments = {"var", "GIT_AUTHOR_IDENT"};
+        req.extraEnvironment = {
+            {"GIT_AUTHOR_NAME", "GitFluxEnvTest"},
+            {"GIT_AUTHOR_EMAIL", "env@gitflux.local"},
+        };
+        const auto res = runner.run(req);
+        REQUIRE(res.has_value());
+        CHECK(res->exitCode == 0);
+        CHECK(res->stdOut.find("GitFluxEnvTest <env@gitflux.local>") != std::string::npos);
     }
 
     // 3. Non-zero exit code & stderr capture

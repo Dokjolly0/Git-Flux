@@ -277,3 +277,81 @@ TEST_CASE("SettingsService persists and clamps diffMaxLines including unlimited"
     store.data["diff.max_lines"] = "42";
     REQUIRE(service.loadAll()->diffMaxLines == kMinDiffMaxLines);
 }
+
+TEST_CASE("SettingsService persists every terminal preference", "[unit][settings][service][terminal]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    TerminalSettings terminal;
+    terminal.startupMode = TerminalStartupMode::Restore;
+    terminal.openOnRepositoryOpen = true;
+    terminal.defaultShell = "zsh";
+    terminal.fontSize = 15;
+    terminal.pagerEnabled = false;
+    terminal.pagerThreshold = 60;
+    terminal.scrollbackLines = 20'000;
+    terminal.inlineSuggestions = false;
+    terminal.smartEnter = false;
+    terminal.historyEnabled = false;
+    terminal.historyMaxEntries = 0;
+    REQUIRE(service.setTerminal(terminal));
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->terminal == terminal);
+    CHECK(store.data.at("terminal.startup_mode") == "restore");
+    CHECK(store.data.at("terminal.default_shell") == "zsh");
+    CHECK(store.data.at("terminal.font_size") == "15");
+    CHECK(store.data.at("terminal.pager_enabled") == "false");
+    CHECK(store.data.at("terminal.history_max_entries") == "0");
+}
+
+TEST_CASE("SettingsService writes only the terminal preferences that change", "[unit][settings][service][terminal]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    TerminalSettings terminal;
+    terminal.fontSize = 14;
+    REQUIRE(service.setTerminal(terminal));
+    // Defaults are not written: the store only holds what differs from them
+    CHECK(store.data.size() == 1);
+    CHECK(store.data.at("terminal.font_size") == "14");
+
+    terminal.smartEnter = false;
+    REQUIRE(service.setTerminal(terminal));
+    CHECK(store.data.size() == 2);
+    CHECK(store.data.at("terminal.smart_enter") == "false");
+}
+
+TEST_CASE("SettingsService clamps terminal preferences and ignores invalid ones", "[unit][settings][service][terminal]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    TerminalSettings outOfRange;
+    outOfRange.fontSize = 3;
+    outOfRange.pagerThreshold = 1'000'000;
+    outOfRange.scrollbackLines = 10;
+    outOfRange.historyMaxEntries = 7;
+    REQUIRE(service.setTerminal(outOfRange));
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->terminal.fontSize == kMinTerminalFontSize);
+    CHECK(loaded->terminal.pagerThreshold == kMaxTerminalPagerThreshold);
+    CHECK(loaded->terminal.scrollbackLines == kMinTerminalScrollbackLines);
+    CHECK(loaded->terminal.historyMaxEntries == kMinTerminalHistoryMaxEntries);
+
+    FakeSettingsStore junkStore;
+    junkStore.data["terminal.startup_mode"] = "sometimes";
+    junkStore.data["terminal.font_size"] = "big";
+    junkStore.data["terminal.pager_enabled"] = "maybe";
+    junkStore.data["terminal.scrollback_lines"] = "-5";
+    const SettingsService junkService(junkStore);
+    loaded = junkService.loadAll();
+    REQUIRE(loaded.has_value());
+    TerminalSettings expected;
+    expected.scrollbackLines = kMinTerminalScrollbackLines; // a number, clamped
+    CHECK(loaded->terminal == expected);
+}

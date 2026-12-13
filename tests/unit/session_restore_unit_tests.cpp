@@ -6,6 +6,7 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "desktop/viewmodels/session_layout_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 
 #include <QSignalSpy>
 
@@ -73,6 +74,21 @@ namespace
         };
         return {reg(ctx.repoAPath, "alpha"), reg(ctx.repoBPath, "beta"), reg(ctx.repoCPath, "gamma")};
     }
+
+    /// Lists one shell and starts nothing: the terminal only has to open.
+    class IdleTerminalRunner final : public gf::terminal::ports::ITerminalProcessRunner
+    {
+    public:
+        std::vector<gf::terminal::bo::TerminalShellInfo> availableShells() const override
+        {
+            return {{gf::terminal::bo::TerminalShellKind::PosixShell, "sh", "sh", {}}};
+        }
+        std::expected<std::shared_ptr<gf::terminal::ports::ITerminalProcessHandle>, std::string>
+        start(const gf::terminal::bo::TerminalExecutionRequest&, gf::terminal::bo::TerminalExecutionCallbacks) override
+        {
+            return std::unexpected(std::string("no process in tests"));
+        }
+    };
 
     QStringList tabNames(const WorkspaceSessionViewModel& vm)
     {
@@ -363,4 +379,59 @@ TEST_CASE("Session layout: a saved window only comes back where a screen can sho
     // Smaller than the window minimum: grown to it
     CHECK(SessionLayoutViewModel::placeWindow({.x = 10, .y = 10, .width = 300, .height = 200}, screens).size()
           == QSize(SessionLayoutViewModel::kMinWindowWidth, SessionLayoutViewModel::kMinWindowHeight));
+}
+
+TEST_CASE("Terminal settings: opening a repository shows the terminal, restoring the session does not",
+          "[viewmodel][session][terminal]")
+{
+    TestContext ctx;
+    gf::tests::FakeSettingsStore stateStore;
+    SessionStateService state(stateStore);
+    gf::tests::FakeSettingsStore settingsStore;
+    gf::settings::bl::SettingsService settingsService(settingsStore);
+    SettingsViewModel settings(settingsService);
+    const auto repos = registerRepos(ctx);
+    IdleTerminalRunner runner;
+
+    SECTION("Off by default")
+    {
+        AppRun run(ctx, state, &settings);
+        gf::desktop::TerminalSessionViewModel terminal(&runner, nullptr, nullptr);
+        run.vm->setTerminalViewModel(&terminal);
+        run.vm->openRepositories({repos.a});
+        CHECK_FALSE(terminal.isVisible());
+    }
+
+    SECTION("On: every way of opening repositories in new tabs, but not switching or restoring")
+    {
+        settings.setTerminalOpenOnRepositoryOpen(true);
+        {
+            AppRun run(ctx, state, &settings);
+            gf::desktop::TerminalSessionViewModel terminal(&runner, nullptr, nullptr);
+            run.vm->setTerminalViewModel(&terminal);
+
+            run.vm->openRepositories({repos.a, repos.b});
+            CHECK(terminal.isVisible());
+            CHECK(terminal.activeRepoName() == QStringLiteral("alpha"));
+            CHECK(terminal.tabs().size() == 1); // opened on the active repository
+
+            // Switching to a tab already open leaves the terminal as the user put it
+            terminal.setIsVisible(false);
+            run.vm->openRepositories({repos.b});
+            CHECK_FALSE(terminal.isVisible());
+
+            run.vm->openRepository(repos.c, QStringLiteral("gamma"), QString::fromStdString(ctx.repoCPath.string()));
+            CHECK(terminal.isVisible());
+            CHECK(terminal.activeRepoName() == QStringLiteral("gamma"));
+        }
+
+        AppRun next(ctx, state, &settings);
+        gf::desktop::TerminalSessionViewModel terminal(&runner, nullptr, nullptr);
+        next.vm->setTerminalViewModel(&terminal);
+        REQUIRE(next.vm->restoreLastSession());
+        CHECK_FALSE(terminal.isVisible()); // the startup preference decides
+        // The restore leaves nothing pending: the next tab switch does not open it either
+        next.vm->setActiveTabIndex(0);
+        CHECK_FALSE(terminal.isVisible());
+    }
 }

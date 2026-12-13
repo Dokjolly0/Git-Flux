@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <utility>
 
 namespace gf::desktop
 {
@@ -563,6 +564,7 @@ namespace gf::desktop
         };
         populateTabGroups(newItem);
         m_tabs.push_back(std::move(newItem));
+        if (!m_restoringSession) m_tabAddedSinceReveal = true;
 
         if (m_watcherService && !resolvedPath.isEmpty())
         {
@@ -588,6 +590,16 @@ namespace gf::desktop
         addTabInternal(repoId, name, path);
         emit tabsChanged();
         setActiveTabIndex(static_cast<int>(m_tabs.size() - 1));
+        revealTerminalForNewTabs();
+    }
+
+    void WorkspaceSessionViewModel::revealTerminalForNewTabs()
+    {
+        if (!std::exchange(m_tabAddedSinceReveal, false)) return;
+        if (m_terminalVm && m_settings && m_settings->terminalOpenOnRepositoryOpen())
+        {
+            m_terminalVm->setIsVisible(true);
+        }
     }
 
     void WorkspaceSessionViewModel::releaseTabResources(const SessionTabItem& tab)

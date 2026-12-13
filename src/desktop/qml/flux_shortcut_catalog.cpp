@@ -110,6 +110,8 @@ namespace gf::desktop
              QT_TRANSLATE_NOOP("FluxShortcuts", "Show completion suggestions"), {{"Ctrl+Space"}}},
             {"terminal.interrupt", "terminal", "terminal",
              QT_TRANSLATE_NOOP("FluxShortcuts", "Interrupt the running command"), {{"Ctrl+C"}}},
+            {"terminal.historySearch", "terminal", "terminal",
+             QT_TRANSLATE_NOOP("FluxShortcuts", "Search the command history"), {{"Ctrl+R"}}},
         };
 
         struct CategoryEntry
@@ -354,8 +356,8 @@ namespace gf::desktop
 
     FluxShortcutCatalog::FluxShortcutCatalog(QObject* parent)
         : QObject(parent),
-          m_keys(new QQmlPropertyMap(this)),
-          m_labels(new QQmlPropertyMap(this))
+          m_keys(QQmlPropertyMap::create(this)),
+          m_labels(QQmlPropertyMap::create(this))
     {
         apply({});
     }

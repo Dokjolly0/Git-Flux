@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(GitFlux
-        VERSION 0.3.0
+        VERSION 0.4.0
         DESCRIPTION "Git Flux — Modern local-first desktop Git client"
         LANGUAGES C CXX
 )
@@ -96,6 +96,7 @@ add_library(gf_application STATIC
         src/core/modules/terminal/bl/git_completion_helpers.cpp
         src/core/modules/terminal/bl/script_parameter_analyzer.cpp
         src/core/modules/terminal/bl/shell_command_catalog.cpp
+        src/core/modules/terminal/bl/terminal_history_policy.cpp
         src/core/modules/plugins/bl/official_plugin_catalog.cpp
         src/core/modules/plugins/bl/plugin_settings_codec.cpp
         src/core/modules/plugins/bl/plugin_manager_service.cpp
@@ -205,6 +206,7 @@ add_library(gf_persistence_sqlite STATIC
         src/infrastructure/persistence/repositories/sqlite_repository_store.cpp
         src/infrastructure/persistence/groups/sqlite_group_store.cpp
         src/infrastructure/persistence/settings/sqlite_settings_store.cpp
+        src/infrastructure/persistence/terminal/sqlite_terminal_history_store.cpp
         src/infrastructure/persistence/workspaces/sqlite_workspace_store.cpp
         src/infrastructure/persistence/profiles/sqlite_profile_store.cpp
         src/infrastructure/security/crypto_vault.cpp
@@ -283,22 +285,11 @@ if (GF_BUILD_DESKTOP)
     set(CMAKE_AUTOMOC ON)
     set(CMAKE_AUTORCC ON)
 
-    if (UNIX AND NOT APPLE)
-        if (EXISTS "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Quick")
-            list(PREPEND CMAKE_PREFIX_PATH
-                    "$ENV{HOME}/.local/qt6-declarative/usr"
-                    "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake"
-            )
-            set(Qt6Quick_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Quick" CACHE PATH "Path to Qt6Quick")
-            set(Qt6Qml_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6Qml" CACHE PATH "Path to Qt6Qml")
-            set(Qt6QmlTools_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6QmlTools" CACHE PATH "Path to Qt6QmlTools")
-            set(Qt6QuickControls2_DIR "$ENV{HOME}/.local/qt6-declarative/usr/lib/x86_64-linux-gnu/cmake/Qt6QuickControls2" CACHE PATH "Path to Qt6QuickControls2")
-        endif ()
-    endif ()
-
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
+    # The Qt version in .qt-version (CI and release install exactly that one); scripts/linux/install_qt.sh
+    # installs it locally, then QT_ROOT_DIR points the presets at it
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Quick Qml QuickControls2 QuickTemplates2 Network Svg LinguistTools)
     if (GF_BUILD_TESTING)
-        find_package(Qt6 REQUIRED COMPONENTS Test)
+        find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
     endif ()
     if (COMMAND qt_policy)
         if (QT_KNOWN_POLICY_QTP0001)
@@ -370,6 +361,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/terminal_output_list_model.cpp
             src/desktop/viewmodels/terminal_session_viewmodel.cpp
             src/desktop/viewmodels/terminal_session_execution.cpp
+            src/desktop/viewmodels/terminal_session_history.cpp
+            src/desktop/viewmodels/terminal_startup.cpp
             src/desktop/theme/theme_palette.cpp
             src/desktop/theme/flux_icon_provider.cpp
             src/desktop/qml/circular_avatar_mask_item.cpp
@@ -513,6 +506,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsGeneralPage.qml
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
+            src/desktop/ui/qml/views/SettingsTerminalPage.qml
             src/desktop/ui/qml/views/SettingsShortcutsPage.qml
             src/desktop/ui/qml/views/SettingsPluginsPage.qml
             src/desktop/ui/qml/views/CodeStatsModal.qml
@@ -543,6 +537,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/EditCommitMessageModal.qml
             src/desktop/ui/qml/views/ForcePushConfirmModal.qml
             src/desktop/ui/qml/views/TerminalCompletionPopup.qml
+            src/desktop/ui/qml/views/TerminalHistorySearchPopup.qml
             src/desktop/ui/qml/views/TerminalTextPane.qml
             src/desktop/ui/qml/views/TerminalTabDialogs.qml
             src/desktop/ui/qml/views/TerminalTabMenus.qml
@@ -717,12 +712,15 @@ if (GF_BUILD_DESKTOP)
     )
     # Translations: English is the source language (no .ts needed); Italian is embedded as :/i18n/git_flux_it.qm.
     # Run the `update_translations` target to refresh the .ts files after changing qsTr()/tr() strings.
-    # lupdate scans the QML files, main.cpp and the C++ ViewModels/services (library gf_desktop_viewmodels).
-    get_target_property(GF_TR_CPP_SOURCES gf_desktop_viewmodels SOURCES)
+    # lupdate scans the C++ of the application and of its ViewModels/services (library gf_desktop_viewmodels),
+    # each with its target's include paths: without them it cannot find a class's header and files the
+    # class's strings under its bare name instead of gf::desktop::Name, the context tr() uses at runtime.
+    # SOURCE_TARGETS also keeps it off the other targets (tests, Catch2...). The QML files are listed apart.
     file(GLOB_RECURSE GF_TR_QML_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/ui/qml/*.qml")
     qt_add_translations(git_flux
             TS_FILES src/desktop/translations/git_flux_it.ts
-            SOURCES ${GF_TR_CPP_SOURCES} ${GF_TR_QML_SOURCES} src/desktop/main.cpp
+            SOURCE_TARGETS git_flux gf_desktop_viewmodels
+            SOURCES ${GF_TR_QML_SOURCES}
     )
 
     gf_deploy_runtime_dlls(git_flux)
@@ -738,10 +736,13 @@ if (GF_BUILD_DESKTOP)
         install(FILES packaging/linux/git-flux.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
         )
-        install(FILES assets/logo.png
-                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-                RENAME git-flux.png
-        )
+        # The icon theme only takes the standard sizes (assets/logo.png is 500x500)
+        foreach (gf_icon_size IN ITEMS 256 512)
+            install(FILES packaging/linux/icons/git-flux-${gf_icon_size}.png
+                    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${gf_icon_size}x${gf_icon_size}/apps
+                    RENAME git-flux.png
+            )
+        endforeach ()
         install(FILES assets/logo.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps
                 RENAME git-flux.png
@@ -819,6 +820,7 @@ if (GF_BUILD_TESTING)
             tests/unit/syntax_highlighter_unit_tests.cpp
             tests/unit/crypto_and_profiles_unit_tests.cpp
             tests/unit/terminal_unit_tests.cpp
+            tests/unit/terminal_history_policy_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
@@ -840,6 +842,7 @@ if (GF_BUILD_TESTING)
             tests/integration/suite_a_git_integration_tests.cpp
             tests/integration/sqlite_stores_integration_tests.cpp
             tests/integration/sqlite_settings_store_integration_tests.cpp
+            tests/integration/sqlite_terminal_history_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp
@@ -896,6 +899,8 @@ if (GF_BUILD_TESTING)
                 tests/unit/flux_ui_kit_qml_unit_tests.cpp
                 tests/unit/support/qt_app_cleanup_listener.cpp
                 tests/unit/terminal_session_viewmodel_unit_tests.cpp
+                tests/unit/terminal_history_viewmodel_unit_tests.cpp
+                tests/unit/terminal_preferences_unit_tests.cpp
                 tests/unit/terminal_dock_input_unit_tests.cpp
                 tests/unit/terminal_dock_tabs_unit_tests.cpp
                 tests/unit/terminal_dock_feedback_unit_tests.cpp
@@ -964,7 +969,7 @@ if (GF_BUILD_BENCHMARKS)
 endif ()
 
 # ==============================================================================
-# 6. PACKAGING & DISTRIBUTION (CPack: DEB, RPM, TGZ, NSIS, ZIP, DragNDrop)
+# 6. PACKAGING & DISTRIBUTION (CPack: NSIS, ZIP, DragNDrop; Linux packages: scripts/package)
 # ==============================================================================
 if (GF_BUILD_DESKTOP)
     include(GNUInstallDirs)
@@ -980,27 +985,8 @@ if (GF_BUILD_DESKTOP)
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
 
-    # Debian / Ubuntu (.deb)
-    set(CPACK_DEBIAN_PACKAGE_NAME "git-flux")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "GitFlux Team <support@gitflux.org>")
-    set(CPACK_DEBIAN_PACKAGE_SECTION "devel")
-    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtquick-dialogs, qml6-module-qtquick-shapes, qml6-module-qtqml-workerscript, qml6-module-qtcore, qml6-module-qtqml, qml6-module-qtqml-models")
-    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "git")
-    set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/dokjolly/GitFlux")
-
-    # Fedora / Red Hat (.rpm)
-    set(CPACK_RPM_PACKAGE_NAME "git-flux")
-    set(CPACK_RPM_PACKAGE_SUMMARY ${CPACK_PACKAGE_DESCRIPTION_SUMMARY})
-    set(CPACK_RPM_PACKAGE_GROUP "Development/Tools")
-    set(CPACK_RPM_PACKAGE_LICENSE "MIT")
-    set(CPACK_RPM_PACKAGE_URL "https://github.com/dokjolly/GitFlux")
-    set(CPACK_RPM_PACKAGE_AUTOREQPROV ON)
-    set(CPACK_RPM_PACKAGE_REQUIRES "git")
-    # Use the canonical RPM naming (<name>-<version>-<release>.<arch>.rpm)
-    set(CPACK_RPM_PACKAGE_RELEASE "1")
-    set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
+    # The Linux packages (AppImage, tar.gz, deb, rpm, Arch) bundle Qt and are built from one AppDir by
+    # scripts/package/package_all_linux.sh, not by CPack
 
     # Windows (NSIS / ZIP)
     set(CPACK_NSIS_DISPLAY_NAME "Git Flux")

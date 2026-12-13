@@ -25,16 +25,28 @@ namespace gf::plugins::bl
         scanRepository(const std::filesystem::path& binaryPath,
                        const std::filesystem::path& repositoryPath,
                        const bo::SecretScanOptions& options,
-                       std::stop_token stopToken = {}) const override;
+                       std::stop_token stopToken = {},
+                       bo::SecretScanProgressCallback onProgress = {}) const override;
 
         [[nodiscard]] static std::expected<std::vector<std::string>, bo::PluginError>
         buildArguments(const std::filesystem::path& repositoryPath,
                        const std::filesystem::path& reportFilePath,
-                       const bo::SecretScanOptions& options);
+                       const bo::SecretScanOptions& options,
+                       const std::filesystem::path& configFilePath = {});
+
+        [[nodiscard]] static std::string buildGitIgnoreConfigToml(const std::filesystem::path& repositoryPath,
+                                                                  const std::vector<std::string>& ignoredRelativePaths);
+
+        [[nodiscard]] static std::string sanitizeProgressLine(std::string_view rawLine);
+
+        [[nodiscard]] static int computeGoMaxProcs(int requestedThreads) noexcept;
 
         [[nodiscard]] static std::string parseVersionOutput(std::string_view stdOut);
 
     private:
+        [[nodiscard]] std::vector<std::string> resolveIgnoredPaths(const std::filesystem::path& repositoryPath,
+                                                                   std::stop_token stopToken) const;
+
         ports::IExternalProcessRunner& processRunner_;
     };
 } // namespace gf::plugins::bl

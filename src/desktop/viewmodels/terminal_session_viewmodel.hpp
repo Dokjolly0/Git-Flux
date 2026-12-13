@@ -3,6 +3,8 @@
 #include "desktop/viewmodels/terminal_completion_list_model.hpp"
 #include "desktop/viewmodels/terminal_output_list_model.hpp"
 
+#include "core/modules/settings/bo/terminal_settings.hpp"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -22,6 +24,7 @@
 #include "core/modules/terminal/bl/git_catalog_service.hpp"
 #include "core/modules/terminal/bo/git_completion_models.hpp"
 #include "core/modules/terminal/bo/terminal_models.hpp"
+#include "core/modules/terminal/ports/terminal_history_store.hpp"
 #include "core/modules/terminal/ports/terminal_process_port.hpp"
 #else
 namespace gf::git::ports
@@ -32,6 +35,7 @@ namespace gf::terminal::ports
 {
     class ITerminalProcessRunner;
     class ITerminalProcessHandle;
+    class ITerminalHistoryStore;
 }
 namespace gf::terminal::bl
 {
@@ -59,6 +63,8 @@ namespace gf::desktop
         Q_PROPERTY(TerminalCompletionListModel* completionModel READ completionModel CONSTANT)
         Q_PROPERTY(bool isVisible READ isVisible WRITE setIsVisible NOTIFY visibilityChanged)
         Q_PROPERTY(bool isMaximized READ isMaximized WRITE setIsMaximized NOTIFY maximizedChanged)
+        // Pixel size of the output and prompt text (terminal settings)
+        Q_PROPERTY(int fontSize READ fontSize NOTIFY fontSizeChanged)
         Q_PROPERTY(bool isRunning READ isRunning NOTIFY runningStateChanged)
         Q_PROPERTY(bool isPasswordPrompt READ isPasswordPrompt NOTIFY runningStateChanged)
         Q_PROPERTY(bool anyTabRunning READ anyTabRunning NOTIFY runningStateChanged)
@@ -85,6 +91,7 @@ namespace gf::desktop
         TerminalSessionViewModel(gf::terminal::ports::ITerminalProcessRunner* processRunner,
                                  gf::terminal::bl::GitCatalogService* catalogService,
                                  gf::git::ports::IGitCommandExecutor* gitExecutor,
+                                 gf::terminal::ports::ITerminalHistoryStore* historyStore = nullptr,
                                  QObject* parent = nullptr);
         ~TerminalSessionViewModel() override;
 
@@ -118,6 +125,14 @@ namespace gf::desktop
         void setIsVisible(bool visible);
 
         [[nodiscard]] bool isMaximized() const noexcept { return m_isMaximized; }
+        [[nodiscard]] int fontSize() const noexcept { return m_fontSize; }
+
+        /// Applies the terminal preferences: default shell of new tabs, font size, pager, lines kept per tab,
+        /// inline suggestions, Enter on unfinished commands and history saving. The opening preferences are
+        /// the bootstrap's and the workspace session's business.
+        void applySettings(const gf::settings::bo::TerminalSettings& settings);
+        /// Shell id new tabs use: the preferred one when it was detected, else the first detected one.
+        [[nodiscard]] QString defaultShellId() const;
         void setIsMaximized(bool maximized);
 
         [[nodiscard]] bool isRunning() const noexcept;
@@ -156,6 +171,9 @@ namespace gf::desktop
         Q_INVOKABLE void setActiveInputDraft(const QString& text, int cursorPos = -1);
 
         Q_INVOKABLE void executeCommand(const QString& commandLine);
+        /// True when the active tab's shell would wait for more input after `commandLine` (line continuation,
+        /// open quote, trailing && / || / |): Enter then starts a new line instead of running it.
+        Q_INVOKABLE bool needsContinuation(const QString& commandLine) const;
         Q_INVOKABLE void interruptRunningCommand();
         Q_INVOKABLE void clearActiveOutput();
         Q_INVOKABLE QString copyActiveOutput() const;
@@ -165,6 +183,18 @@ namespace gf::desktop
 
         Q_INVOKABLE QString historyPrevious(const QString& currentInput);
         Q_INVOKABLE QString historyNext();
+
+        /// Whether commands are saved to the history store, and how many distinct commands to keep per
+        /// repository (0 = unlimited). Lowering the limit trims the saved history right away.
+        void setHistoryPersistence(bool enabled, int maxEntries);
+        [[nodiscard]] bool historyPersistenceEnabled() const noexcept { return m_historyPersistenceEnabled; }
+        /// Forgets the active repository's history, in memory and on disk.
+        Q_INVOKABLE void clearActiveRepoHistory();
+        /// Forgets the history of every repository, in memory and on disk.
+        Q_INVOKABLE void clearAllHistory();
+        /// Commands of the active repository containing `query` (case-insensitive), most recent first.
+        /// Each item is a map with `command`, `workingDir` and `lastUsedAtMs`.
+        Q_INVOKABLE QVariantList searchHistory(const QString& query, int limit = 50);
 
         Q_INVOKABLE void updateCompletions(const QString& inputText, int cursorPos, bool explicitTrigger = false);
         Q_INVOKABLE bool shouldEnterAcceptCompletion(int selectedIndex,
@@ -185,6 +215,7 @@ namespace gf::desktop
         void activeBranchChanged();
         void visibilityChanged();
         void maximizedChanged();
+        void fontSizeChanged();
         void runningStateChanged();
         void pagerStateChanged();
         void completionsChanged();
@@ -203,6 +234,14 @@ namespace gf::desktop
         [[nodiscard]] TerminalTabState* findTabById(int tabId) noexcept;
 
         void ensureInitialTabForActiveRepo();
+        /// The active repository's bucket, created (and its saved history loaded) on first use.
+        [[nodiscard]] RepoTerminalBucket& obtainActiveBucket();
+        void loadBucketHistory(RepoTerminalBucket& bucket);
+        void recordHistory(RepoTerminalBucket& bucket,
+                           const QString& rawLine,
+                           const QString& trimmed,
+                           const QString& workingDir);
+        [[nodiscard]] bool canPersistHistory(const RepoTerminalBucket& bucket) const noexcept;
         void sendStdinLine(const QString& text);
         void resetHistoryNavigation();
         void refreshRepoCompletionContext();
@@ -226,6 +265,9 @@ namespace gf::desktop
         gf::terminal::ports::ITerminalProcessRunner* m_processRunner{nullptr};
         gf::terminal::bl::GitCatalogService* m_catalogService{nullptr};
         gf::git::ports::IGitCommandExecutor* m_gitExecutor{nullptr};
+        gf::terminal::ports::ITerminalHistoryStore* m_historyStore{nullptr};
+        bool m_historyPersistenceEnabled = true;
+        int m_historyMaxEntries = 10'000; // matches the settings default; 0 = unlimited
 
         TerminalCompletionListModel m_completionModel;
         TerminalOutputListModel m_emptyOutputModel;
@@ -239,6 +281,15 @@ namespace gf::desktop
 
         bool m_isVisible = false;
         bool m_isMaximized = false;
+
+        // Terminal preferences (applySettings); the defaults match the settings' defaults
+        QString m_preferredShellId;
+        int m_fontSize = gf::settings::bo::kDefaultTerminalFontSize;
+        bool m_pagerEnabled = true;
+        int m_pagerThreshold = gf::settings::bo::kDefaultTerminalPagerThreshold;
+        int m_scrollbackLines = gf::settings::bo::kDefaultTerminalScrollbackLines;
+        bool m_inlineSuggestions = true;
+        bool m_smartEnter = true;
         int m_nextTabId = 1;
 
         // Autocomplete state

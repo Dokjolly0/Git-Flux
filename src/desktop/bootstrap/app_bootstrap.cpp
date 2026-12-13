@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/viewmodels/terminal_startup.hpp"
 #include "desktop/services/qt_path.hpp"
 
 #include "desktop/qml/flux_shortcut_catalog.hpp"
@@ -133,6 +134,8 @@ namespace gf::desktop
         m_groupStore = std::make_unique<infra::persistence::groups::SqliteGroupStore>(*m_connection);
         m_workspaceStore = std::make_unique<infra::persistence::workspaces::SqliteWorkspaceStore>(*m_connection);
         m_settingsStore = std::make_unique<infra::persistence::settings::SqliteSettingsStore>(*m_connection);
+        m_terminalHistoryStore =
+            std::make_unique<infra::persistence::terminal::SqliteTerminalHistoryStore>(*m_connection);
 
         m_repoService = std::make_unique<repositories::bl::RepositoryService>(*m_repoStore);
         m_groupService = std::make_unique<groups::bl::GroupService>(*m_groupStore, *m_repoStore);
@@ -185,8 +188,16 @@ namespace gf::desktop
         m_terminalVm = std::make_unique<TerminalSessionViewModel>(
             m_terminalProcessRunner.get(),
             m_gitCatalogService.get(),
-            m_gitExecutor.get()
+            m_gitExecutor.get(),
+            m_terminalHistoryStore.get()
         );
+        m_terminalVm->applySettings(m_settingsVm->terminalSettings());
+        QObject::connect(m_settingsVm.get(), &SettingsViewModel::terminalSettingsChanged, m_terminalVm.get(),
+                         [vm = m_terminalVm.get(), settings = m_settingsVm.get()]
+                         {
+                             vm->applySettings(settings->terminalSettings());
+                         });
+        setUpTerminalStartup(*m_terminalVm, *m_sessionLayoutVm, m_settingsVm->terminalSettings().startupMode);
         m_terminalVm->warmUpCatalog();
         m_workspaceSessionVm = std::make_unique<WorkspaceSessionViewModel>(
             *m_repoService,
@@ -457,6 +468,11 @@ namespace gf::desktop
     SettingsViewModel& AppBootstrap::settingsViewModel() noexcept
     {
         return *m_settingsVm;
+    }
+
+    TerminalSessionViewModel& AppBootstrap::terminalViewModel() noexcept
+    {
+        return *m_terminalVm;
     }
 
     PluginsViewModel& AppBootstrap::pluginsViewModel() noexcept

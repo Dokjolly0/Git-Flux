@@ -132,6 +132,12 @@ build_preset() {
 
     if [[ "${target_preset}" == "linux-qt-release" ]]; then
         build_dir="build/qt-linux"
+        # The preset takes Qt from QT_ROOT_DIR: the version in .qt-version, never the distro's
+        if [[ -z "${QT_ROOT_DIR:-}" ]]; then
+            echo -e "${RED}✖ QT_ROOT_DIR is not set. Install the project's Qt ($(tr -d '[:space:]' < "${ROOT_DIR}/.qt-version")) with${NC}" >&2
+            echo -e "${RED}  scripts/linux/install_qt.sh, then export the QT_ROOT_DIR it prints.${NC}" >&2
+            exit 1
+        fi
     elif [[ "${target_preset}" == "linux-core-release" ]]; then
         build_dir="build/core-linux"
     fi

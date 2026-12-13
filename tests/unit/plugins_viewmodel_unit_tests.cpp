@@ -21,6 +21,7 @@
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "infrastructure/process/native_external_process_runner.hpp"
 #include "support/fake_settings_store.hpp"
+#include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <optional>
@@ -29,6 +30,10 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QHash>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickWindow>
 #include <QTranslator>
 #include <QUrl>
 
@@ -401,21 +406,100 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
 
         REQUIRE(manager.recordManagedInstall(kGitleaksPluginId, "8.30.1", fakeBin).has_value());
         runner.jsonOutput = R"([
-            {"RuleID":"aws-key","Description":"AWS Access Key","File":"app/env.txt","StartLine":4,"EndLine":4,"Secret":"AKIA1234567890ABCDEF","Commit":"1234567890abcdef","Author":"Bob","Date":"2026-12-08","Entropy":3.9}
+            {"RuleID":"aws-key","Description":"AWS Access Key","File":"app/env.txt","StartLine":4,"EndLine":4,"Secret":"AKIA1234567890ABCDEF","Match":"ACCESS_KEY=AKIA1234567890ABCDEF","Commit":"1234567890abcdef","Author":"Bob","Date":"2026-12-08","Entropy":3.9}
         ])";
+
+        vm.prepareRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
+        CHECK_FALSE(vm.isScanning());
+        CHECK_FALSE(vm.hasReport());
+        CHECK(vm.repositoryName() == QStringLiteral("DemoRepo"));
+        CHECK(vm.respectGitIgnore());
+        CHECK(vm.historyCommitLimit() == 500);
+        CHECK(vm.maxTargetMegabytes() == 5);
+        CHECK(vm.timeoutSeconds() == 300);
 
         vm.scanRepository(pathToQString(tmp.root), QStringLiteral("DemoRepo"));
         REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isScanning(); }));
+        INFO("SecretScanViewModel error: " << vm.errorMessage().toStdString());
         REQUIRE(vm.hasReport());
         CHECK(vm.totalFindings() == 1);
         CHECK(vm.affectedFiles() == 1);
         REQUIRE(vm.findings().size() == 1);
-        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("ruleId")).toString() == QStringLiteral("aws-key"));
+        const auto finding = vm.findings().at(0).toMap();
+        CHECK(finding.value(QStringLiteral("ruleId")).toString() == QStringLiteral("aws-key"));
+        CHECK(finding.value(QStringLiteral("matchedText")).toString() == QStringLiteral("ACCESS_KEY=REDACTED"));
+        CHECK(finding.value(QStringLiteral("commit")).toString() == QStringLiteral("1234567890abcdef"));
+
+        {
+            QQmlEngine engine;
+            engine.rootContext()->setContextProperty(QStringLiteral("testVm"), &vm);
+            QQmlComponent component(&engine);
+            component.setData(R"qml(
+                import QtQuick
+                import QtQuick.Window
+                import "views" as V
+                Window {
+                    width: 1024; height: 768; visible: true
+                    V.SecretScanModal { secretScanVm: testVm; Component.onCompleted: open() }
+                }
+            )qml", QUrl::fromLocalFile(pathToQString(gf::tests::mainQmlPath())));
+            INFO(component.errorString().toStdString());
+            std::unique_ptr<QObject> window(component.create());
+            auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+            REQUIRE(quickWindow != nullptr);
+            REQUIRE(QTest::qWaitForWindowExposed(quickWindow));
+            QQuickItem* inspect = nullptr;
+            REQUIRE(gf::tests::waitUntil([&] {
+                inspect = gf::tests::findItemByName(quickWindow->contentItem(), QStringLiteral("inspectSecretFindingButton"));
+                return inspect && inspect->isVisible() && inspect->width() > 0;
+            }));
+            const auto click = inspect->mapToScene(QPointF(inspect->width() / 2, inspect->height() / 2)).toPoint();
+            QTest::mouseClick(quickWindow, Qt::LeftButton, {}, click);
+
+            const auto item = [&](const char* name) {
+                return gf::tests::findItemByName(quickWindow->contentItem(), QString::fromLatin1(name));
+            };
+            const QQuickItem* excerpt = nullptr;
+            REQUIRE(gf::tests::waitUntil([&] {
+                excerpt = item("secretFindingExcerpt");
+                return excerpt && excerpt->isVisible();
+            }));
+            CHECK(excerpt->property("text").toString() == QStringLiteral("ACCESS_KEY=REDACTED"));
+            REQUIRE(item("secretFindingLocation"));
+            CHECK(item("secretFindingLocation")->property("text").toString() == QStringLiteral("app/env.txt:4"));
+            REQUIRE(item("secretFindingCommit"));
+            CHECK(item("secretFindingCommit")->property("text").toString()
+                  == QStringLiteral("Commit 1234567890abcdef"));
+        }
 
         vm.setFilterText(QStringLiteral("nomatch"));
         CHECK(vm.findings().isEmpty());
         vm.setFilterText(QStringLiteral("env.txt"));
         CHECK(vm.findings().size() == 1);
+
+        // Switching scope clears stale report without auto-launching a scan
+        vm.setScope(QStringLiteral("git_history"));
+        CHECK_FALSE(vm.isScanning());
+        CHECK_FALSE(vm.hasReport());
+        vm.setHistoryCommitLimit(200);
+        CHECK(vm.historyCommitLimit() == 200);
+        vm.setMaxTargetMegabytes(20);
+        CHECK(vm.maxTargetMegabytes() == 20);
+        vm.setTimeoutSeconds(600);
+        CHECK(vm.timeoutSeconds() == 600);
+        vm.setRespectGitIgnore(false);
+        CHECK_FALSE(vm.respectGitIgnore());
+
+        vm.setRedactSecrets(false);
+        vm.refresh();
+        REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isScanning(); }));
+        REQUIRE(vm.hasReport());
+        REQUIRE(vm.findings().size() == 1);
+        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("matchedText")).toString()
+              == QStringLiteral("ACCESS_KEY=AKIA1234567890ABCDEF"));
+        vm.setRedactSecrets(true);
+        CHECK_FALSE(vm.hasReport());
+        CHECK(vm.findings().isEmpty());
     }
 
     // 2. ChangelogViewModel (git-cliff)

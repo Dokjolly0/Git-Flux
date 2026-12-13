@@ -25,14 +25,6 @@ namespace gf::tests
         static char appName[] = "gf_viewmodels_tests";
         static char* argv[] = {appName, nullptr};
 
-        if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH") && std::filesystem::exists("C:/Qt/6.6.2/msvc2019_64/plugins"))
-        {
-            qputenv("QT_PLUGIN_PATH", "C:/Qt/6.6.2/msvc2019_64/plugins");
-        }
-        if (qEnvironmentVariableIsEmpty("QML2_IMPORT_PATH") && std::filesystem::exists("C:/Qt/6.6.2/msvc2019_64/qml"))
-        {
-            qputenv("QML2_IMPORT_PATH", "C:/Qt/6.6.2/msvc2019_64/qml");
-        }
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         {
             qputenv("QT_QPA_PLATFORM", "offscreen");

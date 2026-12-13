@@ -109,6 +109,27 @@ namespace gf::desktop
             return clean(a) == clean(b);
         }
 
+        void configureProcessAllocator() noexcept
+        {
+#if defined(__GLIBC__)
+            // Limit glibc per-thread malloc arenas (default is 8 * CPU cores, creating dozens of
+            // 64 MB arena slabs across worker threads) and disable unbounded dynamic M_MMAP_THRESHOLD
+            // growth so large temporary buffers (git diffs, plugin JSON) return to the OS via munmap.
+            (void)::mallopt(M_ARENA_MAX, 2);
+            (void)::mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+#endif
+        }
+
+        void trimHeap() noexcept
+        {
+#ifdef _WIN32
+            (void)_heapmin();
+            (void)HeapCompact(GetProcessHeap(), 0);
+#elif defined(__GLIBC__)
+            (void)::malloc_trim(0);
+#endif
+        }
+
         void reclaimMemory()
         {
             QPixmapCache::clear();
@@ -125,12 +146,7 @@ namespace gf::desktop
                     }
                 }
             }
-#ifdef _WIN32
-            (void)_heapmin();
-            (void)HeapCompact(GetProcessHeap(), 0);
-#elif defined(__GLIBC__)
-            (void)malloc_trim(0);
-#endif
+            trimHeap();
         }
 
     } // namespace ui_utils

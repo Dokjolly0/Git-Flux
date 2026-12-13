@@ -14,6 +14,7 @@ namespace gf::plugins::bl
             if (!reader.consume('{')) return PluginJsonReader::fail("Expected JSON object in Gitleaks report.");
 
             bo::SecretFinding f;
+            std::string secret;
             reader.skipWhitespace();
             if (reader.consume('}')) return f;
 
@@ -57,7 +58,13 @@ namespace gf::plugins::bl
                 {
                     auto v = reader.parseString();
                     if (!v) return std::unexpected(v.error());
-                    f.secretPreview = maskSecrets ? GitleaksJsonParser::maskSecret(*v) : std::move(*v);
+                    secret = std::move(*v);
+                }
+                else if (*key == "Match")
+                {
+                    auto v = reader.parseString();
+                    if (!v) return std::unexpected(v.error());
+                    f.matchedText = std::move(*v);
                 }
                 else if (*key == "Commit")
                 {
@@ -92,6 +99,27 @@ namespace gf::plugins::bl
                 if (reader.consume(',')) continue;
                 if (reader.consume('}')) break;
                 return PluginJsonReader::fail("Expected ',' or '}' in Gitleaks finding object.");
+            }
+            if (!maskSecrets)
+            {
+                f.secretPreview = std::move(secret);
+                return f;
+            }
+
+            f.secretPreview = GitleaksJsonParser::maskSecret(secret);
+            constexpr std::string_view redacted = "REDACTED";
+            auto position = secret.empty() ? std::string::npos : f.matchedText.find(secret);
+            if (position == std::string::npos)
+            {
+                f.matchedText.clear();
+            }
+            else if (secret != redacted)
+            {
+                do
+                {
+                    f.matchedText.replace(position, secret.size(), redacted);
+                    position = f.matchedText.find(secret, position + redacted.size());
+                } while (position != std::string::npos);
             }
             return f;
         }

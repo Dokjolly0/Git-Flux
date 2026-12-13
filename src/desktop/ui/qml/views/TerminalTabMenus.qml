@@ -87,6 +87,15 @@ Item {
         FluxMenuSeparator {}
 
         FluxMenuItem {
+            objectName: "tabMenuClearHistoryItem"
+            iconName: "eraser"
+            text: qsTr("Clear repository history")
+            font.pixelSize: 11
+            enabled: menusRoot.terminalVm !== null
+            onClicked: menusRoot.terminalVm.clearActiveRepoHistory()
+        }
+
+        FluxMenuItem {
             objectName: "tabMenuCloseItem"
             iconName: "close"
             text: qsTr("Close tab")

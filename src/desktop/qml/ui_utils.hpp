@@ -26,6 +26,11 @@ namespace gf::desktop
         [[nodiscard]] int resolveStashIndex(const QString& selector);
         /// Same branch, ignoring an "origin/" prefix on either side.
         [[nodiscard]] bool isSameBranchRef(const QString& a, const QString& b);
+        /// Configures the OS heap allocator early at startup (on glibc/Linux: caps per-thread arenas
+        /// and keeps M_MMAP_THRESHOLD bounded so large temporary buffers are returned to the kernel).
+        void configureProcessAllocator() noexcept;
+        /// Returns freed heap pages to the OS allocator without flushing GPU/scene-graph resources.
+        void trimHeap() noexcept;
         /// Clears Qt's pixmap cache, releases the scene graph caches of every Qt Quick window and
         /// returns freed heap pages to the OS allocator.
         void reclaimMemory();

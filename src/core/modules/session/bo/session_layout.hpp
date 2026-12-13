@@ -68,6 +68,9 @@ namespace gf::session::bo
         int terminalHeight = kDefaultTerminalHeight;
         int diffSidebarWidth = kAutoDiffSidebarWidth;
         int diffSidebarListPermille = kDefaultDiffSidebarListPermille;
+        // Terminal dock at the last exit: reopened as it was when the terminal startup preference says so
+        bool terminalVisible = false;
+        bool terminalMaximized = false;
 
         bool operator==(const SessionLayout&) const = default;
     };

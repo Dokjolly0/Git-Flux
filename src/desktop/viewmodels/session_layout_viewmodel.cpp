@@ -173,6 +173,18 @@ namespace gf::desktop
         scheduleSave();
     }
 
+    void SessionLayoutViewModel::setTerminalState(const bool visible, const bool maximized)
+    {
+        if (visible == m_layout.terminalVisible && maximized == m_layout.terminalMaximized)
+        {
+            return;
+        }
+        m_layout.terminalVisible = visible;
+        m_layout.terminalMaximized = maximized;
+        m_dirty = true;
+        scheduleSave();
+    }
+
     void SessionLayoutViewModel::scheduleSave()
     {
         // Restarted on each change: a drag or a resize is written once, when it stops

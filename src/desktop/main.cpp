@@ -1,4 +1,5 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/qml/ui_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
 #include <QCommandLineOption>
@@ -247,6 +248,8 @@ namespace
 
 int main(int argc, char* argv[])
 {
+    gf::desktop::ui_utils::configureProcessAllocator();
+
     QElapsedTimer startupTimer;
     startupTimer.start();
 

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import "../themes"
 
 // Application settings: a sidebar of areas and one page per area. To add an area, create a
-// Settings<Name>Page.qml, append it to `areas` and to the StackLayout below (same order).
+// Settings<Name>Page.qml, add it to `areas` and to the page Loader's switch below (by area id).
 Dialog {
     id: root
 
@@ -21,11 +21,12 @@ Dialog {
         { id: "general", iconName: "settings", title: qsTr("General") },
         { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
         { id: "commits", iconName: "commit", title: qsTr("Commits") },
+        { id: "terminal", iconName: "terminal", title: qsTr("Terminal") },
         { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
         { id: "plugins", iconName: "grid", title: qsTr("Plugins") }
     ]
 
-    // Opens the modal on an area ("general", "appearance", "commits", "shortcuts", "plugins")
+    // Opens the modal on an area ("general", "appearance", "commits", "terminal", "shortcuts", "plugins")
     function openArea(areaId) {
         const index = root.areas.findIndex(function (area) { return area.id === areaId; });
         if (index >= 0) root.currentArea = index;
@@ -60,6 +61,11 @@ Dialog {
     Component {
         id: commitsPageComponent
         SettingsCommitsPage { settingsVm: root.settingsVm }
+    }
+
+    Component {
+        id: terminalPageComponent
+        SettingsTerminalPage { settingsVm: root.settingsVm }
     }
 
     Component {
@@ -134,18 +140,19 @@ Dialog {
 
                         Loader {
                             id: pageLoader
-                            readonly property bool scrollsItself: root.currentArea === 3 || root.currentArea === 4
+                            readonly property string areaId: root.areas[root.currentArea] ? root.areas[root.currentArea].id : ""
+                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins"
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)
                             onSourceComponentChanged: pageFlick.contentY = 0
                             sourceComponent: {
-                                switch (root.currentArea) {
-                                case 0: return generalPageComponent;
-                                case 1: return appearancePageComponent;
-                                case 2: return commitsPageComponent;
-                                case 3: return shortcutsPageComponent;
-                                case 4: return pluginsPageComponent;
+                                switch (areaId) {
+                                case "appearance": return appearancePageComponent;
+                                case "commits": return commitsPageComponent;
+                                case "terminal": return terminalPageComponent;
+                                case "shortcuts": return shortcutsPageComponent;
+                                case "plugins": return pluginsPageComponent;
                                 default: return generalPageComponent;
                                 }
                             }

@@ -153,6 +153,18 @@ function Build-Preset {
         default        { "build/$TargetPreset" }
     }
 
+    if ($TargetPreset -eq "qt-release" -and -not $env:QT_ROOT_DIR) {
+        # The preset takes Qt from QT_ROOT_DIR: the version in .qt-version
+        $QtVersion = (Get-Content (Join-Path $RootDir ".qt-version") -Raw).Trim()
+        $DefaultQt = "C:\Qt\$QtVersion\msvc2022_64"
+        if (-not (Test-Path $DefaultQt)) {
+            Write-Host "✖ Qt $QtVersion not found. Install it (msvc2022_64) with the Qt installer or aqtinstall," -ForegroundColor Red
+            Write-Host "  then set QT_ROOT_DIR to its folder." -ForegroundColor Red
+            exit 1
+        }
+        $env:QT_ROOT_DIR = $DefaultQt
+    }
+
     Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Blue
     Write-Host "▶ Starting build for preset: $TargetPreset" -ForegroundColor Cyan
     Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Blue

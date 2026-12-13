@@ -68,6 +68,10 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSidebarOnRight(bool onRight) const;
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
+
+        /// Every terminal preference at once; numbers are clamped to their limits and only the values that
+        /// differ from the stored ones are written.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setTerminal(const bo::TerminalSettings& terminal) const;
         /// Clamped to [kMinTabNumberDelayMs, kMaxTabNumberDelayMs].
         [[nodiscard]] std::expected<void, SettingsServiceError> setTabNumberDelayMs(int ms) const;
 

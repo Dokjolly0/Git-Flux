@@ -11,6 +11,7 @@
 #include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -66,6 +67,12 @@ TEST_CASE("NativeTerminalProcessRunner streams Git and shell output in target wo
 
     gf::infra::terminal::NativeTerminalProcessRunner runner(gitExe);
     REQUIRE_FALSE(runner.availableShells().empty());
+    // Tabs and the default shell setting refer to a shell by id: each one is listed once
+    std::set<std::string> shellIds;
+    for (const auto& shell : runner.availableShells())
+    {
+        CHECK(shellIds.insert(shell.id).second);
+    }
 
     const auto workDir = std::filesystem::current_path();
 

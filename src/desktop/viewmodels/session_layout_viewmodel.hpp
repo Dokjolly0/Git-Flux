@@ -60,6 +60,9 @@ namespace gf::desktop
         [[nodiscard]] bool windowMaximized() const noexcept { return m_layout.window.maximized; }
         [[nodiscard]] int inspectorWidth() const noexcept { return m_layout.inspectorWidth; }
         [[nodiscard]] int terminalHeight() const noexcept { return m_layout.terminalHeight; }
+        /// Whether the terminal dock was open (and maximized) when last saved.
+        [[nodiscard]] bool terminalVisible() const noexcept { return m_layout.terminalVisible; }
+        [[nodiscard]] bool terminalMaximized() const noexcept { return m_layout.terminalMaximized; }
         [[nodiscard]] int diffSidebarWidth() const noexcept { return m_layout.diffSidebarWidth; }
         [[nodiscard]] int diffSidebarListPermille() const noexcept { return m_layout.diffSidebarListPermille; }
 
@@ -69,6 +72,8 @@ namespace gf::desktop
         Q_INVOKABLE void setWindowMaximized(bool maximized);
         Q_INVOKABLE void setInspectorWidth(qreal width);
         Q_INVOKABLE void setTerminalHeight(qreal height);
+        /// Records whether the terminal dock is open and maximized, for the "as at the last exit" startup.
+        void setTerminalState(bool visible, bool maximized);
         Q_INVOKABLE void setDiffSidebarWidth(qreal width);
         /// `listHeight` out of `totalHeight` (the sidebar): stored as a clamped share.
         Q_INVOKABLE void setDiffSidebarListHeight(qreal listHeight, qreal totalHeight);

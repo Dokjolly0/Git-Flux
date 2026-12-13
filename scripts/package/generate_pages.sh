@@ -136,6 +136,12 @@ case "${DISTRO_ID}" in
         echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via RPM!${RESET}"
         ;;
 
+    opensuse*|sles)
+        echo -e "${YELLOW}▶ Detected openSUSE (${DISTRO_ID}). Installing RPM...${RESET}"
+        zypper --non-interactive install --allow-unsigned-rpm "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm"
+        echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed via Zypper!${RESET}"
+        ;;
+
     arch|manjaro|endeavouros)
         echo -e "${YELLOW}▶ Detected Arch Linux family (${DISTRO_ID}). Installing Arch package...${RESET}"
         pacman -U --noconfirm "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1-x86_64.pkg.tar.zst"
@@ -152,9 +158,13 @@ case "${DISTRO_ID}" in
             apt-get install -y git-flux
             echo -e "${GREEN}${BOLD}✔ Git Flux successfully installed!${RESET}"
         else
-            echo -e "${RED}✖ Unsupported distribution: ${DISTRO_ID}. Please download the portable tarball from:${RESET}"
-            echo -e "  https://github.com/Dokjolly0/Git-Flux/releases/latest"
-            exit 1
+            # Any other distribution with glibc >= 2.39: the AppImage carries everything it needs
+            echo -e "${YELLOW}▶ ${DISTRO_ID}: no native package, installing the AppImage in /opt/git-flux...${RESET}"
+            mkdir -p /opt/git-flux
+            curl -fL -o /opt/git-flux/git-flux.AppImage "https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-x86_64.AppImage"
+            chmod 755 /opt/git-flux/git-flux.AppImage
+            ln -sf /opt/git-flux/git-flux.AppImage /usr/local/bin/git_flux
+            echo -e "${GREEN}${BOLD}✔ Git Flux installed as an AppImage (needs FUSE; without it, run it with --appimage-extract-and-run)${RESET}"
         fi
         ;;
 esac
@@ -328,7 +338,7 @@ cat <<'EOF' > "${PUBLIC_DIR}/index.html"
     <header>
       <img src="https://raw.githubusercontent.com/Dokjolly0/Git-Flux/main/assets/logo.png" alt="Git Flux Logo" class="logo">
       <h1>Git Flux</h1>
-      <p class="lead">Modern local-first desktop Git client engineered in C++23 and Qt Quick 6</p>
+      <p class="lead">Modern local-first desktop Git client engineered in C++23 and Qt Quick</p>
       <span class="badge">Official Linux Distribution Repository</span>
     </header>
 
@@ -363,8 +373,10 @@ sudo apt update &amp;&amp; sudo apt install -y git-flux
     <!-- 3. Fedora, RHEL & Arch -->
     <div class="card">
       <h2>📦 Other Linux Distributions &amp; Direct Downloads</h2>
+      <p style="color: var(--text-muted); font-size: 0.95rem;">Every Linux package includes its own Qt and runs on glibc 2.39 or newer: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch Linux and openSUSE Tumbleweed.</p>
       <div class="links-grid">
-        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm">Fedora / RHEL (.rpm)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-x86_64.AppImage">Any distribution (.AppImage)</a>
+        <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1.x86_64.rpm">Fedora / openSUSE (.rpm)</a>
         <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-1-x86_64.pkg.tar.zst">Arch Linux (.pkg.tar.zst)</a>
         <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-linux-x86_64.tar.gz">Portable Linux (.tar.gz)</a>
         <a class="btn" href="https://github.com/Dokjolly0/Git-Flux/releases/download/v@@GF_VERSION@@/git-flux-@@GF_VERSION@@-windows-x64.zip">Windows x64 (.zip)</a>

@@ -58,27 +58,63 @@ Rectangle {
     signal settingsRequested()
     signal openPluginSettingsRequested()
 
+    function unloadLazyModal(loader) {
+        Qt.callLater(function () {
+            if (loader && loader.active && (!loader.item || !loader.item.opened)) {
+                loader.active = false;
+                modalMemoryReclaimTimer.restart();
+            }
+        });
+    }
+
+    function openBranchModal() {
+        branchModalLoader.active = true;
+        if (branchModalLoader.item) branchModalLoader.item.open();
+    }
+
+    function openStashModal() {
+        stashModalLoader.active = true;
+        if (stashModalLoader.item) stashModalLoader.item.open();
+    }
+
+    function openConflictModal() {
+        conflictModalLoader.active = true;
+        if (conflictModalLoader.item) conflictModalLoader.item.open();
+    }
+
     function openCodeStats() {
         if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
-            codeStatsModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            codeStatsModalLoader.active = true;
+            if (codeStatsModalLoader.item) {
+                codeStatsModalLoader.item.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            }
         }
     }
 
     function openSecretScan() {
         if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
-            secretScanModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            secretScanModalLoader.active = true;
+            if (secretScanModalLoader.item) {
+                secretScanModalLoader.item.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            }
         }
     }
 
     function openChangelog() {
         if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
-            changelogModal.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            changelogModalLoader.active = true;
+            if (changelogModalLoader.item) {
+                changelogModalLoader.item.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            }
         }
     }
 
     function openCodeSearch() {
         if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
-            codeSearchModal.openSearch();
+            codeSearchModalLoader.active = true;
+            if (codeSearchModalLoader.item) {
+                codeSearchModalLoader.item.openSearch();
+            }
         }
     }
 
@@ -280,7 +316,7 @@ Rectangle {
                         if (root.sessionVm && root.sessionVm.stashManager) {
                             root.sessionVm.stashManager.refresh();
                         }
-                        stashModal.open();
+                        root.openStashModal();
                     }
 
                     FluxMenuItem {
@@ -301,7 +337,7 @@ Rectangle {
                             if (root.sessionVm && root.sessionVm.stashManager) {
                                 root.sessionVm.stashManager.refresh();
                             }
-                            stashModal.open();
+                            root.openStashModal();
                         }
                     }
                     FluxMenuSeparator {}
@@ -313,7 +349,7 @@ Rectangle {
                             if (root.sessionVm && root.sessionVm.stashManager) {
                                 root.sessionVm.stashManager.refresh();
                             }
-                            stashModal.open();
+                            root.openStashModal();
                         }
                     }
                 }
@@ -361,7 +397,7 @@ Rectangle {
                             if (root.sessionVm && root.sessionVm.stashManager) {
                                 root.sessionVm.stashManager.refresh();
                             }
-                            stashModal.open();
+                            root.openStashModal();
                         }
                     }
                 }
@@ -487,7 +523,7 @@ Rectangle {
                     text: qsTr("Branch & Sync...")
                     textColor: root.theme.textSecondary
                     onClicked: {
-                        branchModal.open();
+                        root.openBranchModal();
                     }
                 }
 
@@ -711,14 +747,14 @@ Rectangle {
             }
             onConflictResolveRequested: function (filePath) {
                 if (root.sessionVm && root.sessionVm.openConflictResolver(filePath)) {
-                    conflictModal.open();
+                    root.openConflictModal();
                 }
             }
             onCreateWorktreeRequested: function (target) {
                 createWorktreeModal.openWithTarget(target);
             }
             onStashModalRequested: function () {
-                stashModal.open();
+                root.openStashModal();
             }
         }
     }
@@ -752,19 +788,47 @@ Rectangle {
         branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
     }
 
-    BranchManagerModal {
-        id: branchModal
-        branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
+    Timer {
+        id: modalMemoryReclaimTimer
+        interval: 200
+        repeat: false
+        onTriggered: {
+            gc();
+            UiUtils.reclaimMemory();
+        }
     }
 
-    StashManagerModal {
-        id: stashModal
-        stashManager: (root.sessionVm && root.sessionVm.stashManager) ? root.sessionVm.stashManager : null
+    Loader {
+        id: branchModalLoader
+        active: false
+        sourceComponent: Component {
+            BranchManagerModal {
+                branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
+                onClosed: root.unloadLazyModal(branchModalLoader)
+            }
+        }
     }
 
-    ConflictResolverModal {
-        id: conflictModal
-        conflictResolver: (root.sessionVm && root.sessionVm.conflictResolver) ? root.sessionVm.conflictResolver : null
+    Loader {
+        id: stashModalLoader
+        active: false
+        sourceComponent: Component {
+            StashManagerModal {
+                stashManager: (root.sessionVm && root.sessionVm.stashManager) ? root.sessionVm.stashManager : null
+                onClosed: root.unloadLazyModal(stashModalLoader)
+            }
+        }
+    }
+
+    Loader {
+        id: conflictModalLoader
+        active: false
+        sourceComponent: Component {
+            ConflictResolverModal {
+                conflictResolver: (root.sessionVm && root.sessionVm.conflictResolver) ? root.sessionVm.conflictResolver : null
+                onClosed: root.unloadLazyModal(conflictModalLoader)
+            }
+        }
     }
 
     BatchProgressModal {
@@ -777,33 +841,57 @@ Rectangle {
         branchManager: (root.sessionVm && root.sessionVm.branchManager) ? root.sessionVm.branchManager : null
     }
 
-    CodeStatsModal {
-        id: codeStatsModal
-        objectName: "codeStatsModal"
-        codeStatsVm: root.codeStatsVm
-        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    Loader {
+        id: codeStatsModalLoader
+        active: false
+        sourceComponent: Component {
+            CodeStatsModal {
+                objectName: "codeStatsModal"
+                codeStatsVm: root.codeStatsVm
+                onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onClosed: root.unloadLazyModal(codeStatsModalLoader)
+            }
+        }
     }
 
-    SecretScanModal {
-        id: secretScanModal
-        objectName: "secretScanModal"
-        secretScanVm: root.secretScanVm
-        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    Loader {
+        id: secretScanModalLoader
+        active: false
+        sourceComponent: Component {
+            SecretScanModal {
+                objectName: "secretScanModal"
+                secretScanVm: root.secretScanVm
+                onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onClosed: root.unloadLazyModal(secretScanModalLoader)
+            }
+        }
     }
 
-    ChangelogModal {
-        id: changelogModal
-        objectName: "changelogModal"
-        changelogVm: root.changelogVm
-        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    Loader {
+        id: changelogModalLoader
+        active: false
+        sourceComponent: Component {
+            ChangelogModal {
+                objectName: "changelogModal"
+                changelogVm: root.changelogVm
+                onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onClosed: root.unloadLazyModal(changelogModalLoader)
+            }
+        }
     }
 
-    CodeSearchModal {
-        id: codeSearchModal
-        objectName: "codeSearchModal"
-        codeSearchVm: root.codeSearchVm
-        sessionVm: root.sessionVm
-        onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+    Loader {
+        id: codeSearchModalLoader
+        active: false
+        sourceComponent: Component {
+            CodeSearchModal {
+                objectName: "codeSearchModal"
+                codeSearchVm: root.codeSearchVm
+                sessionVm: root.sessionVm
+                onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onClosed: root.unloadLazyModal(codeSearchModalLoader)
+            }
+        }
     }
 
     Connections {

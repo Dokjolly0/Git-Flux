@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/qml/ui_utils.hpp"
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
@@ -8,16 +9,30 @@
 #include <QSet>
 #include <QVariantMap>
 
+#include <algorithm>
+
 namespace gf::desktop
 {
     SecretScanViewModel::SecretScanViewModel(plugins::bl::SecretScanService& secretScanService, QObject* parent)
         : QObject(parent)
         , m_secretScanService(secretScanService)
     {
+        m_elapsedTimer.setInterval(250);
+        connect(&m_elapsedTimer, &QTimer::timeout, this, [this]()
+        {
+            if (!m_isScanning)
+            {
+                m_elapsedTimer.stop();
+                return;
+            }
+            m_liveElapsedMs = m_scanClock.elapsed();
+            emit progressChanged();
+        });
     }
 
     SecretScanViewModel::~SecretScanViewModel()
     {
+        m_elapsedTimer.stop();
         stopWorker();
     }
 
@@ -31,13 +46,8 @@ namespace gf::desktop
         }
     }
 
-    void SecretScanViewModel::scanRepository(const QString& repoPath, const QString& repoName)
+    void SecretScanViewModel::clearReportState()
     {
-        stopWorker();
-
-        m_repositoryPath = repoPath;
-        m_repositoryName = repoName;
-        m_isScanning = true;
         m_errorMessage.clear();
         m_missingBinaryError = false;
         m_report.reset();
@@ -46,7 +56,43 @@ namespace gf::desktop
         m_affectedFiles = 0;
         m_elapsedMs = 0;
         m_providerVersion.clear();
+    }
+
+    void SecretScanViewModel::prepareRepository(const QString& repoPath, const QString& repoName)
+    {
+        stopWorker();
+        m_elapsedTimer.stop();
+
+        const bool repoChanged = (m_repositoryPath != repoPath);
+        m_repositoryPath = repoPath;
+        m_repositoryName = repoName;
+        m_isScanning = false;
+        m_liveElapsedMs = 0;
+        m_progressMessage.clear();
+
+        if (repoChanged || !m_errorMessage.isEmpty())
+        {
+            clearReportState();
+        }
         emit stateChanged();
+        emit progressChanged();
+        emit viewDataChanged();
+    }
+
+    void SecretScanViewModel::scanRepository(const QString& repoPath, const QString& repoName)
+    {
+        stopWorker();
+
+        m_repositoryPath = repoPath;
+        m_repositoryName = repoName;
+        m_isScanning = true;
+        clearReportState();
+        m_liveElapsedMs = 0;
+        m_progressMessage = tr("Preparing Gitleaks scan...");
+        m_scanClock.start();
+        m_elapsedTimer.start();
+        emit stateChanged();
+        emit progressChanged();
         emit viewDataChanged();
 
         const auto fsRepoPath = qStringToPath(repoPath);
@@ -54,20 +100,49 @@ namespace gf::desktop
         opts.scope =
             plugins::bo::parseSecretScanScope(m_scope.toStdString()).value_or(plugins::bo::SecretScanScope::WorkingTree);
         opts.redactSecrets = m_redactSecrets;
+        opts.respectGitIgnore = m_respectGitIgnore;
+        opts.historyCommitLimit = m_historyCommitLimit;
+        opts.maxTargetMegabytes = m_maxTargetMegabytes;
+        opts.timeoutSeconds = m_timeoutSeconds;
 
         const std::uint64_t gen = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
         QPointer<SecretScanViewModel> self(this);
 
         m_workerThread = std::jthread([this, self, fsRepoPath, opts, gen](std::stop_token stopToken)
         {
-            auto result = m_secretScanService.scanRepository(fsRepoPath, opts, stopToken);
+            auto onProgress = [self, gen](const plugins::bo::SecretScanProgress& progress)
+            {
+                const QString msg = translateCoreMessage(progress.message);
+                QMetaObject::invokeMethod(
+                    self,
+                    [self, gen, msg]()
+                    {
+                        if (!self || !self->m_isScanning
+                            || self->m_generation.load(std::memory_order_acquire) != gen)
+                        {
+                            return;
+                        }
+                        if (self->m_progressMessage != msg)
+                        {
+                            self->m_progressMessage = msg;
+                            self->m_liveElapsedMs = self->m_scanClock.elapsed();
+                            emit self->progressChanged();
+                        }
+                    },
+                    Qt::QueuedConnection);
+            };
+
+            auto result = m_secretScanService.scanRepository(fsRepoPath, opts, stopToken, std::move(onProgress));
 
             QMetaObject::invokeMethod(
                 self,
                 [self, gen, result = std::move(result)]() mutable
                 {
                     if (!self || self->m_generation.load(std::memory_order_acquire) != gen) return;
+                    self->m_elapsedTimer.stop();
                     self->m_isScanning = false;
+                    self->m_liveElapsedMs = self->m_scanClock.elapsed();
+                    self->m_progressMessage.clear();
 
                     if (!result)
                     {
@@ -82,7 +157,9 @@ namespace gf::desktop
                                 result.error().code == plugins::bo::PluginErrorCode::BinaryNotFound
                                 || result.error().code == plugins::bo::PluginErrorCode::PluginDisabled;
                         }
+                        emit self->progressChanged();
                         emit self->stateChanged();
+                        ui_utils::trimHeap();
                         return;
                     }
 
@@ -98,7 +175,9 @@ namespace gf::desktop
                     }
                     self->m_affectedFiles = static_cast<int>(files.size());
                     self->rebuildFindings();
+                    emit self->progressChanged();
                     emit self->stateChanged();
+                    ui_utils::trimHeap();
                 },
                 Qt::QueuedConnection);
         });
@@ -115,9 +194,13 @@ namespace gf::desktop
     void SecretScanViewModel::cancel()
     {
         if (!m_isScanning) return;
+        m_elapsedTimer.stop();
         stopWorker();
         m_isScanning = false;
+        m_progressMessage.clear();
+        emit progressChanged();
         emit stateChanged();
+        ui_utils::trimHeap();
     }
 
     void SecretScanViewModel::setScope(const QString& scope)
@@ -128,16 +211,53 @@ namespace gf::desktop
             plugins::bo::toCode(*parsed).data(), static_cast<qsizetype>(plugins::bo::toCode(*parsed).size()));
         if (m_scope == canonical) return;
         m_scope = canonical;
+        // Clear any stale report from the previous scope so the user can review options before starting.
+        clearReportState();
         emit optionsChanged();
-        if (!m_repositoryPath.isEmpty()) refresh();
+        emit stateChanged();
+        emit viewDataChanged();
     }
 
     void SecretScanViewModel::setRedactSecrets(const bool redact)
     {
         if (m_redactSecrets == redact) return;
+        if (m_isScanning) cancel();
         m_redactSecrets = redact;
+        clearReportState();
         emit optionsChanged();
-        if (!m_repositoryPath.isEmpty()) refresh();
+        emit stateChanged();
+        emit viewDataChanged();
+    }
+
+    void SecretScanViewModel::setRespectGitIgnore(const bool respect)
+    {
+        if (m_respectGitIgnore == respect) return;
+        m_respectGitIgnore = respect;
+        emit optionsChanged();
+    }
+
+    void SecretScanViewModel::setHistoryCommitLimit(const int limit)
+    {
+        const int clamped = std::max(0, limit);
+        if (m_historyCommitLimit == clamped) return;
+        m_historyCommitLimit = clamped;
+        emit optionsChanged();
+    }
+
+    void SecretScanViewModel::setMaxTargetMegabytes(const int megabytes)
+    {
+        const int clamped = std::clamp(megabytes, 0, 500);
+        if (m_maxTargetMegabytes == clamped) return;
+        m_maxTargetMegabytes = clamped;
+        emit optionsChanged();
+    }
+
+    void SecretScanViewModel::setTimeoutSeconds(const int seconds)
+    {
+        const int clamped = std::clamp(seconds, 30, 1800);
+        if (m_timeoutSeconds == clamped) return;
+        m_timeoutSeconds = clamped;
+        emit optionsChanged();
     }
 
     void SecretScanViewModel::setFilterText(const QString& text)
@@ -175,8 +295,8 @@ namespace gf::desktop
             row[QStringLiteral("startLine")] = static_cast<qint64>(f.startLine);
             row[QStringLiteral("endLine")] = static_cast<qint64>(f.endLine);
             row[QStringLiteral("secretPreview")] = QString::fromStdString(f.secretPreview);
-            const QString fullCommit = QString::fromStdString(f.commit);
-            row[QStringLiteral("commit")] = fullCommit.size() > 8 ? fullCommit.left(8) : fullCommit;
+            row[QStringLiteral("matchedText")] = QString::fromStdString(f.matchedText);
+            row[QStringLiteral("commit")] = QString::fromStdString(f.commit);
             row[QStringLiteral("author")] = QString::fromStdString(f.author);
             row[QStringLiteral("date")] = QString::fromStdString(f.date);
             row[QStringLiteral("entropy")] = f.entropy;

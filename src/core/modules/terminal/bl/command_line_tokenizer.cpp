@@ -246,4 +246,56 @@ namespace gf::terminal::bl
         }
         return false;
     }
+
+    bool CommandLineTokenizer::needsContinuation(const std::string_view input, const bo::TerminalShellKind shell) noexcept
+    {
+        using bo::TerminalShellKind;
+        const bool isCmd = shell == TerminalShellKind::Cmd;
+        const bool isPowerShell = shell == TerminalShellKind::PowerShell;
+        const char escape = isCmd ? '^' : (isPowerShell ? '`' : '\\');
+
+        char quote = '\0';
+        bool escaped = false;
+        for (const char c : input)
+        {
+            if (escaped)
+            {
+                escaped = false;
+                continue;
+            }
+            if (quote == '\'')
+            {
+                // Single quotes take everything literally (POSIX and PowerShell)
+                if (c == '\'') quote = '\0';
+                continue;
+            }
+            if (quote == '"')
+            {
+                if (c == '"') quote = '\0';
+                else if (c == escape && !isCmd) escaped = true;
+                continue;
+            }
+            if (c == escape)
+            {
+                escaped = true;
+            }
+            else if (c == '"' || (c == '\'' && !isCmd))
+            {
+                quote = c;
+            }
+        }
+
+        // The last character escapes the line end
+        if (escaped) return true;
+        // cmd does not continue an open quote or a trailing operator on the next line
+        if (isCmd) return false;
+        if (quote != '\0') return true;
+
+        std::string_view rest = input;
+        while (!rest.empty() && (rest.back() == ' ' || rest.back() == '\t' || rest.back() == '\r' || rest.back() == '\n'))
+        {
+            rest.remove_suffix(1);
+        }
+        return rest.ends_with("&&") || rest.ends_with("||") || rest.ends_with('|');
+    }
 } // namespace gf::terminal::bl

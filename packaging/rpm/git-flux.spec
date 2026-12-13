@@ -1,5 +1,5 @@
 Name:           git-flux
-Version:        0.3.0
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        Git Flux — Modern local-first desktop Git client
 
@@ -10,13 +10,17 @@ Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  gcc-c++
 BuildRequires:  cmake >= 3.25
 BuildRequires:  ninja-build
-BuildRequires:  qt6-qtbase-devel
-BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtbase-devel >= 6.12
+BuildRequires:  qt6-qtdeclarative-devel >= 6.12
+BuildRequires:  qt6-qtsvg-devel >= 6.12
+BuildRequires:  qt6-qttools-devel >= 6.12
+BuildRequires:  openssl-devel
 BuildRequires:  sqlite-devel
 
 Requires:       git
-Requires:       qt6-qtbase
-Requires:       qt6-qtdeclarative
+Requires:       qt6-qtbase >= 6.12
+Requires:       qt6-qtdeclarative >= 6.12
+Requires:       qt6-qtsvg >= 6.12
 
 %description
 Git Flux is a high-performance, modern local-first Git client engineered in C++23
@@ -41,10 +45,14 @@ conflict resolution, stash management, and multi-repository workspaces.
 %{_bindir}/git_flux
 %{_datadir}/applications/git-flux.desktop
 %{_datadir}/icons/hicolor/256x256/apps/git-flux.png
+%{_datadir}/icons/hicolor/512x512/apps/git-flux.png
 %{_datadir}/pixmaps/git-flux.png
 %{_datadir}/metainfo/com.gitflux.GitFlux.metainfo.xml
 
 %changelog
+* Sat Dec 12 2026 GitFlux Team <support@gitflux.org> - 0.4.0-1
+- Qt 6.12 LTS, Linux packages with Qt bundled, terminal history and preferences, multi-line commands, Gitleaks scan options and finding inspection
+
 * Thu Dec 10 2026 GitFlux Team <support@gitflux.org> - 0.3.0-1
 - Add official curated plugins (Tokei, Gitleaks, git-cliff, ripgrep), terminal completion/PTY upgrades, line history, diff virtualization, audit hardening, and complete Italian localization
 

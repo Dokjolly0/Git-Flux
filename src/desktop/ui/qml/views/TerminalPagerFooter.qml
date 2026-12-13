@@ -49,7 +49,12 @@ Rectangle {
         }
 
         Text {
-            text: pagerFooter.terminalVm ? pagerFooter.terminalVm.pagerCommand : ""
+            // A multi-line command shows its first line
+            text: {
+                const command = pagerFooter.terminalVm ? pagerFooter.terminalVm.pagerCommand : "";
+                const lineEnd = command.indexOf("\n");
+                return lineEnd < 0 ? command : command.slice(0, lineEnd) + " …";
+            }
             color: pagerFooter.theme.textPrimary
             font.family: (typeof gfMonoFont !== "undefined") ? gfMonoFont : "monospace"
             font.pixelSize: 11

@@ -133,6 +133,21 @@ CREATE TABLE IF NOT EXISTS app_settings (
 );
 )";
 
+        constexpr std::string_view kMigrationV6Sql = R"(
+-- 12. Terminal command history (one row per distinct command per repository)
+CREATE TABLE IF NOT EXISTS terminal_history (
+    repository_id TEXT NOT NULL,
+    command TEXT NOT NULL,
+    working_dir TEXT NOT NULL DEFAULT '',
+    last_used_at_ms INTEGER NOT NULL,
+    use_count INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (repository_id, command),
+    FOREIGN KEY (repository_id) REFERENCES repositories(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_terminal_history_recent
+    ON terminal_history(repository_id, last_used_at_ms DESC);
+)";
+
         struct MigrationStep
         {
             int version;
@@ -140,12 +155,13 @@ CREATE TABLE IF NOT EXISTS app_settings (
         };
 
         // Ordered by version. Append new migrations here.
-        constexpr std::array<MigrationStep, 5> kMigrations{{
+        constexpr std::array<MigrationStep, 6> kMigrations{{
             {1, kMigrationV1Sql},
             {2, kMigrationV2Sql},
             {3, kMigrationV3Sql},
             {4, kMigrationV4Sql},
             {5, kMigrationV5Sql},
+            {6, kMigrationV6Sql},
         }};
 
         std::expected<void, SqliteError> applyMigrationStep(SqliteConnection& conn,

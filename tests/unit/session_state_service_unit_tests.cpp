@@ -94,7 +94,9 @@ TEST_CASE("SessionStateService saves the layout and clamps the panel sizes", "[u
         .inspectorWidth = 500,
         .terminalHeight = 333,
         .diffSidebarWidth = 610,
-        .diffSidebarListPermille = 420
+        .diffSidebarListPermille = 420,
+        .terminalVisible = true,
+        .terminalMaximized = true
     };
     REQUIRE(service.saveLayout(saved));
     const auto loaded = service.loadLayout();

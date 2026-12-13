@@ -38,6 +38,7 @@ namespace gf::infra::process
     {
         using gf::plugins::ports::ExternalProcessError;
         using gf::plugins::ports::ExternalProcessErrorKind;
+        using gf::plugins::ports::ExternalProcessOutputCallback;
         using gf::plugins::ports::ExternalProcessRequest;
         using gf::plugins::ports::ExternalProcessResult;
 
@@ -51,6 +52,61 @@ namespace gf::infra::process
                 && name.find('\\') == std::string_view::npos
                 && name.find('\0') == std::string_view::npos;
         }
+
+        struct LineStreamEmitter
+        {
+            bool isStdErr = false;
+            const ExternalProcessOutputCallback* callback = nullptr;
+            std::string pending;
+            static constexpr std::size_t kMaxPendingLineBytes = 4096;
+
+            void feed(const std::string_view chunk)
+            {
+                if (!callback || !(*callback) || chunk.empty()) return;
+                std::size_t pos = 0;
+                while (pos < chunk.size())
+                {
+                    const std::size_t nl = chunk.find('\n', pos);
+                    if (nl == std::string_view::npos)
+                    {
+                        const std::size_t remaining = chunk.size() - pos;
+                        if (pending.size() < kMaxPendingLineBytes)
+                        {
+                            const std::size_t take = std::min(remaining, kMaxPendingLineBytes - pending.size());
+                            pending.append(chunk.data() + pos, take);
+                        }
+                        break;
+                    }
+                    const std::size_t segLen = nl - pos;
+                    if (pending.empty())
+                    {
+                        std::string_view line(chunk.data() + pos, segLen);
+                        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+                        (*callback)(isStdErr, line);
+                    }
+                    else
+                    {
+                        if (pending.size() < kMaxPendingLineBytes)
+                        {
+                            const std::size_t take = std::min(segLen, kMaxPendingLineBytes - pending.size());
+                            pending.append(chunk.data() + pos, take);
+                        }
+                        if (!pending.empty() && pending.back() == '\r') pending.pop_back();
+                        (*callback)(isStdErr, pending);
+                        pending.clear();
+                    }
+                    pos = nl + 1;
+                }
+            }
+
+            void flush()
+            {
+                if (!callback || !(*callback) || pending.empty()) return;
+                if (pending.back() == '\r') pending.pop_back();
+                (*callback)(isStdErr, pending);
+                pending.clear();
+            }
+        };
 
 #ifdef _WIN32
         struct ScopedHandle
@@ -143,6 +199,7 @@ namespace gf::infra::process
             std::size_t* totalBytes = nullptr;
             std::size_t maxBytes = 0;
             bool* limitExceeded = nullptr;
+            LineStreamEmitter emitter;
             bool pending = false;
             bool eof = false;
 
@@ -150,13 +207,17 @@ namespace gf::infra::process
                       std::string* dest,
                       std::size_t* totalCounter,
                       const std::size_t cap,
-                      bool* exceededFlag)
+                      bool* exceededFlag,
+                      const bool isStdErr,
+                      const ExternalProcessOutputCallback* callback)
             {
                 pipe = pipeHandle;
                 destination = dest;
                 totalBytes = totalCounter;
                 maxBytes = cap;
                 limitExceeded = exceededFlag;
+                emitter.isStdErr = isStdErr;
+                emitter.callback = callback;
                 HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
                 if (!ev) return false;
                 event.reset(ev);
@@ -176,6 +237,7 @@ namespace gf::infra::process
                 }
                 *totalBytes += static_cast<std::size_t>(count);
                 if (destination) destination->append(buffer, count);
+                emitter.feed(std::string_view(buffer, count));
             }
 
             void pumpReads(const std::chrono::steady_clock::time_point deadline,
@@ -352,7 +414,16 @@ namespace gf::infra::process
         si.hStdError = stderrPipe.childWrite.h;
 
         PROCESS_INFORMATION pi{};
-        const DWORD creationFlags = CREATE_NO_WINDOW | CREATE_SUSPENDED;
+        // Sorted as CreateProcess requires; overrides with an invalid name or a NUL in the value are skipped
+        std::wstring envBlock;
+        DWORD creationFlags = CREATE_NO_WINDOW | CREATE_SUSPENDED;
+        LPVOID envPtr = nullptr;
+        if (!request.extraEnvironment.empty())
+        {
+            envBlock = buildWindowsEnvironmentBlock(request.extraEnvironment);
+            creationFlags |= CREATE_UNICODE_ENVIRONMENT;
+            envPtr = envBlock.data();
+        }
         const BOOL created = CreateProcessW(
             exeWide.c_str(),
             cmdLine.data(),
@@ -360,7 +431,7 @@ namespace gf::infra::process
             nullptr,
             TRUE,
             creationFlags,
-            nullptr,
+            envPtr,
             workDirWide.empty() ? nullptr : workDirWide.c_str(),
             &si,
             &pi);
@@ -407,8 +478,11 @@ namespace gf::infra::process
 
         AsyncPipeChannel outChan;
         AsyncPipeChannel errChan;
-        if (!outChan.init(stdoutPipe.parentRead.h, &result.stdOut, &totalBytes, request.maxOutputBytes, &limitExceeded)
-            || !errChan.init(stderrPipe.parentRead.h, &result.stdErr, &totalBytes, request.maxOutputBytes, &limitExceeded))
+        const auto* outputCb = request.onOutputLine ? &request.onOutputLine : nullptr;
+        if (!outChan.init(stdoutPipe.parentRead.h, &result.stdOut, &totalBytes, request.maxOutputBytes, &limitExceeded,
+                          false, outputCb)
+            || !errChan.init(stderrPipe.parentRead.h, &result.stdErr, &totalBytes, request.maxOutputBytes,
+                             &limitExceeded, true, outputCb))
         {
             terminateTree(job.h, procHandle.h, 1);
             return std::unexpected(ExternalProcessError{
@@ -465,6 +539,9 @@ namespace gf::infra::process
                 break;
             }
         }
+
+        outChan.emitter.flush();
+        errChan.emitter.flush();
 
         if (cancelled.load(std::memory_order_acquire) || timedOut || limitExceeded)
         {
@@ -591,8 +668,46 @@ namespace gf::infra::process
         for (auto& s : argvStorage) argvPtrs.push_back(s.data());
         argvPtrs.push_back(nullptr);
 
+        std::vector<std::string> envStorage;
+        std::vector<char*> envPtrs;
+        char** spawnEnv = environ;
+        if (!request.extraEnvironment.empty())
+        {
+            if (environ != nullptr)
+            {
+                for (char** p = environ; *p != nullptr; ++p)
+                {
+                    envStorage.emplace_back(*p);
+                }
+            }
+            for (const auto& [k, v] : request.extraEnvironment)
+            {
+                if (!isValidEnvironmentEntry(k, v)) continue;
+                const std::string prefix = k + "=";
+                std::string entry = prefix + v;
+                bool replaced = false;
+                for (auto& existing : envStorage)
+                {
+                    if (existing.starts_with(prefix))
+                    {
+                        existing = std::move(entry);
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced)
+                {
+                    envStorage.push_back(std::move(entry));
+                }
+            }
+            envPtrs.reserve(envStorage.size() + 1);
+            for (auto& s : envStorage) envPtrs.push_back(s.data());
+            envPtrs.push_back(nullptr);
+            spawnEnv = envPtrs.data();
+        }
+
         pid_t pid = -1;
-        const int spawnRc = ::posix_spawn(&pid, request.executable.c_str(), &actions, &attr, argvPtrs.data(), environ);
+        const int spawnRc = ::posix_spawn(&pid, request.executable.c_str(), &actions, &attr, argvPtrs.data(), spawnEnv);
         posix_spawn_file_actions_destroy(&actions);
         posix_spawnattr_destroy(&attr);
         ::close(stdoutPipe[1]);
@@ -630,6 +745,9 @@ namespace gf::infra::process
         bool timedOut = false;
         bool cancelled = false;
         char buf[16384];
+        const auto* outputCb = request.onOutputLine ? &request.onOutputLine : nullptr;
+        LineStreamEmitter outEmitter{false, outputCb, {}};
+        LineStreamEmitter errEmitter{true, outputCb, {}};
 
         while (outOpen || errOpen)
         {
@@ -669,7 +787,7 @@ namespace gf::infra::process
             }
             if (rc == 0) continue;
 
-            auto drainFd = [&](const int fd, std::string& dst, bool& openFlag)
+            auto drainFd = [&](const int fd, std::string& dst, LineStreamEmitter& emitter, bool& openFlag)
             {
                 while (openFlag)
                 {
@@ -685,6 +803,7 @@ namespace gf::infra::process
                         }
                         totalBytes += static_cast<std::size_t>(n);
                         dst.append(buf, static_cast<std::size_t>(n));
+                        emitter.feed(std::string_view(buf, static_cast<std::size_t>(n)));
                     }
                     else if (n == 0)
                     {
@@ -707,14 +826,17 @@ namespace gf::infra::process
 
             if (outIdx >= 0 && (fds[outIdx].revents & (POLLIN | POLLHUP | POLLERR)))
             {
-                drainFd(stdoutPipe[0], result.stdOut, outOpen);
+                drainFd(stdoutPipe[0], result.stdOut, outEmitter, outOpen);
             }
             if (errIdx >= 0 && (fds[errIdx].revents & (POLLIN | POLLHUP | POLLERR)))
             {
-                drainFd(stderrPipe[0], result.stdErr, errOpen);
+                drainFd(stderrPipe[0], result.stdErr, errEmitter, errOpen);
             }
             if (limitExceeded) break;
         }
+
+        outEmitter.flush();
+        errEmitter.flush();
 
         ::close(stdoutPipe[0]);
         ::close(stderrPipe[0]);
