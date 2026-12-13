@@ -32,7 +32,9 @@ ColumnLayout {
     signal checkoutBranchRequested(string branchName)
     signal branchDragStarted(string branchName)
     signal branchDragMoved(real hostX, real hostY)
-    signal branchDragDropped(string sourceBranch, string targetBranch, real hostX, real hostY)
+    // targetChoices: every branch of the row the drop can go to when the cursor was not on one badge (more than one
+    // means the user picks); just the target otherwise.
+    signal branchDragDropped(string sourceBranch, string targetBranch, real hostX, real hostY, var targetChoices)
     signal branchDragCleared()
     signal hoveredTargetRefreshRequested()
     signal multiSelectionClearRequested()
@@ -58,12 +60,25 @@ ColumnLayout {
 
     function isSameBranchRef(a, b) { return UiUtils.isSameBranchRef(a, b); }
 
-    function findBranchAtHostPos(hostItem, hostX, hostY, excludedBranch) {
-        if (!graphCol.branchManager || !graphCol.branchManager.commitHistory || !hostItem) return "";
+    // Ends a branch drag released at `pt` (coordinateHost): the drop goes to the badge under the cursor, or
+    // offers every branch of the row when there are several.
+    function finishBranchDrop(pt) {
+        const src = graphCol.draggingBranchName;
+        const tgt = graphCol.hoveredTargetBranch;
+        const choices = src ? graphCol.dropTargetsAtHostPos(graphCol.coordinateHost, pt.x, pt.y, src) : [];
+        graphCol.branchDragCleared();
+        if (src && tgt && !graphCol.isSameBranchRef(src, tgt)) {
+            graphCol.branchDragDropped(src, tgt, pt.x, pt.y, choices.length > 0 ? choices : [tgt]);
+        }
+    }
+
+    // Row under a point of `hostItem` and the point in list coordinates, or null outside the list.
+    function rowAtHostPos(hostItem, hostX, hostY) {
+        if (!graphCol.branchManager || !graphCol.branchManager.commitHistory || !hostItem) return null;
         const listPt = hostItem.mapToItem(commitTableListView, hostX, hostY);
         if (listPt.x < 0 || listPt.x > commitTableListView.width ||
             listPt.y < 0 || listPt.y > commitTableListView.height) {
-            return "";
+            return null;
         }
         const visualY = listPt.y + commitTableListView.contentY;
         let rowIndex = commitTableListView.indexAt(listPt.x + commitTableListView.contentX, visualY);
@@ -71,39 +86,64 @@ ColumnLayout {
             rowIndex = Math.floor((visualY - commitTableListView.originY) / 36);
         }
         if (rowIndex < 0 || rowIndex >= commitTableListView.count) {
-            return "";
+            return null;
         }
+        return { rowIndex: rowIndex, listPt: listPt };
+    }
 
-        // If hovering directly over a specific branch badge in Col 1, prefer that exact badge
-        if (listPt.x <= graphCol.effBranchTagWidth) {
-            const rowItem = commitTableListView.itemAtIndex(rowIndex) as CommitGraphRowDelegate;
-            if (rowItem && rowItem.findBadgeAtViewportPos) {
-                const hitBadge = rowItem.findBadgeAtViewportPos(commitTableListView, listPt.x, listPt.y);
-                if (hitBadge && (hitBadge.type === "local" || hitBadge.type === "remote") &&
-                    hitBadge.name && !graphCol.isSameBranchRef(hitBadge.name, excludedBranch)) {
-                    return hitBadge.name;
-                }
-            }
+    // Branch badge right under the point (local or remote, not `excludedBranch`), or "".
+    function exactBadgeAtRow(row, excludedBranch) {
+        if (row.listPt.x > graphCol.effBranchTagWidth) return "";
+        const rowItem = commitTableListView.itemAtIndex(row.rowIndex) as CommitGraphRowDelegate;
+        if (!rowItem || !rowItem.findBadgeAtViewportPos) return "";
+        const hitBadge = rowItem.findBadgeAtViewportPos(commitTableListView, row.listPt.x, row.listPt.y);
+        if (hitBadge && (hitBadge.type === "local" || hitBadge.type === "remote") &&
+            hitBadge.name && !graphCol.isSameBranchRef(hitBadge.name, excludedBranch)) {
+            return hitBadge.name;
         }
+        return "";
+    }
 
+    // Every branch of the row a drop can go to, local ones first.
+    function targetBranchesAtRow(rowIndex, excludedBranch) {
         const model = graphCol.branchManager.commitHistory;
-        if (model.findTargetBranchAt) {
-            return model.findTargetBranchAt(rowIndex, excludedBranch);
+        if (model.targetBranchesAt) {
+            return model.targetBranchesAt(rowIndex, excludedBranch);
         }
-
         const commit = model.getCommit(rowIndex);
-        if (!commit || !commit.structuredDecorations) return "";
-
+        if (!commit || !commit.structuredDecorations) return [];
         const decs = commit.structuredDecorations;
-        let remoteCandidate = "";
+        const locals = [];
+        const remotes = [];
         for (let i = 0; i < decs.length; ++i) {
             const d = decs[i];
-            if (d && d.name && !isSameBranchRef(d.name, excludedBranch)) {
-                if (d.type === "local") return d.name;
-                if (d.type === "remote" && !remoteCandidate) remoteCandidate = d.name;
-            }
+            if (!d || !d.name || graphCol.isSameBranchRef(d.name, excludedBranch)) continue;
+            if (d.type === "local") locals.push(d.name);
+            else if (d.type === "remote") remotes.push(d.name);
         }
-        return remoteCandidate;
+        return locals.concat(remotes);
+    }
+
+    // Target highlighted while dragging: the badge under the cursor, else the first branch of the row.
+    function findBranchAtHostPos(hostItem, hostX, hostY, excludedBranch) {
+        const row = graphCol.rowAtHostPos(hostItem, hostX, hostY);
+        if (!row) return "";
+        const exact = graphCol.exactBadgeAtRow(row, excludedBranch);
+        if (exact !== "") return exact;
+        const targets = graphCol.targetBranchesAtRow(row.rowIndex, excludedBranch);
+        return targets.length > 0 ? targets[0] : "";
+    }
+
+    // What a drop at the point can target: the badge under the cursor alone, or every branch of the row.
+    function dropTargetsAtHostPos(hostItem, hostX, hostY, excludedBranch) {
+        const row = graphCol.rowAtHostPos(hostItem, hostX, hostY);
+        if (!row) return [];
+        const exact = graphCol.exactBadgeAtRow(row, excludedBranch);
+        if (exact !== "") return [exact];
+        const targets = graphCol.targetBranchesAtRow(row.rowIndex, excludedBranch);
+        const list = [];
+        for (let i = 0; i < targets.length; ++i) list.push(targets[i]);
+        return list;
     }
 
     readonly property int maxGraphLanes: (graphCol.branchManager && graphCol.branchManager.commitHistory) ? graphCol.branchManager.commitHistory.maxLanes : 1
@@ -308,12 +348,7 @@ ColumnLayout {
                         ? srcItem.mapToItem(graphCol.coordinateHost, sx, sy)
                         : Qt.point(0, 0);
                     graphCol.branchDragMoved(pt.x, pt.y);
-                    const src = graphCol.draggingBranchName;
-                    const tgt = graphCol.hoveredTargetBranch;
-                    graphCol.branchDragCleared();
-                    if (src && tgt && !graphCol.isSameBranchRef(src, tgt)) {
-                        graphCol.branchDragDropped(src, tgt, pt.x, pt.y);
-                    }
+                    graphCol.finishBranchDrop(pt);
                 }
                 onPopupBranchDragCanceled: graphCol.branchDragCleared()
             }
@@ -488,12 +523,7 @@ ColumnLayout {
                 if (isDragging) {
                     const pt = branchDragOverlay.mapToItem(graphCol.coordinateHost, mouse.x, mouse.y);
                     graphCol.branchDragMoved(pt.x, pt.y);
-                    const src = graphCol.draggingBranchName;
-                    const tgt = graphCol.hoveredTargetBranch;
-                    graphCol.branchDragCleared();
-                    if (src && tgt && !graphCol.isSameBranchRef(src, tgt)) {
-                        graphCol.branchDragDropped(src, tgt, pt.x, pt.y);
-                    }
+                    graphCol.finishBranchDrop(pt);
                 } else if (!handledDoubleClick && pendingRowIndex >= 0) {
                     const clickedIdx = pendingRowIndex;
                     graphCol.branchDragCleared();
