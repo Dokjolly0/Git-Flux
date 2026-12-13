@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
+#include <tuple>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -28,7 +30,25 @@ namespace gf::plugins::bl
             std::uint32_t versions = 0;
             std::uint64_t diskBytes = 0;
             std::uint64_t maxBlobBytes = 0;
+            /// Identities (ids of the log pass) of the authors who changed it, sorted.
+            std::vector<std::uint32_t> authors;
         };
+
+        constexpr std::size_t kMaxGitignores = 200;
+        constexpr std::size_t kMaxGitignoreBytes = 256 * 1024;
+
+        [[nodiscard]] std::vector<std::string_view> splitFields(const std::string_view line, const char separator)
+        {
+            std::vector<std::string_view> fields;
+            std::size_t start = 0;
+            for (std::size_t sep = line.find(separator); sep != std::string_view::npos; sep = line.find(separator, start))
+            {
+                fields.push_back(line.substr(start, sep - start));
+                start = sep + 1;
+            }
+            fields.push_back(line.substr(start));
+            return fields;
+        }
 
         [[nodiscard]] std::uint64_t toUint(const std::string_view text) noexcept
         {
@@ -152,15 +172,50 @@ namespace gf::plugins::bl
             return &files.emplace(std::string(path), FileStats{}).first->second;
         };
 
-        // 2. Every path ever changed by a commit of any ref (NUL-separated: any file name is safe).
-        if (auto log = stream({"log", "--all", "--format=", "--name-only", "--no-renames", "-z"}, '\0',
-                              [&fileFor](const std::string_view path)
+        // 2. Every path ever changed by a commit of any ref, who changed it, and the identities of the history.
+        // NUL-separated: any file name is safe. Each commit starts with a "\x1e<author>\x1f...<committer>" record.
+        using Identity = std::pair<std::string, std::string>;
+        std::map<Identity, std::uint32_t> identityIds;
+        std::vector<Identity> identityById;
+        std::vector<std::uint64_t> identityCommits;
+        const auto identityId = [&](std::string_view name, std::string_view email) -> std::uint32_t
+        {
+            Identity key{std::string(name), std::string(email)};
+            if (auto it = identityIds.find(key); it != identityIds.end()) return it->second;
+            const auto id = static_cast<std::uint32_t>(identityById.size());
+            identityIds.emplace(key, id);
+            identityById.push_back(std::move(key));
+            identityCommits.push_back(0);
+            return id;
+        };
+        std::uint32_t currentAuthor = 0;
+        bool hasAuthor = false;
+        if (auto log = stream({"log", "--all", "--format=%x1e%an%x1f%ae%x1f%cn%x1f%ce", "--name-only", "--no-renames", "-z"},
+                              '\0',
+                              [&](const std::string_view record)
                               {
-                                  // Commits are separated by a newline before their first path: names keep
-                                  // their own spaces.
-                                  std::string_view name = path;
-                                  while (!name.empty() && (name.front() == '\n' || name.front() == '\r')) name.remove_prefix(1);
-                                  if (!name.empty()) (void)fileFor(name);
+                                  // The first path of a commit follows a newline: names keep their own spaces.
+                                  std::string_view text = record;
+                                  while (!text.empty() && (text.front() == '\n' || text.front() == '\r')) text.remove_prefix(1);
+                                  if (text.empty()) return;
+                                  if (text.front() == '\x1e')
+                                  {
+                                      const auto f = splitFields(text.substr(1), '\x1f');
+                                      if (f.size() != 4) return;
+                                      currentAuthor = identityId(f[0], f[1]);
+                                      hasAuthor = true;
+                                      ++identityCommits[currentAuthor];
+                                      if (f[2] != f[0] || f[3] != f[1]) ++identityCommits[identityId(f[2], f[3])];
+                                      return;
+                                  }
+                                  FileStats* stats = fileFor(text);
+                                  if (stats == nullptr || !hasAuthor) return;
+                                  auto& authors = stats->authors;
+                                  if (const auto at = std::ranges::lower_bound(authors, currentAuthor);
+                                      at == authors.end() || *at != currentAuthor)
+                                  {
+                                      authors.insert(at, currentAuthor);
+                                  }
                               },
                               "read the history");
             !log)
@@ -190,17 +245,73 @@ namespace gf::plugins::bl
         }
         blobs.clear();
 
-        // 4. What HEAD still has (no HEAD = empty repository: nothing).
-        if (auto head = stream({"ls-tree", "-r", "-z", "--name-only", "HEAD"}, '\0',
-                               [&files](const std::string_view path)
+        // 4. What HEAD still has (no HEAD = empty repository: nothing), and its .gitignore files.
+        std::vector<std::pair<std::string, std::string>> gitignoreBlobs; // directory, object id
+        if (auto head = stream({"ls-tree", "-r", "-z", "HEAD"}, '\0',
+                               [&files, &gitignoreBlobs](const std::string_view entry)
                                {
+                                   // "<mode> <type> <object>\t<path>"
+                                   const auto tab = entry.find('\t');
+                                   if (tab == std::string_view::npos) return;
+                                   const std::string_view path = entry.substr(tab + 1);
                                    if (auto it = files.find(path); it != files.end()) it->second.inHead = true;
+                                   const auto meta = splitFields(entry.substr(0, tab), ' ');
+                                   const auto slash = path.rfind('/');
+                                   const std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
+                                   if (meta.size() == 3 && meta[1] == "blob" && name == ".gitignore" && gitignoreBlobs.size() < kMaxGitignores)
+                                   {
+                                       gitignoreBlobs.emplace_back(slash == std::string_view::npos ? std::string() : std::string(path.substr(0, slash)),
+                                                                   std::string(meta[2]));
+                                   }
                                },
                                {});
             !head)
         {
             return std::unexpected(head.error());
         }
+        std::ranges::sort(gitignoreBlobs, [](const auto& a, const auto& b) { return pathLess(a.first, b.first); });
+        for (const auto& [directory, object] : gitignoreBlobs)
+        {
+            std::string text;
+            auto blob = stream({"cat-file", "blob", object}, '\0',
+                               [&text](const std::string_view chunk)
+                               {
+                                   if (text.size() < kMaxGitignoreBytes) text.append(chunk.substr(0, kMaxGitignoreBytes - text.size()));
+                               },
+                               {});
+            if (!blob) return std::unexpected(blob.error());
+            if (*blob == 0) inventory.gitignores.push_back({directory, std::move(text)});
+        }
+
+        // Identities, most commits first; the authors of each file follow the final order.
+        std::vector<std::uint32_t> order(identityById.size());
+        for (std::uint32_t i = 0; i < order.size(); ++i) order[i] = i;
+        std::ranges::sort(order, [&](const std::uint32_t a, const std::uint32_t b)
+        {
+            if (identityCommits[a] != identityCommits[b]) return identityCommits[a] > identityCommits[b];
+            return std::tie(identityById[a].second, identityById[a].first) < std::tie(identityById[b].second, identityById[b].first);
+        });
+        if (order.size() > kMaxIdentities)
+        {
+            order.resize(kMaxIdentities);
+            inventory.truncated = true;
+        }
+        constexpr auto kDropped = std::numeric_limits<std::uint32_t>::max();
+        std::vector<std::uint32_t> finalId(identityById.size(), kDropped);
+        for (std::uint32_t i = 0; i < order.size(); ++i)
+        {
+            finalId[order[i]] = i;
+            inventory.identities.push_back({identityById[order[i]].first, identityById[order[i]].second, identityCommits[order[i]]});
+        }
+        const auto remapAuthors = [&finalId](const std::vector<std::uint32_t>& ids)
+        {
+            std::vector<std::uint32_t> out;
+            out.reserve(ids.size());
+            for (const auto id : ids)
+                if (finalId[id] != kDropped) out.push_back(finalId[id]);
+            std::ranges::sort(out);
+            return out;
+        };
 
         // Directories: every ancestor of a file, with totals of what is below.
         std::map<std::string, bo::HistoryPathEntry, std::less<>> dirs;
@@ -231,53 +342,14 @@ namespace gf::plugins::bl
                                                           .versions = stats.versions,
                                                           .fileCount = 1,
                                                           .diskBytes = stats.diskBytes,
-                                                          .maxBlobBytes = stats.maxBlobBytes});
+                                                          .maxBlobBytes = stats.maxBlobBytes,
+                                                          .authors = remapAuthors(stats.authors)});
         }
         std::ranges::sort(inventory.paths, [](const auto& a, const auto& b)
         {
             if (a.path == b.path) return a.isDirectory && !b.isDirectory;
             return pathLess(a.path, b.path);
         });
-
-        // 5. Identities of authors and committers.
-        std::map<std::pair<std::string, std::string>, std::uint64_t> identities;
-        if (auto log = stream({"log", "--all", "--format=%an%x1f%ae%x1f%cn%x1f%ce"}, '\n',
-                              [&identities](const std::string_view line)
-                              {
-                                  std::vector<std::string_view> f;
-                                  std::size_t start = 0;
-                                  for (std::size_t sep = line.find('\x1f'); f.size() < 3 && sep != std::string_view::npos;
-                                       sep = line.find('\x1f', start))
-                                  {
-                                      f.push_back(line.substr(start, sep - start));
-                                      start = sep + 1;
-                                  }
-                                  f.push_back(line.substr(start));
-                                  if (f.size() != 4) return;
-                                  const std::pair<std::string, std::string> author{std::string(f[0]), std::string(f[1])};
-                                  const std::pair<std::string, std::string> committer{std::string(f[2]), std::string(f[3])};
-                                  ++identities[author];
-                                  if (committer != author) ++identities[committer];
-                              },
-                              "read the authors of the history");
-            !log)
-        {
-            return std::unexpected(log.error());
-        }
-        for (const auto& [identity, commits] : identities)
-        {
-            inventory.identities.push_back({identity.first, identity.second, commits});
-        }
-        std::ranges::sort(inventory.identities, [](const auto& a, const auto& b)
-        {
-            if (a.commits != b.commits) return a.commits > b.commits;
-            return std::tie(a.email, a.name) < std::tie(b.email, b.name);
-        });
-        if (inventory.identities.size() > kMaxIdentities)
-        {
-            inventory.identities.resize(kMaxIdentities);
-            inventory.truncated = true;
-        }
 
         // 6. Tags.
         if (auto tags = stream({"for-each-ref", "--format=%(refname:strip=2)", "refs/tags"}, '\n',

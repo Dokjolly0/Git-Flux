@@ -2,6 +2,7 @@
 
 #include "core/modules/plugins/bl/filter_repo_analysis_parser.hpp"
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
+#include "core/modules/plugins/bl/history_cleanup_presets.hpp"
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/modules/plugins/bl/history_rewrite_safety.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
@@ -604,4 +605,31 @@ TEST_CASE("HistoryRewritePlanBuilder handles identities, messages, folders and t
     const auto extract = B::build(plan({ExtractSubdirectory{"libs/core/"}}), dir);
     REQUIRE(extract.has_value());
     CHECK(extract->arguments == std::vector<std::string>{"--force", "--subdirectory-filter=libs/core/"});
+}
+
+TEST_CASE("HistoryRewriteService keeps the user's cleanup presets after the built-in ones", "[unit][plugins][history][presets]")
+{
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    FakeFilterRepoRunner runner;
+    FixedRuntimeResolver resolver;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::LinuxX64, &resolver);
+    GitFilterRepoAdapter adapter(runner);
+    HistoryRewriteService service(manager, {&adapter}, nullptr, {.gitExecutableDirectory = {}, .defaultBackupRoot = {}});
+
+    const auto builtIn = builtInCleanupPresets();
+    CHECK(service.cleanupPresets() == builtIn);
+
+    auto presets = service.cleanupPresets();
+    presets.push_back({.id = "user-1", .name = "Data", .fileTypes = {}, .rules = {{"*.dat", false}}, .builtIn = false});
+    REQUIRE(service.setUserCleanupPresets(presets).has_value());
+    const auto saved = service.cleanupPresets();
+    REQUIRE(saved.size() == builtIn.size() + 1);
+    CHECK(saved.back().id == "user-1");
+    CHECK_FALSE(saved.back().builtIn);
+    // Only the user's presets are stored.
+    CHECK(manager.getPluginState(kGitFilterRepoPluginId)->config.options.at(std::string(option_keys::kFilterRepoCleanupPresets)).find("python") == std::string::npos);
+
+    REQUIRE(service.setUserCleanupPresets({}).has_value());
+    CHECK(service.cleanupPresets() == builtIn);
 }

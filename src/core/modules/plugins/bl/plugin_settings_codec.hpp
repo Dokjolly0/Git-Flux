@@ -34,6 +34,8 @@ namespace gf::plugins::bl
         inline constexpr std::string_view kFilterRepoInterpreterPath = "interpreter_path";
         inline constexpr std::string_view kFilterRepoBackupDirectory = "backup_dir";
         inline constexpr std::string_view kFilterRepoKeepBackups = "keep_backups";
+        /// User presets of the History Cleanup (JSON, see encodeCleanupPresets).
+        inline constexpr std::string_view kFilterRepoCleanupPresets = "cleanup_presets";
     } // namespace option_keys
 
     /// Encodes and decodes per-plugin configuration in `app_settings` under `plugins.<pluginId>.*`.

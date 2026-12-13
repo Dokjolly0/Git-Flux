@@ -635,6 +635,8 @@ TEST_CASE("HistoryInventoryReader lists every path, identity and tag of the hist
     sandbox.write("pkg/__init__.py", "");
     sandbox.write("pkg/sub/__init__.py", "");
     sandbox.write("dir with space/file name.txt", "x");
+    sandbox.write(".gitignore", "*.log\n");
+    sandbox.write("pkg/.gitignore", "/local/\n");
     sandbox.git({"add", "-A"});
     sandbox.git({"-c", "user.name=Alice", "-c", "user.email=alice@x.org", "commit", "-q", "-m", "more"});
     sandbox.git({"tag", "v1.0"});
@@ -671,7 +673,7 @@ TEST_CASE("HistoryInventoryReader lists every path, identity and tag of the hist
     CHECK(find("dir with space/file name.txt", false) != nullptr);
     const auto* pkg = find("pkg", true);
     REQUIRE(pkg != nullptr);
-    CHECK(pkg->fileCount == 2);
+    CHECK(pkg->fileCount == 3);
     CHECK(pkg->inHead);
     const auto* secrets = find("secrets", true);
     REQUIRE(secrets != nullptr);
@@ -689,6 +691,18 @@ TEST_CASE("HistoryInventoryReader lists every path, identity and tag of the hist
     CHECK(inv->identities[0] == HistoryIdentity{"Tester", "tester@gitflux.local", 3});
     CHECK(inv->identities[1].email == "alice@x.org");
     CHECK(inv->tags == std::vector<std::string>{"v1.0", "v2.0"});
+
+    // Who changed each file, as indexes into the identities.
+    CHECK(app->authors == std::vector<std::uint32_t>{0});
+    const auto* init = find("pkg/__init__.py", false);
+    REQUIRE(init != nullptr);
+    CHECK(init->authors == std::vector<std::uint32_t>{1});
+    CHECK(pkg->authors.empty()); // folders: none
+
+    // The .gitignore files of HEAD, parents first.
+    REQUIRE(inv->gitignores.size() == 2);
+    CHECK(inv->gitignores[0] == HistoryGitignore{"", "*.log\n"});
+    CHECK(inv->gitignores[1] == HistoryGitignore{"pkg", "/local/\n"});
 
     CHECK(HistoryInventoryReader::pathLess("a/b", "a.txt"));
     CHECK(HistoryInventoryReader::pathLess("a", "a/b"));
