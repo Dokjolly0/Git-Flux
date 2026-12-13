@@ -5,6 +5,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **History Cleanup with git-filter-repo**, the fifth official plugin (*Plugins → History Cleanup...*):
+  - **Pick instead of typing:** every path the history ever had, including files deleted long ago that still take
+    space, is listed with its size, as a searchable list or a tree; checking a folder covers its content. Authors and
+    tags are picked from the history too, and a size limit previews the files it would remove. Laid out like Settings,
+    one sidebar entry per kind of change.
+  - **Plan** with typed operations only: remove files or folders, keep only some of them, remove big files, replace
+    text in files or in commit messages (secrets are always shown masked), fix author names and emails, move a file or
+    folder, keep one folder as the new root, move everything into a folder, rename tags.
+  - **Review** before anything changes: uncommitted changes, an operation in progress, bare, shallow or empty
+    repositories block the rewrite; untracked files, worktrees, submodules and remotes are pointed out. The run button
+    needs the repository name typed exactly.
+  - **Safe by default:** a full backup (`git bundle`, verified) is taken before every rewrite; if git-filter-repo
+    fails or the rewrite is cancelled, the repository is restored from it automatically. The repository stays locked
+    during the rewrite, remotes and upstreams removed by git-filter-repo are put back, and past backups can be
+    restored from the *Backups* page (folder and number kept in the plugin settings).
+  - **Force push with lease** of the rewritten branches: a branch is pushed only if the remote still has the commit it
+    had before the rewrite, so work pushed by others in the meantime is never overwritten.
+  - **From the secret scan:** a Gitleaks finding can be removed from history, either the whole file or, with a scan
+    without redaction, only the secret; a reminder to revoke and rotate the leaked credential follows the rewrite.
+- **Script plugins:** official plugins can now be Python 3 scripts. Python is never bundled: GitFlux finds it in
+  `PATH` (`py -3` on Windows) or uses the interpreter chosen in the plugin settings, and shows *Python missing*
+  otherwise. The Linux packages recommend `python3` (Arch: optional dependency).
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

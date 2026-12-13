@@ -141,6 +141,11 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
         QUrl(QStringLiteral("https://evil.example.com/tokei.exe"))));
     CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
         QUrl(QStringLiteral("https://github.com:8443/tokei.exe"))));
+    // Single-file script plugins are fetched from the release tag on raw.githubusercontent.com
+    CHECK(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
+    CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("http://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
 
     // Zip-Slip / archive traversal member validation
     CHECK(PluginPrebuiltInstaller::isSafeArchiveMemberName("tokei"));
@@ -220,6 +225,25 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
     CHECK(installer.uninstallManaged("tokei").has_value());
     CHECK_FALSE(std::filesystem::exists(tmp.root / "tokei"));
 
+    // A platform-independent script keeps its own name (no ".exe" on Windows) and is installed as is
+    PluginDescriptor script;
+    script.id = "git-filter-repo";
+    script.displayName = "git-filter-repo";
+    script.origin = PluginOrigin::Official;
+    script.runtime = PluginRuntime::Python3;
+    script.executableBaseName = "git-filter-repo";
+    script.latestVersion = "2.47.0";
+    PluginReleaseAsset scriptAsset;
+    scriptAsset.platform = PlatformTarget::Any;
+    scriptAsset.downloadUrl = "https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo";
+    scriptAsset.sha256Hex = validHash;
+    scriptAsset.archiveKind = ArchiveKind::RawExecutable;
+    const auto scriptRes = installer.installPrebuilt(script, scriptAsset);
+    REQUIRE(scriptRes.has_value());
+    CHECK(scriptRes->installedBinaryPath == tmp.root / "git-filter-repo" / "2.47.0" / "git-filter-repo");
+    CHECK(std::filesystem::is_regular_file(scriptRes->installedBinaryPath));
+    CHECK(installer.uninstallManaged("git-filter-repo").has_value());
+
     // Third-party descriptor is rejected at installer layer too
     desc.origin = PluginOrigin::ThirdParty;
     const auto thirdPartyRes = installer.installPrebuilt(desc, goodAsset);
@@ -287,7 +311,7 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
     PluginsViewModel vm(manager, installer);
 
-    REQUIRE(vm.plugins().size() == 4);
+    REQUIRE(vm.plugins().size() == 5);
     CHECK_FALSE(vm.hasEnabledCodeStatsPlugin());
     CHECK_FALSE(vm.hasAnyEnabledPlugin());
 
@@ -304,6 +328,28 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     CHECK(mapAfterOpts.value(QStringLiteral("excludePatterns")).toString() == QStringLiteral("build, third_party"));
     CHECK(mapAfterOpts.value(QStringLiteral("includeHidden")).toBool());
     CHECK(mapAfterOpts.value(QStringLiteral("sortBy")).toString() == QStringLiteral("lines"));
+
+    // git-filter-repo backup options: absolute folder only, retention clamped
+    const auto filterRepoItem = [&vm]()
+    {
+        for (const auto& v : vm.plugins())
+        {
+            const auto m = v.toMap();
+            if (m.value(QStringLiteral("id")).toString() == QStringLiteral("git-filter-repo")) return m;
+        }
+        return QVariantMap{};
+    };
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    vm.setHistoryRewriteOptions(QStringLiteral("relative/dir"), 3);
+    CHECK_FALSE(vm.lastError().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    vm.setHistoryRewriteOptions(pathToQString(tmp.root / "backups"), 500);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString() == pathToQString(tmp.root / "backups"));
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 100);
+    vm.setHistoryRewriteOptions({}, 0);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 0);
 
     // Custom path mode works
     vm.setBinaryMode(QStringLiteral("tokei"), QStringLiteral("custom"));
@@ -472,6 +518,32 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
                   == QStringLiteral("Commit 1234567890abcdef"));
         }
 
+        // History Cleanup hand-off: a redacted report can only send the file.
+        CHECK_FALSE(vm.canCleanHistory());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, false));
+        struct CleanupCall
+        {
+            QString repoPath, repoName, filePath;
+            std::string secret;
+        };
+        std::vector<CleanupCall> cleanupCalls;
+        vm.setHistoryCleanupHandler([&cleanupCalls](const QString& repoPath, const QString& repoName,
+                                                    const QString& filePath, const std::string& secret)
+        {
+            cleanupCalls.push_back({repoPath, repoName, filePath, secret});
+            return true;
+        });
+        CHECK(vm.canCleanHistory());
+        CHECK_FALSE(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, true));
+        CHECK_FALSE(vm.errorMessage().isEmpty());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(7, false));
+        CHECK(vm.sendFindingToHistoryCleanup(0, false));
+        REQUIRE(cleanupCalls.size() == 1);
+        CHECK(cleanupCalls[0].filePath == QStringLiteral("app/env.txt"));
+        CHECK(cleanupCalls[0].repoName == QStringLiteral("DemoRepo"));
+        CHECK(cleanupCalls[0].secret.empty());
+
         vm.setFilterText(QStringLiteral("nomatch"));
         CHECK(vm.findings().isEmpty());
         vm.setFilterText(QStringLiteral("env.txt"));
@@ -497,6 +569,12 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         REQUIRE(vm.findings().size() == 1);
         CHECK(vm.findings().at(0).toMap().value(QStringLiteral("matchedText")).toString()
               == QStringLiteral("ACCESS_KEY=AKIA1234567890ABCDEF"));
+        // Without redaction the raw secret itself can be replaced in history.
+        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK(vm.sendFindingToHistoryCleanup(vm.findings().at(0).toMap().value(QStringLiteral("findingIndex")).toInt(), true));
+        REQUIRE(cleanupCalls.size() == 2);
+        CHECK(cleanupCalls[1].secret == "AKIA1234567890ABCDEF");
+        CHECK(cleanupCalls[1].filePath.isEmpty());
         vm.setRedactSecrets(true);
         CHECK_FALSE(vm.hasReport());
         CHECK(vm.findings().isEmpty());

@@ -18,6 +18,8 @@ BuildRequires:  openssl-devel
 BuildRequires:  sqlite-devel
 
 Requires:       git
+# The git-filter-repo plugin (History Cleanup) is a Python 3 script; Python is never bundled
+Recommends:     python3
 Requires:       qt6-qtbase >= 6.12
 Requires:       qt6-qtdeclarative >= 6.12
 Requires:       qt6-qtsvg >= 6.12

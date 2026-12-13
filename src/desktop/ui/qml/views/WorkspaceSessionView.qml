@@ -15,6 +15,7 @@ Rectangle {
     property var secretScanVm: null
     property var changelogVm: null
     property var codeSearchVm: null
+    property var historyRewriteVm: null
     // Network operation in progress ("fetch", "pull", "push" or ""): runs in the background, the
     // window stays usable; the buttons only wait for it (not for local operations or reloads).
     readonly property string remoteOperation: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager.remoteOperation : ""
@@ -105,6 +106,15 @@ Rectangle {
             changelogModalLoader.active = true;
             if (changelogModalLoader.item) {
                 changelogModalLoader.item.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
+            }
+        }
+    }
+
+    function openHistoryRewrite() {
+        if (root.sessionVm && root.sessionVm.activeRepoPath.length > 0) {
+            historyRewriteModalLoader.active = true;
+            if (historyRewriteModalLoader.item) {
+                historyRewriteModalLoader.item.openForRepository(root.sessionVm.activeRepoPath, root.sessionVm.activeRepoName);
             }
         }
     }
@@ -508,6 +518,15 @@ Rectangle {
                             font.pixelSize: 11
                             onClicked: root.openCodeSearch()
                         }
+                        FluxMenuItem {
+                            objectName: "pluginsMenuHistoryRewrite"
+                            visible: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledHistoryRewriterPlugin)
+                            height: visible ? implicitHeight : 0
+                            iconName: "history"
+                            text: qsTr("History Cleanup...")
+                            font.pixelSize: 11
+                            onClicked: root.openHistoryRewrite()
+                        }
                         FluxMenuSeparator {}
                         FluxMenuItem {
                             iconName: "settings"
@@ -861,7 +880,9 @@ Rectangle {
             SecretScanModal {
                 objectName: "secretScanModal"
                 secretScanVm: root.secretScanVm
+                historyCleanupEnabled: Boolean(root.pluginsVm && root.pluginsVm.hasEnabledHistoryRewriterPlugin)
                 onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onHistoryCleanupRequested: Qt.callLater(root.openHistoryRewrite)
                 onClosed: root.unloadLazyModal(secretScanModalLoader)
             }
         }
@@ -876,6 +897,20 @@ Rectangle {
                 changelogVm: root.changelogVm
                 onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
                 onClosed: root.unloadLazyModal(changelogModalLoader)
+            }
+        }
+    }
+
+    Loader {
+        id: historyRewriteModalLoader
+        active: false
+        sourceComponent: Component {
+            HistoryRewriteModal {
+                objectName: "historyRewriteModal"
+                historyRewriteVm: root.historyRewriteVm
+                onOpenPluginSettingsRequested: root.openPluginSettingsRequested()
+                onRepositoryRewritten: if (root.sessionVm) root.sessionVm.refreshActiveTab()
+                onClosed: root.unloadLazyModal(historyRewriteModalLoader)
             }
         }
     }

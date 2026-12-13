@@ -83,6 +83,7 @@ namespace gf::desktop
         //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
         m_sessionLayoutVm.reset();
         m_batchOperationsVm.reset();
+        m_historyRewriteVm.reset();
         m_codeSearchVm.reset();
         m_changelogVm.reset();
         m_secretScanVm.reset();
@@ -154,6 +155,7 @@ namespace gf::desktop
                                                   : gitDiscovery->directBinaryPath)
                                            : "git";
 
+        m_gitExecutablePath = gitExe;
         m_gitExecutor = std::make_unique<infra::git::NativeGitCommandExecutor>(gitExe);
         m_gitOps = std::make_unique<infra::git::NativeRepositoryGitOps>(*m_gitExecutor);
         m_terminalProcessRunner = std::make_unique<infra::terminal::NativeTerminalProcessRunner>(gitExe);
@@ -252,8 +254,10 @@ namespace gf::desktop
                 : (m_dbPath.parent_path() / "plugins");
         m_pluginCatalog = std::make_unique<plugins::bl::OfficialPluginCatalog>();
         m_externalProcessRunner = std::make_unique<infra::process::NativeExternalProcessRunner>();
+        m_pythonRuntimeResolver = std::make_unique<plugins::bl::PythonRuntimeResolver>(*m_externalProcessRunner);
         m_pluginManagerService = std::make_unique<plugins::bl::PluginManagerService>(
-            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner);
+            *m_pluginCatalog, *m_settingsStore, *m_externalProcessRunner, plugins::bo::currentPlatformTarget(),
+            m_pythonRuntimeResolver.get());
         m_tokeiAdapter = std::make_unique<plugins::bl::TokeiCodeStatsAdapter>(*m_externalProcessRunner);
         m_codeStatsService = std::make_unique<plugins::bl::CodeStatsService>(
             *m_pluginManagerService, std::vector<const plugins::ports::ICodeStatsProvider*>{m_tokeiAdapter.get()});
@@ -269,6 +273,16 @@ namespace gf::desktop
         m_codeSearchService = std::make_unique<plugins::bl::CodeSearchService>(
             *m_pluginManagerService,
             std::vector<const plugins::ports::ICodeSearchProvider*>{m_ripgrepAdapter.get()});
+        m_gitFilterRepoAdapter = std::make_unique<plugins::bl::GitFilterRepoAdapter>(*m_externalProcessRunner);
+        m_historyRewriteService = std::make_unique<plugins::bl::HistoryRewriteService>(
+            *m_pluginManagerService,
+            std::vector<const plugins::ports::IHistoryRewriterProvider*>{m_gitFilterRepoAdapter.get()},
+            m_gitExecutor.get(),
+            plugins::bl::HistoryRewriteServiceConfig{
+                .gitExecutableDirectory = m_gitExecutablePath.has_parent_path() ? m_gitExecutablePath.parent_path()
+                                                                                : std::filesystem::path{},
+                .defaultBackupRoot = pluginsRoot.parent_path() / "backups" / "history-rewrite",
+            });
         m_pluginInstaller = std::make_unique<services::PluginPrebuiltInstaller>(
             pluginsRoot, *m_externalProcessRunner);
         m_pluginsVm = std::make_unique<PluginsViewModel>(*m_pluginManagerService, *m_pluginInstaller);
@@ -276,6 +290,15 @@ namespace gf::desktop
         m_secretScanVm = std::make_unique<SecretScanViewModel>(*m_secretScanService);
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
+        m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
+        m_historyRewriteVm->setHttpsCredentialResolver(
+            [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
+        m_secretScanVm->setHistoryCleanupHandler(
+            [vm = m_historyRewriteVm.get()](const QString& repoPath, const QString& repoName, const QString& filePath,
+                                            const std::string& rawSecret)
+            {
+                return vm->planFromSecretFinding(repoPath, repoName, filePath, rawSecret);
+            });
     }
 
     void AppBootstrap::registerWithQml(QQmlApplicationEngine& engine)
@@ -296,6 +319,8 @@ namespace gf::desktop
                                                     "Model provided by BranchManagerViewModel");
         qmlRegisterUncreatableType<CommitHistoryListModel>("GitFlux.Desktop", 1, 0, "CommitHistoryListModel",
                                                            "Model provided by BranchManagerViewModel");
+        qmlRegisterUncreatableType<HistoryPathListModel>("GitFlux.Desktop", 1, 0, "HistoryPathListModel",
+                                                         "Model provided by HistoryRewriteViewModel");
 
         qmlRegisterUncreatableType<HomeHubViewModel>("GitFlux.Desktop", 1, 0, "HomeHubViewModel",
                                                      "ViewModel managed by bootstrap");
@@ -343,6 +368,8 @@ namespace gf::desktop
                                                         "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<ChangelogViewModel>("GitFlux.Desktop", 1, 0, "ChangelogViewModel",
                                                        "ViewModel managed by bootstrap");
+        qmlRegisterUncreatableType<HistoryRewriteViewModel>("GitFlux.Desktop", 1, 0, "HistoryRewriteViewModel",
+                                                            "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<CodeSearchViewModel>("GitFlux.Desktop", 1, 0, "CodeSearchViewModel",
                                                         "ViewModel managed by bootstrap");
         qmlRegisterUncreatableType<SessionLayoutViewModel>("GitFlux.Desktop", 1, 0, "SessionLayoutViewModel",
@@ -382,6 +409,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
         rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());
         rootCtx->setContextProperty(QStringLiteral("codeSearchVm"), m_codeSearchVm.get());
+        rootCtx->setContextProperty(QStringLiteral("historyRewriteVm"), m_historyRewriteVm.get());
         rootCtx->setContextProperty(QStringLiteral("sessionLayoutVm"), m_sessionLayoutVm.get());
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
@@ -498,6 +526,11 @@ namespace gf::desktop
     CodeSearchViewModel& AppBootstrap::codeSearchViewModel() noexcept
     {
         return *m_codeSearchVm;
+    }
+
+    HistoryRewriteViewModel& AppBootstrap::historyRewriteViewModel() noexcept
+    {
+        return *m_historyRewriteVm;
     }
 
     settings::bl::SettingsService& AppBootstrap::settingsService() noexcept

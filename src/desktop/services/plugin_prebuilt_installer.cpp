@@ -44,7 +44,9 @@ namespace gf::desktop::services
         {
             return lowerHost == QStringLiteral("github.com")
                 || lowerHost == QStringLiteral("objects.githubusercontent.com")
-                || lowerHost == QStringLiteral("release-assets.githubusercontent.com");
+                || lowerHost == QStringLiteral("release-assets.githubusercontent.com")
+                // Single-file script plugins (git-filter-repo) are published as a file of the release tag.
+                || lowerHost == QStringLiteral("raw.githubusercontent.com");
         }
 
         [[nodiscard]] std::string normalizedArchiveMember(const std::string_view raw)
@@ -574,7 +576,9 @@ namespace gf::desktop::services
 
         std::string binaryFileName = descriptor.executableBaseName;
 #ifdef _WIN32
-        if (!core::toLowerAscii(binaryFileName).ends_with(".exe"))
+        // A script plugin keeps its own name: it is run by an interpreter, never by Windows itself.
+        if (descriptor.runtime == plugins::bo::PluginRuntime::Native
+            && !core::toLowerAscii(binaryFileName).ends_with(".exe"))
         {
             binaryFileName.append(".exe");
         }

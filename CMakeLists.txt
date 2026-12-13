@@ -100,6 +100,7 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/official_plugin_catalog.cpp
         src/core/modules/plugins/bl/plugin_settings_codec.cpp
         src/core/modules/plugins/bl/plugin_manager_service.cpp
+        src/core/modules/plugins/bl/python_runtime_resolver.cpp
         src/core/modules/plugins/bl/tokei_json_parser.cpp
         src/core/modules/plugins/bl/tokei_code_stats_adapter.cpp
         src/core/modules/plugins/bl/code_stats_service.cpp
@@ -111,6 +112,12 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/ripgrep_json_parser.cpp
         src/core/modules/plugins/bl/ripgrep_code_search_adapter.cpp
         src/core/modules/plugins/bl/code_search_service.cpp
+        src/core/modules/plugins/bl/filter_repo_analysis_parser.cpp
+        src/core/modules/plugins/bl/git_filter_repo_adapter.cpp
+        src/core/modules/plugins/bl/history_inventory_reader.cpp
+        src/core/modules/plugins/bl/history_rewrite_plan.cpp
+        src/core/modules/plugins/bl/history_rewrite_safety.cpp
+        src/core/modules/plugins/bl/history_rewrite_service.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -303,6 +310,7 @@ if (GF_BUILD_DESKTOP)
     # MVVM ViewModels and Desktop Composition Root
     add_library(gf_desktop_viewmodels STATIC
             src/desktop/viewmodels/repository_list_model.cpp
+            src/desktop/viewmodels/history_path_list_model.cpp
             src/desktop/viewmodels/group_list_model.cpp
             src/desktop/viewmodels/workspace_list_model.cpp
             src/desktop/viewmodels/diff_line_list_model.cpp
@@ -339,6 +347,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/plugins_viewmodel.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
+            src/desktop/viewmodels/history_rewrite_viewmodel.cpp
             src/desktop/viewmodels/changelog_viewmodel.cpp
             src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
@@ -511,6 +520,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsPluginsPage.qml
             src/desktop/ui/qml/views/CodeStatsModal.qml
             src/desktop/ui/qml/views/SecretScanModal.qml
+            src/desktop/ui/qml/views/HistoryRewriteModal.qml
             src/desktop/ui/qml/views/ChangelogModal.qml
             src/desktop/ui/qml/views/CodeSearchModal.qml
             src/desktop/ui/qml/views/FluxKeyChip.qml
@@ -825,6 +835,8 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
+            tests/unit/plugins_script_runtime_unit_tests.cpp
+            tests/unit/history_rewrite_core_unit_tests.cpp
             tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
@@ -856,6 +868,7 @@ if (GF_BUILD_TESTING)
             tests/integration/batch_coordinator_integration_tests.cpp
             tests/integration/terminal_integration_tests.cpp
             tests/integration/plugins_infra_integration_tests.cpp
+            tests/integration/history_rewrite_integration_tests.cpp
     )
     target_link_libraries(gf_integration_tests PRIVATE
             gf_git_cli_native
@@ -908,6 +921,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/plugins_viewmodel_unit_tests.cpp
+                tests/unit/history_rewrite_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
                 tests/unit/translations_catalog_unit_tests.cpp
