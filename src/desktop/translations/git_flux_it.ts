@@ -3156,9 +3156,434 @@ Autore: %1</translation>
         <translation>pipe() non riuscita.</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>Analyze repository history and rewrite it safely: remove files, strip large blobs, purge leaked secrets.</source>
+        <translation>Analizza la cronologia del repository e riscrivila in sicurezza: rimuovi file, elimina blob grandi, cancella segreti trapelati.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Python 3 was not found in system PATH. Install Python 3 or choose an interpreter in the plugin options.</source>
+        <translation>Python 3 non trovato nel PATH di sistema. Installa Python 3 o scegli un interprete nelle opzioni del plugin.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Configured Python interpreter does not exist or is not a regular file.</source>
+        <translation>L&apos;interprete Python configurato non esiste o non è un file regolare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Configured Python interpreter did not report a Python 3 version.</source>
+        <translation>L&apos;interprete Python configurato non ha riportato una versione di Python 3.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No history rewriter plugin is currently enabled.</source>
+        <translation>Nessun plugin di riscrittura della cronologia è attualmente abilitato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>History rewriting is not available in this build.</source>
+        <translation>La riscrittura della cronologia non è disponibile in questa build.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>git-filter-repo did not write an analysis report.</source>
+        <translation>git-filter-repo non ha scritto un report di analisi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Analyzing repository history...</source>
+        <translation>Analisi della cronologia del repository...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rewriting history...</source>
+        <translation>Riscrittura della cronologia...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checking the repository...</source>
+        <translation>Controllo del repository...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Creating backup...</source>
+        <translation>Creazione del backup...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Restoring the repository from the backup...</source>
+        <translation>Ripristino del repository dal backup...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Restoring remotes...</source>
+        <translation>Ripristino dei remote...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rewrite cancelled: the repository was restored from the backup.</source>
+        <translation>Riscrittura annullata: il repository è stato ripristinato dal backup.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to prepare the rewrite.</source>
+        <translation>Impossibile preparare la riscrittura.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancelled.</source>
+        <translation>Annullato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git command timed out.</source>
+        <translation>Il comando Git è andato in timeout.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose at least one branch to push.</source>
+        <translation>Scegli almeno un branch da pushare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Text to replace cannot be empty.</source>
+        <translation>Il testo da sostituire non può essere vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Text is too long (4096 bytes at most).</source>
+        <translation>Il testo è troppo lungo (al massimo 4096 byte).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Text cannot contain line breaks.</source>
+        <translation>Il testo non può contenere interruzioni di riga.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose at least one path.</source>
+        <translation>Scegli almeno un percorso.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Too many paths in one operation.</source>
+        <translation>Troppi percorsi in una sola operazione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path cannot be empty.</source>
+        <translation>Il percorso non può essere vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path is too long.</source>
+        <translation>Il percorso è troppo lungo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path cannot contain line breaks.</source>
+        <translation>Il percorso non può contenere interruzioni di riga.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path cannot contain &apos;==&gt;&apos;.</source>
+        <translation>Il percorso non può contenere &apos;==&gt;&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Use &apos;/&apos; as the path separator.</source>
+        <translation>Usa &apos;/&apos; come separatore dei percorsi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path must be relative to the repository root.</source>
+        <translation>Il percorso deve essere relativo alla radice del repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path cannot contain &apos;.&apos; or &apos;..&apos; components.</source>
+        <translation>Il percorso non può contenere componenti &apos;.&apos; o &apos;..&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Path cannot name the .git directory.</source>
+        <translation>Il percorso non può indicare la cartella .git.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The rewrite plan is empty.</source>
+        <translation>Il piano di riscrittura è vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The rewrite plan has too many operations.</source>
+        <translation>Il piano di riscrittura ha troppe operazioni.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blob size limit must be between 1 byte and 1 TiB.</source>
+        <translation>Il limite di dimensione dei blob deve essere tra 1 byte e 1 TiB.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose at least one text to replace.</source>
+        <translation>Scegli almeno un testo da sostituire.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Too many texts to replace.</source>
+        <translation>Troppi testi da sostituire.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replacement cannot contain &apos;==&gt;&apos;.</source>
+        <translation>La sostituzione non può contenere &apos;==&gt;&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Renamed paths cannot contain &apos;:&apos;.</source>
+        <translation>I percorsi rinominati non possono contenere &apos;:&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only a directory can be moved to the repository root.</source>
+        <translation>Solo una cartella può essere spostata nella radice del repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rename a directory to a directory: both paths must end with &apos;/&apos;.</source>
+        <translation>Rinomina una cartella in una cartella: entrambi i percorsi devono terminare con &apos;/&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The new path is the same as the old one.</source>
+        <translation>Il nuovo percorso è uguale al precedente.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A plan can select paths only once: remove paths, keep only paths or extract a folder.</source>
+        <translation>Un piano può selezionare i percorsi una sola volta: rimuovi percorsi, mantieni solo percorsi o estrai una cartella.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A plan can rewrite identities only once.</source>
+        <translation>Un piano può riscrivere le identità una sola volta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A plan can rename tags only once.</source>
+        <translation>Un piano può rinominare i tag una sola volta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Names and emails are limited to 256 characters.</source>
+        <translation>Nomi ed email sono limitati a 256 caratteri.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Names and emails cannot contain &apos;&lt;&apos;, &apos;&gt;&apos;, &apos;#&apos; or line breaks.</source>
+        <translation>Nomi ed email non possono contenere &apos;&lt;&apos;, &apos;&gt;&apos;, &apos;#&apos; o interruzioni di riga.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tag prefix is too long.</source>
+        <translation>Il prefisso dei tag è troppo lungo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Tag prefix contains a character not allowed in tag names.</source>
+        <translation>Il prefisso dei tag contiene un carattere non ammesso nei nomi dei tag.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose at least one identity to rewrite.</source>
+        <translation>Scegli almeno un&apos;identità da riscrivere.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Too many identities to rewrite.</source>
+        <translation>Troppe identità da riscrivere.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The current email of an identity is required.</source>
+        <translation>L&apos;email attuale di un&apos;identità è obbligatoria.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the new name or the new email.</source>
+        <translation>Inserisci il nuovo nome o la nuova email.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The new tag prefix is the same as the old one.</source>
+        <translation>Il nuovo prefisso dei tag è uguale al precedente.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git 2.24 or newer is required to rewrite history.</source>
+        <translation>Per riscrivere la cronologia serve Git 2.24 o successivo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The folder is not a Git repository.</source>
+        <translation>La cartella non è un repository Git.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Bare repositories are not supported: open a clone with a working tree.</source>
+        <translation>I repository bare non sono supportati: apri un clone con una working tree.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The repository is a shallow clone: fetch its full history first (git fetch --unshallow).</source>
+        <translation>Il repository è un clone shallow: scarica prima la cronologia completa (git fetch --unshallow).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The repository has no commits to rewrite.</source>
+        <translation>Il repository non ha commit da riscrivere.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>HEAD is detached: after the rewrite it points to the rewritten commit.</source>
+        <translation>HEAD è in stato detached: dopo la riscrittura punterà al commit riscritto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finish or abort the operation in progress first.</source>
+        <translation>Completa o interrompi prima l&apos;operazione in corso.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit or stash your changes first.</source>
+        <translation>Esegui prima il commit o lo stash delle modifiche.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Untracked files are left as they are.</source>
+        <translation>I file non tracciati restano come sono.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Linked worktrees keep their checked-out files: check them out again after the rewrite.</source>
+        <translation>Le worktree collegate mantengono i file estratti: eseguine di nuovo il checkout dopo la riscrittura.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Submodules are not rewritten: only this repository&apos;s history changes.</source>
+        <translation>I submodule non vengono riscritti: cambia solo la cronologia di questo repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remotes keep the old history until you force-push, and every collaborator must clone again.</source>
+        <translation>I remote mantengono la vecchia cronologia finché non esegui il force push, e ogni collaboratore deve clonare di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The backup folder must be an absolute path.</source>
+        <translation>La cartella dei backup deve essere un percorso assoluto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The backup bundle is empty.</source>
+        <translation>Il bundle di backup è vuoto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The backup bundle is missing.</source>
+        <translation>Il bundle di backup è mancante.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unable to write the backup manifest.</source>
+        <translation>Impossibile scrivere il manifest del backup.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Invalid backup manifest.</source>
+        <translation>Manifest del backup non valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>list the references</source>
+        <translation>elencare i riferimenti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>read the working tree status</source>
+        <translation>leggere lo stato della working tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>create the backup bundle</source>
+        <translation>creare il bundle di backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>verify the backup bundle</source>
+        <translation>verificare il bundle di backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>restore the references from the backup</source>
+        <translation>ripristinare i riferimenti dal backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>restore HEAD</source>
+        <translation>ripristinare HEAD</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>restore the working tree</source>
+        <translation>ripristinare la working tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>restore the remote configuration</source>
+        <translation>ripristinare la configurazione dei remote</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>restore the branch upstream</source>
+        <translation>ripristinare l&apos;upstream del branch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>find the Git directory</source>
+        <translation>trovare la cartella Git</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>create the backup folder</source>
+        <translation>creare la cartella del backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>prepare the rewrite</source>
+        <translation>preparare la riscrittura</translation>
+    </message>
+    <message>
         <location line="+5"/>
+        <source>The rewrite failed and the automatic restore failed too. Restore manually from: </source>
+        <translation>La riscrittura non è riuscita e neanche il ripristino automatico. Ripristina manualmente da: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Repository cloned successfully, but registration in the catalog failed: </source>
         <translation>Repository clonato con successo, ma registrazione nel catalogo fallita: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The Python interpreter is too old for this plugin. Found: Python </source>
+        <translation>L&apos;interprete Python è troppo vecchio per questo plugin. Trovato: Python </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The repository was restored from the backup after this error: </source>
+        <translation>Il repository è stato ripristinato dal backup dopo questo errore: </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3182,6 +3607,16 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>Git 2.24 or newer is required to rewrite history. </source>
+        <translation>Per riscrivere la cronologia serve Git 2.24 o successivo. </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Finish or abort the operation in progress first. </source>
+        <translation>Completa o interrompi prima l&apos;operazione in corso. </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Direct repository not found in the catalog: </source>
         <translation>Repository diretto non trovato nel catalogo: </translation>
     </message>
@@ -3199,6 +3634,11 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Unable to remove managed plugin directory: </source>
         <translation>Impossibile rimuovere la cartella gestita del plugin: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>git-filter-repo --version exited with code </source>
+        <translation>git-filter-repo --version è terminato con codice </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3272,6 +3712,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>Commit or stash your changes first. </source>
+        <translation>Esegui prima il commit o lo stash delle modifiche. </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Unable to determine the file size: </source>
         <translation>Impossibile determinare la dimensione del file: </translation>
     </message>
@@ -3297,6 +3742,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>git-filter-repo analysis failed: </source>
+        <translation>Analisi di git-filter-repo non riuscita: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>rg --version exited with code </source>
         <translation>rg --version terminato con codice </translation>
     </message>
@@ -3309,6 +3759,11 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Fast-forward not possible: &apos;</source>
         <translation>Fast-forward impossibile: &apos;</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move everything into folder </source>
+        <translation>Sposta tutto nella cartella </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3386,6 +3841,11 @@ Autore: %1</translation>
         <translation>Branch locale non trovato: </translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>git-filter-repo failed: </source>
+        <translation>git-filter-repo non riuscito: </translation>
+    </message>
+    <message>
         <location line="+2"/>
         <source>Invalid remote name: &apos;</source>
         <translation>Nome del remote non valido: &apos;</translation>
@@ -3432,6 +3892,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>Force push failed: </source>
+        <translation>Force push non riuscito: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Commit not found: </source>
         <translation>Commit non trovato: </translation>
     </message>
@@ -3447,8 +3912,28 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <source>Keep only paths: </source>
+        <translation>Mantieni solo i percorsi: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>File not found: </source>
         <translation>File non trovato: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown remote: </source>
+        <translation>Remote sconosciuto: </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Extract folder </source>
+        <translation>Estrai la cartella </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remove paths: </source>
+        <translation>Rimuovi i percorsi: </translation>
     </message>
     <message>
         <location line="+1"/>
@@ -5058,6 +5543,538 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>HistoryRewriteModal</name>
+    <message>
+        <location filename="../ui/qml/views/HistoryRewriteModal.qml" line="+46"/>
+        <location line="+33"/>
+        <source>History Cleanup</source>
+        <translation>Pulizia Cronologia</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>History Cleanup — %1</source>
+        <translation>Pulizia Cronologia — %1</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>1. Analyze</source>
+        <translation>1. Analizza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>2. Plan</source>
+        <translation>2. Pianifica</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>3. Review</source>
+        <translation>3. Verifica</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>4. Done</source>
+        <translation>4. Fatto</translation>
+    </message>
+    <message>
+        <location line="+41"/>
+        <source>Backups</source>
+        <translation>Backup</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Open Plugin Settings...</source>
+        <translation>Apri impostazioni plugin...</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Analyzing history with git-filter-repo...</source>
+        <translation>Analisi della cronologia con git-filter-repo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checking the repository...</source>
+        <translation>Controllo del repository...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rewriting history with git-filter-repo...</source>
+        <translation>Riscrittura della cronologia con git-filter-repo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Force-pushing...</source>
+        <translation>Force push in corso...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Restoring from the backup...</source>
+        <translation>Ripristino dal backup...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Working...</source>
+        <translation>Elaborazione...</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Elapsed: %1</source>
+        <translation>Tempo trascorso: %1</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The repository is locked until the rewrite ends. Cancelling restores it from the backup.</source>
+        <translation>Il repository resta bloccato fino al termine della riscrittura. Annullando, viene ripristinato dal backup.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Find what weighs on the history</source>
+        <translation>Scopri cosa appesantisce la cronologia</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>The analysis reads the whole history and lists the largest files, directories and extensions, including files deleted long ago that still take space. It changes nothing.</source>
+        <translation>L&apos;analisi legge l&apos;intera cronologia ed elenca i file, le cartelle e le estensioni più grandi, compresi i file eliminati da tempo che occupano ancora spazio. Non modifica nulla.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <location line="+931"/>
+        <source>Analyze History</source>
+        <translation>Analizza Cronologia</translation>
+    </message>
+    <message>
+        <location line="-903"/>
+        <source>Commits</source>
+        <translation>Commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Packed size</source>
+        <translation>Dimensione compressa</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Deleted, still stored</source>
+        <translation>Eliminati, ancora presenti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>Paths</source>
+        <translation>Percorsi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Deleted</source>
+        <translation>Eliminati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Directories</source>
+        <translation>Cartelle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Extensions</source>
+        <translation>Estensioni</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Blobs</source>
+        <translation>Blob</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Filter by name...</source>
+        <translation>Filtra per nome...</translation>
+    </message>
+    <message>
+        <location line="+61"/>
+        <source>deleted %1</source>
+        <translation>eliminato %1</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Remove from history (adds it to the plan)</source>
+        <translation>Rimuovi dalla cronologia (lo aggiunge al piano)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Nothing to show.</source>
+        <translation>Niente da mostrare.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Only the largest entries of each list are shown.</source>
+        <translation>Sono mostrate solo le voci più grandi di ogni elenco.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Add an operation</source>
+        <translation>Aggiungi un&apos;operazione</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Remove files or folders</source>
+        <translation>Rimuovi file o cartelle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keep only some files or folders</source>
+        <translation>Mantieni solo alcuni file o cartelle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remove big files</source>
+        <translation>Rimuovi i file grandi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replace text in files</source>
+        <translation>Sostituisci testo nei file</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replace text in commit messages</source>
+        <translation>Sostituisci testo nei messaggi di commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fix an author name or email</source>
+        <translation>Correggi nome o email di un autore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move a file or folder</source>
+        <translation>Sposta un file o una cartella</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keep only one folder, as the new root</source>
+        <translation>Mantieni solo una cartella, come nuova radice</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move everything into a folder</source>
+        <translation>Sposta tutto in una cartella</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rename tags</source>
+        <translation>Rinomina i tag</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Removes these files or folders from every commit. One path per line, relative to the repository root.</source>
+        <translation>Rimuove questi file o cartelle da ogni commit. Un percorso per riga, relativo alla radice del repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps only these files or folders and removes everything else from every commit.</source>
+        <translation>Mantiene solo questi file o cartelle e rimuove tutto il resto da ogni commit.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Removes every file version bigger than this size from the whole history.</source>
+        <translation>Rimuove dall&apos;intera cronologia ogni versione di file più grande di questa dimensione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replaces each text (one per line, e.g. a leaked password) in every version of every file.</source>
+        <translation>Sostituisce ogni testo (uno per riga, ad es. una password trapelata) in ogni versione di ogni file.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replaces each text (one per line) in every commit and tag message.</source>
+        <translation>Sostituisce ogni testo (uno per riga) in ogni messaggio di commit e di tag.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commits by this email (and name, if given) get the new name and/or email, as with a .mailmap file.</source>
+        <translation>I commit con questa email (e questo nome, se indicato) ricevono il nuovo nome e/o la nuova email, come con un file .mailmap.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keeps only the history of this folder and moves its content to the root of the repository.</source>
+        <translation>Mantiene solo la cronologia di questa cartella e ne sposta il contenuto nella radice del repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Moves every file of every commit into this folder, e.g. before merging the repository into another one.</source>
+        <translation>Sposta ogni file di ogni commit in questa cartella, ad es. prima di unire il repository in un altro.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Renames every tag starting with the old prefix so that it starts with the new one (either may be empty).</source>
+        <translation>Rinomina ogni tag che inizia con il vecchio prefisso in modo che inizi con il nuovo (entrambi possono essere vuoti).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Moves a file or folder in every commit. Folders end with &apos;/&apos;; leave the new path empty to move a folder&apos;s content to the root.</source>
+        <translation>Sposta un file o una cartella in ogni commit. Le cartelle terminano con &apos;/&apos;; lascia vuoto il nuovo percorso per spostare il contenuto di una cartella nella radice.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>text to remove</source>
+        <translation>testo da rimuovere</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>path/to/file
+folder/</source>
+        <translation>percorso/del/file
+cartella/</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Lines are patterns (* and ? wildcards)</source>
+        <translation>Le righe sono pattern (caratteri jolly * e ?)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Replacement (default: ***REMOVED***)</source>
+        <translation>Sostituzione (predefinita: ***REMOVED***)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Folder, e.g. libs/core</source>
+        <translation>Cartella, ad es. libs/core</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Current email (required)</source>
+        <translation>Email attuale (obbligatoria)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Current name (optional)</source>
+        <translation>Nome attuale (facoltativo)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>New email</source>
+        <translation>Nuova email</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>New name</source>
+        <translation>Nuovo nome</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Size, e.g. 10M</source>
+        <translation>Dimensione, ad es. 10M</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Old prefix, e.g. v</source>
+        <translation>Vecchio prefisso, ad es. v</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Current path, e.g. old/folder/</source>
+        <translation>Percorso attuale, ad es. vecchia/cartella/</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>New prefix, e.g. release-</source>
+        <translation>Nuovo prefisso, ad es. release-</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>New path, e.g. new/folder/</source>
+        <translation>Nuovo percorso, ad es. nuova/cartella/</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Add to Plan</source>
+        <translation>Aggiungi al Piano</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>Rewrite plan</source>
+        <translation>Piano di riscrittura</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Clear</source>
+        <translation>Svuota</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Remove this operation</source>
+        <translation>Rimuovi questa operazione</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>and %1 more</source>
+        <translation>e altri %1</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>The plan is empty. Add operations on the left, or use the trash button next to an entry of the analysis.</source>
+        <translation>Il piano è vuoto. Aggiungi operazioni a sinistra, oppure usa il pulsante cestino accanto a una voce dell&apos;analisi.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>This rewrites every commit of the repository</source>
+        <translation>Questa operazione riscrive ogni commit del repository</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>All commit ids change. A verified backup of the whole repository is created first and restored automatically if anything fails. Afterwards the branches must be force-pushed and every collaborator must clone the repository again: merging old clones brings the removed content back.</source>
+        <translation>Tutti gli id dei commit cambiano. Prima viene creato un backup verificato dell&apos;intero repository, ripristinato automaticamente se qualcosa va storto. Dopo, i branch vanno pubblicati con force push e ogni collaboratore deve clonare di nuovo il repository: fare merge dei vecchi cloni riporta indietro il contenuto rimosso.</translation>
+    </message>
+    <message>
+        <location line="+66"/>
+        <source>Backup folder: %1</source>
+        <translation>Cartella dei backup: %1</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Type %1 to confirm</source>
+        <translation>Digita %1 per confermare</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Repository restored from the backup</source>
+        <translation>Repository ripristinato dal backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>History rewritten</source>
+        <translation>Cronologia riscritta</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>%1 commits rewritten, %2 emptied commits removed, %3 references changed.</source>
+        <translation>%1 commit riscritti, %2 commit rimasti vuoti rimossi, %3 riferimenti modificati.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Backup (%1): %2</source>
+        <translation>Backup (%1): %2</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Removing a secret from history does not make it safe again: anyone who cloned or forked the repository still has it. Revoke and rotate the leaked credentials.</source>
+        <translation>Rimuovere un segreto dalla cronologia non lo rende di nuovo sicuro: chi ha clonato o fatto fork del repository lo possiede ancora. Revoca e ruota le credenziali trapelate.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Publish the rewritten branches</source>
+        <translation>Pubblica i branch riscritti</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Each branch is pushed only if the remote still has the commit it had before the rewrite (force with lease): new work pushed by others is never overwritten.</source>
+        <translation>Ogni branch viene pushato solo se il remote ha ancora il commit che aveva prima della riscrittura (force with lease): il lavoro pushato da altri non viene mai sovrascritto.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Remote</source>
+        <translation>Remote</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>%1 (replaces %2 on the remote)</source>
+        <translation>%1 (sostituisce %2 sul remote)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 (new on the remote)</source>
+        <translation>%1 (nuovo sul remote)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Force Push with Lease</source>
+        <translation>Force Push con Lease</translation>
+    </message>
+    <message>
+        <location line="+54"/>
+        <source>A backup is taken before every rewrite. Restoring one puts back every branch, tag and remote as they were, and discards any later commit.</source>
+        <translation>Prima di ogni riscrittura viene creato un backup. Ripristinarne uno riporta ogni branch, tag e remote com&apos;erano, e scarta i commit successivi.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Type %1 to restore</source>
+        <translation>Digita %1 per ripristinare</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>%1 · %2 · HEAD %3</source>
+        <translation>%1 · %2 · HEAD %3</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Copy the backup folder path</source>
+        <translation>Copia il percorso della cartella del backup</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Restore</source>
+        <translation>Ripristina</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>No backups for this repository.</source>
+        <translation>Nessun backup per questo repository.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Analyze Again</source>
+        <translation>Analizza di Nuovo</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Copied</source>
+        <translation>Copiato</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Plan the Cleanup</source>
+        <translation>Pianifica la Pulizia</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Review</source>
+        <translation>Verifica</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Rewrite History</source>
+        <translation>Riscrivi Cronologia</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>HomeHubDialogs</name>
     <message>
         <location filename="../ui/qml/views/HomeHubDialogs.qml" line="+123"/>
@@ -6431,7 +7448,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SecretScanModal</name>
     <message>
-        <location filename="../ui/qml/views/SecretScanModal.qml" line="+40"/>
+        <location filename="../ui/qml/views/SecretScanModal.qml" line="+53"/>
         <location line="+27"/>
         <source>Secret Scanner</source>
         <translation>Scansione segreti</translation>
@@ -6507,7 +7524,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun risultato corrispondente.</translation>
     </message>
     <message>
-        <location line="+109"/>
+        <location line="+129"/>
         <source>Rescan</source>
         <translation>Riesegui scansione</translation>
     </message>
@@ -6522,7 +7539,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Copia Markdown</translation>
     </message>
     <message>
-        <location line="-673"/>
+        <location line="-693"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -6532,12 +7549,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location line="+693"/>
+        <location line="+713"/>
         <source>%1 • %2</source>
         <translation>%1 • %2</translation>
     </message>
     <message>
-        <location line="-609"/>
+        <location line="-629"/>
         <source>Respect .gitignore</source>
         <translation>Rispetta .gitignore</translation>
     </message>
@@ -6598,12 +7615,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+7"/>
-        <location line="+446"/>
+        <location line="+466"/>
         <source>Start Scan</source>
         <translation>Avvia scansione</translation>
     </message>
     <message>
-        <location line="-391"/>
+        <location line="-411"/>
         <source>Elapsed: %1 / %2</source>
         <translation>Trascorso: %1 / %2</translation>
     </message>
@@ -6628,7 +7645,32 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun estratto disponibile.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+17"/>
+        <source>Remove File from History...</source>
+        <translation>Rimuovi File dalla Cronologia...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plan a History Cleanup that removes this file from every commit</source>
+        <translation>Pianifica una Pulizia Cronologia che rimuove questo file da ogni commit</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Replace Secret in History...</source>
+        <translation>Sostituisci Segreto nella Cronologia...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Plan a History Cleanup that replaces this secret in every file of every commit</source>
+        <translation>Pianifica una Pulizia Cronologia che sostituisce questo segreto in ogni file di ogni commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Scan again with secret redaction off to replace only the secret</source>
+        <translation>Esegui di nuovo la scansione senza oscurare i segreti per sostituire solo il segreto</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <location line="+51"/>
         <source>Close</source>
         <translation>Chiudi</translation>
@@ -7070,19 +8112,19 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsPluginsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsPluginsPage.qml" line="+90"/>
-        <location line="+70"/>
+        <location filename="../ui/qml/views/SettingsPluginsPage.qml" line="+95"/>
+        <location line="+73"/>
         <source>Installed</source>
         <translation>Installato</translation>
     </message>
     <message>
-        <location line="-69"/>
-        <location line="+541"/>
+        <location line="-72"/>
+        <location line="+544"/>
         <source>System PATH</source>
         <translation>PATH di sistema</translation>
     </message>
     <message>
-        <location line="-540"/>
+        <location line="-543"/>
         <source>Custom path</source>
         <translation>Percorso personalizzato</translation>
     </message>
@@ -7092,7 +8134,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Binario mancante</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Error</source>
         <translation>Errore</translation>
     </message>
@@ -7102,7 +8144,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Non installato</translation>
     </message>
     <message>
-        <location line="+113"/>
+        <location line="+115"/>
         <source>Official plugins use SHA-256 verified precompiled binaries or tools already available on your system PATH. Third-party plugins are disabled in this version.</source>
         <translation>I plugin ufficiali usano binari precompilati verificati tramite SHA-256 oppure strumenti già presenti nel PATH di sistema. I plugin di terze parti sono disabilitati in questa versione.</translation>
     </message>
@@ -7148,7 +8190,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Personalizzato</translation>
     </message>
     <message>
-        <location line="-553"/>
+        <location line="-557"/>
         <source>Code Stats</source>
         <translation>Statistiche</translation>
     </message>
@@ -7164,17 +8206,27 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+63"/>
+        <location line="+67"/>
         <source>Search</source>
         <translation>Cerca</translation>
     </message>
     <message>
-        <location line="-62"/>
+        <location line="-66"/>
+        <source>History</source>
+        <translation>Cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Plugin</source>
         <translation>Plugin</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+10"/>
+        <source>Python missing</source>
+        <translation>Python mancante</translation>
+    </message>
+    <message>
+        <location line="+48"/>
         <source>Search plugins by name, category, or tool...</source>
         <translation>Cerca plugin per nome, categoria o strumento...</translation>
     </message>
@@ -7260,11 +8312,33 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+16"/>
+        <location line="+43"/>
+        <location line="+217"/>
         <source>Browse...</source>
         <translation>Sfoglia...</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="-245"/>
+        <source>Python interpreter</source>
+        <translation>Interprete Python</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Python %1 at %2</source>
+        <translation>Python %1 in %2</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This plugin is a Python script: install Python %1 or newer, or choose an interpreter. Leave empty to look it up in PATH.</source>
+        <translation>Questo plugin è uno script Python: installa Python %1 o successivo, oppure scegli un interprete. Lascia vuoto per cercarlo nel PATH.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Auto-detect from PATH</source>
+        <translation>Rilevamento automatico dal PATH</translation>
+    </message>
+    <message>
+        <location line="+40"/>
         <source>Excluded patterns</source>
         <translation>Pattern esclusi</translation>
     </message>
@@ -7280,23 +8354,23 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+21"/>
-        <location line="+167"/>
+        <location line="+242"/>
         <source>Include hidden files</source>
         <translation>Includi file nascosti</translation>
     </message>
     <message>
-        <location line="-166"/>
+        <location line="-241"/>
         <source>Count dotfiles and hidden directories (--hidden).</source>
         <translation>Conta file con punto iniziale e cartelle nascoste (--hidden).</translation>
     </message>
     <message>
         <location line="+3"/>
-        <location line="+167"/>
+        <location line="+242"/>
         <source>Include hidden</source>
         <translation>Includi nascosti</translation>
     </message>
     <message>
-        <location line="-152"/>
+        <location line="-227"/>
         <source>Default sort order</source>
         <translation>Ordinamento predefinito</translation>
     </message>
@@ -7403,6 +8477,31 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+23"/>
+        <source>Backup folder</source>
+        <translation>Cartella dei backup</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A full backup of the repository (git bundle) is saved here before every rewrite. Leave empty for the default folder next to GitFlux&apos;s settings.</source>
+        <translation>Prima di ogni riscrittura qui viene salvato un backup completo del repository (git bundle). Lascia vuoto per la cartella predefinita accanto alle impostazioni di GitFlux.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Default folder</source>
+        <translation>Cartella predefinita</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Backups to keep</source>
+        <translation>Backup da conservare</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Older backups of the same repository are deleted after a successful rewrite (0 keeps them all).</source>
+        <translation>I backup più vecchi dello stesso repository vengono eliminati dopo una riscrittura riuscita (0 li conserva tutti).</translation>
+    </message>
+    <message>
+        <location line="+34"/>
         <source>Default file globs</source>
         <translation>Glob file predefiniti</translation>
     </message>
@@ -7423,6 +8522,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+27"/>
+        <source>Select Python interpreter</source>
+        <translation>Seleziona l&apos;interprete Python</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Select backup folder</source>
+        <translation>Seleziona la cartella dei backup</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Select plugin executable</source>
         <translation>Seleziona eseguibile del plugin</translation>
     </message>
@@ -8492,7 +9601,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+210"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+220"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -8582,7 +9691,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Apri terminale integrato nella root del repository (%1)</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+59"/>
+        <source>History Cleanup...</source>
+        <translation>Pulizia Cronologia...</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Branch &amp; Sync...</source>
         <translation>Branch e sincronizzazione...</translation>
     </message>
@@ -8607,7 +9721,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Annulla (Abort)</translation>
     </message>
     <message>
-        <location line="-346"/>
+        <location line="-355"/>
         <source>Apply and remove the most recent stash commit (pop stash@{0})</source>
         <translation>Applica e rimuovi il commit di stash più recente (pop stash@{0})</translation>
     </message>
@@ -8647,7 +9761,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Ricerca codice (%1)</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+16"/>
         <source>Plugin Settings...</source>
         <translation>Impostazioni plugin...</translation>
     </message>
@@ -8751,6 +9865,144 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
 </context>
 <context>
+    <name>gf::desktop::HistoryRewriteViewModel</name>
+    <message>
+        <location filename="../viewmodels/history_rewrite_viewmodel.cpp" line="+171"/>
+        <source>Analyzing repository history...</source>
+        <translation>Analisi della cronologia del repository...</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Cancelling: restoring the repository from the backup...</source>
+        <translation>Annullamento: ripristino del repository dal backup...</translation>
+    </message>
+    <message>
+        <location line="+192"/>
+        <source>Keep only these paths</source>
+        <translation>Mantieni solo questi percorsi</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Remove these paths</source>
+        <translation>Rimuovi questi percorsi</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 (pattern)</source>
+        <translation>%1 (pattern)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Remove files bigger than %1</source>
+        <translation>Rimuovi i file più grandi di %1</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Replace text in every file</source>
+        <translation>Sostituisci testo in ogni file</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location line="+12"/>
+        <location line="+14"/>
+        <location line="+24"/>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <source>Replace text in commit messages</source>
+        <translation>Sostituisci testo nei messaggi di commit</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Rewrite author identities</source>
+        <translation>Riscrivi le identità degli autori</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Keep only folder %1, as the new root</source>
+        <translation>Mantieni solo la cartella %1, come nuova radice</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Move everything into folder %1</source>
+        <translation>Sposta tutto nella cartella %1</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Rename tags %1… to %2…</source>
+        <translation>Rinomina i tag %1… in %2…</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Move a path</source>
+        <translation>Sposta un percorso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>(repository root)</source>
+        <translation>(radice del repository)</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Enter at least one path.</source>
+        <translation>Inserisci almeno un percorso.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <location line="+9"/>
+        <source>A plan either removes paths or keeps only some paths, not both.</source>
+        <translation>Un piano rimuove percorsi oppure mantiene solo alcuni percorsi, non entrambi.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Enter a size such as 10M, 500K or 1G.</source>
+        <translation>Inserisci una dimensione come 10M, 500K o 1G.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <location line="+62"/>
+        <source>Enter at least one text to replace.</source>
+        <translation>Inserisci almeno un testo da sostituire.</translation>
+    </message>
+    <message>
+        <location line="+73"/>
+        <source>Files without an extension cannot be selected by extension.</source>
+        <translation>I file senza estensione non possono essere selezionati per estensione.</translation>
+    </message>
+    <message>
+        <location line="+89"/>
+        <source>Checking the repository...</source>
+        <translation>Controllo del repository...</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Type the repository name exactly to confirm.</source>
+        <translation>Digita esattamente il nome del repository per confermare.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Preparing the rewrite...</source>
+        <translation>Preparazione della riscrittura...</translation>
+    </message>
+    <message>
+        <location line="+112"/>
+        <source>Choose at least one branch to push.</source>
+        <translation>Scegli almeno un branch da pushare.</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Force-pushing the rewritten branches...</source>
+        <translation>Force push dei branch riscritti...</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <source>Restoring the repository from the backup...</source>
+        <translation>Ripristino del repository dal backup...</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::PluginsViewModel</name>
     <message>
         <location filename="../viewmodels/plugins_viewmodel.cpp" line="+47"/>
@@ -8778,7 +10030,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Installazione in corso...</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+165"/>
         <source>No precompiled binary is available for this platform. Use System PATH or Custom path instead.</source>
         <translation>Nessun binario precompilato disponibile per questa piattaforma. Usa PATH di sistema o Percorso personalizzato.</translation>
     </message>
@@ -8797,6 +10049,16 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <source>Managed plugin binary removed.</source>
         <translation>Binario gestito del plugin rimosso.</translation>
     </message>
+    <message>
+        <location line="+116"/>
+        <source>The interpreter path must be absolute.</source>
+        <translation>Il percorso dell&apos;interprete deve essere assoluto.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>The backup folder must be an absolute path.</source>
+        <translation>La cartella dei backup deve essere un percorso assoluto.</translation>
+    </message>
 </context>
 <context>
     <name>gf::desktop::SecretScanViewModel</name>
@@ -8804,6 +10066,11 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location filename="../viewmodels/secret_scan_viewmodel.cpp" line="+91"/>
         <source>Preparing Gitleaks scan...</source>
         <translation>Preparazione scansione Gitleaks in corso...</translation>
+    </message>
+    <message>
+        <location line="+247"/>
+        <source>Scan again with secret redaction off to replace only the secret, or remove the whole file.</source>
+        <translation>Esegui di nuovo la scansione senza oscurare i segreti per sostituire solo il segreto, oppure rimuovi l&apos;intero file.</translation>
     </message>
 </context>
 </TS>
