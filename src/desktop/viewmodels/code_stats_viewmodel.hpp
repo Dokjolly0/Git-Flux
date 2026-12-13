@@ -28,7 +28,9 @@ namespace gf::desktop
     /// new analysis after kReanalyzeDelayMs, so quick edits run Tokei once.
     ///
     /// Cache: the last kMaxCachedReports successful reports, by repository and options, are reused for
-    /// kCacheTtlMs when the modal opens again; refresh() always runs Tokei.
+    /// kCacheTtlMs when the modal opens again; refresh() always runs Tokei. A change to the files of a repository
+    /// (onRepositoryFilesChanged, from the watcher) drops its reports and marks the one shown as outdated;
+    /// changes inside a `.git` folder do not count.
     class CodeStatsViewModel final : public QObject
     {
         Q_OBJECT
@@ -63,6 +65,8 @@ namespace gf::desktop
         Q_PROPERTY(QStringList inaccurateLanguages READ inaccurateLanguages NOTIFY stateChanged)
         /// The report shown comes from the cache.
         Q_PROPERTY(bool fromCache READ fromCache NOTIFY stateChanged)
+        /// Files of the repository changed after the report shown was made.
+        Q_PROPERTY(bool outdated READ outdated NOTIFY stateChanged)
 
         Q_PROPERTY(QStringList repositoryExcludePatterns READ repositoryExcludePatterns NOTIFY settingsChanged)
         Q_PROPERTY(QStringList globalExcludePatterns READ globalExcludePatterns NOTIFY settingsChanged)
@@ -110,6 +114,8 @@ namespace gf::desktop
         [[nodiscard]] bool filesTruncated() const noexcept { return m_report && m_report->filesTruncated; }
         [[nodiscard]] QStringList inaccurateLanguages() const;
         [[nodiscard]] bool fromCache() const noexcept { return m_fromCache; }
+        [[nodiscard]] bool outdated() const noexcept { return m_outdated; }
+        [[nodiscard]] std::size_t cachedReportCount() const noexcept { return m_cache.size(); }
 
         [[nodiscard]] QStringList repositoryExcludePatterns() const;
         [[nodiscard]] QStringList globalExcludePatterns() const;
@@ -151,11 +157,19 @@ namespace gf::desktop
         Q_INVOKABLE QString suggestedExportFileName(const QString& format) const;
         Q_INVOKABLE void retranslate();
 
+        /// True when one of `changedPaths` (absolute) is inside `repoPath` and outside every `.git` folder, or when
+        /// the list is empty (the watcher could not tell which files changed).
+        [[nodiscard]] static bool changesTouchWorkingTree(const QString& repoPath, const QStringList& changedPaths);
+
         /// The pattern excludePath() stores: anchored to the repository root ('/' first), '/' last for a
         /// folder, with the glob characters of the name escaped.
         [[nodiscard]] static QString patternForPath(const QString& relativePath, bool isDirectory);
         /// The text of the report in `format` ("markdown", "csv", "json"); empty without a report.
         [[nodiscard]] QString exportText(const QString& format, bool withFiles) const;
+
+    public slots:
+        /// Drops the cached reports of `repoPath` when its working tree changed (see changesTouchWorkingTree).
+        void onRepositoryFilesChanged(const QString& repoPath, const QStringList& changedPaths);
 
     signals:
         void stateChanged();
@@ -172,7 +186,7 @@ namespace gf::desktop
 
         void stopWorker();
         void startAnalysis(bool useCache);
-        void showReport(plugins::bo::CodeStatsReport report, bool fromCache);
+        void showReport(plugins::bo::CodeStatsReport report, bool fromCache, bool outdated = false);
         void clearReportState();
         void rebuildViewLists();
         void loadSettings();
@@ -181,6 +195,7 @@ namespace gf::desktop
         [[nodiscard]] static QString presetDisplayName(const plugins::bo::CodeStatsExclusionPreset& preset);
         [[nodiscard]] static std::string fingerprintOf(const plugins::bo::CodeStatsOptions& options);
         [[nodiscard]] std::string repositoryKey() const;
+        [[nodiscard]] std::uint64_t changeCount(const std::string& repoKey) const;
 
         plugins::bl::CodeStatsService& m_codeStatsService;
 
@@ -199,6 +214,7 @@ namespace gf::desktop
         QString m_errorMessage;
         bool m_missingBinaryError = false;
         bool m_fromCache = false;
+        bool m_outdated = false;
 
         QString m_viewMode = QStringLiteral("languages");
         QString m_languageFilter;
@@ -217,6 +233,8 @@ namespace gf::desktop
         /// By repository key and options fingerprint.
         std::map<std::string, CacheEntry> m_cache;
         std::uint64_t m_cacheClock = 0;
+        /// Changes seen by repository key: a report started before a change is shown as outdated, never cached.
+        std::map<std::string, std::uint64_t> m_changeCounts;
 
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_workerThread;

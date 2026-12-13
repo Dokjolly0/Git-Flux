@@ -1045,48 +1045,50 @@
     </message>
     <message>
         <location line="+28"/>
-        <location line="+181"/>
+        <location line="+184"/>
         <location line="+19"/>
         <location line="+74"/>
         <source>Files</source>
         <translation>File</translation>
     </message>
     <message>
-        <location line="-273"/>
-        <location line="+197"/>
+        <location line="-276"/>
+        <location line="+200"/>
         <location line="+77"/>
         <source>Code</source>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="-273"/>
-        <location line="+274"/>
+        <location line="-276"/>
+        <location line="+277"/>
         <source>Comments</source>
         <translation>Commenti</translation>
     </message>
     <message>
-        <location line="-273"/>
-        <location line="+274"/>
+        <location line="-276"/>
+        <location line="+277"/>
         <source>Blanks</source>
         <translation>Vuote</translation>
     </message>
     <message>
-        <location line="-273"/>
+        <location line="-276"/>
         <source>Total Lines</source>
         <translation>Righe totali</translation>
     </message>
-    <message numerus="yes">
-        <location line="+70"/>
-        <source>%n exclusion(s) active</source>
-        <translation>
-            <numerusform>%n esclusione attiva</numerusform>
-            <numerusform>%n esclusioni attive</numerusform>
-        </translation>
+    <message>
+        <location line="+71"/>
+        <source>No exclusions</source>
+        <translation>Nessuna esclusione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 exclusion active</source>
+        <translation>1 esclusione attiva</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>No exclusions</source>
-        <translation>Nessuna esclusione</translation>
+        <source>%1 exclusions active</source>
+        <translation>%1 esclusioni attive</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1122,6 +1124,11 @@
         <location line="+1"/>
         <source>updating...</source>
         <translation>aggiornamento...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>files changed since this analysis: refresh</source>
+        <translation>file cambiati dopo questa analisi: aggiorna</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10445,7 +10452,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::CodeStatsViewModel</name>
     <message>
-        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+386"/>
+        <location filename="../viewmodels/code_stats_viewmodel.cpp" line="+445"/>
         <source>Other</source>
         <translation>Altro</translation>
     </message>

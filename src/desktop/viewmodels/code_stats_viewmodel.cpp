@@ -79,6 +79,7 @@ namespace gf::desktop
         m_errorMessage.clear();
         m_missingBinaryError = false;
         m_fromCache = false;
+        m_outdated = false;
         m_report.reset();
         m_languages.clear();
         m_chartSegments.clear();
@@ -156,7 +157,9 @@ namespace gf::desktop
 
         const auto fsRepoPath = qStringToPath(m_repositoryPath);
         const plugins::bo::CodeStatsOptions options = m_codeStatsService.loadOptionsFor(fsRepoPath);
-        std::string cacheKey = repositoryKey() + '\x1d' + fingerprintOf(options);
+        std::string repoKey = repositoryKey();
+        std::string cacheKey = repoKey + '\x1d' + fingerprintOf(options);
+        const std::uint64_t changesAtStart = changeCount(repoKey);
 
         if (useCache)
         {
@@ -182,13 +185,14 @@ namespace gf::desktop
         QPointer<CodeStatsViewModel> self(this);
 
         m_workerThread = std::jthread(
-            [this, self, fsRepoPath, options, gen, cacheKey = std::move(cacheKey)](std::stop_token stopToken)
+            [this, self, fsRepoPath, options, gen, repoKey = std::move(repoKey), cacheKey = std::move(cacheKey),
+             changesAtStart](std::stop_token stopToken)
         {
             auto result = m_codeStatsService.analyzeRepository(fsRepoPath, options, stopToken);
 
             QMetaObject::invokeMethod(
                 self,
-                [self, gen, cacheKey, result = std::move(result)]() mutable
+                [self, gen, repoKey, cacheKey, changesAtStart, result = std::move(result)]() mutable
                 {
                     if (!self || self->m_generation.load(std::memory_order_acquire) != gen)
                     {
@@ -212,8 +216,10 @@ namespace gf::desktop
                         return;
                     }
 
-                    self->storeInCache(cacheKey, *result);
-                    self->showReport(std::move(*result), false);
+                    // Files changed while Tokei ran: the report may miss them, so it is not kept.
+                    const bool outdated = self->changeCount(repoKey) != changesAtStart;
+                    if (!outdated) self->storeInCache(cacheKey, *result);
+                    self->showReport(std::move(*result), false, outdated);
                     ui_utils::trimHeap();
                 },
                 Qt::QueuedConnection);
@@ -237,11 +243,12 @@ namespace gf::desktop
         };
     }
 
-    void CodeStatsViewModel::showReport(plugins::bo::CodeStatsReport report, const bool fromCache)
+    void CodeStatsViewModel::showReport(plugins::bo::CodeStatsReport report, const bool fromCache, const bool outdated)
     {
         m_report = std::move(report);
         plugins::bl::TokeiJsonParser::applyEmbedded(*m_report, m_includeEmbedded);
         m_fromCache = fromCache;
+        m_outdated = outdated;
         m_errorMessage.clear();
         m_missingBinaryError = false;
         m_providerVersion = QString::fromStdString(m_report->providerVersion);
@@ -249,6 +256,58 @@ namespace gf::desktop
         m_pathModel.setReport(*m_report, m_includeEmbedded);
         rebuildViewLists();
         emit stateChanged();
+    }
+
+    // --- Changes on disk -----------------------------------------------------------------------------------------
+
+    std::uint64_t CodeStatsViewModel::changeCount(const std::string& repoKey) const
+    {
+        const auto it = m_changeCounts.find(repoKey);
+        return it != m_changeCounts.end() ? it->second : 0;
+    }
+
+    bool CodeStatsViewModel::changesTouchWorkingTree(const QString& repoPath, const QStringList& changedPaths)
+    {
+        if (changedPaths.isEmpty()) return true;
+        const std::string repoKey = plugins::bl::PluginSettingsCodec::normalizeRepositoryKey(qStringToPath(repoPath));
+        for (const QString& changed : changedPaths)
+        {
+            const std::string key = plugins::bl::PluginSettingsCodec::normalizeRepositoryKey(qStringToPath(changed));
+            if (key.size() <= repoKey.size() || !key.starts_with(repoKey) || key[repoKey.size()] != '/') continue;
+
+            // Any ".git" component: the repository's own folder, or a submodule's or nested repository's.
+            const std::string_view relative = std::string_view(key).substr(repoKey.size() + 1);
+            bool insideGit = false;
+            std::size_t start = 0;
+            while (start <= relative.size())
+            {
+                const std::size_t end = std::min(relative.find('/', start), relative.size());
+                if (relative.substr(start, end - start) == ".git")
+                {
+                    insideGit = true;
+                    break;
+                }
+                start = end + 1;
+            }
+            if (!insideGit) return true;
+        }
+        return false;
+    }
+
+    void CodeStatsViewModel::onRepositoryFilesChanged(const QString& repoPath, const QStringList& changedPaths)
+    {
+        if (repoPath.isEmpty() || !changesTouchWorkingTree(repoPath, changedPaths)) return;
+
+        const std::string repoKey = plugins::bl::PluginSettingsCodec::normalizeRepositoryKey(qStringToPath(repoPath));
+        ++m_changeCounts[repoKey];
+        const std::string prefix = repoKey + '\x1d';
+        std::erase_if(m_cache, [&prefix](const auto& entry) { return entry.first.starts_with(prefix); });
+
+        if (m_report && !m_outdated && !m_repositoryPath.isEmpty() && repositoryKey() == repoKey)
+        {
+            m_outdated = true;
+            emit stateChanged();
+        }
     }
 
     // --- View ----------------------------------------------------------------------------------------------------

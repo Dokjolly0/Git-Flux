@@ -215,6 +215,9 @@ namespace gf::desktop
         signals :
 
         void tabsChanged();
+        /// Files of the working tree of an open repository changed (from the watcher; changes inside `.git` only,
+        /// such as HEAD, refs or the index, do not count). `changedPaths` are absolute, possibly empty.
+        void repositoryFilesChanged(const QString& repoPath, const QStringList& changedPaths);
         void closedTabsChanged();
         void tabNumberModeChanged();
         void activeTabChanged();

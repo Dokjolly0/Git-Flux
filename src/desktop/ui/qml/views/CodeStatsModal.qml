@@ -282,10 +282,11 @@ Dialog {
 
                         FluxIcon {
                             theme: root.theme
-                            name: "eye-off"
+                            name: root.codeStatsVm && root.codeStatsVm.outdated ? "warning" : "eye-off"
                             size: 14
-                            color: root.codeStatsVm && root.codeStatsVm.activeExclusionCount > 0
-                                ? root.theme.accentCyan : root.theme.textMuted
+                            color: root.codeStatsVm && root.codeStatsVm.outdated ? root.theme.warning
+                                : (root.codeStatsVm && root.codeStatsVm.activeExclusionCount > 0
+                                   ? root.theme.accentCyan : root.theme.textMuted)
                         }
 
                         Text {
@@ -297,7 +298,8 @@ Dialog {
                                 if (!root.codeStatsVm) return "";
                                 const parts = [];
                                 const count = root.codeStatsVm.activeExclusionCount;
-                                parts.push(count > 0 ? qsTr("%n exclusion(s) active", "", count) : qsTr("No exclusions"));
+                                parts.push(count === 0 ? qsTr("No exclusions")
+                                           : (count === 1 ? qsTr("1 exclusion active") : qsTr("%1 exclusions active").arg(count)));
                                 if (!root.codeStatsVm.respectIgnoreFiles) parts.push(qsTr("ignore files not honoured"));
                                 else if (!root.codeStatsVm.respectVcsIgnore) parts.push(qsTr(".gitignore not honoured"));
                                 if (root.codeStatsVm.hasEmbeddedCode)
@@ -307,6 +309,7 @@ Dialog {
                                 if (root.codeStatsVm.inaccurateLanguages.length > 0)
                                     parts.push(qsTr("approximate: %1").arg(root.codeStatsVm.inaccurateLanguages.join(", ")));
                                 if (root.codeStatsVm.isAnalyzing) parts.push(qsTr("updating..."));
+                                else if (root.codeStatsVm.outdated) parts.push(qsTr("files changed since this analysis: refresh"));
                                 else if (root.codeStatsVm.fromCache) parts.push(qsTr("cached result"));
                                 return parts.join("  •  ");
                             }

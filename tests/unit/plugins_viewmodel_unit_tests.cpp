@@ -606,6 +606,77 @@ TEST_CASE("CodeStatsViewModel shows folders and files, edits the exclusions and 
     CHECK(json.contains("\"excluded\": [\"/src/core/\", \"vendor/\"]"));
 }
 
+TEST_CASE("CodeStatsViewModel drops cached reports when the working tree changes, not .git",
+          "[viewmodel][plugins][codestats]")
+{
+    gf::tests::ensureQtApp();
+
+    TempDirGuard tmp("gf_codestats_vm_changes_test");
+    const auto fakeTokei = tmp.root / "tokei.exe";
+    {
+        std::ofstream ofs(fakeTokei, std::ios::binary);
+        ofs << "bin";
+    }
+    const auto repo = tmp.root / "repo";
+    std::filesystem::create_directories(repo / "src");
+    const QString repoPath = pathToQString(repo);
+    const auto inRepo = [&repo](const char* relative) { return pathToQString(repo / gf::core::utf8ToPath(relative)); };
+
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo("src/a.cpp")}));
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo(".git/index"), inRepo(".git/refs/heads/main")}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo("modules/lib/.git/HEAD")}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {pathToQString(tmp.root / "repo2" / "a.cpp")}));
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo(".git/HEAD"), inRepo(".github/ci.yml")}));
+
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    StubProcessRunner runner;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kTokeiPluginId, "13.0.0", fakeTokei).has_value());
+    TokeiCodeStatsAdapter adapter(runner);
+    CodeStatsService statsService(manager, {&adapter});
+    CodeStatsViewModel vm(statsService);
+    const auto idle = [&vm]() { return !vm.isAnalyzing() && !vm.reanalysisPending(); };
+
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    REQUIRE(vm.cachedReportCount() == 1);
+    CHECK(runner.runCount.load() == 1);
+
+    // Changes inside .git, or in another repository, keep the cached report.
+    vm.onRepositoryFilesChanged(repoPath, {inRepo(".git/index"), inRepo(".git/HEAD")});
+    vm.onRepositoryFilesChanged(pathToQString(tmp.root / "other"), {pathToQString(tmp.root / "other" / "x.cpp")});
+    CHECK(vm.cachedReportCount() == 1);
+    CHECK_FALSE(vm.outdated());
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK(vm.fromCache());
+    CHECK(runner.runCount.load() == 1);
+
+    // A file of the working tree changes: the report shown is outdated and reopening runs Tokei again.
+    vm.onRepositoryFilesChanged(repoPath, {inRepo("src/a.cpp")});
+    CHECK(vm.cachedReportCount() == 0);
+    CHECK(vm.outdated());
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK_FALSE(vm.fromCache());
+    CHECK_FALSE(vm.outdated());
+    CHECK(runner.runCount.load() == 2);
+    CHECK(vm.cachedReportCount() == 1);
+
+    // A change while Tokei runs: the result is shown as outdated and not cached.
+    runner.delayMs.store(150);
+    vm.refresh();
+    REQUIRE(vm.isAnalyzing());
+    vm.onRepositoryFilesChanged(repoPath, {inRepo("src/b.cpp")});
+    REQUIRE(waitUntilIdle(3000, idle));
+    runner.delayMs.store(0);
+    CHECK(vm.hasReport());
+    CHECK(vm.outdated());
+    CHECK(vm.cachedReportCount() == 0);
+}
+
 TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel execute asynchronously",
           "[viewmodel][plugins][gitleaks][git-cliff][ripgrep]")
 {

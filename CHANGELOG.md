@@ -46,7 +46,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - **Embedded code** (e.g. code blocks in Markdown) is counted under its own language, and can be left out without
     running Tokei again. A banner tells which exclusions apply and when a language is only approximate.
   - **Export** as Markdown, CSV or JSON, to the clipboard or to a file (the JSON file lists every file).
-  - Reopening the window reuses the last report for a few minutes; *Refresh* always runs Tokei.
+  - Reopening the window reuses the last report for a few minutes, until a file of the repository changes (changes
+    inside `.git`, such as a fetch or a commit, do not count); a report the files moved past is marked as such.
+    *Refresh* always runs Tokei.
 
 ### Changed
 
