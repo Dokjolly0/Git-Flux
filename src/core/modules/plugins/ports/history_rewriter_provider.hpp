@@ -32,5 +32,16 @@ namespace gf::plugins::ports
                 const bo::FilterRepoEnvironment& environment,
                 std::stop_token stopToken = {},
                 bo::HistoryRewriteProgressCallback onProgress = {}) const = 0;
+
+        /// Rewrites the history of `repositoryPath` in place according to a validated `plan`.
+        /// The caller holds the repository lock and made a verified backup; on failure or cancellation the
+        /// repository may be half rewritten and must be restored from that backup.
+        [[nodiscard]] virtual std::expected<bo::RewriteRunResult, bo::PluginError>
+        rewrite(const bo::PluginLaunchSpec& launch,
+                const std::filesystem::path& repositoryPath,
+                const bo::RewritePlan& plan,
+                const bo::FilterRepoEnvironment& environment,
+                std::stop_token stopToken = {},
+                bo::HistoryRewriteProgressCallback onProgress = {}) const = 0;
     };
 } // namespace gf::plugins::ports

@@ -1,7 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
 #include "core/modules/plugins/bl/history_rewrite_safety.hpp"
+#include "core/modules/plugins/bl/history_rewrite_service.hpp"
+#include "core/modules/plugins/bl/official_plugin_catalog.hpp"
+#include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "../unit/support/fake_settings_store.hpp"
 #include "core/modules/plugins/bl/python_runtime_resolver.hpp"
 #include "core/shared/env_var.hpp"
 #include "core/shared/utf8_path.hpp"
@@ -299,4 +304,222 @@ TEST_CASE("HistoryRewriteSafety backs up and restores every ref, HEAD and the re
     const auto relative = safety.createBackup(sandbox.repo, *snap, "relative/backups", {});
     REQUIRE_FALSE(relative.has_value());
     CHECK(relative.error().code == PluginErrorCode::InvalidArgument);
+}
+
+namespace
+{
+    /// Damages the repository like a half-finished filter-repo run, then fails (or reports a cancellation).
+    class HalfwayFailingProvider final : public gf::plugins::ports::IHistoryRewriterProvider
+    {
+    public:
+        FilterRepoSandbox* sandbox = nullptr;
+        bool cancel = false;
+        mutable FilterRepoEnvironment seenEnvironment;
+
+        std::string_view pluginId() const noexcept override { return kGitFilterRepoPluginId; }
+        std::expected<std::string, PluginError>
+        detectVersion(const PluginLaunchSpec&, const FilterRepoEnvironment&, std::stop_token) const override
+        {
+            return std::string("fake");
+        }
+        std::expected<RepoAnalysisReport, PluginError>
+        analyze(const PluginLaunchSpec&, const std::filesystem::path&, const FilterRepoEnvironment&, std::stop_token,
+                HistoryRewriteProgressCallback) const override
+        {
+            return std::unexpected(PluginError{PluginErrorCode::ExecutionFailed, "unused"});
+        }
+        std::expected<RewriteRunResult, PluginError>
+        rewrite(const PluginLaunchSpec&, const std::filesystem::path&, const RewritePlan&,
+                const FilterRepoEnvironment& env, std::stop_token, HistoryRewriteProgressCallback) const override
+        {
+            seenEnvironment = env;
+            sandbox->git({"commit", "-q", "--amend", "-m", "half rewritten"});
+            sandbox->git({"branch", "-D", "feature"});
+            sandbox->git({"remote", "remove", "origin"});
+            sandbox->write("src/app.cpp", "garbage\n");
+            if (cancel) return std::unexpected(PluginError{PluginErrorCode::Cancelled, "Cancelled."});
+            return std::unexpected(PluginError{PluginErrorCode::ExecutionFailed, "git-filter-repo failed: boom"});
+        }
+    };
+
+    class FixedPythonResolver final : public gf::plugins::ports::IScriptRuntimeResolver
+    {
+    public:
+        std::filesystem::path interpreter;
+        std::expected<gf::plugins::ports::ScriptRuntimeInfo, PluginError>
+        resolve(PluginRuntime, std::string_view, const std::filesystem::path&) const override
+        {
+            return gf::plugins::ports::ScriptRuntimeInfo{interpreter, {}, "3.12.0"};
+        }
+    };
+
+    struct RewriteServiceRig
+    {
+        OfficialPluginCatalog catalog;
+        gf::tests::FakeSettingsStore store;
+        gf::infra::process::NativeExternalProcessRunner runner;
+        std::unique_ptr<PluginManagerService> manager;
+        std::unique_ptr<HistoryRewriteService> service;
+
+        RewriteServiceRig(FilterRepoSandbox& sandbox,
+                          const gf::plugins::ports::IHistoryRewriterProvider& provider,
+                          const gf::plugins::ports::IScriptRuntimeResolver& resolver,
+                          const std::filesystem::path& script)
+        {
+            manager = std::make_unique<PluginManagerService>(catalog, store, runner, PlatformTarget::LinuxX64, &resolver);
+            REQUIRE(manager->recordManagedInstall(kGitFilterRepoPluginId, "2.47.0", script).has_value());
+            service = std::make_unique<HistoryRewriteService>(
+                *manager, std::vector<const gf::plugins::ports::IHistoryRewriterProvider*>{&provider},
+                sandbox.executor.get(),
+                HistoryRewriteServiceConfig{.gitExecutableDirectory = sandbox.gitExecutable.parent_path(),
+                                            .defaultBackupRoot = sandbox.root / "backups"});
+        }
+    };
+
+    void addRemoteAndFeature(FilterRepoSandbox& sandbox)
+    {
+        sandbox.git({"branch", "feature"});
+        sandbox.git({"tag", "v1.0"});
+        sandbox.git({"remote", "add", "origin", "https://example.invalid/repo.git"});
+        sandbox.git({"config", "branch.main.remote", "origin"});
+        sandbox.git({"config", "branch.main.merge", "refs/heads/main"});
+        sandbox.git({"update-ref", "refs/remotes/origin/main", "HEAD"});
+    }
+} // namespace
+
+TEST_CASE("HistoryRewriteService restores the repository when the rewrite fails or is cancelled",
+          "[integration][plugins][history][rewrite]")
+{
+    FilterRepoSandbox sandbox("gf_history_rollback_it");
+    sandbox.buildHistory();
+    addRemoteAndFeature(sandbox);
+    std::ofstream(sandbox.root / "git-filter-repo", std::ios::binary) << "#!/usr/bin/env python3\n";
+    std::ofstream(sandbox.root / "python3", std::ios::binary) << "";
+
+    HalfwayFailingProvider provider;
+    provider.sandbox = &sandbox;
+    FixedPythonResolver resolver;
+    resolver.interpreter = sandbox.root / "python3";
+    RewriteServiceRig rig(sandbox, provider, resolver, sandbox.root / "git-filter-repo");
+
+    const std::string refsBefore = sandbox.git({"for-each-ref", "--format=%(objectname) %(refname)"});
+    const RewritePlan plan{{RemovePaths{{{PathMatchKind::Literal, "secrets/.env"}}}}};
+
+    const bool cancel = GENERATE(false, true);
+    provider.cancel = cancel;
+    const auto result = rig.service->rewrite(sandbox.repo, plan);
+    REQUIRE_FALSE(result.has_value());
+    if (cancel)
+    {
+        CHECK(result.error().code == PluginErrorCode::Cancelled);
+        CHECK(result.error().message == "Rewrite cancelled: the repository was restored from the backup.");
+    }
+    else
+    {
+        CHECK(result.error().code == PluginErrorCode::ExecutionFailed);
+        CHECK(result.error().message
+              == "The repository was restored from the backup after this error: git-filter-repo failed: boom");
+    }
+
+    CHECK(provider.seenEnvironment.gitDirectory == std::filesystem::canonical(sandbox.repo / ".git"));
+    CHECK(sandbox.git({"for-each-ref", "--format=%(objectname) %(refname)"}) == refsBefore);
+    CHECK(sandbox.git({"status", "--porcelain"}).empty());
+    CHECK(sandbox.git({"remote", "get-url", "origin"}) == "https://example.invalid/repo.git");
+    CHECK(sandbox.git({"config", "branch.main.merge"}) == "refs/heads/main");
+    CHECK(rig.service->listBackups(sandbox.repo).size() >= 1);
+}
+
+TEST_CASE("HistoryRewriteService refuses a dirty repository before any backup", "[integration][plugins][history][rewrite]")
+{
+    FilterRepoSandbox sandbox("gf_history_dirty_it");
+    sandbox.buildHistory();
+    sandbox.git({"branch", "feature"});
+    std::ofstream(sandbox.root / "git-filter-repo", std::ios::binary) << "#!/usr/bin/env python3\n";
+    std::ofstream(sandbox.root / "python3", std::ios::binary) << "";
+    HalfwayFailingProvider provider;
+    provider.sandbox = &sandbox;
+    FixedPythonResolver resolver;
+    resolver.interpreter = sandbox.root / "python3";
+    RewriteServiceRig rig(sandbox, provider, resolver, sandbox.root / "git-filter-repo");
+
+    sandbox.write("src/app.cpp", "dirty\n");
+    const auto result = rig.service->rewrite(sandbox.repo, RewritePlan{{StripBlobsBiggerThan{1024}}});
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code == PluginErrorCode::InvalidArgument);
+    CHECK(result.error().message == "Commit or stash your changes first. 1");
+    CHECK(rig.service->listBackups(sandbox.repo).empty());
+    CHECK_FALSE(std::filesystem::exists(sandbox.root / "backups"));
+
+    // An invalid plan is refused before touching anything.
+    const auto invalid = rig.service->rewrite(sandbox.repo, RewritePlan{});
+    REQUIRE_FALSE(invalid.has_value());
+    CHECK(invalid.error().code == PluginErrorCode::InvalidArgument);
+}
+
+TEST_CASE("HistoryRewriteService rewrites a real repository with the real script",
+          "[integration][plugins][history][rewrite]")
+{
+    FilterRepoTool tool;
+    if (!tool.launch)
+    {
+        SKIP("git-filter-repo or Python 3 not available (set GF_TEST_GIT_FILTER_REPO)");
+    }
+
+    FilterRepoSandbox sandbox("gf_history_rewrite_real_it");
+    sandbox.buildHistory();
+    addRemoteAndFeature(sandbox);
+
+    GitFilterRepoAdapter adapter(tool.runner);
+    PythonRuntimeResolver resolver(tool.runner);
+    const auto script = gf::core::utf8ToPath(tool.launch->prefixArguments.back());
+    RewriteServiceRig rig(sandbox, adapter, resolver, script);
+
+    const std::string oldHead = sandbox.git({"rev-parse", "HEAD"});
+    const RewritePlan plan{{
+        RemovePaths{{{PathMatchKind::Literal, "secrets/.env"}}},
+        ReplaceText{{{"supersecret-123", ""}}},
+        StripBlobsBiggerThan{100000},
+    }};
+    std::vector<std::string> progress;
+    const auto outcome = rig.service->rewrite(sandbox.repo, plan, {}, [&progress](const HistoryRewriteProgress& p)
+    {
+        progress.push_back(p.message);
+    });
+    INFO((outcome ? std::string() : outcome.error().message));
+    REQUIRE(outcome.has_value());
+
+    CHECK(outcome->run.commitsSeen == 3);
+    // "drop big file" only deleted the stripped blob: it became empty and was pruned.
+    CHECK(outcome->run.commitsRewritten == 2);
+    CHECK(outcome->run.commitsRemoved == 1);
+    CHECK(std::ranges::find(outcome->run.changedRefs, "refs/heads/main") != outcome->run.changedRefs.end());
+    CHECK(outcome->before.headCommit == oldHead);
+    CHECK(outcome->after.headCommit == sandbox.git({"rev-parse", "HEAD"}));
+    CHECK(outcome->after.headCommit != oldHead);
+    CHECK(outcome->restoredRemotes == std::vector<std::string>{"origin"});
+    CHECK(std::filesystem::is_regular_file(outcome->backup.bundlePath));
+    CHECK(std::ranges::find(progress, "Creating backup...") != progress.end());
+
+    // The secret file, the secret text and the big blob are gone from every commit.
+    CHECK(sandbox.git({"log", "--all", "--format=%H", "--", "secrets/.env"}).empty());
+    CHECK(sandbox.git({"log", "--all", "--format=%H", "--", "big.bin"}).empty());
+    CHECK(sandbox.git({"log", "--all", "-p", "--format=%H"}).find("supersecret-123") == std::string::npos);
+    CHECK(sandbox.git({"show", "HEAD:src/app.cpp"}) == "int main() { return 1; } // ***REMOVED***");
+
+    // Remotes and upstreams are back; GitFlux decides when to push.
+    CHECK(sandbox.git({"remote", "get-url", "origin"}) == "https://example.invalid/repo.git");
+    CHECK(sandbox.git({"config", "branch.main.remote"}) == "origin");
+
+    // The backup still holds the old history and restores it.
+    const auto backups = rig.service->listBackups(sandbox.repo);
+    REQUIRE(backups.size() == 1);
+    REQUIRE(rig.service->restoreBackup(sandbox.repo, backups.front()).has_value());
+    CHECK(sandbox.git({"rev-parse", "HEAD"}) == oldHead);
+    CHECK(sandbox.git({"show", "HEAD:secrets/.env"}) == "API_TOKEN=supersecret-123");
+
+    // A second rewrite right away works too (filter-repo's already_ran marker is cleared).
+    const auto again = rig.service->rewrite(sandbox.repo, RewritePlan{{RemovePaths{{{PathMatchKind::Literal, "secrets/.env"}}}}});
+    INFO((again ? std::string() : again.error().message));
+    REQUIRE(again.has_value());
+    CHECK(sandbox.git({"log", "--all", "--format=%H", "--", "secrets/.env"}).empty());
 }

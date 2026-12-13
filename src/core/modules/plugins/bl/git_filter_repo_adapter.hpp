@@ -32,7 +32,18 @@ namespace gf::plugins::bl
                 std::stop_token stopToken = {},
                 bo::HistoryRewriteProgressCallback onProgress = {}) const override;
 
+        [[nodiscard]] std::expected<bo::RewriteRunResult, bo::PluginError>
+        rewrite(const bo::PluginLaunchSpec& launch,
+                const std::filesystem::path& repositoryPath,
+                const bo::RewritePlan& plan,
+                const bo::FilterRepoEnvironment& environment,
+                std::stop_token stopToken = {},
+                bo::HistoryRewriteProgressCallback onProgress = {}) const override;
+
         [[nodiscard]] static std::vector<std::string> buildAnalyzeArguments(const std::filesystem::path& reportDir);
+
+        /// Counts from `.git/filter-repo/commit-map` and `ref-map` ("old new [ref]" with a header line).
+        [[nodiscard]] static bo::RewriteRunResult parseRunMetadata(std::string_view commitMap, std::string_view refMap);
 
         /// Child environment: git's directory first in PATH, untranslated (parsable) messages, UTF-8 I/O,
         /// no terminal prompts.

@@ -48,6 +48,16 @@ namespace gf::plugins::bl
         [[nodiscard]] std::expected<bo::RewritePreflight, bo::PluginError>
         preflight(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;
 
+        /// Rewrites the history of `repositoryPath`, all under the repository lock:
+        /// validate the plan, preflight, verified backup, filter-repo, then remotes and upstreams restored
+        /// and old backups pruned. If filter-repo fails or is cancelled, the repository is restored from the
+        /// backup before returning the error (whose message then says so).
+        [[nodiscard]] std::expected<bo::RewriteOutcome, bo::PluginError>
+        rewrite(const std::filesystem::path& repositoryPath,
+                const bo::RewritePlan& plan,
+                std::stop_token stopToken = {},
+                bo::HistoryRewriteProgressCallback onProgress = {}) const;
+
         /// Folder of the backups: the user's choice when absolute, else the default one.
         [[nodiscard]] std::filesystem::path backupRoot() const;
 

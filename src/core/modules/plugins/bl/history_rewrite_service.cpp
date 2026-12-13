@@ -1,5 +1,6 @@
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
+#include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/modules/plugins/bl/plugin_settings_codec.hpp"
 #include "core/shared/utf8_path.hpp"
 
@@ -78,6 +79,105 @@ namespace gf::plugins::bl
         auto safety = requireSafety();
         if (!safety) return std::unexpected(safety.error());
         return (*safety)->preflight(repositoryPath, stopToken);
+    }
+
+    std::expected<bo::RewriteOutcome, bo::PluginError>
+    HistoryRewriteService::rewrite(const std::filesystem::path& repositoryPath,
+                                   const bo::RewritePlan& plan,
+                                   const std::stop_token stopToken,
+                                   bo::HistoryRewriteProgressCallback onProgress) const
+    {
+        const auto progress = [&onProgress](std::string message)
+        {
+            if (onProgress) onProgress(bo::HistoryRewriteProgress{std::move(message)});
+        };
+        const auto cancelled = []
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::Cancelled, "Cancelled."});
+        };
+
+        if (auto valid = HistoryRewritePlanBuilder::validate(plan); !valid) return std::unexpected(valid.error());
+        auto active = requireProvider();
+        if (!active) return std::unexpected(active.error());
+        auto safetyRes = requireSafety();
+        if (!safetyRes) return std::unexpected(safetyRes.error());
+        const HistoryRewriteSafety& safety = **safetyRes;
+        const auto root = backupRoot();
+        if (root.empty() || !root.is_absolute())
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::InvalidArgument,
+                                                   "The backup folder must be an absolute path."});
+        }
+
+        // Nothing else touches the repository until the rewrite is complete or undone.
+        auto lock = git::bl::RepositoryLockCoordinator::instance().acquire(repositoryPath);
+
+        progress("Checking the repository...");
+        auto checks = safety.preflight(repositoryPath, stopToken);
+        if (!checks) return std::unexpected(checks.error());
+        if (!checks->canProceed())
+        {
+            const auto& blocker = checks->blockers.front();
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::InvalidArgument,
+                                                   blocker.message + (blocker.detail.empty() ? "" : " " + blocker.detail)});
+        }
+        auto gitDir = safety.gitDirectory(repositoryPath);
+        if (!gitDir) return std::unexpected(gitDir.error());
+        if (stopToken.stop_requested()) return cancelled();
+
+        progress("Creating backup...");
+        std::vector<std::string> summary;
+        summary.reserve(plan.operations.size());
+        for (const auto& op : plan.operations) summary.push_back(HistoryRewritePlanBuilder::describe(op));
+        auto backup = safety.createBackup(repositoryPath, checks->snapshot, root, summary, stopToken);
+        if (!backup) return std::unexpected(backup.error());
+        if (stopToken.stop_requested())
+        {
+            std::error_code ec;
+            std::filesystem::remove_all(backup->directory, ec);
+            return cancelled();
+        }
+
+        auto env = environment(std::chrono::hours(4));
+        env.gitDirectory = *gitDir;
+        auto run = active->provider->rewrite(active->launch, repositoryPath, plan, env, stopToken, onProgress);
+        if (!run)
+        {
+            // Cancelled or failed half-way: put everything back. The restore itself is never cancelled.
+            progress("Restoring the repository from the backup...");
+            if (auto restored = safety.restoreBackup(repositoryPath, *backup, {}); !restored)
+            {
+                return std::unexpected(bo::PluginError{
+                    bo::PluginErrorCode::ExecutionFailed,
+                    "The rewrite failed and the automatic restore failed too. Restore manually from: "
+                        + core::pathToUtf8(backup->bundlePath) + " (" + restored.error().message + ")"});
+            }
+            if (run.error().code == bo::PluginErrorCode::Cancelled)
+            {
+                return std::unexpected(bo::PluginError{bo::PluginErrorCode::Cancelled,
+                                                       "Rewrite cancelled: the repository was restored from the backup."});
+            }
+            return std::unexpected(bo::PluginError{
+                run.error().code,
+                "The repository was restored from the backup after this error: " + run.error().message});
+        }
+
+        bo::RewriteOutcome outcome;
+        outcome.run = std::move(*run);
+        outcome.before = checks->snapshot;
+
+        progress("Restoring remotes...");
+        if (auto remotes = safety.restoreRemotes(repositoryPath, outcome.before.remoteConfig, outcome.before.upstreams))
+        {
+            outcome.restoredRemotes = std::move(*remotes);
+        }
+        if (auto after = safety.snapshot(repositoryPath)) outcome.after = std::move(*after);
+
+        const auto keep = options().keepBackups;
+        outcome.prunedBackups = HistoryRewriteSafety::pruneBackups(root, repositoryPath,
+                                                                   static_cast<std::size_t>(std::max(keep, 0)));
+        outcome.backup = std::move(*backup);
+        return outcome;
     }
 
     std::vector<bo::BackupInfo> HistoryRewriteService::listBackups(const std::filesystem::path& repositoryPath) const

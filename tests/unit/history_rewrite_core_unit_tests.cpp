@@ -508,3 +508,22 @@ TEST_CASE("HistoryRewriteService resolves the backup folder and needs git to rew
     CHECK(preflight.error().code == PluginErrorCode::InvalidArgument);
     CHECK(service.listBackups(std::filesystem::temp_directory_path()).empty());
 }
+
+TEST_CASE("GitFilterRepoAdapter reads the commit-map and ref-map of a run", "[unit][plugins][history][rewrite]")
+{
+    const std::string a(40, 'a'), b(40, 'b'), c(40, 'c'), d(40, 'd'), zero(40, '0');
+    const std::string commitMap = "old                                      new\n"
+        + a + " " + b + "\n" + c + " " + c + "\n" + d + " " + zero + "\n";
+    const std::string refMap = "old                                      new                                      ref\n"
+        + a + " " + b + " refs/heads/main\n" + c + " " + c + " refs/heads/untouched\n"
+        + d + " " + b + " refs/tags/v1 with space\n";
+    const auto run = GitFilterRepoAdapter::parseRunMetadata(commitMap, refMap);
+    CHECK(run.commitsSeen == 3);
+    CHECK(run.commitsRewritten == 1);
+    CHECK(run.commitsRemoved == 1);
+    CHECK(run.changedRefs == std::vector<std::string>{"refs/heads/main", "refs/tags/v1 with space"});
+
+    const auto empty = GitFilterRepoAdapter::parseRunMetadata("", "");
+    CHECK(empty.commitsSeen == 0);
+    CHECK(empty.changedRefs.empty());
+}

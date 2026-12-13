@@ -1,11 +1,13 @@
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
 #include "core/modules/plugins/bl/filter_repo_analysis_parser.hpp"
+#include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/shared/env_var.hpp"
 #include "core/shared/id_generator.hpp"
 #include "core/shared/string_utils.hpp"
 #include "core/shared/utf8_path.hpp"
 
 #include <chrono>
+#include <fstream>
 #include <system_error>
 
 namespace gf::plugins::bl
@@ -37,15 +39,35 @@ namespace gf::plugins::bl
         struct TempDirGuard
         {
             std::filesystem::path path;
+            /// Files overwritten with zeros before removal (they hold secrets).
+            std::vector<std::filesystem::path> sensitiveFiles;
             ~TempDirGuard()
             {
-                if (!path.empty())
+                std::error_code ec;
+                for (const auto& file : sensitiveFiles)
                 {
-                    std::error_code ec;
-                    std::filesystem::remove_all(path, ec);
+                    const auto size = std::filesystem::file_size(file, ec);
+                    if (ec) continue;
+                    std::ofstream wipe(file, std::ios::binary | std::ios::in | std::ios::out);
+                    const std::string zeros(static_cast<std::size_t>(size), '\0');
+                    wipe.write(zeros.data(), static_cast<std::streamsize>(zeros.size()));
                 }
+                if (!path.empty()) std::filesystem::remove_all(path, ec);
             }
         };
+
+        [[nodiscard]] std::string readSmallFile(const std::filesystem::path& file)
+        {
+            std::ifstream in(file, std::ios::binary);
+            if (!in) return {};
+            std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            return content;
+        }
+
+        [[nodiscard]] bool isNullObjectId(const std::string_view id) noexcept
+        {
+            return !id.empty() && id.find_first_not_of('0') == std::string_view::npos;
+        }
     } // namespace
 
     GitFilterRepoAdapter::GitFilterRepoAdapter(ports::IExternalProcessRunner& processRunner) noexcept
@@ -194,5 +216,118 @@ namespace gf::plugins::bl
                                 std::chrono::steady_clock::now() - started)
                                 .count();
         return report;
+    }
+
+    bo::RewriteRunResult GitFilterRepoAdapter::parseRunMetadata(const std::string_view commitMap,
+                                                               const std::string_view refMap)
+    {
+        bo::RewriteRunResult result;
+        const auto forEachDataLine = [](const std::string_view text, const auto& fn)
+        {
+            bool header = true;
+            std::size_t pos = 0;
+            while (pos < text.size())
+            {
+                const auto nl = text.find('\n', pos);
+                const auto line = text.substr(pos, nl == std::string_view::npos ? text.size() - pos : nl - pos);
+                pos = nl == std::string_view::npos ? text.size() : nl + 1;
+                if (header)
+                {
+                    header = false;
+                    continue;
+                }
+                if (!line.empty()) fn(line);
+            }
+        };
+
+        forEachDataLine(commitMap, [&result](const std::string_view line)
+        {
+            const auto space = line.find(' ');
+            if (space == std::string_view::npos) return;
+            const auto oldId = line.substr(0, space);
+            const auto newId = core::trim(line.substr(space + 1));
+            ++result.commitsSeen;
+            if (isNullObjectId(newId)) ++result.commitsRemoved;
+            else if (oldId != newId) ++result.commitsRewritten;
+        });
+        forEachDataLine(refMap, [&result](const std::string_view line)
+        {
+            const auto first = line.find(' ');
+            const auto second = first == std::string_view::npos ? first : line.find(' ', first + 1);
+            if (second == std::string_view::npos) return;
+            if (line.substr(0, first) != line.substr(first + 1, second - first - 1))
+            {
+                result.changedRefs.emplace_back(line.substr(second + 1));
+            }
+        });
+        return result;
+    }
+
+    std::expected<bo::RewriteRunResult, bo::PluginError>
+    GitFilterRepoAdapter::rewrite(const bo::PluginLaunchSpec& launch,
+                                  const std::filesystem::path& repositoryPath,
+                                  const bo::RewritePlan& plan,
+                                  const bo::FilterRepoEnvironment& environment,
+                                  const std::stop_token stopToken,
+                                  bo::HistoryRewriteProgressCallback onProgress) const
+    {
+        // Argument files live outside the repository in an owner-only folder removed after the run.
+        TempDirGuard argGuard{std::filesystem::temp_directory_path()
+                              / core::utf8ToPath(core::generateUniqueId("gf-filter-repo-args")), {}};
+        auto invocation = HistoryRewritePlanBuilder::build(plan, argGuard.path);
+        if (!invocation) return std::unexpected(invocation.error());
+
+        std::error_code ec;
+        std::filesystem::create_directories(argGuard.path, ec);
+        if (ec)
+        {
+            return std::unexpected(bo::PluginError{bo::PluginErrorCode::ExecutionFailed,
+                                                   "Unable to prepare the rewrite: " + ec.message()});
+        }
+        std::filesystem::permissions(argGuard.path, std::filesystem::perms::owner_all,
+                                     std::filesystem::perm_options::replace, ec);
+        for (const auto& file : invocation->files)
+        {
+            const auto filePath = argGuard.path / core::utf8ToPath(file.fileName);
+            if (file.sensitive) argGuard.sensitiveFiles.push_back(filePath);
+            {
+                std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
+                out.write(file.content.data(), static_cast<std::streamsize>(file.content.size()));
+                if (!out)
+                {
+                    return std::unexpected(bo::PluginError{bo::PluginErrorCode::ExecutionFailed,
+                                                           "Unable to prepare the rewrite."});
+                }
+            }
+            std::filesystem::permissions(filePath,
+                                         std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                                         std::filesystem::perm_options::replace, ec);
+        }
+
+        // A stale marker older than a day makes filter-repo ask a question on stdin (which is closed).
+        const auto gitDirMetadata =
+            (environment.gitDirectory.empty() ? repositoryPath / ".git" : environment.gitDirectory) / "filter-repo";
+        std::filesystem::remove(gitDirMetadata / "already_ran", ec);
+
+        const auto started = std::chrono::steady_clock::now();
+        if (onProgress) onProgress(bo::HistoryRewriteProgress{"Rewriting history..."});
+        auto result = processRunner_.run(
+            makeRequest(launch, std::move(invocation->arguments), repositoryPath, environment, onProgress), stopToken);
+        if (!result) return std::unexpected(mapProcessError(result.error()));
+        if (result->exitCode != 0)
+        {
+            const std::string details = tail(result->stdErr.empty() ? result->stdOut : result->stdErr);
+            return std::unexpected(bo::PluginError{
+                .code = bo::PluginErrorCode::ExecutionFailed,
+                .message = "git-filter-repo failed: " + details
+            });
+        }
+
+        auto run = parseRunMetadata(readSmallFile(gitDirMetadata / "commit-map"),
+                                    readSmallFile(gitDirMetadata / "ref-map"));
+        run.elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now() - started)
+                            .count();
+        return run;
     }
 } // namespace gf::plugins::bl

@@ -103,6 +103,13 @@ namespace
             report.blobs = {{"159f3733a36885299b942edd89050be35517852f", 2000000, 2100000, {"assets/video.mp4"}}};
             return report;
         }
+
+        std::expected<RewriteRunResult, PluginError>
+        rewrite(const PluginLaunchSpec&, const std::filesystem::path&, const RewritePlan&, const FilterRepoEnvironment&,
+                std::stop_token, HistoryRewriteProgressCallback) const override
+        {
+            return std::unexpected(PluginError{PluginErrorCode::ExecutionFailed, "not used"});
+        }
     };
 
     struct HistoryVmFixture

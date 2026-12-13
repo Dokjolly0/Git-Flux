@@ -257,6 +257,30 @@ namespace gf::plugins::bo
         [[nodiscard]] bool operator==(const BackupInfo&) const = default;
     };
 
+    /// What one filter-repo run changed, from its commit-map and ref-map.
+    struct RewriteRunResult
+    {
+        std::size_t commitsSeen = 0;
+        std::size_t commitsRewritten = 0;
+        /// Commits that became empty and were pruned.
+        std::size_t commitsRemoved = 0;
+        std::vector<std::string> changedRefs;
+        std::int64_t elapsedMs = 0;
+
+        [[nodiscard]] bool operator==(const RewriteRunResult&) const = default;
+    };
+
+    /// A completed rewrite: the backup that protects it and the repository before and after.
+    struct RewriteOutcome
+    {
+        BackupInfo backup;
+        RepositorySnapshot before;
+        RepositorySnapshot after;
+        RewriteRunResult run;
+        std::vector<std::string> restoredRemotes;
+        std::size_t prunedBackups = 0;
+    };
+
     /// User options of the history rewriter plugin (`plugins.git-filter-repo.opt.*`).
     struct HistoryRewriteOptions
     {
@@ -275,6 +299,8 @@ namespace gf::plugins::bo
         /// runs the same git. Empty = the inherited PATH.
         std::filesystem::path gitExecutableDirectory;
         std::chrono::seconds timeout{std::chrono::minutes(60)};
+        /// Absolute git directory of the repository (`git rev-parse --absolute-git-dir`); empty = `<repo>/.git`.
+        std::filesystem::path gitDirectory;
     };
 
     inline std::vector<std::string> RepositorySnapshot::remoteNames() const

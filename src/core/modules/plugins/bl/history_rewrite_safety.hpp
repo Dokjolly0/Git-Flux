@@ -78,6 +78,9 @@ namespace gf::plugins::bl
         [[nodiscard]] static std::expected<bo::BackupInfo, bo::PluginError>
         readManifestJson(std::string_view json, const std::filesystem::path& backupDirectory);
 
+        [[nodiscard]] std::expected<std::filesystem::path, bo::PluginError>
+        gitDirectory(const std::filesystem::path& repositoryPath) const;
+
         /// "git version 2.43.0.windows.1" -> "2.43.0".
         [[nodiscard]] static std::optional<std::string> parseGitVersion(std::string_view output);
 

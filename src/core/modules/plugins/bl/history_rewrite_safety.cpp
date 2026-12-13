@@ -184,6 +184,14 @@ namespace gf::plugins::bl
         return std::move(res->out);
     }
 
+    std::expected<std::filesystem::path, bo::PluginError>
+    HistoryRewriteSafety::gitDirectory(const std::filesystem::path& repo) const
+    {
+        auto out = runChecked(repo, {"rev-parse", "--absolute-git-dir"}, "find the Git directory");
+        if (!out) return std::unexpected(out.error());
+        return core::utf8ToPath(trimmed(*out));
+    }
+
     std::optional<std::string> HistoryRewriteSafety::parseGitVersion(const std::string_view output)
     {
         constexpr std::string_view kPrefix = "git version ";
