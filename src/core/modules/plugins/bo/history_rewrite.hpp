@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 
 namespace gf::plugins::bo
@@ -67,6 +69,81 @@ namespace gf::plugins::bo
     };
 
     using HistoryRewriteProgressCallback = std::function<void(const HistoryRewriteProgress&)>;
+
+    // ==========================================================================================
+    // Rewrite plans: typed operations only. There is deliberately no way to express filter-repo's
+    // `--*-callback` options (arbitrary Python code) or any free-form argument.
+    // ==========================================================================================
+
+    enum class PathMatchKind
+    {
+        /// Exact file path, or directory when it ends with '/'.
+        Literal,
+        /// Shell-style glob matched against the full path ("*.zip", "build/**").
+        Glob
+    };
+
+    struct PathPattern
+    {
+        PathMatchKind kind = PathMatchKind::Literal;
+        std::string pattern;
+
+        [[nodiscard]] bool operator==(const PathPattern&) const = default;
+    };
+
+    /// Deletes matching paths from every commit (`--invert-paths --paths-from-file`).
+    struct RemovePaths
+    {
+        std::vector<PathPattern> patterns;
+        [[nodiscard]] bool operator==(const RemovePaths&) const = default;
+    };
+
+    /// Keeps only matching paths in every commit (`--paths-from-file`).
+    struct KeepOnlyPaths
+    {
+        std::vector<PathPattern> patterns;
+        [[nodiscard]] bool operator==(const KeepOnlyPaths&) const = default;
+    };
+
+    /// Drops every blob larger than `bytes` (`--strip-blobs-bigger-than`).
+    struct StripBlobsBiggerThan
+    {
+        std::uint64_t bytes = 0;
+        [[nodiscard]] bool operator==(const StripBlobsBiggerThan&) const = default;
+    };
+
+    /// Literal text replaced in every file of every commit. Empty replacement = "***REMOVED***".
+    struct TextReplacement
+    {
+        std::string literal;
+        std::string replacement;
+        [[nodiscard]] bool operator==(const TextReplacement&) const = default;
+    };
+
+    /// Replaces text in file contents (`--replace-text`); typically leaked secrets.
+    struct ReplaceText
+    {
+        std::vector<TextReplacement> replacements;
+        [[nodiscard]] bool operator==(const ReplaceText&) const = default;
+    };
+
+    /// Moves a file or directory everywhere in history (`--path-rename from:to`).
+    struct RenamePath
+    {
+        std::string from;
+        std::string to;
+        [[nodiscard]] bool operator==(const RenamePath&) const = default;
+    };
+
+    using RewriteOperation = std::variant<RemovePaths, KeepOnlyPaths, StripBlobsBiggerThan, ReplaceText, RenamePath>;
+
+    struct RewritePlan
+    {
+        std::vector<RewriteOperation> operations;
+        [[nodiscard]] bool operator==(const RewritePlan&) const = default;
+    };
+
+    inline constexpr std::string_view kDefaultTextReplacement = "***REMOVED***";
 
     /// What a filter-repo run needs from the host besides the plugin itself.
     struct FilterRepoEnvironment

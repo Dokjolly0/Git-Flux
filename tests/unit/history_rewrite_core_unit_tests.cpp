@@ -2,6 +2,7 @@
 
 #include "core/modules/plugins/bl/filter_repo_analysis_parser.hpp"
 #include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
+#include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/plugins/bl/official_plugin_catalog.hpp"
 #include "core/modules/plugins/bl/plugin_manager_service.hpp"
@@ -317,4 +318,88 @@ TEST_CASE("HistoryRewriteService analyzes through the enabled git-filter-repo pl
     CHECK(md.find("`big.bin`") != std::string::npos);
     CHECK(HistoryRewriteService::formatBytes(512) == "512 B");
     CHECK(HistoryRewriteService::formatBytes(1536) == "1.5 KiB");
+}
+
+TEST_CASE("HistoryRewritePlanBuilder validates every operation", "[unit][plugins][history][plan]")
+{
+    using B = HistoryRewritePlanBuilder;
+    const auto plan = [](std::vector<RewriteOperation> ops) { return RewritePlan{std::move(ops)}; };
+    const auto rejects = [](const RewritePlan& p)
+    {
+        const auto r = B::validate(p);
+        return !r.has_value() && r.error().code == PluginErrorCode::InvalidArgument;
+    };
+
+    CHECK(rejects(plan({})));
+    CHECK(B::validate(plan({RemovePaths{{{PathMatchKind::Literal, "secrets/.env"}}}})).has_value());
+    CHECK(B::validate(plan({RemovePaths{{{PathMatchKind::Glob, "*.zip"}, {PathMatchKind::Literal, "build/"}}}})).has_value());
+
+    // Paths stay inside the repository and cannot smuggle filter-repo syntax.
+    for (const char* bad : {"", "/etc/passwd", "C:/x", "a/../b", "./a", "a\nb", "a\\b", "old==>new", ".git/config", "x/.git"})
+    {
+        INFO(bad);
+        CHECK(rejects(plan({RemovePaths{{{PathMatchKind::Literal, bad}}}})));
+    }
+    CHECK(rejects(plan({RemovePaths{}})));
+    CHECK(rejects(plan({RemovePaths{{{PathMatchKind::Literal, "a"}}}, KeepOnlyPaths{{{PathMatchKind::Literal, "b"}}}})));
+
+    CHECK(rejects(plan({StripBlobsBiggerThan{0}})));
+    CHECK(B::validate(plan({StripBlobsBiggerThan{10 * 1024 * 1024}})).has_value());
+
+    CHECK(rejects(plan({ReplaceText{}})));
+    CHECK(rejects(plan({ReplaceText{{{"", ""}}}})));
+    CHECK(rejects(plan({ReplaceText{{{"multi\nline", ""}}}})));
+    CHECK(rejects(plan({ReplaceText{{{"secret", "a==>b"}}}})));
+    CHECK(B::validate(plan({ReplaceText{{{"tok==>en", ""}, {"#regex:x", "SAFE"}}}})).has_value());
+
+    CHECK(B::validate(plan({RenamePath{"old/", "new/"}})).has_value());
+    CHECK(B::validate(plan({RenamePath{"sub/", ""}})).has_value());
+    CHECK(B::validate(plan({RenamePath{"a.txt", "b.txt"}})).has_value());
+    CHECK(rejects(plan({RenamePath{"file.txt", ""}})));
+    CHECK(rejects(plan({RenamePath{"dir/", "file"}})));
+    CHECK(rejects(plan({RenamePath{"a:b", "c"}})));
+    CHECK(rejects(plan({RenamePath{"same", "same"}})));
+}
+
+TEST_CASE("HistoryRewritePlanBuilder builds files and arguments, never callbacks", "[unit][plugins][history][plan]")
+{
+    const std::filesystem::path dir = gf::core::utf8ToPath("/tmp/gf args");
+    const RewritePlan plan{{
+        RenamePath{"old/", "new/"},
+        RemovePaths{{{PathMatchKind::Literal, "#notes.txt"}, {PathMatchKind::Glob, "*.zip"}}},
+        StripBlobsBiggerThan{5 * 1024 * 1024},
+        ReplaceText{{{"supersecret-123", ""}, {"tok==>en", "TOKEN"}}},
+    }};
+    const auto built = HistoryRewritePlanBuilder::build(plan, dir);
+    REQUIRE(built.has_value());
+
+    const auto pathOf = [&dir](const char* name) { return gf::core::pathToUtf8(dir / name); };
+    const std::vector<std::string> expected{
+        "--force",
+        "--invert-paths", "--paths-from-file", pathOf("paths-remove.txt"),
+        "--strip-blobs-bigger-than", "5242880",
+        "--replace-text", pathOf("replace-text-1.txt"),
+        "--path-rename", "old/:new/",
+    };
+    CHECK(built->arguments == expected);
+    for (const auto& arg : built->arguments) CHECK(arg.find("callback") == std::string::npos);
+
+    REQUIRE(built->files.size() == 2);
+    CHECK(built->files[0].fileName == "paths-remove.txt");
+    CHECK(built->files[0].content == "literal:#notes.txt\nglob:*.zip\n");
+    CHECK_FALSE(built->files[0].sensitive);
+    CHECK(built->files[1].fileName == "replace-text-1.txt");
+    CHECK(built->files[1].content == "literal:supersecret-123==>***REMOVED***\nliteral:tok==>en==>TOKEN\n");
+    CHECK(built->files[1].sensitive);
+
+    const auto keep = HistoryRewritePlanBuilder::build(RewritePlan{{KeepOnlyPaths{{{PathMatchKind::Literal, "src/"}}}}}, dir);
+    REQUIRE(keep.has_value());
+    CHECK(keep->arguments == std::vector<std::string>{"--force", "--paths-from-file", pathOf("paths-keep.txt")});
+
+    CHECK_FALSE(HistoryRewritePlanBuilder::build(RewritePlan{}, dir).has_value());
+
+    // Descriptions never include the replaced secrets.
+    const auto text = HistoryRewritePlanBuilder::describe(plan.operations[3]);
+    CHECK(text.find("supersecret") == std::string::npos);
+    CHECK(HistoryRewritePlanBuilder::describe(plan.operations[1]) == "Remove paths: #notes.txt, *.zip");
 }
