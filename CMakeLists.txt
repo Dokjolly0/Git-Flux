@@ -115,6 +115,8 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/filter_repo_analysis_parser.cpp
         src/core/modules/plugins/bl/git_filter_repo_adapter.cpp
         src/core/modules/plugins/bl/history_inventory_reader.cpp
+        src/core/modules/plugins/bl/gitignore_matcher.cpp
+        src/core/modules/plugins/bl/history_cleanup_presets.cpp
         src/core/modules/plugins/bl/history_rewrite_plan.cpp
         src/core/modules/plugins/bl/history_rewrite_safety.cpp
         src/core/modules/plugins/bl/history_rewrite_service.cpp
@@ -837,6 +839,7 @@ if (GF_BUILD_TESTING)
             tests/unit/plugins_core_unit_tests.cpp
             tests/unit/plugins_script_runtime_unit_tests.cpp
             tests/unit/history_rewrite_core_unit_tests.cpp
+            tests/unit/history_cleanup_core_unit_tests.cpp
             tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE

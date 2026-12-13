@@ -4,9 +4,13 @@
 #include "desktop/services/desktop_viewmodel_utils.hpp"
 #include "desktop/services/qt_path.hpp"
 
+#include "core/modules/plugins/bl/gitignore_matcher.hpp"
+#include "core/modules/plugins/bl/history_cleanup_presets.hpp"
 #include "core/modules/plugins/bl/history_rewrite_plan.hpp"
 
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QUuid>
 #include <QDir>
 #include <QLocale>
 #include <QRegularExpression>
@@ -20,8 +24,20 @@ namespace gf::desktop
         , m_service(service)
     {
         m_pickModel.setSelectionMode(QStringLiteral("single"));
-        m_largeFileModel.setSelectionMode(QStringLiteral("none"));
+        // The large-file list picks into the same selection as the file picker (removal of every version).
         m_largeFileModel.setViewMode(QStringLiteral("flat"));
+        m_largeFileModel.setSortMode(QStringLiteral("blob"));
+        m_largeFileModel.shareSelectionWith(&m_pathModel);
+        // The preset filter can be turned off from the filter bar.
+        connect(&m_pathModel, &HistoryPathListModel::viewChanged, this, [this]()
+        {
+            if (m_shownPreset >= 0 && m_pathModel.presetFilter().isEmpty())
+            {
+                m_shownPreset = -1;
+                emit presetsChanged();
+            }
+        });
+        reloadPresets();
         m_elapsedTimer.setInterval(250);
         connect(&m_elapsedTimer, &QTimer::timeout, this, [this]()
         {
@@ -168,6 +184,7 @@ namespace gf::desktop
         m_pathModel.clear();
         m_pickModel.clear();
         m_largeFileModel.clear();
+        reloadPresets();
     }
 
     void HistoryRewriteViewModel::loadInventory()
@@ -193,7 +210,10 @@ namespace gf::desktop
                 m_pickModel.setInventory(m_inventory->paths);
                 m_largeFileModel.setInventory(m_inventory->paths);
                 syncPathSelectionFromPlan();
+                reloadPresets();
                 emit inventoryChanged();
+                // The badges count the files of the folders in the plan, which only the inventory knows.
+                emit planChanged();
             });
     }
 
@@ -799,7 +819,10 @@ namespace gf::desktop
 
         // Badges of the sections.
         QVariantMap counts;
-        counts[QStringLiteral("files")] = static_cast<int>(paths.size() + patterns.size());
+        // Files, not entries: a folder counts its content. A pattern counts once (what it matches is not known here).
+        int fileCount = 0;
+        for (const QString& path : paths) fileCount += m_pathModel.fileCountOf(path);
+        counts[QStringLiteral("files")] = fileCount + static_cast<int>(patterns.size());
         counts[QStringLiteral("large")] = state.contains(QStringLiteral("stripBytes")) ? 1 : 0;
         counts[QStringLiteral("text")] = static_cast<int>(replace.size());
         counts[QStringLiteral("messages")] = static_cast<int>(messages.size());
@@ -1320,5 +1343,241 @@ namespace gf::desktop
         m_errorMessage.clear();
         emit stateChanged();
         return ok;
+    }
+    // --- Cleanup presets -----------------------------------------------------------------------------------
+
+    namespace
+    {
+        constexpr std::string_view kGitignorePresetId = "repository-gitignore";
+
+        /// `text` with the glob characters escaped, to stand for itself in a rule.
+        [[nodiscard]] std::string escapeGlob(const std::string_view text)
+        {
+            std::string out;
+            for (const char c : text)
+            {
+                if (c == '*' || c == '?' || c == '[' || c == '\\') out.push_back('\\');
+                out.push_back(c);
+            }
+            return out;
+        }
+
+        /// The rules of a .gitignore in `directory`, rewritten to apply from the root of the repository.
+        void appendRootRelativeRules(const plugins::bo::HistoryGitignore& file, std::vector<plugins::bo::CleanupPresetRule>& out)
+        {
+            plugins::bl::GitignoreMatcher parsed;
+            parsed.addLines(file.text);
+            for (const auto& rule : parsed.rules())
+            {
+                std::string pattern;
+                if (file.directory.empty()) pattern = (rule.anchored ? "/" : "") + rule.pattern;
+                else pattern = escapeGlob(file.directory) + (rule.anchored ? "/" : "/**/") + rule.pattern;
+                if (rule.directoryOnly) pattern.push_back('/');
+                // A rule starting with '#' or '!' must not read as a comment or a negation.
+                if (!pattern.empty() && (pattern.front() == '#' || pattern.front() == '!')) pattern.insert(pattern.begin(), '\\');
+                if (rule.negated) pattern.insert(pattern.begin(), '!');
+                out.push_back({std::move(pattern), false});
+            }
+        }
+
+        [[nodiscard]] QString builtInPresetName(const plugins::bo::CleanupPreset& preset)
+        {
+            static const QHash<QString, const char*> names{
+                {QStringLiteral("dotnet"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", ".NET / Visual Studio")},
+                {QStringLiteral("node"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Node.js / JavaScript")},
+                {QStringLiteral("java"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Java / Kotlin (Gradle, Maven)")},
+                {QStringLiteral("cpp"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "C / C++ / CMake")},
+                {QStringLiteral("os"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "System files (macOS, Windows)")},
+                {QStringLiteral("editors"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Editor and IDE settings")},
+                {QStringLiteral("logs"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Logs and temporary files")},
+                {QStringLiteral("secrets"), QT_TRANSLATE_NOOP("gf::desktop::HistoryRewriteViewModel", "Secrets and local environment")},
+            };
+            const auto it = names.constFind(QString::fromStdString(preset.id));
+            if (it == names.constEnd()) return QString::fromStdString(preset.name);
+            return QCoreApplication::translate("gf::desktop::HistoryRewriteViewModel", it.value());
+        }
+
+        [[nodiscard]] std::vector<plugins::bo::CleanupPresetRule> rulesFromText(const QString& text, const bool review)
+        {
+            std::vector<plugins::bo::CleanupPresetRule> rules;
+            for (const QString& line : text.split(QLatin1Char('\n')))
+            {
+                const QString trimmed = line.trimmed();
+                if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#'))) continue;
+                rules.push_back({trimmed.toStdString(), review});
+            }
+            return rules;
+        }
+    } // namespace
+
+    void HistoryRewriteViewModel::reloadPresets()
+    {
+        m_presets.clear();
+        m_presetMatches.clear();
+        if (m_inventory && !m_inventory->gitignores.empty())
+        {
+            plugins::bo::CleanupPreset gitignore{.id = std::string(kGitignorePresetId),
+                                                 .name = tr("This repository's .gitignore").toStdString(),
+                                                 .fileTypes = {}, .rules = {}, .builtIn = true};
+            for (const auto& file : m_inventory->gitignores) appendRootRelativeRules(file, gitignore.rules);
+            if (!gitignore.rules.empty()) m_presets.push_back(std::move(gitignore));
+        }
+        for (auto& preset : m_service.cleanupPresets()) m_presets.push_back(std::move(preset));
+        if (m_shownPreset >= 0)
+        {
+            m_shownPreset = -1;
+            m_pathModel.clearPresetFilter();
+        }
+        emit presetsChanged();
+    }
+
+    bool HistoryRewriteViewModel::presetMatchesReady() const noexcept
+    {
+        return m_inventory.has_value() && m_presetMatches.size() == m_presets.size();
+    }
+
+    void HistoryRewriteViewModel::refreshPresetMatches()
+    {
+        if (!m_inventory || presetMatchesReady()) return;
+        m_presetMatches.clear();
+        m_presetMatches.reserve(m_presets.size());
+        for (const auto& preset : m_presets)
+        {
+            m_presetMatches.push_back(m_pathModel.matchPreset(plugins::bl::cleanupPresetMatcher(preset)));
+        }
+        emit presetsChanged();
+    }
+
+    QVariantList HistoryRewriteViewModel::cleanupPresets() const
+    {
+        QVariantList list;
+        const bool ready = presetMatchesReady();
+        for (std::size_t i = 0; i < m_presets.size(); ++i)
+        {
+            const auto& p = m_presets[i];
+            const bool isGitignore = p.id == kGitignorePresetId;
+            QStringList rules;
+            QStringList review;
+            for (const auto& r : p.rules) (r.review ? review : rules) << QString::fromStdString(r.pattern);
+            QVariantMap item;
+            item[QStringLiteral("index")] = static_cast<int>(i);
+            item[QStringLiteral("id")] = QString::fromStdString(p.id);
+            item[QStringLiteral("name")] = isGitignore ? QString::fromStdString(p.name) : builtInPresetName(p);
+            item[QStringLiteral("builtIn")] = p.builtIn;
+            item[QStringLiteral("isGitignore")] = isGitignore;
+            item[QStringLiteral("editable")] = !p.builtIn;
+            item[QStringLiteral("rules")] = rules.join(QLatin1Char('\n'));
+            item[QStringLiteral("reviewRules")] = review.join(QLatin1Char('\n'));
+            item[QStringLiteral("counted")] = ready;
+            if (ready)
+            {
+                const auto& m = m_presetMatches[i];
+                item[QStringLiteral("matched")] = m.safeFiles + m.reviewFiles > 0;
+                item[QStringLiteral("safeFiles")] = m.safeFiles;
+                item[QStringLiteral("safeSizeText")] = formatBytes(m.safeBytes);
+                item[QStringLiteral("reviewFiles")] = m.reviewFiles;
+                item[QStringLiteral("reviewSizeText")] = formatBytes(m.reviewBytes);
+            }
+            list.append(std::move(item));
+        }
+        return list;
+    }
+
+    void HistoryRewriteViewModel::showPresetMatches(const int index)
+    {
+        if (index < 0 || static_cast<std::size_t>(index) >= m_presets.size() || !m_inventory)
+        {
+            m_shownPreset = -1;
+            m_pathModel.clearPresetFilter();
+            emit presetsChanged();
+            return;
+        }
+        refreshPresetMatches();
+        if (!presetMatchesReady()) return;
+        const auto name = cleanupPresets().at(index).toMap().value(QStringLiteral("name")).toString();
+        m_pathModel.setPresetFilter(m_presetMatches[static_cast<std::size_t>(index)], name);
+        m_shownPreset = index;
+        emit presetsChanged();
+    }
+
+    bool HistoryRewriteViewModel::applyPreset(const int index, const bool includeReview)
+    {
+        if (index < 0 || static_cast<std::size_t>(index) >= m_presets.size() || !m_inventory) return false;
+        refreshPresetMatches();
+        if (!presetMatchesReady()) return false;
+        m_pathModel.selectPresetMatch(m_presetMatches[static_cast<std::size_t>(index)], includeReview);
+        return true;
+    }
+
+    bool HistoryRewriteViewModel::saveUserPresets(std::vector<plugins::bo::CleanupPreset> user)
+    {
+        if (auto saved = m_service.setUserCleanupPresets(user); !saved)
+        {
+            setError(saved.error());
+            emit stateChanged();
+            return false;
+        }
+        const bool counted = presetMatchesReady();
+        reloadPresets();
+        if (counted) refreshPresetMatches();
+        return true;
+    }
+
+    int HistoryRewriteViewModel::savePreset(const int index, const QString& name, const QString& rules, const QString& reviewRules)
+    {
+        const QString trimmedName = name.trimmed();
+        auto ruleList = rulesFromText(rules, false);
+        for (auto& r : rulesFromText(reviewRules, true)) ruleList.push_back(std::move(r));
+        if (trimmedName.isEmpty() || ruleList.empty()) return -1;
+
+        std::vector<plugins::bo::CleanupPreset> user;
+        for (const auto& p : m_presets)
+            if (!p.builtIn) user.push_back(p);
+        plugins::bo::CleanupPreset edited{.id = {}, .name = trimmedName.toStdString(), .fileTypes = {}, .rules = std::move(ruleList), .builtIn = false};
+        const bool existing = index >= 0 && static_cast<std::size_t>(index) < m_presets.size() && !m_presets[static_cast<std::size_t>(index)].builtIn;
+        if (existing)
+        {
+            const auto& old = m_presets[static_cast<std::size_t>(index)];
+            edited.id = old.id;
+            edited.fileTypes = old.fileTypes;
+            for (auto& p : user)
+                if (p.id == old.id) p = edited;
+        }
+        else
+        {
+            edited.id = "user-" + QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+            user.push_back(edited);
+        }
+        if (!saveUserPresets(std::move(user))) return -1;
+        const auto it = std::ranges::find(m_presets, edited.id, &plugins::bo::CleanupPreset::id);
+        return it == m_presets.end() ? -1 : static_cast<int>(it - m_presets.begin());
+    }
+
+    int HistoryRewriteViewModel::duplicatePreset(const int index)
+    {
+        if (index < 0 || static_cast<std::size_t>(index) >= m_presets.size()) return -1;
+        const auto name = cleanupPresets().at(index).toMap().value(QStringLiteral("name")).toString();
+        std::vector<plugins::bo::CleanupPreset> user;
+        for (const auto& p : m_presets)
+            if (!p.builtIn) user.push_back(p);
+        auto copy = m_presets[static_cast<std::size_t>(index)];
+        copy.id = "user-" + QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+        copy.name = tr("%1 (copy)").arg(name).toStdString();
+        copy.builtIn = false;
+        const std::string id = copy.id;
+        user.push_back(std::move(copy));
+        if (!saveUserPresets(std::move(user))) return -1;
+        const auto it = std::ranges::find(m_presets, id, &plugins::bo::CleanupPreset::id);
+        return it == m_presets.end() ? -1 : static_cast<int>(it - m_presets.begin());
+    }
+
+    bool HistoryRewriteViewModel::deletePreset(const int index)
+    {
+        if (index < 0 || static_cast<std::size_t>(index) >= m_presets.size() || m_presets[static_cast<std::size_t>(index)].builtIn) return false;
+        const std::string id = m_presets[static_cast<std::size_t>(index)].id;
+        std::vector<plugins::bo::CleanupPreset> user;
+        for (const auto& p : m_presets)
+            if (!p.builtIn && p.id != id) user.push_back(p);
+        return saveUserPresets(std::move(user));
     }
 } // namespace gf::desktop

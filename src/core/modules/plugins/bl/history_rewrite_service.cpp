@@ -1,4 +1,5 @@
 #include "core/modules/plugins/bl/history_rewrite_service.hpp"
+#include "core/modules/plugins/bl/history_cleanup_presets.hpp"
 #include "core/modules/git/bl/https_credential.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
 #include "core/modules/plugins/bl/history_inventory_reader.hpp"
@@ -65,6 +66,36 @@ namespace gf::plugins::bl
         {
             return PluginSettingsCodec::extractHistoryRewriteOptions(state->config);
         }
+        return {};
+    }
+
+    std::vector<bo::CleanupPreset> HistoryRewriteService::cleanupPresets() const
+    {
+        std::vector<bo::CleanupPreset> presets = builtInCleanupPresets();
+        if (auto state = pluginManager_.getPluginState(bo::kGitFilterRepoPluginId))
+        {
+            if (const auto it = state->config.options.find(option_keys::kFilterRepoCleanupPresets); it != state->config.options.end())
+            {
+                if (auto user = decodeCleanupPresets(it->second))
+                {
+                    for (auto& preset : *user) presets.push_back(std::move(preset));
+                }
+            }
+        }
+        return presets;
+    }
+
+    std::expected<void, bo::PluginError>
+    HistoryRewriteService::setUserCleanupPresets(const std::vector<bo::CleanupPreset>& presets) const
+    {
+        std::vector<bo::CleanupPreset> user;
+        for (const auto& preset : presets)
+        {
+            if (!preset.builtIn) user.push_back(preset);
+        }
+        auto saved = pluginManager_.setPluginOption(bo::kGitFilterRepoPluginId, option_keys::kFilterRepoCleanupPresets,
+                                                    encodeCleanupPresets(user));
+        if (!saved) return std::unexpected(saved.error());
         return {};
     }
 

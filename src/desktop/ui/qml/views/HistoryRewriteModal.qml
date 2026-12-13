@@ -90,7 +90,8 @@ Dialog {
         function onPlanChanged() {
             // The plan may change from elsewhere (secret scan, Clear All): the editors follow it unless in use.
             if (root.planState.pathMode) root.filesMode = root.planState.pathMode;
-            if (!sizeField.activeFocus) {
+            // The size field is also a preview: it shows the plan's limit when there is one, and stays otherwise.
+            if (!sizeField.activeFocus && (root.planState.stripBytes || 0) > 0) {
                 sizeField.text = root.planState.stripInput || "";
                 root.vm.largeFileModel.minBlobBytes = root.planState.stripBytes || 0;
             }
@@ -99,6 +100,336 @@ Dialog {
     }
 
     background: FluxModalBackground {}
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Cleanup presets: pick what a preset matches, preview it as a filter, keep your own presets
+    // ---------------------------------------------------------------------------------------------------------
+
+    Popup {
+        id: presetsPopup
+        objectName: "historyPresetsPopup"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        // Escape closes it only with the focus.
+        focus: true
+        padding: 0
+        width: Math.min(700, (parent ? parent.width : 700) - 60)
+        height: Math.min(580, (parent ? parent.height : 580) - 60)
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        // -2 = the list, -1 = a new preset, otherwise the index of the preset being edited.
+        property int editIndex: -2
+        readonly property bool editing: presetsPopup.editIndex !== -2
+        property string editError: ""
+        // Presets that match something first, then the others; the order of the ViewModel inside each group.
+        readonly property var presets: {
+            const all = root.vm ? root.vm.cleanupPresets : [];
+            return all.filter(p => p.matched).concat(all.filter(p => !p.matched));
+        }
+
+        function edit(preset) {
+            presetsPopup.editError = "";
+            presetsPopup.editIndex = preset ? preset.index : -1;
+            presetName.text = preset ? preset.name : "";
+            presetRules.text = preset ? preset.rules : "";
+            presetReviewRules.text = preset ? preset.reviewRules : "";
+            presetName.forceActiveFocus();
+        }
+
+        onOpened: {
+            presetsPopup.editIndex = -2;
+            if (root.vm) root.vm.refreshPresetMatches();
+        }
+
+        background: FluxModalBackground {}
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: presetsPopup.editIndex === -1 ? qsTr("New Preset")
+                        : (presetsPopup.editing ? qsTr("Edit Preset") : qsTr("Cleanup Presets"))
+                    color: root.theme.textPrimary
+                    font.pixelSize: 15
+                    font.bold: true
+                }
+                FluxIconButton {
+                    iconName: "close"
+                    tooltipText: qsTr("Close")
+                    onClicked: presetsPopup.close()
+                }
+            }
+
+            // --- List ---
+            Text {
+                Layout.fillWidth: true
+                visible: !presetsPopup.editing
+                text: qsTr("A preset selects what its rules (.gitignore syntax) match in the history; you can uncheck anything afterwards. Rules marked to review, such as bin/ or build/, often hold real files: what they match is added only when asked.")
+                wrapMode: Text.WordWrap
+                color: root.theme.textMuted
+                font.pixelSize: root.theme.fontCaption
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !presetsPopup.editing
+                spacing: 10
+                FluxCheckBox {
+                    id: includeReviewCheck
+                    objectName: "historyPresetsIncludeReview"
+                    text: qsTr("Also add what the rules to review match")
+                }
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    objectName: "historyPresetsNew"
+                    text: qsTr("New Preset")
+                    iconName: "add"
+                    Layout.preferredHeight: 28
+                    onClicked: presetsPopup.edit(null)
+                }
+            }
+
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !presetsPopup.editing
+
+                ListView {
+                    id: presetList
+                    objectName: "historyPresetsList"
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    clip: true
+                    spacing: 2
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: presetsPopup.presets
+                    ScrollBar.vertical: FluxScrollBar {}
+
+                    delegate: Rectangle {
+                        id: presetRow
+                        required property var modelData
+                        readonly property var p: presetRow.modelData
+                        readonly property bool shown: Boolean(root.vm && root.vm.shownPreset === presetRow.p.index)
+                        width: presetList.width
+                        height: 62
+                        radius: root.theme.radiusSm
+                        color: presetRow.shown ? Qt.alpha(root.theme.accentBlue, 0.12)
+                                               : (presetMouse.containsMouse ? root.theme.cardHover : "transparent")
+
+                        MouseArea {
+                            id: presetMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.NoButton
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 8
+                            spacing: 8
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                RowLayout {
+                                    spacing: 6
+                                    Text {
+                                        text: presetRow.p.name
+                                        textFormat: Text.PlainText
+                                        color: presetRow.p.matched ? root.theme.textPrimary : root.theme.textSecondary
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+                                    Rectangle {
+                                        implicitHeight: 16
+                                        implicitWidth: presetKind.implicitWidth + 10
+                                        radius: 8
+                                        color: root.theme.surfaceElevated
+                                        Text {
+                                            id: presetKind
+                                            anchors.centerIn: parent
+                                            text: presetRow.p.isGitignore ? qsTr("repository") : (presetRow.p.builtIn ? qsTr("built-in") : qsTr("yours"))
+                                            color: root.theme.textMuted
+                                            font.pixelSize: 10
+                                        }
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        const p = presetRow.p;
+                                        if (!p.counted) return qsTr("Counting...");
+                                        if (!p.matched) return qsTr("Matches nothing in this history.");
+                                        let text = p.safeFiles === 1 ? qsTr("1 file · %1").arg(p.safeSizeText)
+                                                                     : qsTr("%1 files · %2").arg(p.safeFiles).arg(p.safeSizeText);
+                                        if (p.reviewFiles > 0)
+                                            text += " · " + qsTr("%1 to review · %2").arg(p.reviewFiles).arg(p.reviewSizeText);
+                                        return text;
+                                    }
+                                    color: presetRow.p.matched ? root.theme.textSecondary : root.theme.textMuted
+                                    font.pixelSize: root.theme.fontCaption
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: (presetRow.p.rules + (presetRow.p.reviewRules.length > 0 ? "\n" + presetRow.p.reviewRules : "")).split("\n").join("  ")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: root.theme.textMuted
+                                    font.family: root.monoFont
+                                    font.pixelSize: 11
+                                }
+                            }
+
+                            FluxIconButton {
+                                iconName: presetRow.shown ? "eye-off" : "eye"
+                                tooltipText: presetRow.shown ? qsTr("Stop showing its matches") : qsTr("Show only its matches in the list")
+                                enabled: Boolean(presetRow.p.matched)
+                                onClicked: {
+                                    root.vm.showPresetMatches(presetRow.shown ? -1 : presetRow.p.index);
+                                    if (!presetRow.shown) presetsPopup.close();
+                                }
+                            }
+                            FluxIconButton {
+                                visible: presetRow.p.editable
+                                iconName: "edit"
+                                tooltipText: qsTr("Edit")
+                                onClicked: presetsPopup.edit(presetRow.p)
+                            }
+                            FluxIconButton {
+                                iconName: "copy"
+                                tooltipText: qsTr("Duplicate to change it")
+                                onClicked: {
+                                    const index = root.vm.duplicatePreset(presetRow.p.index);
+                                    const copy = index >= 0 ? root.vm.cleanupPresets[index] : null;
+                                    if (copy) presetsPopup.edit(copy);
+                                }
+                            }
+                            FluxIconButton {
+                                visible: presetRow.p.editable
+                                iconName: "delete"
+                                tooltipText: qsTr("Delete")
+                                onClicked: root.vm.deletePreset(presetRow.p.index)
+                            }
+                            FluxActionButton {
+                                objectName: "historyPresetAdd_" + presetRow.p.id
+                                text: qsTr("Add")
+                                variant: "primary"
+                                Layout.preferredHeight: 28
+                                enabled: Boolean(presetRow.p.counted && (presetRow.p.safeFiles > 0 || (includeReviewCheck.checked && presetRow.p.reviewFiles > 0)))
+                                tooltipText: qsTr("Add what it matches to the selection")
+                                onClicked: {
+                                    if (root.vm.applyPreset(presetRow.p.index, includeReviewCheck.checked)) root.applyFiles();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- Editor ---
+            FluxTextField {
+                id: presetName
+                objectName: "historyPresetName"
+                Layout.fillWidth: true
+                visible: presetsPopup.editing
+                placeholderText: qsTr("Name, e.g. Generated data")
+            }
+            Text {
+                visible: presetsPopup.editing
+                text: qsTr("Rules, one per line, as in a .gitignore (e.g. *.log, build/, !keep.log):")
+                color: root.theme.textSecondary
+                font.pixelSize: root.theme.fontCaption
+            }
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: presetsPopup.editing
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    TextArea {
+                        id: presetRules
+                        objectName: "historyPresetRules"
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.NoWrap
+                        selectByMouse: true
+                        color: root.theme.textPrimary
+                        font.family: root.monoFont
+                        font.pixelSize: 12
+                        background: null
+                    }
+                }
+            }
+            Text {
+                visible: presetsPopup.editing
+                text: qsTr("Rules to review: shown, added only when asked:")
+                color: root.theme.textSecondary
+                font.pixelSize: root.theme.fontCaption
+            }
+            Card {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 90
+                visible: presetsPopup.editing
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    TextArea {
+                        id: presetReviewRules
+                        objectName: "historyPresetReviewRules"
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.NoWrap
+                        selectByMouse: true
+                        color: root.theme.textPrimary
+                        font.family: root.monoFont
+                        font.pixelSize: 12
+                        background: null
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: presetsPopup.editing
+                spacing: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: presetsPopup.editError
+                    wrapMode: Text.WordWrap
+                    color: root.theme.dangerText
+                    font.pixelSize: root.theme.fontCaption
+                }
+                FluxActionButton {
+                    text: qsTr("Cancel")
+                    Layout.preferredHeight: 28
+                    onClicked: presetsPopup.editIndex = -2
+                }
+                FluxActionButton {
+                    objectName: "historyPresetSave"
+                    text: qsTr("Save")
+                    variant: "primary"
+                    Layout.preferredHeight: 28
+                    onClicked: {
+                        const index = root.vm.savePreset(presetsPopup.editIndex, presetName.text, presetRules.text, presetReviewRules.text);
+                        if (index < 0) {
+                            presetsPopup.editError = root.errorText.length > 0 ? root.errorText
+                                : qsTr("Give the preset a name and at least one rule.");
+                            return;
+                        }
+                        presetsPopup.editIndex = -2;
+                        root.vm.refreshPresetMatches();
+                    }
+                }
+            }
+        }
+    }
+
 
     header: FluxModalHeader {
         iconName: "history"
@@ -173,18 +504,96 @@ Dialog {
         font.pixelSize: root.theme.fontCaption
     }
 
-    // Every path of the history, as a flat list or a tree, with search. `pathList` is a HistoryPathListModel.
+    // Popup with one checkbox per item, for the multi-choice filters (types, authors).
+    component ChoicePopup: Popup {
+        id: choice
+        property var items: [] // [{ key, label, detail }]
+        property var chosen: [] // keys
+        property string emptyText: ""
+        signal toggledKey(var key)
+        padding: 6
+        width: 300
+        height: Math.min(360, choiceList.contentHeight + 12 + (choice.items.length === 0 ? 40 : 0))
+        background: Rectangle {
+            color: root.theme.surfaceElevated
+            border.color: root.theme.border
+            border.width: 1
+            radius: root.theme.radiusMd
+        }
+
+        ListView {
+            id: choiceList
+            anchors.fill: parent
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: choice.items
+            ScrollBar.vertical: FluxScrollBar {}
+            delegate: Rectangle {
+                id: choiceRow
+                required property var modelData
+                readonly property bool isChosen: choice.chosen.indexOf(choiceRow.modelData.key) >= 0
+                width: choiceList.width
+                height: 28
+                radius: root.theme.radiusSm
+                color: choiceMouse.containsMouse ? root.theme.cardHover : "transparent"
+
+                MouseArea {
+                    id: choiceMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: choice.toggledKey(choiceRow.modelData.key)
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 8
+                    TriCheck {
+                        checkValue: choiceRow.isChosen ? 1 : 0
+                        hovered: choiceMouse.containsMouse
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: choiceRow.modelData.label
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: root.theme.textPrimary
+                        font.pixelSize: 12
+                    }
+                    Text {
+                        text: choiceRow.modelData.detail || ""
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
+        EmptyText {
+            anchors.centerIn: parent
+            width: parent.width - 20
+            visible: choice.items.length === 0
+            text: choice.emptyText
+        }
+    }
+
+    // Every path of the history, as a flat list or a tree, with search and filters. `pathList` is a
+    // HistoryPathListModel.
     component PathPicker: ColumnLayout {
         id: picker
         property var pathList: null
         property bool treeToggle: true
         property bool sortToggle: true
         property bool showMaxBlob: false
+        // Status, type, size and author filters, preset chip, bulk selection.
+        property bool showFilters: false
         property string emptyText: qsTr("No path matches the search.")
         signal toggled(int row)
 
         readonly property bool checkable: Boolean(picker.pathList && picker.pathList.selectionMode !== "none")
+        readonly property bool multi: Boolean(picker.pathList && picker.pathList.selectionMode === "multi")
         readonly property bool tree: Boolean(picker.pathList && picker.pathList.viewMode === "tree")
+        readonly property bool filtering: Boolean(picker.pathList && picker.pathList.filtersActive)
         spacing: 8
 
         RowLayout {
@@ -222,6 +631,185 @@ Dialog {
             }
         }
 
+        Flow {
+            Layout.fillWidth: true
+            visible: picker.showFilters
+            spacing: 8
+
+            FluxSegmentedControl {
+                objectName: "historyPathStatusFilter"
+                options: [
+                    { value: "all", label: qsTr("All") },
+                    { value: "inHead", label: qsTr("In HEAD") },
+                    { value: "historyOnly", label: qsTr("Only in history") }
+                ]
+                currentValue: picker.pathList ? picker.pathList.statusFilter : "all"
+                onActivated: function (value) { if (picker.pathList) picker.pathList.statusFilter = value; }
+            }
+
+            FluxActionButton {
+                id: typeButton
+                objectName: "historyPathTypeFilter"
+                height: 28
+                iconName: "file-code"
+                text: {
+                    const n = picker.pathList ? picker.pathList.typeFilter.length : 0;
+                    return n === 0 ? qsTr("Type") : qsTr("Type (%1)").arg(n);
+                }
+                variant: picker.pathList && picker.pathList.typeFilter.length > 0 ? "primary" : ""
+                onClicked: typePopup.open()
+
+                ChoicePopup {
+                    id: typePopup
+                    y: typeButton.height + 4
+                    items: {
+                        const list = [];
+                        const types = picker.pathList ? picker.pathList.availableTypes : [];
+                        for (let i = 0; i < types.length; ++i)
+                            list.push({ key: types[i].key, label: types[i].label,
+                                        detail: qsTr("%1 files · %2").arg(types[i].fileCount).arg(types[i].sizeText) });
+                        return list;
+                    }
+                    chosen: picker.pathList ? picker.pathList.typeFilter : []
+                    emptyText: qsTr("No file in the history.")
+                    onToggledKey: function (key) { picker.pathList.toggleType(key); }
+                }
+            }
+
+            FluxActionButton {
+                id: authorButton
+                objectName: "historyPathAuthorFilter"
+                height: 28
+                iconName: "blame"
+                text: {
+                    const n = picker.pathList ? picker.pathList.authorFilter.length : 0;
+                    return n === 0 ? qsTr("Author") : qsTr("Author (%1)").arg(n);
+                }
+                variant: picker.pathList && picker.pathList.authorFilter.length > 0 ? "primary" : ""
+                onClicked: authorPopup.open()
+
+                ChoicePopup {
+                    id: authorPopup
+                    y: authorButton.height + 4
+                    width: 360
+                    items: {
+                        const list = [];
+                        const ids = root.vm ? root.vm.identities : [];
+                        for (let i = 0; i < ids.length; ++i)
+                            list.push({ key: i, label: ids[i].name + " <" + ids[i].email + ">",
+                                        detail: ids[i].commits === 1 ? qsTr("1 commit") : qsTr("%1 commits").arg(ids[i].commits) });
+                        return list;
+                    }
+                    chosen: picker.pathList ? picker.pathList.authorFilter : []
+                    emptyText: qsTr("No author in the history.")
+                    onToggledKey: function (key) { picker.pathList.toggleAuthor(key); }
+                }
+            }
+
+            FluxTextField {
+                id: minSizeField
+                objectName: "historyPathMinSize"
+                width: 130
+                height: 28
+                placeholderText: qsTr("Bigger than...")
+                showClearButton: true
+                text: ""
+                onTextChanged: {
+                    if (!picker.pathList || !root.vm) return;
+                    const bytes = root.vm.sizeTextToBytes(text);
+                    picker.pathList.minBlobBytes = text.trim().length === 0 ? 0 : Math.max(0, bytes);
+                }
+                Connections {
+                    target: picker.pathList
+                    // Cleared from elsewhere (Clear Filters).
+                    function onViewChanged() {
+                        if (picker.pathList && picker.pathList.minBlobBytes === 0 && minSizeField.text.length > 0
+                                && root.vm && root.vm.sizeTextToBytes(minSizeField.text) > 0)
+                            minSizeField.text = "";
+                    }
+                }
+            }
+
+            Rectangle {
+                objectName: "historyPathPresetChip"
+                visible: Boolean(picker.pathList && picker.pathList.presetFilter.length > 0)
+                height: 28
+                width: presetChipRow.implicitWidth + 16
+                radius: 14
+                color: Qt.alpha(root.theme.accentBlue, 0.18)
+                border.color: root.theme.borderFocus
+                border.width: 1
+
+                RowLayout {
+                    id: presetChipRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Text {
+                        text: picker.pathList ? qsTr("Preset: %1").arg(picker.pathList.presetFilter) : ""
+                        textFormat: Text.PlainText
+                        color: root.theme.textPrimary
+                        font.pixelSize: 12
+                    }
+                    FluxIcon {
+                        theme: root.theme
+                        name: "close"
+                        size: 12
+                        color: root.theme.textSecondary
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: picker.pathList.clearPresetFilter()
+                        }
+                    }
+                }
+            }
+
+            FluxActionButton {
+                objectName: "historyPathClearFilters"
+                visible: Boolean(picker.pathList && picker.pathList.activeFilterCount > 0)
+                height: 28
+                text: qsTr("Clear Filters")
+                onClicked: picker.pathList.clearFilters()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: picker.showFilters && picker.filtering
+            spacing: 8
+
+            Text {
+                objectName: "historyPathVisibleCount"
+                Layout.fillWidth: true
+                text: picker.pathList ? qsTr("%1 of %2 files shown").arg(picker.pathList.visibleFileCount).arg(picker.pathList.totalFiles) : ""
+                color: root.theme.textMuted
+                font.pixelSize: root.theme.fontCaption
+            }
+            FluxActionButton {
+                objectName: "historyPathSelectVisible"
+                visible: picker.multi
+                Layout.preferredHeight: 26
+                text: qsTr("Select Shown")
+                enabled: Boolean(picker.pathList && picker.pathList.visibleFileCount > 0)
+                onClicked: {
+                    picker.pathList.selectVisible();
+                    picker.toggled(-1);
+                }
+            }
+            FluxActionButton {
+                objectName: "historyPathUnselectVisible"
+                visible: picker.multi
+                Layout.preferredHeight: 26
+                text: qsTr("Unselect Shown")
+                enabled: Boolean(picker.pathList && picker.pathList.selectedCount > 0)
+                onClicked: {
+                    picker.pathList.unselectVisible();
+                    picker.toggled(-1);
+                }
+            }
+        }
+
         Card {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -251,6 +839,10 @@ Dialog {
                     required property bool expanded
                     required property bool hasChildren
                     required property int checkState
+                    required property int deletedFileCount
+                    required property string deletedSizeText
+                    required property int matchCount
+                    required property bool presetReview
 
                     width: pathListView.width
                     height: 28
@@ -268,7 +860,15 @@ Dialog {
                             picker.pathList.toggleChecked(pathRow.index);
                             picker.toggled(pathRow.index);
                         }
-                        onDoubleClicked: if (picker.tree && pathRow.hasChildren && picker.pathList) picker.pathList.toggleExpanded(pathRow.index)
+                        onDoubleClicked: {
+                            if (!picker.tree || !pathRow.hasChildren || !picker.pathList) return;
+                            // The first click of the double click has toggled the folder: opening it changes nothing.
+                            if (picker.checkable) {
+                                picker.pathList.revertLastToggle();
+                                picker.toggled(pathRow.index);
+                            }
+                            picker.pathList.toggleExpanded(pathRow.index);
+                        }
                     }
 
                     RowLayout {
@@ -321,6 +921,22 @@ Dialog {
                         }
 
                         Rectangle {
+                            visible: pathRow.presetReview
+                            implicitHeight: 16
+                            implicitWidth: reviewLabel.implicitWidth + 10
+                            radius: 8
+                            color: Qt.alpha(root.theme.warningText, 0.18)
+
+                            Text {
+                                id: reviewLabel
+                                anchors.centerIn: parent
+                                text: qsTr("to review")
+                                color: root.theme.warningText
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        Rectangle {
                             visible: !pathRow.inHead
                             implicitHeight: 16
                             implicitWidth: deletedLabel.implicitWidth + 10
@@ -337,8 +953,17 @@ Dialog {
                         }
 
                         Text {
+                            objectName: "historyPathFolderInfo"
                             visible: pathRow.isDirectory
-                            text: pathRow.fileCount === 1 ? qsTr("1 file") : qsTr("%1 files").arg(pathRow.fileCount)
+                            text: {
+                                // With filters: how many files below match. Without: the files, and those gone
+                                // from HEAD in a folder that still exists.
+                                if (pathRow.matchCount >= 0)
+                                    return pathRow.matchCount === 1 ? qsTr("1 match") : qsTr("%1 matches").arg(pathRow.matchCount);
+                                const files = pathRow.fileCount === 1 ? qsTr("1 file") : qsTr("%1 files").arg(pathRow.fileCount);
+                                if (!pathRow.inHead || pathRow.deletedFileCount === 0) return files;
+                                return qsTr("%1, %2 deleted (%3)").arg(files).arg(pathRow.deletedFileCount).arg(pathRow.deletedSizeText);
+                            }
                             color: root.theme.textMuted
                             font.pixelSize: 11
                         }
@@ -359,7 +984,7 @@ Dialog {
                 anchors.centerIn: parent
                 width: parent.width - 40
                 visible: pathListView.count === 0
-                text: picker.emptyText
+                text: picker.filtering ? qsTr("Nothing matches the filters.") : picker.emptyText
             }
         }
     }
@@ -791,9 +1416,11 @@ Dialog {
                             }
 
                             PathPicker {
+                                objectName: "historyRewriteFilesPicker"
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 pathList: root.vm ? root.vm.pathModel : null
+                                showFilters: true
                                 onToggled: root.applyFiles()
                             }
 
@@ -807,11 +1434,25 @@ Dialog {
                                     text: {
                                         const m = root.vm ? root.vm.pathModel : null;
                                         if (!m || m.selectedCount === 0) return qsTr("Nothing selected.");
-                                        return (m.selectedFileCount === 1 ? qsTr("1 file selected") : qsTr("%1 files selected").arg(m.selectedFileCount))
-                                               + " · " + m.selectedSizeText;
+                                        let text = (m.selectedFileCount === 1 ? qsTr("1 file selected") : qsTr("%1 files selected").arg(m.selectedFileCount))
+                                                   + " · " + m.selectedSizeText;
+                                        if (m.hiddenSelectedFileCount > 0)
+                                            text += " · " + (m.hiddenSelectedFileCount === 1 ? qsTr("1 hidden by the filters")
+                                                                                             : qsTr("%1 hidden by the filters").arg(m.hiddenSelectedFileCount));
+                                        return text;
                                     }
                                     color: root.theme.textSecondary
                                     font.pixelSize: root.theme.fontCaption
+                                }
+
+                                FluxActionButton {
+                                    objectName: "historyRewritePresetsButton"
+                                    text: qsTr("Presets...")
+                                    iconName: "target"
+                                    Layout.preferredHeight: 28
+                                    enabled: root.hasInventory
+                                    tooltipText: qsTr("Select files usually committed by mistake: build output, caches, the repository's .gitignore...")
+                                    onClicked: presetsPopup.open()
                                 }
 
                                 FluxActionButton {
@@ -880,13 +1521,13 @@ Dialog {
 
                             SectionHeader {
                                 title: qsTr("Large Files")
-                                description: qsTr("Removes every version of every file bigger than the limit, wherever it is in the history.")
+                                description: qsTr("Files with a version bigger than the size. Check a file to remove it with all its versions, or remove every version bigger than the size, wherever it is.")
                             }
 
                             RowLayout {
                                 spacing: 10
                                 Text {
-                                    text: qsTr("Remove files bigger than")
+                                    text: qsTr("Files bigger than")
                                     color: root.theme.textSecondary
                                     font.pixelSize: 12
                                 }
@@ -898,9 +1539,12 @@ Dialog {
                                     onTextEdited: {
                                         if (!root.vm) return;
                                         const bytes = root.vm.sizeTextToBytes(text);
-                                        if (text.trim().length === 0) root.vm.setLargeFileLimit("");
-                                        else if (bytes > 0) root.vm.setLargeFileLimit(text);
                                         root.vm.largeFileModel.minBlobBytes = Math.max(0, bytes);
+                                        // The limit follows the size while it is on.
+                                        if (stripCheck.checked) {
+                                            if (text.trim().length === 0) root.vm.setLargeFileLimit("");
+                                            else if (bytes > 0) root.vm.setLargeFileLimit(text);
+                                        }
                                     }
                                 }
                                 Text {
@@ -910,6 +1554,18 @@ Dialog {
                                     font.pixelSize: root.theme.fontCaption
                                 }
                                 Item { Layout.fillWidth: true }
+                            }
+
+                            FluxCheckBox {
+                                id: stripCheck
+                                objectName: "historyRewriteStripCheck"
+                                text: qsTr("Remove every version bigger than this size, wherever it is (a file that later got smaller keeps its small versions)")
+                                checked: (root.planState.stripBytes || 0) > 0
+                                enabled: checked || Boolean(root.vm && root.vm.sizeTextToBytes(sizeField.text) > 0)
+                                onToggled: {
+                                    if (!root.vm) return;
+                                    root.vm.setLargeFileLimit(checked ? sizeField.text : "");
+                                }
                             }
 
                             Text {
@@ -922,6 +1578,7 @@ Dialog {
                             }
 
                             PathPicker {
+                                objectName: "historyRewriteLargePicker"
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes > 0)
@@ -930,6 +1587,22 @@ Dialog {
                                 sortToggle: false
                                 showMaxBlob: true
                                 emptyText: qsTr("No file is bigger than this.")
+                                onToggled: root.applyFiles()
+                            }
+
+                            Text {
+                                objectName: "historyRewriteLargeSummary"
+                                Layout.fillWidth: true
+                                visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes > 0)
+                                text: {
+                                    const m = root.vm ? root.vm.pathModel : null;
+                                    if (!m || m.selectedCount === 0) return qsTr("Checked files are removed with all their versions, like in Files and Folders.");
+                                    return (m.selectedFileCount === 1 ? qsTr("1 file selected for removal in Files and Folders")
+                                                                      : qsTr("%1 files selected for removal in Files and Folders").arg(m.selectedFileCount));
+                                }
+                                wrapMode: Text.WordWrap
+                                color: root.theme.textMuted
+                                font.pixelSize: root.theme.fontCaption
                             }
 
                             EmptyText {
@@ -937,7 +1610,7 @@ Dialog {
                                 Layout.fillHeight: true
                                 visible: Boolean(root.vm && root.vm.largeFileModel.minBlobBytes <= 0)
                                 verticalAlignment: Text.AlignVCenter
-                                text: qsTr("Enter a size to see which files would be removed.")
+                                text: qsTr("Enter a size to see the files that have a bigger version.")
                             }
                         }
 

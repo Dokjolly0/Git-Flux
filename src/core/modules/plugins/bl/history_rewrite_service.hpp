@@ -71,6 +71,11 @@ namespace gf::plugins::bl
         [[nodiscard]] std::expected<bo::HistoryInventory, bo::PluginError>
         inventory(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;
 
+        /// Cleanup presets: the built-in ones, then the user's (plugin option `cleanup_presets`; unreadable = none).
+        [[nodiscard]] std::vector<bo::CleanupPreset> cleanupPresets() const;
+        /// Saves the user's presets (built-in ones in the list are skipped).
+        [[nodiscard]] std::expected<void, bo::PluginError> setUserCleanupPresets(const std::vector<bo::CleanupPreset>& presets) const;
+
         /// Checks that the repository can be rewritten and takes the snapshot used afterwards.
         [[nodiscard]] std::expected<bo::RewritePreflight, bo::PluginError>
         preflight(const std::filesystem::path& repositoryPath, std::stop_token stopToken = {}) const;

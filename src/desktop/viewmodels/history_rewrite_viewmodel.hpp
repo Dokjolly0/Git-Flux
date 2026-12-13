@@ -42,9 +42,15 @@ namespace gf::desktop
         Q_PROPERTY(gf::desktop::HistoryPathListModel* pathModel READ pathModel CONSTANT)
         /// Pick one path or folder (extract, rename).
         Q_PROPERTY(gf::desktop::HistoryPathListModel* pickModel READ pickModel CONSTANT)
-        /// Files a size limit would remove (preview).
+        /// Files bigger than the size limit; picks into pathModel's selection.
         Q_PROPERTY(gf::desktop::HistoryPathListModel* largeFileModel READ largeFileModel CONSTANT)
         Q_PROPERTY(QVariantList identities READ identities NOTIFY inventoryChanged)
+        /// Cleanup presets: the repository's .gitignore (when it has one), the built-in ones, the user's.
+        /// {index, id, name, builtIn, editable, rules, reviewRules, matched, safeFiles, safeSizeText, reviewFiles,
+        /// reviewSizeText}; the counts after refreshPresetMatches().
+        Q_PROPERTY(QVariantList cleanupPresets READ cleanupPresets NOTIFY presetsChanged)
+        /// Index of the preset shown as a filter of pathModel, or -1.
+        Q_PROPERTY(int shownPreset READ shownPreset NOTIFY presetsChanged)
         Q_PROPERTY(QStringList tags READ tags NOTIFY inventoryChanged)
 
         /// "plan" | "review" | "done" | "backups"
@@ -90,6 +96,8 @@ namespace gf::desktop
         [[nodiscard]] HistoryPathListModel* largeFileModel() noexcept { return &m_largeFileModel; }
         [[nodiscard]] QVariantList identities() const;
         [[nodiscard]] QStringList tags() const;
+        [[nodiscard]] QVariantList cleanupPresets() const;
+        [[nodiscard]] int shownPreset() const noexcept { return m_shownPreset; }
 
         [[nodiscard]] QString page() const { return m_page; }
         [[nodiscard]] QVariantList planOperations() const;
@@ -146,6 +154,19 @@ namespace gf::desktop
         /// Sets the remove / keep-only operation from the selection of pathModel plus patterns (one per line).
         /// Nothing selected and no pattern = no such operation.
         Q_INVOKABLE bool applyPathSelection(bool keepOnly, const QString& patternLines);
+        // --- Cleanup presets ---
+        /// Counts what each preset matches in the inventory (done when the presets are shown).
+        Q_INVOKABLE void refreshPresetMatches();
+        /// Shows only what preset `index` matches in pathModel (-1 = stop).
+        Q_INVOKABLE void showPresetMatches(int index);
+        /// Adds what preset `index` matches to pathModel's selection (rules to review too when `includeReview`).
+        Q_INVOKABLE bool applyPreset(int index, bool includeReview);
+        /// Creates (index -1) or changes a user preset: one .gitignore rule per line. Returns its index, or -1.
+        Q_INVOKABLE int savePreset(int index, const QString& name, const QString& rules, const QString& reviewRules);
+        /// A user copy of preset `index`; returns its index.
+        Q_INVOKABLE int duplicatePreset(int index);
+        Q_INVOKABLE bool deletePreset(int index);
+
         /// Size limit for --strip-blobs-bigger-than; empty text = no limit.
         Q_INVOKABLE bool setLargeFileLimit(const QString& sizeText);
         Q_INVOKABLE void removeReplaceText(int index);
@@ -190,6 +211,7 @@ namespace gf::desktop
         void reviewChanged();
         void rewriteChanged();
         void backupsChanged();
+        void presetsChanged();
         /// The repository's refs changed (rewrite, restore or rollback): views must reload it.
         void repositoryRewritten();
 
@@ -204,6 +226,10 @@ namespace gf::desktop
         void finishTask();
         void setError(const plugins::bo::PluginError& error);
         void syncPathSelectionFromPlan();
+        void reloadPresets();
+        [[nodiscard]] bool presetMatchesReady() const noexcept;
+        /// User presets of m_presets (no .gitignore, no built-in) saved through the service.
+        bool saveUserPresets(std::vector<plugins::bo::CleanupPreset> user);
         void resetInventory();
         void setPlanError(const QString& message);
         bool commitPlan(plugins::bo::RewritePlan candidate);
@@ -223,6 +249,11 @@ namespace gf::desktop
         HistoryPathListModel m_pathModel;
         HistoryPathListModel m_pickModel;
         HistoryPathListModel m_largeFileModel;
+        /// .gitignore of the repository (when it has one), then the service's presets.
+        std::vector<plugins::bo::CleanupPreset> m_presets;
+        /// Same order as m_presets; empty until refreshPresetMatches.
+        std::vector<HistoryPathListModel::PresetMatch> m_presetMatches;
+        int m_shownPreset = -1;
 
         QString m_page = QStringLiteral("plan");
         plugins::bo::RewritePlan m_plan;

@@ -213,8 +213,20 @@ namespace gf::plugins::bo
         std::uint64_t diskBytes = 0;
         /// Largest single version (what --strip-blobs-bigger-than compares).
         std::uint64_t maxBlobBytes = 0;
+        /// Files: authors of the commits that changed it, as indexes into HistoryInventory::identities (sorted).
+        std::vector<std::uint32_t> authors;
 
         [[nodiscard]] bool operator==(const HistoryPathEntry&) const = default;
+    };
+
+    /// A .gitignore of HEAD.
+    struct HistoryGitignore
+    {
+        /// Folder holding it, without '/' ("" = the root).
+        std::string directory;
+        std::string text;
+
+        [[nodiscard]] bool operator==(const HistoryGitignore&) const = default;
     };
 
     struct HistoryIdentity
@@ -234,7 +246,37 @@ namespace gf::plugins::bo
         /// Most commits first.
         std::vector<HistoryIdentity> identities;
         std::vector<std::string> tags;
+        /// The .gitignore files of HEAD, parents first.
+        std::vector<HistoryGitignore> gitignores;
         bool truncated = false;
+    };
+
+    // ==========================================================================================
+    // Cleanup presets: .gitignore-style rules for files usually committed by mistake
+    // ==========================================================================================
+
+    struct CleanupPresetRule
+    {
+        /// One .gitignore line, matched from the root of the repository.
+        std::string pattern;
+        /// Often legitimate (`bin/`, `build/`): what it matches is shown but not selected by default.
+        bool review = false;
+
+        [[nodiscard]] bool operator==(const CleanupPresetRule&) const = default;
+    };
+
+    struct CleanupPreset
+    {
+        /// Stable key: "python", "user-1"...
+        std::string id;
+        std::string name;
+        /// File types (fileTypeOf keys) the preset is about: suggested when the history has such files.
+        std::vector<std::string> fileTypes;
+        std::vector<CleanupPresetRule> rules;
+        /// Shipped with GitFlux: read-only, can be duplicated.
+        bool builtIn = false;
+
+        [[nodiscard]] bool operator==(const CleanupPreset&) const = default;
     };
 
     // ==========================================================================================
