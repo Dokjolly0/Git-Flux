@@ -1,16 +1,23 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/code_stats_service.hpp"
+#include "core/modules/plugins/bl/official_plugin_catalog.hpp"
+#include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/theme/theme_palette.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/fake_settings_store.hpp"
 #include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <QSignalSpy>
+#include <QVariantList>
 
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -991,4 +998,121 @@ TEST_CASE("HistoryRewriteModal filters paths, applies presets and picks large fi
 
     modal.reset();
     std::filesystem::remove_all(repo);
+}
+
+namespace
+{
+    /// Answers every Tokei run with the same report.
+    class TokeiReportRunner final : public gf::plugins::ports::IExternalProcessRunner
+    {
+    public:
+        std::expected<gf::plugins::ports::ExternalProcessResult, gf::plugins::ports::ExternalProcessError>
+        run(const gf::plugins::ports::ExternalProcessRequest& request, std::stop_token) override
+        {
+            if (request.arguments.size() == 1 && request.arguments[0] == "--version")
+            {
+                return gf::plugins::ports::ExternalProcessResult{0, "tokei 13.0.0\n", "", 1};
+            }
+            return gf::plugins::ports::ExternalProcessResult{0, R"({
+                "C++": {"blanks": 1, "code": 90, "comments": 9, "reports": [
+                    {"name": "./src/a.cpp", "stats": {"blanks": 1, "code": 60, "comments": 6, "blobs": {}}},
+                    {"name": "./src/b.cpp", "stats": {"blanks": 0, "code": 30, "comments": 3, "blobs": {}}}]},
+                "QML": {"blanks": 0, "code": 10, "comments": 0, "reports": [
+                    {"name": "./ui/Main.qml", "stats": {"blanks": 0, "code": 10, "comments": 0, "blobs": {}}}]}
+            })", "", 5};
+        }
+
+        std::optional<std::filesystem::path> findExecutableInPath(std::string_view) const override
+        {
+            return std::nullopt;
+        }
+    };
+} // namespace
+
+TEST_CASE("CodeStatsModal switches views and edits the repository's exclusions", "[unit][plugins][qml][codestats]")
+{
+    using namespace gf::plugins;
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto root = std::filesystem::temp_directory_path() / "gf_code_stats_modal_qml_test";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "repo");
+    std::ofstream(root / "tokei") << "bin";
+
+    bl::OfficialPluginCatalog catalog;
+    gf::tests::FakeSettingsStore store;
+    TokeiReportRunner runner;
+    bl::PluginManagerService manager(catalog, store, runner, bo::PlatformTarget::LinuxX64);
+    REQUIRE(manager.recordManagedInstall(bo::kTokeiPluginId, "13.0.0", root / "tokei").has_value());
+    bl::TokeiCodeStatsAdapter adapter(runner);
+    bl::CodeStatsService service(manager, {&adapter});
+    gf::desktop::CodeStatsViewModel vm(service);
+
+    const QString path = QString::fromStdString((qmlViewsDir() / "CodeStatsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("codeStatsVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    QMetaObject::invokeMethod(modal.get(), "openForRepository",
+                              Q_ARG(QVariant, QString::fromStdString((root / "repo").string())),
+                              Q_ARG(QVariant, QStringLiteral("Repo")));
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasReport() && !vm.isAnalyzing(); }, 5000));
+
+    QQuickItem* languages = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        languages = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsLanguageList"));
+        return languages != nullptr && languages->isVisible() && languages->property("count").toInt() == 2;
+    }));
+    auto* banner = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsExclusionBanner"));
+    REQUIRE(banner != nullptr);
+    CHECK(banner->isVisible());
+
+    // The folder view lists the top folders; the language list hides.
+    vm.setViewMode(QStringLiteral("folders"));
+    QQuickItem* pathList = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        pathList = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPathList"));
+        return pathList != nullptr && pathList->isVisible() && pathList->property("count").toInt() == 2;
+    }));
+    CHECK_FALSE(languages->isVisible());
+
+    // The exclusions panel adds a pattern of the repository, shown as a chip.
+    auto* manage = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsManageExclusions"));
+    REQUIRE(manage != nullptr);
+    QMetaObject::invokeMethod(manage, "clicked");
+    auto* panel = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsExclusionsPanel"));
+    REQUIRE(panel != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return modal->property("exclusionsOpen").toBool() && panel->isVisible(); }));
+
+    auto* field = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPatternField"));
+    auto* add = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsAddPattern"));
+    REQUIRE(field != nullptr);
+    REQUIRE(add != nullptr);
+    field->setProperty("text", QStringLiteral("/ui/"));
+    QMetaObject::invokeMethod(add, "clicked");
+    CHECK(vm.repositoryExcludePatterns() == QStringList{QStringLiteral("/ui/")});
+    CHECK(field->property("text").toString().isEmpty());
+
+    auto* chips = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPatternChipRepeater"));
+    REQUIRE(chips != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return chips->property("count").toInt() == 1; }));
+
+    auto* exclusionsButton = findItemByObjectName(modal->property("footer").value<QQuickItem*>(),
+                                                  QStringLiteral("codeStatsExclusionsButton"));
+    REQUIRE(exclusionsButton != nullptr);
+    CHECK(exclusionsButton->property("text").toString().contains(QStringLiteral("1")));
+
+    // The change runs Tokei again after the pause and the report stays on screen meanwhile.
+    REQUIRE(gf::tests::waitUntil([&]() { return !vm.reanalysisPending() && !vm.isAnalyzing(); }, 5000));
+    CHECK(vm.hasReport());
+
+    modal.reset();
+    std::filesystem::remove_all(root);
 }
