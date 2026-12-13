@@ -92,6 +92,7 @@ ApplicationWindow {
     readonly property var secretScanVmRef: (typeof secretScanVm !== "undefined") ? secretScanVm : null
     readonly property var changelogVmRef: (typeof changelogVm !== "undefined") ? changelogVm : null
     readonly property var codeSearchVmRef: (typeof codeSearchVm !== "undefined") ? codeSearchVm : null
+    readonly property var historyRewriteVmRef: (typeof historyRewriteVm !== "undefined") ? historyRewriteVm : null
 
     // Main View: 3-Column Home Hub
     HomeHubView {
@@ -142,6 +143,7 @@ ApplicationWindow {
                 secretScanVm: appWindow.secretScanVmRef
                 changelogVm: appWindow.changelogVmRef
                 codeSearchVm: appWindow.codeSearchVmRef
+                historyRewriteVm: appWindow.historyRewriteVmRef
 
                 onReturnToHomeRequested: {
                     appWindow.currentView = "home";

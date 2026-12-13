@@ -311,7 +311,7 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
     PluginsViewModel vm(manager, installer);
 
-    REQUIRE(vm.plugins().size() == 4);
+    REQUIRE(vm.plugins().size() == 5);
     CHECK_FALSE(vm.hasEnabledCodeStatsPlugin());
     CHECK_FALSE(vm.hasAnyEnabledPlugin());
 

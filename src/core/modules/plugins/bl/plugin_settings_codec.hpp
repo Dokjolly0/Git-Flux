@@ -29,6 +29,10 @@ namespace gf::plugins::bl
         inline constexpr std::string_view kRipgrepIncludeHidden = "include_hidden";
         inline constexpr std::string_view kRipgrepDefaultGlobs = "default_globs";
         inline constexpr std::string_view kRipgrepMaxResults = "max_results";
+
+        inline constexpr std::string_view kFilterRepoInterpreterPath = "interpreter_path";
+        inline constexpr std::string_view kFilterRepoBackupDirectory = "backup_dir";
+        inline constexpr std::string_view kFilterRepoKeepBackups = "keep_backups";
     } // namespace option_keys
 
     /// Encodes and decodes per-plugin configuration in `app_settings` under `plugins.<pluginId>.*`.

@@ -75,6 +75,7 @@ namespace gf::desktop
         bool hasSecretScanner = false;
         bool hasChangelog = false;
         bool hasCodeSearch = false;
+        bool hasHistoryRewriter = false;
 
         for (const auto& s : states)
         {
@@ -86,7 +87,7 @@ namespace gf::desktop
                 case PluginCapability::SecretScanner: hasSecretScanner = true; break;
                 case PluginCapability::ChangelogGenerator: hasChangelog = true; break;
                 case PluginCapability::CodeSearch: hasCodeSearch = true; break;
-                case PluginCapability::HistoryRewriter: break;
+                case PluginCapability::HistoryRewriter: hasHistoryRewriter = true; break;
                 }
             }
 
@@ -174,6 +175,7 @@ namespace gf::desktop
         m_hasEnabledSecretScannerPlugin = hasSecretScanner;
         m_hasEnabledChangelogPlugin = hasChangelog;
         m_hasEnabledCodeSearchPlugin = hasCodeSearch;
+        m_hasEnabledHistoryRewriterPlugin = hasHistoryRewriter;
         emit pluginsChanged();
     }
 

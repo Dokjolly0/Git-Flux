@@ -351,6 +351,8 @@ TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[uni
     verifyModal("CodeStatsModal.qml", QStringLiteral("codeStatsVm"), &fx.bootstrap.codeStatsViewModel());
     verifyModal("SecretScanModal.qml", QStringLiteral("secretScanVm"), &fx.bootstrap.secretScanViewModel());
     verifyModal("CodeSearchModal.qml", QStringLiteral("codeSearchVm"), &fx.bootstrap.codeSearchViewModel());
+    verifyModal("HistoryRewriteModal.qml", QStringLiteral("historyRewriteVm"),
+                &fx.bootstrap.historyRewriteViewModel());
 
     // ChangelogModal uses a virtualized ListView (changelogListView) for large Markdown changelogs
     {

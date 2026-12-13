@@ -6,7 +6,7 @@ import "../themes"
 import GitFlux.Native
 
 // Plugins area: pinned search & status filter bar above clearly separated official plugin cards
-// (Tokei, Gitleaks, git-cliff, ripgrep) with collapsible configuration drawers.
+// (Tokei, Gitleaks, git-cliff, ripgrep, git-filter-repo) with collapsible configuration drawers.
 ColumnLayout {
     id: page
 
@@ -62,6 +62,7 @@ ColumnLayout {
         case "gitleaks": return "lock";
         case "git-cliff": return "file-text";
         case "ripgrep": return "search";
+        case "git-filter-repo": return "history";
         default: return "grid";
         }
     }
@@ -72,6 +73,7 @@ ColumnLayout {
         case "gitleaks": return page.theme.warning;
         case "git-cliff": return page.theme.accentPurple;
         case "ripgrep": return page.theme.success;
+        case "git-filter-repo": return page.theme.danger;
         default: return page.theme.accentBlue;
         }
     }
@@ -82,6 +84,7 @@ ColumnLayout {
         case "secret_scanner": return qsTr("Security");
         case "changelog_generator": return qsTr("Changelog");
         case "code_search": return qsTr("Search");
+        case "history_rewriter": return qsTr("History");
         default: return qsTr("Plugin");
         }
     }

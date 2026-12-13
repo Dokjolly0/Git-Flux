@@ -31,6 +31,8 @@
 #include "core/modules/plugins/bl/code_stats_service.hpp"
 #include "core/modules/plugins/bl/gitleaks_secret_scanner_adapter.hpp"
 #include "core/modules/plugins/bl/python_runtime_resolver.hpp"
+#include "core/modules/plugins/bl/git_filter_repo_adapter.hpp"
+#include "core/modules/plugins/bl/history_rewrite_service.hpp"
 #include "core/modules/plugins/bl/secret_scan_service.hpp"
 #include "core/modules/plugins/bl/git_cliff_adapter.hpp"
 #include "core/modules/plugins/bl/changelog_service.hpp"
@@ -44,6 +46,7 @@
 #include "desktop/viewmodels/batch_operations_viewmodel.hpp"
 #include "desktop/viewmodels/changelog_viewmodel.hpp"
 #include "desktop/viewmodels/code_search_viewmodel.hpp"
+#include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/plugins_viewmodel.hpp"
@@ -95,6 +98,7 @@ namespace gf::desktop
         [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;
         [[nodiscard]] ChangelogViewModel& changelogViewModel() noexcept;
         [[nodiscard]] CodeSearchViewModel& codeSearchViewModel() noexcept;
+        [[nodiscard]] HistoryRewriteViewModel& historyRewriteViewModel() noexcept;
         /// Available after registerWithQml().
         [[nodiscard]] LanguageManager* languageManager() noexcept { return m_languageManager.get(); }
         [[nodiscard]] settings::bl::SettingsService& settingsService() noexcept;
@@ -112,6 +116,8 @@ namespace gf::desktop
         void linkTheme();
 
         std::filesystem::path m_dbPath;
+        /// Git executable used by GitFlux (its directory leads the PATH of plugins that run git themselves).
+        std::filesystem::path m_gitExecutablePath;
         std::unique_ptr<infra::persistence::sqlite::SqliteConnection> m_connection;
         std::unique_ptr<infra::persistence::repositories::SqliteRepositoryStore> m_repoStore;
         std::unique_ptr<infra::persistence::groups::SqliteGroupStore> m_groupStore;
@@ -177,11 +183,14 @@ namespace gf::desktop
         std::unique_ptr<plugins::bl::ChangelogService> m_changelogService;
         std::unique_ptr<plugins::bl::RipgrepCodeSearchAdapter> m_ripgrepAdapter;
         std::unique_ptr<plugins::bl::CodeSearchService> m_codeSearchService;
+        std::unique_ptr<plugins::bl::GitFilterRepoAdapter> m_gitFilterRepoAdapter;
+        std::unique_ptr<plugins::bl::HistoryRewriteService> m_historyRewriteService;
         std::unique_ptr<services::PluginPrebuiltInstaller> m_pluginInstaller;
         std::unique_ptr<PluginsViewModel> m_pluginsVm;
         std::unique_ptr<CodeStatsViewModel> m_codeStatsVm;
         std::unique_ptr<SecretScanViewModel> m_secretScanVm;
         std::unique_ptr<ChangelogViewModel> m_changelogVm;
         std::unique_ptr<CodeSearchViewModel> m_codeSearchVm;
+        std::unique_ptr<HistoryRewriteViewModel> m_historyRewriteVm;
     };
 } // namespace gf::desktop

@@ -97,12 +97,12 @@ namespace
     };
 } // namespace
 
-TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for all 4 official plugins",
+TEST_CASE("OfficialPluginCatalog provides verified prebuilt metadata for all 5 official plugins",
           "[unit][plugins][catalog]")
 {
     OfficialPluginCatalog catalog;
     const auto list = catalog.listPlugins();
-    REQUIRE(list.size() == 4);
+    REQUIRE(list.size() == 5);
 
     const auto tokei = catalog.findPlugin(kTokeiPluginId);
     REQUIRE(tokei.has_value());
@@ -166,7 +166,7 @@ TEST_CASE("PluginManagerService enforces Official-only policy gate", "[unit][plu
     // listPlugins filters out ThirdParty plugins
     const auto listed = manager.listPlugins();
     REQUIRE(listed.has_value());
-    REQUIRE(listed->size() == 4);
+    REQUIRE(listed->size() == 5);
     CHECK((*listed)[0].descriptor.id == kTokeiPluginId);
 
     // Direct operations on a ThirdParty plugin fail explicitly with ThirdPartyPluginsDisabled
