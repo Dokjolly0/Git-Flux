@@ -1,6 +1,6 @@
 # Git Flux — Specifica e stato di avanzamento Fase 6 (Advanced Workspace Customization & Docking Layouts)
 
-> **Stato** — In corso. Task 6.1–6.4 completati
+> **Stato** — Implementazione completata. Verifiche Linux concluse, verifiche Windows e macOS in attesa di CI
 >
 > **Roadmap** — [Phase 6](../README.md)
 >
@@ -19,7 +19,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 | **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Completato |
 | **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Completato |
 | **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Completato |
-| **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Avviata con i test del 6.1 |
+| **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Completato su Linux. Windows e macOS in attesa di CI |
 
 ## 2. Task 6.1 — Docking Layout Engine
 
@@ -160,5 +160,23 @@ l'apertura da un menu vuoto e l'effetto sul menu reale. [Editor](../src/desktop/
       operazioni con la finestra reale.
 - [x] Test SQLite su due workspace con repository in comune, cambio rapido, sessioni precedenti e dati corrotti.
 - [x] Test del registro e dell'editor con cambio repository a menu aperto, permessi, conferme e ripristino.
-- [ ] Tema chiaro e scuro, italiano e inglese, tastiera, HiDPI, dimensione minima e avvio headless.
-- [ ] Suite core e desktop su Linux, Windows e macOS. Verificare memoria, tempo di apertura e reattività del grafo.
+- [x] Tema chiaro e scuro, cambio tra italiano e inglese con il catalogo compilato, tastiera, dimensione minima,
+      scala HiDPI 1,5× e avvio headless su Linux.
+- [x] Suite core e desktop Linux. Misura del tempo di apertura, delle operazioni di docking e del picco di memoria
+      con una cronologia sintetica di 2.000 commit.
+- [ ] Esecuzione della suite e dell'avvio headless su Windows e macOS. Il test HiDPI è incluso nei job desktop
+      esistenti. [Workflow CI](../.github/workflows/ci.yml).
+
+La prova con 2.000 commit ridimensiona la finestra a 1.120 × 640, carica un diff e applica 100 cambi di posizione.
+Verifica che grafo, diff e selezione restino gli stessi e che i cambi di layout non ricarichino i modelli.
+Al termine passa al tema chiaro in italiano e torna al tema scuro in inglese. [Prova di integrazione](../tests/unit/workspace_customization_integration_tests.cpp).
+
+Su Linux con Qt 6.12.1 sono passati **2/2** test core, **238/238** test desktop in parallelo e l'avvio headless
+con locale italiano e inglese. In tre esecuzioni offscreen a scala 1,5×, l'apertura del repository sintetico
+ha richiesto 131–142 ms. I 100 cambi di posizione hanno richiesto 23–26 ms complessivi, con un picco di
+146–148 MiB per il processo di test. Le misure descrivono questa configurazione e questa cronologia.
+
+Per ripetere la verifica Linux dopo la build, eseguire `ctest --preset linux-core-release`,
+`QT_QPA_PLATFORM=offscreen ctest --preset linux-qt-release -j 4 --output-on-failure` e
+`QT_QPA_PLATFORM=offscreen build/qt-linux/git_flux --test-startup`. La prova di integrazione è disponibile anche
+da sola con `QT_QPA_PLATFORM=offscreen ctest --preset linux-qt-release -R "Workspace customization" -V`.

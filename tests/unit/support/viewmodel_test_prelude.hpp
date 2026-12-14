@@ -10,6 +10,7 @@
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
 #include "desktop/viewmodels/diff_line_list_model.hpp"
 #include "desktop/services/serial_git_executor.hpp"
+#include "desktop/services/qt_path.hpp"
 #include "desktop/viewmodels/working_tree_viewmodel.hpp"
 #include "desktop/viewmodels/commit_box_viewmodel.hpp"
 #include "desktop/viewmodels/diff_viewmodel.hpp"
@@ -69,6 +70,7 @@
 #include <QSignalSpy>
 #include <QElapsedTimer>
 #include <QTest>
+#include <QTemporaryDir>
 #include <filesystem>
 #include <memory>
 #include "desktop/viewmodels/remote_repo_list_model.hpp"
@@ -98,6 +100,7 @@ using gf::tests::ensureQtApp;
 
 struct TestContext
 {
+    QTemporaryDir uniqueDirectory;
     std::filesystem::path tempDir;
     std::filesystem::path repoAPath;
     std::filesystem::path repoBPath;
@@ -131,9 +134,8 @@ struct TestContext
         groupService = std::make_unique<GroupService>(*groupStore, *repoStore);
         workspaceService = std::make_unique<WorkspaceService>(*workspaceStore, *groupStore, *repoStore);
 
-        tempDir = std::filesystem::temp_directory_path() / "gf_vm_test_env";
-        std::filesystem::remove_all(tempDir);
-        std::filesystem::create_directories(tempDir);
+        REQUIRE(uniqueDirectory.isValid());
+        tempDir = gf::desktop::qStringToPath(uniqueDirectory.path());
         {
             std::error_code ec;
             if (const auto canonical = std::filesystem::weakly_canonical(tempDir, ec); !ec)
@@ -151,9 +153,4 @@ struct TestContext
         std::filesystem::create_directories(repoCPath / ".git");
     }
 
-    ~TestContext()
-    {
-        std::error_code ec;
-        std::filesystem::remove_all(tempDir, ec);
-    }
 };

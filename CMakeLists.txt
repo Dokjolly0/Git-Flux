@@ -950,6 +950,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/commit_history_escape_qml_tests.cpp
                 tests/unit/dock_layout_qml_tests.cpp
                 tests/unit/context_action_registry_tests.cpp
+                tests/unit/workspace_customization_integration_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
                 tests/unit/theme_contrast_qml_tests.cpp
@@ -961,6 +962,14 @@ if (GF_BUILD_TESTING)
         )
         gf_apply_compiler_warnings(gf_viewmodels_tests)
         gf_deploy_runtime_dlls(gf_viewmodels_tests)
+        add_dependencies(gf_viewmodels_tests GitFlux_lrelease)
+        target_compile_definitions(gf_viewmodels_tests PRIVATE GF_TEST_TRANSLATIONS_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+        add_test(NAME "viewmodels: Workspace customization HiDPI"
+                COMMAND gf_viewmodels_tests "Workspace customization supports a large graph*")
+        set_tests_properties("viewmodels: Workspace customization HiDPI" PROPERTIES
+                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.5"
+                LABELS "phase6"
+        )
         # One process per test case: QML engines in one process share components compiled by earlier
         # (destroyed) engines, and on Qt 6.7 their `as <CompositeType>` casts then fail in later engines
         # (DiffListSelectionMouseArea, SettingsShortcutsPage...), so a QML test broke or passed depending on

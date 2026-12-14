@@ -16,7 +16,10 @@ ColumnLayout {
     property string message: ""
     property bool dirty: false
     readonly property var flatRows: flatten(rows)
-    readonly property var example: ContextActions.normalize(contextId, rows, false)
+    readonly property var example: {
+        const language = Qt.uiLanguage;
+        return ContextActions.normalize(contextId, rows, false);
+    }
     readonly property var contexts: [
         { id: "commit", title: qsTr("Commit") },
         { id: "branch", title: qsTr("Branches and tags") },
@@ -297,7 +300,9 @@ ColumnLayout {
         Repeater {
             model: page.flatten(page.example)
             delegate: RowLayout {
+                id: previewRow
                 required property var modelData
+                readonly property bool submenu: modelData.row.kind === "submenu"
                 Layout.fillWidth: true
                 Layout.leftMargin: modelData.group >= 0 ? 20 : 2
                 Rectangle {
@@ -308,7 +313,7 @@ ColumnLayout {
                 }
                 FluxIcon {
                     visible: modelData.row.kind !== "separator"
-                    name: modelData.row.kind === "submenu" ? "chevron-right" : (ContextActions.action(modelData.row.id).icon || "")
+                    name: previewRow.submenu ? "chevron-right" : (ContextActions.action(modelData.row.id).icon || "")
                     size: 12
                 }
                 Text {

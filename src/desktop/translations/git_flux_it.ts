@@ -2547,7 +2547,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+72"/>
-        <location filename="../qml/context_menu_preferences.cpp" line="+73"/>
+        <location filename="../qml/context_menu_preferences.cpp" line="+74"/>
         <source>Reset current branch to this commit</source>
         <translation>Reset branch corrente a questo commit</translation>
     </message>
@@ -5274,12 +5274,12 @@ Autore: %1</translation>
 <context>
     <name>FluxContextMenu</name>
     <message>
-        <location filename="../ui/qml/views/FluxContextMenu.qml" line="+99"/>
+        <location filename="../ui/qml/views/FluxContextMenu.qml" line="+107"/>
         <source>Customize this menu…</source>
         <translation>Personalizza questo menu…</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+31"/>
         <source>Apply this change to the selected target?</source>
         <translation>Applicare questa modifica all’elemento selezionato?</translation>
     </message>
@@ -9265,7 +9265,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsContextMenusPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsContextMenusPage.qml" line="+21"/>
+        <location filename="../ui/qml/views/SettingsContextMenusPage.qml" line="+24"/>
         <source>Commit</source>
         <translation>Commit</translation>
     </message>
@@ -9312,12 +9312,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+51"/>
         <location line="+41"/>
-        <location line="+223"/>
+        <location line="+225"/>
         <source>Could not save this menu.</source>
         <translation>Impossibile salvare questo menu.</translation>
     </message>
     <message>
-        <location line="-255"/>
+        <location line="-257"/>
         <source>Context menus</source>
         <translation>Menu contestuali</translation>
     </message>
@@ -9402,7 +9402,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Anteprima</translation>
     </message>
     <message>
-        <location line="+38"/>
+        <location line="+40"/>
         <source>No actions visible</source>
         <translation>Nessuna azione visibile</translation>
     </message>

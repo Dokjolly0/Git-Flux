@@ -2,6 +2,7 @@
 
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/qml/context_action_registry.hpp"
+#include "desktop/qml/flux_icon_catalog.hpp"
 #include "desktop/services/qt_path.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/qml_window_test_support.hpp"
@@ -16,6 +17,7 @@
 TEST_CASE("Context actions have stable unique ids and reject stale or unrelated targets", "[desktop][context-actions]")
 {
     gf::desktop::ContextActionRegistry registry;
+    gf::desktop::FluxIconCatalog icons;
     QSet<QString> ids;
     for (const auto& context : registry.contexts())
     {
@@ -28,6 +30,8 @@ TEST_CASE("Context actions have stable unique ids and reject stale or unrelated 
             CHECK_FALSE(ids.contains(id));
             ids.insert(id);
             CHECK_FALSE(data.value("title").toString().isEmpty());
+            const auto icon = data.value("icon").toString();
+            CHECK((icon.isEmpty() || icons.has(icon)));
             CHECK(registry.canDispatch(context, id, "repo-a", "repo-a", true));
             CHECK_FALSE(registry.canDispatch(context, id, "repo-a", "repo-b", true));
             CHECK_FALSE(registry.canDispatch(context, id, "repo-a", "repo-a", false));
@@ -148,6 +152,14 @@ TEST_CASE("Custom menus normalize stable ids and round trip through storage and 
     gf::tests::writeTextFile(jsonFile.toLocalFile(), R"({"version":99,"menus":{"file":[]}})");
     CHECK_FALSE(reopened.importFile(jsonFile));
     CHECK(reopened.layout("commit") == effective);
+
+    const std::string future = R"({"version":99,"menus":{"file":[]},"newField":true})";
+    REQUIRE(store.set("ui.contextMenus", future));
+    ContextActionRegistry olderBuild;
+    olderBuild.setStore(&store);
+    CHECK_FALSE(olderBuild.layout("file").isEmpty());
+    CHECK_FALSE(olderBuild.saveLayout("file", {}));
+    CHECK(store.get("ui.contextMenus").value().value() == future);
 }
 
 TEST_CASE("An empty context menu can open its editor and changes update the actual menu",
