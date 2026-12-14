@@ -101,6 +101,27 @@ TEST_CASE("Workspace customization supports a large graph, minimum window size, 
     REQUIRE(diff);
     REQUIRE(host);
     auto* dock = session.dockLayout();
+    // The first status refresh can rewrite .git/index (racy timestamps right after `reset --hard`, common on
+    // Windows): the polling watcher (300 ms, then up to 1 s of debounce) reloads the history once more. Wait
+    // until the history stays unchanged for longer than that, so only reloads caused by the layout are counted.
+    {
+        QSignalSpy settling(history, &QAbstractItemModel::modelReset);
+        QElapsedTimer quiet;
+        QElapsedTimer total;
+        quiet.start();
+        total.start();
+        qsizetype seen = 0;
+        while ((quiet.elapsed() < 1500 || !session.waitForIdle(0)) && total.elapsed() < 15000)
+        {
+            QTest::qWait(50);
+            if (settling.count() != seen)
+            {
+                seen = settling.count();
+                quiet.restart();
+            }
+        }
+        REQUIRE(session.waitForIdle());
+    }
     QSignalSpy reloads(history, &QAbstractItemModel::modelReset);
     QSignalSpy diffLoads(session.commitDiffViewer(), &gf::desktop::DiffViewModel::diffLoaded);
     clock.restart();
