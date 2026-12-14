@@ -37,12 +37,15 @@
 #include <QTranslator>
 #include <QUrl>
 
+#include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace gf::plugins::bo;
 using namespace gf::plugins::bl;
@@ -87,6 +90,15 @@ namespace
     public:
         std::optional<std::filesystem::path> systemPath;
         std::atomic<int> delayMs{0};
+        std::atomic<int> runCount{0};
+        mutable std::mutex argsMutex;
+        std::vector<std::string> lastArguments;
+
+        [[nodiscard]] std::vector<std::string> arguments() const
+        {
+            const std::scoped_lock lock(argsMutex);
+            return lastArguments;
+        }
         std::string jsonOutput = R"({
             "C++": {"blanks": 20, "code": 300, "comments": 30, "reports": [{"name": "a.cpp"}, {"name": "b.cpp"}]},
             "QML": {"blanks": 5, "code": 100, "comments": 10, "reports": [{"name": "a.qml"}]},
@@ -100,6 +112,11 @@ namespace
             {
                 return ExternalProcessResult{0, "tokei 12.1.2\n", "", 2};
             }
+            {
+                const std::scoped_lock lock(argsMutex);
+                lastArguments = request.arguments;
+            }
+            ++runCount;
             const int d = delayMs.load();
             for (int elapsed = 0; elapsed < d; elapsed += 10)
             {
@@ -141,6 +158,11 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
         QUrl(QStringLiteral("https://evil.example.com/tokei.exe"))));
     CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
         QUrl(QStringLiteral("https://github.com:8443/tokei.exe"))));
+    // Single-file script plugins are fetched from the release tag on raw.githubusercontent.com
+    CHECK(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
+    CHECK_FALSE(PluginPrebuiltInstaller::isAllowedDownloadUrl(
+        QUrl(QStringLiteral("http://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo"))));
 
     // Zip-Slip / archive traversal member validation
     CHECK(PluginPrebuiltInstaller::isSafeArchiveMemberName("tokei"));
@@ -220,6 +242,25 @@ TEST_CASE("PluginPrebuiltInstaller enforces HTTPS allowlist, archive safety, and
     CHECK(installer.uninstallManaged("tokei").has_value());
     CHECK_FALSE(std::filesystem::exists(tmp.root / "tokei"));
 
+    // A platform-independent script keeps its own name (no ".exe" on Windows) and is installed as is
+    PluginDescriptor script;
+    script.id = "git-filter-repo";
+    script.displayName = "git-filter-repo";
+    script.origin = PluginOrigin::Official;
+    script.runtime = PluginRuntime::Python3;
+    script.executableBaseName = "git-filter-repo";
+    script.latestVersion = "2.47.0";
+    PluginReleaseAsset scriptAsset;
+    scriptAsset.platform = PlatformTarget::Any;
+    scriptAsset.downloadUrl = "https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo";
+    scriptAsset.sha256Hex = validHash;
+    scriptAsset.archiveKind = ArchiveKind::RawExecutable;
+    const auto scriptRes = installer.installPrebuilt(script, scriptAsset);
+    REQUIRE(scriptRes.has_value());
+    CHECK(scriptRes->installedBinaryPath == tmp.root / "git-filter-repo" / "2.47.0" / "git-filter-repo");
+    CHECK(std::filesystem::is_regular_file(scriptRes->installedBinaryPath));
+    CHECK(installer.uninstallManaged("git-filter-repo").has_value());
+
     // Third-party descriptor is rejected at installer layer too
     desc.origin = PluginOrigin::ThirdParty;
     const auto thirdPartyRes = installer.installPrebuilt(desc, goodAsset);
@@ -287,7 +328,7 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
     PluginsViewModel vm(manager, installer);
 
-    REQUIRE(vm.plugins().size() == 4);
+    REQUIRE(vm.plugins().size() == 5);
     CHECK_FALSE(vm.hasEnabledCodeStatsPlugin());
     CHECK_FALSE(vm.hasAnyEnabledPlugin());
 
@@ -304,6 +345,28 @@ TEST_CASE("PluginsViewModel manages async install, uninstall, modes, and Tokei o
     CHECK(mapAfterOpts.value(QStringLiteral("excludePatterns")).toString() == QStringLiteral("build, third_party"));
     CHECK(mapAfterOpts.value(QStringLiteral("includeHidden")).toBool());
     CHECK(mapAfterOpts.value(QStringLiteral("sortBy")).toString() == QStringLiteral("lines"));
+
+    // git-filter-repo backup options: absolute folder only, retention clamped
+    const auto filterRepoItem = [&vm]()
+    {
+        for (const auto& v : vm.plugins())
+        {
+            const auto m = v.toMap();
+            if (m.value(QStringLiteral("id")).toString() == QStringLiteral("git-filter-repo")) return m;
+        }
+        return QVariantMap{};
+    };
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    vm.setHistoryRewriteOptions(QStringLiteral("relative/dir"), 3);
+    CHECK_FALSE(vm.lastError().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 5);
+    vm.setHistoryRewriteOptions(pathToQString(tmp.root / "backups"), 500);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString() == pathToQString(tmp.root / "backups"));
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 100);
+    vm.setHistoryRewriteOptions({}, 0);
+    CHECK(filterRepoItem().value(QStringLiteral("backupDirectory")).toString().isEmpty());
+    CHECK(filterRepoItem().value(QStringLiteral("keepBackups")).toInt() == 0);
 
     // Custom path mode works
     vm.setBinaryMode(QStringLiteral("tokei"), QStringLiteral("custom"));
@@ -379,6 +442,239 @@ TEST_CASE("CodeStatsViewModel analyzes asynchronously, filters, sorts, and handl
     REQUIRE(waitUntilIdle(3000, [&vm]() { return !vm.isAnalyzing(); }));
     CHECK(vm.repositoryName() == QStringLiteral("RepoB"));
     CHECK(vm.hasReport());
+}
+
+TEST_CASE("CodeStatsViewModel shows folders and files, edits the exclusions and caches reports",
+          "[viewmodel][plugins][codestats]")
+{
+    gf::tests::ensureQtApp();
+
+    TempDirGuard tmp("gf_codestats_vm_paths_test");
+    const auto fakeTokei = tmp.root / "tokei.exe";
+    {
+        std::ofstream ofs(fakeTokei, std::ios::binary);
+        ofs << "bin";
+    }
+    const auto repo = tmp.root / "repo";
+    std::filesystem::create_directories(repo);
+
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    StubProcessRunner runner;
+    runner.jsonOutput = R"({
+        "C++": {"blanks": 0, "code": 180, "comments": 0, "reports": [
+            {"name": "./src/core/a.cpp", "stats": {"blanks": 0, "code": 100, "comments": 0, "blobs": {}}},
+            {"name": "./src/core/b.cpp", "stats": {"blanks": 0, "code": 50, "comments": 0, "blobs": {}}},
+            {"name": "./src/ui/c.cpp", "stats": {"blanks": 0, "code": 30, "comments": 0, "blobs": {}}}]},
+        "Markdown": {"blanks": 0, "code": 0, "comments": 10, "reports": [
+            {"name": "./docs/x.md", "stats": {"blanks": 0, "code": 0, "comments": 10,
+                                               "blobs": {"BASH": {"blanks": 0, "code": 4, "comments": 0, "blobs": {}}}}}],
+            "children": {"BASH": [{"name": "./docs/x.md", "stats": {"blanks": 0, "code": 4, "comments": 0, "blobs": {}}}]}}
+    })";
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kTokeiPluginId, "13.0.0", fakeTokei).has_value());
+    TokeiCodeStatsAdapter adapter(runner);
+    CodeStatsService statsService(manager, {&adapter});
+    CodeStatsViewModel vm(statsService);
+    const auto idle = [&vm]() { return !vm.isAnalyzing() && !vm.reanalysisPending(); };
+
+    vm.analyzeRepository(pathToQString(repo), QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    REQUIRE(vm.hasReport());
+    CHECK(runner.runCount.load() == 1);
+    CHECK_FALSE(vm.fromCache());
+
+    // Embedded code: counted by default, left out without running Tokei again.
+    CHECK(vm.hasEmbeddedCode());
+    CHECK(vm.totalCode() == 184);
+    vm.setIncludeEmbedded(false);
+    CHECK(vm.totalCode() == 180);
+    CHECK(runner.runCount.load() == 1);
+
+    // Folder tree: folders first, by code; opening a folder shows its content.
+    auto& paths = vm.paths();
+    const auto rowValue = [&paths](const int row, const int role)
+    {
+        return paths.data(paths.index(row, 0), role);
+    };
+    vm.setViewMode(QStringLiteral("folders"));
+    REQUIRE(paths.rowCount() == 2);
+    CHECK(rowValue(0, CodeStatsPathListModel::PathRole).toString() == QStringLiteral("src"));
+    CHECK(rowValue(0, CodeStatsPathListModel::CodeRole).toLongLong() == 180);
+    CHECK(rowValue(0, CodeStatsPathListModel::FilesRole).toLongLong() == 3);
+    CHECK(rowValue(1, CodeStatsPathListModel::PathRole).toString() == QStringLiteral("docs"));
+    paths.toggleExpanded(0);
+    REQUIRE(paths.rowCount() == 4);
+    CHECK(rowValue(1, CodeStatsPathListModel::PathRole).toString() == QStringLiteral("src/core"));
+    CHECK(rowValue(1, CodeStatsPathListModel::DepthRole).toInt() == 1);
+    CHECK(rowValue(1, CodeStatsPathListModel::CodeRole).toLongLong() == 150);
+    paths.collapseAll();
+    CHECK(paths.rowCount() == 2);
+
+    // The search opens the folders leading to the matches.
+    vm.setFilterText(QStringLiteral("c.cpp"));
+    REQUIRE(paths.rowCount() == 3);
+    CHECK(rowValue(2, CodeStatsPathListModel::PathRole).toString() == QStringLiteral("src/ui/c.cpp"));
+    vm.setFilterText({});
+
+    // Flat list, biggest first; a language shows only its files.
+    vm.setViewMode(QStringLiteral("files"));
+    REQUIRE(paths.rowCount() == 4);
+    CHECK(rowValue(0, CodeStatsPathListModel::PathRole).toString() == QStringLiteral("src/core/a.cpp"));
+    CHECK(rowValue(0, CodeStatsPathListModel::LanguageRole).toString() == QStringLiteral("C++"));
+    vm.showLanguageFiles(QStringLiteral("Markdown"));
+    REQUIRE(paths.rowCount() == 1);
+    CHECK(rowValue(0, CodeStatsPathListModel::CodeRole).toLongLong() == 0);
+    vm.setIncludeEmbedded(true);
+    CHECK(rowValue(0, CodeStatsPathListModel::CodeRole).toLongLong() == 4);
+    vm.setLanguageFilter({});
+    CHECK(paths.rowCount() == 4);
+
+    // Patterns for a path: anchored to the root, '/' last for a folder, glob characters escaped.
+    CHECK(CodeStatsViewModel::patternForPath(QStringLiteral("./src/core/"), true) == QStringLiteral("/src/core/"));
+    CHECK(CodeStatsViewModel::patternForPath(QStringLiteral("a[1]/b*.c"), false) == QStringLiteral("/a\\[1\\]/b\\*.c"));
+    CHECK(CodeStatsViewModel::patternForPath(QStringLiteral("  "), true).isEmpty());
+
+    // Quick edits are saved at once and run Tokei once, with both patterns.
+    REQUIRE(vm.excludePath(QStringLiteral("src/core"), true));
+    REQUIRE(vm.addExcludePattern(QStringLiteral(" vendor/ ")));
+    CHECK(vm.reanalysisPending());
+    CHECK_FALSE(vm.addExcludePattern(QStringLiteral("vendor/")));
+    CHECK_FALSE(vm.addExcludePattern(QStringLiteral("bad\npattern")));
+    CHECK(vm.repositoryExcludePatterns() == QStringList{QStringLiteral("/src/core/"), QStringLiteral("vendor/")});
+    CHECK(vm.activeExclusionCount() == 2);
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK(runner.runCount.load() == 2);
+    {
+        const auto args = runner.arguments();
+        CHECK(std::ranges::find(args, std::string("/src/core/")) != args.end());
+        CHECK(std::ranges::find(args, std::string("vendor/")) != args.end());
+    }
+
+    // Presets add and remove all their patterns.
+    const auto presetActive = [&vm](const QString& id)
+    {
+        for (const auto& item : vm.exclusionPresets())
+        {
+            const auto preset = item.toMap();
+            if (preset.value(QStringLiteral("id")).toString() == id) return preset.value(QStringLiteral("active")).toBool();
+        }
+        return false;
+    };
+    vm.togglePreset(QStringLiteral("lockfiles"));
+    CHECK(presetActive(QStringLiteral("lockfiles")));
+    CHECK(vm.repositoryExcludePatterns().contains(QStringLiteral("Cargo.lock")));
+    vm.togglePreset(QStringLiteral("lockfiles"));
+    CHECK_FALSE(presetActive(QStringLiteral("lockfiles")));
+    CHECK(vm.repositoryExcludePatterns().size() == 2);
+
+    vm.setRespectVcsIgnore(false);
+    REQUIRE(waitUntilIdle(3000, idle));
+    {
+        const auto args = runner.arguments();
+        CHECK(std::ranges::find(args, std::string("--no-ignore-vcs")) != args.end());
+    }
+    const int runsBeforeReopen = runner.runCount.load();
+
+    // Reopening reuses the cached report; Refresh runs Tokei again.
+    vm.analyzeRepository(pathToQString(repo), QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK(vm.fromCache());
+    CHECK(runner.runCount.load() == runsBeforeReopen);
+    vm.refresh();
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK_FALSE(vm.fromCache());
+    CHECK(runner.runCount.load() == runsBeforeReopen + 1);
+
+    // The settings are stored: another view model of the same repository reads them.
+    CodeStatsViewModel other(statsService);
+    other.analyzeRepository(pathToQString(repo), QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, [&other]() { return !other.isAnalyzing(); }));
+    CHECK(other.repositoryExcludePatterns() == vm.repositoryExcludePatterns());
+    CHECK_FALSE(other.respectVcsIgnore());
+
+    // Exports.
+    CHECK(vm.exportText(QStringLiteral("csv"), false).startsWith(QStringLiteral("Language,Files,Code")));
+    CHECK(vm.suggestedExportFileName(QStringLiteral("json")) == QStringLiteral("Repo-code-stats.json"));
+    const auto exported = tmp.root / "stats.json";
+    REQUIRE(vm.saveExport(QUrl::fromLocalFile(pathToQString(exported)), QStringLiteral("json")));
+    QFile file(pathToQString(exported));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QByteArray json = file.readAll();
+    CHECK(json.contains("\"files\": ["));
+    CHECK(json.contains("src/ui/c.cpp"));
+    CHECK(json.contains("\"excluded\": [\"/src/core/\", \"vendor/\"]"));
+}
+
+TEST_CASE("CodeStatsViewModel drops cached reports when the working tree changes, not .git",
+          "[viewmodel][plugins][codestats]")
+{
+    gf::tests::ensureQtApp();
+
+    TempDirGuard tmp("gf_codestats_vm_changes_test");
+    const auto fakeTokei = tmp.root / "tokei.exe";
+    {
+        std::ofstream ofs(fakeTokei, std::ios::binary);
+        ofs << "bin";
+    }
+    const auto repo = tmp.root / "repo";
+    std::filesystem::create_directories(repo / "src");
+    const QString repoPath = pathToQString(repo);
+    const auto inRepo = [&repo](const char* relative) { return pathToQString(repo / gf::core::utf8ToPath(relative)); };
+
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo("src/a.cpp")}));
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo(".git/index"), inRepo(".git/refs/heads/main")}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo("modules/lib/.git/HEAD")}));
+    CHECK_FALSE(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {pathToQString(tmp.root / "repo2" / "a.cpp")}));
+    CHECK(CodeStatsViewModel::changesTouchWorkingTree(repoPath, {inRepo(".git/HEAD"), inRepo(".github/ci.yml")}));
+
+    OfficialPluginCatalog catalog;
+    FakeSettingsStore store;
+    StubProcessRunner runner;
+    PluginManagerService manager(catalog, store, runner, PlatformTarget::WindowsX64);
+    REQUIRE(manager.recordManagedInstall(kTokeiPluginId, "13.0.0", fakeTokei).has_value());
+    TokeiCodeStatsAdapter adapter(runner);
+    CodeStatsService statsService(manager, {&adapter});
+    CodeStatsViewModel vm(statsService);
+    const auto idle = [&vm]() { return !vm.isAnalyzing() && !vm.reanalysisPending(); };
+
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    REQUIRE(vm.cachedReportCount() == 1);
+    CHECK(runner.runCount.load() == 1);
+
+    // Changes inside .git, or in another repository, keep the cached report.
+    vm.onRepositoryFilesChanged(repoPath, {inRepo(".git/index"), inRepo(".git/HEAD")});
+    vm.onRepositoryFilesChanged(pathToQString(tmp.root / "other"), {pathToQString(tmp.root / "other" / "x.cpp")});
+    CHECK(vm.cachedReportCount() == 1);
+    CHECK_FALSE(vm.outdated());
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK(vm.fromCache());
+    CHECK(runner.runCount.load() == 1);
+
+    // A file of the working tree changes: the report shown is outdated and reopening runs Tokei again.
+    vm.onRepositoryFilesChanged(repoPath, {inRepo("src/a.cpp")});
+    CHECK(vm.cachedReportCount() == 0);
+    CHECK(vm.outdated());
+    vm.analyzeRepository(repoPath, QStringLiteral("Repo"));
+    REQUIRE(waitUntilIdle(3000, idle));
+    CHECK_FALSE(vm.fromCache());
+    CHECK_FALSE(vm.outdated());
+    CHECK(runner.runCount.load() == 2);
+    CHECK(vm.cachedReportCount() == 1);
+
+    // A change while Tokei runs: the result is shown as outdated and not cached.
+    runner.delayMs.store(150);
+    vm.refresh();
+    REQUIRE(vm.isAnalyzing());
+    vm.onRepositoryFilesChanged(repoPath, {inRepo("src/b.cpp")});
+    REQUIRE(waitUntilIdle(3000, idle));
+    runner.delayMs.store(0);
+    CHECK(vm.hasReport());
+    CHECK(vm.outdated());
+    CHECK(vm.cachedReportCount() == 0);
 }
 
 TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel execute asynchronously",
@@ -472,6 +768,32 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
                   == QStringLiteral("Commit 1234567890abcdef"));
         }
 
+        // History Cleanup hand-off: a redacted report can only send the file.
+        CHECK_FALSE(vm.canCleanHistory());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, false));
+        struct CleanupCall
+        {
+            QString repoPath, repoName, filePath;
+            std::string secret;
+        };
+        std::vector<CleanupCall> cleanupCalls;
+        vm.setHistoryCleanupHandler([&cleanupCalls](const QString& repoPath, const QString& repoName,
+                                                    const QString& filePath, const std::string& secret)
+        {
+            cleanupCalls.push_back({repoPath, repoName, filePath, secret});
+            return true;
+        });
+        CHECK(vm.canCleanHistory());
+        CHECK_FALSE(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(0, true));
+        CHECK_FALSE(vm.errorMessage().isEmpty());
+        CHECK_FALSE(vm.sendFindingToHistoryCleanup(7, false));
+        CHECK(vm.sendFindingToHistoryCleanup(0, false));
+        REQUIRE(cleanupCalls.size() == 1);
+        CHECK(cleanupCalls[0].filePath == QStringLiteral("app/env.txt"));
+        CHECK(cleanupCalls[0].repoName == QStringLiteral("DemoRepo"));
+        CHECK(cleanupCalls[0].secret.empty());
+
         vm.setFilterText(QStringLiteral("nomatch"));
         CHECK(vm.findings().isEmpty());
         vm.setFilterText(QStringLiteral("env.txt"));
@@ -497,6 +819,12 @@ TEST_CASE("SecretScanViewModel, ChangelogViewModel, and CodeSearchViewModel exec
         REQUIRE(vm.findings().size() == 1);
         CHECK(vm.findings().at(0).toMap().value(QStringLiteral("matchedText")).toString()
               == QStringLiteral("ACCESS_KEY=AKIA1234567890ABCDEF"));
+        // Without redaction the raw secret itself can be replaced in history.
+        CHECK(vm.findings().at(0).toMap().value(QStringLiteral("secretReplaceable")).toBool());
+        CHECK(vm.sendFindingToHistoryCleanup(vm.findings().at(0).toMap().value(QStringLiteral("findingIndex")).toInt(), true));
+        REQUIRE(cleanupCalls.size() == 2);
+        CHECK(cleanupCalls[1].secret == "AKIA1234567890ABCDEF");
+        CHECK(cleanupCalls[1].filePath.isEmpty());
         vm.setRedactSecrets(true);
         CHECK_FALSE(vm.hasReport());
         CHECK(vm.findings().isEmpty());

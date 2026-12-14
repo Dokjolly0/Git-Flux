@@ -99,6 +99,15 @@ Item {
     signal popupBranchDragCanceled()
 
     property bool isPopupDragging: false
+    // The pointer is on the badge shown in the row: with other refs on the commit, the popup opens as on "+N".
+    property bool primaryBadgeHovered: false
+
+    // Opens the refs popup from a hover (badge or "+N"); never during a drag.
+    function openRefsPopupOnHover() {
+        if (refCell.extraDecs.length === 0 || refCell.draggingBranchName !== "") return;
+        refsPopupCloseTimer.stop();
+        extraRefsPopup.open();
+    }
 
     onDraggingBranchNameChanged: {
         if (refCell.draggingBranchName === "" && refCell.isPopupDragging) {
@@ -106,6 +115,10 @@ Item {
             if (extraRefsPopup && extraRefsPopup.opened) {
                 extraRefsPopup.close();
             }
+        } else if (refCell.draggingBranchName !== "" && !refCell.isPopupDragging
+                   && extraRefsPopup && extraRefsPopup.opened) {
+            // A drag started from the badge of the row: the popup would cover the drop targets.
+            extraRefsPopup.close();
         }
     }
 
@@ -190,7 +203,8 @@ Item {
                     decText.naturalWidth + 14))
 
                 readonly property bool hasSyncedRemotes: Boolean(modelData.isSynced && modelData.syncedRemotes && modelData.syncedRemotes.length > 0)
-                ToolTip.visible: badgeMouse.containsMouse && refCell.draggingBranchName === "" && (decText.truncated || hasSyncedRemotes)
+                ToolTip.visible: badgeMouse.containsMouse && refCell.draggingBranchName === "" && !extraRefsPopup.opened
+                    && (decText.truncated || hasSyncedRemotes)
                 ToolTip.delay: 400
                 ToolTip.text: hasSyncedRemotes
                     ? qsTr("%1 (synced with %2)").arg(modelData.name || "").arg(modelData.syncedRemotes.join(", "))
@@ -233,6 +247,12 @@ Item {
                     acceptedButtons: Qt.RightButton
                     hoverEnabled: true
                     cursorShape: (branchBadge.modelData.type === "local" || branchBadge.modelData.type === "remote") ? Qt.OpenHandCursor : Qt.ArrowCursor
+
+                    onContainsMouseChanged: {
+                        refCell.primaryBadgeHovered = containsMouse;
+                        if (containsMouse) refCell.openRefsPopupOnHover();
+                        else refsPopupCloseTimer.restart();
+                    }
 
                     onClicked: function (mouse) {
                         if (mouse.button === Qt.RightButton) {
@@ -277,12 +297,8 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onContainsMouseChanged: {
-                    if (containsMouse) {
-                        refsPopupCloseTimer.stop();
-                        if (refCell.draggingBranchName === "") extraRefsPopup.open();
-                    } else {
-                        refsPopupCloseTimer.restart();
-                    }
+                    if (containsMouse) refCell.openRefsPopupOnHover();
+                    else refsPopupCloseTimer.restart();
                 }
                 onClicked: {
                     refCell.focusListRequested();
@@ -296,7 +312,10 @@ Item {
                 id: refsPopupCloseTimer
                 interval: 250
                 onTriggered: {
-                    if (!refCell.isPopupDragging && !moreMouse.containsMouse && !popupHover.hovered) extraRefsPopup.close();
+                    if (!refCell.isPopupDragging && !moreMouse.containsMouse && !refCell.primaryBadgeHovered
+                        && !popupHover.hovered) {
+                        extraRefsPopup.close();
+                    }
                 }
             }
 
@@ -304,7 +323,8 @@ Item {
                 id: extraRefsPopup
                 objectName: "extraRefsPopup"
                 y: parent.height + 2
-                x: 0
+                // Under the badge of the row, where the list of refs starts
+                x: -moreChip.x
                 padding: 6
                 opacity: refCell.isPopupDragging ? 0.0 : 1.0
                 closePolicy: refCell.isPopupDragging

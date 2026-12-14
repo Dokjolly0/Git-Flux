@@ -147,6 +147,19 @@ namespace gf::desktop
 
         m_sessionKind = QStringLiteral("workspace");
         m_currentWorkspaceId = workspaceId;
+        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
+        const auto custom = savedSessionRes
+            ? QJsonDocument::fromJson(QByteArray::fromStdString(savedSessionRes->customStateJson))
+            : QJsonDocument{};
+        // A queued layout (not written yet) replaces the stored one; legacy `dockLayout` is read only without it.
+        const auto stored = custom.object();
+        if (m_pendingLayouts.contains(workspaceId))
+            m_layoutCoordinator.setWorkspace(workspaceId, QString::fromStdString((*wsOpt)->name),
+                                             m_pendingLayouts.value(workspaceId));
+        else
+            m_layoutCoordinator.setWorkspace(workspaceId, QString::fromStdString((*wsOpt)->name),
+                                             stored.value(QStringLiteral("layout")),
+                                             stored.value(QStringLiteral("dockLayout")));
         m_currentGroupName = QString::fromStdString((*wsOpt)->name);
         const auto wsCol = (*wsOpt)->resolvedColor();
         m_currentGroupColor = QString::fromUtf8(wsCol.data(), static_cast<qsizetype>(wsCol.size()));
@@ -178,7 +191,6 @@ namespace gf::desktop
         emit tabsChanged();
 
         int targetIndex = 0;
-        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
         if (savedSessionRes && savedSessionRes->activeRepositoryId.has_value())
         {
             const QString savedRepoId = QString::fromStdString(savedSessionRes->activeRepositoryId->value());
@@ -346,6 +358,15 @@ namespace gf::desktop
         m_sessionSaveTimer.stop();
         persistLastSession();
         persistWorkspaceSession();
+        persistPendingLayouts();
+        const bool globalSaved = m_dockLayout.flushGlobal();
+        // Shown until a later write succeeds, also once the layout dialog is closed.
+        const QString workspaceError = tr("Could not save the workspace layout.");
+        const QString globalError = tr("Could not save the panel layout.");
+        if (!m_pendingLayouts.isEmpty()) m_layoutCoordinator.setSaveError(workspaceError);
+        else if (!globalSaved) m_layoutCoordinator.setSaveError(globalError);
+        else if (m_layoutCoordinator.saveError() == workspaceError || m_layoutCoordinator.saveError() == globalError)
+            m_layoutCoordinator.setSaveError({});
     }
 
     void WorkspaceSessionViewModel::persistLastSession()
@@ -613,6 +634,14 @@ namespace gf::desktop
     {
         QMetaObject::invokeMethod(this, [this, batch]()
         {
+            if (batch.workingTreeChanged)
+            {
+                QStringList changedPaths;
+                changedPaths.reserve(static_cast<qsizetype>(batch.affectedPaths.size()));
+                for (const auto& changed : batch.affectedPaths) changedPaths.append(pathToQString(changed));
+                emit repositoryFilesChanged(pathToQString(batch.repositoryPath), changedPaths);
+            }
+
             const QString currentActive = activeRepoPath();
             if (currentActive.isEmpty())
             {

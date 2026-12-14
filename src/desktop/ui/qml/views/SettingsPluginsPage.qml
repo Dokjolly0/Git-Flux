@@ -6,7 +6,7 @@ import "../themes"
 import GitFlux.Native
 
 // Plugins area: pinned search & status filter bar above clearly separated official plugin cards
-// (Tokei, Gitleaks, git-cliff, ripgrep) with collapsible configuration drawers.
+// (Tokei, Gitleaks, git-cliff, ripgrep, git-filter-repo) with collapsible configuration drawers.
 ColumnLayout {
     id: page
 
@@ -15,6 +15,8 @@ ColumnLayout {
     property var pluginsVm: null
     property string customPathTargetPluginId: ""
     property string customPathCurrentValue: ""
+    property string interpreterTargetPluginId: ""
+    property string backupFolderTargetPluginId: ""
     property string statusFilter: "all" // "all" | "enabled" | "installed"
     property var expandedIds: ({})
 
@@ -61,6 +63,7 @@ ColumnLayout {
         case "gitleaks": return "lock";
         case "git-cliff": return "file-text";
         case "ripgrep": return "search";
+        case "git-filter-repo": return "history";
         default: return "grid";
         }
     }
@@ -71,6 +74,7 @@ ColumnLayout {
         case "gitleaks": return page.theme.warning;
         case "git-cliff": return page.theme.accentPurple;
         case "ripgrep": return page.theme.success;
+        case "git-filter-repo": return page.theme.danger;
         default: return page.theme.accentBlue;
         }
     }
@@ -81,6 +85,7 @@ ColumnLayout {
         case "secret_scanner": return qsTr("Security");
         case "changelog_generator": return qsTr("Changelog");
         case "code_search": return qsTr("Search");
+        case "history_rewriter": return qsTr("History");
         default: return qsTr("Plugin");
         }
     }
@@ -91,6 +96,7 @@ ColumnLayout {
         case "detected_in_system": return qsTr("System PATH");
         case "custom_configured": return qsTr("Custom path");
         case "missing_binary": return qsTr("Binary missing");
+        case "missing_runtime": return qsTr("Python missing");
         case "error": return qsTr("Error");
         default: return qsTr("Not installed");
         }
@@ -103,6 +109,7 @@ ColumnLayout {
         case "custom_configured":
             return page.theme.successText;
         case "missing_binary":
+        case "missing_runtime":
             return page.theme.warningText;
         case "error":
             return page.theme.dangerText;
@@ -118,6 +125,7 @@ ColumnLayout {
         case "custom_configured":
             return page.theme.successBg;
         case "missing_binary":
+        case "missing_runtime":
             return page.theme.warningBg;
         case "error":
             return page.theme.dangerBg;
@@ -689,6 +697,48 @@ ColumnLayout {
                                         }
                                     }
 
+                                    // Interpreter of script plugins (Python 3, never bundled)
+                                    SettingsRow {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.runtime === "python3"
+                                        title: qsTr("Python interpreter")
+                                        description: pluginCard.modelData.runtimeInterpreterPath.length > 0
+                                            ? qsTr("Python %1 at %2").arg(pluginCard.modelData.runtimeVersion)
+                                                .arg(pluginCard.modelData.runtimeInterpreterPath)
+                                            : qsTr("This plugin is a Python script: install Python %1 or newer, or choose an interpreter. Leave empty to look it up in PATH.")
+                                                .arg(pluginCard.modelData.minRuntimeVersion)
+                                        controlWidth: 300
+
+                                        FluxTextField {
+                                            id: interpreterField
+                                            objectName: "pluginInterpreterField_" + pluginCard.modelData.id
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Auto-detect from PATH")
+                                            onEditingFinished: {
+                                                if (page.pluginsVm) {
+                                                    page.pluginsVm.setInterpreterPath(pluginCard.modelData.id, text);
+                                                }
+                                            }
+
+                                            Binding {
+                                                target: interpreterField
+                                                property: "text"
+                                                value: pluginCard.modelData.interpreterPath || ""
+                                                when: !interpreterField.activeFocus
+                                            }
+                                        }
+
+                                        FluxActionButton {
+                                            text: qsTr("Browse...")
+                                            Layout.preferredHeight: 34
+                                            fontPixelSize: 11
+                                            onClicked: {
+                                                page.interpreterTargetPluginId = pluginCard.modelData.id;
+                                                interpreterDialog.open();
+                                            }
+                                        }
+                                    }
+
                                     Rectangle {
                                         Layout.fillWidth: true
                                         height: 1
@@ -704,7 +754,7 @@ ColumnLayout {
                                         SettingsRow {
                                             Layout.fillWidth: true
                                             title: qsTr("Excluded patterns")
-                                            description: qsTr("Comma-separated folders or glob patterns ignored by Tokei (e.g. build, dist, vendor).")
+                                            description: qsTr("Comma-separated folders or glob patterns ignored by Tokei in every repository (e.g. build, dist, vendor). Exclusions for one repository are managed in the Code Statistics window.")
                                             controlWidth: 240
 
                                             FluxTextField {
@@ -862,6 +912,81 @@ ColumnLayout {
                                         }
                                     }
 
+                                    // git-filter-repo: backups taken before every rewrite
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        visible: pluginCard.modelData.id === "git-filter-repo"
+                                        spacing: 12
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Backup folder")
+                                            description: qsTr("A full backup of the repository (git bundle) is saved here before every rewrite. Leave empty for the default folder next to GitFlux's settings.")
+                                            controlWidth: 300
+
+                                            FluxTextField {
+                                                id: backupDirField
+                                                objectName: "pluginBackupDirField_" + pluginCard.modelData.id
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("Default folder")
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setHistoryRewriteOptions(
+                                                            text, pluginCard.modelData.keepBackups !== undefined
+                                                                  ? pluginCard.modelData.keepBackups : 5);
+                                                    }
+                                                }
+
+                                                Binding {
+                                                    target: backupDirField
+                                                    property: "text"
+                                                    value: pluginCard.modelData.backupDirectory || ""
+                                                    when: !backupDirField.activeFocus
+                                                }
+                                            }
+
+                                            FluxActionButton {
+                                                text: qsTr("Browse...")
+                                                Layout.preferredHeight: 34
+                                                fontPixelSize: 11
+                                                onClicked: {
+                                                    page.backupFolderTargetPluginId = pluginCard.modelData.id;
+                                                    backupFolderDialog.keepBackups = pluginCard.modelData.keepBackups !== undefined
+                                                        ? pluginCard.modelData.keepBackups : 5;
+                                                    backupFolderDialog.open();
+                                                }
+                                            }
+                                        }
+
+                                        SettingsRow {
+                                            Layout.fillWidth: true
+                                            title: qsTr("Backups to keep")
+                                            description: qsTr("Older backups of the same repository are deleted after a successful rewrite (0 keeps them all).")
+                                            controlWidth: 120
+
+                                            FluxTextField {
+                                                id: keepBackupsField
+                                                objectName: "pluginKeepBackupsField_" + pluginCard.modelData.id
+                                                Layout.fillWidth: true
+                                                validator: IntValidator { bottom: 0; top: 100 }
+                                                onEditingFinished: {
+                                                    if (page.pluginsVm) {
+                                                        page.pluginsVm.setHistoryRewriteOptions(
+                                                            pluginCard.modelData.backupDirectory || "", parseInt(text || "0"));
+                                                    }
+                                                }
+
+                                                Binding {
+                                                    target: keepBackupsField
+                                                    property: "text"
+                                                    value: String(pluginCard.modelData.keepBackups !== undefined
+                                                                  ? pluginCard.modelData.keepBackups : 5)
+                                                    when: !keepBackupsField.activeFocus
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     // ripgrep-specific Options
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -920,6 +1045,29 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    FileDialog {
+        id: interpreterDialog
+        title: qsTr("Select Python interpreter")
+        onAccepted: {
+            if (page.pluginsVm && page.interpreterTargetPluginId.length > 0) {
+                page.pluginsVm.setInterpreterPath(
+                    page.interpreterTargetPluginId,
+                    UiUtils.urlToLocalPath(selectedFile));
+            }
+        }
+    }
+
+    FolderDialog {
+        id: backupFolderDialog
+        property int keepBackups: 5
+        title: qsTr("Select backup folder")
+        onAccepted: {
+            if (page.pluginsVm && page.backupFolderTargetPluginId.length > 0) {
+                page.pluginsVm.setHistoryRewriteOptions(UiUtils.urlToLocalPath(selectedFolder), backupFolderDialog.keepBackups);
             }
         }
     }

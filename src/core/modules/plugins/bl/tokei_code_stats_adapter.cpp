@@ -55,8 +55,11 @@ namespace gf::plugins::bl
             });
         }
 
+        const auto patterns = mergedExcludePatterns(options);
+        if (!patterns) return std::unexpected(patterns.error());
+
         std::vector<std::string> args;
-        args.reserve(6 + options.excludePatterns.size() * 2);
+        args.reserve(8 + patterns->size() * 2);
         args.emplace_back("--output");
         args.emplace_back("json");
 
@@ -64,26 +67,55 @@ namespace gf::plugins::bl
         {
             args.emplace_back("--hidden");
         }
-
-        for (const auto& rawPattern : options.excludePatterns)
+        if (!options.respectIgnoreFiles)
         {
-            const std::string_view pattern = core::trim(rawPattern);
-            if (pattern.empty()) continue;
-            if (!isSafeExcludePattern(pattern))
-            {
-                return std::unexpected(bo::PluginError{
-                    .code = bo::PluginErrorCode::InvalidArgument,
-                    .message = "Invalid exclude pattern for Tokei."
-                });
-            }
-            args.emplace_back("--exclude");
-            args.emplace_back(pattern);
+            args.emplace_back("--no-ignore");
+        }
+        else if (!options.respectVcsIgnore)
+        {
+            args.emplace_back("--no-ignore-vcs");
         }
 
-        // End of options so repository paths starting with '-' are never parsed as flags.
+        for (const auto& pattern : *patterns)
+        {
+            args.emplace_back("--exclude");
+            args.push_back(pattern);
+        }
+
+        // Tokei runs inside the repository (ExternalProcessRequest::workingDirectory) on ".": exclusion
+        // patterns holding a '/' then match from the repository root like .gitignore patterns (Tokei
+        // ignores them when given an absolute input path), and the repository path never reaches the
+        // command line. "--" still ends the options.
         args.emplace_back("--");
-        args.push_back(core::pathToUtf8(repositoryPath));
+        args.emplace_back(".");
         return args;
+    }
+
+    std::expected<std::vector<std::string>, bo::PluginError>
+    TokeiCodeStatsAdapter::mergedExcludePatterns(const bo::CodeStatsOptions& options)
+    {
+        std::vector<std::string> merged;
+        merged.reserve(options.excludePatterns.size() + options.repositoryExcludePatterns.size());
+        for (const auto* list : {&options.excludePatterns, &options.repositoryExcludePatterns})
+        {
+            for (const auto& rawPattern : *list)
+            {
+                const std::string_view pattern = core::trim(rawPattern);
+                if (pattern.empty()) continue;
+                if (!isSafeExcludePattern(pattern))
+                {
+                    return std::unexpected(bo::PluginError{
+                        .code = bo::PluginErrorCode::InvalidArgument,
+                        .message = "Invalid exclude pattern for Tokei."
+                    });
+                }
+                if (std::ranges::find(merged, pattern) == merged.end())
+                {
+                    merged.emplace_back(pattern);
+                }
+            }
+        }
+        return merged;
     }
 
     std::string TokeiCodeStatsAdapter::parseVersionOutput(const std::string_view stdOut)
@@ -163,10 +195,16 @@ namespace gf::plugins::bl
             });
         }
 
-        auto parsed = TokeiJsonParser::parse(res->stdOut);
+        const std::string repositoryRoot = core::pathToUtf8(repositoryPath);
+        auto parsed = TokeiJsonParser::parse(res->stdOut, repositoryRoot);
         if (!parsed) return std::unexpected(parsed.error());
 
-        parsed->repositoryPath = core::pathToUtf8(repositoryPath);
+        if (auto patterns = mergedExcludePatterns(options))
+        {
+            parsed->appliedExcludePatterns = std::move(*patterns);
+        }
+
+        parsed->repositoryPath = repositoryRoot;
         parsed->providerPluginId = std::string(bo::kTokeiPluginId);
         parsed->elapsedMs = res->elapsedMs;
         TokeiJsonParser::sortLanguages(*parsed, options.sortBy);

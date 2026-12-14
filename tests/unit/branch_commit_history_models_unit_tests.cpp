@@ -595,6 +595,19 @@ TEST_CASE (
         CHECK(model.findTargetBranchAt(3, "develop").isEmpty()); // Tag-only commit
         CHECK(model.findTargetBranchAt(4, "develop").isEmpty()); // Stash commit
         CHECK(model.findTargetBranchAt(5, "develop").isEmpty()); // Plain commit
+
+        // Every target of a row: local branches first, then remote ones, without the dragged branch.
+        CHECK(model.targetBranchesAt(2, "develop") == QStringList{"feature/ui", "origin/release"});
+        CHECK(model.targetBranchesAt(2, "feature/ui") == QStringList{"origin/release"});
+        CHECK(model.targetBranchesAt(1, "develop") == QStringList{"main"});
+        CHECK(model.targetBranchesAt(3, "develop").isEmpty());
+        CHECK(model.targetBranchesAt(0, "develop").isEmpty());
+
+        model.setKnownRemotes({"origin", "upstream"});
+        CHECK(model.isRemoteBranchName("origin/main"));
+        CHECK(model.isRemoteBranchName("upstream/dev"));
+        CHECK_FALSE(model.isRemoteBranchName("feature/ui"));
+        CHECK_FALSE(model.isRemoteBranchName("main"));
     }
 
     SECTION("CommitHistoryListModel infers owning branch for commits without a branch tip") {
@@ -1312,4 +1325,224 @@ TEST_CASE("Commit history notifies its properties after the model reset", "[unit
     CHECK_FALSE(notifiedDuringReset);
     CHECK(countSpy.count() >= 1); // a binding on filteredCommitsCount sees the new rows (no search involved)
     CHECK(model.property("filteredCommitsCount").toInt() == 1);
+}
+
+TEST_CASE("CommitGraphTable: hovering a branch badge opens the refs, a drop on a row offers all its branches",
+          "[qml][ui][branch][drag]")
+{
+    ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    CommitHistoryListModel historyModel;
+    historyModel.setKnownRemotes({"origin"});
+    historyModel.setCommits({
+        gf::git::bo::GitCommitLogItem{
+            .sha = "aaaa1111", .shortSha = "aaaa111", .parents = {"bbbb2222"},
+            .authorName = "Dev", .authorEmail = "dev@test.com", .authorDateIso = "2026-12-02T10:00:00Z",
+            .subject = "Two branches here",
+            .refDecorations = {"HEAD -> main", "feature/a", "origin/feature/b"}
+        },
+        gf::git::bo::GitCommitLogItem{
+            .sha = "bbbb2222", .shortSha = "bbbb222", .parents = {},
+            .authorName = "Dev", .authorEmail = "dev@test.com", .authorDateIso = "2026-12-01T10:00:00Z",
+            .subject = "Develop tip",
+            .refDecorations = {"develop"}
+        }
+    });
+
+    QQmlEngine engine;
+    const auto qmlViewsDir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+
+    QQmlComponent component(&engine);
+    component.setData(R"(
+        import QtQuick
+        Item {
+            id: host
+            width: 900
+            height: 400
+            property var historyModel: null
+            property string draggingBranchName: ""
+            property string hoveredTargetBranch: ""
+            property string droppedSource: ""
+            property string droppedTarget: ""
+            property var droppedChoices: []
+            property string fastForwardTarget: ""
+            property alias menus: graphMenus
+
+            QtObject {
+                id: fakeBranchManager
+                property var commitHistory: host.historyModel
+                property string fileHistoryPath: ""
+                property bool hasRawMultiSelection: false
+                property int selectedCommitsCount: 0
+                property int multiSelectRevision: 0
+                signal fastForwardCheckReady(string targetBranch, string sourceBranch, bool possible)
+                signal operationFinished(int operationId, bool success, string message)
+                function isShaSelected(s) { return false; }
+                function isShaEffectivelySelected(s) { return false; }
+                function requestFastForwardCheck(target, source) { host.fastForwardTarget = target; }
+            }
+
+            CommitGraphTable {
+                id: table
+                objectName: "graphTable"
+                anchors.fill: parent
+                branchManager: fakeBranchManager
+                coordinateHost: host
+                draggingBranchName: host.draggingBranchName
+                hoveredTargetBranch: host.hoveredTargetBranch
+
+                onBranchDragStarted: function (name) { host.draggingBranchName = name; }
+                onBranchDragMoved: function (hx, hy) {
+                    host.hoveredTargetBranch = table.findBranchAtHostPos(host, hx, hy, host.draggingBranchName);
+                }
+                onBranchDragDropped: function (src, tgt, hx, hy, choices) {
+                    host.droppedSource = src;
+                    host.droppedTarget = tgt;
+                    host.droppedChoices = choices;
+                }
+                onBranchDragCleared: {
+                    table.resetDragOverlay();
+                    host.draggingBranchName = "";
+                    host.hoveredTargetBranch = "";
+                }
+            }
+
+            CommitGraphMenus {
+                id: graphMenus
+                branchManager: fakeBranchManager
+            }
+        }
+    )", QUrl::fromLocalFile(QString::fromStdString((qmlViewsDir / "DropChoiceProbe.qml").string())));
+
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    QQuickWindow window;
+    window.resize(900, 400);
+    std::unique_ptr<QObject> root(component.create());
+    REQUIRE(root != nullptr);
+    root->setProperty("historyModel", QVariant::fromValue(static_cast<QObject*>(&historyModel)));
+    auto* rootItem = qobject_cast<QQuickItem*>(root.get());
+    REQUIRE(rootItem != nullptr);
+    rootItem->setParentItem(window.contentItem());
+    window.show();
+    QCoreApplication::processEvents();
+    QTest::qWait(50);
+
+    auto* tableItem = rootItem->findChild<QQuickItem*>(QStringLiteral("graphTable"));
+    REQUIRE(tableItem != nullptr);
+    std::function<QQuickItem*(QQuickItem*, const std::function<bool(QQuickItem*)>&)> findVisual =
+        [&](QQuickItem* item, const std::function<bool(QQuickItem*)>& pred) -> QQuickItem*
+    {
+        if (!item) return nullptr;
+        if (pred(item)) return item;
+        for (auto* c : item->childItems())
+        {
+            if (auto* found = findVisual(c, pred)) return found;
+        }
+        return nullptr;
+    };
+    const auto badgeNamed = [&](const char* name)
+    {
+        return findVisual(tableItem, [name](QQuickItem* it) {
+            return it->property("badgeBranchName").toString() == QLatin1String(name) && it->isVisible();
+        });
+    };
+    const auto centerOf = [](QQuickItem* item)
+    {
+        return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
+    };
+    const auto send = [&window](QEvent::Type type, const QPoint& pt, Qt::MouseButton button, Qt::MouseButtons buttons)
+    {
+        QMouseEvent ev(type, pt, pt, button, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &ev);
+        QCoreApplication::processEvents();
+    };
+
+    QQuickItem* mainBadge = badgeNamed("main");
+    QQuickItem* developBadge = badgeNamed("develop");
+    REQUIRE(mainBadge != nullptr);
+    REQUIRE(developBadge != nullptr);
+
+    // Row 0's refs popup (the cell holds three refs: one badge and "+2").
+    auto* refCell = mainBadge->parentItem()->parentItem();
+    REQUIRE(refCell != nullptr);
+    QObject* popup = nullptr;
+    for (auto* obj : refCell->findChildren<QObject*>())
+    {
+        if (obj->objectName() == QLatin1String("extraRefsPopup")) popup = obj;
+    }
+    REQUIRE(popup != nullptr);
+
+    // 1) Hovering the branch badge, not only "+2", opens the refs; leaving closes them.
+    QTest::mouseMove(&window, QPoint(5, 395));
+    QTest::mouseMove(&window, centerOf(mainBadge));
+    REQUIRE(QTest::qWaitFor([&]() { return popup->property("opened").toBool(); }, 1000));
+    QTest::mouseMove(&window, QPoint(880, 380));
+    REQUIRE(QTest::qWaitFor([&]() { return !popup->property("opened").toBool(); }, 1500));
+
+    // 2) "develop" dropped on row 0 away from its badge: every branch of the row is offered.
+    const QPoint developCenter = centerOf(developBadge);
+    const QPoint mainCenter = centerOf(mainBadge);
+    const QPoint rowZeroAway(600, mainCenter.y());
+    send(QEvent::MouseButtonPress, developCenter, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, QPoint(developCenter.x() + 20, developCenter.y() - 10), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, rowZeroAway, Qt::NoButton, Qt::LeftButton);
+    CHECK(root->property("draggingBranchName").toString() == "develop");
+    CHECK(root->property("hoveredTargetBranch").toString() == "main");
+    send(QEvent::MouseButtonRelease, rowZeroAway, Qt::LeftButton, Qt::NoButton);
+    CHECK(root->property("droppedSource").toString() == "develop");
+    CHECK(root->property("droppedChoices").toStringList()
+          == QStringList{"main", "feature/a", "origin/feature/b"});
+
+    // 3) Dropped right on the "main" badge: no choice to make.
+    root->setProperty("droppedChoices", QVariant());
+    send(QEvent::MouseButtonPress, developCenter, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, QPoint(developCenter.x() + 20, developCenter.y() - 10), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, mainCenter, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, mainCenter, Qt::LeftButton, Qt::NoButton);
+    CHECK(root->property("droppedTarget").toString() == "main");
+    CHECK(root->property("droppedChoices").toStringList() == QStringList{"main"});
+    QTest::qWait(300);
+    if (popup->property("opened").toBool()) QMetaObject::invokeMethod(popup, "close");
+
+    // 4) Several choices open the chooser; picking one opens the actions for that branch.
+    auto* menus = qvariant_cast<QObject*>(root->property("menus"));
+    REQUIRE(menus != nullptr);
+    QMetaObject::invokeMethod(menus, "openBranchDropMenu",
+                              Q_ARG(QVariant, QStringLiteral("develop")), Q_ARG(QVariant, QStringLiteral("main")),
+                              Q_ARG(QVariant, 100.0), Q_ARG(QVariant, 100.0),
+                              Q_ARG(QVariant, QVariant(QStringList{"main", "feature/a"})));
+    QObject* chooser = nullptr;
+    QObject* featureItem = nullptr;
+    for (auto* obj : menus->findChildren<QObject*>())
+    {
+        if (obj->objectName() == QLatin1String("branchTargetMenu")) chooser = obj;
+    }
+    REQUIRE(chooser != nullptr);
+    REQUIRE(QTest::qWaitFor([&]() { return chooser->property("opened").toBool(); }, 1000));
+    REQUIRE(QTest::qWaitFor([&]()
+    {
+        for (auto* obj : chooser->findChildren<QObject*>())
+        {
+            if (obj->objectName() == QLatin1String("branchTarget_feature/a")) featureItem = obj;
+        }
+        if (!featureItem)
+        {
+            // Menu items are re-parented into the menu's content model.
+            const QVariant model = chooser->property("contentModel");
+            if (auto* objModel = qvariant_cast<QObject*>(model))
+            {
+                for (auto* obj : objModel->findChildren<QObject*>())
+                {
+                    if (obj->objectName() == QLatin1String("branchTarget_feature/a")) featureItem = obj;
+                }
+            }
+        }
+        return featureItem != nullptr;
+    }, 1000));
+    QMetaObject::invokeMethod(featureItem, "triggered");
+    REQUIRE(QTest::qWaitFor([&]() { return root->property("fastForwardTarget").toString() == "feature/a"; }, 1000));
 }

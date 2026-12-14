@@ -208,6 +208,28 @@ namespace gf::desktop
         });
     }
 
+    bool StashManagerViewModel::runForCommit(const QString& actionId, const QString& sha)
+    {
+        using gf::git::bl::StashAction;
+        if (sha.isEmpty()) return false;
+        StashAction action;
+        if (actionId == QLatin1String("apply")) action = StashAction::Apply;
+        else if (actionId == QLatin1String("pop")) action = StashAction::Pop;
+        else if (actionId == QLatin1String("drop")) action = StashAction::Drop;
+        else return false;
+
+        auto& service = m_stashService;
+        const auto path = gf::core::utf8ToPath(m_repoPath.toStdString());
+        const auto target = sha.toStdString();
+        return runOperation(actionId, [&service, path, target, action]
+        {
+            const auto outcome = service.actOnCommit(path, target, action);
+            if (!outcome && outcome.error().kind == gf::git::ports::GitOpsError::Kind::StashNotFound)
+                return QCoreApplication::translate("StashManagerViewModel", "The selected stash is no longer available.").toStdString();
+            return errorOf(outcome);
+        });
+    }
+
     bool StashManagerViewModel::clear()
     {
         auto& service = m_stashService;

@@ -12,15 +12,47 @@ Item {
 
     property var sessionVm: null
     property var branchManager: null
+    property int repositoryRevision: 0
+    readonly property string repositoryTarget: sessionVm && sessionVm.activeRepoPath
+        ? repositoryRevision + "|" + sessionVm.activeRepoPath : ""
+
+    Connections {
+        target: menusRoot.sessionVm
+        function onActiveTabChanged() {
+            ++menusRoot.repositoryRevision;
+            editCommitMessageModal.close();
+            renameBranchModal.close();
+            deleteBranchConfirmDialog.close();
+            discardAllConfirmDialog.close();
+            deleteTagConfirmDialog.close();
+            branchTargetMenu.close();
+            branchDropMenu.close();
+        }
+    }
+
+    function editTargetCommit(sha) {
+        const history = branchManager.commitHistory;
+        const row = history.indexOfSha(sha);
+        if (row < 0) return;
+        const commit = history.getCommit(row);
+        const head = (commit.structuredDecorations || []).some(function(badge) { return badge.isHead; });
+        openEditCommitMessage(commit, head);
+    }
     property int pendingRenameOperationId: 0
 
-    signal startMessageEditRequested()
     signal createBranchRequested(string startPoint)
     signal createTagRequested(string commitSha)
     signal createWorktreeRequested(string target)
     signal createPullRequestRequested(string sourceBranch, string targetBranch)
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
+
+    // "origin/x" for a known remote of the repository ("feature/x" is a local branch).
+    function isRemoteBranchName(name) {
+        const history = menusRoot.branchManager ? menusRoot.branchManager.commitHistory : null;
+        if (history && history.isRemoteBranchName) return history.isRemoteBranchName(name);
+        return String(name || "").startsWith("origin/");
+    }
 
     function resolvePrimaryLocalBranch(decorations) {
         if (!decorations || !decorations.length) {
@@ -42,43 +74,57 @@ Item {
     }
 
     function openCommitMenu(sha, subject, decorations) {
+        if (!commitContextMenu.acceptsTarget) return;
         commitContextMenu.targetSha = sha || "";
         commitContextMenu.targetSubject = subject || "";
         const localBranch = resolvePrimaryLocalBranch(decorations);
         commitContextMenu.targetLocalBranch = localBranch.name;
-        commitContextMenu.targetLocalBranchIsHead = localBranch.isHead;
-        commitContextMenu.popup();
+        commitContextMenu.openForTarget();
     }
 
     function openWipMenu() {
-        wipContextMenu.popup();
+        if (!wipContextMenu.acceptsTarget) return;
+        wipContextMenu.openForTarget();
     }
 
     function openStashMenu(sha, subject, selector) {
+        if (!stashContextMenu.acceptsTarget) return;
         stashContextMenu.targetSha = sha || "";
         stashContextMenu.targetSubject = subject || "";
         stashContextMenu.targetSelector = selector || "stash@{0}";
-        stashContextMenu.stashIndex = UiUtils.resolveStashIndex(stashContextMenu.targetSelector);
-        stashContextMenu.popup();
+        stashContextMenu.openForTarget();
     }
 
     function openBadgeMenu(name, badgeType, isCurrentHead, commitSha) {
+        if (!badgeContextMenu.acceptsTarget) return;
         badgeContextMenu.targetName = name || "";
         badgeContextMenu.badgeType = badgeType || "local";
         badgeContextMenu.isCurrentHead = isCurrentHead || false;
         badgeContextMenu.targetCommitSha = commitSha || "";
-        badgeContextMenu.popup();
+        badgeContextMenu.openForTarget();
     }
 
-    function openBranchDropMenu(sourceBranch, targetBranch, x, y) {
+    // `targetChoices`: the branches of the commit the drop can go to. With more than one, the user picks the
+    // target first, then gets the usual actions for it.
+    function openBranchDropMenu(sourceBranch, targetBranch, x, y, targetChoices) {
+        const choices = targetChoices || [];
+        if (choices.length > 1) {
+            branchTargetMenu.sourceBranch = sourceBranch || "";
+            branchTargetMenu.choices = choices;
+            branchTargetMenu.dropX = x;
+            branchTargetMenu.dropY = y;
+            branchTargetMenu.popup(x, y);
+            return;
+        }
         branchDropMenu.sourceBranch = sourceBranch || "";
-        branchDropMenu.targetBranch = targetBranch || "";
+        branchDropMenu.targetBranch = (choices.length === 1 ? choices[0] : targetBranch) || "";
         branchDropMenu.popup(x, y);
     }
 
     function openChangedFileMenu(filePath) {
+        if (!changedFileContextMenu.acceptsTarget) return;
         changedFileContextMenu.targetPath = filePath || "";
-        changedFileContextMenu.popup();
+        changedFileContextMenu.openForTarget();
     }
 
     function openEditCommitMessage(commit, isHead) {
@@ -101,401 +147,299 @@ Item {
     // ==========================================
     // COMMIT CONTEXT MENU
     // ==========================================
-    FluxMenu {
+    FluxContextMenu {
         id: commitContextMenu
+        contextId: "commit"
+        objectName: "commitActionMenu"
+        currentTarget: menusRoot.repositoryTarget
         property string targetSha: ""
         property string targetSubject: ""
         property string targetLocalBranch: ""
-        property bool targetLocalBranchIsHead: false
-
-        FluxMenuItem {
-            iconName: "pull"
-            text: qsTr("Pull '%1'").arg(commitContextMenu.targetLocalBranch)
-            visible: commitContextMenu.targetLocalBranch !== ""
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) {
-                    menusRoot.branchManager.pullRemote("", "default", commitContextMenu.targetLocalBranch);
+        definitions: ({
+            "commit.pull": {
+                label: function() { return qsTr("Pull '%1'").arg(commitContextMenu.targetLocalBranch); },
+                available: function() { return commitContextMenu.targetLocalBranch !== ""; },
+                run: function() {
+                    if (menusRoot.branchManager) {
+                        menusRoot.branchManager.pullRemote("", "default", commitContextMenu.targetLocalBranch);
+                    }
                 }
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "push"
-            text: qsTr("Push '%1'").arg(commitContextMenu.targetLocalBranch)
-            visible: commitContextMenu.targetLocalBranch !== ""
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) {
-                    menusRoot.branchManager.pushRemote("", false, false, false, false, commitContextMenu.targetLocalBranch);
+            },
+            "commit.push": {
+                label: function() { return qsTr("Push '%1'").arg(commitContextMenu.targetLocalBranch); },
+                available: function() { return commitContextMenu.targetLocalBranch !== ""; },
+                run: function() {
+                    if (menusRoot.branchManager) {
+                        menusRoot.branchManager.pushRemote("", false, false, false, false, commitContextMenu.targetLocalBranch);
+                    }
                 }
-            }
-        }
-
-        FluxMenuSeparator {
-            visible: commitContextMenu.targetLocalBranch !== ""
-        }
-
-        FluxMenuItem {
-            iconName: "checkout"
-            text: qsTr("Checkout commit (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : ""))
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.checkoutCommit(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "edit"
-            text: qsTr("Edit commit message...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.startMessageEditRequested();
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "branch-create"
-            text: qsTr("Create branch at this commit...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createBranchRequested(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "tag"
-            text: qsTr("Create tag at this commit...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createTagRequested(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuSeparator {}
-
-        FluxMenu {
-            title: qsTr("Reset current branch to this commit")
-
-            FluxMenuItem {
-                text: qsTr("Soft (--soft): keep changed files staged")
-                font.pixelSize: 11
-                onClicked: {
+            },
+            "commit.checkout": {
+                label: function() { return qsTr("Checkout commit (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "")); },
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.checkoutCommit(commitContextMenu.targetSha);
+                }
+            },
+            "commit.editMessage": {
+                run: function() { menusRoot.editTargetCommit(commitContextMenu.targetSha); }
+            },
+            "commit.createBranch": {
+                run: function() {
+                    menusRoot.createBranchRequested(commitContextMenu.targetSha);
+                }
+            },
+            "commit.createTag": {
+                run: function() {
+                    menusRoot.createTagRequested(commitContextMenu.targetSha);
+                }
+            },
+            "commit.resetSoft": {
+                run: function() {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "soft");
                 }
-            }
-            FluxMenuItem {
-                text: qsTr("Mixed (--mixed): keep files in the working tree")
-                font.pixelSize: 11
-                onClicked: {
+            },
+            "commit.resetMixed": {
+                run: function() {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "mixed");
                 }
-            }
-            FluxMenuItem {
-                destructive: true
-                text: qsTr("Hard (--hard): discard all changes")
-                font.pixelSize: 11
-                onClicked: {
+            },
+            "commit.resetHard": {
+                destructive: true,
+                run: function() {
                     if (menusRoot.branchManager) menusRoot.branchManager.resetCommit(commitContextMenu.targetSha, "hard");
                 }
+            },
+            "commit.cherryPick": {
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.cherryPickCommit(commitContextMenu.targetSha);
+                }
+            },
+            "commit.revert": {
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.revertCommit(commitContextMenu.targetSha);
+                }
+            },
+            "commit.worktree": {
+                run: function() {
+                    menusRoot.createWorktreeRequested(commitContextMenu.targetSha);
+                }
+            },
+            "commit.copySha": {
+                label: function() { return qsTr("Copy SHA (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "")); },
+                run: function() { menusRoot.clipboard.copy(commitContextMenu.targetSha); }
+            },
+            "commit.copyMessage": {
+                run: function() { menusRoot.clipboard.copy(commitContextMenu.targetSubject); }
             }
-        }
-
-        FluxMenuSeparator {}
-
-        FluxMenuItem {
-            iconName: "cherry-pick"
-            text: qsTr("Cherry-pick this commit")
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.cherryPickCommit(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "revert"
-            text: qsTr("Revert this commit")
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.revertCommit(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "worktree"
-            text: qsTr("Create Git worktree at this commit...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createWorktreeRequested(commitContextMenu.targetSha);
-            }
-        }
-
-        FluxMenuSeparator {}
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy SHA (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : ""))
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSha)
-        }
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy commit message")
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(commitContextMenu.targetSubject)
-        }
+        })
     }
 
     // ==========================================
     // WIP ROW CONTEXT MENU
     // ==========================================
-    FluxMenu {
+    FluxContextMenu {
         id: wipContextMenu
-
-        FluxMenuItem {
-            iconName: "eraser"
-            destructive: true
-            text: qsTr("Discard all local changes")
-            font.pixelSize: 11
-            onClicked: discardAllConfirmDialog.open()
-        }
-
-        FluxMenuItem {
-            iconName: "stash"
-            text: qsTr("Save changes to stash...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.stashModalRequested();
+        contextId: "wip"
+        objectName: "wipActionMenu"
+        currentTarget: menusRoot.repositoryTarget
+        definitions: ({
+            "wip.discard": {
+                destructive: true,
+                run: function() { discardAllConfirmDialog.open(); }
+            },
+            "wip.stash": {
+                run: function() {
+                    menusRoot.stashModalRequested();
+                }
             }
-        }
+        })
     }
 
     // ==========================================
     // STASH ROW CONTEXT MENU (GitKraken style)
     // ==========================================
-    FluxMenu {
+    FluxContextMenu {
         id: stashContextMenu
+        contextId: "stash"
+        objectName: "stashActionMenu"
+        currentTarget: menusRoot.repositoryTarget
         property string targetSha: ""
         property string targetSubject: ""
         property string targetSelector: "stash@{0}"
-        property int stashIndex: 0
-
-        FluxMenuItem {
-            iconName: "stash-pop"
-            text: qsTr("Pop Stash (%1)").arg(stashContextMenu.targetSelector)
-            font.pixelSize: 11
-            font.bold: true
-            onClicked: {
-                if (menusRoot.sessionVm && menusRoot.sessionVm.stashManager) {
-                    menusRoot.sessionVm.stashManager.pop(stashContextMenu.stashIndex);
-                }
+        definitions: ({
+            "stash.pop": {
+                label: function() { return qsTr("Pop Stash (%1)").arg(stashContextMenu.targetSelector); },
+                available: function() { return Boolean(menusRoot.sessionVm && menusRoot.sessionVm.stashManager && stashContextMenu.targetSha); },
+                run: function() { menusRoot.sessionVm.stashManager.runForCommit("pop", stashContextMenu.targetSha); }
+            },
+            "stash.apply": {
+                label: function() { return qsTr("Apply stash (%1)").arg(stashContextMenu.targetSelector); },
+                available: function() { return Boolean(menusRoot.sessionVm && menusRoot.sessionVm.stashManager && stashContextMenu.targetSha); },
+                run: function() { menusRoot.sessionVm.stashManager.runForCommit("apply", stashContextMenu.targetSha); }
+            },
+            "stash.drop": {
+                label: function() { return qsTr("Delete stash (Drop %1)").arg(stashContextMenu.targetSelector); },
+                available: function() { return Boolean(menusRoot.sessionVm && menusRoot.sessionVm.stashManager && stashContextMenu.targetSha); },
+                destructive: true,
+                run: function() { menusRoot.sessionVm.stashManager.runForCommit("drop", stashContextMenu.targetSha); }
+            },
+            "stash.copySha": {
+                label: function() { return qsTr("Copy SHA (%1)").arg((stashContextMenu.targetSha ? stashContextMenu.targetSha.substring(0, 7) : "")); },
+                run: function() { menusRoot.clipboard.copy(stashContextMenu.targetSha); }
+            },
+            "stash.copyMessage": {
+                run: function() { menusRoot.clipboard.copy(stashContextMenu.targetSubject); }
             }
-        }
-
-        FluxMenuItem {
-            iconName: "stash-apply"
-            text: qsTr("Apply stash (%1)").arg(stashContextMenu.targetSelector)
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.sessionVm && menusRoot.sessionVm.stashManager) {
-                    menusRoot.sessionVm.stashManager.apply(stashContextMenu.stashIndex, false);
-                }
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "delete"
-            destructive: true
-            text: qsTr("Delete stash (Drop %1)").arg(stashContextMenu.targetSelector)
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.sessionVm && menusRoot.sessionVm.stashManager) {
-                    menusRoot.sessionVm.stashManager.drop(stashContextMenu.stashIndex);
-                }
-            }
-        }
-
-        FluxMenuSeparator {}
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy SHA (%1)").arg((stashContextMenu.targetSha ? stashContextMenu.targetSha.substring(0, 7) : ""))
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSha)
-        }
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy stash message")
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(stashContextMenu.targetSubject)
-        }
+        })
     }
 
     // ==========================================
     // BRANCH BADGE CONTEXT MENU
     // ==========================================
-    FluxMenu {
+    FluxContextMenu {
         id: badgeContextMenu
+        contextId: "branch"
+        objectName: "branchActionMenu"
+        currentTarget: menusRoot.repositoryTarget
         property string targetName: ""
         property string badgeType: "local"
         property bool isCurrentHead: false
+        readonly property bool targetIsHead: menusRoot.branchManager
+            ? menusRoot.branchManager.currentBranch === targetName : isCurrentHead
         property string targetCommitSha: ""
-
-        FluxMenuItem {
-            iconName: "pull"
-            text: qsTr("Pull '%1'").arg(badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType === "local"
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) {
-                    menusRoot.branchManager.pullRemote("", "default", badgeContextMenu.targetName);
+        definitions: ({
+            "branch.pull": {
+                label: function() { return qsTr("Pull '%1'").arg(badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType === "local"; },
+                run: function() {
+                    if (menusRoot.branchManager) {
+                        menusRoot.branchManager.pullRemote("", "default", badgeContextMenu.targetName);
+                    }
                 }
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "push"
-            text: qsTr("Push '%1'").arg(badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType === "local"
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) {
-                    menusRoot.branchManager.pushRemote("", false, false, false, false, badgeContextMenu.targetName);
+            },
+            "branch.push": {
+                label: function() { return qsTr("Push '%1'").arg(badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType === "local"; },
+                run: function() {
+                    if (menusRoot.branchManager) {
+                        menusRoot.branchManager.pushRemote("", false, false, false, false, badgeContextMenu.targetName);
+                    }
                 }
+            },
+            "branch.checkout": {
+                label: function() { return qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"
+                    ? badgeContextMenu.targetName.replace(/^[^\/]+\//, "")
+                    : badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.targetIsHead; },
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.checkoutBranch(badgeContextMenu.targetName);
+                }
+            },
+            "branch.checkoutTag": {
+                label: function() { return qsTr("Checkout tag (%1)").arg(badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType === "tag"; },
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.checkoutBranch(badgeContextMenu.targetName);
+                }
+            },
+            "branch.merge": {
+                label: function() { return qsTr("Merge '%1' into the current branch").arg(badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.targetIsHead; },
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.mergeBranch(badgeContextMenu.targetName, true);
+                }
+            },
+            "branch.rebase": {
+                label: function() { return qsTr("Rebase the current branch onto '%1'").arg(badgeContextMenu.targetName); },
+                available: function() { return badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.targetIsHead; },
+                run: function() {
+                    if (menusRoot.branchManager) menusRoot.branchManager.rebaseOnto(badgeContextMenu.targetName);
+                }
+            },
+            "branch.pullRequest": {
+                available: function() { return badgeContextMenu.badgeType !== "tag"; },
+                run: function() {
+                    const current = (menusRoot.branchManager && menusRoot.branchManager.currentBranch && menusRoot.branchManager.currentBranch !== badgeContextMenu.targetName)
+                        ? menusRoot.branchManager.currentBranch : "main";
+                    menusRoot.createPullRequestRequested(badgeContextMenu.targetName, current);
+                }
+            },
+            "branch.create": {
+                run: function() {
+                    menusRoot.createBranchRequested(badgeContextMenu.targetName);
+                }
+            },
+            "branch.createTag": {
+                run: function() {
+                    menusRoot.createTagRequested(badgeContextMenu.targetCommitSha || badgeContextMenu.targetName);
+                }
+            },
+            "branch.worktree": {
+                run: function() {
+                    menusRoot.createWorktreeRequested(badgeContextMenu.targetName);
+                }
+            },
+            "branch.rename": {
+                available: function() { return badgeContextMenu.badgeType === "local"; },
+                run: function() {
+                    renameBranchModal.openRenameBranch(badgeContextMenu.targetName);
+                }
+            },
+            "branch.delete": {
+                available: function() { return badgeContextMenu.badgeType === "local" && !badgeContextMenu.targetIsHead; },
+                destructive: true,
+                run: function() {
+                    deleteBranchConfirmDialog.openDeleteBranch(badgeContextMenu.targetName);
+                }
+            },
+            "branch.deleteTag": {
+                available: function() { return badgeContextMenu.badgeType === "tag"; },
+                destructive: true,
+                run: function() {
+                    deleteTagConfirmDialog.openWithTag(badgeContextMenu.targetName);
+                }
+            },
+            "branch.copyName": {
+                run: function() { menusRoot.clipboard.copy(badgeContextMenu.targetName); }
             }
-        }
+        })
+    }
 
-        FluxMenuSeparator {
-            visible: badgeContextMenu.badgeType === "local"
-        }
+    // ==========================================
+    // BRANCH DROP TARGET CHOOSER (several branches on the commit dropped on)
+    // ==========================================
+    FluxMenu {
+        id: branchTargetMenu
+        objectName: "branchTargetMenu"
+        property string sourceBranch: ""
+        property var choices: []
+        property real dropX: 0
+        property real dropY: 0
 
         FluxMenuItem {
-            // Remote badges are checked out as their local branch (created with tracking if missing)
-            iconName: "checkout"
-            text: qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"
-                ? badgeContextMenu.targetName.replace(/^[^\/]+\//, "")
-                : badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
+            enabled: false
+            text: qsTr("Drop '%1' on:").arg(branchTargetMenu.sourceBranch)
             font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.checkoutBranch(badgeContextMenu.targetName);
-            }
         }
-
-        FluxMenuItem {
-            iconName: "checkout"
-            text: qsTr("Checkout tag (%1)").arg(badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType === "tag"
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.checkoutBranch(badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "merge"
-            text: qsTr("Merge '%1' into the current branch").arg(badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.mergeBranch(badgeContextMenu.targetName, true);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "rebase"
-            text: qsTr("Rebase the current branch onto '%1'").arg(badgeContextMenu.targetName)
-            visible: badgeContextMenu.badgeType !== "tag" && !badgeContextMenu.isCurrentHead
-            font.pixelSize: 11
-            onClicked: {
-                if (menusRoot.branchManager) menusRoot.branchManager.rebaseOnto(badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "pull-request"
-            text: qsTr("Create pull request...")
-            visible: badgeContextMenu.badgeType !== "tag"
-            font.pixelSize: 11
-            onClicked: {
-                const current = (menusRoot.branchManager && menusRoot.branchManager.currentBranch && menusRoot.branchManager.currentBranch !== badgeContextMenu.targetName)
-                    ? menusRoot.branchManager.currentBranch : "main";
-                menusRoot.createPullRequestRequested(badgeContextMenu.targetName, current);
-            }
-        }
-
-        FluxMenuSeparator {
-            visible: badgeContextMenu.badgeType !== "tag"
-        }
-
-        FluxMenuItem {
-            iconName: "branch-create"
-            text: qsTr("Create branch from here...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createBranchRequested(badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "tag"
-            text: qsTr("Create tag from here...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createTagRequested(badgeContextMenu.targetCommitSha || badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "worktree"
-            text: qsTr("Create Git worktree...")
-            font.pixelSize: 11
-            onClicked: {
-                menusRoot.createWorktreeRequested(badgeContextMenu.targetName);
-            }
-        }
-
         FluxMenuSeparator {}
-
-        FluxMenuItem {
-            iconName: "edit"
-            text: qsTr("Rename branch...")
-            visible: badgeContextMenu.badgeType === "local"
-            font.pixelSize: 11
-            onClicked: {
-                renameBranchModal.openRenameBranch(badgeContextMenu.targetName);
+        Instantiator {
+            model: branchTargetMenu.choices
+            delegate: FluxMenuItem {
+                required property var modelData
+                objectName: "branchTarget_" + modelData
+                text: modelData
+                iconName: menusRoot.isRemoteBranchName(modelData) ? "cloud" : "branch"
+                font.pixelSize: 11
+                onTriggered: {
+                    const source = branchTargetMenu.sourceBranch;
+                    const target = modelData;
+                    const x = branchTargetMenu.dropX;
+                    const y = branchTargetMenu.dropY;
+                    Qt.callLater(() => menusRoot.openBranchDropMenu(source, target, x, y, [target]));
+                }
             }
-        }
-
-        FluxMenuItem {
-            iconName: "delete"
-            destructive: true
-            text: qsTr("Delete branch...")
-            visible: badgeContextMenu.badgeType === "local" && !badgeContextMenu.isCurrentHead
-            font.pixelSize: 11
-            onClicked: {
-                deleteBranchConfirmDialog.openDeleteBranch(badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "delete"
-            destructive: true
-            text: qsTr("Delete tag...")
-            visible: badgeContextMenu.badgeType === "tag"
-            font.pixelSize: 11
-            onClicked: {
-                deleteTagConfirmDialog.openWithTag(badgeContextMenu.targetName);
-            }
-        }
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy name")
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(badgeContextMenu.targetName)
+            onObjectAdded: (index, object) => branchTargetMenu.insertItem(index + 2, object)
+            onObjectRemoved: (index, object) => branchTargetMenu.removeItem(object)
         }
     }
 
@@ -692,7 +636,10 @@ Item {
             open();
         }
 
+        property string targetRepository: ""
+        onAboutToShow: targetRepository = menusRoot.repositoryTarget
         onConfirmed: {
+            if (targetRepository !== menusRoot.repositoryTarget || !targetRepository) return;
             if (menusRoot.branchManager) menusRoot.branchManager.deleteBranch(targetBranch, false);
         }
     }
@@ -709,7 +656,10 @@ Item {
         confirmText: qsTr("Discard all")
         destructive: true
 
+        property string targetRepository: ""
+        onAboutToShow: targetRepository = menusRoot.repositoryTarget
         onConfirmed: {
+            if (targetRepository !== menusRoot.repositoryTarget || !targetRepository) return;
             const vm = menusRoot.sessionVm;
             if (vm && vm.workingTree && vm.activeRepoPath !== "") vm.workingTree.discardAll(vm.activeRepoPath);
         }
@@ -733,7 +683,10 @@ Item {
             open();
         }
 
+        property string targetRepository: ""
+        onAboutToShow: targetRepository = menusRoot.repositoryTarget
         onConfirmed: {
+            if (targetRepository !== menusRoot.repositoryTarget || !targetRepository) return;
             if (menusRoot.branchManager) menusRoot.branchManager.deleteTag(targetTag);
         }
     }
@@ -741,28 +694,25 @@ Item {
     // ==========================================
     // CHANGED FILE CONTEXT MENU
     // ==========================================
-    FluxMenu {
+    FluxContextMenu {
         id: changedFileContextMenu
+        contextId: "file"
+        objectName: "fileActionMenu"
+        currentTarget: menusRoot.repositoryTarget
         property string targetPath: ""
-
-        FluxMenuItem {
-            iconName: "history"
-            text: qsTr("File history (%1)").arg(FluxShortcuts.labels["history.fileHistory"])
-            font.pixelSize: 11
-            font.bold: true
-            onClicked: {
-                if (changedFileContextMenu.targetPath !== "") {
-                    menusRoot.fileHistoryRequested(changedFileContextMenu.targetPath);
+        definitions: ({
+            "file.history": {
+                label: function() { return qsTr("File history (%1)").arg(FluxShortcuts.labels["history.fileHistory"]); },
+                run: function() {
+                    if (changedFileContextMenu.targetPath !== "") {
+                        menusRoot.fileHistoryRequested(changedFileContextMenu.targetPath);
+                    }
                 }
+            },
+            "file.copyPath": {
+                run: function() { menusRoot.clipboard.copy(changedFileContextMenu.targetPath); }
             }
-        }
-
-        FluxMenuItem {
-            iconName: "copy"
-            text: qsTr("Copy file path")
-            font.pixelSize: 11
-            onClicked: menusRoot.clipboard.copy(changedFileContextMenu.targetPath)
-        }
+        })
     }
 
     // ==========================================

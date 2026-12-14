@@ -8,6 +8,7 @@ ColumnLayout {
 
     required property FluxTheme theme
     property var sessionVm: null
+    property Item dockHost: null
     property var branchManager: null
     property bool isMultiSelectMode: false
     property var selectedFile: null
@@ -207,6 +208,7 @@ ColumnLayout {
     }
 
     DiffViewerPanel {
+        dockHost: diffPane.dockHost
         id: diffViewerPanel
         Layout.fillWidth: true
         Layout.fillHeight: true

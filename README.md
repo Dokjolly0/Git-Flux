@@ -75,6 +75,9 @@
       safe in-repo `CHANGELOG.md` export.
     - **ripgrep (`Ctrl+Shift+F`):** Full-text and regex code search across the active repository or all open workspace
       tabs.
+    - **git-filter-repo (History Cleanup):** Pick from every path, author and tag the history ever had, then remove
+      files, big blobs or leaked secrets from every commit with a typed plan, preflight checks, an automatic verified backup with rollback, and a
+      lease-protected force push. Needs Python 3 (not bundled).
 - **💻 Integrated Terminal:**
     - Multi-tab native terminal docked per repository with shell-aware command completion, `PATH` executable discovery,
       ghost-text autosuggestions, and PTY no-echo password prompt masking.
@@ -159,6 +162,7 @@ GitFlux/
 │   ├── phase3-branches.md      # Branch manager, remote operations, commit log
 │   ├── phase4-stashing.md      # Stash manager, rebase, 3-way conflict resolver
 │   ├── phase5-performance.md   # Watchers, debouncing, task runner, batch coordinator
+│   ├── phase6-workspace-customization-docking-layouts.md  # Docking and context menus
 │   ├── security.md             # Rules for untrusted repository input (shell, git args, paths, secrets)
 │   ├── coding-rules.md         # Cross-cutting C++ rules (UTF-8 paths, noexcept, lifetimes)
 │   ├── audit-remediation.md    # Status of every finding of the December 2026 code audit
@@ -172,6 +176,7 @@ GitFlux/
 │   │   │   ├── repositories/   # Repository registry & path resolution
 │   │   │   ├── groups/         # Group domain services
 │   │   │   ├── workspaces/     # Workspace domain services
+│   │   │   ├── layouts/        # Dock tree and panel geometry
 │   │   │   └── tasks/          # Background worker pool & cooperative task runner
 │   │   └── shared/             # Common domain primitives (StrongId, timestamps)
 │   ├── infrastructure/         # External adapters & system integrations
@@ -407,8 +412,7 @@ The codebase maintains rigorous automated test coverage divided into:
 - [x] **Phase 3: Branching, Merging & Remote Operations** (Branch manager, remotes, commit history log)
 - [x] **Phase 4: Stashing, Rebase & 3-Way Conflict Resolution** (Stash manager, rebase engine, hunk conflict resolver)
 - [x] **Phase 5: Performance, Watchers & Multi-Repo Automation** (Debounced FS watcher, worker pool, batch coordinator)
-- [ ] **Phase 6: Advanced Workspace Customization & Docking Layouts** (Draggable panel layouts, customizable context
-  actions)
+- [ ] **[Phase 6: Advanced Workspace Customization & Docking Layouts](docs/phase6-workspace-customization-docking-layouts.md)** (Draggable panel layouts, workspace presets, customizable context actions). Implementation and Linux checks complete. Windows and macOS checks pending in CI.
 - [ ] **Phase 7: AI-Assisted Commit & Review Workflows** (Local-first Ollama / OpenAI staged diff analysis)
 
 ---

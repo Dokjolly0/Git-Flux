@@ -392,6 +392,24 @@ namespace gf::settings::bl
         return put(keys::kDiffSidebarSide, onRight ? std::string_view("right") : std::string_view("left"));
     }
 
+    std::vector<ports::SettingEntry> SettingsService::diffEntries(const layouts::bo::DiffProfile& profile)
+    {
+        std::vector<ports::SettingEntry> result;
+        const auto add = [&](const std::string_view key, const std::string_view value)
+        {
+            result.emplace_back(std::string(key), std::string(value));
+        };
+        if (profile.mode) add(keys::kDiffDefaultViewMode, bo::toCode(*profile.mode));
+        if (profile.contextLines)
+            add(keys::kDiffDefaultContextLines, std::to_string(bo::clampDiffContextLines(*profile.contextLines)));
+        if (profile.wrapCode) add(keys::kDiffWrapCode, boolToString(*profile.wrapCode));
+        if (profile.wrapMarkdown) add(keys::kDiffWrapMarkdown, boolToString(*profile.wrapMarkdown));
+        if (profile.markdownPreview) add(keys::kDiffMarkdownPreview, boolToString(*profile.markdownPreview));
+        if (profile.svgPreview) add(keys::kDiffSvgPreview, boolToString(*profile.svgPreview));
+        if (profile.sidebarOnRight) add(keys::kDiffSidebarSide, *profile.sidebarOnRight ? "right" : "left");
+        return result;
+    }
+
     std::expected<void, SettingsServiceError> SettingsService::setMultiDigitTabNumbers(const bool enabled) const
     {
         return put(keys::kMultiDigitTabNumbers, boolToString(enabled));

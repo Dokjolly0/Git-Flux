@@ -194,6 +194,8 @@ TEST_CASE("TerminalDockPanel: Completion popup footer adapts when row 0 execute 
 
     // Moving to a parameter row switches footer back to completion hint
     QTest::keyClick(&window, Qt::Key_Down);
+    // TextEdit can notify again after layout even when the command did not change.
+    REQUIRE(QMetaObject::invokeMethod(cmdInput, "textChanged"));
     QCoreApplication::processEvents();
     CHECK(footerHint->property("text").toString().contains(QStringLiteral("complete")));
 

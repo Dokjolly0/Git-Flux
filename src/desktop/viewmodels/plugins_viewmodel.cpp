@@ -75,6 +75,7 @@ namespace gf::desktop
         bool hasSecretScanner = false;
         bool hasChangelog = false;
         bool hasCodeSearch = false;
+        bool hasHistoryRewriter = false;
 
         for (const auto& s : states)
         {
@@ -86,6 +87,7 @@ namespace gf::desktop
                 case PluginCapability::SecretScanner: hasSecretScanner = true; break;
                 case PluginCapability::ChangelogGenerator: hasChangelog = true; break;
                 case PluginCapability::CodeSearch: hasCodeSearch = true; break;
+                case PluginCapability::HistoryRewriter: hasHistoryRewriter = true; break;
                 }
             }
 
@@ -119,6 +121,17 @@ namespace gf::desktop
             item[QStringLiteral("isReady")] = s.isReady();
             item[QStringLiteral("hasPrebuilt")] = s.hasPrebuiltForCurrentPlatform;
             item[QStringLiteral("lastError")] = translateCoreMessage(s.lastError);
+            item[QStringLiteral("runtime")] = QString::fromLatin1(
+                plugins::bo::toCode(s.descriptor.runtime).data(),
+                static_cast<qsizetype>(plugins::bo::toCode(s.descriptor.runtime).size()));
+            item[QStringLiteral("minRuntimeVersion")] = QString::fromStdString(s.descriptor.minRuntimeVersion);
+            item[QStringLiteral("runtimeInterpreterPath")] = pathToQString(s.runtimeInterpreterPath);
+            item[QStringLiteral("runtimeVersion")] = QString::fromStdString(s.runtimeVersion);
+            {
+                const auto it = s.config.options.find(plugins::bl::PluginManagerService::kInterpreterPathOption);
+                item[QStringLiteral("interpreterPath")] =
+                    it != s.config.options.end() ? QString::fromStdString(it->second) : QString();
+            }
 
             if (s.descriptor.id == plugins::bo::kTokeiPluginId)
             {
@@ -146,6 +159,12 @@ namespace gf::desktop
                     static_cast<qsizetype>(plugins::bo::toCode(opts.scope).size()));
                 item[QStringLiteral("stripHeader")] = opts.stripHeader;
             }
+            else if (s.descriptor.id == plugins::bo::kGitFilterRepoPluginId)
+            {
+                const auto opts = PluginSettingsCodec::extractHistoryRewriteOptions(s.config);
+                item[QStringLiteral("backupDirectory")] = QString::fromStdString(opts.backupDirectory);
+                item[QStringLiteral("keepBackups")] = opts.keepBackups;
+            }
             else if (s.descriptor.id == plugins::bo::kRipgrepPluginId)
             {
                 const auto opts = PluginSettingsCodec::extractCodeSearchOptions(s.config);
@@ -162,6 +181,7 @@ namespace gf::desktop
         m_hasEnabledSecretScannerPlugin = hasSecretScanner;
         m_hasEnabledChangelogPlugin = hasChangelog;
         m_hasEnabledCodeSearchPlugin = hasCodeSearch;
+        m_hasEnabledHistoryRewriterPlugin = hasHistoryRewriter;
         emit pluginsChanged();
     }
 
@@ -415,6 +435,40 @@ namespace gf::desktop
         else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
         else clearFeedback();
 
+        refresh();
+    }
+
+    void PluginsViewModel::setInterpreterPath(const QString& pluginId, const QString& path)
+    {
+        const std::string trimmed = path.trimmed().toStdString();
+        if (!trimmed.empty() && !qStringToPath(path.trimmed()).is_absolute())
+        {
+            setFeedback(tr("The interpreter path must be absolute."), {});
+            return;
+        }
+        auto res = m_managerService.setPluginOption(
+            pluginId.toStdString(), plugins::bl::PluginManagerService::kInterpreterPathOption, trimmed);
+        if (!res) setFeedback(translateCoreMessage(res.error().message), {});
+        else clearFeedback();
+        refresh();
+    }
+
+    void PluginsViewModel::setHistoryRewriteOptions(const QString& backupDirectory, const int keepBackups)
+    {
+        const QString dir = backupDirectory.trimmed();
+        if (!dir.isEmpty() && !qStringToPath(dir).is_absolute())
+        {
+            setFeedback(tr("The backup folder must be an absolute path."), {});
+            return;
+        }
+        auto r1 = m_managerService.setPluginOption(plugins::bo::kGitFilterRepoPluginId,
+                                                   plugins::bl::option_keys::kFilterRepoBackupDirectory, dir.toStdString());
+        auto r2 = m_managerService.setPluginOption(plugins::bo::kGitFilterRepoPluginId,
+                                                   plugins::bl::option_keys::kFilterRepoKeepBackups,
+                                                   std::to_string(std::clamp(keepBackups, 0, 100)));
+        if (!r1) setFeedback(translateCoreMessage(r1.error().message), {});
+        else if (!r2) setFeedback(translateCoreMessage(r2.error().message), {});
+        else clearFeedback();
         refresh();
     }
 

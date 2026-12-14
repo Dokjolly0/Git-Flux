@@ -57,6 +57,7 @@ namespace gf::desktop
         Q_INVOKABLE bool apply(int index = 0, bool restoreIndex = false);
         Q_INVOKABLE bool drop(int index);
         Q_INVOKABLE bool clear();
+        Q_INVOKABLE bool runForCommit(const QString& actionId, const QString& sha);
 
         /// Test helper: processes events until no list read or operation is pending.
         bool waitForIdle(int timeoutMs = 10000);

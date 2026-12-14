@@ -2,6 +2,7 @@
 
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,6 +38,10 @@ namespace gf::settings::ports
 
         [[nodiscard]] virtual std::expected<std::vector<SettingEntry>, SettingsStoreError>
         getAll() = 0;
+
+        /// Insert or update every entry in one transaction: either all of them are stored or none.
+        [[nodiscard]] virtual std::expected<void, SettingsStoreError>
+        setMany(std::span<const SettingEntry> entries) = 0;
 
         /// Returns true when a value was removed.
         [[nodiscard]] virtual std::expected<bool, SettingsStoreError>

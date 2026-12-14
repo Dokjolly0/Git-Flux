@@ -82,6 +82,8 @@ namespace gf::desktop
 
         if (m_engine)
         {
+            const auto code = bo::toCode(language);
+            m_engine->setUiLanguage(QString::fromLatin1(code.data(), static_cast<qsizetype>(code.size())));
             m_engine->retranslate();
         }
     }

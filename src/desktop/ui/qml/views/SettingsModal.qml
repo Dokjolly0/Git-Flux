@@ -16,6 +16,7 @@ Dialog {
     property var settingsVm: null
     property var pluginsVm: null
     property int currentArea: 0
+    property string requestedMenuContext: "commit"
 
     readonly property var areas: [
         { id: "general", iconName: "settings", title: qsTr("General") },
@@ -23,7 +24,8 @@ Dialog {
         { id: "commits", iconName: "commit", title: qsTr("Commits") },
         { id: "terminal", iconName: "terminal", title: qsTr("Terminal") },
         { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
-        { id: "plugins", iconName: "grid", title: qsTr("Plugins") }
+        { id: "plugins", iconName: "grid", title: qsTr("Plugins") },
+        { id: "context-menus", iconName: "list", title: qsTr("Context menus") }
     ]
 
     // Opens the modal on an area ("general", "appearance", "commits", "terminal", "shortcuts", "plugins")
@@ -33,10 +35,16 @@ Dialog {
         root.open();
     }
 
+    function openContextMenu(context) {
+        requestedMenuContext = context;
+        openArea("context-menus");
+    }
+
     title: qsTr("Settings")
     modal: true
-    width: 760
-    height: 560
+    readonly property bool editingContextMenus: areas[currentArea]?.id === "context-menus"
+    width: editingContextMenus ? Math.min(1010, Overlay.overlay ? Overlay.overlay.width - 48 : 1010) : 760
+    height: editingContextMenus ? Math.min(630, Overlay.overlay ? Overlay.overlay.height - 26 : 630) : 560
     padding: 0
     anchors.centerIn: Overlay.overlay
 
@@ -76,6 +84,11 @@ Dialog {
     Component {
         id: pluginsPageComponent
         SettingsPluginsPage { pluginsVm: root.pluginsVm }
+    }
+
+    Component {
+        id: contextMenusPageComponent
+        SettingsContextMenusPage { requestedContext: root.requestedMenuContext }
     }
 
     contentItem: Loader {
@@ -141,7 +154,7 @@ Dialog {
                         Loader {
                             id: pageLoader
                             readonly property string areaId: root.areas[root.currentArea] ? root.areas[root.currentArea].id : ""
-                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins"
+                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins" || areaId === "context-menus"
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)
@@ -153,6 +166,7 @@ Dialog {
                                 case "terminal": return terminalPageComponent;
                                 case "shortcuts": return shortcutsPageComponent;
                                 case "plugins": return pluginsPageComponent;
+                                case "context-menus": return contextMenusPageComponent;
                                 default: return generalPageComponent;
                                 }
                             }

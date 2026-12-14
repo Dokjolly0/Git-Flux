@@ -29,6 +29,19 @@
 
 namespace gf::desktop
 {
+    namespace
+    {
+        // `pending`: the queued layout (object), null to remove it, undefined when only the tabs are written.
+        // The 6.2 `dockLayout` key is replaced by `layout` at the first layout write.
+        void mergeLayoutState(QJsonObject& custom, const QJsonValue& pending)
+        {
+            if (pending.isUndefined()) return;
+            custom.remove(QStringLiteral("dockLayout"));
+            if (pending.isNull()) custom.remove(QStringLiteral("layout"));
+            else custom.insert(QStringLiteral("layout"), pending);
+        }
+    }
+
     WorkspaceSessionViewModel::WorkspaceSessionViewModel(repositories::bl::RepositoryService& repoService,
                                                          workspaces::bl::WorkspaceService& workspaceService,
                                                          gf::git::bl::GitWorkingTreeService& statusService,
@@ -69,6 +82,16 @@ namespace gf::desktop
         m_sessionSaveTimer.setSingleShot(true);
         m_sessionSaveTimer.setInterval(300);
         connect(&m_sessionSaveTimer, &QTimer::timeout, this, &WorkspaceSessionViewModel::flushSessionState);
+        // A change of the shared dock is written by flushSessionState (flushGlobal) after the same delay.
+        connect(&m_dockLayout, &DockLayoutViewModel::layoutEdited, this, [this] { m_sessionSaveTimer.start(); });
+        connect(&m_layoutCoordinator, &LayoutCoordinator::workspaceLayoutChanged, this,
+                [this](const QString& workspaceId, const QJsonValue& layout)
+        {
+            m_pendingLayouts.insert(workspaceId, layout);
+            m_sessionSaveTimer.start();
+        });
+        connect(&m_layoutCoordinator, &LayoutCoordinator::saveRequested, this,
+                &WorkspaceSessionViewModel::flushSessionState);
         connect(this, &WorkspaceSessionViewModel::tabsChanged, this, &WorkspaceSessionViewModel::scheduleSessionSave);
         connect(this, &WorkspaceSessionViewModel::activeTabChanged,
                 this, &WorkspaceSessionViewModel::scheduleSessionSave);
@@ -116,6 +139,7 @@ namespace gf::desktop
 
     WorkspaceSessionViewModel::~WorkspaceSessionViewModel()
     {
+        if (m_sessionSaveTimer.isActive() || !m_pendingLayouts.isEmpty()) flushSessionState();
         // The watcher service outlives this view model: unregister (waits for a batch in flight) so its
         // thread never calls into a destroyed object
         if (m_watcherService)
@@ -444,7 +468,8 @@ namespace gf::desktop
             stateParts << tab.repoId;
         }
         const QString state = stateParts.join(QLatin1Char('|'));
-        if (state == m_lastSavedWorkspaceTabs)
+        const auto pending = m_pendingLayouts.value(m_currentWorkspaceId, QJsonValue(QJsonValue::Undefined));
+        if (state == m_lastSavedWorkspaceTabs && pending.isUndefined())
         {
             return;
         }
@@ -482,15 +507,16 @@ namespace gf::desktop
 
         // The members the workspace has now: when it is reopened, members added after this point open too
         QJsonObject custom = QJsonDocument::fromJson(QByteArray::fromStdString(session.customStateJson)).object();
-        QJsonArray knownMembers;
         if (const auto membersRes = m_workspaceService.resolveWorkspaceRepositories(wsId); membersRes)
         {
+            QJsonArray knownMembers;
             for (const auto& repo : *membersRes)
             {
                 knownMembers.append(QString::fromStdString(repo.id.value()));
             }
+            custom.insert(QStringLiteral("knownMemberIds"), knownMembers);
         }
-        custom.insert(QStringLiteral("knownMemberIds"), knownMembers);
+        mergeLayoutState(custom, pending);
         session.customStateJson = QJsonDocument(custom).toJson(QJsonDocument::Compact).toStdString();
 
         session.updatedAtUnixEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -499,6 +525,36 @@ namespace gf::desktop
         if (m_workspaceService.saveSession(session))
         {
             m_lastSavedWorkspaceTabs = state;
+            m_pendingLayouts.remove(m_currentWorkspaceId);
+        }
+    }
+
+    // A previous write can be retried after switching workspaces without changing that workspace's tabs.
+    void WorkspaceSessionViewModel::persistPendingLayouts()
+    {
+        for (auto it = m_pendingLayouts.begin(); it != m_pendingLayouts.end();)
+        {
+            if (it.key() == m_currentWorkspaceId && !m_tabs.empty())
+            {
+                ++it; // the regular session write above handles the active workspace
+                continue;
+            }
+            const auto saved = m_workspaceService.loadOrCreateSession(workspaces::bo::WorkspaceId{it.key().toStdString()});
+            if (saved)
+            {
+                auto session = *saved;
+                auto custom = QJsonDocument::fromJson(QByteArray::fromStdString(session.customStateJson)).object();
+                mergeLayoutState(custom, it.value());
+                session.customStateJson = QJsonDocument(custom).toJson(QJsonDocument::Compact).toStdString();
+                session.updatedAtUnixEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                if (m_workspaceService.saveSession(session))
+                {
+                    it = m_pendingLayouts.erase(it);
+                    continue;
+                }
+            }
+            ++it;
         }
     }
 
@@ -831,6 +887,7 @@ namespace gf::desktop
         if (m_settings == settings) return;
         if (m_settings) disconnect(m_settings, nullptr, this, nullptr);
         m_settings = settings;
+        m_layoutCoordinator.setSettings(settings);
         if (m_settings)
         {
             connect(m_settings, &SettingsViewModel::multiDigitTabNumbersChanged, this, [this](bool)
@@ -847,58 +904,8 @@ namespace gf::desktop
                 m_commitDiffViewer.setMaxDiffLines(lines);
             });
 
-            // Diff defaults: applied now and whenever the user changes them in the settings.
-            const auto applyDiffDefaults = [this](auto&& apply)
-            {
-                apply(m_diffViewer);
-                apply(m_commitDiffViewer);
-            };
-            const auto applyContext = [this, applyDiffDefaults]()
-            {
-                applyDiffDefaults([lines = m_settings->diffDefaultContextLines()](DiffViewModel& vm)
-                {
-                    vm.setDefaultContextLines(lines);
-                });
-            };
-            const auto applyViewMode = [this, applyDiffDefaults]()
-            {
-                applyDiffDefaults([mode = m_settings->diffDefaultViewMode()](DiffViewModel& vm)
-                {
-                    vm.setDefaultViewMode(mode);
-                });
-            };
-            const auto applyWrap = [this, applyDiffDefaults]()
-            {
-                applyDiffDefaults([code = m_settings->diffWrapCode(), md = m_settings->diffWrapMarkdown()](DiffViewModel& vm)
-                {
-                    vm.setDefaultWrap(code, md);
-                });
-            };
-            const auto applyMarkdownPreview = [this, applyDiffDefaults]()
-            {
-                applyDiffDefaults([on = m_settings->diffMarkdownPreview()](DiffViewModel& vm)
-                {
-                    vm.setDefaultMarkdownRendered(on);
-                });
-            };
-            const auto applySvgPreview = [this, applyDiffDefaults]()
-            {
-                applyDiffDefaults([on = m_settings->diffSvgPreview()](DiffViewModel& vm)
-                {
-                    vm.setDefaultRichPreviewRendered(on);
-                });
-            };
-            applyContext();
-            applyViewMode();
-            applyWrap();
-            applyMarkdownPreview();
-            applySvgPreview();
-            connect(m_settings, &SettingsViewModel::diffDefaultContextLinesChanged, this, applyContext);
-            connect(m_settings, &SettingsViewModel::diffDefaultViewModeChanged, this, applyViewMode);
-            connect(m_settings, &SettingsViewModel::diffWrapCodeChanged, this, applyWrap);
-            connect(m_settings, &SettingsViewModel::diffWrapMarkdownChanged, this, applyWrap);
-            connect(m_settings, &SettingsViewModel::diffMarkdownPreviewChanged, this, applyMarkdownPreview);
-            connect(m_settings, &SettingsViewModel::diffSvgPreviewChanged, this, applySvgPreview);
+            // Diff defaults: the effective profile of the session (settings and workspace overrides), pushed by
+            // the layout coordinator now and whenever one of its fields changes.
             AuthorAvatarHelper::setOnlineAvatarsEnabled(m_settings->onlineAvatarLookup());
             m_branchManager.commitHistory()->setOnlineAvatarLookup(m_settings->onlineAvatarLookup());
             connect(m_settings, &SettingsViewModel::onlineAvatarLookupChanged, this, [this](const bool on)
@@ -1014,7 +1021,9 @@ namespace gf::desktop
         }
 
         m_tabs.clear();
+        const bool leftWorkspace = !m_currentWorkspaceId.isEmpty();
         m_currentWorkspaceId.clear();
+        if (leftWorkspace) m_layoutCoordinator.setWorkspace({}, {}, {});
         m_preferredGroupOrder.clear();
         m_activeTabIndex = -1;
         if (!m_currentGroupName.isEmpty() || !m_currentGroupColor.isEmpty() || m_sessionKind != QStringLiteral("single"))

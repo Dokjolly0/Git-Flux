@@ -16,6 +16,7 @@ Rectangle {
     signal returnToHomeRequested()
     signal quickOpenRequested()
     signal settingsRequested()
+    signal layoutSettingsRequested()
 
     // Click on the "+" of a group chip: one missing member opens at once; several show the menu
     function openMissingMembers(groupId, members, anchorItem) {
@@ -712,6 +713,43 @@ Rectangle {
                     onClicked: tabBarRoot.quickOpenRequested()
                 }
             }
+        }
+
+        FluxActionButton {
+            id: layoutButton
+            objectName: "sessionLayoutButton"
+            Layout.preferredHeight: 30
+            iconName: "grid"
+            iconSize: 15
+            text: qsTr("Layout")
+            fontPixelSize: 11
+            horizontalPadding: 9
+            baseColor: tabBarRoot.theme.surface
+            baseBorderColor: tabBarRoot.theme.border
+            hoverBorderColor: tabBarRoot.theme.borderHighlight
+            textColor: tabBarRoot.theme.textSecondary
+            tooltipText: qsTr("Panel layout")
+            Accessible.name: tooltipText
+            onClicked: tabBarRoot.layoutSettingsRequested()
+        }
+
+        // A layout that could not be saved stays visible here once the layout dialog is closed.
+        FluxIconButton {
+            objectName: "sessionLayoutSaveError"
+            readonly property var coordinator: tabBarRoot.sessionVm ? tabBarRoot.sessionVm.layoutCoordinator : null
+            visible: Boolean(coordinator && coordinator.saveError)
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            Layout.alignment: Qt.AlignVCenter
+            theme: tabBarRoot.theme
+            iconName: "warning"
+            iconSize: 15
+            iconColor: tabBarRoot.theme.warning
+            cornerRadius: tabBarRoot.theme.radiusSm
+            tooltipText: coordinator && coordinator.saveError
+                ? qsTr("%1 Click to try again.").arg(coordinator.saveError) : ""
+            Accessible.name: tooltipText
+            onClicked: coordinator.retrySave()
         }
 
         // Settings

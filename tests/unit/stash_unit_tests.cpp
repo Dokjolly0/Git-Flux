@@ -459,3 +459,24 @@ TEST_CASE (
         CHECK(applyRes.error().kind == gf::git::ports::GitOpsError::Kind::MergeConflict);
     }
 }
+
+TEST_CASE("A context stash action resolves the selected SHA after stash indexes have changed", "[stash][context-actions]")
+{
+    using namespace gf::git;
+    MockStashGitOps ops;
+    bl::GitStashService service(ops);
+    const auto repo = std::filesystem::current_path();
+    ops.stashesToReturn = {{.index = 0, .commitSha = "new"}, {.index = 1, .commitSha = "selected"}};
+    REQUIRE(service.actOnCommit(repo, "selected", bl::StashAction::Apply));
+    CHECK(ops.lastApplyOptions.stashIndex == 1);
+
+    ops.stashesToReturn = {{.index = 0, .commitSha = "different"}};
+    const auto absent = service.actOnCommit(repo, "selected", bl::StashAction::Drop);
+    REQUIRE_FALSE(absent);
+    CHECK(absent.error().kind == ports::GitOpsError::Kind::StashNotFound);
+    CHECK_FALSE(ops.stashDropCalled);
+
+    ops.stashesToReturn = {{.index = 0, .commitSha = "selected"}, {.index = 1, .commitSha = "selected"}};
+    CHECK_FALSE(service.actOnCommit(repo, "selected", bl::StashAction::Drop));
+    CHECK_FALSE(ops.stashDropCalled);
+}

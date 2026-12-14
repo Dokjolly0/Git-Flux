@@ -111,3 +111,24 @@ TEST_CASE("Migration V5 creates app_settings and keeps existing data when upgrad
     REQUIRE(store.set("general.language", "it").has_value());
     REQUIRE(groupStore.getById(gf::groups::bo::GroupId("g1")).value().has_value());
 }
+
+TEST_CASE("SqliteSettingsStore setMany stores every entry or none", "[integration][sqlite][settings]")
+{
+    auto conn = createMigratedInMemoryDb();
+    SqliteSettingsStore store(conn);
+    REQUIRE(store.set("a.key", "old").has_value());
+
+    const std::vector<gf::settings::ports::SettingEntry> both{{"a.key", "new"}, {"b.key", "2"}};
+    REQUIRE(store.setMany(both).has_value());
+    CHECK(store.get("a.key").value().value() == "new");
+    CHECK(store.get("b.key").value().value() == "2");
+
+    // The last write fails: the earlier one in the same call is rolled back.
+    REQUIRE(conn.execute("CREATE TRIGGER reject_c BEFORE INSERT ON app_settings WHEN NEW.key = 'c.key' "
+                         "BEGIN SELECT RAISE(ABORT, 'rejected'); END;").has_value());
+    const std::vector<gf::settings::ports::SettingEntry> failing{{"a.key", "lost"}, {"c.key", "3"}};
+    REQUIRE_FALSE(store.setMany(failing).has_value());
+    CHECK(store.get("a.key").value().value() == "new");
+    CHECK_FALSE(store.get("c.key").value().has_value());
+    REQUIRE(store.set("d.key", "after").has_value()); // the connection is usable again
+}

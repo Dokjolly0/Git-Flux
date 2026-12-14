@@ -243,6 +243,33 @@ namespace gf::plugins::bl
             },
         };
         plugins_.push_back(std::move(ripgrep));
+
+        // 5. git-filter-repo — History analysis and rewriting (v2.47.0)
+        // A single Python 3 script: one platform-independent asset, pinned by SHA-256, run by the
+        // system's Python interpreter (never bundled).
+        bo::PluginDescriptor filterRepo;
+        filterRepo.id = std::string(bo::kGitFilterRepoPluginId);
+        filterRepo.displayName = "git-filter-repo";
+        filterRepo.summary = "Analyze repository history and rewrite it safely: remove files, strip large blobs, purge leaked secrets.";
+        filterRepo.homepageUrl = "https://github.com/newren/git-filter-repo";
+        filterRepo.license = "MIT";
+        filterRepo.origin = bo::PluginOrigin::Official;
+        filterRepo.capability = bo::PluginCapability::HistoryRewriter;
+        filterRepo.runtime = bo::PluginRuntime::Python3;
+        filterRepo.minRuntimeVersion = "3.6";
+        filterRepo.executableBaseName = "git-filter-repo";
+        filterRepo.latestVersion = "2.47.0";
+        filterRepo.releaseAssets = {
+            bo::PluginReleaseAsset{
+                .platform = bo::PlatformTarget::Any,
+                .downloadUrl = "https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo",
+                .sha256Hex = "67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94",
+                .archiveKind = bo::ArchiveKind::RawExecutable,
+                .binaryRelativePathInArchive = "",
+                .expectedSizeBytes = 210911ULL,
+            },
+        };
+        plugins_.push_back(std::move(filterRepo));
     }
 
     std::vector<bo::PluginDescriptor> OfficialPluginCatalog::listPlugins() const

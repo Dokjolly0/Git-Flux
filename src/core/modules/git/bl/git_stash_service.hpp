@@ -5,10 +5,13 @@
 
 #include <expected>
 #include <filesystem>
+#include <string_view>
 #include <vector>
 
 namespace gf::git::bl
 {
+    enum class StashAction { Apply, Pop, Drop };
+
     class GitStashService
     {
     public:
@@ -34,6 +37,10 @@ namespace gf::git::bl
         /// Drops a specific stash under per-repo lock.
         [[nodiscard]] std::expected<void, ports::GitOpsError>
         stashDrop(const std::filesystem::path& repoPath, std::size_t stashIndex = 0) const;
+
+        /// Resolves the selected commit to its current stash index under the repository write lock.
+        [[nodiscard]] std::expected<void, ports::GitOpsError>
+        actOnCommit(const std::filesystem::path& repoPath, std::string_view sha, StashAction action) const;
 
         /// Clears all stashes under per-repo lock.
         [[nodiscard]] std::expected<void, ports::GitOpsError>

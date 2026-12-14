@@ -10,6 +10,7 @@ Rectangle {
 
     required property FluxTheme theme
     property var terminalVm: null
+    property Item dockHost: null
     property bool isPagerOpen: false
     property string copiedFeedbackTarget: ""
     property color defaultTabAccent: theme.defaultTabAccent
@@ -36,6 +37,13 @@ Rectangle {
         anchors.leftMargin: 10
         anchors.rightMargin: 8
         spacing: 6
+
+        FluxDockGrip {
+            dockHost: headerBar.dockHost
+            panelId: "terminal"
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 26
+        }
 
         // CLI Badge
         Rectangle {
@@ -87,7 +95,8 @@ Rectangle {
             visible: Boolean(headerBar.terminalVm && headerBar.terminalVm.activeWorkingDir.length > 0)
             Layout.preferredHeight: 22
             Layout.minimumWidth: isCopied ? (cwdLabel.implicitWidth + 14) : 0
-            Layout.maximumWidth: 280
+            // Leave room for the active terminal tab and its controls in a side dock.
+            Layout.maximumWidth: Math.max(0, Math.min(280, headerBar.width - 440))
             implicitWidth: Math.min(280, cwdLabel.implicitWidth + 14)
             radius: headerBar.theme.radiusXs
             color: isCopied ? headerBar.theme.successBg : headerBar.theme.surface
@@ -218,6 +227,7 @@ Rectangle {
 
         // Maximize / Restore button
         FluxIconButton {
+            visible: !headerBar.dockHost || !headerBar.dockHost.tabbed
             Layout.preferredWidth: 24
             Layout.preferredHeight: 24
             iconName: (headerBar.terminalVm && headerBar.terminalVm.isMaximized) ? "restore" : "maximize"

@@ -67,6 +67,61 @@ HubCardShell {
     onDoubleClicked: if (repoCardRect.hubVm) repoCardRect.hubVm.openRepository(repoCardRect.id)
     onDragThresholdReached: repoCardRect.dragStarted(repoCardRect.id, repoCardRect.displayName)
 
+    function openActions() {
+        actionMenuLoader.active = true;
+        if (actionMenuLoader.item) actionMenuLoader.item.openForTarget();
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: repoCardRect.openActions()
+    }
+
+    Loader {
+        id: actionMenuLoader
+        active: false
+        sourceComponent: Item {
+            function openForTarget() { repoActions.openForTarget(); }
+            FluxContextMenu {
+                id: repoActions
+                contextId: "repository"
+                objectName: "repositoryActionMenu"
+                currentTarget: repoCardRect.visible && repoCardRect.hubVm ? repoCardRect.id : ""
+                definitions: ({
+                    "repository.open": {
+                        available: function() { return !repoCardRect.isMissing; },
+                        run: function() { repoCardRect.hubVm.openRepository(repoCardRect.id); }
+                    },
+                    "repository.reconnect": {
+                        available: function() { return repoCardRect.isMissing; },
+                        run: function() { repoCardRect.reconnectRequested(repoCardRect.id); }
+                    },
+                    "repository.fileManager": {
+                        available: function() { return !repoCardRect.isMissing; },
+                        run: function() { repoCardRect.hubVm.openInFileManager(repoCardRect.localPath); }
+                    },
+                    "repository.terminal": {
+                        available: function() { return !repoCardRect.isMissing; },
+                        run: function() { repoCardRect.hubVm.openInTerminal(repoCardRect.localPath); }
+                    },
+                    "repository.copyPath": {
+                        run: function() { repoCardRect.clipboard.copy(repoCardRect.localPath); }
+                    },
+                    "repository.rename": {
+                        run: function() { repoCardRect.renameRequested(repoCardRect.id, repoCardRect.displayName); }
+                    },
+                    "repository.addToGroup": {
+                        available: function() { return !repoCardRect.isMissing; },
+                        run: function() { repoCardRect.addToGroupRequested(repoCardRect.id, repoCardRect.displayName); }
+                    },
+                    "repository.remove": {
+                        run: function() { repoCardRect.hubVm.removeRepository(repoCardRect.id); }
+                    }
+                })
+            }
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
@@ -110,6 +165,14 @@ HubCardShell {
             iconName: "group"
             tooltipText: qsTr("Add to a group")
             onClicked: repoCardRect.addToGroupRequested(repoCardRect.id, repoCardRect.displayName)
+        }
+
+        HubCardIconButton {
+            id: actionsButton
+            iconName: "list"
+            tooltipText: qsTr("Repository actions")
+            Accessible.name: tooltipText
+            onClicked: repoCardRect.openActions()
         }
 
         HubCardIconButton {

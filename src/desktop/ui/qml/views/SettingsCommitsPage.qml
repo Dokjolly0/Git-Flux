@@ -9,6 +9,22 @@ ColumnLayout {
     readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
+    readonly property var layoutCoordinator: (typeof workspaceSessionVm !== "undefined" && workspaceSessionVm)
+        ? workspaceSessionVm.layoutCoordinator : null
+    readonly property var diffOverrides: layoutCoordinator ? layoutCoordinator.diffOverrides : []
+
+    function diffFieldLabel(field) {
+        switch (field) {
+        case "mode": return qsTr("view mode");
+        case "contextLines": return qsTr("context lines");
+        case "wrapCode": return qsTr("code wrapping");
+        case "wrapMarkdown": return qsTr("Markdown wrapping");
+        case "markdownPreview": return qsTr("Markdown preview");
+        case "svgPreview": return qsTr("SVG preview");
+        case "sidebarSide": return qsTr("sidebar position");
+        default: return field;
+        }
+    }
     property bool customLimitExpanded: false
 
     readonly property int currentMaxLines: page.settingsVm ? page.settingsVm.diffMaxLines : 5000
@@ -179,6 +195,30 @@ ColumnLayout {
             color: page.theme.textMuted
             font.pixelSize: page.theme.fontCaption
             wrapMode: Text.WordWrap
+        }
+
+        // A workspace that fixed some diff fields (Layout presets) keeps them: say so, and offer to drop them.
+        RowLayout {
+            objectName: "diffOverrideNotice"
+            Layout.fillWidth: true
+            visible: page.diffOverrides.length > 0
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: page.layoutCoordinator
+                    ? qsTr("The workspace %1 uses its own values for: %2.").arg(page.layoutCoordinator.targetName)
+                        .arg(page.diffOverrides.map(page.diffFieldLabel).join(", "))
+                    : ""
+                color: page.theme.warningText
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+            }
+            FluxActionButton {
+                objectName: "diffUseShared"
+                text: qsTr("Use shared diff values in this workspace")
+                Layout.preferredHeight: 30
+                onClicked: page.layoutCoordinator.resetSection("diff")
+            }
         }
 
         SettingsRow {

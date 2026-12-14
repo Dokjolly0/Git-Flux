@@ -97,6 +97,7 @@ MenuItem {
 
         Text {
             id: itemLabel
+            textFormat: Text.PlainText
             text: control.text
             font.pixelSize: control.font.pixelSize
             font.bold: control.font.bold

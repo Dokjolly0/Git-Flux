@@ -10,12 +10,70 @@ namespace gf::plugins::bl
     PluginManagerService::PluginManagerService(const ports::IPluginCatalogProvider& catalog,
                                                settings::ports::ISettingsStore& settingsStore,
                                                const ports::IExternalProcessRunner& processRunner,
-                                               const bo::PlatformTarget platformTarget) noexcept
+                                               const bo::PlatformTarget platformTarget,
+                                               const ports::IScriptRuntimeResolver* runtimeResolver) noexcept
         : catalog_(catalog)
         , settingsStore_(settingsStore)
         , processRunner_(processRunner)
         , platformTarget_(platformTarget)
+        , runtimeResolver_(runtimeResolver)
     {
+    }
+
+    bo::PluginLaunchSpec PluginManagerService::launchSpecFor(const bo::PluginState& state)
+    {
+        if (state.runtimeInterpreterPath.empty())
+        {
+            return bo::PluginLaunchSpec{.executable = state.resolvedBinaryPath, .prefixArguments = {}};
+        }
+        bo::PluginLaunchSpec spec{.executable = state.runtimeInterpreterPath,
+                                  .prefixArguments = state.runtimeInterpreterArguments};
+        spec.prefixArguments.push_back(core::pathToUtf8(state.resolvedBinaryPath));
+        return spec;
+    }
+
+    void PluginManagerService::resolveRuntime(bo::PluginState& state) const
+    {
+        if (state.descriptor.runtime == bo::PluginRuntime::Native || !state.isReady())
+        {
+            return;
+        }
+        // A native launcher (e.g. the `git-filter-repo.exe` pip creates on Windows) runs on its own.
+        if (core::toLowerAscii(core::pathToUtf8(state.resolvedBinaryPath.extension())) == ".exe")
+        {
+            return;
+        }
+
+        const auto markMissing = [&state](std::string message)
+        {
+            state.status = bo::PluginInstallStatus::MissingRuntime;
+            state.lastError = std::move(message);
+        };
+        if (runtimeResolver_ == nullptr)
+        {
+            markMissing("No interpreter resolver is available for this plugin runtime.");
+            return;
+        }
+
+        std::filesystem::path customInterpreter;
+        if (const auto it = state.config.options.find(kInterpreterPathOption); it != state.config.options.end())
+        {
+            if (const std::string_view trimmed = core::trim(it->second); !trimmed.empty())
+            {
+                customInterpreter = core::utf8ToPath(trimmed);
+            }
+        }
+
+        auto runtime = runtimeResolver_->resolve(state.descriptor.runtime, state.descriptor.minRuntimeVersion,
+                                                 customInterpreter);
+        if (!runtime)
+        {
+            markMissing(runtime.error().message);
+            return;
+        }
+        state.runtimeInterpreterPath = std::move(runtime->interpreter);
+        state.runtimeInterpreterArguments = std::move(runtime->interpreterArguments);
+        state.runtimeVersion = std::move(runtime->version);
     }
 
     bool PluginManagerService::isExistingRegularFile(const std::filesystem::path& path) noexcept
@@ -141,6 +199,7 @@ namespace gf::plugins::bl
         }
         }
 
+        resolveRuntime(state);
         return state;
     }
 

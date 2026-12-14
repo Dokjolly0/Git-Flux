@@ -1,15 +1,23 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/plugins/bl/code_stats_service.hpp"
+#include "core/modules/plugins/bl/official_plugin_catalog.hpp"
+#include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "core/modules/plugins/bl/tokei_code_stats_adapter.hpp"
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/theme/theme_palette.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/code_stats_viewmodel.hpp"
+#include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/fake_settings_store.hpp"
 #include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <QSignalSpy>
+#include <QVariantList>
 
 #include <QPointer>
 #include <QQmlApplicationEngine>
@@ -19,7 +27,10 @@
 #include <QQuickWindow>
 #include <QTest>
 
+#include <cmath>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -171,7 +182,7 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
          {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))}}));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
-    CHECK(modal->property("areas").toList().size() == 6);
+    CHECK(modal->property("areas").toList().size() == 7);
 }
 
 TEST_CASE("Settings Terminal page turns history saving off and changes the limit", "[unit][settings][qml]")
@@ -351,6 +362,8 @@ TEST_CASE("All official plugin modals load cleanly with their ViewModels", "[uni
     verifyModal("CodeStatsModal.qml", QStringLiteral("codeStatsVm"), &fx.bootstrap.codeStatsViewModel());
     verifyModal("SecretScanModal.qml", QStringLiteral("secretScanVm"), &fx.bootstrap.secretScanViewModel());
     verifyModal("CodeSearchModal.qml", QStringLiteral("codeSearchVm"), &fx.bootstrap.codeSearchViewModel());
+    verifyModal("HistoryRewriteModal.qml", QStringLiteral("historyRewriteVm"),
+                &fx.bootstrap.historyRewriteViewModel());
 
     // ChangelogModal uses a virtualized ListView (changelogListView) for large Markdown changelogs
     {
@@ -762,4 +775,344 @@ TEST_CASE("The shortcut cheat sheet lists the keys and leads to their settings",
     CHECK_FALSE(sheet->property("visible").toBool());
     CHECK(modal->property("visible").toBool());
     CHECK(modal->property("currentArea").toInt() == 4); // shortcuts
+}
+
+TEST_CASE("HistoryRewriteModal picks paths from the history and opens the review", "[unit][plugins][qml][history]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto repo = std::filesystem::temp_directory_path() / "gf_history_modal_qml_test";
+    std::filesystem::remove_all(repo);
+    std::filesystem::create_directories(repo / "logs");
+    std::ofstream(repo / "logs" / "a.log") << "a\n";
+    std::ofstream(repo / "logs" / "b.log") << "b\n";
+    std::ofstream(repo / "secret.env") << "TOKEN=1\n";
+    std::ofstream(repo / "README.md") << "readme\n";
+    const std::string git = "git -C \"" + repo.string() + "\" -c user.name=T -c user.email=t@x -c commit.gpgsign=false ";
+    REQUIRE(std::system((git + "init -q -b main").c_str()) == 0);
+    REQUIRE(std::system((git + "add -A").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m one").c_str()) == 0);
+
+    auto& vm = fx.bootstrap.historyRewriteViewModel();
+    const QString path = QString::fromStdString((qmlViewsDir() / "HistoryRewriteModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    // In the workspace the modal lives in a Loader, a 0x0 item: it must still be centred in the window.
+    QQuickItem loaderLike(fx.window.contentItem());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("historyRewriteVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(&loaderLike))}}));
+    REQUIRE(modal != nullptr);
+
+    QMetaObject::invokeMethod(modal.get(), "openForRepository", Q_ARG(QVariant, QString::fromStdString(repo.string())),
+                              Q_ARG(QVariant, QStringLiteral("gf_history_modal_qml_test")));
+    // The inventory is read on open.
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasInventory() && !vm.isBusy(); }, 10000));
+
+    const double dialogWidth = modal->property("width").toDouble();
+    const double dialogHeight = modal->property("height").toDouble();
+    CHECK(dialogWidth == 1080.0);
+    CHECK(dialogHeight == 720.0);
+    auto* popupItem = qvariant_cast<QQuickItem*>(modal->property("contentItem"));
+    REQUIRE(popupItem != nullptr);
+    const QPointF topLeft = popupItem->parentItem()->mapToScene(QPointF(0, 0));
+    CHECK(std::abs(topLeft.x() - (fx.window.width() - dialogWidth) / 2) < 2.0);
+    CHECK(std::abs(topLeft.y() - (fx.window.height() - dialogHeight) / 2) < 2.0);
+
+    QQuickItem* list = nullptr;
+    QQuickItem* row = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        list = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyPathList"));
+        if (list == nullptr || !list->isVisible()) return false;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        return row != nullptr && row->width() > 0;
+    }));
+    CHECK(list->property("count").toInt() == 5); // logs/, logs/a.log, logs/b.log, README.md, secret.env (case-insensitive)
+
+    // Clicking the "logs" folder puts it in the plan.
+    const QPointF center = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, center.toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasPlan(); }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/")});
+    auto* nav = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNav_files"));
+    REQUIRE(nav != nullptr);
+    // The badge counts files, not entries: the folder holds two.
+    CHECK(nav->property("badgeText").toString() == QStringLiteral("2"));
+
+    // In the tree, a double click opens a folder and leaves the selection as it was.
+    vm.pathModel()->setViewMode(QStringLiteral("tree"));
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        return row != nullptr && list->property("count").toInt() == 3;
+    }));
+    QTest::mouseDClick(&fx.window, Qt::LeftButton, {}, row->mapToScene(QPointF(row->width() / 2, row->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return list->property("count").toInt() == 5; }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("logs/")});
+    CHECK(vm.pathModel()->selectedPaths() == QStringList{QStringLiteral("logs/")});
+
+    // Review runs the preflight checks.
+    auto* next = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("historyRewriteNextButton"));
+    REQUIRE(next != nullptr);
+    QMetaObject::invokeMethod(next, "clicked");
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.page() == QStringLiteral("review") && vm.hasPreflight(); }, 10000));
+    CHECK(vm.canRewrite());
+
+    modal.reset();
+    std::filesystem::remove_all(repo);
+}
+
+TEST_CASE("HistoryRewriteModal filters paths, applies presets and picks large files", "[unit][plugins][qml][history]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto repo = std::filesystem::temp_directory_path() / "gf_history_modal_filters_qml_test";
+    std::filesystem::remove_all(repo);
+    std::filesystem::create_directories(repo / "app" / "__pycache__");
+    std::ofstream(repo / "app" / "main.py") << "print()\n";
+    std::ofstream(repo / "app" / "__pycache__" / "main.pyc") << "x\n";
+    {
+        std::ofstream big(repo / "big.bin", std::ios::binary);
+        for (int i = 0; i < 20000; ++i) big << static_cast<char>((i * 7919) % 251) << static_cast<char>(i % 13);
+    }
+    std::ofstream(repo / "README.md") << "readme\n";
+    const std::string git = "git -C \"" + repo.string() + "\" -c user.name=T -c user.email=t@x -c commit.gpgsign=false ";
+    REQUIRE(std::system((git + "init -q -b main").c_str()) == 0);
+    REQUIRE(std::system((git + "add -A").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m one").c_str()) == 0);
+    REQUIRE(std::system((git + "rm -q -r app/__pycache__ big.bin").c_str()) == 0);
+    REQUIRE(std::system((git + "commit -q -m two").c_str()) == 0);
+
+    auto& vm = fx.bootstrap.historyRewriteViewModel();
+    const QString path = QString::fromStdString((qmlViewsDir() / "HistoryRewriteModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("historyRewriteVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+    QMetaObject::invokeMethod(modal.get(), "openForRepository", Q_ARG(QVariant, QString::fromStdString(repo.string())),
+                              Q_ARG(QVariant, QStringLiteral("gf_history_modal_filters_qml_test")));
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasInventory() && !vm.isBusy(); }, 10000));
+    auto* content = fx.window.contentItem();
+    const auto find = [content](const char* name) { return gf::tests::findItemByName(content, QString::fromUtf8(name)); };
+    const auto click = [](QQuickItem* item) { QMetaObject::invokeMethod(item, "clicked"); };
+
+    // A folder still in HEAD tells how many of its files are gone.
+    auto* paths = vm.pathModel();
+    paths->setViewMode(QStringLiteral("tree"));
+    QQuickItem* info = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        info = find("historyPathFolderInfo");
+        return info != nullptr && info->isVisible();
+    }));
+    CHECK(info->property("text").toString().startsWith(QStringLiteral("2 files, 1 deleted")));
+
+    // Only what is gone from HEAD, then select all of it: the plan follows.
+    paths->setStatusFilter(QStringLiteral("historyOnly"));
+    auto* shown = find("historyPathVisibleCount");
+    REQUIRE(shown != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return shown->isVisible(); }));
+    CHECK(shown->property("text").toString() == QStringLiteral("2 of 4 files shown"));
+    auto* selectShown = find("historyPathSelectVisible");
+    REQUIRE(selectShown != nullptr);
+    click(selectShown);
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList()
+          == QStringList({QStringLiteral("app/__pycache__/"), QStringLiteral("big.bin")}));
+    auto* clearFilters = find("historyPathClearFilters");
+    REQUIRE(clearFilters != nullptr);
+    CHECK(clearFilters->isVisible());
+    click(clearFilters);
+    CHECK_FALSE(paths->filtersActive());
+    paths->clearSelection();
+    QMetaObject::invokeMethod(modal.get(), "applyFiles");
+    CHECK_FALSE(vm.hasPlan());
+
+    // Presets: the popup counts what they match; Add puts it in the plan.
+    auto* presetsButton = find("historyRewritePresetsButton");
+    REQUIRE(presetsButton != nullptr);
+    click(presetsButton);
+    auto* addPython = static_cast<QQuickItem*>(nullptr);
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        addPython = find("historyPresetAdd_python");
+        return addPython != nullptr && addPython->isEnabled();
+    }));
+    click(addPython);
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("app/__pycache__/")});
+    // The popup stays open to add more presets; Escape closes it, not the modal.
+    auto* presetsPopup = modal->findChild<QObject*>(QStringLiteral("historyPresetsPopup"));
+    REQUIRE(presetsPopup != nullptr);
+    QTest::keyClick(&fx.window, Qt::Key_Escape);
+    // Closed once its exit transition is over: until then it still takes the clicks.
+    REQUIRE(gf::tests::waitUntil([&]() { return !presetsPopup->property("visible").toBool(); }));
+    CHECK(modal->property("visible").toBool());
+    paths->clearSelection();
+    QMetaObject::invokeMethod(modal.get(), "applyFiles");
+
+    // Large files: a checked file joins the selection of Files and Folders; the size limit is its own choice.
+    modal->setProperty("section", QStringLiteral("large"));
+    vm.largeFileModel()->setMinBlobBytes(1000);
+    auto* largePicker = find("historyRewriteLargePicker");
+    REQUIRE(largePicker != nullptr);
+    QQuickItem* largeList = nullptr;
+    QQuickItem* largeRow = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        largeList = gf::tests::findItemByName(largePicker, QStringLiteral("historyPathList"));
+        if (largeList == nullptr || !largeList->isVisible()) return false;
+        QMetaObject::invokeMethod(largeList, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, largeRow), Q_ARG(int, 0));
+        return largeRow != nullptr && largeRow->width() > 0;
+    }));
+    // The section has just been switched: click once the layout has settled.
+    QPointF lastPosition(-1, -1);
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        const QPointF position = largeRow->mapToScene(QPointF(0, 0));
+        const bool settled = position == lastPosition;
+        lastPosition = position;
+        if (!settled) QTest::qWait(50);
+        return settled;
+    }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, largeRow->mapToScene(QPointF(largeRow->width() / 2, largeRow->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasPlan(); }));
+    CHECK(vm.planState().value(QStringLiteral("paths")).toStringList() == QStringList{QStringLiteral("big.bin")});
+    CHECK_FALSE(vm.planState().contains(QStringLiteral("stripBytes")));
+
+    auto* sizeField = find("historyRewriteSizeField");
+    auto* stripCheck = find("historyRewriteStripCheck");
+    REQUIRE(sizeField != nullptr);
+    REQUIRE(stripCheck != nullptr);
+    sizeField->setProperty("text", QStringLiteral("1K"));
+    REQUIRE(gf::tests::waitUntil([&]() { return stripCheck->isEnabled(); }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, stripCheck->mapToScene(QPointF(10, stripCheck->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.planState().value(QStringLiteral("stripBytes")).toLongLong() == 1024; }));
+    QTest::mouseClick(&fx.window, Qt::LeftButton, {}, stripCheck->mapToScene(QPointF(10, stripCheck->height() / 2)).toPoint());
+    REQUIRE(gf::tests::waitUntil([&]() { return !vm.planState().contains(QStringLiteral("stripBytes")); }));
+
+    modal.reset();
+    std::filesystem::remove_all(repo);
+}
+
+namespace
+{
+    /// Answers every Tokei run with the same report.
+    class TokeiReportRunner final : public gf::plugins::ports::IExternalProcessRunner
+    {
+    public:
+        std::expected<gf::plugins::ports::ExternalProcessResult, gf::plugins::ports::ExternalProcessError>
+        run(const gf::plugins::ports::ExternalProcessRequest& request, std::stop_token) override
+        {
+            if (request.arguments.size() == 1 && request.arguments[0] == "--version")
+            {
+                return gf::plugins::ports::ExternalProcessResult{0, "tokei 13.0.0\n", "", 1};
+            }
+            return gf::plugins::ports::ExternalProcessResult{0, R"({
+                "C++": {"blanks": 1, "code": 90, "comments": 9, "reports": [
+                    {"name": "./src/a.cpp", "stats": {"blanks": 1, "code": 60, "comments": 6, "blobs": {}}},
+                    {"name": "./src/b.cpp", "stats": {"blanks": 0, "code": 30, "comments": 3, "blobs": {}}}]},
+                "QML": {"blanks": 0, "code": 10, "comments": 0, "reports": [
+                    {"name": "./ui/Main.qml", "stats": {"blanks": 0, "code": 10, "comments": 0, "blobs": {}}}]}
+            })", "", 5};
+        }
+
+        std::optional<std::filesystem::path> findExecutableInPath(std::string_view) const override
+        {
+            return std::nullopt;
+        }
+    };
+} // namespace
+
+TEST_CASE("CodeStatsModal switches views and edits the repository's exclusions", "[unit][plugins][qml][codestats]")
+{
+    using namespace gf::plugins;
+    SettingsUiFixture fx;
+    fx.window.resize(1280, 860);
+
+    const auto root = std::filesystem::temp_directory_path() / "gf_code_stats_modal_qml_test";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "repo");
+    std::ofstream(root / "tokei") << "bin";
+
+    bl::OfficialPluginCatalog catalog;
+    gf::tests::FakeSettingsStore store;
+    TokeiReportRunner runner;
+    bl::PluginManagerService manager(catalog, store, runner, bo::PlatformTarget::LinuxX64);
+    REQUIRE(manager.recordManagedInstall(bo::kTokeiPluginId, "13.0.0", root / "tokei").has_value());
+    bl::TokeiCodeStatsAdapter adapter(runner);
+    bl::CodeStatsService service(manager, {&adapter});
+    gf::desktop::CodeStatsViewModel vm(service);
+
+    const QString path = QString::fromStdString((qmlViewsDir() / "CodeStatsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO(component.errorString().toStdString());
+    REQUIRE(component.isReady());
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("codeStatsVm"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    QMetaObject::invokeMethod(modal.get(), "openForRepository",
+                              Q_ARG(QVariant, QString::fromStdString((root / "repo").string())),
+                              Q_ARG(QVariant, QStringLiteral("Repo")));
+    REQUIRE(gf::tests::waitUntil([&]() { return vm.hasReport() && !vm.isAnalyzing(); }, 5000));
+
+    QQuickItem* languages = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        languages = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsLanguageList"));
+        return languages != nullptr && languages->isVisible() && languages->property("count").toInt() == 2;
+    }));
+    auto* banner = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsExclusionBanner"));
+    REQUIRE(banner != nullptr);
+    CHECK(banner->isVisible());
+
+    // The folder view lists the top folders; the language list hides.
+    vm.setViewMode(QStringLiteral("folders"));
+    QQuickItem* pathList = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]()
+    {
+        pathList = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPathList"));
+        return pathList != nullptr && pathList->isVisible() && pathList->property("count").toInt() == 2;
+    }));
+    CHECK_FALSE(languages->isVisible());
+
+    // The exclusions panel adds a pattern of the repository, shown as a chip.
+    auto* manage = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsManageExclusions"));
+    REQUIRE(manage != nullptr);
+    QMetaObject::invokeMethod(manage, "clicked");
+    auto* panel = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsExclusionsPanel"));
+    REQUIRE(panel != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return modal->property("exclusionsOpen").toBool() && panel->isVisible(); }));
+
+    auto* field = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPatternField"));
+    auto* add = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsAddPattern"));
+    REQUIRE(field != nullptr);
+    REQUIRE(add != nullptr);
+    field->setProperty("text", QStringLiteral("/ui/"));
+    QMetaObject::invokeMethod(add, "clicked");
+    CHECK(vm.repositoryExcludePatterns() == QStringList{QStringLiteral("/ui/")});
+    CHECK(field->property("text").toString().isEmpty());
+
+    auto* chips = gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("codeStatsPatternChipRepeater"));
+    REQUIRE(chips != nullptr);
+    REQUIRE(gf::tests::waitUntil([&]() { return chips->property("count").toInt() == 1; }));
+
+    auto* exclusionsButton = findItemByObjectName(modal->property("footer").value<QQuickItem*>(),
+                                                  QStringLiteral("codeStatsExclusionsButton"));
+    REQUIRE(exclusionsButton != nullptr);
+    CHECK(exclusionsButton->property("text").toString().contains(QStringLiteral("1")));
+
+    // The change runs Tokei again after the pause and the report stays on screen meanwhile.
+    REQUIRE(gf::tests::waitUntil([&]() { return !vm.reanalysisPending() && !vm.isAnalyzing(); }, 5000));
+    CHECK(vm.hasReport());
+
+    modal.reset();
+    std::filesystem::remove_all(root);
 }

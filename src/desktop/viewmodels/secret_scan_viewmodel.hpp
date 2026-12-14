@@ -9,6 +9,7 @@
 #include <QVariantList>
 
 #include <atomic>
+#include <functional>
 #include <cstdint>
 #include <optional>
 #include <thread>
@@ -40,8 +41,14 @@ namespace gf::desktop
         Q_PROPERTY(QVariantList findings READ findings NOTIFY viewDataChanged)
         Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
         Q_PROPERTY(bool missingBinaryError READ missingBinaryError NOTIFY stateChanged)
+        /// A History Cleanup handler is connected: findings can be purged from history.
+        Q_PROPERTY(bool canCleanHistory READ canCleanHistory CONSTANT)
 
     public:
+        /// Hands a finding to History Cleanup: the file to remove, or the raw secret to replace (in memory only).
+        using HistoryCleanupHandler = std::function<bool(const QString& repoPath, const QString& repoName,
+                                                         const QString& filePath, const std::string& rawSecret)>;
+
         explicit SecretScanViewModel(plugins::bl::SecretScanService& secretScanService, QObject* parent = nullptr);
         ~SecretScanViewModel() override;
 
@@ -65,6 +72,12 @@ namespace gf::desktop
         [[nodiscard]] QVariantList findings() const { return m_findings; }
         [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
         [[nodiscard]] bool missingBinaryError() const noexcept { return m_missingBinaryError; }
+        [[nodiscard]] bool canCleanHistory() const noexcept { return static_cast<bool>(m_historyCleanupHandler); }
+        void setHistoryCleanupHandler(HistoryCleanupHandler handler) { m_historyCleanupHandler = std::move(handler); }
+
+        /// Sends finding `findingIndex` (the row's "findingIndex") to History Cleanup: `replaceSecret` replaces
+        /// only the secret everywhere in history (needs a scan without redaction), else the whole file is removed.
+        Q_INVOKABLE bool sendFindingToHistoryCleanup(int findingIndex, bool replaceSecret);
 
         /// Selects the target repository without launching a scan automatically.
         Q_INVOKABLE void prepareRepository(const QString& repoPath, const QString& repoName);
@@ -113,6 +126,9 @@ namespace gf::desktop
         bool m_missingBinaryError = false;
 
         std::optional<plugins::bo::SecretScanReport> m_report;
+        /// The report was produced with redaction on: it holds no raw secret.
+        bool m_reportRedacted = true;
+        HistoryCleanupHandler m_historyCleanupHandler;
         QVariantList m_findings;
 
         QTimer m_elapsedTimer;

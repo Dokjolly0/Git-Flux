@@ -5,6 +5,7 @@
 #include <expected>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +20,7 @@ namespace gf::tests
 
         std::map<std::string, std::string, std::less<>> data;
         bool failing = false;
+        std::string failKey; // setMany fails (and stores nothing) when it contains this key
 
         std::expected<std::optional<std::string>, Err> get(const std::string_view key) override
         {
@@ -32,6 +34,15 @@ namespace gf::tests
         {
             if (failing) return std::unexpected(Err{.message = "boom"});
             data[std::string(key)] = std::string(value);
+            return {};
+        }
+
+        std::expected<void, Err> setMany(const std::span<const gf::settings::ports::SettingEntry> entries) override
+        {
+            if (failing) return std::unexpected(Err{.message = "boom"});
+            for (const auto& entry : entries)
+                if (!failKey.empty() && entry.first == failKey) return std::unexpected(Err{.message = "boom"});
+            for (const auto& [key, value] : entries) data[key] = value;
             return {};
         }
 

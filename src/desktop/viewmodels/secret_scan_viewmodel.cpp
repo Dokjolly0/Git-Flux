@@ -108,7 +108,8 @@ namespace gf::desktop
         const std::uint64_t gen = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
         QPointer<SecretScanViewModel> self(this);
 
-        m_workerThread = std::jthread([this, self, fsRepoPath, opts, gen](std::stop_token stopToken)
+        const bool redacted = opts.redactSecrets;
+        m_workerThread = std::jthread([this, self, fsRepoPath, opts, gen, redacted](std::stop_token stopToken)
         {
             auto onProgress = [self, gen](const plugins::bo::SecretScanProgress& progress)
             {
@@ -136,9 +137,10 @@ namespace gf::desktop
 
             QMetaObject::invokeMethod(
                 self,
-                [self, gen, result = std::move(result)]() mutable
+                [self, gen, redacted, result = std::move(result)]() mutable
                 {
                     if (!self || self->m_generation.load(std::memory_order_acquire) != gen) return;
+                    self->m_reportRedacted = redacted;
                     self->m_elapsedTimer.stop();
                     self->m_isScanning = false;
                     self->m_liveElapsedMs = self->m_scanClock.elapsed();
@@ -277,8 +279,10 @@ namespace gf::desktop
         }
 
         const QString filterLower = m_filterText.trimmed().toLower();
+        int findingIndex = -1;
         for (const auto& f : m_report->findings)
         {
+            ++findingIndex;
             const QString ruleId = QString::fromStdString(f.ruleId);
             const QString desc = QString::fromStdString(f.description);
             const QString file = QString::fromStdString(f.file);
@@ -300,6 +304,10 @@ namespace gf::desktop
             row[QStringLiteral("author")] = QString::fromStdString(f.author);
             row[QStringLiteral("date")] = QString::fromStdString(f.date);
             row[QStringLiteral("entropy")] = f.entropy;
+            row[QStringLiteral("findingIndex")] = findingIndex;
+            // Single-line raw secrets only: filter-repo replaces text line by line.
+            row[QStringLiteral("secretReplaceable")] = !m_reportRedacted && !f.secretPreview.empty()
+                && f.secretPreview.find_first_of("\r\n") == std::string::npos;
             m_findings.append(std::move(row));
         }
 
@@ -312,5 +320,28 @@ namespace gf::desktop
         const std::string md =
             plugins::bl::SecretScanService::formatReportAsMarkdown(*m_report, m_repositoryName.toStdString());
         return copyTextToClipboard(QString::fromStdString(md));
+    }
+
+    bool SecretScanViewModel::sendFindingToHistoryCleanup(const int findingIndex, const bool replaceSecret)
+    {
+        if (!m_historyCleanupHandler || !m_report || findingIndex < 0
+            || static_cast<std::size_t>(findingIndex) >= m_report->findings.size())
+        {
+            return false;
+        }
+        const auto& finding = m_report->findings[static_cast<std::size_t>(findingIndex)];
+        if (replaceSecret)
+        {
+            if (m_reportRedacted || finding.secretPreview.empty()
+                || finding.secretPreview.find_first_of("\r\n") != std::string::npos)
+            {
+                m_errorMessage = tr("Scan again with secret redaction off to replace only the secret, or remove the whole file.");
+                emit stateChanged();
+                return false;
+            }
+            return m_historyCleanupHandler(m_repositoryPath, m_repositoryName, {}, finding.secretPreview);
+        }
+        if (finding.file.empty()) return false;
+        return m_historyCleanupHandler(m_repositoryPath, m_repositoryName, QString::fromStdString(finding.file), {});
     }
 } // namespace gf::desktop

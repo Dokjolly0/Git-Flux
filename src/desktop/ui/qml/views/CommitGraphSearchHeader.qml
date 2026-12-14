@@ -8,6 +8,7 @@ ColumnLayout {
     id: searchHeader
 
     required property FluxTheme theme
+    property Item dockHost: null
     property var branchManager: null
     property bool isMultiSelectMode: false
 
@@ -57,6 +58,13 @@ ColumnLayout {
             anchors.rightMargin: 12
             spacing: 8
             z: 1
+
+            FluxDockGrip {
+                dockHost: searchHeader.dockHost
+                panelId: "graph"
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 26
+            }
 
             FluxIcon {
                 theme: searchHeader.theme

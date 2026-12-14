@@ -10,6 +10,7 @@ Rectangle {
     readonly property FluxClipboard clipboard: FluxClipboard {}
     color: theme.canvas
 
+    property Item dockHost: null
     property var sessionVm: null
     property var diffViewer: (sessionVm && sessionVm.diffViewer) ? sessionVm.diffViewer : null
     property bool showBackButton: false
@@ -377,6 +378,7 @@ Rectangle {
         // DIFF VIEWER HEADER
         // ==========================================
         DiffToolbar {
+            dockHost: root.dockHost
             Layout.fillWidth: true
             diffViewer: root.diffViewer
             showBackButton: root.showBackButton

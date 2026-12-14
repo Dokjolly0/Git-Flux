@@ -19,6 +19,8 @@ BUILD_DATE=$(date +%s)
 # The system libraries the bundle links to (everything else is in /opt/git-flux/lib), by Arch package.
 # openssl-3, not openssl: Arch's openssl is already 4.x, and Qt 6.12 uses OpenSSL 3
 DEPENDS=(glibc gcc-libs zlib fontconfig freetype2 libglvnd libx11 libxcb wayland e2fsprogs libgpg-error openssl-3 git)
+# The git-filter-repo plugin (History Cleanup) is a Python 3 script; Python is never bundled
+OPTDEPENDS=("python: History Cleanup (git-filter-repo plugin)")
 
 {
     echo "pkgname = ${PKG_NAME}"
@@ -32,6 +34,7 @@ DEPENDS=(glibc gcc-libs zlib fontconfig freetype2 libglvnd libx11 libxcb wayland
     echo "arch = ${ARCH}"
     echo "license = ${PKG_LICENSE}"
     for dep in "${DEPENDS[@]}"; do echo "depend = ${dep}"; done
+    for dep in "${OPTDEPENDS[@]}"; do echo "optdepend = ${dep}"; done
 } > "${ROOT}/.PKGINFO"
 
 (cd "${ROOT}" && tar --zstd --owner=0 --group=0 -cf "${OUTPUT}" .PKGINFO opt usr)

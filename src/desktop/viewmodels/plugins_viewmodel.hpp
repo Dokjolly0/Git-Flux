@@ -22,6 +22,7 @@ namespace gf::desktop
         Q_PROPERTY(bool hasEnabledSecretScannerPlugin READ hasEnabledSecretScannerPlugin NOTIFY pluginsChanged)
         Q_PROPERTY(bool hasEnabledChangelogPlugin READ hasEnabledChangelogPlugin NOTIFY pluginsChanged)
         Q_PROPERTY(bool hasEnabledCodeSearchPlugin READ hasEnabledCodeSearchPlugin NOTIFY pluginsChanged)
+        Q_PROPERTY(bool hasEnabledHistoryRewriterPlugin READ hasEnabledHistoryRewriterPlugin NOTIFY pluginsChanged)
         Q_PROPERTY(bool hasAnyEnabledPlugin READ hasAnyEnabledPlugin NOTIFY pluginsChanged)
         Q_PROPERTY(QString busyPluginId READ busyPluginId NOTIFY installStateChanged)
         Q_PROPERTY(bool isInstalling READ isInstalling NOTIFY installStateChanged)
@@ -41,10 +42,11 @@ namespace gf::desktop
         [[nodiscard]] bool hasEnabledSecretScannerPlugin() const noexcept { return m_hasEnabledSecretScannerPlugin; }
         [[nodiscard]] bool hasEnabledChangelogPlugin() const noexcept { return m_hasEnabledChangelogPlugin; }
         [[nodiscard]] bool hasEnabledCodeSearchPlugin() const noexcept { return m_hasEnabledCodeSearchPlugin; }
+        [[nodiscard]] bool hasEnabledHistoryRewriterPlugin() const noexcept { return m_hasEnabledHistoryRewriterPlugin; }
         [[nodiscard]] bool hasAnyEnabledPlugin() const noexcept
         {
             return m_hasEnabledCodeStatsPlugin || m_hasEnabledSecretScannerPlugin
-                || m_hasEnabledChangelogPlugin || m_hasEnabledCodeSearchPlugin;
+                || m_hasEnabledChangelogPlugin || m_hasEnabledCodeSearchPlugin || m_hasEnabledHistoryRewriterPlugin;
         }
         [[nodiscard]] QString busyPluginId() const { return m_busyPluginId; }
         [[nodiscard]] bool isInstalling() const noexcept { return !m_busyPluginId.isEmpty(); }
@@ -65,6 +67,10 @@ namespace gf::desktop
                                          const QString& sortBy);
         Q_INVOKABLE void setGitleaksOptions(const QString& defaultScope, bool redactSecrets);
         Q_INVOKABLE void setGitCliffOptions(const QString& defaultScope, bool stripHeader);
+        /// Interpreter used by a script plugin (empty = look it up in PATH).
+        Q_INVOKABLE void setInterpreterPath(const QString& pluginId, const QString& path);
+        /// git-filter-repo: backup folder (absolute, empty = default) and backups kept per repository (0 = all).
+        Q_INVOKABLE void setHistoryRewriteOptions(const QString& backupDirectory, int keepBackups);
         Q_INVOKABLE void setRipgrepOptions(const QString& defaultGlobs, bool includeHidden, int maxResults);
         Q_INVOKABLE void clearFeedback();
 
@@ -86,6 +92,7 @@ namespace gf::desktop
         bool m_hasEnabledSecretScannerPlugin = false;
         bool m_hasEnabledChangelogPlugin = false;
         bool m_hasEnabledCodeSearchPlugin = false;
+        bool m_hasEnabledHistoryRewriterPlugin = false;
         QString m_busyPluginId;
         double m_installProgress = 0.0;
         QString m_installStageText;

@@ -396,6 +396,12 @@ namespace gf::desktop
 
     QString CommitHistoryListModel::findTargetBranchAt(int index, const QString& excludeBranch) const
     {
+        const QStringList targets = targetBranchesAt(index, excludeBranch);
+        return targets.isEmpty() ? QString() : targets.constFirst();
+    }
+
+    QStringList CommitHistoryListModel::targetBranchesAt(int index, const QString& excludeBranch) const
+    {
         if (index < 0 || static_cast<std::size_t>(index) >= m_commits.size())
         {
             return {};
@@ -407,7 +413,8 @@ namespace gf::desktop
         }
 
         const QVariantList decs = computeStructuredDecorations(c.refDecorations, m_knownRemotes);
-        QString remoteCandidate;
+        QStringList locals;
+        QStringList remotes;
         for (const QVariant& v : decs)
         {
             const QVariantMap d = v.toMap();
@@ -417,16 +424,24 @@ namespace gf::desktop
             {
                 continue;
             }
-            if (type == QLatin1String("local"))
+            if (type == QLatin1String("local") && !locals.contains(name))
             {
-                return name;
+                locals.append(name);
             }
-            if (type == QLatin1String("remote") && remoteCandidate.isEmpty())
+            else if (type == QLatin1String("remote") && !remotes.contains(name))
             {
-                remoteCandidate = name;
+                remotes.append(name);
             }
         }
-        return remoteCandidate;
+        return locals + remotes;
+    }
+
+    bool CommitHistoryListModel::isRemoteBranchName(const QString& name) const
+    {
+        const qsizetype slash = name.indexOf(QLatin1Char('/'));
+        if (slash <= 0) return false;
+        const QString prefix = name.left(slash);
+        return m_knownRemotes.isEmpty() ? prefix == QLatin1String("origin") : m_knownRemotes.contains(prefix);
     }
 
     void CommitHistoryListModel::beginReset()

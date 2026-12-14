@@ -12,8 +12,21 @@ Dialog {
 
     property var secretScanVm: null
     property bool copiedFeedback: false
+    // History Cleanup (git-filter-repo) is enabled: findings can be purged from history.
+    property bool historyCleanupEnabled: false
 
     signal openPluginSettingsRequested()
+    // A finding was sent to History Cleanup: open its plan.
+    signal historyCleanupRequested()
+
+    function sendToHistoryCleanup(finding, replaceSecret) {
+        if (!root.secretScanVm || !finding) return;
+        if (root.secretScanVm.sendFindingToHistoryCleanup(finding.findingIndex, replaceSecret)) {
+            findingDialog.close();
+            root.close();
+            root.historyCleanupRequested();
+        }
+    }
 
     function openForRepository(repoPath, repoName) {
         root.copiedFeedback = false;
@@ -682,6 +695,26 @@ Dialog {
         }
 
         footer: FluxModalFooter {
+            FluxActionButton {
+                objectName: "secretFindingRemoveFileButton"
+                visible: root.historyCleanupEnabled && Boolean(root.secretScanVm && root.secretScanVm.canCleanHistory)
+                iconName: "delete"
+                text: qsTr("Remove File from History...")
+                tooltipText: qsTr("Plan a History Cleanup that removes this file from every commit")
+                Layout.preferredHeight: 34
+                onClicked: root.sendToHistoryCleanup(findingDialog.finding, false)
+            }
+            FluxActionButton {
+                objectName: "secretFindingReplaceSecretButton"
+                visible: root.historyCleanupEnabled && Boolean(root.secretScanVm && root.secretScanVm.canCleanHistory)
+                enabled: Boolean(findingDialog.finding && findingDialog.finding.secretReplaceable)
+                iconName: "eraser"
+                text: qsTr("Replace Secret in History...")
+                tooltipText: enabled ? qsTr("Plan a History Cleanup that replaces this secret in every file of every commit")
+                                     : qsTr("Scan again with secret redaction off to replace only the secret")
+                Layout.preferredHeight: 34
+                onClicked: root.sendToHistoryCleanup(findingDialog.finding, true)
+            }
             Item { Layout.fillWidth: true }
             FluxActionButton {
                 text: qsTr("Close")

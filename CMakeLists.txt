@@ -83,6 +83,7 @@ add_library(gf_application STATIC
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
         src/core/modules/session/bl/session_state_service.cpp
+        src/core/modules/layouts/bl/dock_layout_engine.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
         src/core/modules/syntax/syntax_markdown_highlighter.cpp
@@ -100,6 +101,7 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/official_plugin_catalog.cpp
         src/core/modules/plugins/bl/plugin_settings_codec.cpp
         src/core/modules/plugins/bl/plugin_manager_service.cpp
+        src/core/modules/plugins/bl/python_runtime_resolver.cpp
         src/core/modules/plugins/bl/tokei_json_parser.cpp
         src/core/modules/plugins/bl/tokei_code_stats_adapter.cpp
         src/core/modules/plugins/bl/code_stats_service.cpp
@@ -111,6 +113,14 @@ add_library(gf_application STATIC
         src/core/modules/plugins/bl/ripgrep_json_parser.cpp
         src/core/modules/plugins/bl/ripgrep_code_search_adapter.cpp
         src/core/modules/plugins/bl/code_search_service.cpp
+        src/core/modules/plugins/bl/filter_repo_analysis_parser.cpp
+        src/core/modules/plugins/bl/git_filter_repo_adapter.cpp
+        src/core/modules/plugins/bl/history_inventory_reader.cpp
+        src/core/modules/plugins/bl/gitignore_matcher.cpp
+        src/core/modules/plugins/bl/history_cleanup_presets.cpp
+        src/core/modules/plugins/bl/history_rewrite_plan.cpp
+        src/core/modules/plugins/bl/history_rewrite_safety.cpp
+        src/core/modules/plugins/bl/history_rewrite_service.cpp
 )
 target_include_directories(gf_application PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -303,6 +313,7 @@ if (GF_BUILD_DESKTOP)
     # MVVM ViewModels and Desktop Composition Root
     add_library(gf_desktop_viewmodels STATIC
             src/desktop/viewmodels/repository_list_model.cpp
+            src/desktop/viewmodels/history_path_list_model.cpp
             src/desktop/viewmodels/group_list_model.cpp
             src/desktop/viewmodels/workspace_list_model.cpp
             src/desktop/viewmodels/diff_line_list_model.cpp
@@ -337,11 +348,17 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/quick_open_viewmodel.cpp
             src/desktop/viewmodels/settings_viewmodel.cpp
             src/desktop/viewmodels/plugins_viewmodel.cpp
+            src/desktop/viewmodels/code_stats_path_list_model.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
+            src/desktop/viewmodels/history_rewrite_viewmodel.cpp
             src/desktop/viewmodels/changelog_viewmodel.cpp
             src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
+            src/desktop/viewmodels/dock_layout_viewmodel.cpp
+            src/desktop/viewmodels/dock_layout_preferences.cpp
+            src/desktop/viewmodels/layout_sections.cpp
+            src/desktop/viewmodels/layout_coordinator.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
@@ -368,6 +385,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/qml/circular_avatar_mask_item.cpp
             src/desktop/qml/commit_graph_routes_item.cpp
             src/desktop/qml/flux_icon_catalog.cpp
+            src/desktop/qml/context_action_registry.cpp
+            src/desktop/qml/context_menu_preferences.cpp
             src/desktop/qml/flux_shortcut_catalog.cpp
             src/desktop/qml/native_qml_types.cpp
             src/desktop/qml/ui_utils.cpp
@@ -462,6 +481,15 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/StashManagerModal.qml
             src/desktop/ui/qml/views/ConflictResolverModal.qml
             src/desktop/ui/qml/views/CommitHistoryPanel.qml
+            src/desktop/ui/qml/views/FluxDockDropOverlay.qml
+            src/desktop/ui/qml/views/FluxDockGrip.qml
+            src/desktop/ui/qml/views/FluxDockHost.qml
+            src/desktop/ui/qml/views/FluxContextMenu.qml
+            src/desktop/ui/qml/views/FluxDockMenu.qml
+            src/desktop/ui/qml/views/FluxDockOptions.qml
+            src/desktop/ui/qml/views/FluxDockDiagram.qml
+            src/desktop/ui/qml/views/FluxDockPresetsDialog.qml
+            src/desktop/ui/qml/views/FluxDockSplitter.qml
             src/desktop/ui/qml/views/CommitDiffViewerPane.qml
             src/desktop/ui/qml/views/CommitDragGhostOverlay.qml
             src/desktop/ui/qml/views/CommitFilesPane.qml
@@ -474,6 +502,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/CommitGraphRefCell.qml
             src/desktop/ui/qml/views/CommitGraphLaneCell.qml
             src/desktop/ui/qml/views/CommitInspectorPane.qml
+            src/desktop/ui/qml/views/CommitBrowserFilters.qml
+            src/desktop/ui/qml/views/CommitStagingPane.qml
+            src/desktop/ui/qml/views/FluxDockOperations.qml
             src/desktop/ui/qml/views/CommitMultiSelectBanner.qml
             src/desktop/ui/qml/views/OperationToast.qml
             src/desktop/ui/qml/views/CommitSingleHeader.qml
@@ -500,6 +531,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxIconButton.qml
             src/desktop/ui/qml/views/FluxSegmentedControl.qml
             src/desktop/ui/qml/views/SettingsModal.qml
+            src/desktop/ui/qml/views/SettingsContextMenusPage.qml
             src/desktop/ui/qml/views/SettingsNavItem.qml
             src/desktop/ui/qml/views/SettingsSection.qml
             src/desktop/ui/qml/views/SettingsRow.qml
@@ -511,6 +543,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsPluginsPage.qml
             src/desktop/ui/qml/views/CodeStatsModal.qml
             src/desktop/ui/qml/views/SecretScanModal.qml
+            src/desktop/ui/qml/views/HistoryRewriteModal.qml
             src/desktop/ui/qml/views/ChangelogModal.qml
             src/desktop/ui/qml/views/CodeSearchModal.qml
             src/desktop/ui/qml/views/FluxKeyChip.qml
@@ -545,7 +578,6 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalHeaderBar.qml
             src/desktop/ui/qml/views/TerminalPagerFooter.qml
             src/desktop/ui/qml/views/TerminalPromptBar.qml
-            src/desktop/ui/qml/views/TerminalDockContainer.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
             # qmldir of the themes folder (relative `import "../themes"`): declares the Theme singleton
@@ -824,7 +856,11 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
+            tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
+            tests/unit/plugins_script_runtime_unit_tests.cpp
+            tests/unit/history_rewrite_core_unit_tests.cpp
+            tests/unit/history_cleanup_core_unit_tests.cpp
             tests/unit/packaging_version_unit_tests.cpp
     )
     target_link_libraries(gf_unit_tests PRIVATE
@@ -856,6 +892,7 @@ if (GF_BUILD_TESTING)
             tests/integration/batch_coordinator_integration_tests.cpp
             tests/integration/terminal_integration_tests.cpp
             tests/integration/plugins_infra_integration_tests.cpp
+            tests/integration/history_rewrite_integration_tests.cpp
     )
     target_link_libraries(gf_integration_tests PRIVATE
             gf_git_cli_native
@@ -908,12 +945,17 @@ if (GF_BUILD_TESTING)
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/plugins_viewmodel_unit_tests.cpp
+                tests/unit/history_rewrite_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
                 tests/unit/language_manager_unit_tests.cpp
                 tests/unit/translations_catalog_unit_tests.cpp
                 tests/unit/core_message_translator_unit_tests.cpp
                 tests/unit/settings_qml_unit_tests.cpp
                 tests/unit/commit_history_escape_qml_tests.cpp
+                tests/unit/dock_layout_qml_tests.cpp
+                tests/unit/context_action_registry_tests.cpp
+                tests/unit/workspace_customization_integration_tests.cpp
+                tests/unit/layout_sections_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
                 tests/unit/theme_contrast_qml_tests.cpp
@@ -925,6 +967,14 @@ if (GF_BUILD_TESTING)
         )
         gf_apply_compiler_warnings(gf_viewmodels_tests)
         gf_deploy_runtime_dlls(gf_viewmodels_tests)
+        add_dependencies(gf_viewmodels_tests GitFlux_lrelease)
+        target_compile_definitions(gf_viewmodels_tests PRIVATE GF_TEST_TRANSLATIONS_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+        add_test(NAME "viewmodels: Workspace customization HiDPI"
+                COMMAND gf_viewmodels_tests "Workspace customization supports a large graph*")
+        set_tests_properties("viewmodels: Workspace customization HiDPI" PROPERTIES
+                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.5"
+                LABELS "phase6"
+        )
         # One process per test case: QML engines in one process share components compiled by earlier
         # (destroyed) engines, and on Qt 6.7 their `as <CompositeType>` casts then fail in later engines
         # (DiffListSelectionMouseArea, SettingsShortcutsPage...), so a QML test broke or passed depending on

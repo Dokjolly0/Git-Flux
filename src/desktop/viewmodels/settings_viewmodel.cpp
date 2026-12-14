@@ -300,6 +300,23 @@ namespace gf::desktop
         updateTerminal([&](bo::TerminalSettings& t) { t.historyMaxEntries = entries; });
     }
 
+    void SettingsViewModel::adoptDiff(const layouts::bo::DiffProfile& profile)
+    {
+        const auto before = m_settings;
+        layouts::bo::applyToSettings(profile, m_settings);
+        if (before.diffDefaultViewMode != m_settings.diffDefaultViewMode)
+            emit diffDefaultViewModeChanged(diffDefaultViewMode());
+        if (before.diffDefaultContextLines != m_settings.diffDefaultContextLines)
+            emit diffDefaultContextLinesChanged(m_settings.diffDefaultContextLines);
+        if (before.diffWrapCode != m_settings.diffWrapCode) emit diffWrapCodeChanged(m_settings.diffWrapCode);
+        if (before.diffWrapMarkdown != m_settings.diffWrapMarkdown)
+            emit diffWrapMarkdownChanged(m_settings.diffWrapMarkdown);
+        if (before.diffMarkdownPreview != m_settings.diffMarkdownPreview)
+            emit diffMarkdownPreviewChanged(m_settings.diffMarkdownPreview);
+        if (before.diffSvgPreview != m_settings.diffSvgPreview) emit diffSvgPreviewChanged(m_settings.diffSvgPreview);
+        if (before.diffSidebarOnRight != m_settings.diffSidebarOnRight) emit diffSidebarSideChanged(diffSidebarSide());
+    }
+
     void SettingsViewModel::setDiffSidebarSide(const QString& side)
     {
         const QString normalized = side.trimmed().toLower();
