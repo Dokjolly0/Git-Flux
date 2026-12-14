@@ -772,7 +772,7 @@ Rectangle {
         return false;
     }
 
-    function openLayoutMenu(anchor) { repositoryDock.openMenu(anchor); }
+    function openLayoutSettings() { repositoryDock.openLayoutSettings("diff"); }
 
     focus: true
     Keys.onEscapePressed: function (event) {

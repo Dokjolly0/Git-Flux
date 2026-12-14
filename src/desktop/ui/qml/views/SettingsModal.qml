@@ -42,8 +42,9 @@ Dialog {
 
     title: qsTr("Settings")
     modal: true
-    width: 760
-    height: 560
+    readonly property bool editingContextMenus: areas[currentArea]?.id === "context-menus"
+    width: editingContextMenus ? Math.min(1010, Overlay.overlay ? Overlay.overlay.width - 48 : 1010) : 760
+    height: editingContextMenus ? Math.min(630, Overlay.overlay ? Overlay.overlay.height - 26 : 630) : 560
     padding: 0
     anchors.centerIn: Overlay.overlay
 
@@ -153,7 +154,7 @@ Dialog {
                         Loader {
                             id: pageLoader
                             readonly property string areaId: root.areas[root.currentArea] ? root.areas[root.currentArea].id : ""
-                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins"
+                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins" || areaId === "context-menus"
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)

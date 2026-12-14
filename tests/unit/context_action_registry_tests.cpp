@@ -11,6 +11,7 @@
 
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QSet>
 #include <QTemporaryDir>
 
@@ -180,6 +181,7 @@ TEST_CASE("An empty context menu can open its editor and changes update the actu
     auto& session = app.workspaceSessionViewModel();
     session.openRepository("repo", "Repo", repo.path());
     window->setProperty("currentView", "session");
+    window->resize(1120, 640);
     window->show();
     REQUIRE(QTest::qWaitForWindowExposed(window));
     REQUIRE(session.waitForIdle());
@@ -204,10 +206,52 @@ TEST_CASE("An empty context menu can open its editor and changes update the actu
         return page && page->isVisible();
     }));
     CHECK(page->property("contextId").toString() == "file");
+    const auto editor = [&] { return gf::tests::findItemByName(page, QStringLiteral("contextEditPane")); };
+    const auto preview = [&] { return gf::tests::findItemByName(page, QStringLiteral("contextPreviewPane")); };
+    REQUIRE(editor());
+    REQUIRE(preview());
+    CHECK(editor()->isVisible());
+    REQUIRE(preview()->isVisible()); // both columns at the minimum desktop window size
+
+    const auto wide = page->width();
+    page->setWidth(530);
+    REQUIRE(gf::tests::waitUntil([&] { return !preview()->isVisible(); }, 1000));
+    REQUIRE(page->setProperty("compactView", "preview"));
+    CHECK(preview()->isVisible());
+    CHECK_FALSE(editor()->isVisible());
+    REQUIRE(page->setProperty("compactView", "items"));
+    page->setWidth(wide);
+    REQUIRE(gf::tests::waitUntil([&] { return editor()->isVisible() && preview()->isVisible(); }, 1000));
     REQUIRE(page->setProperty("rows", QVariantList{
-        QVariantMap{{"kind", "action"}, {"id", "file.copyPath"}},
-        QVariantMap{{"kind", "action"}, {"id", "file.history"}, {"hidden", true}}}));
-    REQUIRE(page->setProperty("dirty", true));
+        QVariantMap{{"kind", "action"}, {"id", "file.history"}},
+        QVariantMap{{"kind", "action"}, {"id", "file.copyPath"}}}));
+    const auto control = [&](const char* name) {
+        QQuickItem* controlItem = nullptr;
+        REQUIRE(gf::tests::waitUntil([&] {
+            controlItem = gf::tests::findItemByName(page, QString::fromLatin1(name));
+            return controlItem && controlItem->isVisible() && controlItem->width() > 0;
+        }, 2000));
+        return controlItem;
+    };
+    const auto row = [&](const char* name) {
+        auto* gripItem = control(name);
+        return gripItem->mapToScene({gripItem->width() / 2, gripItem->height() / 2}).toPoint();
+    };
+    QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+    window->update();
+    REQUIRE(gf::tests::waitUntil([&] { return !frame.isEmpty(); }, 2000));
+    const auto from = row("contextGrip_file.copyPath");
+    const auto to = row("contextGrip_file.history");
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(window, to, 20);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+    REQUIRE(gf::tests::waitUntil([&] {
+        return page->property("rows").toList().first().toMap().value("id") == "file.copyPath";
+    }, 1000));
+    auto* visibility = control("contextVisibility_file.history");
+    visibility->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE(page->property("rows").toList().last().toMap().value("hidden").toBool());
     auto* save = gf::tests::findItemByName(page, QStringLiteral("saveContextMenu"));
     REQUIRE(save);
     save->forceActiveFocus();

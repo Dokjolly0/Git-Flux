@@ -47,8 +47,10 @@ dialoghi restano esterni all'area di docking.
 
 Il trascinamento parte dalla maniglia dopo una soglia di movimento. Le zone attive e l'anteprima indicano la
 destinazione. `Esc`, il rilascio all'esterno e la perdita di attivazione della finestra annullano il gesto.
-Il menu **Layout dei pannelli**, accanto alle impostazioni, offre le posizioni da tastiera, il blocco e il
-ripristino di Classic. I separatori si ridimensionano con il mouse o con le frecce quando ricevono il focus.
+Il pulsante **Layout**, accanto alle impostazioni, apre la scelta del pannello e della posizione con uno schema
+di anteprima. Le modifiche ai pannelli si applicano subito. Un clic sulla maniglia apre solo le posizioni di quel
+pannello. La finestra del layout include il blocco e il ripristino di Classic. I separatori si ridimensionano con
+il mouse o con le frecce quando ricevono il focus.
 `Maiusc` aumenta il passo. In una finestra stretta, cronologia e diff affiancati passano temporaneamente
 in verticale per lasciare spazio ai contenuti e ai comandi.
 
@@ -87,7 +89,7 @@ Windows e macOS è in programma nel 6.5.
    Trascinarlo sulla zona centrale per raggrupparlo in schede. Ripetere lo spostamento e annullare con `Esc`.
 2. Scrivere una bozza nel working tree e trascinare lo staging nella colonna opposta. Selezionare un commit
    e verificare che la bozza, i filtri di staging e l'elenco dei file locali restino disponibili.
-3. Dal menu **Layout dei pannelli → Operazioni**, scegliere **In scheda con i dettagli**. Creare un branch in
+3. Da **Layout → Pannelli → Operazioni**, scegliere **In scheda con i dettagli**. Creare un branch in
    un repository di prova e controllare che l'esito compaia nella scheda Operazioni.
 4. Scrivere un comando nel terminale senza eseguirlo. Spostarlo in scheda con i dettagli, alternare le schede
    e controllare che il comando sia rimasto nel prompt. Bloccare il layout, poi sbloccarlo e ripristinare Classic.
@@ -104,8 +106,8 @@ workspace contengono gli stessi repository.
 - Le anteprime, la cronologia file e righe, la geometria adattata alla finestra e i dati Git restano fuori dalla
   configurazione. Il ripristino convalida destinazioni e dimensioni. Un formato corrotto o più recente mostra Classic.
   Il salvataggio delle sole schede conserva il formato più recente.
-- I preset inclusi sono **Classic**, **Code Review**, **Development** e **Focus**. Da **Layout dei pannelli → Preset**
-  si può applicarne uno, salvare la disposizione con un nome, rimuovere un preset personale e scegliere il predefinito.
+- I preset inclusi sono **Classic**, **Code Review**, **Development** e **Focus**. Da **Layout → Preset** si può
+  vedere lo schema di ciascun preset, applicarlo, salvare il layout corrente con un nome o scegliere il predefinito.
   I preset sono comuni a tutti i workspace. **Usa il layout condiviso** elimina l'override del workspace.
   **Ripristina il preset predefinito** applica il preset scelto al layout condiviso.
 - Il test SQLite verifica due workspace con un repository in comune, cambi immediati e riavvio, un layout precedente
@@ -138,9 +140,11 @@ il cambio di repository con conferma aperta e la risoluzione dello stash. [Regis
 
 ## 5. Task 6.4 — Context Menu Customization
 
-In **Impostazioni → Menu contestuali** si possono nascondere e riordinare le azioni, aggiungere separatori,
-creare sottomenu e spostare le voci tra il menu principale e i suoi sottomenu. L'anteprima mostra il risultato
-prima del salvataggio. **Personalizza questo menu…** rimane disponibile anche quando tutte le azioni sono nascoste.
+In **Impostazioni → Menu contestuali** si riordinano le voci trascinando la maniglia o con le frecce quando la
+maniglia ha il focus. L'icona dell'occhio mostra o nasconde una voce. **Aggiungi voce** inserisce azioni,
+separatori e sottomenu. Le opzioni di una voce consentono di spostarla in un altro sottomenu.
+L'anteprima segue le modifiche in tempo reale. A larghezza ridotta, **Voci del menu** e **Anteprima** si alternano.
+**Personalizza questo menu…** rimane disponibile anche quando tutte le azioni sono nascoste.
 
 La configurazione globale è salvata in `app_settings` come JSON versionato. L'importazione convalida i contesti e
 gli ID ammessi e rimuove duplicati, separatori superflui e sottomenu vuoti. I sottomenu hanno un livello. Si può

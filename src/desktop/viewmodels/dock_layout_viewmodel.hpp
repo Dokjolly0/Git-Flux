@@ -71,6 +71,8 @@ namespace gf::desktop
         void setLocked(bool value);
 
         Q_INVOKABLE bool movePanel(const QString& panel, const QString& destination);
+        Q_INVOKABLE QVariantList layoutDiagram(const QString& preset, const QString& panel,
+                                               const QString& destination) const;
         Q_INVOKABLE QRect preview(const QString& panel, const QString& destination) const;
         Q_INVOKABLE int fittedInspectorWidth(int requested) const;
         Q_INVOKABLE int fittedTerminalHeight(int requested) const;

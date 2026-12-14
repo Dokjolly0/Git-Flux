@@ -484,6 +484,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxDockHost.qml
             src/desktop/ui/qml/views/FluxContextMenu.qml
             src/desktop/ui/qml/views/FluxDockMenu.qml
+            src/desktop/ui/qml/views/FluxDockOptions.qml
+            src/desktop/ui/qml/views/FluxDockDiagram.qml
             src/desktop/ui/qml/views/FluxDockPresetsDialog.qml
             src/desktop/ui/qml/views/FluxDockSplitter.qml
             src/desktop/ui/qml/views/CommitDiffViewerPane.qml

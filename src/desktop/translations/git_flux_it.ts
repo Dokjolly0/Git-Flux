@@ -5285,9 +5285,17 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>FluxDockDiagram</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockDiagram.qml" line="+32"/>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+</context>
+<context>
     <name>FluxDockDropOverlay</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockDropOverlay.qml" line="+84"/>
+        <location filename="../ui/qml/views/FluxDockDropOverlay.qml" line="+124"/>
         <source>Left</source>
         <translation>Sinistra</translation>
     </message>
@@ -5325,7 +5333,17 @@ Autore: %1</translation>
         <translation>In scheda con i dettagli</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-80"/>
+        <source>Moving %1 · Esc to cancel</source>
+        <translation>Sposta %1 · Esc per annullare</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+    <message>
+        <location line="+67"/>
         <source>Below</source>
         <translation>Sotto</translation>
     </message>
@@ -5381,7 +5399,7 @@ Autore: %1</translation>
 <context>
     <name>FluxDockHost</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockHost.qml" line="+196"/>
+        <location filename="../ui/qml/views/FluxDockHost.qml" line="+202"/>
         <source>History</source>
         <translation>Cronologia</translation>
     </message>
@@ -5436,141 +5454,9 @@ Autore: %1</translation>
 <context>
     <name>FluxDockMenu</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockMenu.qml" line="+23"/>
-        <source>Details on the left</source>
-        <translation>Dettagli a sinistra</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Details on the right</source>
-        <translation>Dettagli a destra</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Show details</source>
-        <translation>Mostra dettagli</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Hide details</source>
-        <translation>Nascondi dettagli</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>History and diff</source>
-        <translation>Cronologia e diff</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Replace history with the diff</source>
-        <translation>Apri il diff al posto della cronologia</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>History and diff tabs</source>
-        <translation>Cronologia e diff in schede</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Diff to the left of history</source>
-        <translation>Diff a sinistra della cronologia</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Diff to the right of history</source>
-        <translation>Diff a destra della cronologia</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Diff above history</source>
-        <translation>Diff sopra la cronologia</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Diff below history</source>
-        <translation>Diff sotto la cronologia</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Staging</source>
-        <translation>Staging</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Follow working tree selection</source>
-        <translation>Segui la selezione del working tree</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+7"/>
-        <source>Tab with details</source>
-        <translation>In scheda con i dettagli</translation>
-    </message>
-    <message>
-        <location line="-6"/>
-        <location line="+7"/>
-        <source>Opposite column</source>
-        <translation>Colonna opposta</translation>
-    </message>
-    <message>
-        <location line="-4"/>
-        <source>Operations</source>
-        <translation>Operazioni</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Hide operations</source>
-        <translation>Nascondi operazioni</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Terminal below graph or diff</source>
-        <translation>Terminale sotto il grafo o il diff</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Terminal at the top · full width</source>
-        <translation>Terminale in alto a tutta larghezza</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Terminal at the bottom · full width</source>
-        <translation>Terminale in basso a tutta larghezza</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Terminal in a tab with details</source>
-        <translation>Terminale in scheda con i dettagli</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Unlock layout</source>
-        <translation>Sblocca layout</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Lock layout</source>
-        <translation>Blocca layout</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Restore Classic layout</source>
-        <translation>Ripristina layout classico</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Layout presets…</source>
-        <translation>Preset del layout…</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Use shared layout</source>
-        <translation>Usa il layout condiviso</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Restore default preset</source>
-        <translation>Ripristina il preset predefinito</translation>
+        <location filename="../ui/qml/views/FluxDockMenu.qml" line="+38"/>
+        <source>Customize layout…</source>
+        <translation>Personalizza layout…</translation>
     </message>
 </context>
 <context>
@@ -5637,14 +5523,154 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
-    <name>FluxDockPresetsDialog</name>
+    <name>FluxDockOptions</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockPresetsDialog.qml" line="+13"/>
-        <source>Layout presets</source>
-        <translation>Preset del layout</translation>
+        <location filename="../ui/qml/views/FluxDockOptions.qml" line="+7"/>
+        <source>History and diff</source>
+        <translation>Cronologia e diff</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+1"/>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Staging</source>
+        <translation>Staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Operations</source>
+        <translation>Operazioni</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>History</source>
+        <translation>Cronologia</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Left side</source>
+        <translation>A sinistra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Right side</source>
+        <translation>A destra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hide details</source>
+        <translation>Nascondi dettagli</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Below the history</source>
+        <translation>Sotto la cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Across the top</source>
+        <translation>In alto a tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Across the bottom</source>
+        <translation>In basso a tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+5"/>
+        <source>Tab with details</source>
+        <translation>In scheda con i dettagli</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Follow working tree</source>
+        <translation>Segui il working tree</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hidden</source>
+        <translation>Nascosto</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Opposite side from details</source>
+        <translation>Sul lato opposto ai dettagli</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Left of details</source>
+        <translation>A sinistra dei dettagli</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Right of details</source>
+        <translation>A destra dei dettagli</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Left of the diff</source>
+        <translation>A sinistra del diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Right of the diff</source>
+        <translation>A destra del diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Above the diff</source>
+        <translation>Sopra il diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Below the diff</source>
+        <translation>Sotto il diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+3"/>
+        <source>Separate tabs</source>
+        <translation>In schede separate</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Diff replaces history</source>
+        <translation>Diff al posto della cronologia</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Diff on the left</source>
+        <translation>Diff a sinistra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff on the right</source>
+        <translation>Diff a destra</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff above history</source>
+        <translation>Diff sopra la cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff below history</source>
+        <translation>Diff sotto la cronologia</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockPresetsDialog</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockPresetsDialog.qml" line="+59"/>
         <source>Classic</source>
         <translation>Classico</translation>
     </message>
@@ -5665,6 +5691,31 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+7"/>
+        <source>The original GitFlux layout</source>
+        <translation>La disposizione originale di GitFlux</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>History and diff side by side</source>
+        <translation>Cronologia e diff affiancati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Full-width terminal and pinned staging</source>
+        <translation>Terminale a tutta larghezza e staging fissato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>More room for history and diff</source>
+        <translation>Più spazio per cronologia e diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Saved from your layout</source>
+        <translation>Salvato dal tuo layout</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Choose an unused name and check that presets can be saved.</source>
         <translation>Scegli un nome disponibile e verifica che sia possibile salvare i preset.</translation>
     </message>
@@ -5674,32 +5725,128 @@ Autore: %1</translation>
         <translation>Preset salvato.</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Changes apply to this workspace. Presets are available across workspaces.</source>
-        <translation>Le modifiche si applicano a questo workspace. I preset sono disponibili in tutti i workspace.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Changes apply to the shared layout used by repositories and quick groups.</source>
-        <translation>Le modifiche si applicano al layout condiviso da repository e gruppi rapidi.</translation>
-    </message>
-    <message>
-        <location line="+16"/>
+        <location line="+206"/>
         <source> · Default</source>
         <translation> · Predefinito</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+78"/>
         <source>Apply preset</source>
         <translation>Applica preset</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-21"/>
         <source>Set as default</source>
         <translation>Imposta come predefinito</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="-332"/>
+        <source>Panel layout</source>
+        <translation>Layout dei pannelli</translation>
+    </message>
+    <message>
+        <location line="+124"/>
+        <source>Panels</source>
+        <translation>Pannelli</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <location line="+135"/>
+        <source>Presets</source>
+        <translation>Preset</translation>
+    </message>
+    <message>
+        <location line="-123"/>
+        <source>Unlock layout</source>
+        <translation>Sblocca layout</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Lock layout</source>
+        <translation>Blocca layout</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Close file history to change the layout.</source>
+        <translation>Chiudi la cronologia file per cambiare il layout.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unlock the layout to move panels or apply a preset.</source>
+        <translation>Sblocca il layout per spostare i pannelli o applicare un preset.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Changes apply to this workspace.</source>
+        <translation>Le modifiche valgono per questo workspace.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Changes apply to the shared layout.</source>
+        <translation>Le modifiche valgono per il layout condiviso.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Panel</source>
+        <translation>Pannello</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Preset preview</source>
+        <translation>Anteprima del preset</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Layout preview</source>
+        <translation>Anteprima del layout</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Move the other tabs before hiding Details.</source>
+        <translation>Sposta le altre schede prima di nascondere i dettagli.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Select a position to apply it immediately. You can also drag a panel by its handle.</source>
+        <translation>La posizione si applica subito. Puoi anche trascinare il pannello dalla maniglia.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Position</source>
+        <translation>Posizione</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Save current layout…</source>
+        <translation>Salva layout corrente…</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Restore layout</source>
+        <translation>Ripristina layout</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Use shared layout</source>
+        <translation>Usa il layout condiviso</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Restore default preset</source>
+        <translation>Ripristina il preset predefinito</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Restore Classic layout</source>
+        <translation>Ripristina il layout Classico</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Default preset saved.</source>
         <translation>Preset predefinito salvato.</translation>
     </message>
@@ -5709,7 +5856,7 @@ Autore: %1</translation>
         <translation>Impossibile salvare il preset predefinito.</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+4"/>
         <source>Remove preset</source>
         <translation>Rimuovi preset</translation>
     </message>
@@ -5719,14 +5866,14 @@ Autore: %1</translation>
         <translation>Impossibile rimuovere il preset.</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Name for the current layout</source>
-        <translation>Nome del layout corrente</translation>
+        <location line="+18"/>
+        <source>Done</source>
+        <translation>Fatto</translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Save current layout</source>
-        <translation>Salva layout corrente</translation>
+        <location line="-148"/>
+        <source>Name for the current layout</source>
+        <translation>Nome del layout corrente</translation>
     </message>
 </context>
 <context>
@@ -8999,7 +9146,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri un altro repository in una nuova scheda</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+12"/>
+        <source>Layout</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>Panel layout</source>
         <translation>Layout dei pannelli</translation>
     </message>
@@ -9265,7 +9417,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsContextMenusPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsContextMenusPage.qml" line="+24"/>
+        <location filename="../ui/qml/views/SettingsContextMenusPage.qml" line="+26"/>
         <source>Commit</source>
         <translation>Commit</translation>
     </message>
@@ -9300,130 +9452,210 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Menu principale</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+23"/>
+        <location line="+256"/>
         <source>Separator</source>
         <translation>Separatore</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-255"/>
         <source>Reset current branch to this commit</source>
         <translation>Riporta il branch corrente a questo commit</translation>
     </message>
     <message>
-        <location line="+51"/>
-        <location line="+41"/>
-        <location line="+225"/>
+        <location line="+71"/>
+        <location line="+113"/>
+        <location line="+458"/>
         <source>Could not save this menu.</source>
         <translation>Impossibile salvare questo menu.</translation>
     </message>
     <message>
-        <location line="-257"/>
+        <location line="-517"/>
         <source>Context menus</source>
         <translation>Menu contestuali</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+1"/>
+        <source>Choose what appears when you right-click in GitFlux.</source>
+        <translation>Scegli cosa mostrare nei menu del clic destro.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Menu to customize</source>
+        <translation>Menu da personalizzare</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Manage</source>
+        <translation>Gestisci</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Import, export, or reset menus</source>
+        <translation>Importa, esporta o ripristina i menu</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <location line="+27"/>
+        <source>Menu items</source>
+        <translation>Voci del menu</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Add item</source>
+        <translation>Aggiungi voce</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Action</source>
+        <translation>Azione</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <location line="+323"/>
+        <source>Submenu…</source>
+        <translation>Sottomenu…</translation>
+    </message>
+    <message>
+        <location line="-311"/>
+        <source>Drag to reorder. Use the eye to show or hide an action.</source>
+        <translation>Trascina per riordinare. Usa l’icona dell’occhio per mostrare o nascondere un’azione.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Add an item to start.</source>
+        <translation>Aggiungi una voce per iniziare.</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Drag or use arrow keys to reorder</source>
+        <translation>Trascina o usa le frecce per riordinare</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>Show %1</source>
+        <translation>Mostra %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hide %1</source>
+        <translation>Nascondi %1</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Options for %1</source>
+        <translation>Opzioni per %1</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Some actions appear only when they apply to the selection.</source>
+        <translation>Alcune azioni compaiono solo quando sono disponibili per la selezione.</translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Unsaved changes</source>
+        <translation>Modifiche non salvate</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Discard changes</source>
+        <translation>Annulla modifiche</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>Save menu</source>
         <translation>Salva menu</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+5"/>
         <source>Menu saved.</source>
         <translation>Menu salvato.</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="-337"/>
         <source>Reset menu</source>
         <translation>Ripristina menu</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Menu reset.</source>
         <translation>Menu ripristinato.</translation>
     </message>
     <message>
-        <location line="+58"/>
+        <location line="+406"/>
         <source>Submenu name</source>
         <translation>Nome del sottomenu</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="-53"/>
         <source>Move to menu</source>
         <translation>Sposta nel menu</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-13"/>
         <source>Move up</source>
         <translation>Sposta in alto</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+6"/>
         <source>Move down</source>
         <translation>Sposta in basso</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+33"/>
         <source>Remove menu item</source>
         <translation>Rimuovi voce</translation>
     </message>
     <message>
-        <location line="+17"/>
-        <source>Available actions</source>
-        <translation>Azioni disponibili</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>All actions are in the menu</source>
-        <translation>Tutte le azioni sono già nel menu</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Add action</source>
-        <translation>Aggiungi azione</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Add separator</source>
-        <translation>Aggiungi separatore</translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="+40"/>
         <source>Add submenu</source>
         <translation>Aggiungi sottomenu</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>New submenu</source>
-        <translation>Nuovo sottomenu</translation>
-    </message>
-    <message>
-        <location line="+6"/>
+        <location line="-404"/>
+        <location line="+221"/>
         <source>Preview</source>
         <translation>Anteprima</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+22"/>
         <source>No actions visible</source>
         <translation>Nessuna azione visibile</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-274"/>
         <source>Import menus…</source>
         <translation>Importa menu…</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+5"/>
         <source>Export menus…</source>
         <translation>Esporta menu…</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <location line="+33"/>
+        <location line="+16"/>
+        <location line="+448"/>
         <source>Reset all menus</source>
         <translation>Ripristina tutti i menu</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-85"/>
+        <location line="+32"/>
+        <source>Rename submenu…</source>
+        <translation>Rinomina sottomenu…</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <source>Import menu configuration</source>
         <translation>Importa la configurazione dei menu</translation>
     </message>
@@ -9571,7 +9803,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
@@ -9581,7 +9813,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-161"/>
+        <location line="-162"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>

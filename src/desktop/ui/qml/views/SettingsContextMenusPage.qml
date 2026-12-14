@@ -15,18 +15,20 @@ ColumnLayout {
     property var rows: []
     property string message: ""
     property bool dirty: false
+    property string compactView: "items"
+    readonly property bool compact: width < 610
     readonly property var flatRows: flatten(rows)
     readonly property var example: {
         const language = Qt.uiLanguage;
         return ContextActions.normalize(contextId, rows, false);
     }
     readonly property var contexts: [
-        { id: "commit", title: qsTr("Commit") },
-        { id: "branch", title: qsTr("Branches and tags") },
-        { id: "wip", title: qsTr("Working tree") },
-        { id: "stash", title: qsTr("Stash") },
-        { id: "file", title: qsTr("Files") },
-        { id: "repository", title: qsTr("Repositories") }
+        { id: "commit", icon: "commit", title: qsTr("Commit") },
+        { id: "branch", icon: "branch", title: qsTr("Branches and tags") },
+        { id: "wip", icon: "list", title: qsTr("Working tree") },
+        { id: "stash", icon: "stash", title: qsTr("Stash") },
+        { id: "file", icon: "file-code", title: qsTr("Files") },
+        { id: "repository", icon: "repository", title: qsTr("Repositories") }
     ]
     readonly property var actionChoices: {
         const language = Qt.uiLanguage;
@@ -46,9 +48,7 @@ ColumnLayout {
     onContextIdChanged: reload()
 
     function openContext() {
-        const index = contexts.findIndex(function(c) { return c.id === requestedContext; });
-        if (index >= 0) menuPicker.currentIndex = index;
-        contextId = index >= 0 ? requestedContext : "commit";
+        contextId = contexts.some(function(c) { return c.id === requestedContext; }) ? requestedContext : "commit";
         reload();
     }
 
@@ -62,6 +62,12 @@ ColumnLayout {
         if (row.kind === "separator") return qsTr("Separator");
         if (row.kind === "submenu") return row.title || qsTr("Reset current branch to this commit");
         return ContextActions.action(row.id).title || row.id;
+    }
+
+    function iconFor(row) {
+        if (row.kind === "separator") return "remove";
+        if (row.kind === "submenu") return "folder";
+        return ContextActions.action(row.id).icon || "";
     }
 
     function flatten(groups) {
@@ -97,6 +103,20 @@ ColumnLayout {
         });
     }
 
+    function reorderByKey(entry, offset) {
+        const to = entry.index + offset;
+        if (to < 0 || to >= siblings(rows, entry.group).length) return;
+        move(entry, offset);
+        const moved = flatRows.findIndex(function(position) {
+            return position.group === entry.group && position.index === to;
+        });
+        editor.positionViewAtIndex(moved, ListView.Contain);
+        Qt.callLater(function() {
+            const row = editor.itemAtIndex(moved);
+            if (row) row.reorderControl.forceActiveFocus();
+        });
+    }
+
     function moveToGroup(entry, destination) {
         if (entry.group === destination) return;
         mutate(function(copy) {
@@ -118,235 +138,540 @@ ColumnLayout {
         return true;
     }
 
-    Text {
+    component Heading: Text {
         Layout.fillWidth: true
-        text: qsTr("Context menus")
-        font.pixelSize: 17
-        font.bold: true
         color: Theme.textPrimary
+        font.pixelSize: Theme.fontSection
+        font.bold: true
+    }
+
+    component HelpText: Text {
+        Layout.fillWidth: true
+        color: Theme.textSecondary
+        font.pixelSize: Theme.fontCaption
+        wrapMode: Text.Wrap
+    }
+
+    component RowButton: FluxIconButton {
+        Layout.preferredWidth: 27
+        Layout.preferredHeight: 27
+        borderColor: visualFocus ? Theme.borderFocus : "transparent"
+        Accessible.name: tooltipText
+    }
+
+    property int dragTarget: -1
+    property int dragSource: -1
+    property var editedEntry: null
+    property string editingSubmenu: ""
+    property bool renameSubmenu: false
+    readonly property var pickedContext: contexts.find(function(entry) { return entry.id === page.contextId; }) || contexts[0]
+
+    function addRow(row) {
+        mutate(function(copy) { copy.push(row); });
+        Qt.callLater(function() { editor.positionViewAtEnd(); });
+    }
+
+    function submenuTitle(title) {
+        if (renameSubmenu && editedEntry) {
+            mutate(function(copy) { copy[editedEntry.index].title = title; });
+        } else {
+            addRow({kind: "submenu", title: title, children: []});
+        }
     }
 
     RowLayout {
         Layout.fillWidth: true
-        ComboBox {
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 3
+            Heading { text: qsTr("Context menus") }
+            HelpText { text: qsTr("Choose what appears when you right-click in GitFlux.") }
+        }
+
+        FluxActionButton {
             id: menuPicker
             objectName: "contextMenuPicker"
-            Layout.fillWidth: true
-            model: page.contexts
-            textRole: "title"
-            onActivated: function(index) {
-                if (page.save()) page.contextId = page.contexts[index].id;
-                else currentIndex = page.contexts.findIndex(function(c) { return c.id === page.contextId; });
+            Layout.preferredHeight: 32
+            text: page.pickedContext.title
+            iconName: "chevron-down"
+            Accessible.name: qsTr("Menu to customize")
+            onClicked: contextMenu.toggle()
+
+            FluxMenu {
+                id: contextMenu
+                y: menuPicker.height + 5
+                Instantiator {
+                    model: page.contexts
+                    delegate: FluxMenuItem {
+                        required property var modelData
+                        text: modelData.title
+                        iconName: modelData.icon
+                        selected: modelData.id === page.contextId
+                        onTriggered: if (page.save()) page.contextId = modelData.id
+                    }
+                    onObjectAdded: (index, item) => contextMenu.insertItem(index, item)
+                    onObjectRemoved: (index, item) => contextMenu.removeItem(item)
+                }
             }
+        }
+        FluxActionButton {
+            id: manageButton
+            text: qsTr("Manage")
+            iconName: "settings"
+            Layout.preferredHeight: 32
+            tooltipText: qsTr("Import, export, or reset menus")
+            onClicked: manageMenu.toggle()
+
+            FluxMenu {
+                id: manageMenu
+                y: manageButton.height + 5
+                FluxMenuItem {
+                    text: qsTr("Import menus…")
+                    iconName: "download"
+                    onTriggered: importDialog.open()
+                }
+                FluxMenuItem {
+                    text: qsTr("Export menus…")
+                    iconName: "upload"
+                    onTriggered: if (page.save()) exportDialog.open()
+                }
+                FluxMenuSeparator {}
+                FluxMenuItem {
+                    text: qsTr("Reset menu")
+                    iconName: "restore"
+                    onTriggered: {
+                        if (ContextActions.resetLayout(page.contextId)) {
+                            page.reload();
+                            page.message = qsTr("Menu reset.");
+                        } else page.message = qsTr("Could not save this menu.");
+                    }
+                }
+                FluxMenuItem {
+                    text: qsTr("Reset all menus")
+                    iconName: "restore"
+                    onTriggered: resetAllDialog.open()
+                }
+            }
+        }
+    }
+
+    FluxSegmentedControl {
+        visible: page.compact
+        options: [{value: "items", label: qsTr("Menu items")}, {value: "preview", label: qsTr("Preview")}]
+        currentValue: page.compactView
+        onActivated: function(value) { page.compactView = value; }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: 14
+
+        Rectangle {
+            objectName: "contextEditPane"
+            visible: !page.compact || page.compactView === "items"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: page.compact ? 0 : 300
+            radius: Theme.radiusMd
+            color: Theme.card
+            border.color: Theme.borderSubtle
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 7
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Heading { visible: !page.compact; text: qsTr("Menu items") }
+                    Item { visible: page.compact; Layout.fillWidth: true }
+                    FluxActionButton {
+                        id: addButton
+                        objectName: "contextAddItem"
+                        Layout.preferredHeight: 29
+                        text: qsTr("Add item")
+                        iconName: "add"
+                        onClicked: addMenu.toggle()
+
+                        FluxMenu {
+                            id: addMenu
+                            y: addButton.height + 5
+                            FluxMenu {
+                                id: addActionMenu
+                                title: qsTr("Action")
+                                enabled: page.actionChoices.length > 0
+                                Instantiator {
+                                    model: page.actionChoices
+                                    delegate: FluxMenuItem {
+                                        required property var modelData
+                                        text: modelData.title
+                                        iconName: modelData.icon
+                                        onTriggered: page.addRow({kind: "action", id: modelData.id})
+                                    }
+                                    onObjectAdded: (index, item) => addActionMenu.insertItem(index, item)
+                                    onObjectRemoved: (index, item) => addActionMenu.removeItem(item)
+                                }
+                            }
+                            FluxMenuItem {
+                                text: qsTr("Separator")
+                                iconName: "remove"
+                                onTriggered: page.addRow({kind: "separator"})
+                            }
+                            FluxMenuItem {
+                                text: qsTr("Submenu…")
+                                iconName: "folder"
+                                onTriggered: {
+                                    page.renameSubmenu = false;
+                                    page.editingSubmenu = "";
+                                    Qt.callLater(function() { submenuDialog.open(); });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HelpText { text: qsTr("Drag to reorder. Use the eye to show or hide an action.") }
+
+                ListView {
+                    id: editor
+                    objectName: "contextMenuEditor"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 3
+                    model: page.flatRows
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: FluxScrollBar {}
+
+                    Text {
+                        visible: !editor.count
+                        anchors.centerIn: parent
+                        text: qsTr("Add an item to start.")
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontBody
+                    }
+
+                    delegate: Rectangle {
+                        id: rowCard
+                        required property int index
+                        required property var modelData
+                        readonly property alias reorderControl: grip
+                        readonly property var entry: modelData
+                        readonly property var row: entry.row
+                        readonly property bool inGroup: entry.group >= 0
+                        readonly property bool action: row.kind === "action"
+                        readonly property bool submenu: row.kind === "submenu"
+                        readonly property bool movable: inGroup ? page.rows[entry.group].children.length > 1 : page.rows.length > 1
+                        width: editor.width - 9
+                        height: 37
+                        radius: Theme.radiusSm
+                        color: page.dragSource === index ? Theme.infoBg
+                            : rowHover.hovered || grip.activeFocus || rowAction.activeFocus ? Theme.cardHover : Theme.surfaceElevated
+                        border.color: page.dragTarget === index ? Theme.borderFocus : Theme.borderSubtle
+
+                        HoverHandler { id: rowHover }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: rowCard.inGroup ? 20 : 5
+                            anchors.rightMargin: 5
+                            spacing: 5
+
+                            RowButton {
+                                id: grip
+                                objectName: rowCard.action ? "contextGrip_" + rowCard.row.id : ""
+                                iconName: "grip"
+                                tooltipText: qsTr("Drag or use arrow keys to reorder")
+                                enabled: rowCard.movable
+
+                                Keys.onUpPressed: page.reorderByKey(rowCard.entry, -1)
+                                Keys.onDownPressed: page.reorderByKey(rowCard.entry, 1)
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    preventStealing: true
+                                    property real startY: 0
+
+                                    onPressed: function(mouse) {
+                                        startY = mapToItem(editor, mouse.x, mouse.y).y;
+                                    }
+                                    onPositionChanged: function(mouse) {
+                                        if (!pressed) return;
+                                        const point = mapToItem(editor, mouse.x, mouse.y);
+                                        if (page.dragSource < 0 && Math.abs(point.y - startY) < Qt.styleHints.startDragDistance)
+                                            return;
+                                        page.dragSource = rowCard.index;
+                                        const hit = editor.indexAt(point.x, point.y + editor.contentY);
+                                        const target = page.flatRows[hit];
+                                        page.dragTarget = target && target.group === rowCard.entry.group ? hit : -1;
+                                    }
+                                    onReleased: {
+                                        const target = page.flatRows[page.dragTarget];
+                                        page.dragSource = -1;
+                                        page.dragTarget = -1;
+                                        if (target && target.index !== rowCard.entry.index)
+                                            page.move(rowCard.entry, target.index - rowCard.entry.index);
+                                    }
+                                    onCanceled: {
+                                        page.dragSource = -1;
+                                        page.dragTarget = -1;
+                                    }
+                                }
+                            }
+
+                            FluxIcon {
+                                name: page.iconFor(rowCard.row)
+                                size: 14
+                                color: rowCard.row.hidden ? Theme.textPlaceholder : Theme.textSecondary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: page.labelFor(rowCard.row)
+                                textFormat: Text.PlainText
+                                color: rowCard.row.hidden ? Theme.textMuted : Theme.textPrimary
+                                font.bold: rowCard.submenu
+                                font.pixelSize: Theme.fontBody
+                                elide: Text.ElideRight
+                            }
+
+                            RowButton {
+                                objectName: rowCard.action ? "contextVisibility_" + rowCard.row.id : ""
+                                visible: rowCard.action
+                                iconName: rowCard.row.hidden ? "eye-off" : "eye"
+                                tooltipText: rowCard.row.hidden ? qsTr("Show %1").arg(page.labelFor(rowCard.row))
+                                    : qsTr("Hide %1").arg(page.labelFor(rowCard.row))
+                                onClicked: page.mutate(function(copy) {
+                                    page.siblings(copy, rowCard.entry.group)[rowCard.entry.index].hidden = !rowCard.row.hidden;
+                                })
+                            }
+                            RowButton {
+                                id: rowAction
+                                iconName: "chevron-down"
+                                tooltipText: qsTr("Options for %1").arg(page.labelFor(rowCard.row))
+                                onClicked: {
+                                    page.editedEntry = rowCard.entry;
+                                    const pos = mapToItem(page, 0, height + 4);
+                                    itemMenu.popup(pos.x, pos.y);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            objectName: "contextPreviewPane"
+            visible: !page.compact || page.compactView === "preview"
+            Layout.preferredWidth: 236
+            Layout.fillWidth: page.compact
+            Layout.fillHeight: true
+            radius: Theme.radiusMd
+            color: Theme.card
+            border.color: Theme.borderSubtle
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 7
+
+                Heading { visible: !page.compact; text: qsTr("Preview") }
+                HelpText { text: qsTr("Some actions appear only when they apply to the selection.") }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: Theme.radiusMd
+                    color: Theme.surface
+                    border.color: Theme.borderHighlight
+
+                    ListView {
+                        id: preview
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        clip: true
+                        model: page.flatten(page.example)
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: FluxScrollBar {}
+
+                        Text {
+                            visible: !preview.count
+                            anchors.centerIn: parent
+                            text: qsTr("No actions visible")
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontCaption
+                        }
+
+                        delegate: Item {
+                            id: previewRow
+                            required property var modelData
+                            readonly property var row: modelData.row
+                            readonly property bool separator: row.kind === "separator"
+                            readonly property bool submenu: row.kind === "submenu"
+                            width: preview.width - 7
+                            height: separator ? 9 : 27
+
+                            Rectangle {
+                                visible: previewRow.separator
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.margins: 7
+                                height: 1
+                                color: Theme.borderSubtle
+                            }
+                            RowLayout {
+                                visible: !previewRow.separator
+                                anchors.fill: parent
+                                anchors.leftMargin: previewRow.modelData.group >= 0 ? 21 : 8
+                                anchors.rightMargin: 5
+                                spacing: 6
+                                FluxIcon {
+                                    name: page.iconFor(previewRow.row)
+                                    size: 13
+                                    color: Theme.textSecondary
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.labelFor(previewRow.row)
+                                    textFormat: Text.PlainText
+                                    color: Theme.textPrimary
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 12
+                                }
+                                FluxIcon {
+                                    visible: previewRow.submenu
+                                    name: "chevron-right"
+                                    size: 12
+                                    color: Theme.textMuted
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+
+        HelpText { text: page.message || (page.dirty ? qsTr("Unsaved changes") : "") }
+
+        FluxActionButton {
+            text: qsTr("Discard changes")
+            visible: page.dirty
+            Layout.preferredHeight: 32
+            onClicked: page.reload()
         }
         FluxActionButton {
             objectName: "saveContextMenu"
             text: qsTr("Save menu")
+            iconName: "check"
             enabled: page.dirty
             variant: "primary"
+            Layout.preferredHeight: 32
             onClicked: if (page.save()) page.message = qsTr("Menu saved.")
         }
-        FluxActionButton {
-            text: qsTr("Reset menu")
-            onClicked: {
-                if (ContextActions.resetLayout(page.contextId)) {
-                    page.reload();
-                    page.message = qsTr("Menu reset.");
-                } else page.message = qsTr("Could not save this menu.");
-            }
-        }
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 235
-        color: Theme.inputBg
-        border.color: Theme.borderSubtle
-        radius: 8
-
-        ListView {
-            id: editor
-            objectName: "contextMenuEditor"
-            anchors.fill: parent
-            anchors.margins: 6
-            clip: true
-            spacing: 4
-            model: page.flatRows
-            ScrollBar.vertical: FluxScrollBar {}
-
-            delegate: RowLayout {
-                id: editorRow
-                required property var modelData
-                readonly property var entry: modelData
-                readonly property var row: entry.row
-                readonly property bool inGroup: entry.group >= 0
-                readonly property int siblingsCount: inGroup ? page.rows[entry.group].children.length : page.rows.length
-                width: editor.width - 12
-                height: 33
-                spacing: 4
-
-                Item { Layout.preferredWidth: editorRow.inGroup ? 15 : 0 }
-                CheckBox {
-                    visible: editorRow.row.kind === "action"
-                    checked: !editorRow.row.hidden
-                    Accessible.name: page.labelFor(editorRow.row)
-                    onToggled: page.mutate(function(copy) {
-                        page.siblings(copy, editorRow.entry.group)[editorRow.entry.index].hidden = !checked;
-                    })
+    FluxMenu {
+        id: itemMenu
+        readonly property var entry: page.editedEntry
+        FluxMenuItem {
+            text: qsTr("Move up")
+            iconName: "arrow-up"
+            enabled: itemMenu.entry && itemMenu.entry.index > 0
+            onTriggered: page.move(itemMenu.entry, -1)
+        }
+        FluxMenuItem {
+            text: qsTr("Move down")
+            iconName: "arrow-down"
+            enabled: itemMenu.entry && itemMenu.entry.index + 1 < page.siblings(page.rows, itemMenu.entry.group).length
+            onTriggered: page.move(itemMenu.entry, 1)
+        }
+        FluxMenu {
+            id: moveToMenu
+            title: qsTr("Move to menu")
+            enabled: itemMenu.entry && itemMenu.entry.row.kind !== "submenu" && page.groupChoices.length > 1
+            Instantiator {
+                model: page.groupChoices
+                delegate: FluxMenuItem {
+                    required property var modelData
+                    text: modelData.title
+                    enabled: itemMenu.entry && modelData.index !== itemMenu.entry.group
+                    onTriggered: page.moveToGroup(itemMenu.entry, modelData.index)
                 }
-                Text {
-                    visible: editorRow.row.kind !== "submenu"
-                    Layout.fillWidth: true
-                    text: page.labelFor(editorRow.row)
-                    textFormat: Text.PlainText
-                    color: editorRow.row.hidden ? Theme.textMuted : Theme.textPrimary
-                    elide: Text.ElideRight
-                    font.pixelSize: 12
-                }
-                FluxTextField {
-                    visible: editorRow.row.kind === "submenu"
-                    Layout.fillWidth: true
-                    text: editorRow.row.title || ""
-                    placeholderText: page.labelFor(editorRow.row)
-                    maximumLength: 64
-                    Accessible.name: qsTr("Submenu name")
-                    onEditingFinished: {
-                        const name = text.trim();
-                        if (!name || name === editorRow.row.title) return;
-                        page.mutate(function(copy) { copy[editorRow.entry.index].title = name; });
-                    }
-                }
-                ComboBox {
-                    visible: editorRow.row.kind !== "submenu" && page.groupChoices.length > 1
-                    Layout.preferredWidth: 105
-                    model: page.groupChoices
-                    textRole: "title"
-                    currentIndex: page.groupChoices.findIndex(function(group) { return group.index === editorRow.entry.group; })
-                    Accessible.name: qsTr("Move to menu")
-                    onActivated: function(index) { page.moveToGroup(editorRow.entry, page.groupChoices[index].index); }
-                }
-                FluxIconButton {
-                    Layout.preferredWidth: 25
-                    Layout.preferredHeight: 25
-                    iconName: "arrow-up"
-                    tooltipText: qsTr("Move up")
-                    Accessible.name: tooltipText
-                    enabled: editorRow.entry.index > 0
-                    onClicked: page.move(editorRow.entry, -1)
-                }
-                FluxIconButton {
-                    Layout.preferredWidth: 25
-                    Layout.preferredHeight: 25
-                    iconName: "arrow-down"
-                    tooltipText: qsTr("Move down")
-                    Accessible.name: tooltipText
-                    enabled: editorRow.entry.index < editorRow.siblingsCount - 1
-                    onClicked: page.move(editorRow.entry, 1)
-                }
-                FluxIconButton {
-                    Layout.preferredWidth: 25
-                    Layout.preferredHeight: 25
-                    iconName: "close"
-                    tooltipText: qsTr("Remove menu item")
-                    Accessible.name: tooltipText
-                    onClicked: page.mutate(function(copy) {
-                        page.siblings(copy, editorRow.entry.group).splice(editorRow.entry.index, 1);
-                    })
-                }
+                onObjectAdded: (index, item) => moveToMenu.insertItem(index, item)
+                onObjectRemoved: (index, item) => moveToMenu.removeItem(item)
             }
         }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        ComboBox {
-            id: availableActions
-            Layout.fillWidth: true
-            model: page.actionChoices
-            textRole: "title"
-            Accessible.name: qsTr("Available actions")
-            displayText: count ? currentText : qsTr("All actions are in the menu")
-        }
-        FluxActionButton {
-            text: qsTr("Add action")
-            enabled: availableActions.currentIndex >= 0
-            onClicked: {
-                const id = page.actionChoices[availableActions.currentIndex].id;
-                page.mutate(function(copy) { copy.push({kind: "action", id: id}); });
+        FluxMenuItem {
+            text: qsTr("Rename submenu…")
+            iconName: "edit"
+            visible: itemMenu.entry && itemMenu.entry.row.kind === "submenu"
+            onTriggered: {
+                page.renameSubmenu = true;
+                page.editingSubmenu = page.labelFor(itemMenu.entry.row);
+                Qt.callLater(function() { submenuDialog.open(); });
             }
         }
-        FluxActionButton {
-            text: qsTr("Add separator")
-            onClicked: page.mutate(function(copy) { copy.push({kind: "separator"}); })
-        }
-        FluxActionButton {
-            text: qsTr("Add submenu")
-            onClicked: page.mutate(function(copy) {
-                copy.push({kind: "submenu", title: qsTr("New submenu"), children: []});
+        FluxMenuSeparator {}
+        FluxMenuItem {
+            text: qsTr("Remove menu item")
+            iconName: "close"
+            onTriggered: page.mutate(function(copy) {
+                page.siblings(copy, itemMenu.entry.group).splice(itemMenu.entry.index, 1);
             })
         }
     }
 
-    Text {
-        text: qsTr("Preview")
-        color: Theme.textPrimary
-        font.bold: true
-        font.pixelSize: 14
-    }
-
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 3
-        Repeater {
-            model: page.flatten(page.example)
-            delegate: RowLayout {
-                id: previewRow
-                required property var modelData
-                readonly property bool submenu: modelData.row.kind === "submenu"
-                Layout.fillWidth: true
-                Layout.leftMargin: modelData.group >= 0 ? 20 : 2
-                Rectangle {
-                    visible: modelData.row.kind === "separator"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Theme.borderSubtle
-                }
-                FluxIcon {
-                    visible: modelData.row.kind !== "separator"
-                    name: previewRow.submenu ? "chevron-right" : (ContextActions.action(modelData.row.id).icon || "")
-                    size: 12
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: modelData.row.kind !== "separator"
-                    text: page.labelFor(modelData.row)
-                    textFormat: Text.PlainText
-                    color: Theme.textSecondary
-                    font.pixelSize: 12
+    Dialog {
+        id: submenuDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: 415
+        padding: 14
+        background: FluxModalBackground {}
+        onOpened: {
+            submenuName.text = page.editingSubmenu;
+            submenuName.forceActiveFocus();
+            submenuName.selectAll();
+        }
+        header: FluxModalHeader {
+            titleText: page.renameSubmenu ? qsTr("Rename submenu…") : qsTr("Submenu…")
+            iconName: "folder"
+            onCloseRequested: submenuDialog.close()
+        }
+        contentItem: FluxTextField {
+            id: submenuName
+            placeholderText: qsTr("Submenu name")
+            maximumLength: 64
+            onAccepted: if (submenuSave.enabled) submenuSave.clicked()
+        }
+        footer: FluxModalFooter {
+            Item { Layout.fillWidth: true }
+            FluxActionButton {
+                text: qsTr("Cancel")
+                Layout.preferredHeight: 32
+                onClicked: submenuDialog.close()
+            }
+            FluxActionButton {
+                id: submenuSave
+                text: page.renameSubmenu ? qsTr("Save") : qsTr("Add submenu")
+                variant: "primary"
+                Layout.preferredHeight: 32
+                enabled: submenuName.text.trim().length > 0
+                onClicked: {
+                    page.submenuTitle(submenuName.text.trim());
+                    submenuDialog.close();
                 }
             }
         }
-        Text {
-            visible: !page.example.length
-            text: qsTr("No actions visible")
-            color: Theme.textMuted
-        }
-    }
-
-    Flow {
-        Layout.fillWidth: true
-        spacing: 8
-        FluxActionButton { text: qsTr("Import menus…"); onClicked: importDialog.open() }
-        FluxActionButton { text: qsTr("Export menus…"); onClicked: if (page.save()) exportDialog.open() }
-        FluxActionButton { text: qsTr("Reset all menus"); onClicked: resetAllDialog.open() }
-    }
-
-    Text {
-        Layout.fillWidth: true
-        visible: text.length > 0
-        text: page.message
-        wrapMode: Text.Wrap
-        color: Theme.textSecondary
     }
 
     FileDialog {

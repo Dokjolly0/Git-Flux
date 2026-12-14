@@ -111,7 +111,12 @@ Item {
         graphActive = false;
     }
 
-    function openMenu(anchor) {
+    function openLayoutSettings(panel) {
+        presetsDialog.openForPanel(panel);
+    }
+
+    function openMenu(anchor, panel) {
+        layoutMenu.panel = panel;
         const pos = anchor.mapToItem(host, 0, anchor.height + 4);
         layoutMenu.popup(pos.x, pos.y);
     }
@@ -163,6 +168,7 @@ Item {
         if (!visible) {
             cancelDrag();
             layoutMenu.close();
+            presetsDialog.close();
         }
     }
 
@@ -429,7 +435,7 @@ Item {
     FluxDockMenu {
         id: layoutMenu
         modelVm: host.dockModel
-        onPresetsRequested: presetsDialog.open()
+        onLayoutRequested: function(panel) { host.openLayoutSettings(panel); }
     }
     FluxDockPresetsDialog { id: presetsDialog; modelVm: host.dockModel }
     FluxDockDropOverlay {

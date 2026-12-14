@@ -5,6 +5,7 @@
 #include "core/modules/session/bo/session_layout.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace gf::desktop
 {
@@ -104,6 +105,64 @@ namespace gf::desktop
         if (panel == QLatin1String("staging")) return rect(result.staging);
         if (panel == QLatin1String("operations")) return rect(result.operations);
         return rect(result.inspector);
+    }
+
+    QVariantList DockLayoutViewModel::layoutDiagram(const QString& presetId, const QString& panel,
+                                                   const QString& destination) const
+    {
+        using layouts::bo::DockRect;
+        using layouts::bo::ToolPosition;
+        const auto* preset = findPreset(presetId);
+        auto layout = preset ? preset->layout : m_layout;
+        // Show where panels will appear once opened. The chosen placements are independent of
+        // the transient file history, and the diagram has a reference size across windows.
+        layout.locked = false;
+        if (panel == QLatin1String("inspector") && destination == QLatin1String("hide"))
+        {
+            if (!layout.inspectorHasTabs()) layout.inspectorHidden = true;
+        }
+        else if (!destination.isEmpty())
+        {
+            const bool moved = layouts::bl::movePanel(layout, panel.toStdString(), destination.toStdString());
+            (void)moved;
+        }
+
+        constexpr int width = 1560;
+        constexpr int height = 880;
+        const auto frames = layouts::bl::arrange(layout, {width, height,
+            layout.inspectorWidth > 0 ? layout.inspectorWidth : session::bo::kDefaultInspectorWidth,
+            layout.terminalHeight > 0 ? layout.terminalHeight : session::bo::kDefaultTerminalHeight,
+            true, false, false, false, true});
+        const auto staging = panel == QLatin1String("staging") && layout.staging == ToolPosition::Default
+            ? frames.inspector : frames.staging;
+        const std::array positions{
+            std::pair{"graph", frames.main}, std::pair{"diff", frames.diff},
+            std::pair{"inspector", frames.inspector}, std::pair{"terminal", frames.terminal},
+            std::pair{"staging", staging}, std::pair{"operations", frames.operations}
+        };
+        struct Cell
+        {
+            DockRect rect;
+            QStringList panels;
+        };
+        std::vector<Cell> cells;
+        for (const auto& [id, frame] : positions)
+        {
+            if (frame.width <= 0 || frame.height <= 0) continue;
+            const auto group = std::ranges::find(cells, frame, &Cell::rect);
+            if (group == cells.end()) cells.push_back({frame, {QString::fromLatin1(id)}});
+            else group->panels.push_back(QString::fromLatin1(id));
+        }
+        QVariantList result;
+        for (const auto& cell : cells)
+        {
+            const QRectF normalized(static_cast<qreal>(cell.rect.x) / width, static_cast<qreal>(cell.rect.y) / height,
+                                    static_cast<qreal>(cell.rect.width) / width,
+                                    static_cast<qreal>(cell.rect.height) / height);
+            result.push_back(QVariantMap{{QStringLiteral("frame"), normalized},
+                                         {QStringLiteral("panels"), cell.panels}});
+        }
+        return result;
     }
 
     int DockLayoutViewModel::fittedInspectorWidth(const int requested) const

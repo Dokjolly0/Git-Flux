@@ -429,44 +429,52 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         CHECK(graph->parentItem() == main);
     }
 
-    SECTION("the keyboard menu, lock and reset use the same positions as a drag")
+    SECTION("the layout dialog and panel menu share placements, lock and presets")
     {
         auto* button = item("sessionLayoutButton");
         button->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Space);
+        auto* dialog = host->findChild<QObject*>("dockPresetsDialog");
+        REQUIRE(dialog);
+        REQUIRE(waitUntil([&] { return dialog->property("opened").toBool(); }));
+        REQUIRE(item("dockLayoutPreview")->property("cells").toList().size() >= 2);
+
+        const auto keyActivate = [&](const char* name) {
+            auto* control = item(name);
+            REQUIRE(control->isVisible());
+            REQUIRE(control->isEnabled());
+            control->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_Space);
+        };
+        keyActivate("dockPanel_inspector");
+        keyActivate("dockPosition_left");
+        REQUIRE(model->inspectorLeft());
+        keyActivate("dockLock");
+        CHECK(model->locked());
+        CHECK_FALSE(item("dockPosition_right")->isEnabled());
+        CHECK_FALSE(model->movePanel("inspector", "right"));
+        keyActivate("dockLock");
+        keyActivate("dockPanel_staging");
+        keyActivate("dockPosition_tabs");
+        REQUIRE(model->stagingPosition() == "tabs");
+
+        REQUIRE(dialog->setProperty("page", "presets"));
+        REQUIRE(dialog->setProperty("selectedId", "review"));
+        keyActivate("dockApplyPreset");
+        CHECK(model->diffPosition() == "right");
+        REQUIRE(waitUntil([&] { return !dialog->property("visible").toBool(); }));
+
+        auto* grip = item("dockGrip_inspector");
+        grip->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Space);
         auto* menu = host->findChild<QObject*>("dockLayoutMenu");
         REQUIRE(menu);
         REQUIRE(waitUntil([&] { return menu->property("opened").toBool(); }));
+        CHECK(menu->property("panel").toString() == "inspector");
+        CHECK(menu->property("count").toInt() == 5);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
         REQUIRE(waitUntil([&] { return model->inspectorLeft(); }, 1500));
-        REQUIRE(waitUntil([&] { return !menu->property("visible").toBool(); }, 1500));
-        model->setLocked(true);
-        CHECK_FALSE(item("dockGrip_inspector")->isVisible());
-        CHECK_FALSE(model->movePanel("inspector", "right"));
-        model->resetLayout();
-        CHECK(model->inspectorLeft());
-        model->setLocked(false);
-        model->toggleInspector();
-        CHECK_FALSE(inspector->isVisible());
-        CHECK(main->width() == host->width());
-        model->resetLayout();
-        CHECK(inspector->isVisible());
-        CHECK(inspector->x() > 0);
-
-        button->forceActiveFocus();
-        QTest::keyClick(window, Qt::Key_Space);
-        REQUIRE(waitUntil([&] { return menu->property("opened").toBool(); }, 1500));
-        auto* stagingMenu = menu->findChild<QObject*>("dockStagingMenu");
-        REQUIRE(stagingMenu);
-        for (int i = 0; i < 5; ++i) QTest::keyClick(window, Qt::Key_Down);
-        QTest::keyClick(window, Qt::Key_Right);
-        REQUIRE(waitUntil([&] { return stagingMenu->property("opened").toBool(); }, 1500));
-        for (int i = 0; i < 3 && stagingMenu->property("currentIndex").toInt() != 1; ++i)
-            QTest::keyClick(window, Qt::Key_Down);
-        REQUIRE(stagingMenu->property("currentIndex").toInt() == 1);
-        QTest::keyClick(window, Qt::Key_Return);
-        REQUIRE(waitUntil([&] { return model->stagingPosition() == "tabs"; }, 1500));
     }
     REQUIRE(graph);
     CHECK(graph == gf::tests::findItemByType(panel, "CommitGraphTable"));

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import "../themes"
 
 Item {
@@ -12,6 +13,7 @@ Item {
     readonly property bool tool: panel === "staging" || panel === "operations"
     readonly property bool columns: panel === "inspector" || (panel === "graph" && !diffOpen)
     signal cancelled()
+    FluxDockOptions { id: dockOptions }
 
     visible: panel !== ""
     z: 100
@@ -42,7 +44,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Theme.canvas, 0.48)
+        color: Qt.alpha(Theme.canvas, 0.32)
     }
 
     Rectangle {
@@ -52,28 +54,66 @@ Item {
         y: overlay.preview.y
         width: overlay.preview.width
         height: overlay.preview.height
-        color: Qt.alpha(Theme.borderFocus, 0.18)
+        color: Qt.alpha(Theme.borderFocus, 0.15)
         border.width: 2
         border.color: Theme.borderFocus
         radius: Theme.radiusLg
     }
 
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.margins: 12
+        width: dragHelp.implicitWidth + 18
+        height: 30
+        radius: Theme.radiusSm
+        color: Theme.surface
+        border.color: Theme.borderHighlight
+
+        RowLayout {
+            id: dragHelp
+            anchors.centerIn: parent
+            spacing: 6
+            FluxIcon { name: "grip"; size: 13; color: Theme.textSecondary }
+            Text {
+                text: qsTr("Moving %1 · Esc to cancel").arg(overlay.panel === "diff" ? qsTr("Diff") : dockOptions.title(overlay.panel))
+                color: Theme.textPrimary
+                font.pixelSize: Theme.fontCaption
+            }
+        }
+    }
+
     component Zone: Rectangle {
+        id: zone
         required property string key
         required property string label
         readonly property bool active: overlay.destination === key
+        readonly property string icon: key === "tabs" ? "grid" : key === "under" ? "terminal"
+            : key === "top" ? "to-top" : key === "bottom" ? "to-bottom"
+            : key === "left" || key === "beforeInspector" ? "chevron-left"
+            : key === "right" || key === "afterInspector" ? "chevron-right" : "list"
         color: active ? Theme.infoBg : Theme.surfaceElevated
-        border.color: active ? Theme.accentCyan : Theme.borderHighlight
-        radius: Theme.radiusMd
-        width: title.implicitWidth + 28
-        height: 36
-        Text {
-            id: title
+        border.color: active ? Theme.borderFocus : Theme.borderHighlight
+        border.width: active ? 2 : 1
+        radius: Theme.radiusSm
+        width: zoneContent.implicitWidth + 20
+        height: 32
+
+        RowLayout {
+            id: zoneContent
             anchors.centerIn: parent
-            text: parent.label
-            font.pixelSize: 12
-            font.bold: true
-            color: parent.active ? Theme.infoText : Theme.textPrimary
+            spacing: 6
+            FluxIcon {
+                name: zone.icon
+                size: 13
+                color: zone.active ? Theme.infoText : Theme.textSecondary
+            }
+            Text {
+                text: zone.label
+                font.pixelSize: Theme.fontCaption
+                font.bold: zone.active
+                color: zone.active ? Theme.infoText : Theme.textPrimary
+            }
         }
     }
 

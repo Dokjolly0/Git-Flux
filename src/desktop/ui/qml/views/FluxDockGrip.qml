@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import "../themes"
 
 // An explicit grip keeps panel drags separate from branch drags, text selection and terminal tabs.
-// A click (or Space/Enter) opens the same placement menu as the button in the tab bar.
+// A click (or Space/Enter) opens the placement menu for this panel.
 FluxIconButton {
     id: grip
     property Item dockHost: null
@@ -26,9 +26,9 @@ FluxIconButton {
     }
     ToolTip.visible: pointer.containsMouse && !pointer.pressed
     ToolTip.text: qsTr("Drag to move or click for layout options")
-    onClicked: dockHost.openMenu(grip)
-    Keys.onReturnPressed: dockHost.openMenu(grip)
-    Keys.onEnterPressed: dockHost.openMenu(grip)
+    onClicked: dockHost.openMenu(grip, grip.panelId)
+    Keys.onReturnPressed: dockHost.openMenu(grip, grip.panelId)
+    Keys.onEnterPressed: dockHost.openMenu(grip, grip.panelId)
 
     MouseArea {
         id: pointer
@@ -55,7 +55,7 @@ FluxIconButton {
         onReleased: function(mouse) {
             if (!grip.dockHost) return;
             if (started) grip.dockHost.finishDrag(mapToItem(grip.dockHost, mouse.x, mouse.y));
-            else if (containsMouse) grip.dockHost.openMenu(grip);
+            else if (containsMouse) grip.dockHost.openMenu(grip, grip.panelId);
         }
         onCanceled: if (grip.dockHost) grip.dockHost.cancelDrag()
     }

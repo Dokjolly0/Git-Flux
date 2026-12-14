@@ -156,7 +156,7 @@ Rectangle {
             onReturnToHomeRequested: root.returnToHomeRequested()
             onQuickOpenRequested: root.quickOpenRequested()
             onSettingsRequested: root.settingsRequested()
-            onLayoutMenuRequested: function(anchor) { historyPanel.openLayoutMenu(anchor); }
+            onLayoutSettingsRequested: historyPanel.openLayoutSettings()
         }
 
         // ==========================================
