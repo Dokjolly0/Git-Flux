@@ -733,6 +733,25 @@ Rectangle {
             onClicked: tabBarRoot.layoutSettingsRequested()
         }
 
+        // A layout that could not be saved stays visible here once the layout dialog is closed.
+        FluxIconButton {
+            objectName: "sessionLayoutSaveError"
+            readonly property var coordinator: tabBarRoot.sessionVm ? tabBarRoot.sessionVm.layoutCoordinator : null
+            visible: Boolean(coordinator && coordinator.saveError)
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            Layout.alignment: Qt.AlignVCenter
+            theme: tabBarRoot.theme
+            iconName: "warning"
+            iconSize: 15
+            iconColor: tabBarRoot.theme.warning
+            cornerRadius: tabBarRoot.theme.radiusSm
+            tooltipText: coordinator && coordinator.saveError
+                ? qsTr("%1 Click to try again.").arg(coordinator.saveError) : ""
+            Accessible.name: tooltipText
+            onClicked: coordinator.retrySave()
+        }
+
         // Settings
         FluxIconButton {
             objectName: "sessionSettingsButton"

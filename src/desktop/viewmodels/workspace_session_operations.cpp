@@ -151,8 +151,15 @@ namespace gf::desktop
         const auto custom = savedSessionRes
             ? QJsonDocument::fromJson(QByteArray::fromStdString(savedSessionRes->customStateJson))
             : QJsonDocument{};
-        const auto savedDock = custom.isObject() ? custom.object().value(QStringLiteral("dockLayout")) : QJsonValue(true);
-        m_dockLayout.setWorkspace(workspaceId, m_pendingDockLayouts.value(workspaceId, savedDock));
+        // A queued layout (not written yet) replaces the stored one; legacy `dockLayout` is read only without it.
+        const auto stored = custom.object();
+        if (m_pendingLayouts.contains(workspaceId))
+            m_layoutCoordinator.setWorkspace(workspaceId, QString::fromStdString((*wsOpt)->name),
+                                             m_pendingLayouts.value(workspaceId));
+        else
+            m_layoutCoordinator.setWorkspace(workspaceId, QString::fromStdString((*wsOpt)->name),
+                                             stored.value(QStringLiteral("layout")),
+                                             stored.value(QStringLiteral("dockLayout")));
         m_currentGroupName = QString::fromStdString((*wsOpt)->name);
         const auto wsCol = (*wsOpt)->resolvedColor();
         m_currentGroupColor = QString::fromUtf8(wsCol.data(), static_cast<qsizetype>(wsCol.size()));
@@ -351,10 +358,15 @@ namespace gf::desktop
         m_sessionSaveTimer.stop();
         persistLastSession();
         persistWorkspaceSession();
-        persistPendingDockLayouts();
-        m_dockLayout.flushGlobal();
-        if (!m_pendingDockLayouts.isEmpty()) m_dockLayout.setSaveError(tr("Could not save the workspace layout."));
-        else if (m_dockLayout.saveError() == tr("Could not save the workspace layout.")) m_dockLayout.setSaveError({});
+        persistPendingLayouts();
+        const bool globalSaved = m_dockLayout.flushGlobal();
+        // Shown until a later write succeeds, also once the layout dialog is closed.
+        const QString workspaceError = tr("Could not save the workspace layout.");
+        const QString globalError = tr("Could not save the panel layout.");
+        if (!m_pendingLayouts.isEmpty()) m_layoutCoordinator.setSaveError(workspaceError);
+        else if (!globalSaved) m_layoutCoordinator.setSaveError(globalError);
+        else if (m_layoutCoordinator.saveError() == workspaceError || m_layoutCoordinator.saveError() == globalError)
+            m_layoutCoordinator.setSaveError({});
     }
 
     void WorkspaceSessionViewModel::persistLastSession()

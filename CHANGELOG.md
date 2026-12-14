@@ -50,6 +50,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     inside `.git`, such as a fetch or a commit, do not count); a report the files moved past is marked as such.
     *Refresh* always runs Tokei.
 
+- **Layout presets by section:** a preset can now hold the panels, the diff preferences (mode, context lines,
+  wrapping, Markdown and SVG previews, file history sidebar side) and the repository toolbar. Applying one shows
+  which parts change, where (this workspace or the shared layout) and how the open diff will change, and only the
+  chosen parts are applied. A workspace keeps only what it changed (the diff field by field), so it still follows
+  *Settings → Commits* for the rest. *Save current layout* chooses which parts to keep.
+  - **Repository toolbar** in *Settings → Context menus*: reorder or hide its buttons and choose which ones go on the
+    right side.
+  - The shared layout is written in one transaction: a failed write changes nothing. A workspace layout that could
+    not be saved shows a warning next to the Layout button; clicking it tries again.
+  - Layouts and presets from a newer version are kept as they are, and *Use the shared layout* is the only way to
+    replace them.
+
 ### Changed
 
 - **Code Statistics:** Tokei now runs on `.` inside the repository, so exclusion patterns holding a `/` match from the

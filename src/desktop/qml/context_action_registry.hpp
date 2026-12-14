@@ -2,7 +2,9 @@
 
 #include <QObject>
 #include <QUrl>
+#include <expected>
 #include <optional>
+#include <string>
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
@@ -20,7 +22,26 @@ namespace gf::desktop
     public:
         using QObject::QObject;
 
+        /// A layout change ready to be stored together with other settings (ISettingsStore::setMany).
+        struct PreparedLayout
+        {
+            std::string key;
+            std::string data;
+            QVariantMap profiles;
+        };
+
+        /// The application's instance, also returned to QML as the ContextActions singleton when set.
+        [[nodiscard]] static ContextActionRegistry* shared() noexcept;
+        static void setShared(ContextActionRegistry* registry) noexcept;
+
         void setStore(settings::ports::ISettingsStore* store);
+        /// False when the stored configuration comes from a newer version, or could not be read.
+        [[nodiscard]] bool writable() const noexcept { return m_writable; }
+        /// Applies the same checks as saveLayout (newer stored version, size) without writing anything.
+        [[nodiscard]] std::expected<PreparedLayout, QString> prepareLayout(const QString& context,
+                                                                           const QVariantList& rows) const;
+        /// Takes profiles stored elsewhere from a PreparedLayout.
+        void adopt(const QVariantMap& profiles);
 
         [[nodiscard]] QStringList contexts() const;
         Q_INVOKABLE QVariantList actions(const QString& context) const;
@@ -45,6 +66,8 @@ namespace gf::desktop
     private:
         [[nodiscard]] QVariantList defaultLayout(const QString& context) const;
         [[nodiscard]] std::optional<QVariantMap> parse(const QByteArray& data, bool& newer) const;
+        [[nodiscard]] std::expected<PreparedLayout, QString> prepare(const QVariantMap& profiles,
+                                                                     bool replaceNewer) const;
         bool persist(const QVariantMap& profiles, bool replaceNewer = false);
 
         settings::ports::ISettingsStore* m_store = nullptr;

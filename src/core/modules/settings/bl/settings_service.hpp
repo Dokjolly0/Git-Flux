@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/layouts/bo/diff_profile.hpp"
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
@@ -12,6 +13,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace gf::settings::bl
 {
@@ -66,6 +68,9 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSvgPreview(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setOnlineAvatarLookup(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSidebarOnRight(bool onRight) const;
+        /// Stored form of the fields set in `profile`, with the keys and encoding of the setters above. Nothing is
+        /// written: the caller stores them together with other values (ISettingsStore::setMany).
+        [[nodiscard]] static std::vector<ports::SettingEntry> diffEntries(const layouts::bo::DiffProfile& profile);
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setMultiDigitTabNumbers(bool enabled) const;
 

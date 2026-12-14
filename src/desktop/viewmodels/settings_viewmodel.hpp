@@ -19,6 +19,10 @@ namespace gf::settings::bo
     struct AppSettings;
     enum class HomeColumn;
 }
+namespace gf::layouts::bo
+{
+    struct DiffProfile;
+}
 #endif
 
 namespace gf::desktop
@@ -147,6 +151,9 @@ namespace gf::desktop
         [[nodiscard]] QVariantMap shortcutOverrides() const;
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
+        /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
+        /// nothing is written, the change signals are emitted as the setters do.
+        void adoptDiff(const gf::layouts::bo::DiffProfile& profile);
 
         /// Unknown language codes are ignored.
         void setLanguage(const QString& code);

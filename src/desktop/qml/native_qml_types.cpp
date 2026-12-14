@@ -28,7 +28,17 @@ namespace gf::desktop
     {
         static const bool registered = []
         {
-            registerSingleton<ContextActionRegistry>("ContextActions");
+            // The application shares its instance with the C++ layer (the toolbar profile belongs to the layouts).
+            qmlRegisterSingletonType<ContextActionRegistry>(kUri, 1, 0, "ContextActions",
+                [](QQmlEngine*, QJSEngine*) -> QObject*
+                {
+                    if (auto* registry = ContextActionRegistry::shared())
+                    {
+                        QQmlEngine::setObjectOwnership(registry, QQmlEngine::CppOwnership);
+                        return registry;
+                    }
+                    return new ContextActionRegistry();
+                });
             registerSingleton<FluxIconCatalog>("FluxIcons");
             registerSingleton<FluxShortcutCatalog>("FluxShortcuts");
             registerSingleton<QmlUiUtils>("UiUtils");

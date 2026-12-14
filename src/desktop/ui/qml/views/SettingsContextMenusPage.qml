@@ -28,8 +28,18 @@ ColumnLayout {
         { id: "wip", icon: "list", title: qsTr("Working tree") },
         { id: "stash", icon: "stash", title: qsTr("Stash") },
         { id: "file", icon: "file-code", title: qsTr("Files") },
-        { id: "repository", icon: "repository", title: qsTr("Repositories") }
+        { id: "repository", icon: "repository", title: qsTr("Repositories") },
+        { id: "toolbar", icon: "grid", title: qsTr("Repository toolbar") }
     ]
+    readonly property bool toolbarContext: contextId === "toolbar"
+    // The current workspace may keep its own toolbar (Layout presets): this editor changes the shared one.
+    readonly property var layoutCoordinator: (typeof workspaceSessionVm !== "undefined" && workspaceSessionVm)
+        ? workspaceSessionVm.layoutCoordinator : null
+    readonly property var toolbarGroups: {
+        if (!toolbarContext) return {center: [], end: []};
+        const spacer = example.findIndex(function(row) { return row.kind === "spacer"; });
+        return {center: spacer < 0 ? example : example.slice(0, spacer), end: spacer < 0 ? [] : example.slice(spacer + 1)};
+    }
     readonly property var actionChoices: {
         const language = Qt.uiLanguage;
         const used = flatRows.map(function (entry) { return entry.row.id; });
@@ -60,12 +70,14 @@ ColumnLayout {
     function labelFor(row) {
         const language = Qt.uiLanguage;
         if (row.kind === "separator") return qsTr("Separator");
+        if (row.kind === "spacer") return qsTr("Right side starts here");
         if (row.kind === "submenu") return row.title || qsTr("Reset current branch to this commit");
         return ContextActions.action(row.id).title || row.id;
     }
 
     function iconFor(row) {
         if (row.kind === "separator") return "remove";
+        if (row.kind === "spacer") return "chevron-right";
         if (row.kind === "submenu") return "folder";
         return ContextActions.action(row.id).icon || "";
     }
@@ -185,8 +197,11 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 3
-            Heading { text: qsTr("Context menus") }
-            HelpText { text: qsTr("Choose what appears when you right-click in GitFlux.") }
+            Heading { text: page.toolbarContext ? qsTr("Repository toolbar") : qsTr("Context menus") }
+            HelpText {
+                text: page.toolbarContext ? qsTr("Choose the buttons above the repository history and their order.")
+                                          : qsTr("Choose what appears when you right-click in GitFlux.")
+            }
         }
 
         FluxActionButton {
@@ -256,6 +271,25 @@ ColumnLayout {
         }
     }
 
+    RowLayout {
+        objectName: "toolbarOverrideNotice"
+        visible: page.toolbarContext && Boolean(page.layoutCoordinator && page.layoutCoordinator.toolbarOverridden)
+        Layout.fillWidth: true
+        spacing: 8
+        HelpText {
+            color: Theme.warningText
+            text: page.layoutCoordinator
+                ? qsTr("The workspace %1 uses its own toolbar. Changes here apply to the shared toolbar.").arg(page.layoutCoordinator.targetName)
+                : ""
+        }
+        FluxActionButton {
+            objectName: "toolbarUseShared"
+            text: qsTr("Use the shared toolbar in this workspace")
+            Layout.preferredHeight: 30
+            onClicked: page.layoutCoordinator.resetSection("toolbar")
+        }
+    }
+
     FluxSegmentedControl {
         visible: page.compact
         options: [{value: "items", label: qsTr("Menu items")}, {value: "preview", label: qsTr("Preview")}]
@@ -320,6 +354,8 @@ ColumnLayout {
                                 onTriggered: page.addRow({kind: "separator"})
                             }
                             FluxMenuItem {
+                                visible: !page.toolbarContext
+                                height: visible ? implicitHeight : 0
                                 text: qsTr("Submenu…")
                                 iconName: "folder"
                                 onTriggered: {
@@ -332,7 +368,11 @@ ColumnLayout {
                     }
                 }
 
-                HelpText { text: qsTr("Drag to reorder. Use the eye to show or hide an action.") }
+                HelpText {
+                    text: page.toolbarContext
+                        ? qsTr("Drag to reorder. Buttons after “Right side starts here” appear on the right.")
+                        : qsTr("Drag to reorder. Use the eye to show or hide an action.")
+                }
 
                 ListView {
                     id: editor
@@ -480,9 +520,60 @@ ColumnLayout {
                 spacing: 7
 
                 Heading { visible: !page.compact; text: qsTr("Preview") }
-                HelpText { text: qsTr("Some actions appear only when they apply to the selection.") }
+                HelpText {
+                    text: page.toolbarContext ? qsTr("Stash, Pop and Plugins appear only when they are available.")
+                                              : qsTr("Some actions appear only when they apply to the selection.")
+                }
+
+                // Toolbar: the two groups, in order, as they appear above the history.
+                Repeater {
+                    model: page.toolbarContext ? [{title: qsTr("Centered"), rows: page.toolbarGroups.center},
+                                                  {title: qsTr("Right side"), rows: page.toolbarGroups.end}] : []
+                    delegate: ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Text {
+                            text: modelData.title
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontCaption
+                            font.bold: true
+                        }
+                        Flow {
+                            objectName: "toolbarPreviewGroup"
+                            Layout.fillWidth: true
+                            spacing: 5
+                            Repeater {
+                                model: modelData.rows
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool separator: modelData.kind === "separator"
+                                    width: separator ? 1 : chip.implicitWidth + 14
+                                    height: 25
+                                    radius: separator ? 0 : 8
+                                    color: separator ? Theme.borderSubtle : Theme.surfaceElevated
+                                    border.color: separator ? "transparent" : Theme.border
+                                    RowLayout {
+                                        id: chip
+                                        visible: !parent.separator
+                                        anchors.centerIn: parent
+                                        spacing: 4
+                                        FluxIcon { name: page.iconFor(parent.parent.modelData); size: 12; color: Theme.textSecondary }
+                                        Text {
+                                            text: page.labelFor(parent.parent.modelData)
+                                            color: Theme.textPrimary
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Item { visible: page.toolbarContext; Layout.fillHeight: true }
 
                 Rectangle {
+                    visible: !page.toolbarContext
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: Theme.radiusMd
@@ -624,6 +715,8 @@ ColumnLayout {
         FluxMenuItem {
             text: qsTr("Remove menu item")
             iconName: "close"
+            // The toolbar always keeps the point where the right side starts.
+            enabled: Boolean(itemMenu.entry) && itemMenu.entry.row.kind !== "spacer"
             onTriggered: page.mutate(function(copy) {
                 page.siblings(copy, itemMenu.entry.group).splice(itemMenu.entry.index, 1);
             })

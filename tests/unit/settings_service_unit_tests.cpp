@@ -355,3 +355,27 @@ TEST_CASE("SettingsService clamps terminal preferences and ignores invalid ones"
     expected.scrollbackLines = kMinTerminalScrollbackLines; // a number, clamped
     CHECK(loaded->terminal == expected);
 }
+
+TEST_CASE("SettingsService encodes diff profiles like its setters and stores them atomically",
+          "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    const gf::layouts::bo::DiffProfile profile{.mode = DiffViewMode::Hunk, .contextLines = -1, .svgPreview = true,
+                                               .sidebarOnRight = true};
+    const auto entries = SettingsService::diffEntries(profile);
+    REQUIRE(entries.size() == 4);
+    REQUIRE(store.setMany(entries));
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->diffDefaultViewMode == DiffViewMode::Hunk);
+    CHECK(loaded->diffDefaultContextLines == kDiffContextFullFile);
+    CHECK(loaded->diffSvgPreview);
+    CHECK(loaded->diffSidebarOnRight);
+    CHECK_FALSE(loaded->diffWrapCode);
+    CHECK(SettingsService::diffEntries({}).empty());
+
+    store.failKey = "diff.svg_preview";
+    REQUIRE_FALSE(store.setMany(SettingsService::diffEntries({.mode = DiffViewMode::Inline, .svgPreview = false})));
+    CHECK(service.loadAll()->diffDefaultViewMode == DiffViewMode::Hunk);
+}

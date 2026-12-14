@@ -21,8 +21,10 @@ namespace gf::desktop
         constexpr qsizetype maxRows = 128;
 
         QVariantList sanitize(const QVariantList& rows, const QSet<QString>& allowed, QSet<QString>& visited,
-                              const bool allowSubmenus, const bool showHidden, const QString& resetTitle)
+                              const bool allowSubmenus, const bool showHidden, const QString& resetTitle,
+                              const bool toolbar = false)
         {
+            bool spacer = false;
             QVariantList result;
             for (qsizetype i = 0; i < std::min(maxRows, rows.size()); ++i)
             {
@@ -42,6 +44,15 @@ namespace gf::desktop
                     if (!result.isEmpty() && result.last().toMap().value("kind") != QLatin1String("separator"))
                         result.push_back(QVariantMap{{"kind", kind}});
                 }
+                else if (toolbar && kind == QLatin1String("spacer"))
+                {
+                    // Splits the centered buttons from those on the right: exactly one, never hidden.
+                    if (spacer) continue;
+                    spacer = true;
+                    if (!result.isEmpty() && result.last().toMap().value("kind") == QLatin1String("separator"))
+                        result.removeLast();
+                    result.push_back(QVariantMap{{"kind", kind}});
+                }
                 else if (allowSubmenus && kind == QLatin1String("submenu"))
                 {
                     const auto id = row.value("id").toString();
@@ -60,6 +71,7 @@ namespace gf::desktop
             }
             if (!result.isEmpty() && result.last().toMap().value("kind") == QLatin1String("separator"))
                 result.removeLast();
+            if (toolbar && !spacer) result.push_back(QVariantMap{{"kind", QStringLiteral("spacer")}});
             return result;
         }
     }
@@ -72,7 +84,8 @@ namespace gf::desktop
         if (allowed.isEmpty()) return {};
         QSet<QString> visited;
         const auto title = QCoreApplication::translate("ContextActionRegistry", "Reset current branch to this commit");
-        return sanitize(rows, allowed, visited, true, showHidden, title);
+        const bool toolbar = context == QLatin1String("toolbar");
+        return sanitize(rows, allowed, visited, !toolbar, showHidden, title, toolbar);
     }
 
     QVariantList ContextActionRegistry::editorLayout(const QString& context) const
@@ -132,16 +145,39 @@ namespace gf::desktop
         return result;
     }
 
-    bool ContextActionRegistry::persist(const QVariantMap& profiles, const bool replaceNewer)
+    std::expected<ContextActionRegistry::PreparedLayout, QString>
+    ContextActionRegistry::prepare(const QVariantMap& profiles, const bool replaceNewer) const
     {
-        if (!m_writable && !replaceNewer) return false;
+        if (!m_writable && !replaceNewer)
+            return std::unexpected(tr("The menu configuration was saved by a newer version of GitFlux."));
         const auto doc = QJsonDocument(QJsonObject{{QStringLiteral("version"), schemaVersion},
                                                   {QStringLiteral("menus"), QJsonObject::fromVariantMap(profiles)}});
         const auto data = doc.toJson(QJsonDocument::Compact);
-        if (data.size() > maxBytes || (m_store && !m_store->set(storageKey, data.toStdString()))) return false;
+        if (data.size() > maxBytes) return std::unexpected(tr("The menu configuration is too large."));
+        return PreparedLayout{std::string(storageKey), data.toStdString(), profiles};
+    }
+
+    std::expected<ContextActionRegistry::PreparedLayout, QString>
+    ContextActionRegistry::prepareLayout(const QString& context, const QVariantList& rows) const
+    {
+        if (!contexts().contains(context)) return std::unexpected(QString());
+        auto profiles = m_profiles;
+        profiles.insert(context, normalize(context, rows, true));
+        return prepare(profiles, false);
+    }
+
+    void ContextActionRegistry::adopt(const QVariantMap& profiles)
+    {
         m_profiles = profiles;
         m_writable = true;
         emit layoutsChanged();
+    }
+
+    bool ContextActionRegistry::persist(const QVariantMap& profiles, const bool replaceNewer)
+    {
+        const auto prepared = prepare(profiles, replaceNewer);
+        if (!prepared || (m_store && !m_store->set(prepared->key, prepared->data))) return false;
+        adopt(profiles);
         return true;
     }
 

@@ -20,6 +20,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 | **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Completato |
 | **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Completato |
 | **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Completato su Linux. Windows e macOS in attesa di CI |
+| **6.6** | Preset a sezioni | Preset per pannelli, diff e barra degli strumenti, con ereditarietà per sezione e anteprima | Completato su Linux |
 
 ## 2. Task 6.1 — Docking Layout Engine
 
@@ -100,8 +101,9 @@ La geometria della finestra rimane globale. Repository singoli e gruppi rapidi u
 Un workspace nominato parte da quella disposizione e salva le proprie modifiche separatamente, anche quando i
 workspace contengono gli stessi repository.
 
-- `WorkspaceSession.customStateJson.dockLayout` contiene la versione del formato, le destinazioni dei pannelli,
-  le dimensioni preferite e il blocco del layout. Il salvataggio unisce layout e schede senza eliminare `knownMemberIds`
+- `WorkspaceSession.customStateJson.dockLayout` conteneva la versione del formato, le destinazioni dei pannelli,
+  le dimensioni preferite e il blocco del layout. Dal Task 6.6 il dock è la sezione `dock` della chiave `layout`;
+  il vecchio `dockLayout` viene letto e sostituito alla prima modifica. Il salvataggio unisce layout e schede senza eliminare `knownMemberIds`
   o altri campi. Il debounce raggruppa le modifiche e il passaggio a un'altra sessione salva quella in uscita.
 - Le anteprime, la cronologia file e righe, la geometria adattata alla finestra e i dati Git restano fuori dalla
   configurazione. Il ripristino convalida destinazioni e dimensioni. Un formato corrotto o più recente mostra Classic.
@@ -151,6 +153,11 @@ gli ID ammessi e rimuove duplicati, separatori superflui e sottomenu vuoti. I so
 importare o esportare l'intera configurazione, ripristinare il menu selezionato o ripristinarli tutti. Le
 scorciatoie e le conferme continuano a usare i controlli dell'applicazione.
 
+Dal Task 6.6 l'editor ha anche il contesto **Barra degli strumenti del repository**. Le voci sono i pulsanti
+Pull, Push, Branch, Stash, Pop, Terminale, Plugin e Branch e sincronizzazione. Non ci sono sottomenu. Un
+separatore fisso, «Da qui inizia il lato destro», divide il gruppo centrale da quello di destra: è unico, non si
+nasconde e viene aggiunto in coda se manca. L'anteprima mostra i due gruppi in orizzontale.
+
 I test coprono la persistenza dopo la riapertura, il passaggio da file a modello, le versioni incompatibili,
 l'apertura da un menu vuoto e l'effetto sul menu reale. [Editor](../src/desktop/ui/qml/views/SettingsContextMenusPage.qml),
 [configurazione](../src/desktop/qml/context_menu_preferences.cpp), [test](../tests/unit/context_action_registry_tests.cpp).
@@ -184,3 +191,85 @@ Per ripetere la verifica Linux dopo la build, eseguire `ctest --preset linux-cor
 `QT_QPA_PLATFORM=offscreen ctest --preset linux-qt-release -j 4 --output-on-failure` e
 `QT_QPA_PLATFORM=offscreen build/qt-linux/git_flux --test-startup`. La prova di integrazione è disponibile anche
 da sola con `QT_QPA_PLATFORM=offscreen ctest --preset linux-qt-release -R "Workspace customization" -V`.
+
+## 7. Task 6.6 — Preset a sezioni
+
+Un preset è un insieme di **sezioni** indipendenti: `dock` (pannelli), `diff` (modalità e preferenze del diff) e
+`toolbar` (barra degli strumenti del repository). Una sezione assente non viene toccata: Focus cambia i pannelli e
+lascia la modalità del diff scelta in quel momento.
+
+### Livelli e precedenza
+
+- **Livello condiviso**: `layout.dock.global` per il dock, **Impostazioni → Commit** per il diff, il contesto
+  `toolbar` di `ui.contextMenus` per la barra.
+- **Workspace**: `WorkspaceSession.customStateJson.layout = {version: 2, sections: {...}}`. Contiene solo le sezioni
+  modificate esplicitamente. Ridimensionare l'Inspector salva `dock`. Il diff resta legato alle Impostazioni.
+- **Diff per campo**: `mode`, `contextLines` (anche −1, file intero), `wrapCode`, `wrapMarkdown`, `markdownPreview`,
+  `svgPreview` e `sidebarSide`. Code Review nel workspace salva solo `{mode: "split"}`, gli altri campi seguono le
+  Impostazioni. Il profilo effettivo è calcolato nella sessione e usato da entrambi i viewer del diff e dalla barra
+  della cronologia del file.
+- **Toolbar**: il workspace salva il profilo completo, righe nascoste incluse; la lista filtrata serve solo al
+  rendering.
+
+### Conservazione dei dati sconosciuti
+
+- Un `layout` con `version` > 2 è in **sola lettura**: si mostrano Classic e i valori condivisi, le modifiche ai
+  pannelli non vengono salvate e i preset non si applicano al workspace. Solo **Usa il layout condiviso** lo rimuove.
+- Con la versione 2 si riscrivono solo le sezioni modificate, sopra il JSON originale: i campi sconosciuti dentro una
+  sezione sopravvivono. Le sezioni sconosciute si copiano invariate.
+- Il catalogo `layout.dock.presets` passa alla versione 2 (`{id, name, sections}`). Le voci della versione 1
+  diventano `sections.dock`. Le voci senza sezioni applicabili restano nel catalogo come «Non applicabile con questa
+  versione» e non possono diventare predefinite.
+- Una configurazione `ui.contextMenus` più recente rende la barra non modificabile: il preset la esclude con il motivo
+  e applica le altre sezioni.
+
+### Anteprima e applicazione
+
+Il `LayoutCoordinator` prepara il piano una volta sola e lo usa sia per l'anteprima sia per l'applicazione. Nella
+scheda **Preset** si scelgono le sezioni da applicare. L'anteprima indica il destinatario (workspace o layout
+condiviso), le sezioni escluse con il motivo e tre tipi di modifica:
+
+1. il valore effettivo cambia («Modalità del diff: In linea → Affiancato»);
+2. il workspace fissa un valore prima ereditato («ora fissato in questo workspace»);
+3. il diff aperto cambierà, solo per i campi che hanno effetto sul file aperto (l'anteprima SVG solo per un SVG,
+   quelle Markdown solo per un file Markdown).
+
+- **Workspace**: la modifica è immediata in memoria e il salvataggio usa il timer comune della sessione. Le modifiche
+  prima dello stesso salvataggio si sommano. Se il salvataggio fallisce, un'icona di avviso accanto al pulsante
+  Layout resta visibile a dialogo chiuso; un clic riprova.
+- **Layout condiviso**: tutte le scritture (dock, diff, barra) avvengono in un'unica transazione SQLite
+  (`ISettingsStore::setMany`). I ViewModel si aggiornano solo dopo il commit; in caso di errore non cambia nulla.
+- Al cambio di workspace entrambi i viewer si reinizializzano dal nuovo profilo: una modalità scelta al volo non
+  passa al workspace successivo.
+
+### Cattura, avvio e ripristini
+
+- **Salva il layout corrente** cattura dal profilo effettivo, mai dallo stato del viewer: niente `blame` né file
+  intero scelti al volo. Il file intero impostato nelle Impostazioni viene invece salvato. Le checkbox scelgono le
+  sezioni da salvare.
+- All'avvio, senza `layout.dock.global`, il dock parte dalla sezione `dock` del preset predefinito, oppure da Classic.
+  Le altre sezioni si applicano solo con **Ripristina il preset predefinito**.
+- Tre ripristini espliciti: **Usa i valori condivisi del diff in questo workspace** (Impostazioni → Commit), **Usa la
+  barra degli strumenti condivisa in questo workspace** (editor della barra) e **Usa il layout condiviso** (tutto,
+  anche un layout in sola lettura). Una sezione rimossa non ricompare dopo il riavvio.
+
+### Test
+
+[Test delle sezioni](../tests/unit/layout_sections_tests.cpp) con SQLite reale e riavvii: migrazione da `dockLayout`,
+layout e dock futuri, campi sconosciuti, ereditarietà, precedenza per campo, Code Review → Focus, valori fissati ed
+effetti sul diff aperto, cambio di workspace, cattura con file intero, catalogo con voci non applicabili, avvio con un
+predefinito composto dal solo diff, transazione annullata da un trigger sull'ultima scrittura, barra non
+modificabile, i tre ripristini, salvataggio fallito e riprovato, due modifiche nello stesso salvataggio, anteprima SVG
+con un file di testo aperto e barra reale nella finestra. I test core coprono la fusione del profilo del diff e
+`setMany` ([store SQLite](../tests/integration/sqlite_settings_store_integration_tests.cpp)).
+
+Su Linux sono passati **2/2** test core, **246/246** test desktop e l'avvio headless.
+
+### Verifica manuale
+
+1. Nel workspace, con il diff in linea, aprire **Layout → Preset → Code Review**: l'anteprima mostra «In linea →
+   Affiancato» e il destinatario. Applicare e controllare il diff aperto.
+2. Applicare Focus dopo aver scelto una modalità al volo: la modalità resta.
+3. In **Impostazioni → Menu contestuali → Barra degli strumenti del repository**, spostare Terminale prima del
+   separatore e nascondere Branch: la barra cambia subito.
+4. Riavviare: workspace, layout condiviso e barra sono come prima.

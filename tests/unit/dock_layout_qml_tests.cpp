@@ -526,18 +526,19 @@ TEST_CASE("Workspace docking saves presets and independent layouts in SQLite", "
 
         auto& session = app.workspaceSessionViewModel();
         auto* dock = session.dockLayout();
-        REQUIRE(dock->applyPreset("development"));
+        auto* layouts = session.layoutCoordinator();
+        REQUIRE(layouts->apply("development"));
         session.openWorkspace(a);
         CHECK(dock->diffPosition() == "tabs");
-        REQUIRE(dock->applyPreset("review"));
+        REQUIRE(layouts->apply("review"));
         dock->resizeInspector(520);
-        REQUIRE(dock->savePreset("  My review  "));
-        CHECK_FALSE(dock->savePreset("my REVIEW"));
-        customPreset = dock->presets().last().toMap().value("id").toString();
-        REQUIRE(dock->setDefaultPreset(customPreset));
+        REQUIRE(layouts->savePreset("  My review  "));
+        CHECK_FALSE(layouts->savePreset("my REVIEW"));
+        customPreset = layouts->presets().last().toMap().value("id").toString();
+        REQUIRE(layouts->setDefaultPreset(customPreset));
         session.openWorkspace(b); // before the debounce timer fires
         CHECK(dock->stagingPosition() == "tabs");
-        REQUIRE(dock->applyPreset("focus"));
+        REQUIRE(layouts->apply("focus"));
         dock->setLocked(true);
         session.openWorkspace(a);
         CHECK(dock->diffPosition() == "right");
@@ -562,11 +563,12 @@ TEST_CASE("Workspace docking saves presets and independent layouts in SQLite", "
         app.initialize();
         auto& session = app.workspaceSessionViewModel();
         auto* dock = session.dockLayout();
-        CHECK(dock->defaultPreset() == customPreset);
+        auto* layouts = session.layoutCoordinator();
+        CHECK(layouts->defaultPreset() == customPreset);
         CHECK(dock->diffPosition() == "tabs");
         REQUIRE(session.restoreLastSession());
         CHECK(dock->diffPosition() == "right");
-        dock->restoreDefault();
+        layouts->restoreDefault();
         CHECK(dock->diffPosition() == "tabs");
         session.openWorkspace(b);
         CHECK(dock->inspectorHidden());
@@ -575,13 +577,14 @@ TEST_CASE("Workspace docking saves presets and independent layouts in SQLite", "
         REQUIRE(data);
         const auto object = QJsonDocument::fromJson(QByteArray::fromStdString(data->customStateJson)).object();
         CHECK_FALSE(object.contains("dockLayout"));
+        CHECK_FALSE(object.contains("layout"));
         CHECK(object.contains("knownMemberIds"));
         CHECK(object.value("other").toObject().value("keep").toString() == "yes");
         session.openWorkspace(a);
-        REQUIRE(dock->applyPreset(customPreset));
+        REQUIRE(layouts->apply(customPreset));
         CHECK(dock->diffPosition() == "right");
         CHECK(dock->snapshot().value("inspectorWidth").toInt() == 520);
-        REQUIRE(dock->removePreset(customPreset));
-        CHECK(dock->defaultPreset() == "classic");
+        REQUIRE(layouts->removePreset(customPreset));
+        CHECK(layouts->defaultPreset() == "classic");
     }
 }

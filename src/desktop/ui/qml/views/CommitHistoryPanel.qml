@@ -34,7 +34,11 @@ Rectangle {
     readonly property bool useDiffSidebar: root.isDiffOpen && !root.workingDiff && Boolean(root.branchManager
         && (root.branchManager.fileHistoryPath !== "" || root.branchManager.lineHistoryActive))
     readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
-    readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
+    // The session's effective diff profile: settings, or the workspace's own value
+    readonly property var layoutCoordinator: root.sessionVm ? root.sessionVm.layoutCoordinator : null
+    readonly property bool sidebarOnRight: root.layoutCoordinator
+        ? root.layoutCoordinator.diffProfile.sidebarSide === "right"
+        : Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
     readonly property bool isMultiSelectMode: Boolean(root.branchManager && root.branchManager.hasRawMultiSelection)
     // Line history (history of a selection): the list holds the commits that changed a block of lines; each
     // opens straight on that block (no commit files needed), or on the whole file when lineHistoryFullFile

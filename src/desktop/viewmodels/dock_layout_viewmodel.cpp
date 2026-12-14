@@ -112,8 +112,8 @@ namespace gf::desktop
     {
         using layouts::bo::DockRect;
         using layouts::bo::ToolPosition;
-        const auto* preset = findPreset(presetId);
-        auto layout = preset ? preset->layout : m_layout;
+        const auto preset = presetId.isEmpty() || !m_presetResolver ? std::nullopt : m_presetResolver(presetId);
+        auto layout = preset.value_or(m_layout);
         // Show where panels will appear once opened. The chosen placements are independent of
         // the transient file history, and the diagram has a reference size across windows.
         layout.locked = false;

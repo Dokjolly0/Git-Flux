@@ -9,7 +9,7 @@ namespace gf::desktop
 {
     namespace
     {
-        enum class Context { Commit, Branch, Wip, Stash, File, Repository };
+        enum class Context { Commit, Branch, Wip, Stash, File, Repository, Toolbar };
         struct Action
         {
             Context context;
@@ -66,9 +66,18 @@ namespace gf::desktop
             Action{Context::Repository, "repository.copyPath", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy path to clipboard"), "copy"},
             Action{Context::Repository, "repository.rename", QT_TRANSLATE_NOOP("ContextActionRegistry", "Rename display name"), "edit"},
             Action{Context::Repository, "repository.addToGroup", QT_TRANSLATE_NOOP("ContextActionRegistry", "Add to a group"), "group"},
-            Action{Context::Repository, "repository.remove", QT_TRANSLATE_NOOP("ContextActionRegistry", "Remove from catalog"), "close", "", true}
+            Action{Context::Repository, "repository.remove", QT_TRANSLATE_NOOP("ContextActionRegistry", "Remove from catalog"), "close", "", true},
+            // Buttons of the repository toolbar. Each keeps the behavior and availability of the original button.
+            Action{Context::Toolbar, "toolbar.pull", QT_TRANSLATE_NOOP("ContextActionRegistry", "Pull"), "pull"},
+            Action{Context::Toolbar, "toolbar.push", QT_TRANSLATE_NOOP("ContextActionRegistry", "Push"), "push"},
+            Action{Context::Toolbar, "toolbar.branch", QT_TRANSLATE_NOOP("ContextActionRegistry", "Branch"), "branch-create"},
+            Action{Context::Toolbar, "toolbar.stash", QT_TRANSLATE_NOOP("ContextActionRegistry", "Stash"), "stash"},
+            Action{Context::Toolbar, "toolbar.pop", QT_TRANSLATE_NOOP("ContextActionRegistry", "Pop"), "stash-pop"},
+            Action{Context::Toolbar, "toolbar.terminal", QT_TRANSLATE_NOOP("ContextActionRegistry", "Terminal"), "terminal", "terminal.toggle"},
+            Action{Context::Toolbar, "toolbar.plugins", QT_TRANSLATE_NOOP("ContextActionRegistry", "Plugins"), "grid"},
+            Action{Context::Toolbar, "toolbar.branchSync", QT_TRANSLATE_NOOP("ContextActionRegistry", "Branch & Sync..."), "settings"}
         };
-        constexpr std::array names{"commit", "branch", "wip", "stash", "file", "repository"};
+        constexpr std::array names{"commit", "branch", "wip", "stash", "file", "repository", "toolbar"};
 
         const Action* find(const QString& id)
         {
@@ -153,11 +162,26 @@ namespace gf::desktop
         if (context == QLatin1String("stash"))
             return rows({"stash.pop", "stash.apply", "stash.drop", "", "stash.copySha", "stash.copyMessage"});
         if (context == QLatin1String("file")) return rows({"file.history", "file.copyPath"});
+        if (context == QLatin1String("toolbar"))
+        {
+            auto result = rows({"toolbar.pull", "toolbar.push", "toolbar.branch", "toolbar.stash", "toolbar.pop"});
+            result.push_back(QVariantMap{{QStringLiteral("kind"), QStringLiteral("spacer")}});
+            result.append(rows({"toolbar.terminal", "toolbar.plugins", "toolbar.branchSync"}));
+            return result;
+        }
         if (context == QLatin1String("repository"))
             return rows({"repository.open", "repository.reconnect", "", "repository.fileManager", "repository.terminal",
                          "repository.copyPath", "", "repository.rename", "repository.addToGroup", "repository.remove"});
         return {};
     }
+    namespace
+    {
+        ContextActionRegistry* sharedRegistry = nullptr;
+    }
+
+    ContextActionRegistry* ContextActionRegistry::shared() noexcept { return sharedRegistry; }
+    void ContextActionRegistry::setShared(ContextActionRegistry* registry) noexcept { sharedRegistry = registry; }
+
     void ContextActionRegistry::requestEditor(const QString& context)
     {
         if (contexts().contains(context)) emit editorRequested(context);

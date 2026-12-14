@@ -357,6 +357,8 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/viewmodels/dock_layout_viewmodel.cpp
             src/desktop/viewmodels/dock_layout_preferences.cpp
+            src/desktop/viewmodels/layout_sections.cpp
+            src/desktop/viewmodels/layout_coordinator.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
@@ -953,6 +955,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/dock_layout_qml_tests.cpp
                 tests/unit/context_action_registry_tests.cpp
                 tests/unit/workspace_customization_integration_tests.cpp
+                tests/unit/layout_sections_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
                 tests/unit/theme_contrast_qml_tests.cpp

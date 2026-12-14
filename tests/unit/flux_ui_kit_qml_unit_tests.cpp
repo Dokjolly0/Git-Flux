@@ -1,5 +1,6 @@
 #include "support/viewmodel_test_prelude.hpp"
 #include "support/mock_full_git_ops.hpp"
+#include "support/qml_window_test_support.hpp"
 
 TEST_CASE("Flux UI Kit QML components load and instantiate cleanly", "[qml][ui]")
 {
@@ -124,8 +125,11 @@ TEST_CASE("Flux UI Kit QML components load and instantiate cleanly", "[qml][ui]"
         auto sessionViewObj = requireValidComponent(qmlBaseDir / "views" / "WorkspaceSessionView.qml");
         sessionViewObj->setProperty("sessionVm", QVariant::fromValue(static_cast<QObject*>(&sessionVm)));
 
-        auto* stashBtn = sessionViewObj->findChild<QObject*>(QStringLiteral("topbarStashButton"));
-        auto* popBtn = sessionViewObj->findChild<QObject*>(QStringLiteral("topbarPopButton"));
+        // The toolbar buttons come from Loaders (toolbar profile): look them up in the visual tree.
+        auto* sessionViewItem = qobject_cast<QQuickItem*>(sessionViewObj.get());
+        REQUIRE(sessionViewItem);
+        auto* stashBtn = gf::tests::findItemByName(sessionViewItem, QStringLiteral("topbarStashButton"));
+        auto* popBtn = gf::tests::findItemByName(sessionViewItem, QStringLiteral("topbarPopButton"));
         REQUIRE(stashBtn != nullptr);
         REQUIRE(popBtn != nullptr);
 

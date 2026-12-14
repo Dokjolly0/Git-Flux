@@ -5,6 +5,7 @@
 #include "infrastructure/persistence/groups/sqlite_group_store.hpp"
 #include "infrastructure/persistence/workspaces/sqlite_workspace_store.hpp"
 #include "infrastructure/persistence/settings/sqlite_settings_store.hpp"
+#include "desktop/qml/context_action_registry.hpp"
 #include "infrastructure/persistence/terminal/sqlite_terminal_history_store.hpp"
 #include "core/modules/repositories/bl/repository_service.hpp"
 #include "core/modules/groups/bl/group_service.hpp"
@@ -123,6 +124,8 @@ namespace gf::desktop
         std::unique_ptr<infra::persistence::groups::SqliteGroupStore> m_groupStore;
         std::unique_ptr<infra::persistence::workspaces::SqliteWorkspaceStore> m_workspaceStore;
         std::unique_ptr<infra::persistence::settings::SqliteSettingsStore> m_settingsStore;
+        // Shared with QML as the ContextActions singleton: menus and the toolbar profile of the layouts.
+        std::unique_ptr<ContextActionRegistry> m_contextActions;
         std::unique_ptr<infra::persistence::terminal::SqliteTerminalHistoryStore> m_terminalHistoryStore;
 
         std::unique_ptr<repositories::bl::RepositoryService> m_repoService;

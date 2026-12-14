@@ -437,7 +437,11 @@ Item {
         modelVm: host.dockModel
         onLayoutRequested: function(panel) { host.openLayoutSettings(panel); }
     }
-    FluxDockPresetsDialog { id: presetsDialog; modelVm: host.dockModel }
+    FluxDockPresetsDialog {
+        id: presetsDialog
+        modelVm: host.dockModel
+        coordinator: host.sessionVm && host.sessionVm.layoutCoordinator ? host.sessionVm.layoutCoordinator : null
+    }
     FluxDockDropOverlay {
         id: dropOverlay
         objectName: "dockDropOverlay"

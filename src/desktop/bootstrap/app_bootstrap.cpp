@@ -96,6 +96,7 @@ namespace gf::desktop
         m_homeHubVm.reset();
         m_gitProfilesVm.reset();
         m_settingsVm.reset();
+        if (ContextActionRegistry::shared() == m_contextActions.get()) ContextActionRegistry::setShared(nullptr);
         // 3. the rest (services, vault, stores) in reverse declaration order
     }
 
@@ -216,7 +217,11 @@ namespace gf::desktop
             *m_conflictService,
             m_watcherService.get()
         );
-        m_workspaceSessionVm->dockLayout()->setStore(m_settingsStore.get());
+        m_contextActions = std::make_unique<ContextActionRegistry>();
+        m_contextActions->setStore(m_settingsStore.get());
+        ContextActionRegistry::setShared(m_contextActions.get());
+        m_workspaceSessionVm->layoutCoordinator()->setRegistry(m_contextActions.get());
+        m_workspaceSessionVm->layoutCoordinator()->setStore(m_settingsStore.get());
         m_workspaceSessionVm->setGroupService(m_groupService.get());
         m_workspaceSessionVm->setTerminalViewModel(m_terminalVm.get());
         QObject::connect(m_homeHubVm.get(), &HomeHubViewModel::groupsChanged,
@@ -420,9 +425,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
 
-        const int contextActionsId = qmlTypeId("GitFlux.Native", 1, 0, "ContextActions");
-        if (auto* contextActions = engine.singletonInstance<ContextActionRegistry*>(contextActionsId))
-            contextActions->setStore(m_settingsStore.get());
+        // ContextActions is m_contextActions (ContextActionRegistry::shared), already linked to the store.
 
         // Keyboard shortcuts follow the user's customizations, stored with the other settings. Linked before any
         // QML is loaded so the first bindings already see them.

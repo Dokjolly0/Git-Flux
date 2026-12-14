@@ -41,6 +41,34 @@ namespace gf::infra::persistence::settings
     std::expected<void, SettingsStoreError>
     SqliteSettingsStore::set(const std::string_view key, const std::string_view value)
     {
+        return upsert(key, value);
+    }
+
+    std::expected<void, SettingsStoreError>
+    SqliteSettingsStore::setMany(const std::span<const SettingEntry> entries)
+    {
+        auto tx = sqlite::SqliteTransaction::begin(conn_);
+        if (!tx)
+        {
+            return std::unexpected(sqlite::makeStorageError<SettingsStoreError>(tx.error()));
+        }
+        for (const auto& [key, value] : entries)
+        {
+            if (auto res = upsert(key, value); !res)
+            {
+                return res; // the transaction rolls back when it goes out of scope
+            }
+        }
+        if (const auto res = tx->commit(); !res)
+        {
+            return std::unexpected(sqlite::makeStorageError<SettingsStoreError>(res.error()));
+        }
+        return {};
+    }
+
+    std::expected<void, SettingsStoreError>
+    SqliteSettingsStore::upsert(const std::string_view key, const std::string_view value)
+    {
         constexpr std::string_view kSql = R"(
 INSERT INTO app_settings (key, value, updated_at_ms) VALUES (?, ?, ?)
 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at_ms = excluded.updated_at_ms;

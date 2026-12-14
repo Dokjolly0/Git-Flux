@@ -6,12 +6,14 @@
 #include <QObject>
 #include <QVariantList>
 
-#include <vector>
-
-namespace gf::settings::ports { class ISettingsStore; }
 #include <QRect>
 #include <QSize>
 #include <QVariantMap>
+
+#include <functional>
+#include <optional>
+
+namespace gf::settings::ports { class ISettingsStore; }
 
 namespace gf::desktop
 {
@@ -36,28 +38,29 @@ namespace gf::desktop
         Q_PROPERTY(QString operationsPosition READ operationsPosition NOTIFY framesChanged)
         Q_PROPERTY(bool inspectorHasTabs READ inspectorHasTabs NOTIFY framesChanged)
         Q_PROPERTY(bool workspaceScoped READ workspaceScoped NOTIFY scopeChanged)
-        Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
-        Q_PROPERTY(QString defaultPreset READ defaultPreset NOTIFY presetsChanged)
-        Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
         Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY framesChanged)
 
     public:
         using QObject::QObject;
-        void setStore(settings::ports::ISettingsStore* store);
-        void setWorkspace(const QString& id, const QJsonValue& saved);
-        void flushGlobal();
-        void setSaveError(const QString& message);
-        [[nodiscard]] bool workspaceScoped() const { return !m_workspaceId.isEmpty(); }
+        /// `global` is the shared layout to start from (LayoutCoordinator resolves the default preset).
+        void setStore(settings::ports::ISettingsStore* store, const layouts::bo::DockLayout& global);
+        /// Shows `layout` for a workspace (scoped) or the shared layout. Not an edit: nothing is saved.
+        void setScope(bool workspace, const layouts::bo::DockLayout& layout);
+        /// Shows `layout` without saving it: the caller records the change (LayoutCoordinator).
+        void showLayout(const layouts::bo::DockLayout& layout);
+        /// The shared layout was stored by the caller: adopt it without another write.
+        void adoptGlobal(const layouts::bo::DockLayout& layout);
+        /// Writes a pending change of the shared layout. False when the write failed.
+        bool flushGlobal();
+        /// Resolves the dock section of a preset for layoutDiagram.
+        void setPresetResolver(std::function<std::optional<layouts::bo::DockLayout>(const QString&)> resolver);
+        [[nodiscard]] bool workspaceScoped() const { return m_workspaceScoped; }
         [[nodiscard]] QJsonObject snapshot() const;
-        [[nodiscard]] QVariantList presets() const;
-        [[nodiscard]] QString defaultPreset() const { return m_defaultPreset; }
-        [[nodiscard]] QString saveError() const { return m_saveError; }
-
-        Q_INVOKABLE bool applyPreset(const QString& id);
-        Q_INVOKABLE bool savePreset(const QString& name);
-        Q_INVOKABLE bool removePreset(const QString& id);
-        Q_INVOKABLE bool setDefaultPreset(const QString& id);
-        Q_INVOKABLE void restoreDefault();
+        [[nodiscard]] const layouts::bo::DockLayout& layout() const noexcept { return m_layout; }
+        [[nodiscard]] const layouts::bo::DockLayout& global() const noexcept { return m_global; }
+        [[nodiscard]] bool diffSidebar() const noexcept { return m_diffSidebar; }
+        /// The dock as a preset captures it: unlocked, with the current sizes when they follow the preferences.
+        [[nodiscard]] layouts::bo::DockLayout captured() const;
 
         [[nodiscard]] QVariantMap frames() const;
         [[nodiscard]] bool inspectorLeft() const { return m_layout.inspectorLeft; }
@@ -85,33 +88,21 @@ namespace gf::desktop
 
     signals:
         void framesChanged();
-        void layoutEdited(bool inheritGlobal = false);
+        /// A user change of the dock (move, resize, lock, Classic).
+        void layoutEdited();
         void scopeChanged();
-        void presetsChanged();
-        void saveErrorChanged();
         void layoutReset();
         void panelPlaced(const QString& panel, const QString& destination);
 
     private:
         [[nodiscard]] layouts::bo::DockViewport view() const;
 
-        struct Preset
-        {
-            QString id;
-            QString name;
-            layouts::bo::DockLayout layout;
-        };
-        [[nodiscard]] const Preset* findPreset(const QString& id) const;
         void replaceLayout(const layouts::bo::DockLayout& layout);
-        void edited(bool inheritGlobal = false);
-        bool writePresets(const std::vector<Preset>& custom, const QString& defaultId);
+        void edited();
 
         settings::ports::ISettingsStore* m_store = nullptr;
-        std::vector<Preset> m_custom;
-        QString m_defaultPreset = QStringLiteral("classic");
-        QString m_workspaceId;
-        QString m_saveError;
-        bool m_presetsWritable = true;
+        std::function<std::optional<layouts::bo::DockLayout>(const QString&)> m_presetResolver;
+        bool m_workspaceScoped = false;
         bool m_globalDirty = false;
         layouts::bo::DockLayout m_global;
         layouts::bo::DockLayout m_layout;

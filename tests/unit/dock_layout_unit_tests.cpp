@@ -224,3 +224,32 @@ TEST_CASE("All review and tool groups tile the viewport without overlapping othe
         CHECK(total == v.width * v.height);
     }
 }
+
+#include "core/modules/layouts/bo/diff_profile.hpp"
+
+TEST_CASE("A sparse diff profile overrides only the fields it sets", "[dock][diff-profile]")
+{
+    using gf::settings::bo::DiffViewMode;
+    gf::settings::bo::AppSettings settings;
+    settings.diffDefaultViewMode = DiffViewMode::Inline;
+    settings.diffDefaultContextLines = 25;
+    const auto base = profileFromSettings(settings);
+    CHECK(presentFields(base).size() == 7);
+
+    const DiffProfile workspace{.mode = DiffViewMode::Split};
+    const auto effective = resolve(base, workspace);
+    CHECK(effective.mode == DiffViewMode::Split);
+    CHECK(effective.contextLines == 25);
+    CHECK(effective.wrapMarkdown == true);
+    CHECK(changedFields(base, effective) == std::vector<std::string_view>{kDiffMode});
+    CHECK(presentFields(workspace) == std::vector<std::string_view>{kDiffMode});
+    CHECK(resolve(base, DiffProfile{}) == base);
+
+    const DiffProfile full{.mode = DiffViewMode::Hunk, .contextLines = -1, .wrapCode = true, .wrapMarkdown = false,
+                           .markdownPreview = true, .svgPreview = true, .sidebarOnRight = true};
+    CHECK(resolve(base, full) == full);
+    applyToSettings(DiffProfile{.contextLines = -7, .sidebarOnRight = true}, settings);
+    CHECK(settings.diffDefaultContextLines == gf::settings::bo::kDiffContextFullFile);
+    CHECK(settings.diffSidebarOnRight);
+    CHECK(settings.diffDefaultViewMode == DiffViewMode::Inline);
+}
