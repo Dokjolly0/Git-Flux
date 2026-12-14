@@ -1,0 +1,74 @@
+{
+  "04e595cc8f76cab7a6a7f05ee6a4358a7b11126d": [
+    ["depth", "Condizione e conseguenza nello stesso blocco, 2 righe"],
+    ["depth", "Condizione e conseguenza nello stesso blocco, 2 righe"]
+  ],
+  "075d19c6f49150e730b5766eac4083b085c3e1a2": [
+    ["depth", "Condizione e due azioni consecutive, 2 righe"],
+    ["depth", "Condizione e azione nello stesso ramo, 2 righe"]
+  ],
+  "0981a5381a35e2de53339b8b0794eb4715d78b91": [
+    ["depth", "Due proprietà adiacenti dello stesso elemento"],
+    ["depth", "Due asserzioni adiacenti dello stesso test"]
+  ],
+  "0b65abd0c81e48c92ac22dedff3484fe24390352": [
+    ["depth", "Due istruzioni della stessa sequenza di disegno, 2 righe"],
+    ["depth", "Due istruzioni della stessa sequenza di disegno, 2 righe"]
+  ],
+  "0ebe32536ace7e0071364fd01ff327e610ef99e6": [
+    ["depth", "Controllo e costruzione dell'errore nella stessa funzione, 3 righe"],
+    ["breadth", "Due punti di chiamata in funzioni diverse, 117 righe"]
+  ],
+  "0fc0f894057a4e767f312edca4a2c6aebe52856b": [
+    ["depth", "Due dichiarazioni adiacenti"],
+    ["breadth", "Preparazione e verifica in parti diverse del test, 27 righe"]
+  ],
+  "00096d720f2fd595164ad61160a89d5847d58caf": [
+    ["depth", "Condizione e messaggio adiacenti"],
+    ["depth", "Aggiornamento e salvataggio adiacenti"]
+  ],
+  "031b2d00d203b64ef2549f1b3fe659256cbd5688": [
+    ["depth", "Indice e applicazione nello stesso gestore, 3 righe"],
+    ["depth", "Assegnazione e notifica nella stessa funzione, 4 righe"]
+  ],
+  "0728880c00bfaa65e213db40b4547b193c5a1a52": [
+    ["depth", "Due argomenti adiacenti della stessa chiamata"],
+    ["depth", "Una sola espressione su due righe"]
+  ],
+  "07d62108878010eb7aca1a01ad7533104f67fabe": [
+    ["depth", "Sequenza continua nella stessa funzione, 7 righe"],
+    ["depth", "Due scritture nella stessa funzione, 3 righe"]
+  ],
+  "09352383b8826476052e9cb5af6d29850658d1e0": [
+    ["depth", "Lettura e risultato nella stessa funzione, 4 righe"],
+    ["depth", "Una sola riga"]
+  ],
+  "09a5f307ccacc33b15c8be3c9a52d8de204fd5b7": [
+    ["breadth", "Due voci separate della build, 28 righe"],
+    ["breadth", "Due casi di test distinti, 41 righe"]
+  ],
+  "02f5691f2e08984b4490bd8f81ef4ab222d9cb41": [
+    ["depth", "Dichiarazione e proprietà dello stesso elemento, 3 righe"],
+    ["depth", "Dichiarazione e proprietà dello stesso elemento, 2 righe"]
+  ],
+  "030c2b4498210a8230ed2f3cb7e31ebca1826406": [
+    ["depth", "Condizione e codice dell'errore, 2 righe"],
+    ["breadth", "Firma della funzione e ramo interno al ciclo, 15 righe"]
+  ],
+  "032c5adc6f8cf0175e64bab1e9db8b4558004458": [
+    ["depth", "Una sola riga"],
+    ["depth", "Una sola riga"]
+  ],
+  "040483c3385cce050529f7bb095a13e0821ceebb": [
+    ["depth", "Identificativo della lista e larghezza del suo delegato, 9 righe"],
+    ["depth", "Riferimento e chiamata nello stesso gestore, 3 righe"]
+  ],
+  "0aaca7aea4ac75f3be7b32b0fae0dd659a806cd6": [
+    ["depth", "Tre rami adiacenti dello stesso switch, 6 righe"],
+    ["breadth", "Ricerca delle opzioni e ramo dello switch in funzioni diverse, 76 righe"]
+  ],
+  "0c419f8a353b0ac6a113aec113e69a1be6297184": [
+    ["depth", "Condizione e comando adiacenti"],
+    ["depth", "Due rami dello stesso if/else, 8 righe"]
+  ]
+}

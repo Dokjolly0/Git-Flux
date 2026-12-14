@@ -1,0 +1,352 @@
+# Git Flux — Fase 7 · Assistenza AI per commit e revisione
+
+> **Stato** — Proposta tecnica del 14 dicembre 2026. Implementazione da avviare.
+>
+> **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
+
+## 1. Raccomandazione
+
+Il primo obiettivo è permettere a chi prepara un commit di capire **che cosa sta per includere**,
+verificare se le modifiche stanno bene insieme e scrivere un messaggio fedele allo staging.
+L'utente sceglie se chiedere aiuto, quali dati condividere e quale testo adottare.
+
+La parte da sviluppare in GitFlux è il **motore di analisi Git**. Deve ricavare fatti verificabili,
+selezionare le prove e riconoscere le convenzioni del repository. Il modello si occupa di formulare il
+testo a partire da quel contesto. Così un miglioramento dell'analisi va a vantaggio di tutti e cinque i
+provider e si può misurare anche senza un modello installato.
+
+**Primo traguardo proposto dopo le prove** — Completare il flusso di commit con un endpoint OpenAI
+compatibile scelto dall'utente, anche locale. Confrontare i modelli su quel percorso prima di investire
+nella distribuzione di un eseguibile multipiattaforma. Il motore gestito resta l'obiettivo per usare
+GitFlux senza configurare servizi. In assenza di un provider, chi avrà abilitato le funzioni AI
+potrà comunque usare l'analisi deterministica.
+
+| Componente | Distribuzione proposta | Quando lavora |
+|:--|:--|:--|
+| Interruttore e controllo di accesso | Nell'app | Alla lettura e modifica delle impostazioni |
+| Analisi Git, regole di privacy, anteprima e adattatori HTTP | Nell'app, usando C++23 e Qt Network già presenti | Dopo l'attivazione, su azione esplicita |
+| Motore locale di inferenza basato su llama.cpp | Eseguibile separato, scaricabile per piattaforma | Solo durante una richiesta locale |
+| Pesi dei modelli | File GGUF indipendenti, scaricabili e rimovibili singolarmente | Un solo modello alla volta |
+
+Questa scelta aggiunge codice al pacchetto base. In cambio evita di distribuire separatamente la logica
+che deve restare allineata con staging, editor, formati degli errori e permessi. Misurare il costo
+sull'eseguibile e all'avvio. Se è significativo, valutare di estrarre anche gli adattatori. Rinviare
+l'addestramento di un modello proprietario finché i test non mostrano un limite ripetibile del modello,
+a parità di contesto. Nessuna raccolta di codice o delle correzioni degli utenti per addestramento.
+
+## 2. Cosa vede l'utente
+
+L'unico elemento sempre visibile è **Impostazioni → Generali → Abilita funzionalità AI**.
+La chiave proposta è `ai.enabled`. Se manca o contiene un valore non valido, vale `false`. Un repository, un preset,
+un profilo importato o la presenza di un modello su disco non possono attivarla.
+Questo vale anche per inventario, gruppi e suggerimenti di separazione introdotti in questa fase.
+Il fatto che funzionino senza modello permette di usarli senza download dopo l'attivazione.
+
+| Stato | Interfaccia e attività consentite |
+|:--|:--|
+| Disattivata | Solo l'interruttore. Niente schede, pulsanti, spazi vuoti, scorciatoie, suggerimenti, voci nei plugin o negli editor dei menu. Nessuna operazione Git aggiuntiva, scansione dei modelli, lettura di chiavi AI, rete, timer, thread o processo AI. |
+| Attivata, da configurare | Compare la sezione AI con scelta del provider e del modello. Preselezione locale. L'utente decide se scaricare qualcosa. |
+| Configurata, inattiva | Sono disponibili le azioni nei punti pertinenti. Aprire un repository, digitare o cambiare lo staging non avvia analisi o inferenza. |
+| In esecuzione | Mostrare origine dei dati, modello, destinazione, avanzamento e **Annulla**. Commit e operazioni Git manuali restano disponibili. |
+| Disattivata durante un'operazione | Nascondere subito i controlli, annullare richieste e download, terminare il processo gestito, invalidare le risposte e liberare il contesto. Conservare il testo già accettato. Un invio già avvenuto non è revocabile. |
+
+La disattivazione conserva i file installati. Nella sezione AI offrire separatamente **Rimuovi modello**,
+**Rimuovi motore** e **Elimina credenziali**, con lo spazio recuperabile. La scelta globale prevale
+sull'eventuale preferenza per repository, che può solo restringere l'uso a **Disattivata**, **Solo
+locale gestito** o **Consenti invio con conferma**. Iniziare con **Solo locale gestito**.
+Finché il motore gestito non è disponibile, questa modalità offre l'analisi senza modello.
+Per usare un endpoint compatibile occorre scegliere esplicitamente l'invio con conferma.
+
+### Primo flusso nello staging
+
+1. **Suggerisci messaggio** considera tutte le modifiche in staging nel worktree attivo, anche quelle
+   nascoste dai filtri visivi. Per i file preparati in parte legge solo le porzioni in staging.
+   Se lo staging è vuoto spiegare che occorre preparare le modifiche. Con conflitti irrisolti
+   sospendere la generazione.
+2. Mostrare sintesi locale, componenti, esclusioni e possibili gruppi indipendenti. L'utente può
+   indicare in una frase il motivo della modifica, scegliere lingua e formato o lasciare **Automatico**.
+   La nota è facoltativa e, se condivisa, compare nell'anteprima dei dati.
+3. Per un provider esterno, far controllare e autorizzare il contenuto effettivo prima di inviarlo.
+   Proporre titolo e corpo in una vista separata. **Usa titolo**, **Usa messaggio**, **Rigenera** e
+   **Scarta** permettono di decidere quanto sostituire. Se esiste già una bozza, mostrare il confronto.
+4. L'accettazione aggiorna soltanto i campi scelti. Il normale pulsante **Commit** resta l'unica azione
+   che crea il commit. Prima di applicare ricontrollare indice e bozza. Se lo staging cambia dopo
+   l'accettazione, segnalare che il testo potrebbe essere superato, senza riscriverlo o bloccare Git.
+
+Oggi [`createWipCommit`](../src/desktop/ui/qml/views/CommitHistoryPanel.qml) può chiamare `stageAll`
+quando lo staging è vuoto. La generazione deve evitare questo percorso. L'inserimento della proposta passa
+per i campi di [`WipCommitBox`](../src/desktop/ui/qml/views/WipCommitBox.qml), che conserva bozze
+distinte per repository. [`CommitBoxViewModel`](../src/desktop/viewmodels/commit_box_viewmodel.cpp)
+continua a gestire esclusivamente il commit richiesto dall'utente.
+
+### Esempio verificabile
+
+Il commit `f5d38fa` introduce il watcher. Per quel cambiamento il tipo `feat` e lo scope `git` sono
+coerenti con la cronologia precedente. `perf(watcher)` sarebbe plausibile per un intervento successivo
+sull'efficienza. Esempio editoriale di anteprima, scritto a mano in inglese come i commit vicini.
+
+```text
+feat(git): batch filesystem events by repository
+
+Collect changes until 200 ms pass without a new event.
+Release the batch after 1 s even if events keep arriving.
+
+Ignore temporary files and Git object and log updates.
+```
+
+**Mostra contesto usato** apre esclusivamente gli estratti forniti al modello e le esclusioni.
+GitFlux conserva la corrispondenza tra estratti e righe senza affidarla al modello. I collegamenti da
+ogni frase alla sua prova restano sperimentali finché una valutazione umana non ne dimostra l'affidabilità.
+La tabella indica i riscontri da cercare manualmente in `src/core/modules/git/bl/` a `f5d38fa`.
+
+| Affermazione | Riscontro |
+|:--|:--|
+| Valori predefiniti di 200 ms e 1 s | `git_repository_watcher_service.hpp`, righe 24–26 |
+| Basta che sia trascorso uno dei due intervalli, per singolo repository | `fs_event_debouncer.cpp`, righe 65–72 |
+| Esclusione dei temporanei e delle modifiche a oggetti e log Git | `fs_event_classifier.cpp`, righe 46–53 e 60–68 |
+
+Un secondo è la soglia per rendere il gruppo pronto. Il tempo di aggiornamento dell'interfaccia dipende
+anche da quando il servizio lo preleva. Evitare promesse di riduzione di CPU o latenza senza misure.
+Nella [prova di selezione](performance/phase7-evidence.md) a 3.072 token i tre metodi iniziali perdono
+la condizione decisiva. Il selettore che raggruppa le istruzioni recupera i quattro gruppi di riscontri
+sul watcher, ma sui 18 casi riservati conserva meno fatti della rotazione semplice. La rotazione con il
+percorso scritto una volta per file recupera due gruppi su quattro sul watcher e 29 fatti su 36.
+Se mancano le righe necessarie, omettere il dettaglio o permettere all'utente di includerle.
+
+### Dopo il flusso di commit · Fase 7b
+
+| Azione su richiesta | Contesto ammesso | Risultato utile |
+|:--|:--|:--|
+| **Controlla la bozza** | Messaggio dell'utente autorizzato per questa azione e relativo staging | Evidenziare affermazioni prive di riscontri o una modifica importante omessa. Proporre una correzione senza sostituire il testo. |
+| **Spiega selezione** | Solo il blocco di diff scelto o il commit selezionato rispetto al genitore indicato | Spiegare cosa cambia e quali aspetti verificare, con collegamenti alle righe. Distinguere test aggiunti da test effettivamente eseguiti. |
+| **Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali, mostrate prima dell'analisi | Preparare un riepilogo copiabile per la revisione. Segnalare se manca il riferimento remoto locale. Nessun fetch, push o pubblicazione implicita. |
+
+Queste azioni condividono le regole di privacy del commit. La selezione è visibile e vincolante.
+Passare da una bozza a un commit storico non estende l'accesso al working tree.
+
+## 3. Come costruire il contesto Git
+
+Nell'[analisi iniziale](performance/phase7-commit-context.md) il taglio ai primi 8 KiB misura la perdita
+di file. La [prova successiva](performance/phase7-evidence.md) confronta estratti a parità di token.
+Il criterio principale è la presenza delle righe necessarie a sostenere i fatti chiave. La copertura
+dei nomi tecnici aiuta a capire che cosa il selettore sta perdendo.
+
+1. **Identificare il cambiamento.** Acquisire repository, worktree, `HEAD` o ramo senza primo commit,
+   e un'impronta delle differenze in staging calcolata sui record grezzi, inclusi percorsi, modalità e
+   identificatori completi dei blob. Verificarla prima e dopo la lettura, prima dell'invio e prima
+   dell'uso. Il solo timestamp di `.git/index` può cambiare anche durante un aggiornamento dello stato.
+2. **Censire i file.** Usare [`git diff --cached`](https://git-scm.com/docs/git-diff) con formati
+   `--raw -z --no-abbrev` e `--numstat -z`, gestendo rinomine, cancellazioni, cambi di modo, submodule,
+   binari e nomi insoliti. Leggere l'output a blocchi. Disattivare diff esterni e conversioni con `--no-ext-diff`
+   e `--no-textconv`. Usare percorsi letterali e `--`. Niente letture dei file correnti per completare
+   un diff parziale. Evitare recuperi impliciti da remoti nei cloni parziali tramite
+   [`GIT_NO_LAZY_FETCH`](https://git-scm.com/docs/git) quando supportato. Se non è possibile garantire
+   la lettura locale, fermarsi e spiegare quali dati mancano. Per modifiche massive conservare i
+   conteggi per stato Git e cartella e i percorsi consentiti con più righe cambiate. Provare fino
+   a otto cartelle e tre file per cartella, entro il limite disponibile. Distinguere aggiunte da
+   cancellazioni ed evitare di dedurre la provenienza del codice dal solo volume.
+3. **Selezionare prove.** Escludere prima i contenuti sensibili. Ridurre file generati, dipendenze
+   incluse nel progetto, lockfile e binari ai metadati consentiti. Se un lockfile è l'unica modifica, descriverla
+   come tale. Distribuire lo spazio fra componenti, simboli modificati, condizioni prima/dopo e test.
+   Partire dalla rotazione tra file con il percorso scritto una sola volta per file. Provare ad allargare
+   l'unità per tenere insieme condizioni, conseguenze e rami adiacenti, senza cambiare l'ordine della
+   rotazione. Conservare, se utile, il nome della funzione dall'intestazione del diff. Un'intestazione da sola non dimostra un cambiamento.
+   Un test, un file di build o un include possono essere l'intera modifica. Evitare esclusioni
+   indiscriminate in base al tipo di file. L'utente può includere un blocco importante
+   nel limite di spazio e nel rispetto delle esclusioni. Ogni estratto ha un identificativo locale,
+   percorso, intervallo di righe e lato del diff.
+4. **Riconoscere intento e relazioni.** Usare percorsi, simboli condivisi, rinomine e test correlati.
+   Distinguere `feat`, `fix`, `refactor`, `perf`, `test` e `docs` solo se ci sono indizi sufficienti.
+   Un nuovo test insieme al codice che verifica rafforza quel cambiamento. Un ritocco al tema senza
+   legami con il watcher può motivare **Valuta due commit**, con i file di ogni gruppo e la ragione.
+   Un clic evidenzia i file. Nessuna modifica automatica all'indice. Se l'intento è ambiguo,
+   proporre una descrizione fattuale e lasciare la scelta del tipo all'utente.
+5. **Ricavare lo stile in locale.** Ignorare merge, `fixup!` e `squash!`. Provare una sola finestra
+   di 50 commit recenti con peso decrescente. È un punto di partenza da validare. Stimare lingua,
+   lunghezza, tipo e frequenza del corpo. Distinguere la presenza dello scope dal suo valore. In
+   GitFlux i percorsi hanno permesso di indovinare solo 22 scope su 95 nel campione recente.
+   Offrire lo scope come suggerimento modificabile e ometterlo quando i segnali sono deboli.
+   Ignorare ID di task e issue, hash e riferimenti esterni
+   sia nel profilo sia nella valutazione. Inserirli solo se forniti nella nota dall'utente. Per esempio
+   `(Task 5.1)` del watcher non è una convenzione da replicare. In caso di segnali discordanti, offrire
+   un titolo semplice modificabile. Dare priorità alle preferenze esplicite.
+6. **Generare e verificare.** Il modello riceve solo il profilo aggregato, i gruppi, le prove selezionate,
+   eventuali omissioni e la nota autorizzata. GitFlux compone il prefisso e chiede testo breve.
+   Mostrare il perché solo se sostenuto dai dati o dalla nota. Controllare struttura, lunghezze e
+   riferimenti esterni non autorizzati. La verifica finale rimane all'utente.
+
+Calcolare lo spazio disponibile come il minore tra limite del modello, limite scelto dall'utente e
+limite dell'operazione, sottraendo istruzioni, formato e risposta riservata. Per il primo profilo locale
+provare 4.096 token totali con 256 riservati alla risposta e fino a 3.072 per inventario ed estratti.
+Per modelli più capaci provare anche 8.192 token di prove con un limite totale adeguato. Ogni ampliamento
+rimane soggetto a privacy, costo e consenso. Il benchmark usa il tokenizer di Qwen3. Per gli altri
+provider contare localmente con il tokenizer appropriato, se disponibile. Altrimenti riservare un
+margine prudente da calibrare per modello e lingua. Evitare chiamate esterne per stimare i token
+prima del consenso. Se cambia il contenuto dopo una riduzione, richiedere nuovamente la conferma.
+Imporre limiti anche a tempo, byte letti, file ed estratti **prima** di costruire il contesto. Mostrare
+la copertura, per esempio “14 file in staging, 6 con estratti, 8 solo metadati”. Se manca spazio per
+un inventario completo, aggregare per componente e indicare le omissioni. Senza prove sufficienti
+mostrare la sola sintesi locale. Nessuna indicizzazione permanente, database vettoriale o scansione al
+cambio di scheda.
+
+## 4. Cinque provider, una sola richiesta applicativa
+
+Il contratto `IAIProvider` riceve una richiesta già filtrata con operazione, contesto, lingua, vincoli
+di risposta, scadenza e annullamento. Restituisce una proposta oppure un errore tipizzato. L'adattatore
+non ha bisogno dell'accesso al repository. I formati di rete restano fuori dal core.
+
+| Scelta in GitFlux | Prima integrazione proposta | Configurazione |
+|:--|:--|:--|
+| Locale gestito | Processo di GitFlux basato su [llama.cpp](https://github.com/ggml-org/llama.cpp), senza server in ascolto | Motore e un GGUF a scelta |
+| Google Gemini | [Gemini API, `generateContent`](https://ai.google.dev/api/generate-content) | Configura chiave e identificativo modello |
+| OpenAI | [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/) con `store: false` e richiesta singola | Configura chiave e identificativo modello |
+| OpenAI compatibile | URL di base esplicito, ad esempio `/v1`, seguito da `/chat/completions`. Verificare le capacità di ogni endpoint. Include [Ollama](https://docs.ollama.com/api/openai-compatibility) già installato | Configura URL, modello ed eventuale chiave |
+| Anthropic Claude | [Messages API](https://platform.claude.com/docs/en/api/messages/create), versione esplicita | Configura chiave e identificativo modello |
+
+**Verifica connessione** usa una richiesta sintetica senza dati Git e avvisa se può avere un costo.
+Gestire output strutturato solo dove disponibile, altrimenti validare il testo con le stesse regole.
+Un rifiuto, un limite di quota o un timeout lasciano intatta la bozza. Nessun nuovo invio automatico,
+cambio silenzioso di provider o passaggio dal locale al cloud.
+
+### Privacy e permessi
+
+- **Locale gestito** significa inferenza senza chiamate di rete. Il download è un'azione esplicita
+  separata. Trattare un endpoint configurabile, anche su `localhost`, come servizio esterno al processo
+  gestito. Potrebbe inoltrare i dati altrove. Permettere HTTP solo su indirizzi di loopback espliciti,
+  HTTPS per il resto. Nessun reindirizzamento delle richieste contenenti codice o credenziali.
+- **Conferma per invio** con nome del repository, host, provider, modello, dimensione e contenuto
+  effettivo in chiaro per l'utente, escluse le credenziali di trasporto. Offrire esclusione di file
+  e modalità solo metadati. Legare la conferma ai dati approvati e alla destinazione. Ogni variazione
+  richiede una nuova conferma. La conservazione a destinazione dipende dal servizio, anche con opzioni
+  come [`store: false` di OpenAI](https://developers.openai.com/api/docs/guides/your-data).
+- **Minimizzazione** di percorsi, frammenti aggiunti e rimossi, note, scope e nomi di simboli.
+  Escludere per impostazione iniziale file `.env`, chiavi private e credenziali. Omettere anche i nomi
+  sensibili. Bloccare l'invio in presenza di segreti sospetti o filtraggio fallito. Il plugin
+  [Gitleaks](plugins.md) può integrare i controlli locali su richiesta. Nessun filtro garantisce di
+  riconoscere ogni segreto. Escludere autori, email, URL dei remote, cronologia grezza e altre bozze.
+- **Credenziali separate** dai profili Git e associate alla destinazione. Riutilizzare
+  [`CryptoVault`](security.md) fuori dal thread grafico, senza salvare chiavi in chiaro in `app_settings`
+  o esportarle nei preset. Niente prompt, diff, risposte, token o errori grezzi dei provider nei log.
+- **Contenuto non attendibile.** Commenti nel codice, nomi di file e messaggi precedenti possono contenere
+  [istruzioni ingannevoli](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Separare dati e
+  istruzioni. Il modello non dispone di comandi Git, shell, strumenti, accesso a file o navigazione.
+  Rendere l'output come testo semplice. Solo GitFlux risolve i riferimenti alle prove già acquisite.
+
+## 5. Modelli scaricabili e risorse
+
+Confrontare **Qwen3 0.6B**, **Qwen3 1.7B** e un riferimento più grande come
+[Qwen3 4B](https://huggingface.co/Qwen/Qwen3-4B) sugli stessi titoli e corpi, a parità di prove.
+Separare le capacità di formattazione dalla fedeltà delle affermazioni. Tenere il catalogo indipendente
+dalla famiglia dei modelli, con capacità, tokenizer e limiti dichiarati per ogni variante.
+Mantenere la scelta manuale. Un compito più complesso non autorizza il download di un altro modello.
+
+| Modello | GGUF Q8_0 pubblicato da Qwen | GGUF Q4_K_M pubblicato da Unsloth |
+|:--|--:|--:|
+| Qwen3 0.6B | [639 MB](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) | [397 MB](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/tree/main) |
+| Qwen3 1.7B | [1,83 GB](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) | [1,11 GB](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/main) |
+
+Dimensioni indicative dei file. Alla memoria dei pesi si aggiungono contesto, cache e buffer del motore.
+Usare Q8_0 come riferimento. Valutare Q4_K_M per ridurre lo spazio, verificando provenienza, licenza,
+accuratezza e vantaggio reale su CPU prima di inserirlo nel catalogo gestito. Per i commit partire con
+la modalità senza ragionamento esteso prevista dalle schede Qwen. Provare una
+[grammatica di output vincolata](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md)
+per ridurre gli errori di formato. Non visualizzare o conservare ragionamenti intermedi.
+
+### Installazione e ciclo di vita
+
+- Riprendere dai [plugin](plugins.md) catalogo ufficiale, versioni fissate, SHA-256, avanzamento,
+  annullamento e rimozione. [`PluginPrebuiltInstaller`](../src/desktop/services/plugin_prebuilt_installer.cpp)
+  limita i download a **100 MiB**, ammette host GitHub e installa eseguibili. Tenere questi vincoli
+  per i plugin. Introdurre un percorso per i pesi come dati senza permessi di esecuzione.
+- Per ogni artefatto fissare revisione immutabile, origine HTTPS, destinazioni di redirect consentite,
+  byte attesi, digest, licenza e compatibilità col motore. Catalogo incluso e versionato con GitFlux.
+  Verificare spazio libero prima del download, scrivere a blocchi in un file temporaneo, controllare
+  dimensione e hash, poi sostituire atomicamente. Su errore conservare la versione funzionante.
+- Un solo processo locale per volta nell'app, avviato fuori dal repository con ambiente minimo.
+  Passare il contesto tramite pipe private, mai nella riga di comando o in un file del progetto.
+  [`IExternalProcessRunner`](../src/core/modules/plugins/ports/external_process_runner.hpp) supporta
+  timeout e annullamento ma non espone l'ingresso standard. Prevedere un canale dedicato per il processo
+  di inferenza. Il modello riceve solo i dati preparati dall'app.
+- Partire con CPU, numero di thread limitato e chiusura del processo al termine della richiesta.
+  Misurare il costo di caricamento a freddo prima di proporre il mantenimento in memoria su richiesta.
+  Evitare un processo per scheda, avvio al login, polling, scansioni hardware o download silenziosi.
+
+## 6. Integrazione nel progetto
+
+| Punto del codice | Intervento proposto |
+|:--|:--|
+| [Impostazioni](settings-and-i18n.md) e [Generali](../src/desktop/ui/qml/views/SettingsGeneralPage.qml) | Passare da `SettingsService` e `SettingsViewModel`. Un solo controllo di disponibilità condiviso fra UI, servizi e avvio dei lavori. Rifiutare anche invocazioni dirette con AI spenta. |
+| [`AppBootstrap`](../src/desktop/bootstrap/app_bootstrap.cpp) e [catalogo azioni](../src/desktop/qml/context_action_registry.cpp) | Creare i servizi su richiesta e le viste tramite `Loader`. Filtrare anche [scorciatoie](../src/desktop/qml/flux_shortcut_catalog.cpp), personalizzazioni salvate e ricerca. Nessun recupero di chiavi o creazione di provider all'avvio. |
+| Nuovo `src/core/modules/ai/{bo,ports,bl}` | C++23 senza Qt. Separare raccolta delle prove, profilo di stile, regole di condivisione, composizione della richiesta e verifica della proposta. Dipendere dalle porte Git e provider. Nessuna dipendenza inversa dai comandi Git verso l'AI. |
+| [Lettura Git nativa](../src/infrastructure/git/native/native_git_diff_ops.cpp) | Riutilizzare [`FileDiff` e `DiffHunk`](../src/core/modules/git/bo/diff_models.hpp) per gli estratti. `getAllDiffs` materializza l'intera patch. Per i volumi grandi usare [`GitCommand`](../src/core/modules/git/bo/git_command.hpp) con `onStdoutChunk` e `captureStdout = false`. |
+| Desktop e infrastruttura | Un ViewModel dell'anteprima distinto dall'editor. Adattatori HTTP asincroni con Qt Network e processo nativo separato. Errori localizzati italiano/inglese, controlli e focus coerenti con il [kit UI](ui/ui-kit.md). |
+
+Ordinare le letture brevi rispetto allo staging con [`SerialGitExecutor`](../src/desktop/services/serial_git_executor.hpp).
+Analisi lunga, download, attesa dell'utente e inferenza devono lasciare libera la coda Git.
+Associare ogni operazione a `LatestRequest`, worktree, impronta, versione della bozza e configurazione.
+Al cambio di scheda o provider scartare risultati tardivi. Il watcher può segnalare l'invalidazione,
+mai avviare una rigenerazione. Interrompere i lavori prima di distruggere servizi e vault secondo le
+[regole di durata degli oggetti](coding-rules.md).
+
+## 7. Sequenza di realizzazione
+
+Sequenza proposta dopo le prove. **7.1–7.3** portano al primo flusso di commit con generazione.
+Il connettore compatibile anticipa l'installer. La distribuzione locale integrata richiede prove
+su qualità dei modelli, costo di avvio e manutenzione per piattaforma. **7.4a e 7.4b** dipendono
+entrambe da 7.3. Si può iniziare 7.5 dopo la decisione sui modelli di 7.4a anche se i provider
+nativi sono ancora in sviluppo. La revisione segue in 7b.
+
+| Task | Consegna | Criterio di accettazione |
+|:--|:--|:--|
+| **7.1 · Attivazione** | Impostazione, controllo di accesso e caricamento su richiesta | A opzione spenta, anche dopo riavvio e importazione di un layout, nessuna traccia fuori da Generali. Test con contatori su processi, rete e chiamate Git. |
+| **7.2 · Analisi Git** | Inventario, stile, estratti, privacy, suggerimenti di separazione e anteprima senza modello | A 3.072 token non scendere sotto la base sui fatti annotati, secondo il criterio seguente. Coprire primo commit, staging parziale, rinomina, segreti, binari e cambiamenti massivi. Nessuna riga fuori dallo staging e nessuna modifica a Git. |
+| **7.3 · Primo provider** | Endpoint OpenAI compatibile, credenziali cifrate, consenso, gestione degli errori e applicazione selettiva della bozza | Il servizio di prova riceve solo il contenuto approvato. Nessun invio su rifiuto o in modalità solo locale gestito, neanche a un endpoint di loopback. Nessuna perdita di bozze su annullamento o cambio di repository. |
+| **7.4a · Benchmark dei modelli** | Usare il connettore compatibile con un server locale e confrontare 0.6B, 1.7B e 4B sullo stesso contesto. | Pubblicare qualità, risorse e limiti. Decidere quali pesi proporre in 7.5 o motivare il rinvio della scelta. |
+| **7.4b · Provider nativi** | Aggiungere OpenAI, Gemini e Claude sul contratto validato. | Ripetere per ogni adattatore i test di consenso, stima dei token, credenziali errate, quota, timeout, risposte malformate e modifica concorrente dello staging. |
+| **7.5 · Locale gestito** | Processo separato, catalogo, installer e modelli selezionabili | Funzionamento offline dopo l'installazione, nessun servizio esterno necessario. Verificare build CPU per architettura, firma, notarizzazione su macOS e distribuzione su Windows. Valutare GPU dopo le misure CPU. |
+| **7.6 · Validazione** | Test core, UI, installazione e misure Linux, Windows e macOS | Verificare disattivazione a caldo, download interrotto, hash errato, disco pieno, chiusura durante l'inferenza, accessibilità e cambi di lingua. CI ordinaria senza chiavi, rete o pesi reali. |
+| **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
+
+### Criterio di verifica del task 7.2
+
+Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072
+token per inventario ed estratti, controllare per ogni fatto che tutte le righe richieste siano
+disponibili nel file giusto. Riportare anche i commit coperti per intero e quelli privi di riscontri.
+Riportare i risultati separati per [fatti di profondità e di ampiezza](../scripts/benchmarks/ai/commit-fact-kinds.json).
+
+**Base attuale** — La rotazione con percorso unico copre 29 fatti su 36 (25 su 30 di profondità,
+4 su 6 di ampiezza) e tutti e due i fatti in 13 commit su 18. Anche scegliendo a posteriori il metodo
+migliore per ogni fatto, a 3.072 token non si supera 30/36. Nessuno dei selettori provati raggiunge
+tutti i fatti, quindi questo obiettivo non può bloccare la consegna.
+
+Il task 7.2 si chiude con la base attuale, l'indicatore di copertura e la possibilità di includere un
+blocco. La ricerca sul selettore prosegue in parallelo. Un nuovo selettore sostituisce la base solo se,
+a parità di token, recupera più fatti senza perderne altri sui 18 casi e poi su nuovi casi riservati.
+La prossima prova mantiene l'ordine della rotazione e allarga soltanto l'unità ai rami adiacenti della
+stessa decisione. Per i commit oltre il budget, in 7.4a, confrontare anche una sintesi in due passaggi:
+prima per file o componente, poi per l'intero commit.
+
+Il watcher serve per lo sviluppo. I 18 casi, ora valutati, diventano una suite di regressione.
+Ripetere la verifica finale su casi indipendenti mai usati per correggere le regole e riesaminare
+manualmente le prove equivalenti e le eventuali omissioni. Le percentuali lessicali da sole non
+possono chiudere il task.
+
+### Come scegliere il modello e verificare il costo
+
+1. **Confronto ripetibile.** Ricostruire diff storici partendo dal genitore, usando solo la cronologia
+   precedente per lo stile. Aggiungere casi controllati in italiano e inglese, modifiche indipendenti,
+   file sensibili e istruzioni ostili inserite nei diff. Tenere separati i casi usati per affinare
+   le regole da quelli usati per la valutazione finale.
+2. **Qualità.** Confrontare sintesi deterministica e modelli con le stesse selezioni di estratti,
+   a parità di limite. Includere anche una selezione manuale per distinguere un errore del selettore da
+   uno del modello. Valutare alla cieca fedeltà dei fatti, intento, scope, lingua, motivazioni inventate,
+   suggerimenti di separazione errati e quantità di correzioni necessarie. Il testo storico è un termine
+   di confronto e può contenere informazioni impossibili da dedurre dal diff.
+3. **Risorse.** Confrontare build di riferimento, AI spenta, AI abilitata a riposo e generazione. Registrare
+   dimensione pacchetto, avvio, CPU a riposo, RAM di picco e dopo l'uscita del processo, tempo al primo
+   testo e alla bozza completa, mediana e p95. Ripetere con 1, 30 e 100 repository secondo la
+   [metodologia di Fase 0](phase0-benchmarks.md). Un aumento ripetibile a riposo richiede indagine.
+4. **Decisione di rilascio.** Preferire la combinazione più leggera che mantiene la qualità richiesta
+   nel confronto umano. Pubblicare risultati e configurazione di prova prima di assegnare un modello
+   consigliato. Invii senza consenso, accesso a contenuti fuori ambito, bozze sovrascritte e nuove
+   attività AI a opzione spenta bloccano il rilascio indipendentemente dai tempi misurati.
