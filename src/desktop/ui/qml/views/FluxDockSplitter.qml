@@ -7,6 +7,7 @@ Item {
     property bool horizontal: false
     property bool reversed: false
     property real paneSize: 0
+    property int scopeRevision: 0
     property string label: ""
     signal resizeRequested(real size)
 
@@ -37,6 +38,7 @@ Item {
         cursorShape: handle.horizontal ? Qt.SizeVerCursor : Qt.SizeHorCursor
         property real startSize: 0
         property real startPosition: 0
+        property int pressedRevision: 0
 
         function position(mouse) {
             const point = mapToItem(handle.parent, mouse.x, mouse.y);
@@ -44,11 +46,12 @@ Item {
         }
 
         onPressed: function(mouse) {
+            pressedRevision = handle.scopeRevision;
             startSize = handle.paneSize;
             startPosition = position(mouse);
         }
         onPositionChanged: function(mouse) {
-            if (pressed)
+            if (pressed && pressedRevision === handle.scopeRevision)
                 handle.resizeRequested(startSize + (position(mouse) - startPosition) * (handle.reversed ? -1 : 1));
         }
     }

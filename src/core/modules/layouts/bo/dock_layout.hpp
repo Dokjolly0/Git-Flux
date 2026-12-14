@@ -19,6 +19,8 @@ namespace gf::layouts::bo
         DiffPosition diff = DiffPosition::Replace;
         ToolPosition staging = ToolPosition::Default;
         ToolPosition operations = ToolPosition::Default;
+        int inspectorWidth = 0; // 0 uses the legacy application preference
+        int terminalHeight = 0;
         int auxiliaryWidth = 370;
         int diffWidth = 0;  // 0 = half of the review area
         int diffHeight = 0;

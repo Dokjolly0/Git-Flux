@@ -147,6 +147,12 @@ namespace gf::desktop
 
         m_sessionKind = QStringLiteral("workspace");
         m_currentWorkspaceId = workspaceId;
+        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
+        const auto custom = savedSessionRes
+            ? QJsonDocument::fromJson(QByteArray::fromStdString(savedSessionRes->customStateJson))
+            : QJsonDocument{};
+        const auto savedDock = custom.isObject() ? custom.object().value(QStringLiteral("dockLayout")) : QJsonValue(true);
+        m_dockLayout.setWorkspace(workspaceId, m_pendingDockLayouts.value(workspaceId, savedDock));
         m_currentGroupName = QString::fromStdString((*wsOpt)->name);
         const auto wsCol = (*wsOpt)->resolvedColor();
         m_currentGroupColor = QString::fromUtf8(wsCol.data(), static_cast<qsizetype>(wsCol.size()));
@@ -178,7 +184,6 @@ namespace gf::desktop
         emit tabsChanged();
 
         int targetIndex = 0;
-        const auto savedSessionRes = m_workspaceService.loadOrCreateSession((*wsOpt)->id);
         if (savedSessionRes && savedSessionRes->activeRepositoryId.has_value())
         {
             const QString savedRepoId = QString::fromStdString(savedSessionRes->activeRepositoryId->value());
@@ -346,6 +351,10 @@ namespace gf::desktop
         m_sessionSaveTimer.stop();
         persistLastSession();
         persistWorkspaceSession();
+        persistPendingDockLayouts();
+        m_dockLayout.flushGlobal();
+        if (!m_pendingDockLayouts.isEmpty()) m_dockLayout.setSaveError(tr("Could not save the workspace layout."));
+        else if (m_dockLayout.saveError() == tr("Could not save the workspace layout.")) m_dockLayout.setSaveError({});
     }
 
     void WorkspaceSessionViewModel::persistLastSession()

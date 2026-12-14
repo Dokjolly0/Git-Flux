@@ -69,6 +69,13 @@ namespace gf::desktop
         m_sessionSaveTimer.setSingleShot(true);
         m_sessionSaveTimer.setInterval(300);
         connect(&m_sessionSaveTimer, &QTimer::timeout, this, &WorkspaceSessionViewModel::flushSessionState);
+        connect(&m_dockLayout, &DockLayoutViewModel::layoutEdited, this, [this](const bool inherit)
+        {
+            if (!m_currentWorkspaceId.isEmpty())
+                m_pendingDockLayouts.insert(m_currentWorkspaceId,
+                    inherit ? QJsonValue(QJsonValue::Null) : QJsonValue(m_dockLayout.snapshot()));
+            m_sessionSaveTimer.start();
+        });
         connect(this, &WorkspaceSessionViewModel::tabsChanged, this, &WorkspaceSessionViewModel::scheduleSessionSave);
         connect(this, &WorkspaceSessionViewModel::activeTabChanged,
                 this, &WorkspaceSessionViewModel::scheduleSessionSave);
@@ -116,6 +123,7 @@ namespace gf::desktop
 
     WorkspaceSessionViewModel::~WorkspaceSessionViewModel()
     {
+        if (m_sessionSaveTimer.isActive() || !m_pendingDockLayouts.isEmpty()) flushSessionState();
         // The watcher service outlives this view model: unregister (waits for a batch in flight) so its
         // thread never calls into a destroyed object
         if (m_watcherService)
@@ -444,7 +452,8 @@ namespace gf::desktop
             stateParts << tab.repoId;
         }
         const QString state = stateParts.join(QLatin1Char('|'));
-        if (state == m_lastSavedWorkspaceTabs)
+        const auto pending = m_pendingDockLayouts.value(m_currentWorkspaceId, QJsonValue(QJsonValue::Undefined));
+        if (state == m_lastSavedWorkspaceTabs && pending.isUndefined())
         {
             return;
         }
@@ -482,15 +491,17 @@ namespace gf::desktop
 
         // The members the workspace has now: when it is reopened, members added after this point open too
         QJsonObject custom = QJsonDocument::fromJson(QByteArray::fromStdString(session.customStateJson)).object();
-        QJsonArray knownMembers;
         if (const auto membersRes = m_workspaceService.resolveWorkspaceRepositories(wsId); membersRes)
         {
+            QJsonArray knownMembers;
             for (const auto& repo : *membersRes)
             {
                 knownMembers.append(QString::fromStdString(repo.id.value()));
             }
+            custom.insert(QStringLiteral("knownMemberIds"), knownMembers);
         }
-        custom.insert(QStringLiteral("knownMemberIds"), knownMembers);
+        if (pending.isNull()) custom.remove(QStringLiteral("dockLayout"));
+        else if (!pending.isUndefined()) custom.insert(QStringLiteral("dockLayout"), pending);
         session.customStateJson = QJsonDocument(custom).toJson(QJsonDocument::Compact).toStdString();
 
         session.updatedAtUnixEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -499,6 +510,37 @@ namespace gf::desktop
         if (m_workspaceService.saveSession(session))
         {
             m_lastSavedWorkspaceTabs = state;
+            m_pendingDockLayouts.remove(m_currentWorkspaceId);
+        }
+    }
+
+    // A previous write can be retried after switching workspaces without changing that workspace's tabs.
+    void WorkspaceSessionViewModel::persistPendingDockLayouts()
+    {
+        for (auto it = m_pendingDockLayouts.begin(); it != m_pendingDockLayouts.end();)
+        {
+            if (it.key() == m_currentWorkspaceId && !m_tabs.empty())
+            {
+                ++it; // the regular session write above handles the active workspace
+                continue;
+            }
+            const auto saved = m_workspaceService.loadOrCreateSession(workspaces::bo::WorkspaceId{it.key().toStdString()});
+            if (saved)
+            {
+                auto session = *saved;
+                auto custom = QJsonDocument::fromJson(QByteArray::fromStdString(session.customStateJson)).object();
+                if (it.value().isNull()) custom.remove(QStringLiteral("dockLayout"));
+                else custom.insert(QStringLiteral("dockLayout"), it.value());
+                session.customStateJson = QJsonDocument(custom).toJson(QJsonDocument::Compact).toStdString();
+                session.updatedAtUnixEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                if (m_workspaceService.saveSession(session))
+                {
+                    it = m_pendingDockLayouts.erase(it);
+                    continue;
+                }
+            }
+            ++it;
         }
     }
 
@@ -1014,7 +1056,9 @@ namespace gf::desktop
         }
 
         m_tabs.clear();
+        const bool leftWorkspace = !m_currentWorkspaceId.isEmpty();
         m_currentWorkspaceId.clear();
+        if (leftWorkspace) m_dockLayout.setWorkspace({}, {});
         m_preferredGroupOrder.clear();
         m_activeTabIndex = -1;
         if (!m_currentGroupName.isEmpty() || !m_currentGroupColor.isEmpty() || m_sessionKind != QStringLiteral("single"))

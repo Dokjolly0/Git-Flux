@@ -10,6 +10,9 @@ Item {
     objectName: "repositoryDockHost"
 
     property var sessionVm: null
+    readonly property DockLayoutViewModel dockModel: (host.sessionVm && host.sessionVm.dockLayout)
+        ? host.sessionVm.dockLayout : localDock
+    property int scopeRevision: 0
     property var terminalVm: null
     property bool diffOpen: false
     property bool wipSelected: false
@@ -44,24 +47,36 @@ Item {
     readonly property var frames: dockModel.frames
     property Item priorFocus: null
 
-    DockLayoutViewModel {
-        id: dockModel
-        objectName: "dockLayoutVm"
-        viewport: Qt.size(host.width, host.height)
-        inspectorWidth: host.diffSidebar ? (host.layoutVm ? host.layoutVm.diffSidebarWidth : 0)
-                                        : (host.layoutVm ? host.layoutVm.inspectorWidth : 420)
-        terminalHeight: host.layoutVm ? host.layoutVm.terminalHeight : 280
-        terminalVisible: host.terminalVisible
-        terminalMaximized: Boolean(host.terminalVm && host.terminalVm.isMaximized)
-        diffOpen: host.diffOpen
-        diffSidebar: host.diffSidebar
-        diffSidebarRight: host.diffSidebarRight
-        onLayoutReset: {
+    DockLayoutViewModel { id: localDock; objectName: "localDockLayout" }
+
+    Binding { target: host.dockModel; property: "viewport"; value: Qt.size(host.width, host.height) }
+    Binding {
+        target: host.dockModel
+        property: "inspectorWidth"
+        value: host.diffSidebar ? (host.layoutVm ? host.layoutVm.diffSidebarWidth : 0)
+                                : (host.layoutVm ? host.layoutVm.inspectorWidth : 420)
+    }
+    Binding { target: host.dockModel; property: "terminalHeight"; value: host.layoutVm ? host.layoutVm.terminalHeight : 280 }
+    Binding { target: host.dockModel; property: "terminalVisible"; value: host.terminalVisible }
+    Binding { target: host.dockModel; property: "terminalMaximized"; value: Boolean(host.terminalVm && host.terminalVm.isMaximized) }
+    Binding { target: host.dockModel; property: "diffOpen"; value: host.diffOpen }
+    Binding { target: host.dockModel; property: "diffSidebar"; value: host.diffSidebar }
+    Binding { target: host.dockModel; property: "diffSidebarRight"; value: host.diffSidebarRight }
+
+    Connections {
+        target: host.dockModel
+        function onScopeChanged() {
+            ++host.scopeRevision;
+            host.cancelDrag();
+            layoutMenu.close();
+            presetsDialog.close();
+        }
+        function onLayoutReset() {
             host.graphActive = false;
             host.selectedSide = "inspector";
             host.selectedAux = "staging";
         }
-        onPanelPlaced: function(panel, destination) {
+        function onPanelPlaced(panel, destination) {
             if (panel === "diff" || panel === "graph")
                 host.graphActive = panel === "graph" && destination === "tabs";
             if ((panel === "staging" || panel === "operations") && destination !== "default")
@@ -212,6 +227,7 @@ Item {
     }
 
     FluxDockSplitter {
+        scopeRevision: host.scopeRevision
         objectName: "dockReviewHandle"
         label: qsTr("Resize history and diff")
         frame: host.frames.reviewHandle
@@ -356,6 +372,7 @@ Item {
     }
 
     FluxDockSplitter {
+        scopeRevision: host.scopeRevision
         objectName: "dockAuxiliaryHandle"
         label: qsTr("Resize opposite column")
         frame: host.frames.auxiliaryHandle
@@ -378,6 +395,7 @@ Item {
     }
 
     FluxDockSplitter {
+        scopeRevision: host.scopeRevision
         objectName: "dockInspectorHandle"
         label: qsTr("Resize details")
         frame: host.frames.inspectorHandle
@@ -386,13 +404,13 @@ Item {
         enabled: !dockModel.locked
         onResizeRequested: function(size) {
             const fitted = dockModel.fittedInspectorWidth(size);
-            if (!host.layoutVm) dockModel.inspectorWidth = fitted;
-            else if (host.diffSidebar) host.layoutVm.setDiffSidebarWidth(fitted);
-            else host.layoutVm.setInspectorWidth(fitted);
+            if (host.diffSidebar && host.layoutVm) host.layoutVm.setDiffSidebarWidth(fitted);
+            else dockModel.resizeInspector(fitted);
         }
     }
 
     FluxDockSplitter {
+        scopeRevision: host.scopeRevision
         objectName: "dockTerminalHandle"
         label: qsTr("Resize terminal")
         frame: host.frames.terminalHandle
@@ -403,12 +421,17 @@ Item {
         onResizeRequested: function(size) {
             const fitted = dockModel.fittedTerminalHeight(size);
             if (host.terminalVm) host.terminalVm.isMaximized = false;
-            if (host.layoutVm) host.layoutVm.setTerminalHeight(fitted);
-            else dockModel.terminalHeight = fitted;
+            if (host.diffSidebar && host.layoutVm) host.layoutVm.setTerminalHeight(fitted);
+            else dockModel.resizeTerminal(fitted);
         }
     }
 
-    FluxDockMenu { id: layoutMenu; modelVm: dockModel }
+    FluxDockMenu {
+        id: layoutMenu
+        modelVm: host.dockModel
+        onPresetsRequested: presetsDialog.open()
+    }
+    FluxDockPresetsDialog { id: presetsDialog; modelVm: host.dockModel }
     FluxDockDropOverlay {
         id: dropOverlay
         objectName: "dockDropOverlay"

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QHash>
+#include <QJsonValue>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -16,6 +18,7 @@
 #include "desktop/viewmodels/commit_box_viewmodel.hpp"
 #include "desktop/viewmodels/conflict_resolver_viewmodel.hpp"
 #include "desktop/viewmodels/diff_viewmodel.hpp"
+#include "desktop/viewmodels/dock_layout_viewmodel.hpp"
 #include "desktop/viewmodels/stash_manager_viewmodel.hpp"
 #include "desktop/viewmodels/terminal_session_viewmodel.hpp"
 #include "desktop/viewmodels/working_tree_viewmodel.hpp"
@@ -80,6 +83,7 @@ namespace gf::desktop
         Q_PROPERTY(QString currentGroupColor READ currentGroupColor NOTIFY currentGroupNameChanged)
         Q_PROPERTY(QString sessionKind READ sessionKind NOTIFY currentGroupNameChanged)
 
+        Q_PROPERTY(DockLayoutViewModel* dockLayout READ dockLayout CONSTANT)
         Q_PROPERTY(WorkingTreeViewModel* workingTree READ workingTree CONSTANT)
         Q_PROPERTY(CommitBoxViewModel* commitBox READ commitBox CONSTANT)
         Q_PROPERTY(DiffViewModel* diffViewer READ diffViewer CONSTANT)
@@ -151,6 +155,7 @@ namespace gf::desktop
         [[nodiscard]] QString sessionKind() const noexcept { return m_sessionKind; }
         [[nodiscard]] bool isRebaseInProgress() const noexcept { return m_isRebaseInProgress; }
 
+        [[nodiscard]] DockLayoutViewModel* dockLayout() noexcept { return &m_dockLayout; }
         [[nodiscard]] WorkingTreeViewModel* workingTree() noexcept { return &m_workingTree; }
         [[nodiscard]] CommitBoxViewModel* commitBox() noexcept { return &m_commitBox; }
         [[nodiscard]] DiffViewModel* diffViewer() noexcept { return &m_diffViewer; }
@@ -237,6 +242,7 @@ namespace gf::desktop
         /// Saves the tabs of the workspace session in that workspace's own memory (reopening the workspace
         /// brings them back), with the members it had then (see workspaceTabsToRestore).
         void persistWorkspaceSession();
+        void persistPendingDockLayouts();
         /// Saves the open tabs as the session to restore at the next startup.
         void persistLastSession();
         /// Saves the session state shortly after a tab change (several changes, one write).
@@ -291,6 +297,8 @@ namespace gf::desktop
         QTimer m_tabNumberTimer;
         session::bl::SessionStateService* m_sessionState{nullptr};
         QTimer m_sessionSaveTimer;
+        DockLayoutViewModel m_dockLayout;
+        QHash<QString, QJsonValue> m_pendingDockLayouts;
         std::string m_lastSavedSession; // encoded last session already written, to skip identical writes
         QString m_lastSavedWorkspaceTabs; // same for the workspace's own memory (workspace, tabs, active tab)
         int m_activeTabIndex = -1;

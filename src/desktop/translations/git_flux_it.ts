@@ -5257,7 +5257,7 @@ Autore: %1</translation>
 <context>
     <name>FluxDockHost</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockHost.qml" line="+181"/>
+        <location filename="../ui/qml/views/FluxDockHost.qml" line="+196"/>
         <source>History</source>
         <translation>Cronologia</translation>
     </message>
@@ -5267,7 +5267,7 @@ Autore: %1</translation>
         <translation>Diff</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+30"/>
         <source>Resize history and diff</source>
         <translation>Ridimensiona cronologia e diff</translation>
     </message>
@@ -5294,12 +5294,12 @@ Autore: %1</translation>
         <translation>Terminale</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+51"/>
         <source>Resize opposite column</source>
         <translation>Ridimensiona la colonna opposta</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+23"/>
         <source>Resize details</source>
         <translation>Ridimensiona i dettagli</translation>
     </message>
@@ -5312,7 +5312,7 @@ Autore: %1</translation>
 <context>
     <name>FluxDockMenu</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockMenu.qml" line="+22"/>
+        <location filename="../ui/qml/views/FluxDockMenu.qml" line="+23"/>
         <source>Details on the left</source>
         <translation>Dettagli a sinistra</translation>
     </message>
@@ -5433,6 +5433,21 @@ Autore: %1</translation>
         <source>Restore Classic layout</source>
         <translation>Ripristina layout classico</translation>
     </message>
+    <message>
+        <location line="+7"/>
+        <source>Layout presets…</source>
+        <translation>Preset del layout…</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Use shared layout</source>
+        <translation>Usa il layout condiviso</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Restore default preset</source>
+        <translation>Ripristina il preset predefinito</translation>
+    </message>
 </context>
 <context>
     <name>FluxDockOperations</name>
@@ -5495,6 +5510,99 @@ Autore: %1</translation>
         <location line="+19"/>
         <source>No recent operations</source>
         <translation>Nessuna operazione recente</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockPresetsDialog</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockPresetsDialog.qml" line="+13"/>
+        <source>Layout presets</source>
+        <translation>Preset del layout</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Classic</source>
+        <translation>Classico</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Code Review</source>
+        <translation>Revisione del codice</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Development</source>
+        <translation>Sviluppo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Focus</source>
+        <translation>Concentrazione</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Choose an unused name and check that presets can be saved.</source>
+        <translation>Scegli un nome disponibile e verifica che sia possibile salvare i preset.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Preset saved.</source>
+        <translation>Preset salvato.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Changes apply to this workspace. Presets are available across workspaces.</source>
+        <translation>Le modifiche si applicano a questo workspace. I preset sono disponibili in tutti i workspace.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Changes apply to the shared layout used by repositories and quick groups.</source>
+        <translation>Le modifiche si applicano al layout condiviso da repository e gruppi rapidi.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source> · Default</source>
+        <translation> · Predefinito</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Apply preset</source>
+        <translation>Applica preset</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Set as default</source>
+        <translation>Imposta come predefinito</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Default preset saved.</source>
+        <translation>Preset predefinito salvato.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Could not save the default preset.</source>
+        <translation>Impossibile salvare il preset predefinito.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Remove preset</source>
+        <translation>Rimuovi preset</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Could not remove the preset.</source>
+        <translation>Impossibile rimuovere il preset.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Name for the current layout</source>
+        <translation>Nome del layout corrente</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Save current layout</source>
+        <translation>Salva layout corrente</translation>
     </message>
 </context>
 <context>
@@ -10844,6 +10952,14 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
 </context>
 <context>
+    <name>gf::desktop::DockLayoutViewModel</name>
+    <message>
+        <location filename="../viewmodels/dock_layout_preferences.cpp" line="+189"/>
+        <source>Could not save the panel layout.</source>
+        <translation>Impossibile salvare il layout dei pannelli.</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::FluxShortcutCatalog</name>
     <message>
         <location filename="../qml/flux_shortcut_catalog.cpp" line="+491"/>
@@ -11267,6 +11383,15 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+247"/>
         <source>Scan again with secret redaction off to replace only the secret, or remove the whole file.</source>
         <translation>Esegui di nuovo la scansione senza oscurare i segreti per sostituire solo il segreto, oppure rimuovi l&apos;intero file.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::WorkspaceSessionViewModel</name>
+    <message>
+        <location filename="../viewmodels/workspace_session_operations.cpp" line="+356"/>
+        <location line="+1"/>
+        <source>Could not save the workspace layout.</source>
+        <translation>Impossibile salvare il layout del workspace.</translation>
     </message>
 </context>
 </TS>

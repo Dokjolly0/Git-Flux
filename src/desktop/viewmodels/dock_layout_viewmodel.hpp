@@ -2,7 +2,13 @@
 
 #include "core/modules/layouts/bo/dock_layout.hpp"
 
+#include <QJsonObject>
 #include <QObject>
+#include <QVariantList>
+
+#include <vector>
+
+namespace gf::settings::ports { class ISettingsStore; }
 #include <QRect>
 #include <QSize>
 #include <QVariantMap>
@@ -29,10 +35,29 @@ namespace gf::desktop
         Q_PROPERTY(QString stagingPosition READ stagingPosition NOTIFY framesChanged)
         Q_PROPERTY(QString operationsPosition READ operationsPosition NOTIFY framesChanged)
         Q_PROPERTY(bool inspectorHasTabs READ inspectorHasTabs NOTIFY framesChanged)
+        Q_PROPERTY(bool workspaceScoped READ workspaceScoped NOTIFY scopeChanged)
+        Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
+        Q_PROPERTY(QString defaultPreset READ defaultPreset NOTIFY presetsChanged)
+        Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
         Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY framesChanged)
 
     public:
         using QObject::QObject;
+        void setStore(settings::ports::ISettingsStore* store);
+        void setWorkspace(const QString& id, const QJsonValue& saved);
+        void flushGlobal();
+        void setSaveError(const QString& message);
+        [[nodiscard]] bool workspaceScoped() const { return !m_workspaceId.isEmpty(); }
+        [[nodiscard]] QJsonObject snapshot() const;
+        [[nodiscard]] QVariantList presets() const;
+        [[nodiscard]] QString defaultPreset() const { return m_defaultPreset; }
+        [[nodiscard]] QString saveError() const { return m_saveError; }
+
+        Q_INVOKABLE bool applyPreset(const QString& id);
+        Q_INVOKABLE bool savePreset(const QString& name);
+        Q_INVOKABLE bool removePreset(const QString& id);
+        Q_INVOKABLE bool setDefaultPreset(const QString& id);
+        Q_INVOKABLE void restoreDefault();
 
         [[nodiscard]] QVariantMap frames() const;
         [[nodiscard]] bool inspectorLeft() const { return m_layout.inspectorLeft; }
@@ -49,6 +74,8 @@ namespace gf::desktop
         Q_INVOKABLE QRect preview(const QString& panel, const QString& destination) const;
         Q_INVOKABLE int fittedInspectorWidth(int requested) const;
         Q_INVOKABLE int fittedTerminalHeight(int requested) const;
+        Q_INVOKABLE void resizeInspector(int requested);
+        Q_INVOKABLE void resizeTerminal(int requested);
         Q_INVOKABLE void resizeReview(int requested);
         Q_INVOKABLE void resizeAuxiliary(int requested);
         Q_INVOKABLE void toggleInspector();
@@ -56,12 +83,35 @@ namespace gf::desktop
 
     signals:
         void framesChanged();
+        void layoutEdited(bool inheritGlobal = false);
+        void scopeChanged();
+        void presetsChanged();
+        void saveErrorChanged();
         void layoutReset();
         void panelPlaced(const QString& panel, const QString& destination);
 
     private:
         [[nodiscard]] layouts::bo::DockViewport view() const;
 
+        struct Preset
+        {
+            QString id;
+            QString name;
+            layouts::bo::DockLayout layout;
+        };
+        [[nodiscard]] const Preset* findPreset(const QString& id) const;
+        void replaceLayout(const layouts::bo::DockLayout& layout);
+        void edited(bool inheritGlobal = false);
+        bool writePresets(const std::vector<Preset>& custom, const QString& defaultId);
+
+        settings::ports::ISettingsStore* m_store = nullptr;
+        std::vector<Preset> m_custom;
+        QString m_defaultPreset = QStringLiteral("classic");
+        QString m_workspaceId;
+        QString m_saveError;
+        bool m_presetsWritable = true;
+        bool m_globalDirty = false;
+        layouts::bo::DockLayout m_global;
         layouts::bo::DockLayout m_layout;
         QSize m_viewport;
         int m_inspectorWidth = 0;

@@ -356,6 +356,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
             src/desktop/viewmodels/dock_layout_viewmodel.cpp
+            src/desktop/viewmodels/dock_layout_preferences.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
@@ -480,6 +481,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxDockGrip.qml
             src/desktop/ui/qml/views/FluxDockHost.qml
             src/desktop/ui/qml/views/FluxDockMenu.qml
+            src/desktop/ui/qml/views/FluxDockPresetsDialog.qml
             src/desktop/ui/qml/views/FluxDockSplitter.qml
             src/desktop/ui/qml/views/CommitDiffViewerPane.qml
             src/desktop/ui/qml/views/CommitDragGhostOverlay.qml

@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/repositories/bl/repository_service.hpp"
+#include "core/modules/workspaces/bl/workspace_service.hpp"
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/services/qt_path.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
@@ -8,6 +10,7 @@
 #include "support/qml_window_test_support.hpp"
 #include "support/qt_test_app.hpp"
 
+#include <QJsonDocument>
 #include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
@@ -66,7 +69,7 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
     auto* panel = gf::tests::findItemByType(content, "CommitHistoryPanel");
     REQUIRE(panel);
     auto* host = item("repositoryDockHost");
-    auto* model = host->findChild<gf::desktop::DockLayoutViewModel*>();
+    auto* model = session.dockLayout();
     REQUIRE(model);
     auto* inspector = item("dockInspector");
     auto* overlay = item("dockDropOverlay");
@@ -469,4 +472,108 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
     CHECK(graph == gf::tests::findItemByType(panel, "CommitGraphTable"));
     REQUIRE(details);
     CHECK(details == gf::tests::findItemByType(panel, "CommitInspectorPane"));
+}
+
+TEST_CASE("Workspace docking saves presets and independent layouts in SQLite", "[desktop][dock][session]")
+{
+    gf::tests::ensureQtApp();
+    QTemporaryDir dbDir;
+    QTemporaryDir repoDir;
+    REQUIRE(dbDir.isValid());
+    REQUIRE(repoDir.isValid());
+    gf::tests::runGit(repoDir.path(), {"init", "-b", "main"});
+    const auto database = gf::desktop::qStringToPath(dbDir.filePath("session.db"));
+    QString a, b, legacy, future, corrupt;
+    QString customPreset;
+    const auto asWorkspaceId = [](const QString& id) { return gf::workspaces::bo::WorkspaceId{id.toStdString()}; };
+    {
+        gf::desktop::AppBootstrap app(database);
+        app.initialize();
+        const auto registered = app.repositoryService().registerRepository({
+            .localPath = gf::desktop::qStringToPath(repoDir.path()), .displayName = "Shared repository"});
+        REQUIRE(registered);
+        auto& store = app.workspaceService();
+        const auto makeWorkspace = [&](const char* name) {
+            const auto created = store.createWorkspace(name, {}, {registered->id});
+            REQUIRE(created);
+            return QString::fromStdString(created->id.value());
+        };
+        a = makeWorkspace("One");
+        b = makeWorkspace("Two");
+        legacy = makeWorkspace("Legacy");
+        future = makeWorkspace("Future");
+        corrupt = makeWorkspace("Invalid");
+        auto data = store.loadOrCreateSession(asWorkspaceId(a));
+        REQUIRE(data);
+        data->customStateJson = R"({"other":{"keep":"yes"}})";
+        REQUIRE(store.saveSession(*data));
+        data = store.loadOrCreateSession(asWorkspaceId(future));
+        REQUIRE(data);
+        data->customStateJson = R"({"dockLayout":{"version":99,"unreadableByThisBuild":[1,2]},"other":"keep"})";
+        REQUIRE(store.saveSession(*data));
+        data = store.loadOrCreateSession(asWorkspaceId(corrupt));
+        REQUIRE(data);
+        data->customStateJson = R"({"dockLayout":{"version":1,"diff":"invalid-enum"}})";
+        REQUIRE(store.saveSession(*data));
+
+        auto& session = app.workspaceSessionViewModel();
+        auto* dock = session.dockLayout();
+        REQUIRE(dock->applyPreset("development"));
+        session.openWorkspace(a);
+        CHECK(dock->diffPosition() == "tabs");
+        REQUIRE(dock->applyPreset("review"));
+        dock->resizeInspector(520);
+        REQUIRE(dock->savePreset("  My review  "));
+        CHECK_FALSE(dock->savePreset("my REVIEW"));
+        customPreset = dock->presets().last().toMap().value("id").toString();
+        REQUIRE(dock->setDefaultPreset(customPreset));
+        session.openWorkspace(b); // before the debounce timer fires
+        CHECK(dock->stagingPosition() == "tabs");
+        REQUIRE(dock->applyPreset("focus"));
+        dock->setLocked(true);
+        session.openWorkspace(a);
+        CHECK(dock->diffPosition() == "right");
+        CHECK(dock->snapshot().value("inspectorWidth").toInt() == 520);
+        CHECK_FALSE(dock->locked());
+        session.openWorkspace(future);
+        CHECK(dock->diffPosition() == "replace");
+        session.flushSessionState(); // a tabs-only write must preserve the newer dock object
+        data = store.loadOrCreateSession(asWorkspaceId(future));
+        REQUIRE(data);
+        const auto object = QJsonDocument::fromJson(QByteArray::fromStdString(data->customStateJson)).object();
+        CHECK(object.value("dockLayout").toObject().value("version").toInt() == 99);
+        CHECK(object.value("other").toString() == "keep");
+        session.openWorkspace(corrupt);
+        CHECK(dock->diffPosition() == "replace");
+        session.openWorkspace(legacy);
+        CHECK(dock->diffPosition() == "tabs");
+        session.openWorkspace(a);
+    }
+    {
+        gf::desktop::AppBootstrap app(database);
+        app.initialize();
+        auto& session = app.workspaceSessionViewModel();
+        auto* dock = session.dockLayout();
+        CHECK(dock->defaultPreset() == customPreset);
+        CHECK(dock->diffPosition() == "tabs");
+        REQUIRE(session.restoreLastSession());
+        CHECK(dock->diffPosition() == "right");
+        dock->restoreDefault();
+        CHECK(dock->diffPosition() == "tabs");
+        session.openWorkspace(b);
+        CHECK(dock->inspectorHidden());
+        CHECK(dock->locked());
+        auto data = app.workspaceService().loadOrCreateSession(asWorkspaceId(a));
+        REQUIRE(data);
+        const auto object = QJsonDocument::fromJson(QByteArray::fromStdString(data->customStateJson)).object();
+        CHECK_FALSE(object.contains("dockLayout"));
+        CHECK(object.contains("knownMemberIds"));
+        CHECK(object.value("other").toObject().value("keep").toString() == "yes");
+        session.openWorkspace(a);
+        REQUIRE(dock->applyPreset(customPreset));
+        CHECK(dock->diffPosition() == "right");
+        CHECK(dock->snapshot().value("inspectorWidth").toInt() == 520);
+        REQUIRE(dock->removePreset(customPreset));
+        CHECK(dock->defaultPreset() == "classic");
+    }
 }

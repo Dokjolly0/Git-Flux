@@ -1,6 +1,6 @@
 # Git Flux — Specifica e stato di avanzamento Fase 6 (Advanced Workspace Customization & Docking Layouts)
 
-> **Stato** — In corso. Task 6.1 completato
+> **Stato** — In corso. Task 6.1 e 6.2 completati
 >
 > **Roadmap** — [Phase 6](../README.md)
 >
@@ -16,7 +16,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 | Task | Area | Risultato atteso | Stato |
 |:-----|:-----|:-----------------|:------|
 | **6.1** | Docking Layout Engine | Modello ad albero, aree di aggancio, trascinamento, ridimensionamento e schede nella finestra principale | Completato |
-| **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Da iniziare |
+| **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Completato |
 | **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Da iniziare |
 | **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Da iniziare |
 | **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Avviata con i test del 6.1 |
@@ -55,7 +55,7 @@ in verticale per lasciare spazio ai contenuti e ai comandi.
 La cronologia file e righe con diff aperto usa una composizione temporanea. Mantiene il lato scelto nelle
 impostazioni e la suddivisione tra cronologia e dettagli. Uscendo si ritrova la disposizione di lavoro.
 Il ripristino di Classic conserva le dimensioni globali già salvate e lo stato aperto o chiuso del terminale.
-Le posizioni, le larghezze e le altezze aggiunte dal docking sono in memoria fino al 6.2. Finestre flottanti
+Le posizioni e le dimensioni sono salvate secondo le regole del 6.2. Finestre flottanti
 e monitor multipli sono evoluzioni successive.
 
 ### Architettura e risultati
@@ -94,17 +94,25 @@ Windows e macOS è in programma nel 6.5.
 
 ## 3. Task 6.2 — Workspace Layout Persistence & Presets
 
-- La geometria della finestra rimane globale. Repository singoli e gruppi rapidi usano il layout globale.
-  I workspace nominati possono sostituirlo con una disposizione propria.
-- Aggiungere `dockLayout` versionato in `WorkspaceSession.customStateJson`, conservando `knownMemberIds` e gli altri
-  campi. Un solo flusso di salvataggio coordina layout e tab. Una modifica del layout deve essere salvata anche a
-  tab invariate, prima di sostituire la sessione e alla chiusura.
-- Salvare le preferenze dopo il rilascio o una pausa nel ridimensionamento. Escludere anteprime, modalità temporanee
-  e dati Git. Convalidare versione, pannelli, profondità e dimensioni prima di ripristinare lo stato.
-- Usare Classic come ripiego per dati non leggibili. Conservare i dati di una versione futura senza sovrascriverli
-  al primo salvataggio automatico.
-- Preset previsti — Classic, Code Review, Development, Focus e personalizzati. Consentire salvataggio con nome,
-  scelta del predefinito e ripristino.
+La geometria della finestra rimane globale. Repository singoli e gruppi rapidi usano il layout condiviso.
+Un workspace nominato parte da quella disposizione e salva le proprie modifiche separatamente, anche quando i
+workspace contengono gli stessi repository.
+
+- `WorkspaceSession.customStateJson.dockLayout` contiene la versione del formato, le destinazioni dei pannelli,
+  le dimensioni preferite e il blocco del layout. Il salvataggio unisce layout e schede senza eliminare `knownMemberIds`
+  o altri campi. Il debounce raggruppa le modifiche e il passaggio a un'altra sessione salva quella in uscita.
+- Le anteprime, la cronologia file e righe, la geometria adattata alla finestra e i dati Git restano fuori dalla
+  configurazione. Il ripristino convalida destinazioni e dimensioni. Un formato corrotto o più recente mostra Classic.
+  Il salvataggio delle sole schede conserva il formato più recente.
+- I preset inclusi sono **Classic**, **Code Review**, **Development** e **Focus**. Da **Layout dei pannelli → Preset**
+  si può applicarne uno, salvare la disposizione con un nome, rimuovere un preset personale e scegliere il predefinito.
+  I preset sono comuni a tutti i workspace. **Usa il layout condiviso** elimina l'override del workspace.
+  **Ripristina il preset predefinito** applica il preset scelto al layout condiviso.
+- Il test SQLite verifica due workspace con un repository in comune, cambi immediati e riavvio, un layout precedente
+  senza override, dati non validi, conservazione di un formato futuro, preset personali e rimozione dell'override.
+  [Test di persistenza](../tests/unit/dock_layout_qml_tests.cpp).
+
+Verifica Linux completata con **2/2** test core, **232/232** test Qt e avvio headless.
 
 ## 4. Task 6.3 — Unified Action Registry
 
@@ -140,7 +148,7 @@ La configurazione non contiene comandi shell.
       dei filtri, del messaggio di commit e della sessione terminale.
 - [x] Staging fissato e affiancamento di cronologia e diff. Verifica del cambio di repository e degli esiti delle
       operazioni con la finestra reale.
-- [ ] Test SQLite su due workspace con repository in comune, cambio rapido, sessioni precedenti e dati corrotti.
+- [x] Test SQLite su due workspace con repository in comune, cambio rapido, sessioni precedenti e dati corrotti.
 - [ ] Test del registro e dell'editor con cambio repository a menu aperto, permessi, conferme e ripristino.
 - [ ] Tema chiaro e scuro, italiano e inglese, tastiera, HiDPI, dimensione minima e avvio headless.
 - [ ] Suite core e desktop su Linux, Windows e macOS. Verificare memoria, tempo di apertura e reattività del grafo.

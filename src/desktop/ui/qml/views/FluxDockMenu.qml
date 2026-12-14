@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 FluxMenu {
     id: layoutMenu
     property var modelVm: null
+    signal presetsRequested()
     readonly property bool movable: Boolean(modelVm && !modelVm.locked && !modelVm.diffSidebar)
     objectName: "dockLayoutMenu"
 
@@ -102,5 +103,19 @@ FluxMenu {
         text: qsTr("Restore Classic layout")
         enabled: layoutMenu.movable
         onTriggered: layoutMenu.modelVm.resetLayout()
+    }
+
+    FluxMenuSeparator {}
+    FluxMenuItem {
+        text: qsTr("Layout presets…")
+        iconName: "grid"
+        onTriggered: layoutMenu.presetsRequested()
+    }
+    FluxMenuItem {
+        text: layoutMenu.modelVm && layoutMenu.modelVm.workspaceScoped
+            ? qsTr("Use shared layout") : qsTr("Restore default preset")
+        iconName: "restore"
+        enabled: layoutMenu.movable
+        onTriggered: layoutMenu.modelVm.restoreDefault()
     }
 }

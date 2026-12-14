@@ -215,6 +215,7 @@ namespace gf::desktop
             *m_conflictService,
             m_watcherService.get()
         );
+        m_workspaceSessionVm->dockLayout()->setStore(m_settingsStore.get());
         m_workspaceSessionVm->setGroupService(m_groupService.get());
         m_workspaceSessionVm->setTerminalViewModel(m_terminalVm.get());
         QObject::connect(m_homeHubVm.get(), &HomeHubViewModel::groupsChanged,

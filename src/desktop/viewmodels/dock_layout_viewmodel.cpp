@@ -2,6 +2,8 @@
 
 #include "core/modules/layouts/bl/dock_layout_engine.hpp"
 
+#include "core/modules/session/bo/session_layout.hpp"
+
 #include <algorithm>
 
 namespace gf::desktop
@@ -24,7 +26,8 @@ namespace gf::desktop
 
     layouts::bo::DockViewport DockLayoutViewModel::view() const
     {
-        return {m_viewport.width(), m_viewport.height(), m_inspectorWidth, m_terminalHeight, m_terminalVisible,
+        return {m_viewport.width(), m_viewport.height(), m_diffSidebar || m_layout.inspectorWidth == 0 ? m_inspectorWidth : m_layout.inspectorWidth,
+                m_layout.terminalHeight == 0 ? m_terminalHeight : m_layout.terminalHeight, m_terminalVisible,
                 m_terminalMaximized, m_diffSidebar, m_diffSidebarRight, m_diffOpen};
     }
 
@@ -84,7 +87,7 @@ namespace gf::desktop
         if (m_layout != next)
         {
             m_layout = next;
-            emit framesChanged();
+            edited();
         }
         emit panelPlaced(panel, destination);
         return true;
@@ -119,6 +122,24 @@ namespace gf::desktop
         return layouts::bl::arrange(m_layout, sizing).terminal.height;
     }
 
+    void DockLayoutViewModel::resizeInspector(const int requested)
+    {
+        if (m_diffSidebar || m_layout.locked) return;
+        const int width = session::bo::clampInspectorWidth(requested);
+        if (m_layout.inspectorWidth == width) return;
+        m_layout.inspectorWidth = width;
+        edited();
+    }
+
+    void DockLayoutViewModel::resizeTerminal(const int requested)
+    {
+        if (m_diffSidebar || m_layout.locked) return;
+        const int height = session::bo::clampTerminalHeight(requested);
+        if (m_layout.terminalHeight == height) return;
+        m_layout.terminalHeight = height;
+        edited();
+    }
+
     void DockLayoutViewModel::resizeReview(const int requested)
     {
         if (m_diffSidebar || m_layout.locked) return;
@@ -127,8 +148,8 @@ namespace gf::desktop
         auto& preferred = current.reviewStacked ? m_layout.diffHeight : m_layout.diffWidth;
         preferred = std::max(1, requested);
         const auto fitted = layouts::bl::arrange(m_layout, view()).diff;
-        preferred = current.reviewStacked ? fitted.height : fitted.width;
-        emit framesChanged();
+        preferred = std::max(1, current.reviewStacked ? fitted.height : fitted.width);
+        edited();
     }
 
     void DockLayoutViewModel::resizeAuxiliary(const int requested)
@@ -139,28 +160,30 @@ namespace gf::desktop
         const int width = layouts::bl::arrange(next, view()).auxiliary.width;
         if (width <= 0 || width == m_layout.auxiliaryWidth) return;
         m_layout.auxiliaryWidth = width;
-        emit framesChanged();
+        edited();
     }
 
     void DockLayoutViewModel::setLocked(const bool value)
     {
         if (m_layout.locked == value) return;
         m_layout.locked = value;
-        emit framesChanged();
+        edited();
     }
 
     void DockLayoutViewModel::toggleInspector()
     {
         if (m_diffSidebar || m_layout.locked || m_layout.inspectorHasTabs()) return;
         m_layout.inspectorHidden = !m_layout.inspectorHidden;
-        emit framesChanged();
+        edited();
     }
 
     void DockLayoutViewModel::resetLayout()
     {
         if (m_diffSidebar || m_layout.locked) return;
-        m_layout = {};
-        emit framesChanged();
-        emit layoutReset();
+        auto classic = layouts::bo::DockLayout{};
+        classic.inspectorWidth = m_layout.inspectorWidth;
+        classic.terminalHeight = m_layout.terminalHeight;
+        replaceLayout(classic);
+        edited();
     }
 } // namespace gf::desktop
