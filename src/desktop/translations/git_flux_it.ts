@@ -2064,7 +2064,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+50"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+47"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -2087,12 +2087,12 @@ Autore: %1</translation>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
     <message>
-        <location line="+63"/>
+        <location line="+102"/>
         <source>Uncommitted local changes in the working directory. Stage the files and create the commit below.</source>
         <translation>Modifiche locali non committate nell&apos;area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto.</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+63"/>
         <source>No net changes in the selected commits</source>
         <translation>Nessuna modifica netta nei commit selezionati</translation>
     </message>
@@ -5139,6 +5139,128 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Confirm</source>
         <translation>Conferma</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockDropOverlay</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockDropOverlay.qml" line="+69"/>
+        <source>Left</source>
+        <translation>Sinistra</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Right</source>
+        <translation>Destra</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Top · full width</source>
+        <translation>In alto · tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Bottom · full width</source>
+        <translation>In basso · tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Tab with details</source>
+        <translation>In scheda con i dettagli</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Below graph or diff</source>
+        <translation>Sotto il grafo o il diff</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockGrip</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockGrip.qml" line="+17"/>
+        <source>Move terminal</source>
+        <translation>Sposta il terminale</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Move details</source>
+        <translation>Sposta i dettagli</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Drag to move or click for layout options</source>
+        <translation>Trascina per spostare o fai clic per le opzioni del layout</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockHost</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockHost.qml" line="+167"/>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Terminal</source>
+        <translation>Terminale</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockMenu</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockMenu.qml" line="+22"/>
+        <source>Details on the left</source>
+        <translation>Dettagli a sinistra</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Details on the right</source>
+        <translation>Dettagli a destra</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Show details</source>
+        <translation>Mostra dettagli</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hide details</source>
+        <translation>Nascondi dettagli</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Terminal below graph or diff</source>
+        <translation>Terminale sotto il grafo o il diff</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Terminal at the top · full width</source>
+        <translation>Terminale in alto a tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Terminal at the bottom · full width</source>
+        <translation>Terminale in basso a tutta larghezza</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Terminal in a tab with details</source>
+        <translation>Terminale in scheda con i dettagli</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Unlock layout</source>
+        <translation>Sblocca layout</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Lock layout</source>
+        <translation>Blocca layout</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Restore Classic layout</source>
+        <translation>Ripristina layout classico</translation>
     </message>
 </context>
 <context>
@@ -8346,7 +8468,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SessionTabBar</name>
     <message>
-        <location filename="../ui/qml/views/SessionTabBar.qml" line="+96"/>
+        <location filename="../ui/qml/views/SessionTabBar.qml" line="+97"/>
         <source>  • Local changes</source>
         <translation>  • Modifiche locali</translation>
     </message>
@@ -8406,7 +8528,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri un altro repository in una nuova scheda</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+15"/>
+        <source>Panel layout</source>
+        <translation>Layout dei pannelli</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
@@ -9734,7 +9861,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalDockPanel</name>
     <message>
-        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+110"/>
+        <location filename="../ui/qml/views/TerminalDockPanel.qml" line="+111"/>
         <location line="+8"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
@@ -9742,12 +9869,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     <message>
         <location line="+114"/>
         <location line="+11"/>
-        <location line="+231"/>
+        <location line="+232"/>
         <source>Copied to the clipboard</source>
         <translation>Copiato negli appunti</translation>
     </message>
     <message>
-        <location line="-234"/>
+        <location line="-235"/>
         <source>Path copied to the clipboard</source>
         <translation>Percorso copiato negli appunti</translation>
     </message>
@@ -9767,7 +9894,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Selezione copiata negli appunti</translation>
     </message>
     <message>
-        <location line="+157"/>
+        <location line="+158"/>
         <source>Back to bottom</source>
         <translation>Torna in fondo</translation>
     </message>
@@ -9775,7 +9902,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalHeaderBar</name>
     <message>
-        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+123"/>
+        <location filename="../ui/qml/views/TerminalHeaderBar.qml" line="+132"/>
         <source>Click to copy the path: %1</source>
         <translation>Clicca per copiare il percorso: %1</translation>
     </message>
@@ -9826,7 +9953,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Pulisci terminale (%1)</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+33"/>
         <source>Hide terminal (%1)</source>
         <translation>Nascondi terminale (%1)</translation>
     </message>
@@ -10268,7 +10395,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+220"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+221"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>

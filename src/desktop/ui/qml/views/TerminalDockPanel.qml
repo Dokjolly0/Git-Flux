@@ -16,6 +16,7 @@ Rectangle {
     clip: false // Allows the floating autocomplete popup to extend above a compact terminal dock
 
     property var terminalVm: null
+    property Item dockHost: null
     property bool autoScroll: true
     property bool suppressCompletionOnTextChange: false
     readonly property bool isPagerOpen: Boolean(terminalVm && terminalVm.pagerActive)
@@ -325,6 +326,7 @@ Rectangle {
             spacing: 0
 
             TerminalHeaderBar {
+                dockHost: panelRoot.dockHost
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 theme: fluxTheme
@@ -528,6 +530,15 @@ Rectangle {
         }
     }
 
+    // At the top edge a tall popup can run off the screen. Prefer opening below the
+    // prompt in that case, keeping the terminal's local coordinates for both popups.
+    function popupY(popupHeight) {
+        // Read y explicitly so the binding follows the prompt when the terminal is resized.
+        const above = promptBar.parent.mapToItem(panelRoot, 0, promptBar.y).y - popupHeight - 6;
+        if (!dockHost || y + above >= 0) return above;
+        return Math.min(height + 6, Math.max(0, dockHost.height - y - popupHeight));
+    }
+
     // FLOATING GIT AUTOCOMPLETE POPUP
     TerminalCompletionPopup {
         id: completionPopup
@@ -549,7 +560,7 @@ Rectangle {
             const maxX = Math.max(12, panelRoot.width - width - 12);
             return Math.max(12, Math.min(desiredX, maxX));
         }
-        y: promptBar.mapToItem(panelRoot, 0, 0).y - height - 6
+        y: panelRoot.popupY(height)
 
         onItemAccepted: function (idx) {
             panelRoot.applyAcceptedCompletion(idx);
@@ -562,7 +573,7 @@ Rectangle {
         terminalVm: panelRoot.terminalVm
         width: Math.min(620, Math.max(320, panelRoot.width - 24))
         x: 12
-        y: promptBar.mapToItem(panelRoot, 0, 0).y - height - 6
+        y: panelRoot.popupY(height)
 
         onCommandChosen: function (command) { panelRoot.insertHistoryCommand(command); }
         onClosed: function (restoreFocus) {

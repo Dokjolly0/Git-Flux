@@ -83,6 +83,7 @@ add_library(gf_application STATIC
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
         src/core/modules/session/bl/session_state_service.cpp
+        src/core/modules/layouts/bl/dock_layout_engine.cpp
         src/core/modules/syntax/language_detector.cpp
         src/core/modules/syntax/syntax_highlighter.cpp
         src/core/modules/syntax/syntax_markdown_highlighter.cpp
@@ -354,6 +355,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/changelog_viewmodel.cpp
             src/desktop/viewmodels/code_search_viewmodel.cpp
             src/desktop/viewmodels/session_layout_viewmodel.cpp
+            src/desktop/viewmodels/dock_layout_viewmodel.cpp
             src/desktop/services/git_provider_api_client.cpp
             src/desktop/services/plugin_prebuilt_installer.cpp
             src/desktop/services/ssh_connection_probe.cpp
@@ -474,6 +476,11 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/StashManagerModal.qml
             src/desktop/ui/qml/views/ConflictResolverModal.qml
             src/desktop/ui/qml/views/CommitHistoryPanel.qml
+            src/desktop/ui/qml/views/FluxDockDropOverlay.qml
+            src/desktop/ui/qml/views/FluxDockGrip.qml
+            src/desktop/ui/qml/views/FluxDockHost.qml
+            src/desktop/ui/qml/views/FluxDockMenu.qml
+            src/desktop/ui/qml/views/FluxDockSplitter.qml
             src/desktop/ui/qml/views/CommitDiffViewerPane.qml
             src/desktop/ui/qml/views/CommitDragGhostOverlay.qml
             src/desktop/ui/qml/views/CommitFilesPane.qml
@@ -558,7 +565,6 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/TerminalHeaderBar.qml
             src/desktop/ui/qml/views/TerminalPagerFooter.qml
             src/desktop/ui/qml/views/TerminalPromptBar.qml
-            src/desktop/ui/qml/views/TerminalDockContainer.qml
             src/desktop/ui/qml/views/TerminalDockPanel.qml
             RESOURCES
             # qmldir of the themes folder (relative `import "../themes"`): declares the Theme singleton
@@ -837,6 +843,7 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
+            tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
             tests/unit/plugins_script_runtime_unit_tests.cpp
             tests/unit/history_rewrite_core_unit_tests.cpp
@@ -932,6 +939,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/core_message_translator_unit_tests.cpp
                 tests/unit/settings_qml_unit_tests.cpp
                 tests/unit/commit_history_escape_qml_tests.cpp
+                tests/unit/dock_layout_qml_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
                 tests/unit/theme_contrast_qml_tests.cpp

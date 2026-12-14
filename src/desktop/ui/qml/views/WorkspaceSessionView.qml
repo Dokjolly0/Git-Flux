@@ -156,6 +156,7 @@ Rectangle {
             onReturnToHomeRequested: root.returnToHomeRequested()
             onQuickOpenRequested: root.quickOpenRequested()
             onSettingsRequested: root.settingsRequested()
+            onLayoutMenuRequested: function(anchor) { historyPanel.openLayoutMenu(anchor); }
         }
 
         // ==========================================
@@ -749,6 +750,7 @@ Rectangle {
         // 2. MAIN REPOSITORY VIEW (Commit Graph / Diff + Scoped Bottom Terminal | Full-Height WIP & Staging)
         // ==========================================
         CommitHistoryPanel {
+            id: historyPanel
             Layout.fillWidth: true
             Layout.fillHeight: true
             sessionVm: root.sessionVm

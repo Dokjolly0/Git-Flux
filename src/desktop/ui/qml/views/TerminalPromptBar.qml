@@ -318,7 +318,13 @@ Rectangle {
 
                     onCursorRectangleChanged: inputFlick.ensureVisible(cursorRectangle)
 
+                    // A TextEdit layout update can re-emit textChanged for the same command.
+                    // Preserve keyboard selection in the popup and never cache password input.
+                    property string lastCommandText: ""
                     onTextChanged: {
+                        const command = promptBar.isPasswordMode ? "" : text;
+                        if (command === lastCommandText) return;
+                        lastCommandText = command;
                         if (promptBar.suppressCompletionOnTextChange || !promptBar.terminalVm) return;
                         if (!promptBar.isPasswordMode) {
                             promptBar.terminalVm.setActiveInputDraft(text, cursorPosition);

@@ -1,0 +1,278 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "desktop/bootstrap/app_bootstrap.hpp"
+#include "desktop/services/qt_path.hpp"
+#include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/dock_layout_viewmodel.hpp"
+#include "desktop/viewmodels/workspace_session_viewmodel.hpp"
+#include "support/qml_window_test_support.hpp"
+#include "support/qt_test_app.hpp"
+
+#include <QPointer>
+#include <QQmlApplicationEngine>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+
+namespace
+{
+    using gf::tests::waitUntil;
+
+    QPoint point(QQuickItem* item, double x = 0.5, double y = 0.5)
+    {
+        return item->mapToScene({item->width() * x, item->height() * y}).toPoint();
+    }
+}
+
+TEST_CASE("Repository docking keeps the live panels while moving, cancelling and resetting", "[desktop][qml][dock]")
+{
+    if (!QCoreApplication::instance()) QQuickStyle::setStyle(QStringLiteral("Basic"));
+    gf::tests::ensureQtApp();
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString repo = dir.path();
+    gf::tests::runGit(repo, {"init", "-b", "main"});
+    gf::tests::writeTextFile(repo + "/tracked.txt", "one\n");
+    gf::tests::runGit(repo, {"add", "-A"});
+    gf::tests::runGit(repo, {"-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "first"});
+
+    gf::desktop::AppBootstrap bootstrap(":memory:");
+    bootstrap.initialize();
+    QQmlApplicationEngine engine;
+    bootstrap.registerWithQml(engine);
+    engine.load(QUrl::fromLocalFile(gf::desktop::pathToQString(gf::tests::mainQmlPath())));
+    REQUIRE_FALSE(engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().front());
+    REQUIRE(window);
+    window->resize(1200, 640);
+    window->show();
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+
+    auto& session = bootstrap.workspaceSessionViewModel();
+    session.openRepository("dock-test", "repo", repo);
+    window->setProperty("currentView", QStringLiteral("session"));
+    REQUIRE(session.waitForIdle());
+    auto* content = window->contentItem();
+    const auto item = [content](const char* name)
+    {
+        auto* found = gf::tests::findItemByName(content, QString::fromLatin1(name));
+        INFO(name);
+        REQUIRE(found);
+        return found;
+    };
+    auto* panel = gf::tests::findItemByType(content, "CommitHistoryPanel");
+    REQUIRE(panel);
+    auto* host = item("repositoryDockHost");
+    auto* model = host->findChild<gf::desktop::DockLayoutViewModel*>();
+    REQUIRE(model);
+    auto* inspector = item("dockInspector");
+    auto* overlay = item("dockDropOverlay");
+    auto* main = item("dockMain");
+    REQUIRE(waitUntil([&] { return host->width() > 0 && inspector->x() > 0 && main->width() > 0; }));
+    QPointer<QQuickItem> graph = gf::tests::findItemByType(panel, "CommitGraphTable");
+    QPointer<QQuickItem> details = gf::tests::findItemByType(panel, "CommitInspectorPane");
+    REQUIRE(graph);
+    REQUIRE(details);
+
+    const auto drag = [&](const char* gripName, QPoint to)
+    {
+        auto* grip = item(gripName);
+        CAPTURE(gripName, to.x(), to.y());
+        // Wait for the newly shown header's layout to settle before mapping the grip to the window.
+        QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+        window->update();
+        REQUIRE(waitUntil([&] { return !frame.isEmpty(); }, 2000));
+        CAPTURE(point(grip).x(), point(grip).y(), grip->width(), grip->height());
+        REQUIRE(waitUntil([&] { return grip->isVisible() && grip->width() > 0; }));
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point(grip));
+        QTest::mouseMove(window, to, 20);
+        REQUIRE(waitUntil([&] { return overlay->isVisible(); }, 1500));
+    };
+    const auto release = [&](QPoint to)
+    {
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+        REQUIRE_FALSE(overlay->isVisible());
+    };
+    const auto click = [&](const char* name)
+    {
+        auto* button = item(name);
+        REQUIRE(waitUntil([&] { return button->isVisible() && button->width() > 0; }));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(button));
+    };
+
+    SECTION("preview and Escape leave the open diff intact, a valid drop preserves the same objects")
+    {
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(waitUntil([&] { return !panel->property("commitFiles").toList().isEmpty(); }));
+        QMetaObject::invokeMethod(panel, "openFileDiff", Q_ARG(QVariant, panel->property("commitFiles").toList().front()));
+        REQUIRE(waitUntil([&] { return panel->property("isDiffOpen").toBool(); }));
+        QPointer<QQuickItem> diff = gf::tests::findItemByType(panel, "CommitDiffViewerPane");
+        REQUIRE(diff);
+        details->setProperty("fileSearchQuery", "tracked");
+        const auto left = point(host, 0.15);
+        drag("dockGrip_inspector", left);
+        CHECK(item("dockPreview")->x() == 0);
+        CHECK_FALSE(model->inspectorLeft());
+        QTest::keyClick(window, Qt::Key_Escape);
+        CHECK_FALSE(overlay->isVisible());
+        release(left);
+        REQUIRE_FALSE(model->inspectorLeft());
+        CHECK(panel->property("isDiffOpen").toBool());
+
+        const auto outside = point(host, 0.25, -0.02);
+        drag("dockGrip_inspector", outside);
+        release(outside);
+        CHECK_FALSE(model->inspectorLeft());
+
+        drag("dockGrip_inspector", left);
+        const auto previewWidth = item("dockPreview")->width();
+        release(left);
+        REQUIRE(model->inspectorLeft());
+        CHECK(inspector->x() == 0);
+        CHECK(inspector->width() == previewWidth);
+        CHECK(main->x() > 0);
+        REQUIRE(diff);
+        CHECK(diff == gf::tests::findItemByType(panel, "CommitDiffViewerPane"));
+        CHECK(panel->property("selectedCommitRow").toInt() == 0);
+        REQUIRE(details);
+        CHECK(details->property("fileSearchQuery").toString() == "tracked");
+    }
+
+    SECTION("the terminal moves as a single instance and its tabs keep their draft")
+    {
+        auto& vm = bootstrap.terminalViewModel();
+        vm.setIsVisible(true);
+        REQUIRE(waitUntil([&] { return item("dockTerminal")->isVisible(); }));
+        QPointer<QQuickItem> terminal = item("dockTerminal");
+        auto* input = terminal->property("cmdInput").value<QQuickItem*>();
+        REQUIRE(input);
+        input->setProperty("text", QStringLiteral("git status"));
+        const int id = vm.activeTabId();
+        auto target = point(host, 0.5, 0.12);
+        drag("dockGrip_terminal", target);
+        release(target);
+        REQUIRE(terminal);
+        CHECK(terminal->y() == 0);
+        CHECK(terminal->width() == host->width());
+        CHECK(main->y() > 0);
+        const int initialHeight = qRound(terminal->height());
+        auto* splitter = item("dockTerminalHandle");
+        const auto start = point(splitter);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(window, start - QPoint(0, 25), 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, start - QPoint(0, 25));
+        CHECK(terminal->height() < initialHeight);
+
+        target = point(host, 0.85, 0.5);
+        drag("dockGrip_terminal", target);
+        release(target);
+        CHECK(model->terminalPosition() == "tabs");
+        CHECK_FALSE(inspector->isVisible());
+        click("dockDetailsTab");
+        CHECK(inspector->isVisible());
+        CHECK_FALSE(vm.isVisible());
+        click("dockTerminalTab");
+        REQUIRE(terminal);
+        CHECK(vm.isVisible());
+        CHECK(terminal == item("dockTerminal"));
+        CHECK(vm.activeTabId() == id);
+        CHECK(input->property("text").toString() == "git status");
+
+        // The popup follows the prompt from the shallow top dock into the taller side tab.
+        auto* history = item("terminalHistorySearchPopup");
+        auto* prompt = item("promptBar");
+        input->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
+        REQUIRE(waitUntil([&] { return history->isVisible(); }));
+        const auto initialTop = prompt->mapToItem(terminal, QPointF{}).y();
+        window->resize(1200, 780);
+        CHECK(waitUntil([&] {
+            const auto promptTop = prompt->mapToItem(terminal, QPointF{}).y();
+            return promptTop > initialTop && history->y() >= 0 && history->y() + history->height() == promptTop - 6;
+        }, 1000));
+    }
+
+    SECTION("a working tree draft survives a full-width terminal and a move to the other side")
+    {
+        gf::tests::writeTextFile(repo + "/tracked.txt", "two\n");
+        session.refreshActiveTab();
+        REQUIRE(session.waitForIdle());
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(waitUntil([&] { return panel->property("isWipSelected").toBool(); }));
+        auto* box = gf::tests::findItemByType(details, "WipCommitBox");
+        REQUIRE(box);
+        QPointer<QQuickItem> summary = gf::tests::findItemByType(box, "FluxTextField");
+        REQUIRE(summary);
+        summary->setProperty("text", QStringLiteral("Work in progress"));
+        bootstrap.terminalViewModel().setIsVisible(true);
+        REQUIRE(model->movePanel("terminal", "bottom"));
+        const auto target = point(host, 0.1);
+        drag("dockGrip_inspector", target);
+        release(target);
+        auto* lists = gf::tests::findItemByType(details, "CommitWipFilesSplitPane");
+        REQUIRE(lists);
+        REQUIRE(waitUntil([&] { return lists->height() >= 162 && box->y() >= lists->y() + lists->height(); }));
+        REQUIRE(summary);
+        summary->forceActiveFocus();
+        auto* viewport = item("inspectorViewport");
+        REQUIRE(waitUntil([&] {
+            auto pos = summary->mapToItem(viewport, QPointF{});
+            return pos.y() >= 0 && pos.y() + summary->height() <= viewport->height();
+        }, 1500));
+        CHECK(summary->property("text").toString() == "Work in progress");
+        CHECK(item("dockTerminal")->width() == host->width());
+    }
+
+    SECTION("file history temporarily replaces the hidden inspector and restores the terminal position")
+    {
+        bootstrap.terminalViewModel().setIsVisible(true);
+        REQUIRE(model->movePanel("terminal", "top"));
+        model->toggleInspector();
+        REQUIRE_FALSE(inspector->isVisible());
+        session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
+        REQUIRE(waitUntil([&] { return panel->property("useDiffSidebar").toBool(); }));
+        CHECK(inspector->isVisible());
+        CHECK(item("dockTerminal")->y() > main->y());
+        CHECK_FALSE(model->movePanel("inspector", "right"));
+        REQUIRE(graph);
+        CHECK(graph->parentItem() == item("dockSidebarGraph"));
+        panel->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Escape);
+        REQUIRE(waitUntil([&] { return !panel->property("useDiffSidebar").toBool(); }));
+        CHECK_FALSE(inspector->isVisible());
+        CHECK(item("dockTerminal")->y() == 0);
+        CHECK(graph->parentItem() == main);
+    }
+
+    SECTION("the keyboard menu, lock and reset use the same positions as a drag")
+    {
+        auto* button = item("sessionLayoutButton");
+        button->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Space);
+        auto* menu = host->findChild<QObject*>("dockLayoutMenu");
+        REQUIRE(menu);
+        REQUIRE(waitUntil([&] { return menu->property("opened").toBool(); }));
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        REQUIRE(waitUntil([&] { return model->inspectorLeft(); }, 1500));
+        model->setLocked(true);
+        CHECK_FALSE(item("dockGrip_inspector")->isVisible());
+        CHECK_FALSE(model->movePanel("inspector", "right"));
+        model->resetLayout();
+        CHECK(model->inspectorLeft());
+        model->setLocked(false);
+        model->toggleInspector();
+        CHECK_FALSE(inspector->isVisible());
+        CHECK(main->width() == host->width());
+        model->resetLayout();
+        CHECK(inspector->isVisible());
+        CHECK(inspector->x() > 0);
+    }
+    REQUIRE(graph);
+    CHECK(graph == gf::tests::findItemByType(panel, "CommitGraphTable"));
+    REQUIRE(details);
+    CHECK(details == gf::tests::findItemByType(panel, "CommitInspectorPane"));
+}

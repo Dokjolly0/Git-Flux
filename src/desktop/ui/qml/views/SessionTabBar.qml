@@ -16,6 +16,7 @@ Rectangle {
     signal returnToHomeRequested()
     signal quickOpenRequested()
     signal settingsRequested()
+    signal layoutMenuRequested(Item anchor)
 
     // Click on the "+" of a group chip: one missing member opens at once; several show the menu
     function openMissingMembers(groupId, members, anchorItem) {
@@ -712,6 +713,20 @@ Rectangle {
                     onClicked: tabBarRoot.quickOpenRequested()
                 }
             }
+        }
+
+        FluxIconButton {
+            id: layoutButton
+            objectName: "sessionLayoutButton"
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            iconName: "grid"
+            iconSize: 16
+            baseColor: tabBarRoot.theme.surface
+            borderColor: visualFocus ? tabBarRoot.theme.borderFocus : tabBarRoot.theme.border
+            tooltipText: qsTr("Panel layout")
+            Accessible.name: tooltipText
+            onClicked: tabBarRoot.layoutMenuRequested(layoutButton)
         }
 
         // Settings

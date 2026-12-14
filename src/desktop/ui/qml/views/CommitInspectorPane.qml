@@ -206,11 +206,50 @@ Rectangle {
         }
     }
 
-    // Commit Details View
-    ColumnLayout {
+    // At small window heights a full-width terminal can leave less room than the staging
+    // lists and commit editor need. Keep both usable without creating another editor.
+    Flickable {
+        id: viewport
+        objectName: "inspectorViewport"
         anchors.fill: parent
         anchors.margins: 16
-        spacing: 12
+        contentWidth: width
+        contentHeight: Math.max(height, inspector.isWipSelected ? detailsColumn.implicitHeight : 0)
+        interactive: contentHeight > height
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: FluxScrollBar {
+            parent: inspector
+            anchors.top: viewport.top
+            anchors.bottom: viewport.bottom
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+        }
+
+        function revealEditor() {
+            let current = inspector.Window.activeFocusItem;
+            while (current && current !== inspector) {
+                if (current === commitBox) {
+                    contentY = Math.max(0, contentHeight - height);
+                    return;
+                }
+                current = current.parent;
+            }
+        }
+        onHeightChanged: if (interactive) Qt.callLater(revealEditor)
+        onContentHeightChanged: if (contentY > contentHeight - height) contentY = Math.max(0, contentHeight - height)
+        Connections {
+            target: inspector.Window.window
+            enabled: viewport.interactive && inspector.visible
+            function onActiveFocusItemChanged() { viewport.revealEditor(); }
+        }
+    }
+
+    ColumnLayout {
+        id: detailsColumn
+        parent: viewport.contentItem
+        anchors.fill: parent
+        spacing: inspector.isWipSelected && inspector.height < 550 ? 6 : 12
         visible: inspector.selectedCommit !== null || inspector.isMultiSelectMode
 
         CommitMultiSelectBanner {
@@ -262,6 +301,8 @@ Rectangle {
 
             Text {
                 text: qsTr("Uncommitted local changes in the working directory. Stage the files and create the commit below.")
+                visible: inspector.height >= 550
+                wrapMode: Text.Wrap
                 color: inspector.theme.textMuted
                 font.pixelSize: 11
                 Layout.fillWidth: true
@@ -364,6 +405,9 @@ Rectangle {
             visible: inspector.isWipSelected
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // Both expanded sections need at least 76 px each plus the 10 px handle.
+            Layout.preferredHeight: 162
+            Layout.minimumHeight: 162
             theme: inspector.theme
             sessionVm: inspector.sessionVm
             selectedFile: inspector.selectedFile
@@ -386,6 +430,7 @@ Rectangle {
         }
 
         WipCommitBox {
+            id: commitBox
             visible: inspector.isWipSelected
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight

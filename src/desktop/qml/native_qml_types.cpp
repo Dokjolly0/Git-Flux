@@ -6,6 +6,7 @@
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/smooth_scroll_registry.hpp"
 #include "desktop/qml/ui_utils.hpp"
+#include "desktop/viewmodels/dock_layout_viewmodel.hpp"
 
 #include <QQmlEngine>
 
@@ -31,6 +32,7 @@ namespace gf::desktop
             registerSingleton<QmlUiUtils>("UiUtils");
             registerSingleton<SmoothScrollRegistry>("SmoothScrollRegistry");
             qmlRegisterType<CommitGraphRoutesItem>(kUri, 1, 0, "CommitGraphRoutes");
+            qmlRegisterType<DockLayoutViewModel>(kUri, 1, 0, "DockLayoutViewModel");
             qmlRegisterType<CircularAvatarMaskItem>(kUri, 1, 0, "CircularAvatarMask");
             qmlRegisterType<ModalOverlayWatcher>(kUri, 1, 0, "ModalOverlayWatcher");
             qmlRegisterModule(kUri, 1, 0);
