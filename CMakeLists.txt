@@ -383,6 +383,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/qml/circular_avatar_mask_item.cpp
             src/desktop/qml/commit_graph_routes_item.cpp
             src/desktop/qml/flux_icon_catalog.cpp
+            src/desktop/qml/context_action_registry.cpp
             src/desktop/qml/flux_shortcut_catalog.cpp
             src/desktop/qml/native_qml_types.cpp
             src/desktop/qml/ui_utils.cpp
@@ -480,6 +481,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxDockDropOverlay.qml
             src/desktop/ui/qml/views/FluxDockGrip.qml
             src/desktop/ui/qml/views/FluxDockHost.qml
+            src/desktop/ui/qml/views/FluxContextMenu.qml
             src/desktop/ui/qml/views/FluxDockMenu.qml
             src/desktop/ui/qml/views/FluxDockPresetsDialog.qml
             src/desktop/ui/qml/views/FluxDockSplitter.qml
@@ -945,6 +947,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/settings_qml_unit_tests.cpp
                 tests/unit/commit_history_escape_qml_tests.cpp
                 tests/unit/dock_layout_qml_tests.cpp
+                tests/unit/context_action_registry_tests.cpp
                 tests/unit/commit_history_line_history_qml_tests.cpp
                 tests/unit/manager_modals_qml_tests.cpp
                 tests/unit/theme_contrast_qml_tests.cpp

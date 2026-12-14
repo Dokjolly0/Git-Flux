@@ -1017,7 +1017,6 @@ Rectangle {
         sessionVm: root.sessionVm
         branchManager: root.branchManager
 
-        onStartMessageEditRequested: root.startMessageEdit()
         onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
         onCreateTagRequested: function (commitSha) { root.createTagRequested(commitSha); }
         onCreateWorktreeRequested: function (target) { root.createWorktreeRequested(target); }

@@ -1,6 +1,6 @@
 # Git Flux — Specifica e stato di avanzamento Fase 6 (Advanced Workspace Customization & Docking Layouts)
 
-> **Stato** — In corso. Task 6.1 e 6.2 completati
+> **Stato** — In corso. Task 6.1–6.3 completati
 >
 > **Roadmap** — [Phase 6](../README.md)
 >
@@ -17,7 +17,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 |:-----|:-----|:-----------------|:------|
 | **6.1** | Docking Layout Engine | Modello ad albero, aree di aggancio, trascinamento, ridimensionamento e schede nella finestra principale | Completato |
 | **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Completato |
-| **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Da iniziare |
+| **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Completato |
 | **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Da iniziare |
 | **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Avviata con i test del 6.1 |
 
@@ -116,20 +116,25 @@ Verifica Linux completata con **2/2** test core, **232/232** test Qt e avvio hea
 
 ## 4. Task 6.3 — Unified Action Registry
 
-Definire azioni con ID stabile, titolo traducibile, icona, contesti validi e collegamento opzionale a
-`FluxShortcutCatalog`. Migrare progressivamente le azioni oggi in `CommitGraphMenus.qml`.
+Il registro comune assegna un ID stabile, titolo traducibile, icona e contesto alle azioni di **commit**, **branch e
+tag**, **working tree**, **stash**, **file** e **repository**. Le azioni possono fare riferimento al catalogo delle
+scorciatoie. I menu esistenti usano la disposizione predefinita del registro. La scheda repository in Home offre
+lo stesso menu da clic destro e dal pulsante delle azioni.
 
-| ID proposto | Contesto | Parametro |
-|:------------|:---------|:----------|
-| `commit.copySha` | Commit | SHA del commit cliccato |
-| `commit.cherryPick` | Commit | SHA e repository |
-| `branch.checkout` | Branch | Riferimento e repository |
-| `file.history` | File | Percorso relativo e repository |
-| `stash.apply` | Stash | Riferimento allo stash e repository |
+| ID | Destinatario |
+|:---|:-------------|
+| `commit.copySha` | SHA del commit cliccato |
+| `commit.cherryPick` | SHA e repository |
+| `branch.checkout` | Riferimento e repository |
+| `file.history` | Percorso relativo e repository |
+| `stash.apply` | SHA dello stash e repository |
 
-Il dispatcher ricontrolla la disponibilità e il destinatario al momento dell'attivazione, poi richiama i ViewModel
-esistenti. Se il repository è cambiato, l'azione va annullata. Le conferme per le operazioni distruttive restano
-obbligatorie anche quando cambia la posizione di una voce.
+Prima di eseguire un'azione il dispatcher ricontrolla il contesto, la disponibilità e il repository attivo. Un cambio
+di scheda chiude i menu e annulla le conferme pendenti. Le azioni sugli stash risolvono lo SHA sotto il blocco del
+repository per evitare di agire su un indice spostato. Le operazioni usano i ViewModel esistenti e mantengono le
+conferme, anche per reset hard e rimozione dello stash. I test verificano il controllo del contesto, il menu reale,
+il cambio di repository con conferma aperta e la risoluzione dello stash. [Registro](../src/desktop/qml/context_action_registry.cpp),
+[test Qt](../tests/unit/context_action_registry_tests.cpp).
 
 ## 5. Task 6.4 — Context Menu Customization
 

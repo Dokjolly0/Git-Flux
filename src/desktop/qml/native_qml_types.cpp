@@ -2,6 +2,7 @@
 
 #include "desktop/qml/circular_avatar_mask_item.hpp"
 #include "desktop/qml/commit_graph_routes_item.hpp"
+#include "desktop/qml/context_action_registry.hpp"
 #include "desktop/qml/flux_icon_catalog.hpp"
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/smooth_scroll_registry.hpp"
@@ -27,6 +28,7 @@ namespace gf::desktop
     {
         static const bool registered = []
         {
+            registerSingleton<ContextActionRegistry>("ContextActions");
             registerSingleton<FluxIconCatalog>("FluxIcons");
             registerSingleton<FluxShortcutCatalog>("FluxShortcuts");
             registerSingleton<QmlUiUtils>("UiUtils");

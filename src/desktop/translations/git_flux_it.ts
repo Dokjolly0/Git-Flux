@@ -1595,176 +1595,70 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+131"/>
-        <location line="+235"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+160"/>
+        <location line="+152"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-223"/>
-        <location line="+235"/>
+        <location line="-143"/>
+        <location line="+152"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-219"/>
+        <location line="-143"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Edit commit message...</source>
-        <translation>Modifica messaggio del commit...</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Create branch at this commit...</source>
-        <translation>Crea branch a questo commit...</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Create tag at this commit...</source>
-        <translation>Crea tag a questo commit...</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Reset current branch to this commit</source>
-        <translation>Reset branch corrente a questo commit</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Soft (--soft): keep changed files staged</source>
-        <translation>Soft (--soft): mantieni file modificati in staging</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Mixed (--mixed): keep files in the working tree</source>
-        <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Hard (--hard): discard all changes</source>
-        <translation>Hard (--hard): scarta tutte le modifiche</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Cherry-pick this commit</source>
-        <translation>Cherry-pick di questo commit</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Revert this commit</source>
-        <translation>Revert di questo commit</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Create Git worktree at this commit...</source>
-        <translation>Crea Git Worktree a questo commit...</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <location line="+86"/>
+        <location line="+50"/>
+        <location line="+59"/>
         <source>Copy SHA (%1)</source>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="-79"/>
-        <source>Copy commit message</source>
-        <translation>Copia messaggio del commit</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <location line="+486"/>
+        <location line="+367"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-479"/>
-        <source>Save changes to stash...</source>
-        <translation>Salva modifiche in Stash...</translation>
-    </message>
-    <message>
-        <location line="+20"/>
+        <location line="-383"/>
         <source>Pop Stash (%1)</source>
         <translation>Estrai stash (Pop %1)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+5"/>
         <source>Apply stash (%1)</source>
         <translation>Applica Stash (%1)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+5"/>
         <source>Delete stash (Drop %1)</source>
         <translation>Elimina Stash (Drop %1)</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>Copy stash message</source>
-        <translation>Copia messaggio dello stash</translation>
-    </message>
-    <message>
-        <location line="+47"/>
+        <location line="+49"/>
         <source>Checkout branch (%1)</source>
         <translation>Checkout del branch (%1)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+9"/>
         <source>Checkout tag (%1)</source>
         <translation>Checkout del tag (%1)</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+7"/>
         <source>Merge &apos;%1&apos; into the current branch</source>
         <translation>Merge &apos;%1&apos; nel branch corrente</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+7"/>
         <source>Rebase the current branch onto &apos;%1&apos;</source>
         <translation>Rebase del branch corrente su &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Create pull request...</source>
-        <translation>Crea Pull Request...</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Create branch from here...</source>
-        <translation>Crea branch da qui...</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Create tag from here...</source>
-        <translation>Crea tag da qui...</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Create Git worktree...</source>
-        <translation>Crea Git Worktree...</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Rename branch...</source>
-        <translation>Rinomina branch...</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Delete branch...</source>
-        <translation>Elimina branch...</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Delete tag...</source>
-        <translation>Elimina tag...</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Copy name</source>
-        <translation>Copia nome</translation>
-    </message>
-    <message>
-        <location line="+19"/>
+        <location line="+68"/>
         <source>Drop &apos;%1&apos; on:</source>
         <translation>Rilascia &apos;%1&apos; su:</translation>
     </message>
@@ -1820,12 +1714,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+41"/>
+        <location line="+47"/>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-23"/>
         <source>Confirm discard</source>
         <translation>Conferma annullamento modifiche</translation>
     </message>
@@ -1840,22 +1734,17 @@ Autore: %1</translation>
         <translation>Annulla tutto</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+18"/>
         <source>Delete tag</source>
         <translation>Elimina Tag</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+31"/>
         <source>File history (%1)</source>
         <translation>Cronologia file (%1)</translation>
     </message>
     <message>
-        <location line="+12"/>
-        <source>Copy file path</source>
-        <translation>Copia percorso file</translation>
-    </message>
-    <message>
-        <location line="-116"/>
+        <location line="-115"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -1870,7 +1759,7 @@ Autore: %1</translation>
         <translation>Sei sicuro di voler eliminare definitivamente il branch &apos;%1&apos;?</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+45"/>
         <source>Confirm tag deletion</source>
         <translation>Conferma Eliminazione Tag</translation>
     </message>
@@ -2439,6 +2328,227 @@ Autore: %1</translation>
         <location line="+6"/>
         <source>Not all conflicts have been resolved</source>
         <translation>Non tutti i conflitti sono stati risolti</translation>
+    </message>
+</context>
+<context>
+    <name>ContextActionRegistry</name>
+    <message>
+        <location filename="../qml/context_action_registry.cpp" line="+25"/>
+        <location line="+14"/>
+        <source>Pull branch</source>
+        <translation>Esegui il pull del branch</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <location line="+14"/>
+        <source>Push branch</source>
+        <translation>Esegui il push del branch</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <source>Checkout commit</source>
+        <translation>Passa al commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Edit commit message...</source>
+        <translation>Modifica messaggio del commit...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create branch at this commit...</source>
+        <translation>Crea branch a questo commit...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create tag at this commit...</source>
+        <translation>Crea tag a questo commit...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Soft (--soft): keep changed files staged</source>
+        <translation>Soft (--soft): mantieni file modificati in staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mixed (--mixed): keep files in the working tree</source>
+        <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hard (--hard): discard all changes</source>
+        <translation>Hard (--hard): scarta tutte le modifiche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cherry-pick this commit</source>
+        <translation>Cherry-pick di questo commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Revert this commit</source>
+        <translation>Revert di questo commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create Git worktree at this commit...</source>
+        <translation>Crea Git Worktree a questo commit...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+21"/>
+        <source>Copy SHA</source>
+        <translation>Copia SHA</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <source>Copy commit message</source>
+        <translation>Copia messaggio del commit</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Checkout branch</source>
+        <translation>Passa al branch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Checkout tag</source>
+        <translation>Passa al tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Merge into the current branch</source>
+        <translation>Unisci nel branch corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rebase the current branch</source>
+        <translation>Esegui il rebase del branch corrente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create pull request...</source>
+        <translation>Crea Pull Request...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create branch from here...</source>
+        <translation>Crea branch da qui...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create tag from here...</source>
+        <translation>Crea tag da qui...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create Git worktree...</source>
+        <translation>Crea Git Worktree...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rename branch...</source>
+        <translation>Rinomina branch...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete branch...</source>
+        <translation>Elimina branch...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete tag...</source>
+        <translation>Elimina tag...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Copy name</source>
+        <translation>Copia nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard all local changes</source>
+        <translation>Scarta tutte le modifiche locali</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save changes to stash...</source>
+        <translation>Salva modifiche in Stash...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pop stash</source>
+        <translation>Applica e rimuovi lo stash</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Apply stash</source>
+        <translation>Applica lo stash</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Drop stash</source>
+        <translation>Elimina lo stash</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy stash message</source>
+        <translation>Copia messaggio dello stash</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>File history</source>
+        <translation>Cronologia file</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Copy file path</source>
+        <translation>Copia percorso file</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open repository</source>
+        <translation>Apri repository</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reconnect</source>
+        <translation>Ricollega</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open in file manager</source>
+        <translation>Apri nel gestore file</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Open in terminal</source>
+        <translation>Apri nel terminale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Copy path to clipboard</source>
+        <translation>Copia percorso negli appunti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rename display name</source>
+        <translation>Rinomina nome visualizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Add to a group</source>
+        <translation>Aggiungi a un gruppo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remove from catalog</source>
+        <translation>Rimuovi dal catalogo</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Reset current branch to this commit</source>
+        <translation>Reset branch corrente a questo commit</translation>
     </message>
 </context>
 <context>
@@ -5158,6 +5268,14 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Confirm</source>
         <translation>Conferma</translation>
+    </message>
+</context>
+<context>
+    <name>FluxContextMenu</name>
+    <message>
+        <location filename="../ui/qml/views/FluxContextMenu.qml" line="+106"/>
+        <source>Apply this change to the selected target?</source>
+        <translation>Applicare questa modifica all’elemento selezionato?</translation>
     </message>
 </context>
 <context>
@@ -8438,7 +8556,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Apri progetto in una scheda della sessione</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+85"/>
         <source>Open in file manager</source>
         <translation>Apri nel gestore file</translation>
     </message>
@@ -8463,7 +8581,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Aggiungi a un gruppo</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+7"/>
+        <source>Repository actions</source>
+        <translation>Azioni del repository</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Remove from catalog</source>
         <translation>Rimuovi dal catalogo</translation>
     </message>
@@ -10165,6 +10288,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location filename="../viewmodels/stash_manager_viewmodel.cpp" line="+119"/>
         <source>No repository selected</source>
         <translation>Nessun repository selezionato</translation>
+    </message>
+    <message>
+        <location line="+109"/>
+        <source>The selected stash is no longer available.</source>
+        <translation>Lo stash selezionato non è più disponibile.</translation>
     </message>
 </context>
 <context>
