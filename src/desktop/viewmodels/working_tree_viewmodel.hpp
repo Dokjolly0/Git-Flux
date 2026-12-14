@@ -33,6 +33,8 @@ namespace gf::desktop
     {
         Q_OBJECT
 
+        Q_PROPERTY(QString statusRepoPath READ statusRepoPath NOTIFY statusChanged)
+        Q_PROPERTY(QVariantList workingFiles READ getAllWorkingFiles NOTIFY statusChanged)
         Q_PROPERTY(int stagedCount READ stagedCount NOTIFY statusChanged)
         Q_PROPERTY(int untrackedCount READ untrackedCount NOTIFY statusChanged)
         Q_PROPERTY(bool isClean READ isClean NOTIFY statusChanged)
@@ -53,6 +55,7 @@ namespace gf::desktop
                              QObject* parent = nullptr);
         ~WorkingTreeViewModel() override;
 
+        [[nodiscard]] QString statusRepoPath() const { return m_lastRepoPath; }
         [[nodiscard]] int stagedCount() const noexcept { return m_stagedCount; }
         [[nodiscard]] int unstagedCount() const noexcept { return m_unstagedCount; }
         [[nodiscard]] int untrackedCount() const noexcept { return m_untrackedCount; }

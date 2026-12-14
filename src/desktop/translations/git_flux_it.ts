@@ -1418,7 +1418,7 @@
 <context>
     <name>CommitDiffViewerPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+57"/>
+        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+58"/>
         <source>Compare:</source>
         <translation>Confronto:</translation>
     </message>
@@ -1946,7 +1946,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphSearchHeader</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+162"/>
+        <location filename="../ui/qml/views/CommitGraphSearchHeader.qml" line="+170"/>
         <source>History active</source>
         <translation>Cronologia attiva</translation>
     </message>
@@ -2020,7 +2020,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphTable</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+397"/>
+        <location filename="../ui/qml/views/CommitGraphTable.qml" line="+399"/>
         <source>No commits found for this repository.</source>
         <translation>Nessun commit trovato per questo repository.</translation>
     </message>
@@ -2064,7 +2064,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+47"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+52"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -2078,21 +2078,21 @@ Autore: %1</translation>
         <source>%1 · lines %2–%3</source>
         <translation>%1 · righe %2–%3</translation>
     </message>
+    <message>
+        <location line="+931"/>
+        <source>Show staging</source>
+        <translation>Mostra staging</translation>
+    </message>
 </context>
 <context>
     <name>CommitInspectorPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+201"/>
+        <location filename="../ui/qml/views/CommitInspectorPane.qml" line="+63"/>
         <source>Select a commit to see its details and changed files.</source>
         <translation>Seleziona un commit per visualizzarne dettagli e file modificati.</translation>
     </message>
     <message>
-        <location line="+102"/>
-        <source>Uncommitted local changes in the working directory. Stage the files and create the commit below.</source>
-        <translation>Modifiche locali non committate nell&apos;area di lavoro (Working Directory). Metti in staging i file e crea il commit qui sotto.</translation>
-    </message>
-    <message>
-        <location line="+63"/>
+        <location line="+71"/>
         <source>No net changes in the selected commits</source>
         <translation>Nessuna modifica netta nei commit selezionati</translation>
     </message>
@@ -2266,6 +2266,19 @@ Autore: %1</translation>
         <location line="+27"/>
         <source>CO-AUTHORS (%1)</source>
         <translation>CO-AUTORI (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>CommitStagingPane</name>
+    <message>
+        <location filename="../ui/qml/views/CommitStagingPane.qml" line="+95"/>
+        <source>Working tree</source>
+        <translation>Working tree</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Uncommitted local changes in the working directory. Stage the files and create the commit below.</source>
+        <translation>Prepara le modifiche locali e crea il commit qui sotto.</translation>
     </message>
 </context>
 <context>
@@ -4798,31 +4811,36 @@ Autore: %1</translation>
 <context>
     <name>DiffToolbar</name>
     <message>
-        <location filename="../ui/qml/views/DiffToolbar.qml" line="+139"/>
+        <location filename="../ui/qml/views/DiffToolbar.qml" line="+155"/>
         <source>Back to graph</source>
         <translation>Torna al grafo</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+9"/>
         <location line="+4"/>
         <source>No file selected</source>
         <translation>Nessun file selezionato</translation>
     </message>
     <message>
-        <location line="-118"/>
-        <location line="+239"/>
+        <location line="-133"/>
+        <location line="+254"/>
         <source>Diff</source>
         <translation>Diff</translation>
     </message>
     <message>
-        <location line="-237"/>
-        <location line="+238"/>
+        <location line="-252"/>
+        <location line="+253"/>
         <location line="+10"/>
         <source>Preview</source>
         <translation>Anteprima</translation>
     </message>
     <message>
-        <location line="-98"/>
+        <location line="-144"/>
+        <source>Close diff</source>
+        <translation>Chiudi diff</translation>
+    </message>
+    <message>
+        <location line="+46"/>
         <source>Loading...</source>
         <translation>Caricamento...</translation>
     </message>
@@ -4832,7 +4850,7 @@ Autore: %1</translation>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+29"/>
         <source>Full file</source>
         <translation>File completo</translation>
     </message>
@@ -4893,6 +4911,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+23"/>
+        <location line="+1"/>
         <source>Wrap</source>
         <translation>A capo</translation>
     </message>
@@ -4943,7 +4962,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+342"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+343"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -4968,7 +4987,7 @@ Autore: %1</translation>
         <translation>Deseleziona</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+44"/>
         <source>Loading diff...</source>
         <translation>Caricamento del diff...</translation>
     </message>
@@ -5144,12 +5163,18 @@ Autore: %1</translation>
 <context>
     <name>FluxDockDropOverlay</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockDropOverlay.qml" line="+69"/>
+        <location filename="../ui/qml/views/FluxDockDropOverlay.qml" line="+84"/>
         <source>Left</source>
         <translation>Sinistra</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+0"/>
+        <location line="+8"/>
+        <source>Opposite column</source>
+        <translation>Colonna opposta</translation>
+    </message>
+    <message>
+        <location line="+0"/>
         <source>Right</source>
         <translation>Destra</translation>
     </message>
@@ -5159,17 +5184,34 @@ Autore: %1</translation>
         <translation>In alto · tutta larghezza</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Above</source>
+        <translation>Sopra</translation>
+    </message>
+    <message>
         <location line="+7"/>
         <source>Bottom · full width</source>
         <translation>In basso · tutta larghezza</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-22"/>
+        <location line="+8"/>
+        <location line="+27"/>
         <source>Tab with details</source>
         <translation>In scheda con i dettagli</translation>
     </message>
     <message>
+        <location line="-13"/>
+        <source>Below</source>
+        <translation>Sotto</translation>
+    </message>
+    <message>
         <location line="+7"/>
+        <source>History and diff tabs</source>
+        <translation>Cronologia e diff in schede</translation>
+    </message>
+    <message>
+        <location line="+13"/>
         <source>Below graph or diff</source>
         <translation>Sotto il grafo o il diff</translation>
     </message>
@@ -5177,17 +5219,37 @@ Autore: %1</translation>
 <context>
     <name>FluxDockGrip</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockGrip.qml" line="+17"/>
+        <location filename="../ui/qml/views/FluxDockGrip.qml" line="+19"/>
+        <source>Move history</source>
+        <translation>Sposta la cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move diff</source>
+        <translation>Sposta il diff</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move staging</source>
+        <translation>Sposta lo staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Move operations</source>
+        <translation>Sposta le operazioni</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Move terminal</source>
         <translation>Sposta il terminale</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Move details</source>
         <translation>Sposta i dettagli</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+4"/>
         <source>Drag to move or click for layout options</source>
         <translation>Trascina per spostare o fai clic per le opzioni del layout</translation>
     </message>
@@ -5195,14 +5257,56 @@ Autore: %1</translation>
 <context>
     <name>FluxDockHost</name>
     <message>
-        <location filename="../ui/qml/views/FluxDockHost.qml" line="+167"/>
+        <location filename="../ui/qml/views/FluxDockHost.qml" line="+181"/>
+        <source>History</source>
+        <translation>Cronologia</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Resize history and diff</source>
+        <translation>Ridimensiona cronologia e diff</translation>
+    </message>
+    <message>
+        <location line="+73"/>
         <source>Details</source>
         <translation>Dettagli</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+7"/>
+        <location line="+27"/>
+        <source>Staging</source>
+        <translation>Staging</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <location line="+26"/>
+        <source>Operations</source>
+        <translation>Operazioni</translation>
+    </message>
+    <message>
+        <location line="-19"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>Resize opposite column</source>
+        <translation>Ridimensiona la colonna opposta</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Resize details</source>
+        <translation>Ridimensiona i dettagli</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Resize terminal</source>
+        <translation>Ridimensiona il terminale</translation>
     </message>
 </context>
 <context>
@@ -5229,6 +5333,73 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+5"/>
+        <source>History and diff</source>
+        <translation>Cronologia e diff</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Replace history with the diff</source>
+        <translation>Apri il diff al posto della cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>History and diff tabs</source>
+        <translation>Cronologia e diff in schede</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Diff to the left of history</source>
+        <translation>Diff a sinistra della cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff to the right of history</source>
+        <translation>Diff a destra della cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff above history</source>
+        <translation>Diff sopra la cronologia</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Diff below history</source>
+        <translation>Diff sotto la cronologia</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Staging</source>
+        <translation>Staging</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Follow working tree selection</source>
+        <translation>Segui la selezione del working tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+7"/>
+        <source>Tab with details</source>
+        <translation>In scheda con i dettagli</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+7"/>
+        <source>Opposite column</source>
+        <translation>Colonna opposta</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <source>Operations</source>
+        <translation>Operazioni</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Hide operations</source>
+        <translation>Nascondi operazioni</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Terminal below graph or diff</source>
         <translation>Terminale sotto il grafo o il diff</translation>
     </message>
@@ -5261,6 +5432,69 @@ Autore: %1</translation>
         <location line="+6"/>
         <source>Restore Classic layout</source>
         <translation>Ripristina layout classico</translation>
+    </message>
+</context>
+<context>
+    <name>FluxDockOperations</name>
+    <message>
+        <location filename="../ui/qml/views/FluxDockOperations.qml" line="+20"/>
+        <source>Creating commit</source>
+        <translation>Creazione del commit in corso</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <source>Fetching</source>
+        <translation>Fetch in corso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pulling</source>
+        <translation>Pull in corso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Pushing</source>
+        <translation>Push in corso</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Rebase in progress · %1</source>
+        <translation>Rebase in corso · %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Updating working tree</source>
+        <translation>Aggiornamento del working tree</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>Operations</source>
+        <translation>Operazioni</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Hide operations</source>
+        <translation>Nascondi operazioni</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>No operation in progress</source>
+        <translation>Nessuna operazione in corso</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Batch · %1% · %2</source>
+        <translation>Operazione multipla · %1% · %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Last batch · %1 succeeded · %2 failed</source>
+        <translation>Ultima operazione multipla · %1 riuscite · %2 fallite</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>No recent operations</source>
+        <translation>Nessuna operazione recente</translation>
     </message>
 </context>
 <context>

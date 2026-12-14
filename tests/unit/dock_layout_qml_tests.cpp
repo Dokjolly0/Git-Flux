@@ -77,14 +77,17 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
     REQUIRE(graph);
     REQUIRE(details);
 
+    const auto settleLayout = [&] {
+        QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+        window->update();
+        REQUIRE(waitUntil([&] { return !frame.isEmpty(); }, 2000));
+    };
     const auto drag = [&](const char* gripName, QPoint to)
     {
         auto* grip = item(gripName);
         CAPTURE(gripName, to.x(), to.y());
-        // Wait for the newly shown header's layout to settle before mapping the grip to the window.
-        QSignalSpy frame(window, &QQuickWindow::frameSwapped);
-        window->update();
-        REQUIRE(waitUntil([&] { return !frame.isEmpty(); }, 2000));
+        // Qt Quick positions newly visible header controls during polish.
+        settleLayout();
         CAPTURE(point(grip).x(), point(grip).y(), grip->width(), grip->height());
         REQUIRE(waitUntil([&] { return grip->isVisible() && grip->width() > 0; }));
         QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point(grip));
@@ -99,6 +102,7 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
     const auto click = [&](const char* name)
     {
         auto* button = item(name);
+        settleLayout();
         REQUIRE(waitUntil([&] { return button->isVisible() && button->width() > 0; }));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point(button));
     };
@@ -139,6 +143,176 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         CHECK(panel->property("selectedCommitRow").toInt() == 0);
         REQUIRE(details);
         CHECK(details->property("fileSearchQuery").toString() == "tracked");
+    }
+
+    SECTION("history and diff drag independently, resize, and switch tabs without reloading")
+    {
+        window->resize(1580, 860);
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(waitUntil([&] { return host->width() > 1500 && !panel->property("commitFiles").toList().isEmpty(); }));
+        const auto file = panel->property("commitFiles").toList().front();
+        QMetaObject::invokeMethod(panel, "openFileDiff", Q_ARG(QVariant, file));
+        auto* holder = item("dockDiff");
+        REQUIRE(waitUntil([&] { return holder->isVisible() && !session.commitDiffViewer()->isLoading(); }));
+        QPointer<QQuickItem> viewer = gf::tests::findItemByType(panel, "CommitDiffViewerPane");
+        REQUIRE(viewer);
+        QSignalSpy reloads(session.commitDiffViewer(), &gf::desktop::DiffViewModel::diffLoaded);
+        CHECK_FALSE(graph->isVisible());
+        const auto right = point(host, 0.84);
+        drag("dockGrip_diff", right);
+        const auto preview = item("dockPreview")->position();
+        release(right);
+        REQUIRE(graph->isVisible());
+        CHECK(holder->position() == preview);
+        CHECK(holder->x() > main->x());
+        CHECK(holder->y() == main->y());
+        auto* handle = item("dockReviewHandle");
+        const auto start = point(handle);
+        const auto width = holder->width();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(window, start + QPoint(40, 0), 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, start + QPoint(40, 0));
+        REQUIRE(holder->width() == width - 40);
+        handle->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Left);
+        CHECK(holder->width() == width - 30);
+
+        const auto bottom = point(host, 0.5, 0.93);
+        drag("dockGrip_graph", bottom);
+        release(bottom);
+        CHECK(holder->y() < main->y());
+        CHECK(holder->width() == main->width());
+        const auto center = point(host);
+        drag("dockGrip_diff", center);
+        release(center);
+        CHECK(holder->isVisible());
+        CHECK_FALSE(graph->isVisible());
+        click("dockGraphTab");
+        CHECK(graph->isVisible());
+        CHECK_FALSE(holder->isVisible());
+        model->resetLayout();
+        CHECK(holder->isVisible());
+        CHECK_FALSE(graph->isVisible());
+        CHECK_FALSE(item("dockGraphTab")->isVisible());
+        CHECK(viewer == gf::tests::findItemByType(panel, "CommitDiffViewerPane"));
+        CHECK(reloads.isEmpty());
+        QMetaObject::invokeMethod(panel, "closeFileDiff");
+        REQUIRE(graph->isVisible());
+        const auto last = point(host, 0.92);
+        drag("dockGrip_graph", last);
+        release(last);
+        CHECK(model->inspectorLeft());
+    }
+
+    SECTION("pinned staging remains independent of the selected commit and its file diff")
+    {
+        window->resize(1560, 850);
+        gf::tests::writeTextFile(repo + "/tracked.txt", "two\n");
+        session.refreshActiveTab();
+        REQUIRE(session.waitForIdle());
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(waitUntil([&] { return panel->property("isWipSelected").toBool(); }));
+        auto* staging = item("dockStaging");
+        auto* box = gf::tests::findItemByType(staging, "WipCommitBox");
+        REQUIRE(box);
+        QPointer<QQuickItem> summary = gf::tests::findItemByType(box, "FluxTextField");
+        REQUIRE(summary);
+        summary->setProperty("text", QStringLiteral("Local draft"));
+        auto* filters = item("stagingFilters");
+        filters->setProperty("fileSearchQuery", "tracked");
+        const auto left = point(host, 0.1);
+        drag("dockGrip_staging", left);
+        release(left);
+        REQUIRE(model->stagingPosition() == "opposite");
+        REQUIRE(staging->isVisible());
+        CHECK(staging->mapToItem(host, QPointF{}).x() == 0);
+        const auto initialWidth = staging->width();
+        auto* handle = item("dockAuxiliaryHandle");
+        const auto start = point(handle);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(window, start + QPoint(35, 0), 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, start + QPoint(35, 0));
+        CHECK(staging->width() == initialWidth + 35);
+
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 1));
+        REQUIRE(waitUntil([&] { return !panel->property("isWipSelected").toBool() &&
+            !panel->property("commitFiles").toList().isEmpty(); }));
+        CHECK(staging->isVisible());
+        REQUIRE(details->isVisible());
+        CHECK(details->property("fileSearchQuery").toString().isEmpty());
+        CHECK(filters->property("fileSearchQuery").toString() == "tracked");
+        const auto files = staging->property("files").toList();
+        REQUIRE(files.size() == 1);
+        REQUIRE(model->movePanel("diff", "bottom"));
+        QMetaObject::invokeMethod(panel, "openWorkingDiff", Q_ARG(QVariant, files.front()));
+        REQUIRE(waitUntil([&] { return panel->property("workingDiff").toBool() &&
+            !session.commitDiffViewer()->isLoading(); }));
+        CHECK(panel->property("selectedCommitRow").toInt() == 1);
+        CHECK(session.commitDiffViewer()->currentRevision().isEmpty());
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(panel->property("isWipSelected").toBool());
+        CHECK(panel->property("workingDiff").toBool());
+        CHECK(panel->property("isDiffOpen").toBool());
+
+        REQUIRE(session.workingTree()->stageFile(repo, "tracked.txt"));
+        REQUIRE(waitUntil([&] { return panel->property("selectedFile").toMap().value("isStaged").toBool(); }));
+        CHECK(panel->property("workingDiff").toBool());
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 1));
+        REQUIRE(waitUntil([&] { return !panel->property("isWipSelected").toBool() &&
+            !panel->property("commitFiles").toList().isEmpty(); }));
+        QMetaObject::invokeMethod(panel, "openFileDiff", Q_ARG(QVariant, panel->property("commitFiles").toList().front()));
+        REQUIRE(waitUntil([&] { return !session.commitDiffViewer()->currentRevision().isEmpty(); }));
+        CHECK_FALSE(panel->property("workingDiff").toBool());
+        REQUIRE(model->movePanel("staging", "tabs"));
+        click("dockDetailsTab");
+        CHECK_FALSE(staging->isVisible());
+        click("dockStagingTab");
+        CHECK(staging->isVisible());
+        REQUIRE(summary);
+        CHECK(summary->property("text").toString() == "Local draft");
+        REQUIRE(model->movePanel("staging", "default"));
+        CHECK_FALSE(staging->isVisible());
+        QMetaObject::invokeMethod(panel, "selectCommitByIndex", Q_ARG(QVariant, 0));
+        REQUIRE(staging->isVisible());
+        CHECK(summary->property("text").toString() == "Local draft");
+    }
+
+    SECTION("operation outcomes survive tab changes while staging follows the active repository")
+    {
+        auto* activity = item("dockOperations");
+        auto* events = item("dockOperationsList");
+        REQUIRE_FALSE(activity->isVisible());
+        REQUIRE(session.branchManager()->createBranch(QStringLiteral("docking-test"), false));
+        REQUIRE(waitUntil([&] { return events->property("count").toInt() == 1; }));
+        REQUIRE(model->movePanel("operations", "tabs"));
+        REQUIRE(activity->isVisible());
+        CHECK(events->property("count").toInt() == 1);
+        const auto left = point(host, 0.1);
+        drag("dockGrip_operations", left);
+        release(left);
+        REQUIRE(model->movePanel("staging", "opposite"));
+        CHECK_FALSE(activity->isVisible());
+        click("dockAuxOperationsTab");
+        REQUIRE(activity->isVisible());
+        CHECK(events->property("count").toInt() == 1);
+        model->setLocked(true);
+        CHECK_FALSE(model->movePanel("staging", "tabs"));
+        CHECK_FALSE(item("dockAuxiliaryHandle")->isEnabled());
+        CHECK_FALSE(item("dockCloseOperations")->isVisible());
+        model->setLocked(false);
+
+        QTemporaryDir other;
+        REQUIRE(other.isValid());
+        gf::tests::runGit(other.path(), {"init", "-b", "main"});
+        session.openRepository("other", "other", other.path());
+        REQUIRE(session.waitForIdle());
+        CHECK(events->property("count").toInt() == 1);
+        CHECK(item("dockStaging")->property("files").toList().isEmpty());
+        click("dockCloseOperations");
+        CHECK_FALSE(activity->isVisible());
+        CHECK(item("dockStaging")->isVisible());
+        model->resetLayout();
+        CHECK_FALSE(item("dockAuxiliaryHandle")->isVisible());
     }
 
     SECTION("the terminal moves as a single instance and its tabs keep their draft")
@@ -217,7 +391,7 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         REQUIRE(waitUntil([&] { return lists->height() >= 162 && box->y() >= lists->y() + lists->height(); }));
         REQUIRE(summary);
         summary->forceActiveFocus();
-        auto* viewport = item("inspectorViewport");
+        auto* viewport = item("stagingViewport");
         REQUIRE(waitUntil([&] {
             auto pos = summary->mapToItem(viewport, QPointF{});
             return pos.y() >= 0 && pos.y() + summary->height() <= viewport->height();
@@ -230,6 +404,8 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
     {
         bootstrap.terminalViewModel().setIsVisible(true);
         REQUIRE(model->movePanel("terminal", "top"));
+        REQUIRE(model->movePanel("staging", "opposite"));
+        REQUIRE(model->movePanel("diff", "tabs"));
         model->toggleInspector();
         REQUIRE_FALSE(inspector->isVisible());
         session.branchManager()->loadFileHistory(QStringLiteral("tracked.txt"));
@@ -237,6 +413,7 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         CHECK(inspector->isVisible());
         CHECK(item("dockTerminal")->y() > main->y());
         CHECK_FALSE(model->movePanel("inspector", "right"));
+        CHECK_FALSE(item("dockStaging")->isVisible());
         REQUIRE(graph);
         CHECK(graph->parentItem() == item("dockSidebarGraph"));
         panel->forceActiveFocus();
@@ -244,6 +421,8 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         REQUIRE(waitUntil([&] { return !panel->property("useDiffSidebar").toBool(); }));
         CHECK_FALSE(inspector->isVisible());
         CHECK(item("dockTerminal")->y() == 0);
+        CHECK(item("dockStaging")->isVisible());
+        CHECK(model->diffPosition() == "tabs");
         CHECK(graph->parentItem() == main);
     }
 
@@ -258,6 +437,7 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
         REQUIRE(waitUntil([&] { return model->inspectorLeft(); }, 1500));
+        REQUIRE(waitUntil([&] { return !menu->property("visible").toBool(); }, 1500));
         model->setLocked(true);
         CHECK_FALSE(item("dockGrip_inspector")->isVisible());
         CHECK_FALSE(model->movePanel("inspector", "right"));
@@ -270,6 +450,20 @@ TEST_CASE("Repository docking keeps the live panels while moving, cancelling and
         model->resetLayout();
         CHECK(inspector->isVisible());
         CHECK(inspector->x() > 0);
+
+        button->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Space);
+        REQUIRE(waitUntil([&] { return menu->property("opened").toBool(); }, 1500));
+        auto* stagingMenu = menu->findChild<QObject*>("dockStagingMenu");
+        REQUIRE(stagingMenu);
+        for (int i = 0; i < 5; ++i) QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Right);
+        REQUIRE(waitUntil([&] { return stagingMenu->property("opened").toBool(); }, 1500));
+        for (int i = 0; i < 3 && stagingMenu->property("currentIndex").toInt() != 1; ++i)
+            QTest::keyClick(window, Qt::Key_Down);
+        REQUIRE(stagingMenu->property("currentIndex").toInt() == 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        REQUIRE(waitUntil([&] { return model->stagingPosition() == "tabs"; }, 1500));
     }
     REQUIRE(graph);
     CHECK(graph == gf::tests::findItemByType(panel, "CommitGraphTable"));

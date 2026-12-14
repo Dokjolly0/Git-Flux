@@ -14,7 +14,16 @@ FluxIconButton {
     iconColor: pointer.containsMouse || visualFocus ? theme.accentCyan : theme.textSecondary
     baseColor: pointer.containsMouse || visualFocus ? theme.cardHover : "transparent"
     focusPolicy: Qt.TabFocus
-    Accessible.name: panelId === "terminal" ? qsTr("Move terminal") : qsTr("Move details")
+    Accessible.name: {
+        switch (panelId) {
+        case "graph": return qsTr("Move history");
+        case "diff": return qsTr("Move diff");
+        case "staging": return qsTr("Move staging");
+        case "operations": return qsTr("Move operations");
+        case "terminal": return qsTr("Move terminal");
+        default: return qsTr("Move details");
+        }
+    }
     ToolTip.visible: pointer.containsMouse && !pointer.pressed
     ToolTip.text: qsTr("Drag to move or click for layout options")
     onClicked: dockHost.openMenu(grip)

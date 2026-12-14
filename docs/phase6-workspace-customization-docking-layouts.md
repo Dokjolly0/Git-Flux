@@ -1,6 +1,6 @@
 # Git Flux — Specifica e stato di avanzamento Fase 6 (Advanced Workspace Customization & Docking Layouts)
 
-> **Stato** — In corso, primo incremento del Task 6.1 implementato
+> **Stato** — In corso. Task 6.1 completato
 >
 > **Roadmap** — [Phase 6](../README.md)
 >
@@ -15,7 +15,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 
 | Task | Area | Risultato atteso | Stato |
 |:-----|:-----|:-----------------|:------|
-| **6.1** | Docking Layout Engine | Modello ad albero, aree di aggancio, trascinamento, ridimensionamento e schede nella finestra principale | In corso |
+| **6.1** | Docking Layout Engine | Modello ad albero, aree di aggancio, trascinamento, ridimensionamento e schede nella finestra principale | Completato |
 | **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Da iniziare |
 | **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Da iniziare |
 | **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Da iniziare |
@@ -23,7 +23,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 
 ## 2. Task 6.1 — Docking Layout Engine
 
-### Primo incremento nella vista repository
+### Disposizione nella vista repository
 
 Il layout **Classic** conserva la disposizione iniziale. La barra dei repository, i comandi Git, gli avvisi e i
 dialoghi restano esterni all'area di docking.
@@ -37,66 +37,60 @@ dialoghi restano esterni all'area di docking.
 └───────────────────────────────┴──────────────────┘
 ```
 
-| Area | Contenuto e comportamento |
-|:-----|:--------------------------|
-| Centrale | Grafo o diff aperto su richiesta. Resta sempre accessibile. |
-| Laterale | Dettagli, file e staging seguono la selezione. Il pannello si sposta a sinistra o a destra. |
-| Terminale | Può stare sotto l'area centrale, in alto o in basso a tutta larghezza, oppure in scheda accanto ai dettagli. |
+| Pannello | Destinazioni e comportamento |
+|:---------|:------------------------------|
+| Cronologia e diff | Il diff può sostituire la cronologia, condividere con essa un gruppo di schede o affiancarla su uno dei quattro lati. Il trascinamento della cronologia senza un diff aperto la sposta a sinistra o a destra dei dettagli. |
+| Dettagli | Posizionabili a sinistra o a destra. Possono essere nascosti quando la loro colonna contiene soltanto i dettagli. |
+| Staging | In Classic segue la selezione WIP. Può essere fissato in scheda con i dettagli o nella colonna opposta. Lo staging fissato resta disponibile mentre si consultano i commit e il suo diff locale resta aperto durante la navigazione della cronologia. |
+| Operazioni | Può essere visualizzato con i dettagli o nella colonna opposta, dove condivide le schede con lo staging se entrambi occupano quella colonna. Mostra operazioni in corso, stato delle operazioni multiple e gli ultimi 50 esiti ricevuti durante l'apertura della finestra. |
+| Terminale | Può stare sotto l'area centrale, in alto o in basso a tutta larghezza, oppure in scheda con i dettagli. |
 
-- Il trascinamento parte dalla maniglia del pannello dopo una soglia di movimento. Le zone disponibili e l'anteprima
-  indicano il risultato. Il rilascio all'esterno o Esc annullano l'operazione.
-- Il menu del layout offre le stesse destinazioni da tastiera, il blocco degli spostamenti e il ritorno a Classic.
-  Il ripristino riporta i dettagli a destra e il terminale sotto l'area centrale, mantenendo le dimensioni salvate
-  e lo stato aperto o chiuso del terminale.
-- La vista mantiene le istanze del grafo, dell'inspector e del terminale. Il diff resta caricato solo finché è aperto.
-  Uno spostamento non deve avviare operazioni Git, ricaricare il repository o perdere filtri, selezioni e bozze.
-- La cronologia file e righe con diff aperto usa una composizione temporanea. Mantiene il lato scelto nelle
-  impostazioni, la suddivisione verticale tra grafo e dettagli e le dimensioni dedicate. Uscendo si ritrova il layout
-  di lavoro.
-- Le dimensioni già salvate in `SessionLayout` restano valide. Le nuove posizioni restano in memoria nel 6.1.
+Il trascinamento parte dalla maniglia dopo una soglia di movimento. Le zone attive e l'anteprima indicano la
+destinazione. `Esc`, il rilascio all'esterno e la perdita di attivazione della finestra annullano il gesto.
+Il menu **Layout dei pannelli**, accanto alle impostazioni, offre le posizioni da tastiera, il blocco e il
+ripristino di Classic. I separatori si ridimensionano con il mouse o con le frecce quando ricevono il focus.
+`Maiusc` aumenta il passo. In una finestra stretta, cronologia e diff affiancati passano temporaneamente
+in verticale per lasciare spazio ai contenuti e ai comandi.
 
-### Architettura e confini
+La cronologia file e righe con diff aperto usa una composizione temporanea. Mantiene il lato scelto nelle
+impostazioni e la suddivisione tra cronologia e dettagli. Uscendo si ritrova la disposizione di lavoro.
+Il ripristino di Classic conserva le dimensioni globali già salvate e lo stato aperto o chiuso del terminale.
+Le posizioni, le larghezze e le altezze aggiunte dal docking sono in memoria fino al 6.2. Finestre flottanti
+e monitor multipli sono evoluzioni successive.
 
-- **Core C++23** — `src/core/modules/layouts/` definisce le disposizioni ammesse e costruisce un albero di pannelli,
-  divisioni orizzontali/verticali e schede. Il modello garantisce un'area principale, pannelli unici e dimensioni
-  compatibili con lo spazio disponibile. Il core rimane indipendente da Qt.
-- **Desktop** — `DockLayoutViewModel` espone a Qt Quick lo stato del layout e le operazioni di spostamento.
-  La vista usa lo stesso calcolo per l'anteprima e per il risultato.
-- **QML** — `FluxDockHost` separa la disposizione dai flussi di `CommitHistoryPanel`. La gestione del drag dei branch,
-  delle tab del terminale e dello staging rimane nei componenti esistenti.
+### Architettura e risultati
 
-L'estensione a grafo e diff indipendenti, staging separato e pannello operazioni richiede di separare i flussi oggi
-accoppiati alla selezione. Verificare prima il comportamento di cronologia file, multi-selezione e bozze WIP.
-Finestre flottanti e workspace multi-monitor sono evoluzioni successive.
+- Il motore C++23 compone un albero di pannelli, divisioni e schede e calcola i rettangoli di ogni pannello e
+  separatore. Adatta le dimensioni minime allo spazio disponibile e mantiene unica ogni istanza. Anteprima e rilascio
+  condividono la stessa validazione. [Modello](../src/core/modules/layouts/bo/dock_layout.hpp),
+  [motore di layout](../src/core/modules/layouts/bl/dock_layout_engine.cpp),
+  [ViewModel del docking](../src/desktop/viewmodels/dock_layout_viewmodel.cpp).
+- La vista mantiene grafo, terminale, dettagli e staging durante gli spostamenti. Il passaggio fra schede conserva il
+  diff caricato. La chiusura del diff libera i suoi componenti. Lo staging usa un solo editor con bozze per repository e
+  filtri separati da quelli del commit. Le azioni esistenti si abilitano dopo che è disponibile lo stato del repository attivo.
+  [Contenitore QML](../src/desktop/ui/qml/views/FluxDockHost.qml),
+  [staging](../src/desktop/ui/qml/views/CommitStagingPane.qml).
+- Il pannello Operazioni legge gli avanzamenti e gli esiti dai ViewModel esistenti. Gli esiti sono relativi alla
+  finestra, così anche un'operazione conclusa dopo il cambio di scheda compare nell'elenco. [Pannello Operazioni](../src/desktop/ui/qml/views/FluxDockOperations.qml).
+- I test del core coprono geometria, limiti, unicità, ripristino della composizione e mosse non valide. I test QML
+  usano un repository temporaneo e verificano trascinamento, ridimensionamento, schede, diff, bozze, staging,
+  cambio di repository e operazioni. [Test core](../tests/unit/dock_layout_unit_tests.cpp),
+  [test Qt](../tests/unit/dock_layout_qml_tests.cpp).
 
-### Risultati del primo incremento
-
-- [Modello](../src/core/modules/layouts/bo/dock_layout.hpp) e [motore di layout](../src/core/modules/layouts/bl/dock_layout_engine.cpp).
-  Il motore genera l'albero a partire dalle posizioni ammesse e calcola i rettangoli di pannelli e separatori.
-- [DockLayoutViewModel](../src/desktop/viewmodels/dock_layout_viewmodel.cpp) e
-  [FluxDockHost](../src/desktop/ui/qml/views/FluxDockHost.qml). Il contenitore sostituisce la suddivisione principale
-  in `CommitHistoryPanel` e la gestione dell'altezza in `TerminalDockContainer`.
-- `FluxDockGrip`, `FluxDockDropOverlay`, `FluxDockMenu` e `FluxDockSplitter` gestiscono le interazioni. Il menu
-  **Layout dei pannelli** è raggiungibile dall'icona a griglia accanto alle impostazioni nella barra delle tab.
-  Quando manca spazio, il pannello WIP scorre per mantenere accessibili sia le liste sia l'editor del commit.
-- [Test del core](../tests/unit/dock_layout_unit_tests.cpp) e [test della finestra Qt](../tests/unit/dock_layout_qml_tests.cpp)
-  con repository temporaneo. Per eseguire i soli test del docking dopo la build Linux usare
-  `build/core-linux/gf_unit_tests '[dock]'` e `QT_QPA_PLATFORM=offscreen build/qt-linux/gf_viewmodels_tests '[dock]'`.
-
-**Verifica Linux del primo incremento** — Superati 2 test CTest su 2 con il preset `linux-core-release` e
-231 su 231 con `linux-qt-release` in serie e Qt offscreen. Avvio verificato con `git_flux --test-startup`.
-I test sul docking e sulla selezione dei suggerimenti del terminale hanno superato anche cinque ripetizioni consecutive.
+La verifica Linux del 6.1 ha superato **2/2** test CTest con `linux-core-release` e **231/231** con
+`linux-qt-release` in serie e Qt offscreen. Avvio verificato con `git_flux --test-startup`. La verifica su
+Windows e macOS è in programma nel 6.5.
 
 ### Verifica manuale del Task 6.1
 
-1. Aprire un diff e trascinare la maniglia in cima ai dettagli verso sinistra. Premere Esc e controllare che
-   il diff e la posizione iniziale restino invariati. Ripetere il gesto e rilasciare nella zona evidenziata.
-2. Scrivere un comando nel terminale senza eseguirlo. Trascinare la maniglia accanto a CLI nella zona
-   **In scheda con i dettagli**. Passare da Dettagli a Terminale e controllare che il comando sia rimasto nel prompt.
-3. Dal menu **Layout dei pannelli** scegliere **Terminale in basso a tutta larghezza**. Ridurre l'altezza della
-   finestra e verificare che lo staging e il messaggio di commit siano raggiungibili anche da tastiera.
-4. Bloccare il layout e verificare che le maniglie di spostamento scompaiano. Sbloccarlo e scegliere
-   **Ripristina layout classico**.
+1. Aprire un diff, trascinarlo a destra della cronologia e ridimensionare i due pannelli dal separatore.
+   Trascinarlo sulla zona centrale per raggrupparlo in schede. Ripetere lo spostamento e annullare con `Esc`.
+2. Scrivere una bozza nel working tree e trascinare lo staging nella colonna opposta. Selezionare un commit
+   e verificare che la bozza, i filtri di staging e l'elenco dei file locali restino disponibili.
+3. Dal menu **Layout dei pannelli → Operazioni**, scegliere **In scheda con i dettagli**. Creare un branch in
+   un repository di prova e controllare che l'esito compaia nella scheda Operazioni.
+4. Scrivere un comando nel terminale senza eseguirlo. Spostarlo in scheda con i dettagli, alternare le schede
+   e controllare che il comando sia rimasto nel prompt. Bloccare il layout, poi sbloccarlo e ripristinare Classic.
 
 ## 3. Task 6.2 — Workspace Layout Persistence & Presets
 
@@ -144,6 +138,8 @@ La configurazione non contiene comandi shell.
 - [x] Test del core senza Qt per composizione, mosse non valide, unicità dei pannelli e limiti di dimensione.
 - [x] Test Qt con eventi reali per drag, annullamento, menu, blocco e reset. Verificare la continuità del diff,
       dei filtri, del messaggio di commit e della sessione terminale.
+- [x] Staging fissato e affiancamento di cronologia e diff. Verifica del cambio di repository e degli esiti delle
+      operazioni con la finestra reale.
 - [ ] Test SQLite su due workspace con repository in comune, cambio rapido, sessioni precedenti e dati corrotti.
 - [ ] Test del registro e dell'editor con cambio repository a menu aperto, permessi, conferme e ripristino.
 - [ ] Tema chiaro e scuro, italiano e inglese, tastiera, HiDPI, dimensione minima e avvio headless.

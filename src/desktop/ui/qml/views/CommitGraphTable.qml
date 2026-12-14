@@ -8,6 +8,7 @@ ColumnLayout {
     id: graphCol
     readonly property FluxTheme theme: Theme
 
+    property Item dockHost: null
     property var branchManager: null
     property var selectedCommit: null
     property bool isMultiSelectMode: false
@@ -223,6 +224,7 @@ ColumnLayout {
     }
 
     CommitGraphSearchHeader {
+        dockHost: graphCol.dockHost
         id: searchHeader
         Layout.fillWidth: true
         theme: graphCol.theme

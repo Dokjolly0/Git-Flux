@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 FluxMenu {
-    id: menu
+    id: layoutMenu
     property var modelVm: null
     readonly property bool movable: Boolean(modelVm && !modelVm.locked && !modelVm.diffSidebar)
     objectName: "dockLayoutMenu"
@@ -10,12 +10,12 @@ FluxMenu {
     component Placement: FluxMenuItem {
         required property string panel
         required property string destination
-        objectName: "dockMove_" + destination
-        enabled: menu.movable
-        selected: Boolean(menu.modelVm && (panel === "terminal"
-            ? menu.modelVm.terminalPosition === destination
-            : !menu.modelVm.inspectorHidden && menu.modelVm.inspectorLeft === (destination === "left")))
-        onTriggered: menu.modelVm.movePanel(panel, destination)
+        objectName: "dockMove_" + panel + "_" + destination
+        enabled: layoutMenu.movable
+        selected: Boolean(layoutMenu.modelVm && (panel === "inspector"
+            ? !layoutMenu.modelVm.inspectorHidden && layoutMenu.modelVm.inspectorLeft === (destination === "left")
+            : layoutMenu.modelVm[panel + "Position"] === destination))
+        onTriggered: layoutMenu.modelVm.movePanel(panel, destination)
     }
 
     Placement {
@@ -32,10 +32,37 @@ FluxMenu {
     }
     FluxMenuItem {
         objectName: "dockToggleInspector"
-        enabled: menu.movable && menu.modelVm.terminalPosition !== "tabs"
-        iconName: menu.modelVm && menu.modelVm.inspectorHidden ? "eye" : "eye-off"
-        text: menu.modelVm && menu.modelVm.inspectorHidden ? qsTr("Show details") : qsTr("Hide details")
-        onTriggered: menu.modelVm.toggleInspector()
+        enabled: layoutMenu.movable && !layoutMenu.modelVm.inspectorHasTabs
+        iconName: layoutMenu.modelVm && layoutMenu.modelVm.inspectorHidden ? "eye" : "eye-off"
+        text: layoutMenu.modelVm && layoutMenu.modelVm.inspectorHidden ? qsTr("Show details") : qsTr("Hide details")
+        onTriggered: layoutMenu.modelVm.toggleInspector()
+    }
+    FluxMenuSeparator {}
+    FluxMenu {
+        title: qsTr("History and diff")
+        enabled: layoutMenu.movable
+        Placement { panel: "diff"; destination: "replace"; text: qsTr("Replace history with the diff") }
+        Placement { panel: "diff"; destination: "tabs"; text: qsTr("History and diff tabs") }
+        FluxMenuSeparator {}
+        Placement { panel: "diff"; destination: "left"; text: qsTr("Diff to the left of history") }
+        Placement { panel: "diff"; destination: "right"; text: qsTr("Diff to the right of history") }
+        Placement { panel: "diff"; destination: "top"; text: qsTr("Diff above history") }
+        Placement { panel: "diff"; destination: "bottom"; text: qsTr("Diff below history") }
+    }
+    FluxMenu {
+        title: qsTr("Staging")
+        objectName: "dockStagingMenu"
+        enabled: layoutMenu.movable
+        Placement { panel: "staging"; destination: "default"; text: qsTr("Follow working tree selection") }
+        Placement { panel: "staging"; destination: "tabs"; text: qsTr("Tab with details") }
+        Placement { panel: "staging"; destination: "opposite"; text: qsTr("Opposite column") }
+    }
+    FluxMenu {
+        title: qsTr("Operations")
+        enabled: layoutMenu.movable
+        Placement { panel: "operations"; destination: "default"; text: qsTr("Hide operations") }
+        Placement { panel: "operations"; destination: "tabs"; text: qsTr("Tab with details") }
+        Placement { panel: "operations"; destination: "opposite"; text: qsTr("Opposite column") }
     }
     FluxMenuSeparator {}
     Placement {
@@ -66,14 +93,14 @@ FluxMenu {
     FluxMenuItem {
         objectName: "dockLock"
         iconName: "lock"
-        text: menu.modelVm && menu.modelVm.locked ? qsTr("Unlock layout") : qsTr("Lock layout")
-        onTriggered: menu.modelVm.locked = !menu.modelVm.locked
+        text: layoutMenu.modelVm && layoutMenu.modelVm.locked ? qsTr("Unlock layout") : qsTr("Lock layout")
+        onTriggered: layoutMenu.modelVm.locked = !layoutMenu.modelVm.locked
     }
     FluxMenuItem {
         objectName: "dockReset"
         iconName: "restore"
         text: qsTr("Restore Classic layout")
-        enabled: menu.movable
-        onTriggered: menu.modelVm.resetLayout()
+        enabled: layoutMenu.movable
+        onTriggered: layoutMenu.modelVm.resetLayout()
     }
 }

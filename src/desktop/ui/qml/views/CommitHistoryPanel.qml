@@ -20,13 +20,18 @@ Rectangle {
     property var commitFiles: []
     property var selectedFile: null
     property bool isDiffOpen: false
+    // A pinned working tree can show a local diff while a commit (or range) stays selected.
+    property bool workingDiff: false
+    readonly property var workingTree: sessionVm ? sessionVm.workingTree : null
+    readonly property bool statusReady: Boolean(workingTree && sessionVm.activeRepoPath
+        && workingTree.statusRepoPath === sessionVm.activeRepoPath)
     // Path to show again once the files of a newly selected commit arrive (diff kept open across commits)
     property string pendingDiffPath: ""
     // Selection made by the panel itself (list reloaded or filtered), not by the user
     property bool autoSelecting: false
     // In a file history or a line history, an open diff sits next to a sidebar (commit list over the commit
-    // details/files). Elsewhere a diff takes the place of the graph and the inspector stays aside.
-    readonly property bool useDiffSidebar: root.isDiffOpen && Boolean(root.branchManager
+    // details/files). Outside this temporary mode the user controls the review layout.
+    readonly property bool useDiffSidebar: root.isDiffOpen && !root.workingDiff && Boolean(root.branchManager
         && (root.branchManager.fileHistoryPath !== "" || root.branchManager.lineHistoryActive))
     readonly property var appSettingsVm: (typeof settingsVm !== "undefined") ? settingsVm : null
     readonly property bool sidebarOnRight: Boolean(root.appSettingsVm && root.appSettingsVm.diffSidebarSide === "right")
@@ -134,6 +139,7 @@ Rectangle {
 
     // The search box stays visible in the diff sidebar: no need to close the diff
     function focusCommitSearch() {
+        repositoryDock.showGraph();
         commitGraphTable.focusCommitSearch();
     }
 
@@ -241,8 +247,10 @@ Rectangle {
                 if (!root.selectedCommit) {
                     root.selectedCommit = root.branchManager.commitHistory.getCommit(rowIndex);
                 }
-                root.selectedFile = null;
-                root.isDiffOpen = false;
+                if (!root.workingDiff || !repositoryDock.stagingPinned) {
+                    root.selectedFile = null;
+                    root.isDiffOpen = false;
+                }
                 root.activeDiffCommitSha = "";
                 root.activeDiffFileCommits = [];
             }
@@ -254,8 +262,10 @@ Rectangle {
                 if (!root.selectedCommit) {
                     root.selectedCommit = root.branchManager.commitHistory.getCommit(rowIndex);
                 }
-                root.selectedFile = null;
-                root.isDiffOpen = false;
+                if (!root.workingDiff || !repositoryDock.stagingPinned) {
+                    root.selectedFile = null;
+                    root.isDiffOpen = false;
+                }
                 root.activeDiffCommitSha = "";
                 root.activeDiffFileCommits = [];
             }
@@ -276,13 +286,17 @@ Rectangle {
         }
         const wasDiffOpen = root.isDiffOpen;
         const historyPath = (root.branchManager && root.branchManager.fileHistoryPath) ? root.branchManager.fileHistoryPath : "";
-        // File history: the diff stays open across commits on the history file, so the sidebar layout does
-        // not collapse back to the full graph. Elsewhere selecting another commit closes the diff.
+        const keepWorkingDiff = wasDiffOpen && root.workingDiff && commit && historyPath === ""
+            && repositoryDock.stagingPinned;
+        // File history follows the chosen file. A pinned working tree owns its local diff.
         const followPath = (!commit || commit.sha === "WIP" || root.isMultiSelectMode) ? ""
             : ((historyPath !== "" && (wasDiffOpen || !root.autoSelecting)) ? historyPath : "");
         root.selectedCommit = commit;
-        root.selectedFile = followPath !== "" ? {path: followPath, isStaged: false} : null;
-        root.isDiffOpen = followPath !== "";
+        if (!keepWorkingDiff) {
+            root.workingDiff = false;
+            root.selectedFile = followPath !== "" ? {path: followPath, isStaged: false} : null;
+            root.isDiffOpen = followPath !== "";
+        }
         root.pendingDiffPath = followPath;
         root.commitFiles = [];
         root.multiCommitSummary = null;
@@ -293,7 +307,7 @@ Rectangle {
         if (root.branchManager) {
             root.branchManager.setSelectionAnchorSha(commit ? commit.sha : "");
         }
-        if (wasDiffOpen && followPath === "") {
+        if (wasDiffOpen && !root.isDiffOpen) {
             if (root.sessionVm && root.sessionVm.commitDiffViewer) {
                 root.sessionVm.commitDiffViewer.clear();
             }
@@ -307,7 +321,7 @@ Rectangle {
         }
 
         if (commit.sha === "WIP") {
-            root.reloadWipFiles();
+            root.reloadWipFiles(!keepWorkingDiff);
             return;
         }
 
@@ -335,6 +349,7 @@ Rectangle {
         const viewer = root.sessionVm.commitDiffViewer;
         const path = commit.historyPath || root.branchManager.lineHistoryPath;
         const hasBlock = commit.touchesSelection === true && commit.lineRangeStart > 0;
+        root.workingDiff = false;
         root.selectedFile = {path: path, isStaged: false};
         root.isDiffOpen = true;
         // A merge (combined diff) or a commit that removed the whole block has no restricted diff to show
@@ -381,6 +396,8 @@ Rectangle {
     // Opens `file` of the selected (non-WIP) commit; unlike openFileDiff it never toggles the diff closed.
     function showCommitFileDiff(file) {
         if (!file || !root.selectedCommit || !root.sessionVm || !root.sessionVm.commitDiffViewer) return;
+        root.workingDiff = false;
+        repositoryDock.showDiff();
         root.selectedFile = file;
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
@@ -388,26 +405,25 @@ Rectangle {
         root.sessionVm.commitDiffViewer.loadCommitFileDiff(root.sessionVm.activeRepoPath, root.selectedCommit.sha, file.path);
     }
 
-    function reloadWipFiles() {
-        if (!root.sessionVm || !root.sessionVm.workingTree) return;
-        const files = root.sessionVm.workingTree.getAllWorkingFiles();
-        root.commitFiles = files || [];
+    function reloadWipFiles(reloadDiff) {
+        const files = root.statusReady ? root.workingTree.workingFiles : [];
+        if (root.isWipSelected) root.commitFiles = files;
 
-        if (root.isDiffOpen && root.selectedFile) {
+        if (reloadDiff && root.workingDiff && root.isDiffOpen && root.selectedFile) {
             let found = false;
             const targetIsStaged = (root.selectedFile.isStaged === true);
-            for (let i = 0; i < root.commitFiles.length; ++i) {
-                if (root.commitFiles[i].path === root.selectedFile.path
-                        && (root.commitFiles[i].isStaged === true) === targetIsStaged) {
-                    root.selectedFile = root.commitFiles[i];
+            for (let i = 0; i < files.length; ++i) {
+                if (files[i].path === root.selectedFile.path
+                        && (files[i].isStaged === true) === targetIsStaged) {
+                    root.selectedFile = files[i];
                     found = true;
                     break;
                 }
             }
             if (!found) {
-                for (let i = 0; i < root.commitFiles.length; ++i) {
-                    if (root.commitFiles[i].path === root.selectedFile.path) {
-                        root.selectedFile = root.commitFiles[i];
+                for (let i = 0; i < files.length; ++i) {
+                    if (files[i].path === root.selectedFile.path) {
+                        root.selectedFile = files[i];
                         found = true;
                         break;
                     }
@@ -437,6 +453,8 @@ Rectangle {
             }
         }
         root.selectedFile = file;
+        root.workingDiff = false;
+        repositoryDock.showDiff();
         root.activeDiffFileCommits = commitsForFile;
         root.isDiffOpen = true;
 
@@ -464,42 +482,47 @@ Rectangle {
     }
 
     function openFileDiff(file) {
-        if (file && file.isConflicted === true && root.isWipSelected) {
-            root.conflictResolveRequested(file.path);
+        if (!file) return;
+        if (root.isWipSelected) {
+            root.openWorkingDiff(file);
             return;
         }
-        if (root.isMultiSelectMode) {
-            if (root.isDiffOpen && root.selectedFile && file && root.selectedFile.path === file.path && root.activeDiffCommitSha === "") {
-                root.closeFileDiff();
-                return;
-            }
-            root.openMultiCommitFileDiff(file, "");
-            return;
-        }
-        if (root.isDiffOpen && root.selectedFile && file
-                && root.selectedFile.path === file.path
-                && (!root.isWipSelected || Boolean(root.selectedFile.isStaged) === Boolean(file.isStaged))) {
-            root.closeFileDiff();
+        if (root.isDiffOpen && !root.workingDiff && root.selectedFile && root.selectedFile.path === file.path
+                && (!root.isMultiSelectMode || root.activeDiffCommitSha === "")) {
+            if (repositoryDock.diffVisible) root.closeFileDiff();
+            else repositoryDock.showDiff();
             return;
         }
         root.pendingDiffPath = "";
-        if (file && root.selectedCommit && root.selectedCommit.sha !== "WIP") {
-            root.showCommitFileDiff(file);
+        if (root.isMultiSelectMode) root.openMultiCommitFileDiff(file, "");
+        else root.showCommitFileDiff(file);
+    }
+
+    function openWorkingDiff(file) {
+        if (!file || !root.statusReady || !root.sessionVm.commitDiffViewer) return;
+        if (file.isConflicted === true) {
+            root.conflictResolveRequested(file.path);
             return;
         }
+        if (root.isDiffOpen && root.workingDiff && root.selectedFile && root.selectedFile.path === file.path
+                && Boolean(root.selectedFile.isStaged) === Boolean(file.isStaged)) {
+            if (repositoryDock.diffVisible) root.closeFileDiff();
+            else repositoryDock.showDiff();
+            return;
+        }
+        root.pendingDiffPath = "";
+        root.workingDiff = true;
         root.selectedFile = file;
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
         root.isDiffOpen = true;
-        if (!file || !root.selectedCommit || !root.sessionVm) return;
-        if (root.sessionVm.commitDiffViewer) {
-            const openScope = (file.kind === "untracked" || file.kind === "Untracked") ? "untracked" : (file.isStaged ? "staged" : "unstaged");
-            root.sessionVm.commitDiffViewer.loadDiff(root.sessionVm.activeRepoPath, file.path, openScope);
-        }
+        repositoryDock.showDiff();
+        const scope = (file.kind === "untracked" || file.kind === "Untracked") ? "untracked" : (file.isStaged ? "staged" : "unstaged");
+        root.sessionVm.commitDiffViewer.loadDiff(root.sessionVm.activeRepoPath, file.path, scope);
     }
 
     function createWipCommit(summary, description) {
-        if (!root.sessionVm || !root.sessionVm.commitBox || !summary) return;
+        if (!root.statusReady || !root.sessionVm.commitBox || !summary) return;
         let fullMsg = summary;
         if (description && description.length > 0) {
             fullMsg += "\n\n" + description;
@@ -583,7 +606,7 @@ Rectangle {
             root.multiCommitGroups = (summary && summary.perCommitGroups) ? summary.perCommitGroups : [];
             root.commitFiles = (summary && summary.aggregatedFiles) ? summary.aggregatedFiles : [];
 
-            if (root.isDiffOpen && root.selectedFile) {
+            if (root.isDiffOpen && !root.workingDiff && root.selectedFile) {
                 let matched = null;
                 for (let i = 0; i < root.commitFiles.length; ++i) {
                     if (root.commitFiles[i].path === root.selectedFile.path) {
@@ -708,8 +731,8 @@ Rectangle {
         target: (root.sessionVm && root.sessionVm.workingTree) ? root.sessionVm.workingTree : null
 
         function onStatusChanged() {
-            if (root.isWipSelected) {
-                root.reloadWipFiles();
+            if (root.isWipSelected || root.workingDiff) {
+                root.reloadWipFiles(true);
             }
         }
     }
@@ -725,6 +748,9 @@ Rectangle {
     onIsDiffOpenChanged: {
         if (isDiffOpen) {
             root.clearBranchDrag();
+            repositoryDock.showDiff();
+        } else {
+            root.workingDiff = false;
         }
         // The layout switch can hide or move the item holding the focus: then nothing would receive
         // Escape. Give it back to the panel (or the commit list) unless the user is typing somewhere.
@@ -746,7 +772,7 @@ Rectangle {
         return false;
     }
 
-    function openLayoutMenu(anchor) { dockHost.openMenu(anchor); }
+    function openLayoutMenu(anchor) { repositoryDock.openMenu(anchor); }
 
     focus: true
     Keys.onEscapePressed: function (event) {
@@ -798,7 +824,7 @@ Rectangle {
     }
     Shortcut {
         sequences: FluxShortcuts.keys["history.selectionHistory"]
-        enabled: root.visible && root.isDiffOpen && diffPaneLoader.item !== null
+        enabled: root.visible && repositoryDock.diffVisible && diffPaneLoader.item !== null
         onActivated: diffPaneLoader.item.requestSelectionHistory()
     }
 
@@ -812,14 +838,14 @@ Rectangle {
 
     Keys.onUpPressed: function (event) {
         if (root.textInputHasFocus()) return;
-        if (!root.isDiffOpen && commitGraphTable.currentCommitIndex > 0) {
+        if (commitGraphTable.visible && commitGraphTable.currentCommitIndex > 0) {
             root.selectCommitByIndex(commitGraphTable.currentCommitIndex - 1);
             event.accepted = true;
         }
     }
     Keys.onDownPressed: function (event) {
         if (root.textInputHasFocus()) return;
-        if (!root.isDiffOpen && commitGraphTable.currentCommitIndex < commitGraphTable.commitCount - 1) {
+        if (commitGraphTable.visible && commitGraphTable.currentCommitIndex < commitGraphTable.commitCount - 1) {
             root.selectCommitByIndex(commitGraphTable.currentCommitIndex + 1);
             event.accepted = true;
         }
@@ -828,11 +854,14 @@ Rectangle {
     Component.onCompleted: root.autoSelectFirstCommit()
 
     FluxDockHost {
-        id: dockHost
+        id: repositoryDock
         anchors.fill: parent
         anchors.margins: 6
         terminalVm: root.terminalVm
         layoutVm: root.layoutVm
+        sessionVm: root.sessionVm
+        diffOpen: root.isDiffOpen
+        wipSelected: root.isWipSelected
         diffSidebar: root.useDiffSidebar
         diffSidebarRight: root.sidebarOnRight
 
@@ -840,9 +869,8 @@ Rectangle {
             id: commitGraphTable
             // Moves into the sidebar while a diff is open (one instance: selection, scroll and
             // search survive the switch)
-            parent: root.useDiffSidebar ? dockHost.sidebarPane : dockHost.mainPane
-            // Covered by the diff when it takes the place of the graph
-            visible: !root.isDiffOpen || root.useDiffSidebar
+            parent: root.useDiffSidebar ? repositoryDock.sidebarPane : repositoryDock.mainPane
+            dockHost: repositoryDock
             anchors.fill: parent
             branchManager: root.branchManager
             selectedCommit: root.selectedCommit
@@ -888,16 +916,17 @@ Rectangle {
         // 1B. FULL-SIZE DIFF & BLAME VIEWER (loaded lazily so closing releases delegates and GPU/heap RAM)
         Loader {
             id: diffPaneLoader
-            parent: dockHost.mainPane
+            parent: repositoryDock.diffPane
             anchors.fill: parent
             active: root.isDiffOpen
             visible: active
             sourceComponent: Component {
                 CommitDiffViewerPane {
+                    dockHost: repositoryDock
                     theme: root.theme
                     sessionVm: root.sessionVm
                     branchManager: root.branchManager
-                    isMultiSelectMode: root.isMultiSelectMode
+                    isMultiSelectMode: root.isMultiSelectMode && !root.workingDiff
                     selectedFile: root.selectedFile
                     activeDiffCommitSha: root.activeDiffCommitSha
                     activeDiffFileCommits: root.activeDiffFileCommits
@@ -924,15 +953,15 @@ Rectangle {
 
         CommitInspectorPane {
             id: commitInspectorPane
-            parent: dockHost.inspectorPane
+            parent: repositoryDock.inspectorPane
             anchors.fill: parent
 
             sessionVm: root.sessionVm
             branchManager: root.branchManager
             selectedCommit: root.selectedCommit
             commitFiles: root.commitFiles
-            selectedFile: root.selectedFile
-            isDiffOpen: root.isDiffOpen
+            selectedFile: root.workingDiff ? null : root.selectedFile
+            isDiffOpen: root.isDiffOpen && !root.workingDiff
             isSidebarLayout: root.useDiffSidebar
             isLineHistoryMode: root.isLineHistoryMode
             isWipSelected: root.isWipSelected
@@ -948,6 +977,29 @@ Rectangle {
             onOpenFileDiffRequested: function (file) { root.openFileDiff(file); }
             onOpenMultiCommitFileDiffRequested: function (file, sha) { root.openMultiCommitFileDiff(file, sha); }
             onFileContextMenuRequested: function (filePath) { graphMenus.openChangedFileMenu(filePath); }
+
+            FluxActionButton {
+                anchors.centerIn: parent
+                visible: root.isWipSelected && repositoryDock.stagingPinned
+                iconName: "list"
+                text: qsTr("Show staging")
+                onClicked: repositoryDock.showTool("staging")
+            }
+        }
+
+        CommitStagingPane {
+            objectName: "dockStaging"
+            parent: repositoryDock.stagingPinned ? repositoryDock.stagingPane : commitInspectorPane
+            anchors.fill: parent
+            visible: repositoryDock.stagingPinned || root.isWipSelected
+            enabled: root.statusReady
+            dockHost: repositoryDock
+            sessionVm: root.sessionVm
+            files: !root.statusReady ? [] : root.isWipSelected ? root.commitFiles
+                : repositoryDock.stagingPinned ? root.workingTree.workingFiles : []
+            selectedFile: root.workingDiff ? root.selectedFile : null
+            onOpenFileDiffRequested: function (file) { root.openWorkingDiff(file); }
+            onFileContextMenuRequested: function (path) { graphMenus.openChangedFileMenu(path); }
             onCommitRequested: function (summary, description) { root.createWipCommit(summary, description); }
         }
     }

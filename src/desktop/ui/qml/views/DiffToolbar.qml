@@ -7,6 +7,9 @@ Rectangle {
     id: toolbarRoot
     readonly property FluxTheme theme: Theme
 
+    property Item dockHost: null
+    readonly property bool compact: width < 1040
+    readonly property bool narrow: width < 730
     property var diffViewer: null
     property bool showBackButton: false
     property bool isMarkdown: false
@@ -63,7 +66,9 @@ Rectangle {
                 animDuration: 110
                 iconName: segRoot.codeIconName
                 iconColor: textColor
-                text: segRoot.codeLabel
+                text: toolbarRoot.narrow ? "" : segRoot.codeLabel
+                tooltipText: segRoot.codeLabel
+                Accessible.name: tooltipText
                 onClicked: segRoot.codeClicked()
             }
 
@@ -81,7 +86,9 @@ Rectangle {
                 animDuration: 110
                 iconName: segRoot.previewIconName
                 iconColor: textColor
-                text: segRoot.previewLabel
+                text: toolbarRoot.narrow ? "" : segRoot.previewLabel
+                tooltipText: segRoot.previewLabel
+                Accessible.name: tooltipText
                 onClicked: segRoot.previewClicked()
             }
         }
@@ -111,7 +118,9 @@ Rectangle {
         iconName: vmBtn.modeIconName
         iconSize: 13
         iconColor: vmBtn.textColor
-        text: vmBtn.modeLabel
+        text: toolbarRoot.narrow ? "" : vmBtn.modeLabel
+        tooltipText: vmBtn.modeLabel
+        Accessible.name: tooltipText
         onClicked: {
             if (toolbarRoot.diffViewer) toolbarRoot.diffViewer.setViewMode(vmBtn.modeId);
         }
@@ -119,11 +128,17 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        spacing: 8
+        anchors.leftMargin: toolbarRoot.narrow ? 6 : 14
+        anchors.rightMargin: anchors.leftMargin
+        spacing: toolbarRoot.narrow ? 4 : 8
 
-        // Back Button (shown when diff view replaces the graph in GitKraken mode)
+        FluxDockGrip {
+            dockHost: toolbarRoot.dockHost
+            panelId: "diff"
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 26
+        }
+
         FluxActionButton {
             visible: toolbarRoot.showBackButton
             Layout.preferredHeight: 30
@@ -136,7 +151,10 @@ Rectangle {
             iconName: "back"
             iconColor: toolbarRoot.theme.borderFocus
             iconSize: 15
-            text: qsTr("Back to graph")
+            text: toolbarRoot.compact ? "" : toolbarRoot.dockHost && toolbarRoot.dockHost.diffHasOwnPane
+                ? tooltipText : qsTr("Back to graph")
+            tooltipText: qsTr("Close diff")
+            Accessible.name: tooltipText
             fontBold: true
             onClicked: toolbarRoot.backRequested()
         }
@@ -154,12 +172,12 @@ Rectangle {
             font.pixelSize: 13
             elide: Text.ElideMiddle
             Layout.fillWidth: true
-            Layout.minimumWidth: 80
+            Layout.minimumWidth: toolbarRoot.narrow ? 0 : 80
         }
 
         // Loading indicator badge during async file switch
         Rectangle {
-            visible: Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isLoading)
+            visible: !toolbarRoot.compact && Boolean(toolbarRoot.diffViewer && toolbarRoot.diffViewer.isLoading)
             Layout.preferredHeight: 22
             implicitWidth: loadingBadgeRow.implicitWidth + 14
             radius: toolbarRoot.theme.radiusXs
@@ -191,7 +209,7 @@ Rectangle {
 
         // Type Badge
         Rectangle {
-            visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty)
+            visible: !toolbarRoot.compact && Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty)
             Layout.preferredHeight: 22
             implicitWidth: typeText.implicitWidth + 14
             radius: toolbarRoot.theme.radiusXs
@@ -222,7 +240,7 @@ Rectangle {
 
         // Format Badge for new/deleted/renamed binary files
         Rectangle {
-            visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && toolbarRoot.diffViewer.isBinary &&
+            visible: !toolbarRoot.compact && Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && toolbarRoot.diffViewer.isBinary &&
                      (toolbarRoot.diffViewer.isNewFile || toolbarRoot.diffViewer.isDeletedFile || toolbarRoot.diffViewer.isRenamed) &&
                      toolbarRoot.diffViewer.formatBadge && toolbarRoot.diffViewer.formatBadge.length > 0)
             Layout.preferredHeight: 22
@@ -243,7 +261,7 @@ Rectangle {
 
         // Language Badge
         Rectangle {
-            visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && toolbarRoot.diffViewer.languageName && toolbarRoot.diffViewer.languageName.length > 0)
+            visible: !toolbarRoot.compact && Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && toolbarRoot.diffViewer.languageName && toolbarRoot.diffViewer.languageName.length > 0)
             Layout.preferredHeight: 22
             implicitWidth: langRow.implicitWidth + 14
             radius: toolbarRoot.theme.radiusXs
@@ -305,7 +323,9 @@ Rectangle {
             iconColor: toolbarRoot.theme.borderFocus
             textColor: isFull ? toolbarRoot.theme.infoText : toolbarRoot.theme.textPrimary
             fontBold: isFull
-            text: (!toolbarRoot.diffViewer ? qsTr("Context") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
+            text: toolbarRoot.narrow ? "" : tooltipText
+            Accessible.name: tooltipText
+            tooltipText: (!toolbarRoot.diffViewer ? qsTr("Context") : (isFull ? qsTr("Full file") : qsTr("Context: %1").arg(toolbarRoot.diffViewer.contextLines)))
             onClicked: contextMenu.toggle()
 
             FluxMenu {
@@ -370,7 +390,9 @@ Rectangle {
             fontBold: toolbarRoot.effectiveWrap
             iconName: "wrap"
             iconColor: textColor
-            text: qsTr("Wrap")
+            text: toolbarRoot.narrow ? "" : qsTr("Wrap")
+            tooltipText: qsTr("Wrap")
+            Accessible.name: tooltipText
             onClicked: toolbarRoot.toggleWrapRequested()
         }
 
@@ -398,7 +420,7 @@ Rectangle {
 
         // Additions / Deletions stats
         RowLayout {
-            visible: Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
+            visible: !toolbarRoot.narrow && Boolean(toolbarRoot.diffViewer && !toolbarRoot.diffViewer.isEmpty && !toolbarRoot.diffViewer.isBinary)
             spacing: 6
 
             Text {

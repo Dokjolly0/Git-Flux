@@ -7,6 +7,10 @@ Item {
     property string destination: ""
     property rect preview
     property bool inspectorLeft: false
+    property bool diffOpen: false
+    readonly property bool review: panel === "diff" || (panel === "graph" && diffOpen)
+    readonly property bool tool: panel === "staging" || panel === "operations"
+    readonly property bool columns: panel === "inspector" || (panel === "graph" && !diffOpen)
     signal cancelled()
 
     visible: panel !== ""
@@ -19,7 +23,17 @@ Item {
     // The preview is the actual future panel frame. Larger hit areas make narrow targets easy to reach.
     function targetAt(point) {
         if (!contains(point)) return "";
-        if (panel === "inspector") return point.x < width / 2 ? "left" : "right";
+        const left = point.x < width / 2;
+        if (columns && panel === "graph") return left ? "beforeInspector" : "afterInspector";
+        if (columns) return left ? "left" : "right";
+        if (tool) return left === inspectorLeft ? "tabs" : "opposite";
+        if (review) {
+            if (point.y < height / 4) return "top";
+            if (point.y >= height * 3 / 4) return "bottom";
+            if (point.x < width / 3) return "left";
+            if (point.x >= width * 2 / 3) return "right";
+            return "tabs";
+        }
         if (point.y < height / 4) return "top";
         if (point.y >= height * 3 / 4) return "bottom";
         const inSide = inspectorLeft ? point.x < width / 3 : point.x >= width * 2 / 3;
@@ -64,32 +78,40 @@ Item {
     }
 
     Zone {
-        visible: overlay.panel === "inspector"
-        key: "left"
-        label: qsTr("Left")
-        x: (parent.width / 2 - width) / 2
+        visible: overlay.columns || overlay.tool || overlay.review
+        key: overlay.tool ? (overlay.inspectorLeft ? "tabs" : "opposite")
+            : overlay.columns && overlay.panel === "graph" ? "beforeInspector" : "left"
+        label: overlay.tool ? (overlay.inspectorLeft ? qsTr("Tab with details") : qsTr("Opposite column")) : qsTr("Left")
+        x: parent.width / (overlay.review ? 6 : 4) - width / 2
         anchors.verticalCenter: parent.verticalCenter
     }
     Zone {
-        visible: overlay.panel === "inspector"
-        key: "right"
-        label: qsTr("Right")
-        x: (parent.width * 1.5 - width) / 2
+        visible: overlay.columns || overlay.tool || overlay.review
+        key: overlay.tool ? (overlay.inspectorLeft ? "opposite" : "tabs")
+            : overlay.columns && overlay.panel === "graph" ? "afterInspector" : "right"
+        label: overlay.tool ? (overlay.inspectorLeft ? qsTr("Opposite column") : qsTr("Tab with details")) : qsTr("Right")
+        x: parent.width * (overlay.review ? 5 / 6 : 0.75) - width / 2
         anchors.verticalCenter: parent.verticalCenter
     }
     Zone {
-        visible: overlay.panel === "terminal"
+        visible: overlay.panel === "terminal" || overlay.review
         key: "top"
-        label: qsTr("Top · full width")
+        label: overlay.review ? qsTr("Above") : qsTr("Top · full width")
         y: parent.height / 8 - height / 2
         anchors.horizontalCenter: parent.horizontalCenter
     }
     Zone {
-        visible: overlay.panel === "terminal"
+        visible: overlay.panel === "terminal" || overlay.review
         key: "bottom"
-        label: qsTr("Bottom · full width")
+        label: overlay.review ? qsTr("Below") : qsTr("Bottom · full width")
         y: parent.height * 7 / 8 - height / 2
         anchors.horizontalCenter: parent.horizontalCenter
+    }
+    Zone {
+        visible: overlay.review
+        key: "tabs"
+        label: qsTr("History and diff tabs")
+        anchors.centerIn: parent
     }
     Zone {
         visible: overlay.panel === "terminal"
