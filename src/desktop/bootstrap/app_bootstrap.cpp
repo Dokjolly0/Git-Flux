@@ -2,6 +2,7 @@
 #include "desktop/viewmodels/terminal_startup.hpp"
 #include "desktop/services/qt_path.hpp"
 
+#include "desktop/qml/context_action_registry.hpp"
 #include "desktop/qml/flux_shortcut_catalog.hpp"
 #include "desktop/qml/native_qml_types.hpp"
 #include "desktop/theme/flux_icon_provider.hpp"
@@ -418,6 +419,10 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("gfTheme"), m_themeManager.get());
         rootCtx->setContextProperty(QStringLiteral("gfClipboard"), m_clipboardBridge.get());
         rootCtx->setContextProperty(QStringLiteral("gfMonoFont"), resolveMonospaceFontFamily());
+
+        const int contextActionsId = qmlTypeId("GitFlux.Native", 1, 0, "ContextActions");
+        if (auto* contextActions = engine.singletonInstance<ContextActionRegistry*>(contextActionsId))
+            contextActions->setStore(m_settingsStore.get());
 
         // Keyboard shortcuts follow the user's customizations, stored with the other settings. Linked before any
         // QML is loaded so the first bindings already see them.

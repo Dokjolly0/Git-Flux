@@ -9,7 +9,15 @@ FluxMenu {
     property var definitions: ({})
     property var rendered: []
     property string confirming: ""
+    property bool editAfterClose: false
     readonly property bool acceptsTarget: !visible && !confirmation.visible && confirming === ""
+
+    onClosed: {
+        if (editAfterClose) {
+            editAfterClose = false;
+            ContextActions.requestEditor(contextId);
+        }
+    }
 
     onCurrentTargetChanged: {
         if (capturedTarget !== currentTarget) {
@@ -78,10 +86,34 @@ FluxMenu {
         }
         rendered = [];
         const rows = usableRows(ContextActions.layout(contextId));
-        if (!rows.length) return;
         populate(root, rows, true);
+        if (rows.length) populate(root, [{kind: "separator"}], true);
+        const edit = customizeComponent.createObject(root.contentItem);
+        addItem(edit);
+        rendered.push({item: edit});
         if (x === undefined) popup();
         else popup(x, y);
+    }
+
+    Connections {
+        target: ContextActions
+        function onLayoutsChanged() { root.close(); }
+    }
+
+    Component {
+        id: customizeComponent
+        FluxMenuItem {
+            objectName: "customizeContextMenu"
+            text: qsTr("Customize this menu…")
+            iconName: "settings"
+            onTriggered: {
+                if (!root.visible) ContextActions.requestEditor(root.contextId);
+                else {
+                    root.editAfterClose = true;
+                    root.close();
+                }
+            }
+        }
     }
 
     Component { id: submenuComponent; FluxMenu {} }

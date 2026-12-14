@@ -384,6 +384,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/qml/commit_graph_routes_item.cpp
             src/desktop/qml/flux_icon_catalog.cpp
             src/desktop/qml/context_action_registry.cpp
+            src/desktop/qml/context_menu_preferences.cpp
             src/desktop/qml/flux_shortcut_catalog.cpp
             src/desktop/qml/native_qml_types.cpp
             src/desktop/qml/ui_utils.cpp
@@ -526,6 +527,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxIconButton.qml
             src/desktop/ui/qml/views/FluxSegmentedControl.qml
             src/desktop/ui/qml/views/SettingsModal.qml
+            src/desktop/ui/qml/views/SettingsContextMenusPage.qml
             src/desktop/ui/qml/views/SettingsNavItem.qml
             src/desktop/ui/qml/views/SettingsSection.qml
             src/desktop/ui/qml/views/SettingsRow.qml

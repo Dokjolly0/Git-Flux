@@ -129,7 +129,7 @@ namespace gf::desktop
             && context == QLatin1String(names[static_cast<std::size_t>(row->context)]);
     }
 
-    QVariantList ContextActionRegistry::layout(const QString& context) const
+    QVariantList ContextActionRegistry::defaultLayout(const QString& context) const
     {
         if (context == QLatin1String("commit"))
         {
@@ -157,5 +157,9 @@ namespace gf::desktop
             return rows({"repository.open", "repository.reconnect", "", "repository.fileManager", "repository.terminal",
                          "repository.copyPath", "", "repository.rename", "repository.addToGroup", "repository.remove"});
         return {};
+    }
+    void ContextActionRegistry::requestEditor(const QString& context)
+    {
+        if (contexts().contains(context)) emit editorRequested(context);
     }
 } // namespace gf::desktop

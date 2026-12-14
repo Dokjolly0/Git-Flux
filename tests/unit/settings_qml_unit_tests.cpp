@@ -182,7 +182,7 @@ TEST_CASE("SettingsModal loads with every settings page", "[unit][settings][qml]
          {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))}}));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("currentArea").toInt() == 0);
-    CHECK(modal->property("areas").toList().size() == 6);
+    CHECK(modal->property("areas").toList().size() == 7);
 }
 
 TEST_CASE("Settings Terminal page turns history saving off and changes the limit", "[unit][settings][qml]")

@@ -2547,6 +2547,7 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+72"/>
+        <location filename="../qml/context_menu_preferences.cpp" line="+73"/>
         <source>Reset current branch to this commit</source>
         <translation>Reset branch corrente a questo commit</translation>
     </message>
@@ -5273,7 +5274,12 @@ Autore: %1</translation>
 <context>
     <name>FluxContextMenu</name>
     <message>
-        <location filename="../ui/qml/views/FluxContextMenu.qml" line="+106"/>
+        <location filename="../ui/qml/views/FluxContextMenu.qml" line="+99"/>
+        <source>Customize this menu…</source>
+        <translation>Personalizza questo menu…</translation>
+    </message>
+    <message>
+        <location line="+25"/>
         <source>Apply this change to the selected target?</source>
         <translation>Applicare questa modifica all’elemento selezionato?</translation>
     </message>
@@ -9257,6 +9263,213 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsContextMenusPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsContextMenusPage.qml" line="+21"/>
+        <source>Commit</source>
+        <translation>Commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Branches and tags</source>
+        <translation>Branch e tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Working tree</source>
+        <translation>Working tree</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stash</source>
+        <translation>Stash</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repositories</source>
+        <translation>Repository</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Main menu</source>
+        <translation>Menu principale</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Separator</source>
+        <translation>Separatore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reset current branch to this commit</source>
+        <translation>Riporta il branch corrente a questo commit</translation>
+    </message>
+    <message>
+        <location line="+51"/>
+        <location line="+41"/>
+        <location line="+223"/>
+        <source>Could not save this menu.</source>
+        <translation>Impossibile salvare questo menu.</translation>
+    </message>
+    <message>
+        <location line="-255"/>
+        <source>Context menus</source>
+        <translation>Menu contestuali</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Save menu</source>
+        <translation>Salva menu</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Menu saved.</source>
+        <translation>Menu salvato.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Reset menu</source>
+        <translation>Ripristina menu</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Menu reset.</source>
+        <translation>Menu ripristinato.</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>Submenu name</source>
+        <translation>Nome del sottomenu</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Move to menu</source>
+        <translation>Sposta nel menu</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Move up</source>
+        <translation>Sposta in alto</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Move down</source>
+        <translation>Sposta in basso</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Remove menu item</source>
+        <translation>Rimuovi voce</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Available actions</source>
+        <translation>Azioni disponibili</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>All actions are in the menu</source>
+        <translation>Tutte le azioni sono già nel menu</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Add action</source>
+        <translation>Aggiungi azione</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Add separator</source>
+        <translation>Aggiungi separatore</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Add submenu</source>
+        <translation>Aggiungi sottomenu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>New submenu</source>
+        <translation>Nuovo sottomenu</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>No actions visible</source>
+        <translation>Nessuna azione visibile</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Import menus…</source>
+        <translation>Importa menu…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Export menus…</source>
+        <translation>Esporta menu…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+33"/>
+        <source>Reset all menus</source>
+        <translation>Ripristina tutti i menu</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <source>Import menu configuration</source>
+        <translation>Importa la configurazione dei menu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+13"/>
+        <source>JSON files (*.json)</source>
+        <translation>File JSON (*.json)</translation>
+    </message>
+    <message>
+        <location line="-9"/>
+        <source>Menus imported.</source>
+        <translation>Menu importati.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not import this menu configuration.</source>
+        <translation>Impossibile importare la configurazione dei menu.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Export menu configuration</source>
+        <translation>Esporta la configurazione dei menu</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Menus exported.</source>
+        <translation>Menu esportati.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Could not export the menu configuration.</source>
+        <translation>Impossibile esportare la configurazione dei menu.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Restore the default order and visibility in every context menu?</source>
+        <translation>Ripristinare l’ordine e la visibilità predefiniti di tutti i menu contestuali?</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>All menus reset.</source>
+        <translation>Tutti i menu sono stati ripristinati.</translation>
+    </message>
+</context>
+<context>
     <name>SettingsGeneralPage</name>
     <message>
         <location filename="../ui/qml/views/SettingsGeneralPage.qml" line="+21"/>
@@ -9327,7 +9540,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+21"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+22"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -9352,18 +9565,23 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Plugin</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+1"/>
+        <source>Context menus</source>
+        <translation>Menu contestuali</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <location line="+11"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+126"/>
+        <location line="+132"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-149"/>
+        <location line="-161"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>

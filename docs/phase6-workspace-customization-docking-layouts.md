@@ -1,6 +1,6 @@
 # Git Flux — Specifica e stato di avanzamento Fase 6 (Advanced Workspace Customization & Docking Layouts)
 
-> **Stato** — In corso. Task 6.1–6.3 completati
+> **Stato** — In corso. Task 6.1–6.4 completati
 >
 > **Roadmap** — [Phase 6](../README.md)
 >
@@ -18,7 +18,7 @@ mantengono un unico stato Git anche quando due workspace li presentano con layou
 | **6.1** | Docking Layout Engine | Modello ad albero, aree di aggancio, trascinamento, ridimensionamento e schede nella finestra principale | Completato |
 | **6.2** | Workspace Layout Persistence & Presets | Ripristino versionato, preset e configurazione indipendente per workspace | Completato |
 | **6.3** | Unified Action Registry | Catalogo e attivazione delle azioni tramite identificativi stabili | Completato |
-| **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Da iniziare |
+| **6.4** | Context Menu Customization | Editor con anteprima, visibilità, ordine, separatori e sottomenu | Completato |
 | **6.5** | Integrazione e verifica | Accessibilità, traduzioni, prestazioni e regressioni sulle tre piattaforme | Avviata con i test del 6.1 |
 
 ## 2. Task 6.1 — Docking Layout Engine
@@ -138,13 +138,18 @@ il cambio di repository con conferma aperta e la risoluzione dello stash. [Regis
 
 ## 5. Task 6.4 — Context Menu Customization
 
-In Impostazioni aggiungere un editor per commit, branch, WIP, stash, file e repository. Mostrare l'anteprima,
-consentire di nascondere e riordinare voci, gestire separatori e sottomenu, ripristinare un menu o tutti i menu
-e importare/esportare una configurazione versionata. Rendere raggiungibile l'editor anche con un menu vuoto.
+In **Impostazioni → Menu contestuali** si possono nascondere e riordinare le azioni, aggiungere separatori,
+creare sottomenu e spostare le voci tra il menu principale e i suoi sottomenu. L'anteprima mostra il risultato
+prima del salvataggio. **Personalizza questo menu…** rimane disponibile anche quando tutte le azioni sono nascoste.
 
-Salvare inizialmente le personalizzazioni globali in `app_settings` tramite ID e ordine. Ignorare azioni sconosciute,
-eliminare duplicati e separatori superflui e mantenere le scorciatoie indipendenti dalla visibilità nel menu.
-La configurazione non contiene comandi shell.
+La configurazione globale è salvata in `app_settings` come JSON versionato. L'importazione convalida i contesti e
+gli ID ammessi e rimuove duplicati, separatori superflui e sottomenu vuoti. I sottomenu hanno un livello. Si può
+importare o esportare l'intera configurazione, ripristinare il menu selezionato o ripristinarli tutti. Le
+scorciatoie e le conferme continuano a usare i controlli dell'applicazione.
+
+I test coprono la persistenza dopo la riapertura, il passaggio da file a modello, le versioni incompatibili,
+l'apertura da un menu vuoto e l'effetto sul menu reale. [Editor](../src/desktop/ui/qml/views/SettingsContextMenusPage.qml),
+[configurazione](../src/desktop/qml/context_menu_preferences.cpp), [test](../tests/unit/context_action_registry_tests.cpp).
 
 ## 6. Task 6.5 — Verifica e criteri di completamento
 
@@ -154,6 +159,6 @@ La configurazione non contiene comandi shell.
 - [x] Staging fissato e affiancamento di cronologia e diff. Verifica del cambio di repository e degli esiti delle
       operazioni con la finestra reale.
 - [x] Test SQLite su due workspace con repository in comune, cambio rapido, sessioni precedenti e dati corrotti.
-- [ ] Test del registro e dell'editor con cambio repository a menu aperto, permessi, conferme e ripristino.
+- [x] Test del registro e dell'editor con cambio repository a menu aperto, permessi, conferme e ripristino.
 - [ ] Tema chiaro e scuro, italiano e inglese, tastiera, HiDPI, dimensione minima e avvio headless.
 - [ ] Suite core e desktop su Linux, Windows e macOS. Verificare memoria, tempo di apertura e reattività del grafo.

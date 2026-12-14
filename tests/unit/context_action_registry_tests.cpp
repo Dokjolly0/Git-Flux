@@ -5,6 +5,7 @@
 #include "desktop/services/qt_path.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/qml_window_test_support.hpp"
+#include "support/fake_settings_store.hpp"
 #include "support/qt_test_app.hpp"
 
 #include <QQmlApplicationEngine>
@@ -98,4 +99,115 @@ TEST_CASE("Context menus dispatch the clicked file and cancel pending changes on
     REQUIRE(gf::tests::waitUntil([&] { return !confirmation->property("visible").toBool(); }));
     REQUIRE(QMetaObject::invokeMethod(changed, "invoke", Q_ARG(QVariant, "file.history"), Q_ARG(QVariant, false)));
     CHECK(session.branchManager()->fileHistoryPath().isEmpty());
+}
+
+TEST_CASE("Custom menus normalize stable ids and round trip through storage and a JSON file",
+          "[desktop][context-actions][settings]")
+{
+    using gf::desktop::ContextActionRegistry;
+    gf::tests::FakeSettingsStore store;
+    ContextActionRegistry registry;
+    registry.setStore(&store);
+    const auto item = [](const char* id, const bool hidden = false) -> QVariantMap {
+        return {{"kind", "action"}, {"id", QString::fromLatin1(id)}, {"hidden", hidden}};
+    };
+    const QVariantMap separator{{"kind", "separator"}};
+    const QVariantMap submenu{{"kind", "submenu"}, {"title", "Review"},
+        {"children", QVariantList{item("commit.cherryPick"), item("commit.copySha"),
+            item("repository.remove"), QVariantMap{{"kind", "submenu"}, {"children", QVariantList{item("commit.checkout")}}}}}};
+    const QVariantList configured{separator, item("commit.copySha", true), separator, separator,
+        item("anything.shell"), submenu, item("commit.revert"), separator};
+    REQUIRE(registry.saveLayout("commit", configured));
+    CHECK(registry.editorLayout("commit").size() == 4);
+    const auto effective = registry.layout("commit");
+    REQUIRE(effective.size() == 2);
+    CHECK(effective.front().toMap().value("title") == "Review");
+    const auto children = effective.front().toMap().value("children").toList();
+    REQUIRE(children.size() == 1);
+    CHECK(children.front().toMap().value("id") == "commit.cherryPick");
+    CHECK(effective.back().toMap().value("id") == "commit.revert");
+    REQUIRE(registry.saveLayout("file", {}));
+    CHECK(registry.layout("file").isEmpty());
+
+    ContextActionRegistry reopened;
+    reopened.setStore(&store);
+    CHECK(reopened.layout("commit") == effective);
+    CHECK(reopened.layout("file").isEmpty());
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const auto jsonFile = QUrl::fromLocalFile(directory.filePath("menus.json"));
+    REQUIRE(registry.exportFile(jsonFile));
+    REQUIRE(reopened.resetAll());
+    CHECK_FALSE(reopened.layout("file").isEmpty());
+    REQUIRE(reopened.importFile(jsonFile));
+    CHECK(reopened.layout("file").isEmpty());
+    REQUIRE(reopened.resetLayout("file"));
+    CHECK(reopened.layout("file").size() == 2);
+    CHECK(reopened.layout("commit") == effective);
+
+    gf::tests::writeTextFile(jsonFile.toLocalFile(), R"({"version":99,"menus":{"file":[]}})");
+    CHECK_FALSE(reopened.importFile(jsonFile));
+    CHECK(reopened.layout("commit") == effective);
+}
+
+TEST_CASE("An empty context menu can open its editor and changes update the actual menu",
+          "[desktop][qml][context-actions]")
+{
+    gf::tests::ensureQtApp();
+    QTemporaryDir repo;
+    REQUIRE(repo.isValid());
+    gf::tests::runGit(repo.path(), {"init", "-b", "main"});
+    gf::desktop::AppBootstrap app(":memory:");
+    app.initialize();
+    QQmlApplicationEngine engine;
+    app.registerWithQml(engine);
+    engine.load(QUrl::fromLocalFile(gf::desktop::pathToQString(gf::tests::mainQmlPath())));
+    REQUIRE_FALSE(engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().front());
+    REQUIRE(window);
+    auto& session = app.workspaceSessionViewModel();
+    session.openRepository("repo", "Repo", repo.path());
+    window->setProperty("currentView", "session");
+    window->show();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+    REQUIRE(session.waitForIdle());
+    auto* menuOwner = gf::tests::findItemByType(window->contentItem(), "CommitGraphMenus");
+    REQUIRE(menuOwner);
+    auto* menu = menuOwner->findChild<QObject*>("fileActionMenu");
+    REQUIRE(menu);
+    auto* registry = engine.singletonInstance<gf::desktop::ContextActionRegistry*>(
+        qmlTypeId("GitFlux.Native", 1, 0, "ContextActions"));
+    REQUIRE(registry);
+    REQUIRE(registry->saveLayout("file", {}));
+    REQUIRE(QMetaObject::invokeMethod(menuOwner, "openChangedFileMenu", Q_ARG(QVariant, "tracked.txt")));
+    REQUIRE(gf::tests::waitUntil([&] { return menu->property("opened").toBool(); }));
+    CHECK(menu->property("count").toInt() == 1);
+    auto* customize = menu->findChild<QQuickItem*>("customizeContextMenu");
+    REQUIRE(customize);
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Return);
+    QQuickItem* page = nullptr;
+    REQUIRE(gf::tests::waitUntil([&] {
+        page = gf::tests::findItemByName(window->contentItem(), QStringLiteral("settingsContextMenusPage"));
+        return page && page->isVisible();
+    }));
+    CHECK(page->property("contextId").toString() == "file");
+    REQUIRE(page->setProperty("rows", QVariantList{
+        QVariantMap{{"kind", "action"}, {"id", "file.copyPath"}},
+        QVariantMap{{"kind", "action"}, {"id", "file.history"}, {"hidden", true}}}));
+    REQUIRE(page->setProperty("dirty", true));
+    auto* save = gf::tests::findItemByName(page, QStringLiteral("saveContextMenu"));
+    REQUIRE(save);
+    save->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE(gf::tests::waitUntil([&] { return !page->property("dirty").toBool(); }));
+    auto* settings = window->findChild<QObject*>("settingsModal");
+    REQUIRE(settings);
+    REQUIRE(QMetaObject::invokeMethod(settings, "close"));
+    REQUIRE(gf::tests::waitUntil([&] { return !settings->property("visible").toBool(); }));
+    REQUIRE(QMetaObject::invokeMethod(menuOwner, "openChangedFileMenu", Q_ARG(QVariant, "tracked.txt")));
+    REQUIRE(gf::tests::waitUntil([&] { return menu->property("opened").toBool(); }));
+    CHECK(menu->property("count").toInt() == 3); // copy path, separator, customize
+    CHECK(menu->findChild<QObject*>("contextAction_file.copyPath"));
+    CHECK_FALSE(menu->findChild<QObject*>("contextAction_file.history"));
 }

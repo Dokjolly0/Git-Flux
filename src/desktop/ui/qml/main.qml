@@ -192,6 +192,11 @@ ApplicationWindow {
         pluginsVm: appWindow.pluginsVmRef
     }
 
+    Connections {
+        target: ContextActions
+        function onEditorRequested(context) { settingsModal.openContextMenu(context); }
+    }
+
     // Read-only list of the current keyboard shortcuts; "Customize..." opens their Settings area
     ShortcutCheatSheet {
         id: shortcutCheatSheet

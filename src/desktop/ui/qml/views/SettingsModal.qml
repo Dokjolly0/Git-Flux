@@ -16,6 +16,7 @@ Dialog {
     property var settingsVm: null
     property var pluginsVm: null
     property int currentArea: 0
+    property string requestedMenuContext: "commit"
 
     readonly property var areas: [
         { id: "general", iconName: "settings", title: qsTr("General") },
@@ -23,7 +24,8 @@ Dialog {
         { id: "commits", iconName: "commit", title: qsTr("Commits") },
         { id: "terminal", iconName: "terminal", title: qsTr("Terminal") },
         { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
-        { id: "plugins", iconName: "grid", title: qsTr("Plugins") }
+        { id: "plugins", iconName: "grid", title: qsTr("Plugins") },
+        { id: "context-menus", iconName: "list", title: qsTr("Context menus") }
     ]
 
     // Opens the modal on an area ("general", "appearance", "commits", "terminal", "shortcuts", "plugins")
@@ -31,6 +33,11 @@ Dialog {
         const index = root.areas.findIndex(function (area) { return area.id === areaId; });
         if (index >= 0) root.currentArea = index;
         root.open();
+    }
+
+    function openContextMenu(context) {
+        requestedMenuContext = context;
+        openArea("context-menus");
     }
 
     title: qsTr("Settings")
@@ -76,6 +83,11 @@ Dialog {
     Component {
         id: pluginsPageComponent
         SettingsPluginsPage { pluginsVm: root.pluginsVm }
+    }
+
+    Component {
+        id: contextMenusPageComponent
+        SettingsContextMenusPage { requestedContext: root.requestedMenuContext }
     }
 
     contentItem: Loader {
@@ -153,6 +165,7 @@ Dialog {
                                 case "terminal": return terminalPageComponent;
                                 case "shortcuts": return shortcutsPageComponent;
                                 case "plugins": return pluginsPageComponent;
+                                case "context-menus": return contextMenusPageComponent;
                                 default: return generalPageComponent;
                                 }
                             }
