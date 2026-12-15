@@ -89,7 +89,7 @@ namespace gf::ai::bl
 
     bo::EvidencePack EvidenceSelector::select(std::vector<bo::ChangedFile> files,
                                               const std::vector<std::vector<bo::EvidenceExcerpt>>& candidates,
-                                              const std::size_t budgetTokens)
+                                              const std::size_t budgetTokens, const std::vector<bo::ExcerptRef>& pinned)
     {
         bo::EvidencePack pack;
         pack.budgetTokens = budgetTokens;
@@ -110,6 +110,34 @@ namespace gf::ai::bl
             pack.coverage.candidateExcerpts += candidates[i].size();
         }
 
+        const auto isSelected = [&selected](const std::size_t file, const bo::EvidenceExcerpt& excerpt)
+        {
+            return std::ranges::find(selected[file], &excerpt) != selected[file].end();
+        };
+        // Keeps `excerpt` of file `i` if it fits; true when it was kept
+        const auto take = [&](const std::size_t i, const bo::EvidenceExcerpt& excerpt)
+        {
+            const bool first = selected[i].empty();
+            const std::string piece = (first ? files[i].displayPath : std::string("--")) + "\n" + excerpt.text + "\n";
+            const std::size_t size = TokenEstimator::estimate(piece);
+            if (size > left) return false;
+            left -= size;
+            if (first) fileOrder.push_back(i);
+            selected[i].push_back(&excerpt);
+            return true;
+        };
+
+        // The user's choices first
+        for (const auto& ref : pinned)
+        {
+            for (std::size_t i = 0; i < candidates.size() && i < files.size(); ++i)
+            {
+                if (files[i].kind != bo::EvidencePathKind::Evidence || files[i].displayPath != ref.path) continue;
+                const auto it = std::ranges::find_if(candidates[i], [&ref](const auto& e) { return e.id == ref.id; });
+                if (it != candidates[i].end() && !isSelected(i, *it) && take(i, *it)) pack.pinned.push_back(ref);
+            }
+        }
+
         bool full = left <= 3;
         for (std::size_t round = 0; round < rounds && !full; ++round)
         {
@@ -117,22 +145,17 @@ namespace gf::ai::bl
             {
                 if (files[i].kind != bo::EvidencePathKind::Evidence || round >= candidates[i].size()) continue;
                 const auto& excerpt = candidates[i][round];
-                const bool first = selected[i].empty();
-                const std::string piece = (first ? files[i].displayPath : std::string("--")) + "\n" + excerpt.text + "\n";
-                const std::size_t size = TokenEstimator::estimate(piece);
-                if (size <= left)
-                {
-                    left -= size;
-                    if (first) fileOrder.push_back(i);
-                    selected[i].push_back(&excerpt);
-                }
+                if (!isSelected(i, excerpt)) take(i, excerpt);
                 full = left <= 3;
             }
         }
 
+        // Grouped by file in the order of the first selection; within a file, in diff order
         for (const std::size_t i : fileOrder)
         {
-            for (const auto* excerpt : selected[i]) pack.excerpts.push_back(*excerpt);
+            auto group = selected[i];
+            std::ranges::sort(group, [](const auto* a, const auto* b) { return a->id < b->id; });
+            for (const auto* excerpt : group) pack.excerpts.push_back(*excerpt);
         }
         pack.files = std::move(files);
 
@@ -142,6 +165,25 @@ namespace gf::ai::bl
         {
             pack.excerpts.pop_back();
             pack.estimatedTokens = TokenEstimator::estimate(pack.render());
+        }
+        std::erase_if(pack.pinned, [&pack](const bo::ExcerptRef& ref)
+        {
+            return std::ranges::none_of(pack.excerpts, [&](const auto& e)
+            {
+                return e.id == ref.id && pack.files[e.fileIndex].displayPath == ref.path;
+            });
+        });
+        for (std::size_t i = 0; i < candidates.size() && i < pack.files.size(); ++i)
+        {
+            if (pack.files[i].kind != bo::EvidencePathKind::Evidence) continue;
+            for (const auto& excerpt : candidates[i])
+            {
+                const bool kept = std::ranges::any_of(pack.excerpts, [&](const auto& e)
+                {
+                    return e.fileIndex == i && e.id == excerpt.id;
+                });
+                if (!kept) pack.omittedExcerpts.push_back(excerpt);
+            }
         }
 
         pack.coverage.selectedExcerpts = pack.excerpts.size();

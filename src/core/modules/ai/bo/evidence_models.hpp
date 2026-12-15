@@ -53,6 +53,16 @@ namespace gf::ai::bo
         auto operator<=>(const EvidenceExcerpt&) const = default;
     };
 
+    /// An excerpt the user asked to include: the file's display path and the excerpt id. Ids hold as long as the
+    /// change does not move (same fingerprint).
+    struct ExcerptRef
+    {
+        std::string path;
+        std::uint32_t id = 0;
+
+        auto operator<=>(const ExcerptRef&) const = default;
+    };
+
     /// What reached the model, for the "14 files staged, 6 with excerpts, 8 metadata only" indicator.
     struct EvidenceCoverage
     {
@@ -80,6 +90,10 @@ namespace gf::ai::bo
         std::string header;
         /// Selected excerpts grouped by file, files in the order of their first selected excerpt.
         std::vector<EvidenceExcerpt> excerpts;
+        /// Candidate excerpts left out for lack of space, in diff order: the user may include one.
+        std::vector<EvidenceExcerpt> omittedExcerpts;
+        /// Excerpts included at the user's request (a subset of `excerpts`).
+        std::vector<ExcerptRef> pinned;
         EvidenceCoverage coverage;
         std::size_t budgetTokens = 0;
         /// Estimate of render() (TokenEstimator), never above budgetTokens.
@@ -118,6 +132,8 @@ namespace gf::ai::bo
         std::string commit;
         /// Tokens for inventory and excerpts, without instructions, chat format or answer.
         std::size_t budgetTokens = 3072;
+        /// Excerpts to take first, within the budget (unknown ones are ignored).
+        std::vector<ExcerptRef> pinned{};
         EvidenceLimits limits{};
     };
 

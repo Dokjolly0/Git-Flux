@@ -2,7 +2,7 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione in corso: 7.1, 7.2a e 7.2b completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a) e [7.2b](#stato-di-72b)).
+> Implementazione in corso: 7.1 e 7.2 completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a), [7.2b](#stato-di-72b) e [7.2c](#stato-di-72c)).
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -412,6 +412,32 @@ selettore e servizio, anche su repository Git reali.
   nuova scansione. Una scansione fallita blocca senza eccezioni.
 
 Il pacchetto non contiene autori, email, URL dei remote, messaggi precedenti o altre bozze.
+
+### Stato di 7.2c
+
+- **Entrata.** Il pulsante **Anteprima del contesto AI** è nel riquadro di commit. Esiste solo ad AI
+  attiva e con il repository non in **Disattivata**, ed è abilitato solo con modifiche in staging.
+  `AiEvidencePreviewViewModel` chiede di nuovo `AiAccessPolicy` a ogni avvio e rifiuta senza
+  eseguire Git. Se l'AI si spegne, o il repository passa a **Disattivata**, il contenuto viene
+  scartato e il dialogo si chiude.
+- **Niente lavoro implicito.** Il ViewModel non esegue Git all'apertura del repository, al cambio di
+  scheda o al cambio di staging. Un cambio di stato del working tree segna solo l'anteprima come non
+  aggiornata. Il ricalcolo parte da **Aggiorna**. I test contano ogni comando Git e verificano zero
+  esecuzioni senza una richiesta dell'utente.
+- **Contenuto.** Indicatore di copertura (“3 file in staging, 1 con estratti, 1 solo metadati,
+  1 esclusi”), token stimati sul budget, file con tipo (estratti, solo metadati, escluso), estratti
+  nell'ordine del pacchetto, profilo di stile e stato dei segreti. Nella modalità **Solo locale** la
+  scansione non serve. Senza Gitleaks l'avviso dice che il contenuto non è stato controllato. Con
+  risultati compare **Invia comunque (falso positivo)**.
+- **Inclusione manuale.** Gli estratti esclusi per spazio restano visibili e si possono includere.
+  `EvidenceSelector` prende prima gli estratti fissati dall'utente, nell'ordine della scelta, poi
+  completa con la rotazione nel budget. Nello stesso file l'ordine resta quello del diff. Le
+  inclusioni che non esistono più o non entrano vengono scartate. Sui 18 commit annotati l'harness
+  resta a 29 fatti e 3.055 token reali al massimo.
+
+L'anteprima non invia nulla. `externalSendAllowed` riassume modalità, scansione, conferma e
+attualità del contenuto, ed è la condizione che 7.3 userà per offrire l'invio. Menu contestuali,
+scorciatoie e ricerca non hanno ancora azioni AI. Il filtro arriva con l'azione **Genera** di 7.3.
 
 ### Criterio di verifica del task 7.2a
 

@@ -1,0 +1,452 @@
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
+
+#include "core/modules/ai/bl/ai_access_policy.hpp"
+#include "core/modules/ai/bl/commit_style_service.hpp"
+#include "core/modules/ai/bl/evidence_secret_gate.hpp"
+#include "core/modules/ai/bl/staged_evidence_service.hpp"
+#include "core/modules/ai/bo/ai_repository_mode.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/services/qt_path.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+
+#include <QMetaObject>
+#include <QPointer>
+
+#include <algorithm>
+#include <expected>
+#include <utility>
+
+namespace gf::desktop
+{
+    struct AiEvidencePreviewViewModel::BuildResult
+    {
+        std::uint64_t generation = 0;
+        std::expected<ai::bo::EvidencePack, ai::bo::EvidenceError> pack;
+        ai::bo::CommitStyleProfile style;
+        ai::bo::SecretCheck secretCheck;
+    };
+
+    namespace
+    {
+        QString kindCode(const ai::bo::EvidencePathKind kind)
+        {
+            switch (kind)
+            {
+            case ai::bo::EvidencePathKind::Evidence: return QStringLiteral("evidence");
+            case ai::bo::EvidencePathKind::MetadataOnly: return QStringLiteral("metadata");
+            case ai::bo::EvidencePathKind::Excluded: return QStringLiteral("excluded");
+            }
+            return {};
+        }
+
+        QString location(const ai::bo::EvidenceExcerpt& excerpt)
+        {
+            if (excerpt.addedLines > 0) return QStringLiteral("+%1").arg(excerpt.newLine);
+            return QStringLiteral("-%1").arg(excerpt.oldLine);
+        }
+
+        QVariantMap excerptRow(const ai::bo::EvidencePack& pack, const ai::bo::EvidenceExcerpt& excerpt, const bool pinned,
+                               const bool omitted)
+        {
+            QVariantMap row;
+            row[QStringLiteral("path")] = excerpt.fileIndex < pack.files.size()
+                ? QString::fromStdString(pack.files[excerpt.fileIndex].displayPath) : QString();
+            row[QStringLiteral("excerptId")] = static_cast<int>(excerpt.id);
+            row[QStringLiteral("location")] = location(excerpt);
+            row[QStringLiteral("text")] = QString::fromStdString(excerpt.text);
+            row[QStringLiteral("pinned")] = pinned;
+            row[QStringLiteral("omitted")] = omitted;
+            return row;
+        }
+
+        QString errorText(const ai::bo::EvidenceError& error)
+        {
+            using Kind = ai::bo::EvidenceError::Kind;
+            switch (error.kind)
+            {
+            case Kind::NothingStaged: return AiEvidencePreviewViewModel::tr("Nothing is staged: stage the changes to describe first.");
+            case Kind::UnresolvedConflicts: return AiEvidencePreviewViewModel::tr("Resolve the conflicts before asking for a commit message.");
+            case Kind::StagingChanged: return AiEvidencePreviewViewModel::tr("The staging changed while it was read. Refresh to try again.");
+            case Kind::Cancelled: return {};
+            case Kind::GitFailed: break;
+            }
+            return AiEvidencePreviewViewModel::tr("Git could not read the staged changes: %1").arg(translateCoreMessage(error.message));
+        }
+    } // namespace
+
+    AiEvidencePreviewViewModel::AiEvidencePreviewViewModel(git::ports::IGitCommandExecutor& git,
+                                                           const SettingsViewModel& settings,
+                                                           const plugins::bl::SecretScanService* scanner, QObject* parent)
+        : QObject(parent), m_git(git), m_settings(settings), m_scanner(scanner)
+    {
+        connect(&m_settings, &SettingsViewModel::aiEnabledChanged, this, [this]()
+        {
+            emit availabilityChanged();
+            onPreferencesChanged();
+        });
+        connect(&m_settings, &SettingsViewModel::aiPreferencesChanged, this, [this]()
+        {
+            emit availabilityChanged();
+            onPreferencesChanged();
+        });
+    }
+
+    AiEvidencePreviewViewModel::~AiEvidencePreviewViewModel()
+    {
+        stopWorker();
+    }
+
+    bool AiEvidencePreviewViewModel::aiEnabled() const
+    {
+        return m_settings.aiEnabled();
+    }
+
+    bool AiEvidencePreviewViewModel::isAvailableFor(const QString& repositoryId) const
+    {
+        return ai::bl::AiAccessPolicy::allows(m_settings.aiPreferences(), repositoryId.toStdString(),
+                                              ai::bl::AiCapability::LocalAnalysis);
+    }
+
+    bool AiEvidencePreviewViewModel::allowedNow(const int capability) const
+    {
+        return ai::bl::AiAccessPolicy::allows(m_settings.aiPreferences(), m_repositoryId.toStdString(),
+                                              static_cast<ai::bl::AiCapability>(capability));
+    }
+
+    bool AiEvidencePreviewViewModel::open(const QString& repositoryPath, const QString& repositoryId)
+    {
+        stopWorker();
+        clear();
+        m_pinned.clear();
+        m_repositoryPath = repositoryPath;
+        m_repositoryId = repositoryId;
+        if (repositoryPath.isEmpty() || !isAvailableFor(repositoryId))
+        {
+            m_errorMessage = tr("AI assistance is turned off for this repository.");
+            m_repositoryPath.clear();
+            emit stateChanged();
+            return false;
+        }
+        start();
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::refresh()
+    {
+        if (m_repositoryPath.isEmpty()) return;
+        if (!isAvailableFor(m_repositoryId))
+        {
+            close();
+            return;
+        }
+        start();
+    }
+
+    void AiEvidencePreviewViewModel::start()
+    {
+        stopWorker();
+        const auto mode = ai::bl::AiAccessPolicy::effectiveMode(m_settings.aiPreferences(), m_repositoryId.toStdString());
+        m_mode = mode ? QString::fromStdString(std::string(ai::bo::toCode(*mode))) : QString();
+        m_secretNeeded = allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend));
+        m_isBuilding = true;
+        m_stale = false;
+        m_errorMessage.clear();
+        emit stateChanged();
+
+        const std::uint64_t generation = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
+        ai::bo::EvidenceRequest request;
+        request.repository = qStringToPath(m_repositoryPath);
+        request.pinned = m_pinned;
+        const bool scan = m_secretNeeded;
+        QPointer<AiEvidencePreviewViewModel> self(this);
+        m_worker = std::jthread([this, self, request, scan, generation](const std::stop_token stopToken)
+        {
+            BuildResult result{.generation = generation,
+                               .pack = ai::bl::StagedEvidenceService(m_git).build(request, stopToken),
+                               .style = {},
+                               .secretCheck = {}};
+            if (result.pack && !stopToken.stop_requested())
+            {
+                std::vector<std::string> paths;
+                for (const auto& file : result.pack->files)
+                {
+                    if (file.kind != ai::bo::EvidencePathKind::Excluded) paths.push_back(file.path);
+                }
+                if (auto style = ai::bl::CommitStyleService(m_git).profile(request.repository, "HEAD", paths, stopToken))
+                {
+                    result.style = std::move(*style);
+                }
+                if (scan && !stopToken.stop_requested())
+                {
+                    result.secretCheck = ai::bl::EvidenceSecretGate(m_scanner).check(request.repository, *result.pack, {}, stopToken);
+                }
+            }
+            QMetaObject::invokeMethod(
+                self,
+                [self, result = std::move(result)]() mutable
+                {
+                    if (self) self->applyResult(std::move(result));
+                },
+                Qt::QueuedConnection);
+        });
+    }
+
+    void AiEvidencePreviewViewModel::applyResult(BuildResult result)
+    {
+        if (result.generation != m_generation.load(std::memory_order_acquire)) return;
+        m_isBuilding = false;
+        if (!isAvailableFor(m_repositoryId))
+        {
+            close();
+            return;
+        }
+        if (!result.pack)
+        {
+            m_pack.reset();
+            m_errorMessage = errorText(result.pack.error());
+            emit stateChanged();
+            return;
+        }
+        m_pack = std::move(*result.pack);
+        m_pinned = m_pack->pinned; // forget inclusions that no longer exist or fit
+        m_style = std::move(result.style);
+        m_secretCheck = std::move(result.secretCheck);
+        m_secretMessage = translateCoreMessage(m_secretCheck.message);
+        if (m_secretOverride && m_secretOverride->contentKey != m_secretCheck.contentKey) m_secretOverride.reset();
+        emit stateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::cancel()
+    {
+        if (!m_isBuilding) return;
+        stopWorker();
+        m_isBuilding = false;
+        emit stateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::close()
+    {
+        stopWorker();
+        clear();
+        m_pinned.clear();
+        m_repositoryPath.clear();
+        m_repositoryId.clear();
+        m_mode.clear();
+        emit stateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::markStale()
+    {
+        if (!m_pack || m_stale) return;
+        m_stale = true;
+        emit stateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::includeExcerpt(const QString& path, const int excerptId)
+    {
+        if (!m_pack || excerptId < 0) return;
+        const ai::bo::ExcerptRef ref{.path = path.toStdString(), .id = static_cast<std::uint32_t>(excerptId)};
+        std::erase(m_pinned, ref);
+        m_pinned.insert(m_pinned.begin(), ref); // the latest choice wins the space
+        start();
+    }
+
+    void AiEvidencePreviewViewModel::removeInclusion(const QString& path, const int excerptId)
+    {
+        if (!m_pack || excerptId < 0) return;
+        const auto removed = std::erase(m_pinned, ai::bo::ExcerptRef{.path = path.toStdString(),
+                                                                     .id = static_cast<std::uint32_t>(excerptId)});
+        if (removed > 0) start();
+    }
+
+    bool AiEvidencePreviewViewModel::acknowledgeSecrets()
+    {
+        if (!m_pack || m_stale || m_secretCheck.state != ai::bo::SecretCheck::State::Blocked) return false;
+        m_secretOverride = ai::bl::EvidenceSecretGate::acknowledge(m_secretCheck);
+        emit stateChanged();
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::onPreferencesChanged()
+    {
+        if (m_repositoryPath.isEmpty()) return;
+        if (!isAvailableFor(m_repositoryId))
+        {
+            close();
+            return;
+        }
+        // Local only <-> Send with confirmation: the secret check applies or not; build again on request
+        if (allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)) != m_secretNeeded) markStale();
+        const auto mode = ai::bl::AiAccessPolicy::effectiveMode(m_settings.aiPreferences(), m_repositoryId.toStdString());
+        const QString code = mode ? QString::fromStdString(std::string(ai::bo::toCode(*mode))) : QString();
+        if (code != m_mode)
+        {
+            m_mode = code;
+            emit stateChanged();
+        }
+    }
+
+    void AiEvidencePreviewViewModel::stopWorker()
+    {
+        m_generation.fetch_add(1, std::memory_order_acq_rel);
+        if (m_worker.joinable())
+        {
+            m_worker.request_stop();
+            m_worker.join();
+        }
+    }
+
+    void AiEvidencePreviewViewModel::clear()
+    {
+        m_isBuilding = false;
+        m_stale = false;
+        m_errorMessage.clear();
+        m_pack.reset();
+        m_style = {};
+        m_secretCheck = {};
+        m_secretNeeded = false;
+        m_secretMessage.clear();
+        m_secretOverride.reset();
+    }
+
+    int AiEvidencePreviewViewModel::stagedFiles() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->coverage.changedFiles) : 0;
+    }
+
+    int AiEvidencePreviewViewModel::evidenceFiles() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->coverage.filesWithExcerpts) : 0;
+    }
+
+    int AiEvidencePreviewViewModel::metadataOnlyFiles() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->coverage.metadataOnlyFiles) : 0;
+    }
+
+    int AiEvidencePreviewViewModel::excludedFiles() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->coverage.excludedFiles) : 0;
+    }
+
+    QString AiEvidencePreviewViewModel::coverageText() const
+    {
+        if (!m_pack) return {};
+        QString text = stagedFiles() == 1 ? tr("1 file staged") : tr("%1 files staged").arg(stagedFiles());
+        text += tr(", %1 with excerpts, %2 metadata only").arg(evidenceFiles()).arg(metadataOnlyFiles());
+        if (excludedFiles() > 0) text += tr(", %1 excluded").arg(excludedFiles());
+        return text;
+    }
+
+    int AiEvidencePreviewViewModel::estimatedTokens() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->estimatedTokens) : 0;
+    }
+
+    int AiEvidencePreviewViewModel::budgetTokens() const noexcept
+    {
+        return m_pack ? static_cast<int>(m_pack->budgetTokens) : 0;
+    }
+
+    QString AiEvidencePreviewViewModel::headerText() const
+    {
+        return m_pack ? QString::fromStdString(m_pack->header) : QString();
+    }
+
+    QVariantList AiEvidencePreviewViewModel::files() const
+    {
+        QVariantList rows;
+        if (!m_pack) return rows;
+        for (const auto& file : m_pack->files)
+        {
+            QVariantMap row;
+            row[QStringLiteral("path")] = QString::fromStdString(file.displayPath);
+            row[QStringLiteral("kind")] = kindCode(file.kind);
+            row[QStringLiteral("binary")] = !file.added.has_value();
+            row[QStringLiteral("added")] = file.added ? static_cast<int>(*file.added) : 0;
+            row[QStringLiteral("removed")] = file.removed ? static_cast<int>(*file.removed) : 0;
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    QVariantList AiEvidencePreviewViewModel::excerpts() const
+    {
+        QVariantList rows;
+        if (!m_pack) return rows;
+        for (const auto& excerpt : m_pack->excerpts)
+        {
+            const std::string& path = excerpt.fileIndex < m_pack->files.size() ? m_pack->files[excerpt.fileIndex].displayPath
+                                                                                : std::string();
+            const bool pinned = std::ranges::find(m_pack->pinned, ai::bo::ExcerptRef{.path = path, .id = excerpt.id})
+                != m_pack->pinned.end();
+            rows.push_back(excerptRow(*m_pack, excerpt, pinned, false));
+        }
+        return rows;
+    }
+
+    QVariantList AiEvidencePreviewViewModel::omittedExcerpts() const
+    {
+        QVariantList rows;
+        if (!m_pack) return rows;
+        for (const auto& excerpt : m_pack->omittedExcerpts) rows.push_back(excerptRow(*m_pack, excerpt, false, true));
+        return rows;
+    }
+
+    QVariantMap AiEvidencePreviewViewModel::style() const
+    {
+        QVariantMap map;
+        if (!m_pack) return map;
+        map[QStringLiteral("sampled")] = static_cast<int>(m_style.sampledCommits);
+        map[QStringLiteral("conventional")] = static_cast<int>(m_style.conventionalCommits);
+        map[QStringLiteral("expectBody")] = m_style.expectBody;
+        map[QStringLiteral("expectScope")] = m_style.expectScope;
+        map[QStringLiteral("suggestedScope")] = QString::fromStdString(m_style.suggestedScope);
+        map[QStringLiteral("frequentScope")] = QString::fromStdString(m_style.frequentScope);
+        map[QStringLiteral("language")] = QString::fromStdString(m_style.language);
+        map[QStringLiteral("medianSubjectLength")] = static_cast<int>(m_style.medianSubjectLength);
+        QStringList types;
+        for (const auto& [type, count] : m_style.types) types.push_back(QString::fromStdString(type));
+        map[QStringLiteral("types")] = types;
+        return map;
+    }
+
+    QString AiEvidencePreviewViewModel::secretState() const
+    {
+        if (!m_pack) return {};
+        if (!m_secretNeeded) return QStringLiteral("not_needed");
+        switch (m_secretCheck.state)
+        {
+        case ai::bo::SecretCheck::State::NotScanned: return QStringLiteral("not_scanned");
+        case ai::bo::SecretCheck::State::Clear: return QStringLiteral("clear");
+        case ai::bo::SecretCheck::State::Blocked: return QStringLiteral("blocked");
+        case ai::bo::SecretCheck::State::Failed: return QStringLiteral("failed");
+        }
+        return {};
+    }
+
+    QVariantList AiEvidencePreviewViewModel::secretFindings() const
+    {
+        QVariantList rows;
+        if (!m_pack) return rows;
+        for (const auto& finding : m_secretCheck.findings)
+        {
+            QVariantMap row;
+            row[QStringLiteral("path")] = QString::fromStdString(finding.path);
+            row[QStringLiteral("startLine")] = static_cast<qulonglong>(finding.startLine);
+            row[QStringLiteral("endLine")] = static_cast<qulonglong>(finding.endLine);
+            row[QStringLiteral("ruleId")] = QString::fromStdString(finding.ruleId);
+            row[QStringLiteral("description")] = QString::fromStdString(finding.description);
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    bool AiEvidencePreviewViewModel::externalSendAllowed() const
+    {
+        if (!m_pack || m_stale || m_isBuilding || !m_secretNeeded) return false;
+        if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend))) return false;
+        return ai::bl::EvidenceSecretGate::allowsSend(m_secretCheck, ai::bl::EvidenceSecretGate::contentKey(*m_pack, {}),
+                                                      m_secretOverride);
+    }
+} // namespace gf::desktop

@@ -12,6 +12,7 @@ Rectangle {
     implicitHeight: 700
 
     property var sessionVm: null
+    property var aiEvidenceVm: null
     property var branchManager: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager : null
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     // Panel sizes of the last run (absent in QML-only tests, which keep the defaults)
@@ -999,6 +1000,7 @@ Rectangle {
             enabled: root.statusReady
             dockHost: repositoryDock
             sessionVm: root.sessionVm
+            aiEvidenceVm: root.aiEvidenceVm
             files: !root.statusReady ? [] : root.isWipSelected ? root.commitFiles
                 : repositoryDock.stagingPinned ? root.workingTree.workingFiles : []
             selectedFile: root.workingDiff ? root.selectedFile : null

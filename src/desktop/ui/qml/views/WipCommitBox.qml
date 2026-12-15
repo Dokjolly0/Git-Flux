@@ -9,6 +9,44 @@ Rectangle {
 
     property var sessionVm: null
     property int totalFilesCount: 0
+    // AiEvidencePreviewViewModel: the AI entry points exist only while AI is on and allowed for the repository
+    property var aiEvidenceVm: null
+    readonly property string activeRepoId: (commitBox.sessionVm && commitBox.sessionVm.activeRepoId)
+        ? commitBox.sessionVm.activeRepoId : ""
+    readonly property bool aiAvailable: {
+        if (!commitBox.aiEvidenceVm || !commitBox.aiEvidenceVm.aiEnabled || commitBox.draftRepoPath.length === 0) return false;
+        commitBox.aiPreferencesRevision; // re-evaluated when the per-repository modes change
+        return commitBox.aiEvidenceVm.isAvailableFor(commitBox.activeRepoId);
+    }
+    property int aiPreferencesRevision: 0
+
+    Connections {
+        target: commitBox.aiEvidenceVm
+        function onAvailabilityChanged() { commitBox.aiPreferencesRevision++; }
+    }
+
+    function openAiPreview() {
+        if (!commitBox.aiAvailable) return false;
+        aiPreviewLoader.active = true;
+        if (!aiPreviewLoader.item.openForRepository(commitBox.draftRepoPath, commitBox.activeRepoId)) {
+            aiPreviewLoader.active = false;
+            return false;
+        }
+        return true;
+    }
+
+    Loader {
+        id: aiPreviewLoader
+        active: false
+        sourceComponent: Component {
+            AiEvidencePreviewModal {
+                objectName: "aiEvidencePreviewModal"
+                previewVm: commitBox.aiEvidenceVm
+                workingTree: commitBox.sessionVm ? commitBox.sessionVm.workingTree : null
+                onClosed: Qt.callLater(function () { aiPreviewLoader.active = false; })
+            }
+        }
+    }
 
     signal commitRequested(string summary, string description)
 
@@ -102,6 +140,24 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        // AI context preview: only while AI is on and allowed for this repository; runs nothing until clicked
+        FluxActionButton {
+            id: aiPreviewButton
+            objectName: "aiPreviewButton"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            visible: commitBox.aiAvailable
+            enabled: (commitBox.sessionVm && commitBox.sessionVm.workingTree) ? commitBox.sessionVm.workingTree.stagedCount > 0 : false
+            theme: commitBox.theme
+            cornerRadius: 8
+            fontPixelSize: 11
+            iconName: "lightbulb"
+            iconSize: 13
+            text: qsTr("Preview AI context")
+            tooltipText: qsTr("Shows what an AI commit message would be based on. Nothing is sent.")
+            onClicked: commitBox.openAiPreview()
         }
 
         // Commit Action Button

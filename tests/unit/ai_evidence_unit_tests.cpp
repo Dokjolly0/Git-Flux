@@ -333,3 +333,37 @@ TEST_CASE("StagedEvidenceService keeps only the inventory past the ceilings", "[
     CHECK(result->coverage.massChange);
     CHECK(git.patchCalls == 0);
 }
+
+TEST_CASE("EvidenceSelector takes pinned excerpts first and lists what it left out", "[unit][ai][evidence]")
+{
+    std::vector<ChangedFile> files{changed("a.cpp", 3, 0), changed("b.cpp", 2, 0)};
+    const std::string words = " alpha beta gamma delta epsilon zeta eta theta iota kappa";
+    const std::vector<std::vector<EvidenceExcerpt>> candidates{
+        {excerpt(0, 0, "+a one" + words), excerpt(0, 1, "+a two" + words), excerpt(0, 2, "+a three" + words)},
+        {excerpt(1, 0, "+b one" + words), excerpt(1, 1, "+b two" + words)},
+    };
+    const auto all = EvidenceSelector::select(files, candidates, 3072);
+    const std::size_t tight = TokenEstimator::estimate(all.header) + TokenEstimator::estimate("a.cpp\n+a one" + words + "\n")
+        + TokenEstimator::estimate("b.cpp\n+b one" + words + "\n") + 3;
+
+    const auto plain = EvidenceSelector::select(files, candidates, tight);
+    CHECK(plain.pinned.empty());
+    REQUIRE(plain.omittedExcerpts.size() == 3);
+    CHECK(plain.omittedExcerpts[0].text == "+a two" + words);
+    CHECK(plain.omittedExcerpts[2].text == "+b two" + words);
+
+    // Pinning b's second excerpt keeps it and gives up the last of the rotation
+    const auto pinned = EvidenceSelector::select(files, candidates, tight, {ExcerptRef{.path = "b.cpp", .id = 1},
+                                                                            ExcerptRef{.path = "b.cpp", .id = 9}});
+    REQUIRE(pinned.pinned.size() == 1);
+    CHECK(pinned.pinned[0] == ExcerptRef{.path = "b.cpp", .id = 1});
+    REQUIRE(pinned.excerpts.size() == 2);
+    CHECK(pinned.excerpts[0].text == "+b two" + words);
+    CHECK(pinned.excerpts[1].text == "+a one" + words);
+    CHECK(std::ranges::none_of(pinned.omittedExcerpts, [](const auto& e) { return e.fileIndex == 1 && e.id == 1; }));
+    CHECK(pinned.estimatedTokens <= tight);
+
+    // Two excerpts of one file stay in diff order whatever the selection order
+    const auto ordered = EvidenceSelector::select(files, candidates, 3072, {ExcerptRef{.path = "a.cpp", .id = 2}});
+    CHECK(ordered.render().find("+a one") < ordered.render().find("+a three"));
+}

@@ -76,6 +76,7 @@ namespace gf::desktop
         Q_PROPERTY(int activeTabIndex READ activeTabIndex WRITE setActiveTabIndex NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoName READ activeRepoName NOTIFY activeTabChanged)
         Q_PROPERTY(QString activeRepoPath READ activeRepoPath NOTIFY activeTabChanged)
+        Q_PROPERTY(QString activeRepoId READ activeRepoId NOTIFY activeTabChanged)
         Q_PROPERTY(bool hasOpenTabs READ hasOpenTabs NOTIFY tabsChanged)
         Q_PROPERTY(bool canReopenClosedTabs READ canReopenClosedTabs NOTIFY closedTabsChanged)
         // Settings > General > Tabs: Ctrl+digits read multi-digit tab numbers
@@ -236,8 +237,10 @@ namespace gf::desktop
         /// A rebase step failed before git could run it or with an error (not a conflict); translated.
         void rebaseFailed(const QString& message);
 
-    private:
+    public:
         [[nodiscard]] QString activeRepoId() const;
+
+    private:
         void checkRebaseStatus();
         [[nodiscard]] QVariantMap buildTabVariantMap(const SessionTabItem& item, int tabIndex) const;
         void populateTabGroups(SessionTabItem& item) const;

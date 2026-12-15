@@ -1,0 +1,314 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "core/modules/settings/bl/settings_service.hpp"
+#include "core/shared/utf8_path.hpp"
+#include "desktop/services/qt_path.hpp"
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
+#include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "infrastructure/git/git_discovery.hpp"
+#include "infrastructure/git/native/native_git_executor.hpp"
+#include "support/fake_settings_store.hpp"
+#include "support/qt_test_app.hpp"
+
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QQuickStyle>
+#include <QTest>
+
+#include <atomic>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+
+using gf::desktop::AiEvidencePreviewViewModel;
+using gf::desktop::SettingsViewModel;
+
+namespace
+{
+    /// Real git, with a count of every command: the preview must run none until the user asks.
+    class CountingGit final : public gf::git::ports::IGitCommandExecutor
+    {
+    public:
+        explicit CountingGit(const std::filesystem::path& executable) : inner_(executable) {}
+
+        std::atomic<int> calls{0};
+        using IGitCommandExecutor::execute;
+
+        std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
+        execute(const gf::git::bo::GitCommand& command, const std::stop_token stopToken) override
+        {
+            ++calls;
+            return inner_.execute(command, stopToken);
+        }
+
+    private:
+        gf::infra::git::NativeGitCommandExecutor inner_;
+    };
+
+    struct PreviewRig
+    {
+        std::filesystem::path root;
+        std::unique_ptr<CountingGit> git;
+        gf::tests::FakeSettingsStore store;
+        gf::settings::bl::SettingsService service{store};
+        SettingsViewModel settings{service};
+
+        PreviewRig()
+        {
+            gf::tests::ensureQtApp();
+            root = std::filesystem::temp_directory_path() / "gf_ai_preview_vm_test";
+            std::filesystem::remove_all(root);
+            std::filesystem::create_directories(root);
+            const auto discovered = gf::infra::git::GitDiscovery::discover();
+            REQUIRE(discovered.has_value());
+            git = std::make_unique<CountingGit>(discovered->directBinaryPath.empty() ? discovered->discoveredInPath
+                                                                                     : discovered->directBinaryPath);
+            run({"init", "-q", "-b", "main"});
+            run({"config", "user.name", "T"});
+            run({"config", "user.email", "t@x"});
+            run({"config", "commit.gpgsign", "false"});
+            write("src/app.cpp", "int main() { return 0; }\n");
+            run({"add", "-A"});
+            run({"commit", "-q", "-m", "feat(app): first", "-m", "Body."});
+            git->calls = 0;
+        }
+
+        ~PreviewRig()
+        {
+            std::error_code ec;
+            std::filesystem::remove_all(root, ec);
+        }
+
+        void write(const std::string& relative, const std::string& text) const
+        {
+            const auto path = root / gf::core::utf8ToPath(relative);
+            std::filesystem::create_directories(path.parent_path());
+            std::ofstream(path, std::ios::binary) << text;
+        }
+
+        void run(std::vector<std::string> args) const
+        {
+            const auto result = git->execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = root});
+            REQUIRE(result.has_value());
+            REQUIRE(result->exitCode == 0);
+        }
+
+        [[nodiscard]] QString path() const { return gf::desktop::pathToQString(root); }
+    };
+
+    bool waitIdle(const AiEvidencePreviewViewModel& vm)
+    {
+        return QTest::qWaitFor([&vm]() { return !vm.isBuilding(); }, 10000);
+    }
+} // namespace
+
+TEST_CASE("AI preview runs no git without the switch and the user's request", "[viewmodel][ai]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main() { return 1; }\n");
+    rig.run({"add", "-A"});
+    rig.git->calls = 0;
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+    CHECK_FALSE(vm.aiEnabled());
+    CHECK_FALSE(vm.isAvailableFor(QStringLiteral("repo")));
+    CHECK_FALSE(vm.open(rig.path(), QStringLiteral("repo")));
+    CHECK_FALSE(vm.errorMessage().isEmpty());
+    CHECK_FALSE(vm.hasPack());
+
+    // Turning AI on, changing modes and staging more: still nothing until open()
+    rig.settings.setAiEnabled(true);
+    CHECK(vm.aiEnabled());
+    CHECK(vm.isAvailableFor(QStringLiteral("repo")));
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
+    rig.write("src/more.cpp", "int more = 1;\n");
+    vm.markStale();
+    vm.refresh();
+    QTest::qWait(50);
+    CHECK(rig.git->calls == 0);
+
+    // Disabled for this repository: refused without git
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("disabled")));
+    CHECK_FALSE(vm.isAvailableFor(QStringLiteral("repo")));
+    CHECK_FALSE(vm.open(rig.path(), QStringLiteral("repo")));
+    CHECK(rig.git->calls == 0);
+}
+
+TEST_CASE("AI preview shows coverage, excerpts, style and the secret state", "[viewmodel][ai]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main()\n{\n    const int answer = 42;\n    return answer;\n}\n");
+    rig.write("package-lock.json", "{\"lockfileVersion\": 3}\n");
+    rig.write(".env", "TOKEN=abc\n");
+    rig.run({"add", "-A"});
+    rig.git->calls = 0;
+    rig.settings.setAiEnabled(true);
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(waitIdle(vm));
+    INFO(vm.errorMessage().toStdString());
+    REQUIRE(vm.hasPack());
+    CHECK(rig.git->calls > 0);
+    CHECK(vm.stagedFiles() == 3);
+    CHECK(vm.evidenceFiles() == 1);
+    CHECK(vm.excludedFiles() == 1);
+    CHECK(vm.coverageText() == QStringLiteral("3 files staged, 1 with excerpts, 1 metadata only, 1 excluded"));
+    CHECK(vm.estimatedTokens() > 0);
+    CHECK(vm.estimatedTokens() <= vm.budgetTokens());
+    CHECK_FALSE(vm.headerText().contains(QStringLiteral(".env")));
+    REQUIRE_FALSE(vm.excerpts().isEmpty());
+    CHECK(vm.excerpts().first().toMap().value(QStringLiteral("text")).toString().contains(QStringLiteral("answer")));
+    // The user sees which file was left out; the model only gets its count
+    for (const auto& row : vm.files())
+    {
+        const auto map = row.toMap();
+        if (map.value(QStringLiteral("path")).toString() == QStringLiteral(".env"))
+        {
+            CHECK(map.value(QStringLiteral("kind")).toString() == QStringLiteral("excluded"));
+        }
+    }
+    CHECK(vm.style().value(QStringLiteral("sampled")).toInt() == 1);
+    CHECK(vm.style().value(QStringLiteral("suggestedScope")).toString() == QStringLiteral("app"));
+    // Send with confirmation and no Gitleaks: not scanned, not blocked
+    CHECK(vm.mode() == QStringLiteral("send_with_confirmation"));
+    CHECK(vm.secretState() == QStringLiteral("not_scanned"));
+    CHECK(vm.externalSendAllowed());
+
+    // A staging change only marks the preview; the refresh is the user's
+    const int callsBefore = rig.git->calls;
+    rig.write("src/app.cpp", "int main() { return 7; }\n");
+    rig.run({"add", "-A"});
+    const int afterAdd = rig.git->calls;
+    CHECK(afterAdd == callsBefore + 1);
+    vm.markStale();
+    CHECK(vm.stale());
+    CHECK_FALSE(vm.externalSendAllowed());
+    CHECK(rig.git->calls == afterAdd);
+    vm.refresh();
+    REQUIRE(waitIdle(vm));
+    CHECK_FALSE(vm.stale());
+    CHECK(vm.excerpts().first().toMap().value(QStringLiteral("text")).toString().contains(QStringLiteral("return 7")));
+
+    // Local only: nothing can leave, no scan needed
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
+    CHECK(vm.mode() == QStringLiteral("local_only"));
+    CHECK(vm.stale()); // the secret check no longer applies: refresh on request
+    vm.refresh();
+    REQUIRE(waitIdle(vm));
+    CHECK(vm.secretState() == QStringLiteral("not_needed"));
+    CHECK_FALSE(vm.externalSendAllowed());
+
+    // Switching AI off drops the content at once
+    rig.settings.setAiEnabled(false);
+    CHECK_FALSE(vm.hasPack());
+    CHECK(vm.repositoryPath().isEmpty());
+    CHECK(vm.excerpts().isEmpty());
+}
+
+TEST_CASE("AI preview reports an empty staging and conflicts in words", "[viewmodel][ai]")
+{
+    PreviewRig rig;
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(waitIdle(vm));
+    CHECK_FALSE(vm.hasPack());
+    CHECK(vm.errorMessage().startsWith(QStringLiteral("Nothing is staged")));
+    vm.close();
+    CHECK(vm.errorMessage().isEmpty());
+}
+
+TEST_CASE("The AI preview button exists only while AI is available for the repository", "[qml][ai]")
+{
+    gf::tests::ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 400; height: 300; visible: true
+    QtObject { id: fakeTree; property int stagedCount: 2 }
+    QtObject { id: fakeSession; property string activeRepoPath: "/repo"; property string activeRepoId: "r1"; property var workingTree: fakeTree }
+    QtObject {
+        id: fakeAi; objectName: "ai"
+        property bool aiEnabled: false
+        property string blocked: ""
+        signal availabilityChanged()
+        function isAvailableFor(id) { return id !== blocked; }
+    }
+    V.WipCommitBox { objectName: "box"; anchors.fill: parent; sessionVm: fakeSession; aiEvidenceVm: fakeAi } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* ai = window->findChild<QObject*>(QStringLiteral("ai"));
+    auto* button = window->findChild<QQuickItem*>(QStringLiteral("aiPreviewButton"));
+    REQUIRE(ai != nullptr);
+    REQUIRE(button != nullptr);
+    CHECK_FALSE(button->isVisible());
+
+    ai->setProperty("aiEnabled", true);
+    CHECK(button->isVisible());
+    CHECK(button->isEnabled());
+
+    ai->setProperty("blocked", QStringLiteral("r1")); // the repository is now Disabled
+    QMetaObject::invokeMethod(ai, "availabilityChanged");
+    CHECK_FALSE(button->isVisible());
+}
+
+TEST_CASE("The AI preview dialog shows the coverage and closes with AI", "[qml][ai]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main()\n{\n    return 3;\n}\n");
+    rig.run({"add", "-A"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 900; height: 700; visible: true
+    property alias dialog: dialog
+    V.AiEvidencePreviewModal { id: dialog; objectName: "dialog" } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForRepository", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+    auto* coverage = window->findChild<QObject*>(QStringLiteral("aiPreviewCoverage"));
+    if (!coverage)
+    {
+        // Popups reparent their content to the overlay
+        auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+        REQUIRE(quickWindow != nullptr);
+        coverage = quickWindow->contentItem()->findChild<QObject*>(QStringLiteral("aiPreviewCoverage"));
+    }
+    REQUIRE(coverage != nullptr);
+    CHECK(coverage->property("text").toString() == QStringLiteral("1 file staged, 1 with excerpts, 0 metadata only"));
+
+    rig.settings.setAiEnabled(false);
+    CHECK(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));
+    CHECK_FALSE(vm.hasPack());
+}

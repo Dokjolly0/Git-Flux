@@ -52,6 +52,7 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/plugins_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/viewmodels/session_layout_viewmodel.hpp"
@@ -192,6 +193,7 @@ namespace gf::desktop
         std::unique_ptr<PluginsViewModel> m_pluginsVm;
         std::unique_ptr<CodeStatsViewModel> m_codeStatsVm;
         std::unique_ptr<SecretScanViewModel> m_secretScanVm;
+        std::unique_ptr<AiEvidencePreviewViewModel> m_aiEvidenceVm;
         std::unique_ptr<ChangelogViewModel> m_changelogVm;
         std::unique_ptr<CodeSearchViewModel> m_codeSearchVm;
         std::unique_ptr<HistoryRewriteViewModel> m_historyRewriteVm;

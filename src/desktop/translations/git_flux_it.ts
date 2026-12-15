@@ -2,6 +2,179 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="it_IT" sourcelanguage="en_US">
 <context>
+    <name>AiEvidencePreviewModal</name>
+    <message>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+25"/>
+        <source>Excerpts</source>
+        <translation>Estratti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Excluded</source>
+        <translation>Escluso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Metadata only</source>
+        <translation>Solo metadati</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>AI context preview</source>
+        <translation>Anteprima del contesto AI</translation>
+    </message>
+    <message>
+        <location line="+61"/>
+        <source>Reading the staged changes...</source>
+        <translation>Lettura delle modifiche in staging...</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>About %1 of %2 tokens. Only this content would be read; nothing is sent from this preview.</source>
+        <translation>Circa %1 di %2 token. Verrebbe letto solo questo contenuto; da questa anteprima non si invia nulla.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The staging changed after this preview was built. Refresh to see the current content.</source>
+        <translation>Lo staging è cambiato dopo la creazione dell&apos;anteprima. Aggiorna per vedere il contenuto attuale.</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>Local only: the content stays on this device, no secret scan is needed.</source>
+        <translation>Solo locale: il contenuto resta su questo dispositivo, la scansione dei segreti non serve.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks is not installed or not enabled: the content was not scanned for secrets.</source>
+        <translation>Gitleaks non è installato o non è attivo: il contenuto non è stato controllato per i segreti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks found no secrets in this content.</source>
+        <translation>Gitleaks non ha trovato segreti in questo contenuto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The secret scan failed, so this content cannot be sent: %1</source>
+        <translation>La scansione dei segreti non è riuscita, quindi questo contenuto non può essere inviato: %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>You accepted these findings for this exact content. Any change scans again.</source>
+        <translation>Hai accettato questi risultati per questo esatto contenuto. Ogni modifica avvia una nuova scansione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks found possible secrets in this content. Sending stays blocked until you accept them.</source>
+        <translation>Gitleaks ha trovato possibili segreti in questo contenuto. L&apos;invio resta bloccato finché non li accetti.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>%1, line %2: %3</source>
+        <translation>%1, riga %2: %3</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Send anyway (false positive)</source>
+        <translation>Invia comunque (falso positivo)</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>binary</source>
+        <translation>binario</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Excerpts the model would read</source>
+        <translation>Estratti che il modello leggerebbe</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Left out for lack of space (%1)</source>
+        <translation>Esclusi per mancanza di spazio (%1)</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Commit style: no earlier commits to learn from.</source>
+        <translation>Stile dei commit: nessun commit precedente da cui imparare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit style from the last commit</source>
+        <translation>Stile dei commit dall&apos;ultimo commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit style from the last %1 commits</source>
+        <translation>Stile dei commit dagli ultimi %1 commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>scope expected (%1)</source>
+        <translation>scope atteso (%1)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>no scope</source>
+        <translation>senza scope</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>with a body</source>
+        <translation>con corpo</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>subject only</source>
+        <translation>solo titolo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>types: %1</source>
+        <translation>tipi: %1</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Remove inclusion</source>
+        <translation>Togli l&apos;inclusione</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Include</source>
+        <translation>Includi</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>This repository allows local AI only.</source>
+        <translation>Questo repository consente solo l&apos;AI locale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sending to a provider will always ask for confirmation.</source>
+        <translation>L&apos;invio a un provider chiederà sempre conferma.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Reading...</source>
+        <translation>Lettura...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
     <name>ArchiveDiffView</name>
     <message>
         <location filename="../ui/qml/views/ArchiveDiffView.qml" line="+27"/>
@@ -1953,7 +2126,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+56"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+57"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -2160,7 +2333,7 @@ Autore: %1</translation>
 <context>
     <name>CommitStagingPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitStagingPane.qml" line="+95"/>
+        <location filename="../ui/qml/views/CommitStagingPane.qml" line="+96"/>
         <source>Working tree</source>
         <translation>Working tree</translation>
     </message>
@@ -11673,7 +11846,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+75"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+113"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
@@ -11683,7 +11856,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+33"/>
+        <source>Preview AI context</source>
+        <translation>Anteprima del contesto AI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shows what an AI commit message would be based on. Nothing is sent.</source>
+        <translation>Mostra su cosa si baserebbe un messaggio di commit generato con AI. Non viene inviato nulla.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <source>Create commit (%1 staged files)</source>
         <translation>Crea commit (%1 file in staging)</translation>
     </message>
@@ -11769,7 +11952,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+206"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+207"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -11937,6 +12120,54 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+251"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::AiEvidencePreviewViewModel</name>
+    <message>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+67"/>
+        <source>Nothing is staged: stage the changes to describe first.</source>
+        <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Resolve the conflicts before asking for a commit message.</source>
+        <translation>Risolvi i conflitti prima di chiedere un messaggio di commit.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The staging changed while it was read. Refresh to try again.</source>
+        <translation>Lo staging è cambiato durante la lettura. Aggiorna per riprovare.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Git could not read the staged changes: %1</source>
+        <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>AI assistance is turned off for this repository.</source>
+        <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
+    </message>
+    <message>
+        <location line="+210"/>
+        <source>1 file staged</source>
+        <translation>1 file in staging</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 files staged</source>
+        <translation>%1 file in staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>, %1 with excerpts, %2 metadata only</source>
+        <translation>, %1 con estratti, %2 solo metadati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>, %1 excluded</source>
+        <translation>, %1 esclusi</translation>
     </message>
 </context>
 <context>

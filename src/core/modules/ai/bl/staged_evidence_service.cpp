@@ -250,7 +250,7 @@ namespace gf::ai::bl
             }
         }
 
-        auto pack = EvidenceSelector::select(std::move(*files), candidates, request.budgetTokens);
+        auto pack = EvidenceSelector::select(std::move(*files), candidates, request.budgetTokens, request.pinned);
         pack.fingerprint = std::move(fingerprint);
         pack.coverage.massChange = massChange;
         return pack;

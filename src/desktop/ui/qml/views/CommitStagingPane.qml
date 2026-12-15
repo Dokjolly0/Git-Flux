@@ -8,6 +8,7 @@ Rectangle {
     readonly property FluxTheme theme: Theme
     property Item dockHost: null
     property var sessionVm: null
+    property var aiEvidenceVm: null
     property var files: []
     property var selectedFile: null
     property bool wipUnstagedExpanded: true
@@ -156,6 +157,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
             sessionVm: staging.sessionVm
+            aiEvidenceVm: staging.aiEvidenceVm
             totalFilesCount: filters.totalFilesCount
             onCommitRequested: function (summary, description) {
                 staging.commitRequested(summary, description);

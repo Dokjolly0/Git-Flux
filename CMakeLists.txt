@@ -358,6 +358,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/plugins_viewmodel.cpp
             src/desktop/viewmodels/code_stats_path_list_model.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
+            src/desktop/viewmodels/ai_evidence_preview_viewmodel.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
             src/desktop/viewmodels/history_rewrite_viewmodel.cpp
             src/desktop/viewmodels/changelog_viewmodel.cpp
@@ -503,6 +504,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/CommitFilesPane.qml
             src/desktop/ui/qml/views/WipSectionCard.qml
             src/desktop/ui/qml/views/WipCommitBox.qml
+            src/desktop/ui/qml/views/AiEvidencePreviewModal.qml
             src/desktop/ui/qml/views/CommitGraphTable.qml
             src/desktop/ui/qml/views/CommitGraphSearchHeader.qml
             src/desktop/ui/qml/views/CommitGraphColumnHeader.qml
@@ -964,6 +966,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/theme_manager_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/ai_evidence_preview_viewmodel_tests.cpp
                 tests/unit/plugins_viewmodel_unit_tests.cpp
                 tests/unit/history_rewrite_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
