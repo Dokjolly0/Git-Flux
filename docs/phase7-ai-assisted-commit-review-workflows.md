@@ -1,6 +1,8 @@
 # Git Flux — Fase 7 · Assistenza AI per commit e revisione
 
-> **Stato** — Proposta tecnica del 14 dicembre 2026. Implementazione da avviare.
+> **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
+> repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
+> Implementazione da avviare.
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -39,23 +41,39 @@ a parità di contesto. Nessuna raccolta di codice o delle correzioni degli utent
 L'unico elemento sempre visibile è **Impostazioni → Generali → Abilita funzionalità AI**.
 La chiave proposta è `ai.enabled`. Se manca o contiene un valore non valido, vale `false`. Un repository, un preset,
 un profilo importato o la presenza di un modello su disco non possono attivarla.
-Questo vale anche per inventario, gruppi e suggerimenti di separazione introdotti in questa fase.
+Questo vale anche per inventario, componenti e sintesi locale introdotti in questa fase.
 Il fatto che funzionino senza modello permette di usarli senza download dopo l'attivazione.
 
 | Stato | Interfaccia e attività consentite |
 |:--|:--|
 | Disattivata | Solo l'interruttore. Niente schede, pulsanti, spazi vuoti, scorciatoie, suggerimenti, voci nei plugin o negli editor dei menu. Nessuna operazione Git aggiuntiva, scansione dei modelli, lettura di chiavi AI, rete, timer, thread o processo AI. |
-| Attivata, da configurare | Compare la sezione AI con scelta del provider e del modello. Preselezione locale. L'utente decide se scaricare qualcosa. |
+| Attivata, da configurare | Compare la sezione AI con scelta del provider e del modello e con le preferenze per repository. Preselezionare il locale gestito quando disponibile. L'utente decide se scaricare qualcosa. |
 | Configurata, inattiva | Sono disponibili le azioni nei punti pertinenti. Aprire un repository, digitare o cambiare lo staging non avvia analisi o inferenza. |
 | In esecuzione | Mostrare origine dei dati, modello, destinazione, avanzamento e **Annulla**. Commit e operazioni Git manuali restano disponibili. |
 | Disattivata durante un'operazione | Nascondere subito i controlli, annullare richieste e download, terminare il processo gestito, invalidare le risposte e liberare il contesto. Conservare il testo già accettato. Un invio già avvenuto non è revocabile. |
 
 La disattivazione conserva i file installati. Nella sezione AI offrire separatamente **Rimuovi modello**,
-**Rimuovi motore** e **Elimina credenziali**, con lo spazio recuperabile. La scelta globale prevale
-sull'eventuale preferenza per repository, che può solo restringere l'uso a **Disattivata**, **Solo
-locale gestito** o **Consenti invio con conferma**. Iniziare con **Solo locale gestito**.
-Finché il motore gestito non è disponibile, questa modalità offre l'analisi senza modello.
-Per usare un endpoint compatibile occorre scegliere esplicitamente l'invio con conferma.
+**Rimuovi motore** e **Elimina credenziali**, con lo spazio recuperabile.
+
+### Preferenze per repository
+
+Le impostazioni sono due e hanno ruoli distinti.
+
+1. **Generali → Abilita funzionalità AI** accende o spegne tutto. Prevale su ogni altra scelta.
+2. **AI → Preferenze per repository**, visibile solo ad AI attiva, fissa una modalità predefinita
+   e le eventuali eccezioni per singolo repository.
+
+| Modalità | Effetto nel repository |
+|:--|:--|
+| **Consenti invio con conferma** · predefinita | Analisi locale e, su richiesta, invio al provider configurato dopo anteprima e conferma del contenuto effettivo. |
+| **Solo locale** | Analisi senza modello e motore locale gestito, quando disponibile. Nessun invio, neanche a un endpoint di loopback. |
+| **Disattivata** | Nessuna azione AI nel repository. |
+
+Il valore predefinito evita di dover abilitare l'invio repository per repository finché il motore
+locale gestito (7.5) non è disponibile. **Non sostituisce il consenso**: ogni invio a un provider
+esterno richiede comunque l'anteprima e la conferma descritte in [Privacy e permessi](#privacy-e-permessi).
+La modalità predefinita decide se l'azione è disponibile, non se i dati partono.
+Preset, layout e profili importati non modificano le preferenze per repository.
 
 ### Primo flusso nello staging
 
@@ -63,10 +81,11 @@ Per usare un endpoint compatibile occorre scegliere esplicitamente l'invio con c
    nascoste dai filtri visivi. Per i file preparati in parte legge solo le porzioni in staging.
    Se lo staging è vuoto spiegare che occorre preparare le modifiche. Con conflitti irrisolti
    sospendere la generazione.
-2. Mostrare sintesi locale, componenti, esclusioni e possibili gruppi indipendenti. L'utente può
+2. Mostrare sintesi locale, componenti ed esclusioni. L'utente può
    indicare in una frase il motivo della modifica, scegliere lingua e formato o lasciare **Automatico**.
    La nota è facoltativa e, se condivisa, compare nell'anteprima dei dati.
-3. Per un provider esterno, far controllare e autorizzare il contenuto effettivo prima di inviarlo.
+3. Per un provider esterno, far controllare e autorizzare il contenuto effettivo prima di inviarlo,
+   insieme all'esito della [scansione dei segreti](#scansione-dei-segreti).
    Proporre titolo e corpo in una vista separata. **Usa titolo**, **Usa messaggio**, **Rigenera** e
    **Scarta** permettono di decidere quanto sostituire. Se esiste già una bozza, mostrare il confronto.
 4. L'accettazione aggiorna soltanto i campi scelti. Il normale pulsante **Commit** resta l'unica azione
@@ -120,6 +139,7 @@ Se mancano le righe necessarie, omettere il dettaglio o permettere all'utente di
 | **Controlla la bozza** | Messaggio dell'utente autorizzato per questa azione e relativo staging | Evidenziare affermazioni prive di riscontri o una modifica importante omessa. Proporre una correzione senza sostituire il testo. |
 | **Spiega selezione** | Solo il blocco di diff scelto o il commit selezionato rispetto al genitore indicato | Spiegare cosa cambia e quali aspetti verificare, con collegamenti alle righe. Distinguere test aggiunti da test effettivamente eseguiti. |
 | **Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali, mostrate prima dell'analisi | Preparare un riepilogo copiabile per la revisione. Segnalare se manca il riferimento remoto locale. Nessun fetch, push o pubblicazione implicita. |
+| **Valuta due commit** | Lo stesso staging del flusso di commit | Proporre gruppi indipendenti con i file di ciascuno e la ragione. Un clic evidenzia i file. Nessuna modifica automatica all'indice. Spostato dopo il primo flusso perché richiede una propria valutazione. |
 
 Queste azioni condividono le regole di privacy del commit. La selezione è visibile e vincolante.
 Passare da una bozza a un commit storico non estende l'accesso al working tree.
@@ -158,8 +178,7 @@ dei nomi tecnici aiuta a capire che cosa il selettore sta perdendo.
 4. **Riconoscere intento e relazioni.** Usare percorsi, simboli condivisi, rinomine e test correlati.
    Distinguere `feat`, `fix`, `refactor`, `perf`, `test` e `docs` solo se ci sono indizi sufficienti.
    Un nuovo test insieme al codice che verifica rafforza quel cambiamento. Un ritocco al tema senza
-   legami con il watcher può motivare **Valuta due commit**, con i file di ogni gruppo e la ragione.
-   Un clic evidenzia i file. Nessuna modifica automatica all'indice. Se l'intento è ambiguo,
+   legami con il watcher potrà motivare **Valuta due commit** in Fase 7b. Se l'intento è ambiguo,
    proporre una descrizione fattuale e lasciare la scelta del tipo all'utente.
 5. **Ricavare lo stile in locale.** Ignorare merge, `fixup!` e `squash!`. Provare una sola finestra
    di 50 commit recenti con peso decrescente. È un punto di partenza da validare. Stimare lingua,
@@ -179,10 +198,16 @@ Calcolare lo spazio disponibile come il minore tra limite del modello, limite sc
 limite dell'operazione, sottraendo istruzioni, formato e risposta riservata. Per il primo profilo locale
 provare 4.096 token totali con 256 riservati alla risposta e fino a 3.072 per inventario ed estratti.
 Per modelli più capaci provare anche 8.192 token di prove con un limite totale adeguato. Ogni ampliamento
-rimane soggetto a privacy, costo e consenso. Il benchmark usa il tokenizer di Qwen3. Per gli altri
-provider contare localmente con il tokenizer appropriato, se disponibile. Altrimenti riservare un
-margine prudente da calibrare per modello e lingua. Evitare chiamate esterne per stimare i token
-prima del consenso. Se cambia il contenuto dopo una riduzione, richiedere nuovamente la conferma.
+rimane soggetto a privacy, costo e consenso.
+
+**Conteggio dei token.** L'app non include un tokenizer. Stima i token dai byte del pacchetto con un
+rapporto prudente, calibrato sul tokenizer di Qwen3 nelle cronologie del benchmark in modo da non
+sottostimare oltre un margine dichiarato. Il rapporto è un parametro per famiglia di modelli, da
+ricalibrare per lingua e per ogni modello aggiunto al catalogo. La verifica non si affida alla stima:
+un harness fa produrre al motore C++ i pacchetti dei casi annotati, li conta con il tokenizer reale in
+Python e controlla limite e fatti. Il motore gestito potrà usare il conteggio esatto del proprio
+tokenizer. Evitare chiamate esterne per stimare i token prima del consenso. Se cambia il contenuto
+dopo una riduzione, richiedere nuovamente la conferma.
 Imporre limiti anche a tempo, byte letti, file ed estratti **prima** di costruire il contesto. Mostrare
 la copertura, per esempio “14 file in staging, 6 con estratti, 8 solo metadati”. Se manca spazio per
 un inventario completo, aggregare per componente e indicare le omissioni. Senza prove sufficienti
@@ -220,10 +245,10 @@ cambio silenzioso di provider o passaggio dal locale al cloud.
   richiede una nuova conferma. La conservazione a destinazione dipende dal servizio, anche con opzioni
   come [`store: false` di OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 - **Minimizzazione** di percorsi, frammenti aggiunti e rimossi, note, scope e nomi di simboli.
-  Escludere per impostazione iniziale file `.env`, chiavi private e credenziali. Omettere anche i nomi
-  sensibili. Bloccare l'invio in presenza di segreti sospetti o filtraggio fallito. Il plugin
-  [Gitleaks](plugins.md) può integrare i controlli locali su richiesta. Nessun filtro garantisce di
-  riconoscere ogni segreto. Escludere autori, email, URL dei remote, cronologia grezza e altre bozze.
+  Escludere sempre, anche senza plugin, file `.env`, chiavi private e file di credenziali riconosciuti
+  dal nome, omettendo anche i nomi sensibili. Le esclusioni non bloccano l'invio: tolgono i file dal
+  pacchetto e l'anteprima le elenca. Bloccare l'invio se il filtraggio fallisce. Escludere autori,
+  email, URL dei remote, cronologia grezza e altre bozze.
 - **Credenziali separate** dai profili Git e associate alla destinazione. Riutilizzare
   [`CryptoVault`](security.md) fuori dal thread grafico, senza salvare chiavi in chiaro in `app_settings`
   o esportarle nei preset. Niente prompt, diff, risposte, token o errori grezzi dei provider nei log.
@@ -231,6 +256,22 @@ cambio silenzioso di provider o passaggio dal locale al cloud.
   [istruzioni ingannevoli](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Separare dati e
   istruzioni. Il modello non dispone di comandi Git, shell, strumenti, accesso a file o navigazione.
   Rendere l'output come testo semplice. Solo GitFlux risolve i riferimenti alle prove già acquisite.
+
+### Scansione dei segreti
+
+La scansione dipende dal plugin [Gitleaks](plugins.md). GitFlux non introduce un proprio rilevatore
+di segreti oltre alle esclusioni per nome. Riguarda solo gli invii a un provider esterno. L'inferenza
+locale gestita non lascia la macchina.
+
+| Situazione | Comportamento |
+|:--|:--|
+| Gitleaks installato e abilitato | Prima dell'anteprima, su azione esplicita, eseguire la scansione dello staging tramite `ISecretScannerProvider` con oscuramento attivo. Considerare i risultati che cadono nei file o nelle righe del pacchetto. Con almeno un risultato, **bloccare l'invio** e mostrare file, riga e regola, mai il valore. |
+| Risultato ritenuto un falso positivo | **Invia comunque** richiede una conferma esplicita e vale solo per quei risultati e per l'impronta del pacchetto approvato. Se staging, selezione o nota cambiano, ripetere la scansione. In alternativa l'utente può escludere il file o il blocco. |
+| Gitleaks assente o disabilitato | Non bloccare. L'anteprima dichiara *Nessuna scansione dei segreti. Installa il plugin Gitleaks per attivarla.* accanto alle esclusioni per nome. |
+| Scansione fallita o scaduta | Trattarla come filtraggio fallito: bloccare l'invio, spiegare l'errore e offrire di riprovare. **Invia comunque** non si applica. |
+
+La scansione non parte all'apertura del repository né al cambio dello staging. Nessun filtro garantisce
+di riconoscere ogni segreto, e l'anteprima resta il controllo finale dell'utente.
 
 ## 5. Modelli scaricabili e risorse
 
@@ -244,6 +285,7 @@ Mantenere la scelta manuale. Un compito più complesso non autorizza il download
 |:--|--:|--:|
 | Qwen3 0.6B | [639 MB](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF) | [397 MB](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/tree/main) |
 | Qwen3 1.7B | [1,83 GB](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) | [1,11 GB](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/main) |
+| Qwen3 4B | [4,28 GB](https://huggingface.co/Qwen/Qwen3-4B-GGUF) | [2,50 GB](https://huggingface.co/unsloth/Qwen3-4B-GGUF/tree/main) |
 
 Dimensioni indicative dei file. Alla memoria dei pesi si aggiungono contesto, cache e buffer del motore.
 Usare Q8_0 come riferimento. Valutare Q4_K_M per ridurre lo spazio, verificando provenienza, licenza,
@@ -275,7 +317,7 @@ per ridurre gli errori di formato. Non visualizzare o conservare ragionamenti in
 
 | Punto del codice | Intervento proposto |
 |:--|:--|
-| [Impostazioni](settings-and-i18n.md) e [Generali](../src/desktop/ui/qml/views/SettingsGeneralPage.qml) | Passare da `SettingsService` e `SettingsViewModel`. Un solo controllo di disponibilità condiviso fra UI, servizi e avvio dei lavori. Rifiutare anche invocazioni dirette con AI spenta. |
+| [Impostazioni](settings-and-i18n.md) e [Generali](../src/desktop/ui/qml/views/SettingsGeneralPage.qml) | Passare da `SettingsService` e `SettingsViewModel`. Un solo controllo di disponibilità condiviso fra UI, servizi e avvio dei lavori, che combina interruttore globale e preferenza del repository. Rifiutare anche invocazioni dirette con AI spenta o con il repository in modalità non compatibile. |
 | [`AppBootstrap`](../src/desktop/bootstrap/app_bootstrap.cpp) e [catalogo azioni](../src/desktop/qml/context_action_registry.cpp) | Creare i servizi su richiesta e le viste tramite `Loader`. Filtrare anche [scorciatoie](../src/desktop/qml/flux_shortcut_catalog.cpp), personalizzazioni salvate e ricerca. Nessun recupero di chiavi o creazione di provider all'avvio. |
 | Nuovo `src/core/modules/ai/{bo,ports,bl}` | C++23 senza Qt. Separare raccolta delle prove, profilo di stile, regole di condivisione, composizione della richiesta e verifica della proposta. Dipendere dalle porte Git e provider. Nessuna dipendenza inversa dai comandi Git verso l'AI. |
 | [Lettura Git nativa](../src/infrastructure/git/native/native_git_diff_ops.cpp) | Riutilizzare [`FileDiff` e `DiffHunk`](../src/core/modules/git/bo/diff_models.hpp) per gli estratti. `getAllDiffs` materializza l'intera patch. Per i volumi grandi usare [`GitCommand`](../src/core/modules/git/bo/git_command.hpp) con `onStdoutChunk` e `captureStdout = false`. |
@@ -291,27 +333,32 @@ mai avviare una rigenerazione. Interrompere i lavori prima di distruggere serviz
 ## 7. Sequenza di realizzazione
 
 Sequenza proposta dopo le prove. **7.1–7.3** portano al primo flusso di commit con generazione.
-Il connettore compatibile anticipa l'installer. La distribuzione locale integrata richiede prove
+Il task 7.2 è diviso in tre consegne: **7.2a** motore delle prove in C++ senza Qt, **7.2b** stile e
+privacy, **7.2c** anteprima nell'interfaccia. 7.2b può procedere in parallelo a 7.2a; 7.2c richiede
+entrambe. Il connettore compatibile anticipa l'installer. La distribuzione locale integrata richiede prove
 su qualità dei modelli, costo di avvio e manutenzione per piattaforma. **7.4a e 7.4b** dipendono
 entrambe da 7.3. Si può iniziare 7.5 dopo la decisione sui modelli di 7.4a anche se i provider
 nativi sono ancora in sviluppo. La revisione segue in 7b.
 
 | Task | Consegna | Criterio di accettazione |
 |:--|:--|:--|
-| **7.1 · Attivazione** | Impostazione, controllo di accesso e caricamento su richiesta | A opzione spenta, anche dopo riavvio e importazione di un layout, nessuna traccia fuori da Generali. Test con contatori su processi, rete e chiamate Git. |
-| **7.2 · Analisi Git** | Inventario, stile, estratti, privacy, suggerimenti di separazione e anteprima senza modello | A 3.072 token non scendere sotto la base sui fatti annotati, secondo il criterio seguente. Coprire primo commit, staging parziale, rinomina, segreti, binari e cambiamenti massivi. Nessuna riga fuori dallo staging e nessuna modifica a Git. |
-| **7.3 · Primo provider** | Endpoint OpenAI compatibile, credenziali cifrate, consenso, gestione degli errori e applicazione selettiva della bozza | Il servizio di prova riceve solo il contenuto approvato. Nessun invio su rifiuto o in modalità solo locale gestito, neanche a un endpoint di loopback. Nessuna perdita di bozze su annullamento o cambio di repository. |
+| **7.1 · Attivazione** | Interruttore globale, preferenze per repository, controllo di accesso e caricamento su richiesta | A opzione spenta, anche dopo riavvio e importazione di un layout, nessuna traccia fuori da Generali. Valore mancante o non valido equivale a spento; modalità per repository mancante o non valida equivale al valore predefinito. Test con contatori su processi, rete e chiamate Git. |
+| **7.2a · Motore delle prove** | `src/core/modules/ai`: impronta dello staging, inventario a blocchi, sintesi per componente, rotazione con percorso unico, pacchetto con estratti identificati e stima prudente dei token | A 3.072 token non scendere sotto la base sui fatti annotati, misurata con l'harness Python sul tokenizer reale, secondo il criterio seguente. Coprire primo commit, staging parziale, rinomina, binari e cambiamenti massivi. Nessuna riga fuori dallo staging e nessuna modifica a Git. |
+| **7.2b · Stile e privacy** | Profilo di stile sui 50 commit recenti, esclusioni per nome, minimizzazione, integrazione con la scansione Gitleaks | Riprodurre le previsioni di corpo e scope del benchmark sulle stesse finestre. File sensibili mai nel pacchetto. Con Gitleaks: blocco sui risultati, **Invia comunque** legato all'impronta, nuova scansione a ogni modifica. Senza Gitleaks: avviso, nessun blocco. |
+| **7.2c · Anteprima** | ViewModel e vista dell'anteprima senza modello: sintesi, copertura, esclusioni, inclusione manuale di un blocco | Indicatore di copertura come “14 file in staging, 6 con estratti, 8 solo metadati”. Nessuna analisi all'apertura del repository o al cambio di staging. Focus, lingue e controlli secondo il kit UI. |
+| **7.3 · Primo provider** | Endpoint OpenAI compatibile, credenziali cifrate, consenso, gestione degli errori e applicazione selettiva della bozza | Il servizio di prova riceve solo il contenuto approvato. Nessun invio su rifiuto o in modalità **Solo locale**, neanche a un endpoint di loopback. Nessuna perdita di bozze su annullamento o cambio di repository. |
 | **7.4a · Benchmark dei modelli** | Usare il connettore compatibile con un server locale e confrontare 0.6B, 1.7B e 4B sullo stesso contesto. | Pubblicare qualità, risorse e limiti. Decidere quali pesi proporre in 7.5 o motivare il rinvio della scelta. |
 | **7.4b · Provider nativi** | Aggiungere OpenAI, Gemini e Claude sul contratto validato. | Ripetere per ogni adattatore i test di consenso, stima dei token, credenziali errate, quota, timeout, risposte malformate e modifica concorrente dello staging. |
 | **7.5 · Locale gestito** | Processo separato, catalogo, installer e modelli selezionabili | Funzionamento offline dopo l'installazione, nessun servizio esterno necessario. Verificare build CPU per architettura, firma, notarizzazione su macOS e distribuzione su Windows. Valutare GPU dopo le misure CPU. |
 | **7.6 · Validazione** | Test core, UI, installazione e misure Linux, Windows e macOS | Verificare disattivazione a caldo, download interrotto, hash errato, disco pieno, chiusura durante l'inferenza, accessibilità e cambi di lingua. CI ordinaria senza chiavi, rete o pesi reali. |
-| **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
+| **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push, valuta due commit | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
 
-### Criterio di verifica del task 7.2
+### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072
 token per inventario ed estratti, controllare per ogni fatto che tutte le righe richieste siano
-disponibili nel file giusto. Riportare anche i commit coperti per intero e quelli privi di riscontri.
+disponibili nel file giusto. Il pacchetto è quello prodotto dal motore C++ e i token si contano con
+il tokenizer di Qwen3 nell'harness Python, non con la stima dell'app. Riportare anche i commit coperti per intero e quelli privi di riscontri.
 Riportare i risultati separati per [fatti di profondità e di ampiezza](../scripts/benchmarks/ai/commit-fact-kinds.json).
 
 **Base attuale** — La rotazione con percorso unico copre 29 fatti su 36 (25 su 30 di profondità,
@@ -319,8 +366,8 @@ Riportare i risultati separati per [fatti di profondità e di ampiezza](../scrip
 migliore per ogni fatto, a 3.072 token non si supera 30/36. Nessuno dei selettori provati raggiunge
 tutti i fatti, quindi questo obiettivo non può bloccare la consegna.
 
-Il task 7.2 si chiude con la base attuale, l'indicatore di copertura e la possibilità di includere un
-blocco. La ricerca sul selettore prosegue in parallelo. Un nuovo selettore sostituisce la base solo se,
+Il task 7.2a si chiude con la base attuale. L'indicatore di copertura e l'inclusione manuale di un
+blocco si chiudono in 7.2c. La ricerca sul selettore prosegue in parallelo. Un nuovo selettore sostituisce la base solo se,
 a parità di token, recupera più fatti senza perderne altri sui 18 casi e poi su nuovi casi riservati.
 La prossima prova mantiene l'ordine della rotazione e allarga soltanto l'unità ai rami adiacenti della
 stessa decisione. Per i commit oltre il budget, in 7.4a, confrontare anche una sintesi in due passaggi:
@@ -339,8 +386,8 @@ possono chiudere il task.
    le regole da quelli usati per la valutazione finale.
 2. **Qualità.** Confrontare sintesi deterministica e modelli con le stesse selezioni di estratti,
    a parità di limite. Includere anche una selezione manuale per distinguere un errore del selettore da
-   uno del modello. Valutare alla cieca fedeltà dei fatti, intento, scope, lingua, motivazioni inventate,
-   suggerimenti di separazione errati e quantità di correzioni necessarie. Il testo storico è un termine
+   uno del modello. Valutare alla cieca fedeltà dei fatti, intento, scope, lingua, motivazioni inventate
+   e quantità di correzioni necessarie. Il testo storico è un termine
    di confronto e può contenere informazioni impossibili da dedurre dal diff.
 3. **Risorse.** Confrontare build di riferimento, AI spenta, AI abilitata a riposo e generazione. Registrare
    dimensione pacchetto, avvio, CPU a riposo, RAM di picco e dopo l'uscita del processo, tempo al primo
