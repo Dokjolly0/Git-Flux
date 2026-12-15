@@ -35,13 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # glibc 2.39, the oldest the application supports; clang 18 with LLVM's libomp; every x86 CPU variant
+          # glibc 2.39, the oldest the application supports; clang 18; every x86 CPU variant
           - platform: linux-x64
             os: ubuntu-24.04
-          # clang targeting MSVC, as llama.cpp's own Windows CPU builds, with LLVM's libomp; every x86 CPU variant
+          # clang targeting MSVC, as llama.cpp's own Windows CPU builds; every x86 CPU variant
           - platform: windows-x64
             os: windows-2025
-          # One static binary: Apple Silicon has a common baseline (M1). Apple clang has no OpenMP
+          # One static binary: Apple Silicon has a common baseline (M1)
           - platform: macos-arm64
             os: macos-14
 
@@ -63,9 +63,9 @@ jobs:
             exit 1
           }
 
-      - name: Install Ninja, clang and libomp (Linux)
+      - name: Install Ninja and clang (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-18 libomp-18-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-18
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -80,10 +80,8 @@ jobs:
         run: |
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
-            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_REQUIRE_OPENMP=ON -DGGML_NATIVE=OFF
+            -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
           cmake --build build/llm-worker -j 4
-          # LLVM's OpenMP runtime goes with the CPU variants, which load it through their $ORIGIN RUNPATH
-          cp -L /usr/lib/llvm-18/lib/libomp.so.5 build/llm-worker/bin/
 
       - name: Configure and build (macOS)
         if: runner.os == 'macOS'
@@ -100,29 +98,12 @@ jobs:
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
-            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_REQUIRE_OPENMP=ON -DGGML_NATIVE=OFF || exit /b 1
+            -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
           cmake --build build/llm-worker -j 4 || exit /b 1
           rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
           for %%f in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
             copy /y "%VCToolsRedistDir%x64\Microsoft.VC143.CRT\%%f" build\llm-worker\bin\ || exit /b 1
           )
-
-      - name: Add the OpenMP runtime (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          # Every DLL the CPU variants import whose name mentions omp comes from LLVM's own folder
-          $bin = "build/llm-worker/bin"
-          $objdump = "C:\Program Files\LLVM\bin\llvm-objdump.exe"
-          $names = Get-ChildItem $bin -Filter "ggml-cpu-*.dll" | ForEach-Object { & $objdump -p $_.FullName } |
-            Select-String 'DLL Name: (\S*omp\S*\.dll)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
-          if (-not $names) { throw "The CPU variants do not import an OpenMP runtime" }
-          foreach ($name in $names) {
-            $source = Join-Path "C:\Program Files\LLVM\bin" $name
-            if (-not (Test-Path $source)) { throw "$name is not in LLVM's bin folder" }
-            Copy-Item $source $bin
-            Write-Host "copied $name"
-          }
 
       - name: Cache the test model
         uses: actions/cache@v4

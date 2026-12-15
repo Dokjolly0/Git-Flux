@@ -646,7 +646,7 @@ motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di rep
   `macos-arm64` su macos-14, un binario statico per macOS 13 o successivo. Linux e Windows contengono tutte le
   varianti x86-64 (`GGML_CPU_ALL_VARIANTS`) e scelgono all'avvio quella del processore; nessuna build usa
   `-march=native`.
-- **OpenMP.** Linux e Windows usano il runtime OpenMP di LLVM (`libomp`, Apache-2.0 con LLVM exception) dentro il
+- **OpenMP** (scelta poi abbandonata in 7.6: i pacchetti non usano più OpenMP). Linux e Windows usavano il runtime OpenMP di LLVM (`libomp`, Apache-2.0 con LLVM exception) dentro il
   pacchetto. Si compila con clang anche su Linux per non distribuire `libgomp` di GCC, che è GPLv3 con eccezione.
   `GF_LLM_REQUIRE_OPENMP` fa fallire la build se OpenMP manca, invece di produrre in silenzio un worker più lento.
   Apple clang non ha OpenMP: su macOS resta il pool di thread di ggml. Misure su un pack reale (3.161 token,
@@ -661,11 +661,11 @@ motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di rep
 
   Con le impostazioni predefinite libomp tiene i thread inattivi in attesa attiva per 200 ms. Su una macchina
   occupata tolgono core ai thread che lavorano, e il vantaggio di OpenMP sparisce: lo stesso succede al worker
-  compilato con GCC se gli si fa usare libomp (~74 s). Il worker imposta quindi `KMP_BLOCKTIME=0` all'avvio, prima
-  della prima regione parallela; libgomp ignora la variabile. Le risposte sono identiche in tutte le build.
+  compilato con GCC se gli si fa usare libomp (~74 s). Il worker impostava quindi `KMP_BLOCKTIME=0` all'avvio;
+  con OpenMP tolto in 7.6 l'impostazione non serve più. Le risposte sono identiche in tutte le build.
 - **Pacchetti.** `tools/llm_worker/package.cmake` produce un archivio piatto (`.tar.gz`, `.zip` per Windows) con
-  il worker, le librerie con il nome che il loader cerca (`libllama.so.0`, mai link), le varianti CPU, il runtime
-  OpenMP e le licenze MIT di GitFlux e llama.cpp. Su Linux rifiuta ogni libreria con un RUNPATH diverso da
+  il worker, le librerie con il nome che il loader cerca (`libllama.so.0`, mai link), le varianti CPU e le licenze
+  MIT di GitFlux e llama.cpp. Su Linux rifiuta ogni libreria con un RUNPATH diverso da
   `$ORIGIN`. Il pacchetto Linux pesa 8,8 MB.
 - **Controlli.** Ogni job esegue CTest con Qwen3 0.6B Q8_0, scaricato a una revisione fissata e verificato con
   SHA-256 (`tests/fetch_model.cmake`). Poi sposta la cartella di build, estrae l'archivio in una cartella vuota e
@@ -736,11 +736,19 @@ identiche.
 
 **Il risultato rovescia la scelta di 7.5d.** A macchina carica (7.5d) OpenMP riduceva il totale di circa il 17%;
 a macchina libera il pacchetto con libomp è più lento di circa il 13–19% rispetto al pool di thread di ggml, e su
-soli core P la differenza cresce. Restano due strade, da decidere:
+soli core P la differenza cresce.
 
-1. tenere libomp, che conviene quando l'utente compila o ha altri programmi pesanti aperti;
-2. togliere OpenMP dai pacchetti, che conviene a macchina libera, il caso più comune quando si scrive un commit,
-   e semplifica i pacchetti: niente `libomp.so.5` né `libomp.dll`, una licenza in meno.
+**Decisione: niente OpenMP nei pacchetti.** Quando si scrive un commit la macchina è di solito libera, e i
+pacchetti diventano più semplici: niente `libomp.so.5` né `libomp.dll`, una licenza in meno. Si perde circa il 17%
+solo quando l'utente ha altri programmi pesanti aperti.
+
+- `GGML_OPENMP` è spento per default nel progetto del worker; `-DGGML_OPENMP=ON` resta per le misure.
+  `GF_LLM_REQUIRE_OPENMP` e l'impostazione di `KMP_BLOCKTIME` nel worker sono stati tolti.
+- Il workflow non installa né copia più runtime OpenMP; `package.cmake` rifiuta una libreria Linux che ne chieda
+  uno, e su Windows lo stesso lo verifica il controllo con il solo `PATH` di sistema.
+- Il pacchetto Linux (clang 21) pesa 8,3 MB, passa 7 controlli su 7 dopo l'estrazione e dipende solo dalle
+  librerie di sistema C e C++. Il vecchio pacchetto con libomp ora viene rifiutato. In una misura di conferma, con
+  la macchina di nuovo occupata, va come GCC senza OpenMP (prompt 30,7–44,1 s contro 34,0–37,0 s).
 
 Windows e macOS, e una CPU non ibrida vera, si misurano al primo run del workflow. Le build e i comandi sono in
 [le misure dei modelli](performance/phase7-models.md#openmp-a-macchina-libera--task-76).

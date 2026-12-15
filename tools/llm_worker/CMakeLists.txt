@@ -21,14 +21,10 @@ endif()
 set(GF_LLAMA_CPP_COMMIT 506200cf8b5c8419ce97d16dc8c50f4634e21ebe)
 
 option(GF_LLM_CPU_VARIANTS "Build every x86 CPU variant as a module loaded at run time (release packages)" OFF)
-# OpenMP reads the prompt about 25% faster than ggml's own thread pool (task 7.5d). Release builds use clang with
-# LLVM's libomp, shipped next to the worker (Apache-2.0 with LLVM exception); ggml silently drops OpenMP when it is
-# missing, so they ask for it explicitly.
-option(GF_LLM_REQUIRE_OPENMP "Fail when OpenMP is not available (release packages)" OFF)
-if(GF_LLM_REQUIRE_OPENMP)
-    find_package(OpenMP REQUIRED COMPONENTS C CXX)
-    set(GGML_OPENMP ON CACHE BOOL "" FORCE)
-endif()
+# ggml's own thread pool, not OpenMP: on an idle machine it read the prompt 13-19% faster than LLVM's libomp and
+# also beat GCC's libgomp; OpenMP won only on a busy machine (tasks 7.5d and 7.6). It also keeps the packages free
+# of an extra runtime. A cache default: -DGGML_OPENMP=ON still builds with OpenMP for measurements.
+set(GGML_OPENMP OFF CACHE BOOL "Use OpenMP for ggml's CPU threads")
 
 # Only the library: no server, tools, examples, tests or network code
 set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)

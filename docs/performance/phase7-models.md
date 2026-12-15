@@ -184,7 +184,7 @@ caricate all'avvio. Una modalità in più:
 
 ## OpenMP nei pacchetti · task 7.5d
 
-I pacchetti del worker sono compilati senza `-march=native`, con tutte le varianti CPU, e con un runtime OpenMP
+Scelta superata in 7.6: i pacchetti ora non usano OpenMP (sezione seguente). Nel 7.5d i pacchetti erano compilati senza `-march=native`, con tutte le varianti CPU, e con un runtime OpenMP
 dentro l'archivio. Stessa richiesta (commit `0ebe325`, 3.161 token di prompt, Qwen3 1.7B Q8_0, 8 thread,
 temperatura 0), quattro giri alternati sulla stessa macchina: i9-13900HX (core P ed E), con una macchina virtuale
 attiva e carico medio fra 7 e 9. Le risposte sono identiche in tutte le build.
@@ -192,7 +192,7 @@ attiva e carico medio fra 7 e 9. Le risposte sono identiche in tutte le build.
 | Build | Lettura del prompt | Generazione (201 token) | Totale |
 |:--|--:|--:|--:|
 | GCC + libgomp | 51,3–51,8 s | 17,9 s | ~69 s |
-| **clang + libomp, `KMP_BLOCKTIME=0` (pacchetti)** | **53,4–54,0 s** | **19,7 s** | **~73,5 s** |
+| **clang + libomp, `KMP_BLOCKTIME=0` (pacchetti del 7.5d)** | **53,4–54,0 s** | **19,7 s** | **~73,5 s** |
 | clang + libomp, impostazioni predefinite | 68,8–69,0 s | 16,9 s | ~86 s |
 | GCC con libomp precaricata | 73,4–74,5 s | 17–22 s | ~93 s |
 | GCC senza OpenMP | 70,0–72,0 s | 16,6 s | ~88 s |
@@ -201,11 +201,11 @@ attiva e carico medio fra 7 e 9. Le risposte sono identiche in tutte le build.
 - **Il runtime di LLVM, con le impostazioni predefinite, annulla il vantaggio.** I thread inattivi restano in
   attesa attiva per 200 ms fra un passo e l'altro di ggml e, su una macchina occupata, tolgono core ai thread che
   lavorano. La causa è il runtime e non il compilatore: il worker compilato con GCC rallenta allo stesso modo con
-  libomp. `OMP_WAIT_POLICY=passive` non basta (70–81 s); `KMP_BLOCKTIME=0` sì, e il worker lo imposta da sé
-  all'avvio.
+  libomp. `OMP_WAIT_POLICY=passive` non basta (70–81 s); `KMP_BLOCKTIME=0` sì, e il worker del 7.5d lo
+  impostava da sé all'avvio.
 - Si usa libomp e non libgomp per la licenza (Apache-2.0 con LLVM exception contro GPLv3 con eccezione): costa
   circa il 6 % sul totale.
-- Misure da ripetere a macchina libera in 7.6, anche su CPU senza core ibridi.
+- Misure ripetute a macchina libera in 7.6, sezione seguente.
 
 ## OpenMP a macchina libera · task 7.6
 
@@ -216,12 +216,12 @@ Core P: `taskset -c 0-15`, per approssimare una CPU non ibrida.
 |:--|--:|--:|
 | GCC + libgomp | ~48 s | ~46 s |
 | GCC senza OpenMP | **~45 s** | **~42,5 s** |
-| clang + libomp (pacchetti) | ~51 s | ~50,5 s |
+| clang + libomp (pacchetti del 7.5d) | ~51 s | ~50,5 s |
 
 - A macchina libera il pool di thread di ggml batte entrambi i runtime OpenMP. Il vantaggio di OpenMP misurato in
   7.5d dipende dal carico della macchina.
-- La scelta tra tenere libomp e togliere OpenMP dai pacchetti è aperta: dettagli nello
-  [stato di 7.6](../phase7-ai-assisted-commit-review-workflows.md#stato-di-76).
+- **Decisione: i pacchetti non usano OpenMP.** Il pool di ggml vince nel caso più comune, e il pacchetto non porta
+  runtime né licenze in più. Dettagli nello [stato di 7.6](../phase7-ai-assisted-commit-review-workflows.md#stato-di-76).
 - Per riprodurle basta ripetere i comandi di [Riprodurre](#riprodurre), con e senza `taskset -c 0-15` davanti al
   worker.
 
