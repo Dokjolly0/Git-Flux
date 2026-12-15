@@ -307,6 +307,16 @@ Item {
         readonly property bool targetIsHead: menusRoot.branchManager
             ? menusRoot.branchManager.currentBranch === targetName : isCurrentHead
         property string targetCommitSha: ""
+
+        // Moves the checked-out branch to the commit the badge points at (a branch, remote branch or tag).
+        function canResetHere() {
+            return !targetIsHead && (targetCommitSha !== "" || targetName !== "");
+        }
+        function resetHere(mode) {
+            if (menusRoot.branchManager)
+                menusRoot.branchManager.resetCommit(targetCommitSha || targetName, mode);
+        }
+
         definitions: ({
             "branch.pull": {
                 label: function() { return qsTr("Pull '%1'").arg(badgeContextMenu.targetName); },
@@ -355,6 +365,19 @@ Item {
                 run: function() {
                     if (menusRoot.branchManager) menusRoot.branchManager.rebaseOnto(badgeContextMenu.targetName);
                 }
+            },
+            "branch.resetSoft": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                run: function() { badgeContextMenu.resetHere("soft"); }
+            },
+            "branch.resetMixed": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                run: function() { badgeContextMenu.resetHere("mixed"); }
+            },
+            "branch.resetHard": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                destructive: true,
+                run: function() { badgeContextMenu.resetHere("hard"); }
             },
             "branch.pullRequest": {
                 available: function() { return badgeContextMenu.badgeType !== "tag"; },

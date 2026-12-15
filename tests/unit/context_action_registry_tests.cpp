@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QTemporaryDir>
 
+#include <utility>
+
 TEST_CASE("Context actions have stable unique ids and reject stale or unrelated targets", "[desktop][context-actions]")
 {
     gf::desktop::ContextActionRegistry registry;
@@ -104,6 +106,50 @@ TEST_CASE("Context menus dispatch the clicked file and cancel pending changes on
     REQUIRE(gf::tests::waitUntil([&] { return !confirmation->property("visible").toBool(); }));
     REQUIRE(QMetaObject::invokeMethod(changed, "invoke", Q_ARG(QVariant, "file.history"), Q_ARG(QVariant, false)));
     CHECK(session.branchManager()->fileHistoryPath().isEmpty());
+}
+
+TEST_CASE("The default commit and branch menus keep their reset submenus customizable",
+          "[desktop][context-actions][settings]")
+{
+    using gf::desktop::ContextActionRegistry;
+    gf::tests::FakeSettingsStore store;
+    ContextActionRegistry registry;
+    registry.setStore(&store);
+    CHECK(registry.action("branch.resetHard").value("confirm").toBool());
+    CHECK(registry.submenuTitle("anything").isEmpty());
+
+    const auto submenuOf = [](const QVariantList& rows, const QString& title) -> QVariantMap {
+        for (const auto& row : rows)
+            if (row.toMap().value("kind") == "submenu" && row.toMap().value("title") == title) return row.toMap();
+        return {};
+    };
+    for (const auto& [context, id] : {std::pair{"commit", "commit.reset"}, std::pair{"branch", "branch.reset"}})
+    {
+        const auto title = registry.submenuTitle(id);
+        REQUIRE_FALSE(title.isEmpty());
+        const auto group = submenuOf(registry.layout(context), title);
+        REQUIRE_FALSE(group.isEmpty());
+        const auto children = group.value("children").toList();
+        REQUIRE(children.size() == 3);
+        CHECK(children.back().toMap().value("id") == QString(context) + ".resetHard");
+
+        // Unnamed in the editor (so it follows the language); a user title then replaces the default one.
+        auto rows = registry.editorLayout(context);
+        bool renamed = false;
+        for (auto& row : rows)
+        {
+            auto map = row.toMap();
+            if (map.value("id") != id) continue;
+            CHECK(map.value("title").toString().isEmpty());
+            map["title"] = "Move here";
+            row = map;
+            renamed = true;
+        }
+        REQUIRE(renamed);
+        REQUIRE(registry.saveLayout(context, rows));
+        CHECK_FALSE(submenuOf(registry.layout(context), "Move here").isEmpty());
+        CHECK(submenuOf(registry.layout(context), title).isEmpty());
+    }
 }
 
 TEST_CASE("Custom menus normalize stable ids and round trip through storage and a JSON file",

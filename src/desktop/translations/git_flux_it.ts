@@ -1596,18 +1596,18 @@ Autore: %1</translation>
     <name>CommitGraphMenus</name>
     <message>
         <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+160"/>
-        <location line="+152"/>
+        <location line="+162"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-143"/>
-        <location line="+152"/>
+        <location line="-153"/>
+        <location line="+162"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-143"/>
+        <location line="-153"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
@@ -1618,12 +1618,12 @@ Autore: %1</translation>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="+367"/>
+        <location line="+390"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-383"/>
+        <location line="-406"/>
         <source>Pop Stash (%1)</source>
         <translation>Estrai stash (Pop %1)</translation>
     </message>
@@ -1638,7 +1638,7 @@ Autore: %1</translation>
         <translation>Elimina Stash (Drop %1)</translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+59"/>
         <source>Checkout branch (%1)</source>
         <translation>Checkout del branch (%1)</translation>
     </message>
@@ -1658,7 +1658,7 @@ Autore: %1</translation>
         <translation>Rebase del branch corrente su &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+81"/>
         <source>Drop &apos;%1&apos; on:</source>
         <translation>Rilascia &apos;%1&apos; su:</translation>
     </message>
@@ -2366,21 +2366,24 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
+        <location line="+14"/>
         <source>Soft (--soft): keep changed files staged</source>
         <translation>Soft (--soft): mantieni file modificati in staging</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-13"/>
+        <location line="+14"/>
         <source>Mixed (--mixed): keep files in the working tree</source>
         <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-13"/>
+        <location line="+14"/>
         <source>Hard (--hard): discard all changes</source>
         <translation>Hard (--hard): scarta tutte le modifiche</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-13"/>
         <source>Cherry-pick this commit</source>
         <translation>Cherry-pick di questo commit</translation>
     </message>
@@ -2396,12 +2399,12 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+21"/>
+        <location line="+24"/>
         <source>Copy SHA</source>
         <translation>Copia SHA</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-23"/>
         <source>Copy commit message</source>
         <translation>Copia messaggio del commit</translation>
     </message>
@@ -2426,7 +2429,7 @@ Autore: %1</translation>
         <translation>Esegui il rebase del branch corrente</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+4"/>
         <source>Create pull request...</source>
         <translation>Crea Pull Request...</translation>
     </message>
@@ -2586,10 +2589,14 @@ Autore: %1</translation>
         <translation>Branch e sincronizzazione...</translation>
     </message>
     <message>
-        <location line="+72"/>
-        <location filename="../qml/context_menu_preferences.cpp" line="+86"/>
+        <location line="+9"/>
         <source>Reset current branch to this commit</source>
         <translation>Reset branch corrente a questo commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reset current branch here</source>
+        <translation>Reset branch corrente a questo punto</translation>
     </message>
 </context>
 <context>
@@ -9791,12 +9798,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Da qui inizia il lato destro</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Reset current branch to this commit</source>
-        <translation>Riporta il branch corrente a questo commit</translation>
-    </message>
-    <message>
-        <location line="+72"/>
+        <location line="+73"/>
         <location line="+116"/>
         <location line="+536"/>
         <source>Could not save this menu.</source>
@@ -11900,7 +11902,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::ContextActionRegistry</name>
     <message>
-        <location filename="../qml/context_menu_preferences.cpp" line="+66"/>
+        <location filename="../qml/context_menu_preferences.cpp" line="+145"/>
         <source>The menu configuration was saved by a newer version of GitFlux.</source>
         <translation>La configurazione dei menu è stata salvata da una versione più recente di GitFlux.</translation>
     </message>
@@ -11909,9 +11911,6 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <source>The menu configuration is too large.</source>
         <translation>La configurazione dei menu è troppo grande.</translation>
     </message>
-</context>
-<context>
-    <name>gf::desktop::DockLayoutViewModel</name>
 </context>
 <context>
     <name>gf::desktop::FluxShortcutCatalog</name>
