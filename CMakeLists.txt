@@ -83,6 +83,11 @@ add_library(gf_application STATIC
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
         src/core/modules/ai/bl/ai_access_policy.cpp
+        src/core/modules/ai/bl/evidence_diff_parser.cpp
+        src/core/modules/ai/bl/evidence_path_policy.cpp
+        src/core/modules/ai/bl/evidence_selector.cpp
+        src/core/modules/ai/bl/staged_evidence_service.cpp
+        src/core/modules/ai/bl/token_estimator.cpp
         src/core/modules/session/bl/session_state_service.cpp
         src/core/modules/layouts/bl/dock_layout_engine.cpp
         src/core/modules/syntax/language_detector.cpp
@@ -807,6 +812,13 @@ add_executable(gf_fixture_gen
 target_link_libraries(gf_fixture_gen PRIVATE gf_fixture_gen_lib)
 gf_apply_compiler_warnings(gf_fixture_gen)
 
+# Evidence packs of the Phase 7 engine, for scripts/benchmarks/ai/engine_harness.py
+add_executable(gf_ai_evidence
+        tools/ai_evidence/main.cpp
+)
+target_link_libraries(gf_ai_evidence PRIVATE gf_git_cli_native)
+gf_apply_compiler_warnings(gf_ai_evidence)
+
 
 # ==============================================================================
 # 5. TESTS & BENCHMARKS (Catch2 v3)
@@ -858,6 +870,7 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/ai_access_policy_unit_tests.cpp
+            tests/unit/ai_evidence_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
@@ -884,6 +897,7 @@ if (GF_BUILD_TESTING)
             tests/integration/sqlite_terminal_history_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
+            tests/integration/ai_evidence_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp
             tests/integration/branch_integration_tests.cpp
             tests/integration/history_integration_tests.cpp

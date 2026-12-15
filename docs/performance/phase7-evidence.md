@@ -87,6 +87,34 @@ rispetto alle nuove regole. Sono casi di un singolo progetto, scelti per dimensi
 senza un secondo valutatore. D'ora in poi usarli come regressione e riservare nuovi casi per verificare
 eventuali modifiche nate da questi risultati.
 
+## Motore C++ · task 7.2a
+
+Il motore dell'app (`StagedEvidenceService`) riproduce la rotazione con percorso unico. Il programma
+`gf_ai_evidence` stampa il pacchetto di un commit e [`engine_harness.py`](../../scripts/benchmarks/ai/engine_harness.py)
+lo verifica con il tokenizer reale. La selezione usa la stima dell'app, non il tokenizer.
+
+| Misura a 3.072 token | Base Python | Motore C++ |
+|:--|--:|--:|
+| Fatti su 36 | 29 | **29** |
+| Profondità su 30 / ampiezza su 6 | 25 / 4 | 25 / 4 |
+| Commit con entrambi i fatti | 13 | 13 |
+| Token reali del pacchetto più grande | 3.072 | 3.055 |
+| Gruppi del watcher a 1.024 / 3.072 / 8.192 token | 0 / 2 / 4 | 0 / 2 / 4 |
+
+**Stima dei token.** Il motore divide il testo come la pre-tokenizzazione di Qwen3 e assegna a ogni
+pezzo un costo: una parola `1 + (lunghezza − 3) / 5`, un simbolo isolato 1, una sequenza di simboli
+`1 + lunghezza / 4`, una cifra 1, uno spazio `1 + lunghezza / 64`. I coefficienti vengono da una
+ricerca a griglia sugli estratti e sugli inventari dei 300 commit senza merge prima di `651c83ef470a`,
+63.601 testi. A gruppi di circa 3.000 token reali, il rapporto tra conteggio reale e stima ha mediana
+0,949 e massimo 0,998. Altre lingue e altri modelli richiedono una nuova calibrazione.
+
+```sh
+cmake --build build/qt-linux --target gf_ai_evidence
+python3 scripts/benchmarks/ai/engine_harness.py . "$TOKENIZER" --binary build/qt-linux/gf_ai_evidence
+```
+
+Lo script termina con errore se un pacchetto supera il budget o se i fatti scendono sotto 29.
+
 ## 1. Campione e limiti
 
 Due cronologie locali congelate durante la prova. Per GitFlux la base è `651c83ef470a`. Per il

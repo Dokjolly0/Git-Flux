@@ -2,7 +2,7 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione in corso: 7.1 completato (vedi [stato di 7.1](#stato-di-71)).
+> Implementazione in corso: 7.1 e 7.2a completati (vedi [stato di 7.1](#stato-di-71) e [stato di 7.2a](#stato-di-72a)).
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -365,6 +365,32 @@ Rinviati al primo codice che li rende verificabili: oggi non esistono azioni, sc
 thread o processi AI da filtrare o contare. Il filtro di menu contestuali, scorciatoie e ricerca e i
 test con contatori su processi, rete e chiamate Git entrano con le prime azioni AI (7.2c) e con il
 primo provider (7.3). Ognuna chiede `AiAccessPolicy::allows` prima di partire.
+
+### Stato di 7.2a
+
+Il motore è in `src/core/modules/ai/bl`, in C++23 senza Qt.
+
+- `StagedEvidenceService` legge lo staging con [`IGitCommandExecutor`](../src/core/modules/git/ports/git_command_executor.hpp).
+  L'impronta combina `HEAD` e `diff --cached --raw -z --no-abbrev` e viene ricalcolata alla fine:
+  se cambia, il risultato si scarta. Conflitti irrisolti e staging vuoto fermano l'analisi. Oltre
+  1.000 file, 50.000 righe o 8 MiB di patch resta solo l'inventario. Diff esterni, conversioni,
+  configurazioni del diff e recuperi pigri da remoto sono disattivati. Nessuna scrittura su indice o
+  worktree.
+- `EvidenceDiffParser` estrae gli estratti con identificativo, righe iniziali sui due lati e conteggi.
+  `EvidencePathPolicy` esclude anche dal nome `.env`, `id_rsa`, `*.pem`, `*.pfx` e `*.key`, e riduce a
+  metadati dipendenze incluse, file generati e lockfile. 7.2b amplierà le regole.
+- `EvidenceSelector` applica la rotazione con percorso unico. Se l'elenco supera un terzo del budget,
+  l'intestazione passa ai totali e alle cartelle più modificate, entro un dodicesimo.
+- `TokenEstimator` riproduce la pre-tokenizzazione di Qwen3 e assegna un costo per tipo e lunghezza
+  di ogni pezzo. Calibrato su 300 commit di GitFlux: a pacchetti di circa 3.000 token il conteggio
+  reale è il 95% della stima in mediana e mai superiore (99,8% al massimo).
+
+Con [`engine_harness.py`](../scripts/benchmarks/ai/engine_harness.py) e lo strumento `gf_ai_evidence`,
+i pacchetti del motore a 3.072 token conservano **29 fatti su 36** (25 su 30 di profondità, 4 su 6 di
+ampiezza, 13 commit completi), come la base Python. Il pacchetto più grande conta 3.055 token reali.
+Il watcher conserva valori predefiniti e raggruppamento per repository a 3.072 token e tutti e quattro
+i gruppi a 8.192. La verifica in CI non è possibile senza tokenizer: i test C++ coprono parser, regole,
+selettore e servizio, anche su repository Git reali.
 
 ### Criterio di verifica del task 7.2a
 

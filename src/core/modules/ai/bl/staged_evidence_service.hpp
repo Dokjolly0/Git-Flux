@@ -1,0 +1,37 @@
+#pragma once
+
+#include "core/modules/ai/bo/evidence_models.hpp"
+#include "core/modules/git/ports/git_command_executor.hpp"
+
+#include <expected>
+#include <stop_token>
+
+namespace gf::ai::bl
+{
+    /// Reads a change with Git and turns it into an EvidencePack. Read-only: it never writes the index, the
+    /// worktree or refs, never reads worktree files, and asks for no remote objects (GIT_NO_LAZY_FETCH).
+    ///
+    /// For the staged changes:
+    /// 1. fingerprint: HEAD (or its absence) and `git diff --cached --raw -z --no-abbrev`, which names every
+    ///    staged path, mode and full blob id. Unmerged entries stop the analysis; an empty result means
+    ///    nothing is staged.
+    /// 2. inventory: `--numstat -z`. Too many files or changed lines: the pack keeps only the inventory.
+    /// 3. patch: `-p -U3`, read in chunks and stopped past the byte ceiling (then inventory only).
+    /// 4. fingerprint again: if it moved, the result is discarded (StagingChanged).
+    ///
+    /// Every diff disables external diff drivers and text conversion and uses the same rename detection, so
+    /// inventory and patch list the same files in the same order.
+    ///
+    /// AI entry points call it only after ai::bl::AiAccessPolicy allowed LocalAnalysis for the repository.
+    class StagedEvidenceService
+    {
+    public:
+        explicit StagedEvidenceService(git::ports::IGitCommandExecutor& git) noexcept;
+
+        [[nodiscard]] std::expected<bo::EvidencePack, bo::EvidenceError>
+        build(const bo::EvidenceRequest& request, std::stop_token stopToken = {}) const;
+
+    private:
+        git::ports::IGitCommandExecutor& git_;
+    };
+} // namespace gf::ai::bl
