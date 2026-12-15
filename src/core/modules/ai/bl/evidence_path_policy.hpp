@@ -6,10 +6,12 @@
 
 namespace gf::ai::bl
 {
-    /// Which changed paths may give excerpts. The rules match the offline benchmark
+    /// Which changed paths may give excerpts. The rules extend those of the offline benchmark
     /// (scripts/benchmarks/ai/context_benchmark.py, SKIP), split in two:
     ///
-    /// - Excluded, name included: `.env` and `.env.*` files or folders, `id_rsa`, `*.pem`, `*.pfx`, `*.key`.
+    /// - Excluded, name included: `.env` and `.env.*` files or folders; private SSH keys (`id_rsa`, `id_dsa`,
+    ///   `id_ecdsa`, `id_ed25519`, not their `.pub`); `.netrc`, `.pgpass`, `.npmrc`, `.pypirc`,
+    ///   `.git-credentials`, `credentials.json`; `*.pem`, `*.pfx`, `*.p12`, `*.key`, `*.keystore`, `*.jks`.
     /// - Metadata only: `vendor`, `node_modules` and `generated` folders or files, `*.lock`, `*.min.js`,
     ///   protobuf output (`*.pb.go`, `*.pb.cc`, `*.pb.h`), `package-lock*`, `yarn.lock`.
     ///

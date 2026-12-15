@@ -2,7 +2,7 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione in corso: 7.1 e 7.2a completati (vedi [stato di 7.1](#stato-di-71) e [stato di 7.2a](#stato-di-72a)).
+> Implementazione in corso: 7.1, 7.2a e 7.2b completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a) e [7.2b](#stato-di-72b)).
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -391,6 +391,27 @@ ampiezza, 13 commit completi), come la base Python. Il pacchetto più grande con
 Il watcher conserva valori predefiniti e raggruppamento per repository a 3.072 token e tutti e quattro
 i gruppi a 8.192. La verifica in CI non è possibile senza tokenizer: i test C++ coprono parser, regole,
 selettore e servizio, anche su repository Git reali.
+
+### Stato di 7.2b
+
+- **Stile.** `CommitStyleService` legge con un solo `git log` i 50 commit recenti senza merge,
+  esclusi `fixup!` e `squash!`, con peso da 50 a 1. Restituisce solo aggregati: commit usati, titoli
+  convenzionali, presenza attesa di corpo e scope, scope suggerito dai percorsi, scope più frequente,
+  tipi per frequenza, lunghezza mediana del titolo e lingua (`it`, `en` o non determinata). Scope che
+  sembrano riferimenti (`#12`, `ABC-123`) non contano. Con `engine_harness.py --style` le previsioni
+  coincidono con quelle del benchmark su tutti i 200 commit prima di `651c83ef470a`: corpo 97 e 99,
+  presenza dello scope 95 e 98, valore con percorsi 22/95 e 15/98.
+- **Esclusioni per nome.** Oltre alle regole del benchmark: chiavi SSH private (`id_dsa`, `id_ecdsa`,
+  `id_ed25519`, non i `.pub`), `.netrc`, `.pgpass`, `.npmrc`, `.pypirc`, `.git-credentials`,
+  `credentials.json`, `*.p12`, `*.keystore`, `*.jks`. Nome e contenuto non entrano nel pacchetto.
+  L'intestazione riporta solo quanti file sono esclusi.
+- **Segreti.** `EvidenceSecretGate` usa `SecretScanService` sullo staging con oscuramento attivo e
+  considera solo i risultati sulle righe degli estratti selezionati. Le quattro situazioni seguono la
+  [tabella](#scansione-dei-segreti). La conferma **Invia comunque** registra i risultati accettati e
+  l'identità del contenuto (impronta, testo del pacchetto e nota). Qualsiasi variazione richiede una
+  nuova scansione. Una scansione fallita blocca senza eccezioni.
+
+Il pacchetto non contiene autori, email, URL dei remote, messaggi precedenti o altre bozze.
 
 ### Criterio di verifica del task 7.2a
 

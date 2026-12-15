@@ -1,3 +1,4 @@
+#include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
@@ -218,4 +219,31 @@ TEST_CASE("Evidence of a commit matches the benchmark's view of it", "[integrati
     REQUIRE(secondPack.has_value());
     CHECK(secondPack->render() == "1\t0\ta.txt\na.txt\n+beta\n");
     CHECK(secondPack->fingerprint == second);
+}
+
+TEST_CASE("Commit style reads the recent history and skips merges and fixups", "[integration][ai][style]")
+{
+    EvidenceRepo repo;
+    gf::ai::bl::CommitStyleService style(repo.executor);
+    const auto empty = style.profile(repo.root, "HEAD", {});
+    REQUIRE(empty.has_value());
+    CHECK(empty->sampledCommits == 0);
+
+    for (int i = 0; i < 4; ++i)
+    {
+        repo.write("src/git/file" + std::to_string(i) + ".cpp", "int v = " + std::to_string(i) + ";\n");
+        repo.git({"add", "."});
+        repo.git({"commit", "-m", "feat(git): add file " + std::to_string(i), "-m", "Body."});
+    }
+    repo.write("src/git/file0.cpp", "int v = 10;\n");
+    repo.git({"commit", "-am", "fixup! feat(git): add file 0"});
+
+    const auto profile = style.profile(repo.root, "HEAD", {"src/git/file9.cpp"});
+    REQUIRE(profile.has_value());
+    CHECK(profile->sampledCommits == 4);
+    CHECK(profile->conventionalCommits == 4);
+    CHECK(profile->expectBody);
+    CHECK(profile->expectScope);
+    CHECK(profile->suggestedScope == "git");
+    CHECK(profile->language == "");
 }

@@ -2,9 +2,12 @@
 // Read-only: it runs the same StagedEvidenceService as the application.
 //
 //   gf_ai_evidence <repository> [--commit <id>] [--budget <tokens>]
+//   gf_ai_evidence <repository> --style-for <commit>
 //
-// Without --commit it reads the staged changes.
+// Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
+// that commit: the window starts at its parent and the paths are the commit's own.
 
+#include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
@@ -15,6 +18,7 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -69,6 +73,7 @@ int main(int argc, char* argv[])
     }
     gf::ai::bo::EvidenceRequest request;
     request.repository = gf::core::utf8ToPath(argv[1]);
+    std::string styleFor;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -76,6 +81,10 @@ int main(int argc, char* argv[])
         if (option == "--commit")
         {
             request.commit = std::string(value);
+        }
+        else if (option == "--style-for")
+        {
+            styleFor = std::string(value);
         }
         else if (option == "--budget")
         {
@@ -95,6 +104,31 @@ int main(int argc, char* argv[])
         return 1;
     }
     gf::infra::git::NativeGitCommandExecutor executor(gitInfo->directBinaryPath);
+    if (!styleFor.empty())
+    {
+        request.commit = styleFor;
+        const auto pack = gf::ai::bl::StagedEvidenceService(executor).build(request);
+        if (!pack)
+        {
+            std::cerr << "Error: " << pack.error().message << "\n";
+            return 1;
+        }
+        std::vector<std::string> paths;
+        for (const auto& file : pack->files) paths.push_back(file.path);
+        const auto profile = gf::ai::bl::CommitStyleService(executor).profile(request.repository, styleFor + "^", paths);
+        if (!profile)
+        {
+            std::cerr << "Error: " << profile.error().message << "\n";
+            return 1;
+        }
+        std::cout << "{\"sampled\": " << profile->sampledCommits << ", \"expect_body\": "
+                  << (profile->expectBody ? "true" : "false") << ", \"expect_scope\": "
+                  << (profile->expectScope ? "true" : "false") << ", \"suggested_scope\": "
+                  << jsonString(profile->suggestedScope) << ", \"frequent_scope\": " << jsonString(profile->frequentScope)
+                  << ", \"language\": " << jsonString(profile->language) << ", \"median_subject_length\": "
+                  << profile->medianSubjectLength << "}\n";
+        return 0;
+    }
     const gf::ai::bl::StagedEvidenceService service(executor);
     const auto pack = service.build(request);
     if (!pack)

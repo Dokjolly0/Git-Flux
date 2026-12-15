@@ -83,6 +83,8 @@ add_library(gf_application STATIC
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
         src/core/modules/ai/bl/ai_access_policy.cpp
+        src/core/modules/ai/bl/commit_style_service.cpp
+        src/core/modules/ai/bl/evidence_secret_gate.cpp
         src/core/modules/ai/bl/evidence_diff_parser.cpp
         src/core/modules/ai/bl/evidence_path_policy.cpp
         src/core/modules/ai/bl/evidence_selector.cpp
@@ -871,6 +873,7 @@ if (GF_BUILD_TESTING)
             tests/unit/settings_service_unit_tests.cpp
             tests/unit/ai_access_policy_unit_tests.cpp
             tests/unit/ai_evidence_unit_tests.cpp
+            tests/unit/ai_style_privacy_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp

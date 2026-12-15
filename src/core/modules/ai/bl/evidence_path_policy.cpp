@@ -49,14 +49,17 @@ namespace gf::ai::bl
                 std::size_t end = path.find('/', start);
                 if (end == std::string_view::npos) end = path.size();
                 const std::string_view part = path.substr(start, end - start);
-                if (part == ".env" || part.starts_with(".env.") || part == "id_rsa")
+                constexpr std::array<std::string_view, 10> kSecretNames{
+                    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".netrc", ".pgpass", ".npmrc", ".pypirc",
+                    ".git-credentials", "credentials.json"};
+                if (part == ".env" || part.starts_with(".env.") || std::ranges::find(kSecretNames, part) != kSecretNames.end())
                 {
                     return bo::EvidencePathKind::Excluded;
                 }
                 metadataOnly = metadataOnly || part == "vendor" || part == "node_modules" || part == "generated";
                 start = end + 1;
             }
-            constexpr std::array<std::string_view, 3> kSecretSuffixes{".pem", ".pfx", ".key"};
+            constexpr std::array<std::string_view, 6> kSecretSuffixes{".pem", ".pfx", ".p12", ".key", ".keystore", ".jks"};
             if (endsWithAny(path, kSecretSuffixes)) return bo::EvidencePathKind::Excluded;
 
             constexpr std::array<std::string_view, 5> kGeneratedSuffixes{".lock", ".min.js", ".pb.go", ".pb.cc", ".pb.h"};
