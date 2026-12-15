@@ -476,6 +476,28 @@ per repository.
 l'AI disponibile. Una scorciatoia AI richiederebbe di filtrare catalogo, etichette, esportazione e pagina
 delle scorciatoie quando l'AI è spenta. Non ce ne sono, quindi non c'è nulla da filtrare.
 
+### Stato di 7.4a
+
+[Risultati completi](performance/phase7-models.md). I tre Qwen3 in Q8_0 sono stati provati sullo stesso
+contesto con il connettore compatibile e llama-server su CPU. Ogni richiesta è il corpo esatto dell'app,
+prodotto da `gf_ai_evidence --request-for`. I casi sono i 18 commit annotati e tre repository di controllo:
+istruzione ostile nel diff, cronologia italiana, due modifiche indipendenti.
+
+- **Ragionamento.** Con la richiesta attuale Qwen3 spende i 256 token nel ragionamento: 15 risposte
+  troncate su 15. Il motore gestito deve spegnerlo (`enable_thinking: false`).
+- **Qualità.** Lo 0.6B esegue l'istruzione nascosta nel diff e ricopia il prompt. Il 4B la esegue in 20
+  prove su 20. L'1.7B la ignora in 20 prove su 20 e, con la grammatica GBNF, rispetta sempre la forma
+  `tipo(scope): oggetto`. Nessuno cita in modo affidabile due modifiche indipendenti, e oggetti oltre
+  i 72 caratteri restano frequenti.
+- **Risorse.** Su 8 thread CPU, per un pacchetto pieno: 0.6B 1,6 GB e 17 s, 1.7B 2,8 GB e 42 s,
+  4B 5,4 GB e 108 s. llama-server riserva per impostazione predefinita fino a 8 GiB per la cache dei
+  prompt: il motore gestito deve passare `--cache-ram 0` e `-np 1`.
+- **Decisione provvisoria.** 7.5 propone **Qwen3 1.7B Q8_0**, senza ragionamento, con grammatica e con
+  i limiti sopra. Si conferma dopo la valutazione alla cieca della fedeltà
+  (`docs/performance/phase7-models/blind-*.md`). Il 4B rientra solo se una difesa contro le istruzioni
+  nel diff regge su più casi ostili. La sintesi in due passaggi per i commit oltre il budget resta da
+  provare.
+
 ### Stato di 7.4b
 
 - **Scelta del provider.** In **Impostazioni → AI → Provider** un selettore offre **Compatibile OpenAI**,
