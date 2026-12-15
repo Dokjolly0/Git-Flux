@@ -107,6 +107,15 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError>
         removeAiRepositoryMode(std::string_view repositoryId) const;
 
+        /// Stores base URL and model as given (validation is EndpointPolicy's, at use). A key saved for another
+        /// base URL is removed in the same transaction.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiProviderEndpoint(std::string_view baseUrl, std::string_view model) const;
+        /// Stores the encrypted key (CryptoVault output, encoded) for `destination`, the current base URL.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiProviderKey(std::string_view encryptedKey, std::string_view destination) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> removeAiProviderKey() const;
+
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;
         [[nodiscard]] std::expected<void, SettingsServiceError> markLegacyImportDone() const;

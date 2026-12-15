@@ -23,11 +23,29 @@ Rectangle {
     Connections {
         target: commitBox.aiEvidenceVm
         function onAvailabilityChanged() { commitBox.aiPreferencesRevision++; }
+        // A proposal taken in the AI dialog: it changes only the chosen fields, and only the draft of the
+        // repository it was generated for (the user may have switched tab meanwhile)
+        function onProposalAccepted(repositoryPath, subject, body, includeBody) {
+            commitBox.applyProposal(repositoryPath, subject, body, includeBody);
+        }
+    }
+
+    function applyProposal(repositoryPath, subject, body, includeBody) {
+        if (repositoryPath === commitBox.draftRepoPath) {
+            wipSummaryField.text = subject;
+            if (includeBody) wipDescriptionField.text = body;
+            return;
+        }
+        const draft = commitBox.draftsByRepo[repositoryPath] || { summary: "", description: "" };
+        commitBox.draftsByRepo[repositoryPath] = {
+            summary: subject, description: includeBody ? body : draft.description
+        };
     }
 
     function openAiPreview() {
         if (!commitBox.aiAvailable) return false;
         aiPreviewLoader.active = true;
+        commitBox.aiEvidenceVm.setCurrentDraft(wipSummaryField.text, wipDescriptionField.text);
         if (!aiPreviewLoader.item.openForRepository(commitBox.draftRepoPath, commitBox.activeRepoId)) {
             aiPreviewLoader.active = false;
             return false;

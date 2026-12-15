@@ -88,6 +88,7 @@ namespace gf::desktop
         m_codeSearchVm.reset();
         m_changelogVm.reset();
         m_aiEvidenceVm.reset();
+        m_aiProviderVm.reset();
         m_secretScanVm.reset();
         m_codeStatsVm.reset();
         m_pluginsVm.reset();
@@ -300,7 +301,10 @@ namespace gf::desktop
                          m_codeStatsVm.get(), &CodeStatsViewModel::onRepositoryFilesChanged);
         m_secretScanVm = std::make_unique<SecretScanViewModel>(*m_secretScanService);
         // AI preview (task 7.2c): runs git only when the user opens it, and only if AiAccessPolicy allows it
-        m_aiEvidenceVm = std::make_unique<AiEvidencePreviewViewModel>(*m_gitExecutor, *m_settingsVm, m_secretScanService.get());
+        m_aiTransport = std::make_unique<QtHttpTransport>();
+        m_aiEvidenceVm = std::make_unique<AiEvidencePreviewViewModel>(*m_gitExecutor, *m_settingsVm, m_secretScanService.get(),
+                                                                      m_aiTransport.get(), m_cryptoVault.get());
+        m_aiProviderVm = std::make_unique<AiProviderViewModel>(*m_settingsVm, *m_cryptoVault, *m_aiTransport);
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
         m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
@@ -421,6 +425,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("codeStatsVm"), m_codeStatsVm.get());
         rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
         rootCtx->setContextProperty(QStringLiteral("aiEvidenceVm"), m_aiEvidenceVm.get());
+        rootCtx->setContextProperty(QStringLiteral("aiProviderVm"), m_aiProviderVm.get());
         rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());
         rootCtx->setContextProperty(QStringLiteral("codeSearchVm"), m_codeSearchVm.get());
         rootCtx->setContextProperty(QStringLiteral("historyRewriteVm"), m_historyRewriteVm.get());

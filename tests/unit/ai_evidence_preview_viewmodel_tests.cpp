@@ -241,6 +241,7 @@ Window { width: 400; height: 300; visible: true
         property bool aiEnabled: false
         property string blocked: ""
         signal availabilityChanged()
+        signal proposalAccepted(string repositoryPath, string subject, string body, bool includeBody)
         function isAvailableFor(id) { return id !== blocked; }
     }
     V.WipCommitBox { objectName: "box"; anchors.fill: parent; sessionVm: fakeSession; aiEvidenceVm: fakeAi } })").arg(url).toUtf8(),

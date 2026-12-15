@@ -91,6 +91,30 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
 - Tests: `tests/unit/crypto_and_profiles_unit_tests.cpp` (key persistence, legacy migration, corrupted file kept,
   truncated GCM components, strict hex).
 
+## Requests to AI providers
+
+GitFlux sends repository content to an AI provider only through `ai::bl::CommitMessageGenerator` (task 7.3 of
+[Phase 7](phase7-ai-assisted-commit-review-workflows.md)).
+
+- **Destination.** `EndpointPolicy` accepts `https://` anywhere and `http://` only on explicit loopback hosts
+  (`localhost`, `127.0.0.0/8`, `[::1]`; `127.0.0.1.evil.com` and `localhost.evil.com` are not loopback). URLs with
+  user info, query, fragment, `.`/`..` segments, spaces, controls or backslashes are refused.
+- **Consent.** `prepare()` builds the exact body and an approval key over URL, model and body; the dialog shows that
+  text, its size, the URL and whether the API key goes with it. `generate()` runs every check again at send time
+  (AI on, repository in *Send with confirmation*, endpoint, secret check) and sends only if the key matches: a new
+  note, language, model, URL, staging or selection needs a new confirmation. *Local only* refuses even a loopback
+  endpoint. The focus of the confirmation starts on *Back*.
+- **Transport.** `QtHttpTransport` uses a fresh `QNetworkAccessManager` per request: no redirects (a 3xx is an
+  error, the target is never called), no cookies or cache, a total timeout, a 1 MiB answer cap, cancellation. It
+  logs nothing; transport errors keep only their category, never the URL.
+- **API key.** Encrypted with `CryptoVault` on a worker, stored as `ai.provider.key` with the URL it was entered
+  for; it is sent only to that URL, as an `Authorization` header (never in the body), and saving another URL
+  removes it. It never reaches QML.
+- **Answers.** Provider error texts are reduced to 300 bytes without controls; the proposal is plain text (no rich
+  text) and changes the draft only through *Use subject* / *Use message*, for the repository it was generated for.
+- Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback
+  endpoint).
+
 ## HTTPS credentials for git
 
 - The token reaches git only through the environment of that one git process (`GF_GIT_USERNAME`,

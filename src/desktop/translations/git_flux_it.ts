@@ -24,7 +24,7 @@
         <translation>Anteprima del contesto AI</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+69"/>
         <source>Reading the staged changes...</source>
         <translation>Lettura delle modifiche in staging...</translation>
     </message>
@@ -77,6 +77,96 @@
         <location line="+12"/>
         <source>Send anyway (false positive)</source>
         <translation>Invia comunque (falso positivo)</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Why was this change made? (optional, sent with the changes)</source>
+        <translation>Perché è stata fatta questa modifica? (facoltativo, inviato con le modifiche)</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Provider: %1</source>
+        <translation>Provider: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No provider yet: set the endpoint and the model in Settings &gt; AI.</source>
+        <translation>Nessun provider: imposta endpoint e modello in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Generate message...</source>
+        <translation>Genera messaggio...</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
+        <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>, with your API key</source>
+        <translation>, con la tua chiave API</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Send and generate</source>
+        <translation>Invia e genera</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Waiting for %1...</source>
+        <translation>In attesa di %1...</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Proposal</source>
+        <translation>Proposta</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Your current draft</source>
+        <translation>La tua bozza attuale</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>The staging changed after this proposal: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questa proposta: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Regenerate</source>
+        <translation>Rigenera</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Use subject</source>
+        <translation>Usa titolo</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Use message</source>
+        <translation>Usa messaggio</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -172,6 +262,89 @@
         <location line="+9"/>
         <source>Close</source>
         <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>AiProviderMessages</name>
+    <message>
+        <location filename="../services/ai_provider_messages.cpp" line="+15"/>
+        <source>Sending is not allowed for this repository.</source>
+        <translation>L&apos;invio non è consentito per questo repository.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Set the endpoint URL and the model in Settings &gt; AI.</source>
+        <translation>Imposta l&apos;URL dell&apos;endpoint e il modello in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The endpoint URL is not valid: %1</source>
+        <translation>L&apos;URL dell&apos;endpoint non è valido: %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use https://. Plain http:// is accepted only on this computer.</source>
+        <translation>Usa https://. http:// semplice è accettato solo su questo computer.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The secret check does not allow this content to be sent.</source>
+        <translation>Il controllo dei segreti non consente l&apos;invio di questo contenuto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The content changed after your approval. Review it and confirm again.</source>
+        <translation>Il contenuto è cambiato dopo la tua approvazione. Controllalo e conferma di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider refused the API key.</source>
+        <translation>Il provider ha rifiutato la chiave API.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider does not know this URL or model.</source>
+        <translation>Il provider non riconosce questo URL o modello.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s rate limit or quota was reached. Try again later.</source>
+        <translation>È stato raggiunto il limite di richieste o la quota del provider. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider had an internal error.</source>
+        <translation>Il provider ha avuto un errore interno.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider rejected the request.</source>
+        <translation>Il provider ha rifiutato la richiesta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider did not answer in time.</source>
+        <translation>Il provider non ha risposto in tempo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider could not be reached.</source>
+        <translation>Il provider non è raggiungibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The endpoint answered with a redirect, which GitFlux does not follow. Use the final URL.</source>
+        <translation>L&apos;endpoint ha risposto con un reindirizzamento, che GitFlux non segue. Usa l&apos;URL finale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s answer could not be read.</source>
+        <translation>La risposta del provider non è leggibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The model gave no usable message.</source>
+        <translation>Il modello non ha dato un messaggio utilizzabile.</translation>
     </message>
 </context>
 <context>
@@ -2778,6 +2951,86 @@ Autore: %1</translation>
         <location filename="../i18n/core_message_catalog.cpp" line="+14"/>
         <source>A group with this name already exists</source>
         <translation>Esiste già un gruppo con questo nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL contains spaces or control characters.</source>
+        <translation>L&apos;URL contiene spazi o caratteri di controllo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL must start with https://.</source>
+        <translation>L&apos;URL deve iniziare con https://.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only https:// and http:// URLs are supported.</source>
+        <translation>Sono supportati solo URL https:// e http://.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL must not have a query or a fragment.</source>
+        <translation>L&apos;URL non deve avere parametri di query o frammenti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Put the API key in its own field, not in the URL.</source>
+        <translation>Inserisci la chiave API nel suo campo, non nell&apos;URL.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The IPv6 address is not closed.</source>
+        <translation>L&apos;indirizzo IPv6 non è chiuso.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unexpected text after the host.</source>
+        <translation>Testo inatteso dopo l&apos;host.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The IPv6 address is not valid.</source>
+        <translation>L&apos;indirizzo IPv6 non è valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The host name is not valid.</source>
+        <translation>Il nome dell&apos;host non è valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL has no host.</source>
+        <translation>L&apos;URL non ha un host.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The port is not valid.</source>
+        <translation>La porta non è valida.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL path must not contain &apos;.&apos; or &apos;..&apos;.</source>
+        <translation>Il percorso dell&apos;URL non deve contenere &apos;.&apos; o &apos;..&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>TLS handshake failed</source>
+        <translation>Negoziazione TLS non riuscita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection refused</source>
+        <translation>Connessione rifiutata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Host not found</source>
+        <translation>Host non trovato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network error</source>
+        <translation>Errore di rete</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -9626,7 +9879,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsAiPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+18"/>
+        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+19"/>
         <source>Send with confirmation</source>
         <translation>Invio con conferma</translation>
     </message>
@@ -9684,6 +9937,76 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+41"/>
         <source>Default</source>
         <translation>Predefinita</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Provider</source>
+        <translation>Provider</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>OpenAI compatible endpoint. GitFlux calls &lt;base URL&gt;/chat/completions. Use https://; http:// is accepted only on this computer. Even a local server is treated as an external service: it may forward what it receives.</source>
+        <translation>Endpoint compatibile con OpenAI. GitFlux chiama &lt;URL di base&gt;/chat/completions. Usa https://; http:// è accettato solo su questo computer. Anche un server locale è trattato come servizio esterno: potrebbe inoltrare ciò che riceve.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Base URL</source>
+        <translation>URL di base</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Model</source>
+        <translation>Modello</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>e.g. qwen3:4b</source>
+        <translation>es. qwen3:4b</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Save endpoint</source>
+        <translation>Salva endpoint</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>An API key is saved, encrypted, for this URL. Changing the URL removes it.</source>
+        <translation>Per questo URL è salvata una chiave API cifrata. Cambiando l&apos;URL viene rimossa.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No API key saved. Leave it empty for local servers without authentication.</source>
+        <translation>Nessuna chiave API salvata. Lasciala vuota per i server locali senza autenticazione.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>API key</source>
+        <translation>Chiave API</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Save key</source>
+        <translation>Salva chiave</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Remove key</source>
+        <translation>Rimuovi chiave</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Working...</source>
+        <translation>Elaborazione...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Test connection</source>
+        <translation>Verifica connessione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sends a short fixed question, with no repository data. The provider may charge for it.</source>
+        <translation>Invia una breve domanda fissa, senza dati del repository. Il provider potrebbe addebitarla.</translation>
     </message>
 </context>
 <context>
@@ -10394,7 +10717,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+27"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+29"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -10435,12 +10758,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+141"/>
+        <location line="+142"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-177"/>
+        <location line="-178"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
@@ -11846,7 +12169,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+113"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+131"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
@@ -12125,7 +12448,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+67"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+72"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -12145,12 +12468,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+65"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+210"/>
+        <location line="+222"/>
         <source>1 file staged</source>
         <translation>1 file in staging</translation>
     </message>
@@ -12168,6 +12491,64 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+1"/>
         <source>, %1 excluded</source>
         <translation>, %1 esclusi</translation>
+    </message>
+    <message>
+        <location line="+205"/>
+        <source>The staging changed: refresh the preview first.</source>
+        <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Nothing to send yet.</source>
+        <translation>Ancora niente da inviare.</translation>
+    </message>
+    <message>
+        <location line="+67"/>
+        <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
+        <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::AiProviderViewModel</name>
+    <message>
+        <location filename="../viewmodels/ai_provider_viewmodel.cpp" line="+78"/>
+        <source>The key could not be encrypted, so it was not saved.</source>
+        <translation>Non è stato possibile cifrare la chiave, quindi non è stata salvata.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>The endpoint URL changed: enter the key again.</source>
+        <translation>L&apos;URL dell&apos;endpoint è cambiato: inserisci di nuovo la chiave.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>API key saved, encrypted, for this URL.</source>
+        <translation>Chiave API salvata, cifrata, per questo URL.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The key could not be saved.</source>
+        <translation>Non è stato possibile salvare la chiave.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>API key removed.</source>
+        <translation>Chiave API rimossa.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The key could not be removed.</source>
+        <translation>Non è stato possibile rimuovere la chiave.</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>The saved API key cannot be read. Enter it again.</source>
+        <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The endpoint answered.</source>
+        <translation>L&apos;endpoint ha risposto.</translation>
     </message>
 </context>
 <context>
@@ -12689,6 +13070,19 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+247"/>
         <source>Scan again with secret redaction off to replace only the secret, or remove the whole file.</source>
         <translation>Esegui di nuovo la scansione senza oscurare i segreti per sostituire solo il segreto, oppure rimuovi l&apos;intero file.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::SettingsViewModel</name>
+    <message>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+482"/>
+        <source>Use https://. Plain http:// is accepted only on this computer (localhost, 127.0.0.1, [::1]).</source>
+        <translation>Usa https://. http:// semplice è accettato solo su questo computer (localhost, 127.0.0.1, [::1]).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This is not a valid endpoint URL: %1</source>
+        <translation>Questo non è un URL di endpoint valido: %1</translation>
     </message>
 </context>
 <context>

@@ -1224,3 +1224,43 @@ TEST_CASE("Settings AI page sets the default mode and the repository exceptions"
     CHECK(fx.vm().aiRepositoryModes().isEmpty());
     CHECK(fx.vm().aiEffectiveMode(QStringLiteral("repo_18c4_00ab")) == QStringLiteral("local_only"));
 }
+
+TEST_CASE("Settings AI page stores the provider endpoint and refuses unsafe URLs", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1350);
+
+    auto* url = findItemByObjectName(page, QStringLiteral("aiProviderBaseUrl"));
+    auto* model = findItemByObjectName(page, QStringLiteral("aiProviderModel"));
+    auto* save = findItemByObjectName(page, QStringLiteral("aiProviderSaveEndpoint"));
+    auto* error = findItemByObjectName(page, QStringLiteral("aiProviderEndpointError"));
+    auto* saveKey = findItemByObjectName(page, QStringLiteral("aiProviderSaveKey"));
+    auto* test = findItemByObjectName(page, QStringLiteral("aiProviderTest"));
+    REQUIRE(url != nullptr);
+    REQUIRE(model != nullptr);
+    REQUIRE(save != nullptr);
+    REQUIRE(error != nullptr);
+    REQUIRE(saveKey != nullptr);
+    REQUIRE(test != nullptr);
+    CHECK_FALSE(save->isEnabled());
+    CHECK_FALSE(test->isEnabled());
+    CHECK_FALSE(saveKey->isEnabled());
+
+    url->setProperty("text", QStringLiteral("http://10.0.0.2:11434/v1"));
+    model->setProperty("text", QStringLiteral("qwen3:4b"));
+    REQUIRE(save->isEnabled());
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(error->property("text").toString().startsWith(QStringLiteral("Use https://")));
+    CHECK(fx.vm().aiProviderBaseUrl().isEmpty());
+
+    url->setProperty("text", QStringLiteral("http://localhost:11434/v1"));
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(error->property("text").toString().isEmpty());
+    CHECK(fx.vm().aiProviderBaseUrl() == QStringLiteral("http://localhost:11434/v1"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiProvider.model == "qwen3:4b");
+    CHECK_FALSE(save->isEnabled());
+    CHECK_FALSE(test->isEnabled()); // no AiProviderViewModel on this page: nothing could be sent
+}

@@ -43,6 +43,12 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kAiEnabled = "ai.enabled";
     inline constexpr std::string_view kAiDefaultRepositoryMode = "ai.default_repository_mode";
     inline constexpr std::string_view kAiRepositoryModePrefix = "ai.repository_modes.";
+    // The OpenAI compatible provider (ai::bo::AiProviderSettings). The key is CryptoVault output, never plain text,
+    // and belongs to the base URL in "ai.provider.key_destination": changing the URL removes it.
+    inline constexpr std::string_view kAiProviderBaseUrl = "ai.provider.base_url";
+    inline constexpr std::string_view kAiProviderModel = "ai.provider.model";
+    inline constexpr std::string_view kAiProviderKey = "ai.provider.key";
+    inline constexpr std::string_view kAiProviderKeyDestination = "ai.provider.key_destination";
 
     // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their

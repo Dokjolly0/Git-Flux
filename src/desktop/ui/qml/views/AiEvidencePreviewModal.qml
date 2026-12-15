@@ -36,6 +36,14 @@ Dialog {
     focus: true
 
     onOpened: refreshButton.forceActiveFocus()
+
+    Connections {
+        target: root.previewVm
+        function onSendStateChanged() {
+            // Focus on Back, not on Send: Enter must never approve a send by accident
+            if (root.visible && root.previewVm && root.previewVm.sendPhase === "confirm") confirmBackButton.forceActiveFocus();
+        }
+    }
     onClosed: if (root.previewVm) root.previewVm.close()
 
     Connections {
@@ -199,9 +207,302 @@ Dialog {
             }
         }
 
+        // Generation: note, language and destination; the send itself always goes through the confirmation
+        Rectangle {
+            objectName: "aiGeneratePanel"
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.preferredHeight: generateCol.implicitHeight + 16
+            visible: root.previewVm && root.previewVm.hasPack && root.previewVm.sendPhase === ""
+                && root.previewVm.mode === "send_with_confirmation"
+            radius: 9
+            color: root.theme.inputBg
+            border.color: root.theme.border
+            border.width: 1
+
+            ColumnLayout {
+                id: generateCol
+                anchors.fill: parent
+                anchors.margins: 8
+                anchors.leftMargin: 12
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    FluxTextField {
+                        id: noteField
+                        objectName: "aiNoteField"
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Why was this change made? (optional, sent with the changes)")
+                        text: root.previewVm ? root.previewVm.note : ""
+                        onTextEdited: root.previewVm.note = text
+                    }
+                    FluxSegmentedControl {
+                        objectName: "aiLanguageControl"
+                        options: [
+                            { value: "auto", label: qsTr("Automatic") },
+                            { value: "en", label: "English" },
+                            { value: "it", label: "Italiano" }
+                        ]
+                        currentValue: root.previewVm ? root.previewVm.language : "auto"
+                        onActivated: function (value) { root.previewVm.language = value; }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: !root.previewVm ? ""
+                            : root.previewVm.providerReady ? qsTr("Provider: %1").arg(root.previewVm.destinationText)
+                            : qsTr("No provider yet: set the endpoint and the model in Settings > AI.")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                    FluxActionButton {
+                        objectName: "aiGenerateButton"
+                        text: qsTr("Generate message...")
+                        iconName: "lightbulb"
+                        variant: "primary"
+                        enabled: root.previewVm && root.previewVm.canSend
+                        Layout.preferredHeight: 30
+                        fontPixelSize: 11
+                        onClicked: root.previewVm.prepareSend()
+                    }
+                }
+
+                Text {
+                    objectName: "aiSendError"
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: root.previewVm ? root.previewVm.sendError : ""
+                    color: root.theme.dangerText
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        // Confirmation: the exact content and its destination
+        ColumnLayout {
+            objectName: "aiConfirmPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "confirm"
+            spacing: 8
+
+            Text {
+                Layout.fillWidth: true
+                text: root.previewVm
+                    ? qsTr("This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. "
+                        + "What the provider keeps depends on the provider.")
+                        .arg(root.previewVm.sendUrl).arg(root.previewVm.sendBytes)
+                        .arg(root.previewVm.sendsApiKey ? qsTr(", with your API key") : "")
+                    : ""
+                color: root.theme.textPrimary
+                font.pixelSize: 12
+                font.bold: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            ScrollView {
+                id: confirmScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                TextArea {
+                    objectName: "aiSendText"
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    textFormat: TextEdit.PlainText
+                    text: root.previewVm ? root.previewVm.sendText : ""
+                    color: root.theme.textPrimary
+                    font.pixelSize: 10
+                    font.family: "monospace"
+                    background: Rectangle { color: root.theme.card; radius: 8; border.color: root.theme.border; border.width: 1 }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    id: confirmBackButton
+                    objectName: "aiConfirmBack"
+                    text: qsTr("Back")
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.cancelSend()
+                }
+                FluxActionButton {
+                    objectName: "aiConfirmSend"
+                    text: qsTr("Send and generate")
+                    variant: "primary"
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.confirmSend()
+                }
+            }
+        }
+
+        // Waiting for the provider
+        ColumnLayout {
+            objectName: "aiGeneratingPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "generating"
+            spacing: 10
+            Item { Layout.fillHeight: true }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: root.previewVm ? qsTr("Waiting for %1...").arg(root.previewVm.destinationText) : ""
+                color: root.theme.textSecondary
+                font.pixelSize: 12
+            }
+            FluxActionButton {
+                objectName: "aiCancelGeneration"
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Cancel")
+                onClicked: root.previewVm.cancelSend()
+            }
+            Item { Layout.fillHeight: true }
+        }
+
+        // The proposal: the draft changes only on "Use subject" or "Use message"
+        ColumnLayout {
+            objectName: "aiProposalPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "proposal"
+            spacing: 8
+
+            Text {
+                text: qsTr("Proposal")
+                color: root.theme.textSecondary
+                font.pixelSize: 11
+                font.bold: true
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: proposalText.implicitHeight + 16
+                radius: 8
+                color: root.theme.card
+                border.color: root.theme.accentCyan
+                border.width: 1
+                Text {
+                    id: proposalText
+                    objectName: "aiProposalText"
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    text: root.previewVm ? root.previewVm.proposalSubject
+                        + (root.previewVm.proposalBody.length > 0 ? "\n\n" + root.previewVm.proposalBody : "") : ""
+                    color: root.theme.textPrimary
+                    font.pixelSize: 11
+                    font.family: "monospace"
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+
+            Text {
+                visible: root.previewVm && root.previewVm.draftSubject.length > 0
+                text: qsTr("Your current draft")
+                color: root.theme.textSecondary
+                font.pixelSize: 11
+                font.bold: true
+            }
+            Rectangle {
+                visible: root.previewVm && root.previewVm.draftSubject.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: draftText.implicitHeight + 16
+                radius: 8
+                color: root.theme.card
+                border.color: root.theme.border
+                border.width: 1
+                Text {
+                    id: draftText
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    text: root.previewVm ? root.previewVm.draftSubject
+                        + (root.previewVm.draftBody.length > 0 ? "\n\n" + root.previewVm.draftBody : "") : ""
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    font.family: "monospace"
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.previewVm && root.previewVm.stale
+                text: qsTr("The staging changed after this proposal: it may no longer match.")
+                color: root.theme.warningText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.previewVm ? root.previewVm.sendError : ""
+                color: root.theme.dangerText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            Item { Layout.fillHeight: true }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                FluxActionButton {
+                    objectName: "aiDiscardProposal"
+                    text: qsTr("Discard")
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.discardProposal()
+                }
+                FluxActionButton {
+                    objectName: "aiRegenerate"
+                    text: qsTr("Regenerate")
+                    iconName: "refresh"
+                    Layout.preferredHeight: 32
+                    enabled: root.previewVm && root.previewVm.canSend
+                    onClicked: root.previewVm.regenerate()
+                }
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    objectName: "aiUseSubject"
+                    text: qsTr("Use subject")
+                    Layout.preferredHeight: 32
+                    onClicked: if (root.previewVm.applyProposal(false)) root.close()
+                }
+                FluxActionButton {
+                    objectName: "aiUseMessage"
+                    text: qsTr("Use message")
+                    variant: "primary"
+                    Layout.preferredHeight: 32
+                    onClicked: if (root.previewVm.applyProposal(true)) root.close()
+                }
+            }
+        }
+
         // Files, excerpts and the excerpts left out
         ScrollView {
             id: detailsScroll
+            visible: !root.previewVm || root.previewVm.sendPhase === ""
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 16

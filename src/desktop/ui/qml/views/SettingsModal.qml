@@ -16,6 +16,8 @@ Dialog {
 
     property var settingsVm: null
     property var pluginsVm: null
+    // AiProviderViewModel: API key and connection test of the AI provider
+    property var aiProviderVm: null
     // Registered repositories (RepositoryListModel: id, displayName, localPath) for the AI exceptions
     property var repositoriesModel: null
     property int currentArea: 0
@@ -101,6 +103,7 @@ Dialog {
         id: aiPageComponent
         SettingsAiPage {
             settingsVm: root.settingsVm
+            aiProviderVm: root.aiProviderVm
             repositoriesModel: root.repositoriesModel
         }
     }

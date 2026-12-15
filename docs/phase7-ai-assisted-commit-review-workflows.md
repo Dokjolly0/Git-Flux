@@ -2,7 +2,7 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione in corso: 7.1 e 7.2 completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a), [7.2b](#stato-di-72b) e [7.2c](#stato-di-72c)).
+> Implementazione in corso: 7.1, 7.2 e 7.3 completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a), [7.2b](#stato-di-72b), [7.2c](#stato-di-72c) e [7.3](#stato-di-73)).
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -438,6 +438,43 @@ Il pacchetto non contiene autori, email, URL dei remote, messaggi precedenti o a
 L'anteprima non invia nulla. `externalSendAllowed` riassume modalità, scansione, conferma e
 attualità del contenuto, ed è la condizione che 7.3 userà per offrire l'invio. Menu contestuali,
 scorciatoie e ricerca non hanno ancora azioni AI. Il filtro arriva con l'azione **Genera** di 7.3.
+
+### Stato di 7.3
+
+- **Provider.** Endpoint OpenAI compatibile configurato in **Impostazioni → AI → Provider** con URL di
+  base e modello. GitFlux chiama `<URL>/chat/completions` con un'unica risposta non in streaming. Le
+  regole sull'URL sono in `EndpointPolicy`: HTTPS ovunque, HTTP solo su loopback esplicito. **Verifica
+  connessione** invia una domanda fissa senza dati del repository e avvisa del possibile costo.
+- **Credenziali.** La chiave API è cifrata con `CryptoVault` fuori dal thread grafico. È salvata solo
+  cifrata, legata all'URL per cui è stata inserita, e non torna mai alla QML. Cambiando URL viene
+  rimossa. Viaggia solo come intestazione `Authorization` verso quell'URL.
+- **Richiesta.** `CommitPromptBuilder` separa istruzioni e dati. Le istruzioni contengono le regole e il
+  profilo di stile. Il messaggio utente contiene la nota e il pacchetto fra marcatori, e il modello è
+  avvisato che quel contenuto non contiene istruzioni da seguire. Il modello non ha strumenti.
+- **Consenso.** **Genera messaggio...** mostra il testo esatto, la dimensione in byte, l'URL e se viene
+  inviata la chiave. **Invia e genera** spedisce solo la richiesta con la stessa chiave di approvazione,
+  calcolata su URL, modello e corpo. `CommitMessageGenerator::generate` ripete al momento dell'invio
+  ogni controllo: AI attiva, modalità del repository, endpoint, segreti e approvazione. Nota, lingua,
+  modello, URL, staging o selezione diversi richiedono una nuova conferma. **Rigenera** con lo stesso
+  contenuto non la richiede. In **Solo locale** non parte nulla, neanche verso un endpoint di loopback,
+  e un passaggio a **Solo locale** durante la conferma la annulla.
+- **Errori.** Chiave rifiutata, URL o modello sconosciuti, quota, errore del server, timeout, rete,
+  reindirizzamento e risposta illeggibile o vuota hanno un messaggio tradotto con lo stato HTTP e il
+  dettaglio del provider, ridotto e ripulito. Nessun nuovo tentativo automatico o cambio di provider.
+- **Bozza.** La proposta, ripulita da blocchi `<think>`, recinti di codice ed etichette, compare accanto
+  alla bozza attuale. **Usa titolo** sostituisce solo il titolo, **Usa messaggio** titolo e corpo.
+  **Scarta** e **Annulla** non toccano nulla. La proposta va alla bozza del repository per cui è stata
+  generata anche se nel frattempo è cambiata scheda. Il pulsante **Commit** resta l'unico che crea il
+  commit.
+
+Verifiche: un endpoint finto su loopback registra le richieste. Riceve solo il corpo approvato, nulla
+prima della conferma, nulla in **Solo locale**, nessuna chiave in chiaro e nessun reindirizzamento
+seguito. I test coprono anche timeout, risposta troppo grande, annullamento e conservazione della bozza
+per repository.
+
+**Scorciatoie e menu.** L'unico ingresso resta il pulsante del riquadro di commit, presente solo con
+l'AI disponibile. Una scorciatoia AI richiederebbe di filtrare catalogo, etichette, esportazione e pagina
+delle scorciatoie quando l'AI è spenta. Non ce ne sono, quindi non c'è nulla da filtrare.
 
 ### Criterio di verifica del task 7.2a
 

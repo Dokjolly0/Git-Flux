@@ -1,0 +1,82 @@
+#pragma once
+
+#include "core/modules/ai/bo/ai_preferences.hpp"
+#include "core/modules/ai/bo/ai_provider.hpp"
+#include "core/modules/ai/bo/commit_style.hpp"
+#include "core/modules/ai/bo/evidence_models.hpp"
+#include "core/modules/ai/bo/secret_check.hpp"
+#include "core/modules/ai/ports/http_transport.hpp"
+
+#include <expected>
+#include <optional>
+#include <stop_token>
+#include <string>
+#include <string_view>
+
+namespace gf::ai::bl
+{
+    /// Everything a commit message request depends on.
+    struct GenerationInput
+    {
+        bo::AiPreferences preferences{};
+        std::string repositoryId{};
+        bo::AiProviderSettings provider{};
+        bo::EvidencePack pack{};
+        bo::CommitStyleProfile style{};
+        /// Optional sentence of the user on why the change was made: it is part of what is approved.
+        std::string note{};
+        /// "auto", "en" or "it"
+        std::string language = "auto";
+        /// Secret check of the pack (EvidenceSecretGate, note empty) and the user's "Send anyway", if any.
+        bo::SecretCheck secretCheck{};
+        std::optional<bo::SecretOverride> secretOverride{};
+        std::size_t maxAnswerTokens = 256;
+    };
+
+    /// What would leave the device, shown to the user before the send.
+    struct PreparedSend
+    {
+        bo::ProviderEndpoint endpoint;
+        std::string url;
+        std::string model;
+        /// The exact request body (JSON). The API key travels in a header and is not part of it.
+        std::string body;
+        /// The same content as readable text: instructions, then data.
+        std::string readableText;
+        /// Identity of url, model and body: the user's approval names it, and the send checks it again.
+        std::string approvalKey;
+        bool sendsApiKey = false;
+    };
+
+    /// The first provider (task 7.3): an OpenAI compatible /chat/completions endpoint.
+    ///
+    /// Nothing is sent unless every check passes again at the moment of the send: AI on, the repository in
+    /// "Send with confirmation" (Local only refuses even a loopback endpoint), an accepted endpoint, the secret
+    /// check passed or accepted for this pack, and an approval whose key matches the request about to be sent.
+    /// A refused or failed request never retries on its own and never switches provider.
+    class CommitMessageGenerator
+    {
+    public:
+        explicit CommitMessageGenerator(ports::IHttpTransport& transport) noexcept;
+
+        [[nodiscard]] static std::expected<PreparedSend, bo::ProviderError> prepare(const GenerationInput& input);
+
+        /// Sends the request `approvalKey` approved. `apiKey` is attached only when the stored key belongs to this
+        /// base URL; it may be empty for endpoints without authentication.
+        [[nodiscard]] std::expected<bo::CommitProposal, bo::ProviderError>
+        generate(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
+                 std::stop_token stopToken = {}) const;
+
+        /// "Test connection": a fixed request with no repository data. Needs AI on.
+        [[nodiscard]] std::expected<void, bo::ProviderError>
+        testConnection(const bo::AiPreferences& preferences, const bo::AiProviderSettings& provider, std::string_view apiKey,
+                       std::stop_token stopToken = {}) const;
+
+    private:
+        [[nodiscard]] std::expected<std::string, bo::ProviderError>
+        post(const bo::ProviderEndpoint& endpoint, const std::string& body, std::string_view apiKey, bool attachKey,
+             std::stop_token stopToken) const;
+
+        ports::IHttpTransport& transport_;
+    };
+} // namespace gf::ai::bl

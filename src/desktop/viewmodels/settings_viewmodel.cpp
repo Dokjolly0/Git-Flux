@@ -1,5 +1,8 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
+#include "core/modules/ai/bl/endpoint_policy.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
+
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 
 #include <QVariantMap>
@@ -465,6 +468,52 @@ namespace gf::desktop
     {
         const auto mode = gf::ai::bl::AiAccessPolicy::effectiveMode(m_settings.ai, repositoryId.toStdString());
         return mode ? fromCode(gf::ai::bo::toCode(*mode)) : QString();
+    }
+
+    QString SettingsViewModel::setAiProviderEndpoint(const QString& baseUrl, const QString& model)
+    {
+        const std::string url = baseUrl.trimmed().toStdString();
+        const std::string name = model.trimmed().toStdString();
+        if (!url.empty())
+        {
+            if (const auto parsed = gf::ai::bl::EndpointPolicy::parse(url); !parsed)
+            {
+                return parsed.error().kind == gf::ai::bo::ProviderError::Kind::InsecureEndpoint
+                    ? tr("Use https://. Plain http:// is accepted only on this computer (localhost, 127.0.0.1, [::1]).")
+                    : tr("This is not a valid endpoint URL: %1").arg(translateCoreMessage(parsed.error().detail));
+            }
+        }
+        if (url == m_settings.aiProvider.baseUrl && name == m_settings.aiProvider.model) return {};
+        if (!report(m_service.setAiProviderEndpoint(url, name))) return m_lastError;
+        if (url != m_settings.aiProvider.keyDestination)
+        {
+            m_settings.aiProvider.encryptedKey.clear();
+            m_settings.aiProvider.keyDestination.clear();
+        }
+        m_settings.aiProvider.baseUrl = url;
+        m_settings.aiProvider.model = name;
+        emit aiProviderChanged();
+        return {};
+    }
+
+    bool SettingsViewModel::setAiProviderEncryptedKey(const std::string& encoded)
+    {
+        if (m_settings.aiProvider.baseUrl.empty()) return false;
+        if (!report(m_service.setAiProviderKey(encoded, m_settings.aiProvider.baseUrl))) return false;
+        m_settings.aiProvider.encryptedKey = encoded;
+        m_settings.aiProvider.keyDestination = m_settings.aiProvider.baseUrl;
+        emit aiProviderChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::removeAiProviderKey()
+    {
+        if (m_settings.aiProvider.encryptedKey.empty() && m_settings.aiProvider.keyDestination.empty()) return true;
+        if (!report(m_service.removeAiProviderKey())) return false;
+        m_settings.aiProvider.encryptedKey.clear();
+        m_settings.aiProvider.keyDestination.clear();
+        emit aiProviderChanged();
+        return true;
     }
 
     void SettingsViewModel::setShowRepositories(const bool show)

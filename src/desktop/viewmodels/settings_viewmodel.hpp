@@ -114,6 +114,10 @@ namespace gf::desktop
                        NOTIFY aiPreferencesChanged)
         // Exceptions: repository id -> mode code
         Q_PROPERTY(QVariantMap aiRepositoryModes READ aiRepositoryModes NOTIFY aiPreferencesChanged)
+        // OpenAI compatible provider. The key itself never reaches QML: only whether one is saved for this URL.
+        Q_PROPERTY(QString aiProviderBaseUrl READ aiProviderBaseUrl NOTIFY aiProviderChanged)
+        Q_PROPERTY(QString aiProviderModel READ aiProviderModel NOTIFY aiProviderChanged)
+        Q_PROPERTY(bool aiProviderHasKey READ aiProviderHasKey NOTIFY aiProviderChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -165,6 +169,10 @@ namespace gf::desktop
         [[nodiscard]] QVariantMap aiRepositoryModes() const;
         /// Input of ai::bl::AiAccessPolicy, the check every AI entry point asks before it starts.
         [[nodiscard]] const gf::ai::bo::AiPreferences& aiPreferences() const noexcept { return m_settings.ai; }
+        [[nodiscard]] const gf::ai::bo::AiProviderSettings& aiProvider() const noexcept { return m_settings.aiProvider; }
+        [[nodiscard]] QString aiProviderBaseUrl() const { return QString::fromStdString(m_settings.aiProvider.baseUrl); }
+        [[nodiscard]] QString aiProviderModel() const { return QString::fromStdString(m_settings.aiProvider.model); }
+        [[nodiscard]] bool aiProviderHasKey() const noexcept { return m_settings.aiProvider.hasKey(); }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
         /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
@@ -224,6 +232,12 @@ namespace gf::desktop
         Q_INVOKABLE bool setAiRepositoryMode(const QString& repositoryId, const QString& mode);
         /// Mode that applies to `repositoryId` ("" when AI is off), as AiAccessPolicy computes it.
         Q_INVOKABLE QString aiEffectiveMode(const QString& repositoryId) const;
+        /// Checks `baseUrl` with EndpointPolicy and stores it with `model`: "" on success, else the translated
+        /// reason. A key saved for another URL is removed.
+        Q_INVOKABLE QString setAiProviderEndpoint(const QString& baseUrl, const QString& model);
+        /// Stores an encrypted key (AiProviderViewModel encrypts it off the GUI thread) for the current URL.
+        bool setAiProviderEncryptedKey(const std::string& encoded);
+        Q_INVOKABLE bool removeAiProviderKey();
 
     signals:
         void languageChanged(const QString& code);
@@ -249,6 +263,7 @@ namespace gf::desktop
         void shortcutOverridesChanged();
         void aiEnabledChanged(bool enabled);
         void aiPreferencesChanged();
+        void aiProviderChanged();
         void lastErrorChanged(const QString& message);
 
     private:

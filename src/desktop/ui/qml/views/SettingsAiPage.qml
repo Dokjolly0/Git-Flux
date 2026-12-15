@@ -11,6 +11,7 @@ ColumnLayout {
     readonly property FluxTheme theme: Theme
 
     property var settingsVm: null
+    property var aiProviderVm: null
     // RepositoryListModel (roles id, displayName, localPath)
     property var repositoriesModel: null
 
@@ -138,4 +139,155 @@ ColumnLayout {
     }
 
     Item { Layout.fillHeight: true }
+
+    // OpenAI compatible endpoint: a cloud service or a server on this computer (Ollama, llama.cpp, LM Studio...)
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Provider")
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("OpenAI compatible endpoint. GitFlux calls <base URL>/chat/completions. Use https://; "
+                    + "http:// is accepted only on this computer. Even a local server is treated as an external "
+                    + "service: it may forward what it receives.")
+                color: page.theme.textMuted
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 10
+                rowSpacing: 8
+
+                Text {
+                    text: qsTr("Base URL")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                }
+                FluxTextField {
+                    id: baseUrlField
+                    objectName: "aiProviderBaseUrl"
+                    Layout.fillWidth: true
+                    placeholderText: "https://api.example.com/v1"
+                    text: page.settingsVm ? page.settingsVm.aiProviderBaseUrl : ""
+                    onAccepted: saveEndpointButton.clicked()
+                }
+
+                Text {
+                    text: qsTr("Model")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                }
+                FluxTextField {
+                    id: modelField
+                    objectName: "aiProviderModel"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("e.g. qwen3:4b")
+                    text: page.settingsVm ? page.settingsVm.aiProviderModel : ""
+                    onAccepted: saveEndpointButton.clicked()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                FluxActionButton {
+                    id: saveEndpointButton
+                    objectName: "aiProviderSaveEndpoint"
+                    text: qsTr("Save endpoint")
+                    enabled: page.settingsVm
+                        && (baseUrlField.text.trim() !== page.settingsVm.aiProviderBaseUrl
+                            || modelField.text.trim() !== page.settingsVm.aiProviderModel)
+                    onClicked: endpointError.text = page.settingsVm.setAiProviderEndpoint(baseUrlField.text, modelField.text)
+                }
+
+                Text {
+                    id: endpointError
+                    objectName: "aiProviderEndpointError"
+                    Layout.fillWidth: true
+                    color: page.theme.dangerText
+                    font.pixelSize: page.theme.fontCaption
+                    wrapMode: Text.WordWrap
+                    visible: text.length > 0
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                text: page.settingsVm && page.settingsVm.aiProviderHasKey
+                    ? qsTr("An API key is saved, encrypted, for this URL. Changing the URL removes it.")
+                    : qsTr("No API key saved. Leave it empty for local servers without authentication.")
+                color: page.theme.textSecondary
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                FluxTextField {
+                    id: keyField
+                    objectName: "aiProviderKey"
+                    Layout.fillWidth: true
+                    echoMode: TextInput.Password
+                    placeholderText: qsTr("API key")
+                    enabled: page.settingsVm && page.settingsVm.aiProviderBaseUrl.length > 0
+                    onAccepted: saveKeyButton.clicked()
+                }
+
+                FluxActionButton {
+                    id: saveKeyButton
+                    objectName: "aiProviderSaveKey"
+                    text: qsTr("Save key")
+                    enabled: page.aiProviderVm && !page.aiProviderVm.isBusy && keyField.text.trim().length > 0
+                        && page.settingsVm && page.settingsVm.aiProviderBaseUrl.length > 0
+                    onClicked: {
+                        if (page.aiProviderVm.saveKey(keyField.text)) keyField.text = "";
+                    }
+                }
+
+                FluxActionButton {
+                    objectName: "aiProviderRemoveKey"
+                    text: qsTr("Remove key")
+                    visible: page.settingsVm && page.settingsVm.aiProviderHasKey
+                    enabled: page.aiProviderVm && !page.aiProviderVm.isBusy
+                    onClicked: page.aiProviderVm.removeKey()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                FluxActionButton {
+                    objectName: "aiProviderTest"
+                    text: page.aiProviderVm && page.aiProviderVm.isBusy ? qsTr("Working...") : qsTr("Test connection")
+                    tooltipText: qsTr("Sends a short fixed question, with no repository data. The provider may charge for it.")
+                    enabled: page.aiProviderVm && !page.aiProviderVm.isBusy && page.settingsVm
+                        && page.settingsVm.aiProviderBaseUrl.length > 0 && page.settingsVm.aiProviderModel.length > 0
+                    onClicked: page.aiProviderVm.testConnection()
+                }
+
+                Text {
+                    objectName: "aiProviderStatus"
+                    Layout.fillWidth: true
+                    text: page.aiProviderVm ? page.aiProviderVm.statusText : ""
+                    color: page.aiProviderVm && page.aiProviderVm.statusOk ? page.theme.successText : page.theme.dangerText
+                    font.pixelSize: page.theme.fontCaption
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
 }

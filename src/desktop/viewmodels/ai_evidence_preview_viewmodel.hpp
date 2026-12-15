@@ -11,6 +11,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
+#include <string>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -23,6 +25,22 @@ namespace gf::git::ports
 namespace gf::plugins::bl
 {
     class SecretScanService;
+}
+
+namespace gf::ai::ports
+{
+    class IHttpTransport;
+}
+
+namespace gf::ai::bl
+{
+    struct GenerationInput;
+    struct PreparedSend;
+}
+
+namespace gf::infra::security
+{
+    class CryptoVault;
 }
 
 namespace gf::desktop
@@ -78,13 +96,43 @@ namespace gf::desktop
         /// [{path, startLine, endLine, ruleId, description}]
         Q_PROPERTY(QVariantList secretFindings READ secretFindings NOTIFY stateChanged)
         Q_PROPERTY(bool secretsAcknowledged READ secretsAcknowledged NOTIFY stateChanged)
-        /// The pack could leave the device now (mode, scan and "Send anyway" all agree). Used by task 7.3.
+        /// The pack could leave the device now (mode, scan and "Send anyway" all agree).
         Q_PROPERTY(bool externalSendAllowed READ externalSendAllowed NOTIFY stateChanged)
 
+        // Generation with the configured provider (task 7.3). Flow: prepareSend() shows the exact content and the
+        // destination ("confirm"), confirmSend() sends what was shown ("generating"), the answer is a proposal
+        // ("proposal") that changes the draft only through applyProposal().
+        /// Optional sentence on why the change was made; part of the approved content.
+        Q_PROPERTY(QString note READ note WRITE setNote NOTIFY sendStateChanged)
+        /// "auto", "en" or "it"
+        Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY sendStateChanged)
+        /// Endpoint URL and model are set and valid.
+        Q_PROPERTY(bool providerReady READ providerReady NOTIFY sendStateChanged)
+        /// "host[:port] · model"
+        Q_PROPERTY(QString destinationText READ destinationText NOTIFY sendStateChanged)
+        /// A send may be prepared now: externalSendAllowed and providerReady.
+        Q_PROPERTY(bool canSend READ canSend NOTIFY sendStateChanged)
+        /// "" (preview), "confirm", "generating" or "proposal"
+        Q_PROPERTY(QString sendPhase READ sendPhase NOTIFY sendStateChanged)
+        /// The content to approve, as readable text (instructions, then data), its size and URL.
+        Q_PROPERTY(QString sendText READ sendText NOTIFY sendStateChanged)
+        Q_PROPERTY(int sendBytes READ sendBytes NOTIFY sendStateChanged)
+        Q_PROPERTY(QString sendUrl READ sendUrl NOTIFY sendStateChanged)
+        Q_PROPERTY(bool sendsApiKey READ sendsApiKey NOTIFY sendStateChanged)
+        Q_PROPERTY(QString sendError READ sendError NOTIFY sendStateChanged)
+        Q_PROPERTY(QString proposalSubject READ proposalSubject NOTIFY sendStateChanged)
+        Q_PROPERTY(QString proposalBody READ proposalBody NOTIFY sendStateChanged)
+        /// The draft in the commit box when the dialog opened, for the comparison.
+        Q_PROPERTY(QString draftSubject READ draftSubject NOTIFY sendStateChanged)
+        Q_PROPERTY(QString draftBody READ draftBody NOTIFY sendStateChanged)
+
     public:
-        /// `scanner` may be null (no Gitleaks support).
+        /// `scanner` may be null (no Gitleaks support). Without `transport` (and `vault` for a stored key) the
+        /// preview works but nothing can be sent.
         AiEvidencePreviewViewModel(git::ports::IGitCommandExecutor& git, const SettingsViewModel& settings,
-                                   const plugins::bl::SecretScanService* scanner, QObject* parent = nullptr);
+                                   const plugins::bl::SecretScanService* scanner,
+                                   ai::ports::IHttpTransport* transport = nullptr,
+                                   const infra::security::CryptoVault* vault = nullptr, QObject* parent = nullptr);
         ~AiEvidencePreviewViewModel() override;
 
         AiEvidencePreviewViewModel(const AiEvidencePreviewViewModel&) = delete;
@@ -114,6 +162,23 @@ namespace gf::desktop
         [[nodiscard]] QVariantList secretFindings() const;
         [[nodiscard]] bool secretsAcknowledged() const noexcept { return m_secretOverride.has_value(); }
         [[nodiscard]] bool externalSendAllowed() const;
+        [[nodiscard]] QString note() const { return m_note; }
+        void setNote(const QString& note);
+        [[nodiscard]] QString language() const { return m_language; }
+        void setLanguage(const QString& language);
+        [[nodiscard]] bool providerReady() const;
+        [[nodiscard]] QString destinationText() const;
+        [[nodiscard]] bool canSend() const;
+        [[nodiscard]] QString sendPhase() const { return m_sendPhase; }
+        [[nodiscard]] QString sendText() const;
+        [[nodiscard]] int sendBytes() const;
+        [[nodiscard]] QString sendUrl() const;
+        [[nodiscard]] bool sendsApiKey() const;
+        [[nodiscard]] QString sendError() const { return m_sendError; }
+        [[nodiscard]] QString proposalSubject() const { return m_proposalSubject; }
+        [[nodiscard]] QString proposalBody() const { return m_proposalBody; }
+        [[nodiscard]] QString draftSubject() const { return m_draftSubject; }
+        [[nodiscard]] QString draftBody() const { return m_draftBody; }
 
         /// Whether AI analysis is allowed for `repositoryId` (AI on and the repository not Disabled).
         Q_INVOKABLE bool isAvailableFor(const QString& repositoryId) const;
@@ -133,9 +198,26 @@ namespace gf::desktop
         /// "Send anyway": accepts the current findings for the current content only.
         Q_INVOKABLE bool acknowledgeSecrets();
 
+        /// The draft of the commit box, shown next to the proposal. Never changed by the view model.
+        Q_INVOKABLE void setCurrentDraft(const QString& subject, const QString& body);
+        /// Shows what would be sent and where ("confirm"). False when sending is not possible now (sendError says why).
+        Q_INVOKABLE bool prepareSend();
+        /// Sends exactly the content shown by prepareSend().
+        Q_INVOKABLE bool confirmSend();
+        /// Asks again with the approved content; if anything changed it goes back to "confirm".
+        Q_INVOKABLE bool regenerate();
+        /// Stops a running request, or leaves the confirmation: back to the preview, draft untouched.
+        Q_INVOKABLE void cancelSend();
+        Q_INVOKABLE void discardProposal();
+        /// "Use subject" (includeBody false) or "Use message": emits proposalAccepted for the dialog's repository.
+        Q_INVOKABLE bool applyProposal(bool includeBody);
+
     signals:
         void availabilityChanged();
         void stateChanged();
+        void sendStateChanged();
+        /// The user took the proposal for `repositoryPath`: replace the subject, and the body when `includeBody`.
+        void proposalAccepted(const QString& repositoryPath, const QString& subject, const QString& body, bool includeBody);
 
     private:
         struct BuildResult;
@@ -146,6 +228,12 @@ namespace gf::desktop
         void applyResult(BuildResult result);
         void onPreferencesChanged();
         [[nodiscard]] bool allowedNow(int capability) const;
+        [[nodiscard]] ai::bl::GenerationInput generationInput() const;
+        void startGeneration(const std::string& approvalKey);
+        void stopSendWorker();
+        void resetSend();
+        /// Content, destination or permissions changed: an approval waiting for confirmation is void.
+        void invalidateApproval();
 
         git::ports::IGitCommandExecutor& m_git;
         const SettingsViewModel& m_settings;
@@ -167,5 +255,20 @@ namespace gf::desktop
 
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_worker;
+
+        ai::ports::IHttpTransport* m_transport;
+        const infra::security::CryptoVault* m_vault;
+        QString m_note;
+        QString m_language = QStringLiteral("auto");
+        QString m_sendPhase;
+        std::shared_ptr<const ai::bl::PreparedSend> m_prepared;
+        std::string m_approvedKey;
+        QString m_sendError;
+        QString m_proposalSubject;
+        QString m_proposalBody;
+        QString m_draftSubject;
+        QString m_draftBody;
+        std::atomic<std::uint64_t> m_sendGeneration{0};
+        std::jthread m_sendWorker;
     };
 } // namespace gf::desktop

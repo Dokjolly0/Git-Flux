@@ -1,13 +1,18 @@
 #include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
+#include "core/modules/ai/bl/commit_message_generator.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
+#include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/modules/ai/bo/ai_repository_mode.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/services/ai_provider_messages.hpp"
+#include "desktop/services/ai_secret_codec.hpp"
 #include "desktop/services/qt_path.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
+#include "infrastructure/security/crypto_vault.hpp"
 
 #include <QMetaObject>
 #include <QPointer>
@@ -76,9 +81,18 @@ namespace gf::desktop
 
     AiEvidencePreviewViewModel::AiEvidencePreviewViewModel(git::ports::IGitCommandExecutor& git,
                                                            const SettingsViewModel& settings,
-                                                           const plugins::bl::SecretScanService* scanner, QObject* parent)
-        : QObject(parent), m_git(git), m_settings(settings), m_scanner(scanner)
+                                                           const plugins::bl::SecretScanService* scanner,
+                                                           ai::ports::IHttpTransport* transport,
+                                                           const infra::security::CryptoVault* vault, QObject* parent)
+        : QObject(parent), m_git(git), m_settings(settings), m_scanner(scanner), m_transport(transport), m_vault(vault)
     {
+        // canSend and the other send properties depend on the preview state too
+        connect(this, &AiEvidencePreviewViewModel::stateChanged, this, &AiEvidencePreviewViewModel::sendStateChanged);
+        connect(&m_settings, &SettingsViewModel::aiProviderChanged, this, [this]()
+        {
+            invalidateApproval();
+            emit sendStateChanged();
+        });
         connect(&m_settings, &SettingsViewModel::aiEnabledChanged, this, [this]()
         {
             emit availabilityChanged();
@@ -93,6 +107,7 @@ namespace gf::desktop
 
     AiEvidencePreviewViewModel::~AiEvidencePreviewViewModel()
     {
+        stopSendWorker();
         stopWorker();
     }
 
@@ -116,6 +131,9 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::open(const QString& repositoryPath, const QString& repositoryId)
     {
         stopWorker();
+        resetSend();
+        m_note.clear();
+        m_language = QStringLiteral("auto");
         clear();
         m_pinned.clear();
         m_repositoryPath = repositoryPath;
@@ -151,6 +169,7 @@ namespace gf::desktop
         m_isBuilding = true;
         m_stale = false;
         m_errorMessage.clear();
+        invalidateApproval();
         emit stateChanged();
 
         const std::uint64_t generation = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
@@ -227,6 +246,8 @@ namespace gf::desktop
     void AiEvidencePreviewViewModel::close()
     {
         stopWorker();
+        resetSend();
+        m_note.clear();
         clear();
         m_pinned.clear();
         m_repositoryPath.clear();
@@ -239,6 +260,7 @@ namespace gf::desktop
     {
         if (!m_pack || m_stale) return;
         m_stale = true;
+        invalidateApproval();
         emit stateChanged();
     }
 
@@ -264,6 +286,7 @@ namespace gf::desktop
         if (!m_pack || m_stale || m_secretCheck.state != ai::bo::SecretCheck::State::Blocked) return false;
         m_secretOverride = ai::bl::EvidenceSecretGate::acknowledge(m_secretCheck);
         emit stateChanged();
+        emit sendStateChanged();
         return true;
     }
 
@@ -275,6 +298,13 @@ namespace gf::desktop
             close();
             return;
         }
+        // Local only now: a request on its way is stopped and an approval is void
+        if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)))
+        {
+            if (m_sendPhase == QStringLiteral("generating")) cancelSend();
+            invalidateApproval();
+        }
+        emit sendStateChanged();
         // Local only <-> Send with confirmation: the secret check applies or not; build again on request
         if (allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)) != m_secretNeeded) markStale();
         const auto mode = ai::bl::AiAccessPolicy::effectiveMode(m_settings.aiPreferences(), m_repositoryId.toStdString());
@@ -448,5 +478,256 @@ namespace gf::desktop
         if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend))) return false;
         return ai::bl::EvidenceSecretGate::allowsSend(m_secretCheck, ai::bl::EvidenceSecretGate::contentKey(*m_pack, {}),
                                                       m_secretOverride);
+    }
+
+    // --- Generation (task 7.3) -------------------------------------------------------------------------------
+
+    void AiEvidencePreviewViewModel::setNote(const QString& note)
+    {
+        if (note == m_note) return;
+        m_note = note;
+        invalidateApproval();
+        emit sendStateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::setLanguage(const QString& language)
+    {
+        if (language == m_language || (language != QStringLiteral("auto") && language != QStringLiteral("en")
+                                       && language != QStringLiteral("it")))
+        {
+            return;
+        }
+        m_language = language;
+        invalidateApproval();
+        emit sendStateChanged();
+    }
+
+    bool AiEvidencePreviewViewModel::providerReady() const
+    {
+        const auto& provider = m_settings.aiProvider();
+        return !provider.model.empty() && ai::bl::EndpointPolicy::parse(provider.baseUrl).has_value();
+    }
+
+    QString AiEvidencePreviewViewModel::destinationText() const
+    {
+        const auto& provider = m_settings.aiProvider();
+        const auto endpoint = ai::bl::EndpointPolicy::parse(provider.baseUrl);
+        if (!endpoint || provider.model.empty()) return {};
+        return QString::fromStdString(endpoint->authority()) + QStringLiteral(" · ") + QString::fromStdString(provider.model);
+    }
+
+    bool AiEvidencePreviewViewModel::canSend() const
+    {
+        return m_transport != nullptr && providerReady() && externalSendAllowed();
+    }
+
+    QString AiEvidencePreviewViewModel::sendText() const
+    {
+        return m_prepared ? QString::fromStdString(m_prepared->readableText) : QString();
+    }
+
+    int AiEvidencePreviewViewModel::sendBytes() const
+    {
+        return m_prepared ? static_cast<int>(m_prepared->body.size()) : 0;
+    }
+
+    QString AiEvidencePreviewViewModel::sendUrl() const
+    {
+        return m_prepared ? QString::fromStdString(m_prepared->url) : QString();
+    }
+
+    bool AiEvidencePreviewViewModel::sendsApiKey() const
+    {
+        return m_prepared && m_prepared->sendsApiKey;
+    }
+
+    ai::bl::GenerationInput AiEvidencePreviewViewModel::generationInput() const
+    {
+        ai::bl::GenerationInput input;
+        input.preferences = m_settings.aiPreferences();
+        input.repositoryId = m_repositoryId.toStdString();
+        input.provider = m_settings.aiProvider();
+        if (m_pack) input.pack = *m_pack;
+        input.style = m_style;
+        input.note = m_note.trimmed().toStdString();
+        input.language = m_language.toStdString();
+        input.secretCheck = m_secretCheck;
+        input.secretOverride = m_secretOverride;
+        return input;
+    }
+
+    void AiEvidencePreviewViewModel::setCurrentDraft(const QString& subject, const QString& body)
+    {
+        m_draftSubject = subject;
+        m_draftBody = body;
+        emit sendStateChanged();
+    }
+
+    bool AiEvidencePreviewViewModel::prepareSend()
+    {
+        if (m_sendPhase == QStringLiteral("generating")) return false;
+        m_sendError.clear();
+        if (!m_pack || m_isBuilding || m_stale || !m_transport)
+        {
+            m_sendError = m_stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet.");
+            emit sendStateChanged();
+            return false;
+        }
+        auto prepared = ai::bl::CommitMessageGenerator::prepare(generationInput());
+        if (!prepared)
+        {
+            m_sendError = aiProviderErrorText(prepared.error());
+            emit sendStateChanged();
+            return false;
+        }
+        m_prepared = std::make_shared<const ai::bl::PreparedSend>(std::move(*prepared));
+        m_sendPhase = QStringLiteral("confirm");
+        emit sendStateChanged();
+        return true;
+    }
+
+    bool AiEvidencePreviewViewModel::confirmSend()
+    {
+        if (m_sendPhase != QStringLiteral("confirm") || !m_prepared) return false;
+        startGeneration(m_prepared->approvalKey);
+        return true;
+    }
+
+    bool AiEvidencePreviewViewModel::regenerate()
+    {
+        if (m_approvedKey.empty() || m_sendPhase == QStringLiteral("generating")) return false;
+        auto prepared = ai::bl::CommitMessageGenerator::prepare(generationInput());
+        if (!prepared)
+        {
+            m_sendError = aiProviderErrorText(prepared.error());
+            emit sendStateChanged();
+            return false;
+        }
+        if (prepared->approvalKey != m_approvedKey)
+        {
+            // Something changed since the approval: show it again
+            m_prepared = std::make_shared<const ai::bl::PreparedSend>(std::move(*prepared));
+            m_sendPhase = QStringLiteral("confirm");
+            emit sendStateChanged();
+            return true;
+        }
+        startGeneration(m_approvedKey);
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::startGeneration(const std::string& approvalKey)
+    {
+        stopSendWorker();
+        m_approvedKey = approvalKey;
+        m_sendPhase = QStringLiteral("generating");
+        m_sendError.clear();
+        emit sendStateChanged();
+
+        const std::uint64_t generation = m_sendGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
+        QPointer<AiEvidencePreviewViewModel> self(this);
+        m_sendWorker = std::jthread([this, self, input = generationInput(), approvalKey, generation](const std::stop_token stopToken)
+        {
+            std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result =
+                std::unexpected(ai::bo::ProviderError{ai::bo::ProviderError::Kind::Cancelled, 0, {}});
+            QString keyError;
+            std::string apiKey;
+            if (input.provider.hasKey())
+            {
+                const auto secret = decodeAiSecret(input.provider.encryptedKey);
+                auto plain = (secret && m_vault) ? m_vault->decrypt(*secret) : std::unexpected(std::string("unreadable"));
+                if (plain) apiKey = std::move(*plain);
+                else keyError = tr("The saved API key cannot be read. Enter it again in Settings > AI.");
+            }
+            if (keyError.isEmpty() && !stopToken.stop_requested())
+            {
+                result = ai::bl::CommitMessageGenerator(*m_transport).generate(input, approvalKey, apiKey, stopToken);
+            }
+            QMetaObject::invokeMethod(
+                self,
+                [self, generation, keyError, result = std::move(result)]()
+                {
+                    if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
+                    if (!keyError.isEmpty())
+                    {
+                        self->m_sendPhase.clear();
+                        self->m_sendError = keyError;
+                    }
+                    else if (result)
+                    {
+                        self->m_proposalSubject = QString::fromStdString(result->subject);
+                        self->m_proposalBody = QString::fromStdString(result->body);
+                        self->m_sendPhase = QStringLiteral("proposal");
+                    }
+                    else
+                    {
+                        self->m_sendPhase = self->m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+                        self->m_sendError = aiProviderErrorText(result.error());
+                    }
+                    emit self->sendStateChanged();
+                },
+                Qt::QueuedConnection);
+        });
+    }
+
+    void AiEvidencePreviewViewModel::cancelSend()
+    {
+        if (m_sendPhase == QStringLiteral("generating"))
+        {
+            stopSendWorker();
+            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+        }
+        else if (m_sendPhase == QStringLiteral("confirm"))
+        {
+            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+            m_prepared.reset();
+        }
+        emit sendStateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::discardProposal()
+    {
+        if (m_sendPhase == QStringLiteral("generating")) stopSendWorker();
+        m_proposalSubject.clear();
+        m_proposalBody.clear();
+        m_sendPhase.clear();
+        m_sendError.clear();
+        emit sendStateChanged();
+    }
+
+    bool AiEvidencePreviewViewModel::applyProposal(const bool includeBody)
+    {
+        if (m_sendPhase != QStringLiteral("proposal") || m_proposalSubject.isEmpty() || m_repositoryPath.isEmpty()) return false;
+        emit proposalAccepted(m_repositoryPath, m_proposalSubject, includeBody ? m_proposalBody : QString(), includeBody);
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::invalidateApproval()
+    {
+        if (m_sendPhase != QStringLiteral("confirm")) return;
+        m_prepared.reset();
+        m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+        emit sendStateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::stopSendWorker()
+    {
+        m_sendGeneration.fetch_add(1, std::memory_order_acq_rel);
+        if (m_sendWorker.joinable())
+        {
+            m_sendWorker.request_stop();
+            m_sendWorker.join();
+        }
+    }
+
+    void AiEvidencePreviewViewModel::resetSend()
+    {
+        stopSendWorker();
+        m_sendPhase.clear();
+        m_prepared.reset();
+        m_approvedKey.clear();
+        m_sendError.clear();
+        m_proposalSubject.clear();
+        m_proposalBody.clear();
+        emit sendStateChanged();
     }
 } // namespace gf::desktop

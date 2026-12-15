@@ -245,6 +245,10 @@ namespace gf::settings::bl
             settings.ai.defaultRepositoryMode =
                 ai::bo::parseRepositoryMode(*v).value_or(settings.ai.defaultRepositoryMode);
         }
+        if (const auto* v = find(values, keys::kAiProviderBaseUrl)) settings.aiProvider.baseUrl = *v;
+        if (const auto* v = find(values, keys::kAiProviderModel)) settings.aiProvider.model = *v;
+        if (const auto* v = find(values, keys::kAiProviderKey)) settings.aiProvider.encryptedKey = *v;
+        if (const auto* v = find(values, keys::kAiProviderKeyDestination)) settings.aiProvider.keyDestination = *v;
         for (const auto& [key, value] : values)
         {
             if (key.starts_with(keys::kAiRepositoryModePrefix))
@@ -592,6 +596,38 @@ namespace gf::settings::bl
             return std::unexpected(toServiceError(value.error()));
         }
         return value->has_value() && parseBool(**value, false);
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiProviderEndpoint(const std::string_view baseUrl, const std::string_view model) const
+    {
+        const auto destination = store_.get(keys::kAiProviderKeyDestination);
+        if (!destination) return std::unexpected(toServiceError(destination.error()));
+        const std::array<ports::SettingEntry, 2> entries{ports::SettingEntry{std::string(keys::kAiProviderBaseUrl), std::string(baseUrl)},
+                                                  ports::SettingEntry{std::string(keys::kAiProviderModel), std::string(model)}};
+        if (const auto res = store_.setMany(entries); !res) return std::unexpected(toServiceError(res.error()));
+        // The key belongs to the URL it was entered for: never hand it to another one
+        if (destination->has_value() && **destination != baseUrl) return removeAiProviderKey();
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiProviderKey(const std::string_view encryptedKey, const std::string_view destination) const
+    {
+        const std::array<ports::SettingEntry, 2> entries{
+            ports::SettingEntry{std::string(keys::kAiProviderKey), std::string(encryptedKey)},
+            ports::SettingEntry{std::string(keys::kAiProviderKeyDestination), std::string(destination)}};
+        if (const auto res = store_.setMany(entries); !res) return std::unexpected(toServiceError(res.error()));
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::removeAiProviderKey() const
+    {
+        for (const auto key : {keys::kAiProviderKey, keys::kAiProviderKeyDestination})
+        {
+            if (const auto res = store_.remove(key); !res) return std::unexpected(toServiceError(res.error()));
+        }
+        return {};
     }
 
     std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const

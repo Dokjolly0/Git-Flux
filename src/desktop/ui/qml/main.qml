@@ -192,6 +192,7 @@ ApplicationWindow {
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
         pluginsVm: appWindow.pluginsVmRef
+        aiProviderVm: (typeof aiProviderVm !== "undefined") ? aiProviderVm : null
         repositoriesModel: (typeof homeHubVm !== "undefined") ? homeHubVm.repositories : null
     }
 
