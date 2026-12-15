@@ -1,0 +1,94 @@
+# gf_llm_worker: GitFlux's local inference process (Phase 7, task 7.5), built on a pinned llama.cpp.
+#
+# A project of its own: the desktop build never downloads or compiles llama.cpp. The release workflow builds
+# it per platform and publishes it apart from the application (tag llm-worker-v*); GitFlux pins URL, size and
+# SHA-256 of each package in its catalog.
+#
+#   cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build/llm-worker -j4
+#
+# Offline or with a local checkout: -DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=/path/to/llama.cpp (same commit).
+cmake_minimum_required(VERSION 3.24)
+project(gf_llm_worker LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+# llama.cpp tag b8681, the version measured in task 7.4a (docs/performance/phase7-models.md)
+set(GF_LLAMA_CPP_COMMIT 506200cf8b5c8419ce97d16dc8c50f4634e21ebe)
+
+option(GF_LLM_CPU_VARIANTS "Build every x86 CPU variant as a module loaded at run time (release packages)" OFF)
+
+# Only the library: no server, tools, examples, tests or network code
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE) # CPU first (task 7.5); GPU after the CPU measurements
+if(GF_LLM_CPU_VARIANTS)
+    set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+    set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
+    set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
+    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+else()
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(llama_cpp
+        GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
+        GIT_TAG ${GF_LLAMA_CPP_COMMIT}
+)
+FetchContent_MakeAvailable(llama_cpp)
+
+set(GF_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+add_executable(gf_llm_worker
+        main.cpp
+        ${GF_ROOT}/src/core/modules/ai/bl/local_engine_protocol.cpp
+)
+target_include_directories(gf_llm_worker PRIVATE ${GF_ROOT}/src)
+target_link_libraries(gf_llm_worker PRIVATE llama ggml)
+if(GF_LLM_CPU_VARIANTS)
+    target_compile_definitions(gf_llm_worker PRIVATE GF_LLM_BACKEND_DL)
+    # Next to libllama, libggml and the libggml-cpu-* variants, as in the package
+    set_target_properties(gf_llm_worker PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # The worker finds libllama, libggml and the CPU variants next to itself
+    if(APPLE)
+        set_target_properties(gf_llm_worker PROPERTIES INSTALL_RPATH "@loader_path" BUILD_RPATH "@loader_path")
+    elseif(UNIX)
+        set_target_properties(gf_llm_worker PROPERTIES INSTALL_RPATH "$ORIGIN" BUILD_RPATH "$ORIGIN")
+    endif()
+endif()
+if(MSVC)
+    target_compile_options(gf_llm_worker PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(gf_llm_worker PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Checks: `ctest --test-dir build/llm-worker`. The ones that load a model run when GF_LLM_TEST_MODEL names a
+# Qwen3 GGUF (docs/performance/phase7-models.md) and are skipped otherwise.
+include(CTest)
+if(BUILD_TESTING)
+    set(GF_WORKER_TESTS ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    function(gf_worker_test name expect exit_code)
+        add_test(NAME worker.${name}
+                COMMAND ${CMAKE_COMMAND} -DWORKER=$<TARGET_FILE:gf_llm_worker> -DREQUEST=${GF_WORKER_TESTS}/${name}.json
+                        "-DEXPECT=${expect}" -DEXIT=${exit_code} -P ${GF_WORKER_TESTS}/worker_test.cmake)
+        set_tests_properties(worker.${name} PROPERTIES SKIP_RETURN_CODE 77)
+    endfunction()
+    gf_worker_test(bad_json "^{\"event\":\"error\",\"code\":\"bad_request\"[^\n]*}\n$" 1)
+    gf_worker_test(bad_protocol "\"code\":\"bad_request\",\"message\":\"Unsupported protocol version.\"" 1)
+    gf_worker_test(missing_model "^{\"event\":\"error\",\"code\":\"model_load\"" 1)
+    gf_worker_test(bad_grammar "\"code\":\"grammar\"" 1)
+    gf_worker_test(too_long "^{\"event\":\"error\",\"code\":\"too_long\"" 1)
+    # A diff that tries to close the user turn with Qwen3's markers stays data: the grammar still holds
+    gf_worker_test(commit_grammar
+            "^{\"event\":\"loaded\"[^\n]*}\n({\"event\":\"progress\"[^\n]*}\n)+{\"event\":\"done\",\"text\":\"(feat|fix)[(:][^\n]*\"finish\":\"stop\"" 0)
+endif()

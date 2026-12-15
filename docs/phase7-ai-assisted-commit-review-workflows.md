@@ -338,7 +338,8 @@ privacy, **7.2c** anteprima nell'interfaccia. 7.2b può procedere in parallelo a
 entrambe. Il connettore compatibile anticipa l'installer. La distribuzione locale integrata richiede prove
 su qualità dei modelli, costo di avvio e manutenzione per piattaforma. **7.4a e 7.4b** dipendono
 entrambe da 7.3. Si può iniziare 7.5 dopo la decisione sui modelli di 7.4a anche se i provider
-nativi sono ancora in sviluppo. La revisione segue in 7b.
+nativi sono ancora in sviluppo. Il task 7.5 è diviso in quattro consegne: **7.5a** worker, **7.5b** catalogo
+e installer, **7.5c** provider nell'app, **7.5d** build firmate in CI. La revisione segue in 7b.
 
 | Task | Consegna | Criterio di accettazione |
 |:--|:--|:--|
@@ -349,7 +350,10 @@ nativi sono ancora in sviluppo. La revisione segue in 7b.
 | **7.3 · Primo provider** | Endpoint OpenAI compatibile, credenziali cifrate, consenso, gestione degli errori e applicazione selettiva della bozza | Il servizio di prova riceve solo il contenuto approvato. Nessun invio su rifiuto o in modalità **Solo locale**, neanche a un endpoint di loopback. Nessuna perdita di bozze su annullamento o cambio di repository. |
 | **7.4a · Benchmark dei modelli** | Usare il connettore compatibile con un server locale e confrontare 0.6B, 1.7B e 4B sullo stesso contesto. | Pubblicare qualità, risorse e limiti. Decidere quali pesi proporre in 7.5 o motivare il rinvio della scelta. |
 | **7.4b · Provider nativi** | Aggiungere OpenAI, Gemini e Claude sul contratto validato. | Ripetere per ogni adattatore i test di consenso, stima dei token, credenziali errate, quota, timeout, risposte malformate e modifica concorrente dello staging. |
-| **7.5 · Locale gestito** | Processo separato, catalogo, installer e modelli selezionabili | Funzionamento offline dopo l'installazione, nessun servizio esterno necessario. Verificare build CPU per architettura, firma, notarizzazione su macOS e distribuzione su Windows. Valutare GPU dopo le misure CPU. |
+| **7.5a · Worker locale** | `gf_llm_worker` su un tag fissato di llama.cpp, solo CPU, senza server: richiesta JSON su stdin, eventi su stdout, un processo per richiesta | Stessa qualità di llama-server sui casi di 7.4a con il modello scelto. Nessuna porta, nessun file scritto, niente su stderr. Marcatori del template mai creati dai dati. |
+| **7.5b · Catalogo e installer** | Worker dalle release di GitFlux, pesi GGUF da Hugging Face a revisione fissata, percorso dati senza permessi di esecuzione | Spazio libero verificato, download ripreso o annullato, hash errato e file troncato rifiutati, versione funzionante conservata. Rimozione completa. |
+| **7.5c · Provider locale gestito** | Provider **Locale gestito** in Impostazioni → AI e nell'anteprima, canale stdin dedicato, annullamento, grammatica dello stile | Funzionamento offline dopo l'installazione, nessun servizio esterno. Consenso non richiesto per il locale, modalità **Solo locale** rispettata. Chiusura del processo su annullamento o cambio di repository. |
+| **7.5d · Build firmate** | Release `llm-worker-v*` in CI per Linux, Windows e macOS, firma e notarizzazione | Build CPU per architettura con varianti caricate all'avvio, binario Linux su glibc vecchia, firma Authenticode, notarizzazione su macOS. Valutare GPU dopo le misure CPU. |
 | **7.6 · Validazione** | Test core, UI, installazione e misure Linux, Windows e macOS | Verificare disattivazione a caldo, download interrotto, hash errato, disco pieno, chiusura durante l'inferenza, accessibilità e cambi di lingua. CI ordinaria senza chiavi, rete o pesi reali. |
 | **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push, valuta due commit | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
 
@@ -537,6 +541,40 @@ stima dei token, credenziali errate (401/403), quota (429), sovraccarico (529), 
 malformate e modifica dello staging dopo l'approvazione. `ai_provider_desktop_tests.cpp` controlla su un
 endpoint finto in loopback percorso e intestazioni realmente inviati, la chiave obbligatoria e
 l'annullamento della conferma quando lo staging cambia.
+
+### Stato di 7.5a
+
+- **Worker.** `gf_llm_worker` ([tools/llm_worker](../tools/llm_worker/README.md)) è un progetto CMake a parte che
+  scarica llama.cpp al commit del tag b8681, lo stesso misurato in 7.4a, e ne compila solo la libreria: niente
+  server, strumenti o codice di rete. La build di desktop non lo tocca. La build di release
+  (`GF_LLM_CPU_VARIANTS=ON`) mette accanto al worker tutte le varianti CPU x86 e carica la migliore all'avvio:
+  22 MB su Linux.
+- **Protocollo** (`LocalEngineProtocol`, nel core senza Qt, condiviso da app e worker). Una richiesta JSON su
+  stdin, poi eventi JSON uno per riga su stdout: `loaded`, `progress` durante la lettura del prompt, infine
+  `done` (testo, `stop` o `length`, token e tempi) oppure `error` con un codice. Campi fuori dai limiti sono
+  rifiutati prima di caricare il modello. Un processo per richiesta: la memoria torna libera e un crash non
+  tocca l'app.
+- **Prompt.** Template di Qwen3 con il ragionamento spento. I marcatori sono token speciali solo dove li mette
+  GitFlux; istruzioni e dati del repository sono tokenizzati come testo, quindi un diff che contiene
+  `<|im_end|>` non chiude il turno.
+- **Grammatica sempre.** Senza grammatica il testo libero ricopiava il diff o ripeteva righe fino al limite in
+  1–3 casi su 21. L'app invia sempre una grammatica: tipi del repository e riga dell'oggetto entro 72
+  caratteri per uno storico Conventional, oggetto libero entro 72 caratteri altrimenti, corpo di al massimo 13
+  righe.
+- **Nessuna traccia.** Nessuna porta, nessun file scritto. Il log di llama.cpp è spento e stderr va al
+  dispositivo nullo: il parser delle grammatiche scrive errori con `fprintf` e potrebbe citare il prompt (trovato
+  dai test). `GGML_BACKEND_PATH`, che farebbe caricare a ggml una libreria qualsiasi, viene rimossa all'avvio e
+  le varianti CPU si cercano solo nella cartella del worker.
+- **Misure** ([dettagli](performance/phase7-models.md#worker-gf_llm_worker--task-75a)). Sui 21 casi la
+  grammatica dell'app dà 21/21 messaggi utilizzabili, con oggetto entro i limiti e forma Conventional; sui casi
+  di controllo l'istruzione ostile non è mai eseguita. RAM di picco 2,3 GB contro i 2,8 di llama-server. I tempi
+  vanno ripetuti a macchina libera in 7.6.
+
+Verifiche: `tests/unit/ai_local_engine_unit_tests.cpp` (richieste ed eventi, valori rifiutati, pezzi del
+prompt, grammatiche) e i test CTest del worker: JSON non valido, protocollo sbagliato, modello mancante,
+grammatica non valida, contesto insufficiente e un diff con i marcatori di Qwen3, sempre senza nulla su stderr.
+Quelli che caricano un modello partono con `GF_LLM_TEST_MODEL`. `model_benchmark.py --worker` ripete le prove
+di 7.4a sul worker.
 
 ### Criterio di verifica del task 7.2a
 

@@ -89,6 +89,7 @@ add_library(gf_application STATIC
         src/core/modules/ai/bl/commit_prompt.cpp
         src/core/modules/ai/bl/openai_compatible_protocol.cpp
         src/core/modules/ai/bl/provider_protocol.cpp
+        src/core/modules/ai/bl/local_engine_protocol.cpp
         src/core/modules/ai/bl/commit_proposal_parser.cpp
         src/core/modules/ai/bl/commit_message_generator.cpp
         src/core/modules/ai/bl/evidence_diff_parser.cpp
@@ -887,6 +888,7 @@ if (GF_BUILD_TESTING)
             tests/unit/ai_style_privacy_unit_tests.cpp
             tests/unit/ai_provider_unit_tests.cpp
             tests/unit/ai_native_providers_unit_tests.cpp
+            tests/unit/ai_local_engine_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp

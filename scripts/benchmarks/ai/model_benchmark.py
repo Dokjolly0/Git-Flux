@@ -29,6 +29,7 @@ Results and decision: docs/performance/phase7-models.md. A model already measure
 reused from --out, and its scores are recomputed from the saved answers.
 """
 import argparse
+import os
 import json
 from pathlib import Path
 import random
@@ -254,6 +255,50 @@ def score(case, parsed, finish, raw):
     return result
 
 
+class Worker:
+    """gf_llm_worker (task 7.5) behind the Server interface: one process per request, as the application runs it."""
+
+    def __init__(self, binary, model_path, threads, context):
+        self.binary, self.model_path, self.threads, self.context = binary, model_path, threads, context
+        self.ready_seconds = 0.0
+        self.peak_kib = 0
+
+    def complete(self, body):
+        payload = json.loads(body)
+        messages = payload["messages"]
+        request = {"protocol": 1, "model": str(self.model_path), "format": "qwen3_no_think",
+                   "system": messages[0]["content"], "user": messages[1]["content"],
+                   "grammar": payload.get("grammar", ""), "max_tokens": payload.get("max_tokens", 256),
+                   "threads": self.threads, "context_limit": self.context,
+                   "temperature": payload.get("temperature", 0.2), "seed": payload.get("seed", 0)}
+        start = time.monotonic()
+        process = subprocess.Popen([str(self.binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL)
+        process.stdin.write(json.dumps(request).encode())
+        process.stdin.close()
+        lines = process.stdout.read().decode().splitlines()
+        _, status, usage = os.wait4(process.pid, 0)
+        process.returncode = os.waitstatus_to_exitcode(status)
+        seconds = time.monotonic() - start
+        self.peak_kib = max(self.peak_kib, usage.ru_maxrss)
+        events = [json.loads(line) for line in lines]
+        loaded = next((e for e in events if e["event"] == "loaded"), {})
+        last = events[-1] if events else {"event": "error", "message": "no output"}
+        if last["event"] != "done":
+            raise RuntimeError(f"worker failed: {last.get('code')} {last.get('message')}")
+        timings = {"prompt_n": last["prompt_tokens"], "prompt_ms": last["prompt_ms"],
+                   "predicted_n": last["completion_tokens"], "predicted_ms": last["generation_ms"],
+                   "load_ms": loaded.get("load_ms")}
+        for kind, count, ms in (("prompt", "prompt_n", "prompt_ms"), ("predicted", "predicted_n", "predicted_ms")):
+            timings[f"{kind}_per_second"] = timings[count] * 1000 / timings[ms] if timings[ms] else 0
+        answer = {"choices": [{"finish_reason": last["finish"], "message": {"content": last["text"]}}],
+                  "timings": timings}
+        return answer, seconds
+
+    def stop(self):
+        return self.peak_kib / 1024
+
+
 def grammar_for(request):
     """GBNF for a Conventional Commits message with the repository's types (None for free-form histories)."""
     if not request["conventional"] or not request["types"]:
@@ -338,8 +383,11 @@ def blind_sheet(cases, results, mode, out, seed):
 
 def settings(args, cases):
     # Threads change only the timings, which the quality table does not compare across runs
-    return {"context": args.context, "modes": args.modes, "app_cases": args.app_cases, "repeat": args.repeat,
-            "cases": [case["name"] for case in cases]}
+    stored = {"context": args.context, "modes": args.modes, "app_cases": args.app_cases, "repeat": args.repeat,
+              "cases": [case["name"] for case in cases]}
+    if args.worker:
+        stored["engine"] = "gf_llm_worker"
+    return stored
 
 
 def main():
@@ -358,8 +406,12 @@ def main():
     parser.add_argument("--cache-ram", type=int, default=8192,
                         help="llama-server host prompt cache in MiB (its default is 8192; 0 for resource runs)")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--worker", default="",
+                        help="run gf_llm_worker (task 7.5) instead of llama-server; modes no_think, grammar, engine")
     args = parser.parse_args()
 
+    if args.worker and "app" in args.modes.split(","):
+        parser.error("the worker always runs with thinking off: use the modes no_think, grammar and engine")
     binary = Path(args.binary).resolve()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -393,7 +445,10 @@ def main():
                 raw_log += stored["runs"]
                 continue
         print(f"{model}: starting", file=sys.stderr, flush=True)
-        server = Server(model_path, args.threads, args.context, args.cache_ram)
+        if args.worker:
+            server = Worker(Path(args.worker).resolve(), model_path, args.threads, args.context)
+        else:
+            server = Server(model_path, args.threads, args.context, args.cache_ram)
         runs = []
         try:
             for index, case in [(i, c) for i, c in enumerate(cases) for _ in range(args.repeat)]:
@@ -409,6 +464,9 @@ def main():
                         grammar = grammar_for(case["request"])
                         if grammar:
                             body["grammar"] = grammar
+                    if mode == "engine":  # the grammar the application sends to the local engine
+                        if case["request"].get("grammar"):
+                            body["grammar"] = case["request"]["grammar"]
                     answer, seconds = server.complete(json.dumps(body))
                     choice = answer["choices"][0]
                     content = choice["message"].get("content") or ""
@@ -430,7 +488,9 @@ def main():
                                     indent=1, ensure_ascii=False), encoding="utf-8")
 
     rows = summarize(results, servers)
-    setup = (f"llama-server CPU only, one slot, context {args.context}, cache-ram {args.cache_ram} MiB, "
+    engine = ("gf_llm_worker, one process per request, CPU only" if args.worker
+              else f"llama-server CPU only, one slot, cache-ram {args.cache_ram} MiB")
+    setup = (f"{engine}, context {args.context}, "
              f"{len(cases)} cases x {args.repeat}, "
              f"bodies from gf_ai_evidence --request-for at 3072 tokens")
     (out / "summary.md").write_text(markdown(rows, setup), encoding="utf-8")

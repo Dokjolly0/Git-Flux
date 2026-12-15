@@ -120,6 +120,27 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
 - Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_native_providers_unit_tests.cpp`,
   `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint).
 
+## Managed local engine
+
+The managed local engine (task 7.5 of [Phase 7](phase7-ai-assisted-commit-review-workflows.md)) runs
+`gf_llm_worker` ([tools/llm_worker](../tools/llm_worker/README.md)), a separate process built on a pinned llama.cpp.
+
+- **No server.** The worker opens no socket and writes no file. The request travels on its stdin as one JSON
+  object (never on the command line), the answer comes back as JSON lines on stdout. One process per request,
+  ended on completion or cancellation, so memory is returned and a crash in the model cannot reach the app.
+- **Nothing logged.** llama.cpp's log callback is silenced and stderr goes to the null device: some llama.cpp
+  errors (the grammar parser) print with `fprintf` and can quote the prompt. Errors are fixed English texts.
+- **Prompt boundaries.** Template markers (`<|im_start|>`, `<|im_end|>`, `<think>`) are tokenized as special tokens
+  only where GitFlux places them; instructions and repository data are tokenized as plain text, so a diff
+  cannot close the user turn or open a system turn.
+- **Bounded answers.** Every request carries a GBNF grammar: a subject line and at most 13 body lines of 90
+  characters, with the repository's types when its history uses Conventional Commits.
+- **Libraries.** The release build loads its CPU variant (`libggml-cpu-*`) from the worker's own folder only;
+  `GGML_BACKEND_PATH`, which makes ggml load any library it names, is removed at start.
+- Tests: `tests/unit/ai_local_engine_unit_tests.cpp` (protocol, prompt pieces, grammar),
+  `tools/llm_worker/tests` through CTest (bad requests, missing model, bad grammar, context overflow, a diff with
+  Qwen3 markers; nothing on stderr).
+
 ## HTTPS credentials for git
 
 - The token reaches git only through the environment of that one git process (`GF_GIT_USERNAME`,

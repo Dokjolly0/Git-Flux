@@ -9,12 +9,14 @@
 // Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
 // that commit: the window starts at its parent and the paths are the commit's own. --request-for prints the
 // /chat/completions body the application would send for that commit (pack, style from the parent, note,
-// language "auto"), with the style aggregates, for scripts/benchmarks/ai/model_benchmark.py (task 7.4a).
+// language "auto"), with the style aggregates and the local engine's commit grammar, for
+// scripts/benchmarks/ai/model_benchmark.py (tasks 7.4a and 7.5).
 // --parse cleans a model answer read from stdin with the application's CommitProposalParser.
 
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
+#include "core/modules/ai/bl/local_engine_protocol.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/shared/utf8_path.hpp"
@@ -170,7 +172,8 @@ int main(int argc, char* argv[])
                       << ", \"types\": " << types << ", \"expect_body\": " << (profile->expectBody ? "true" : "false")
                       << ", \"expect_scope\": " << (profile->expectScope ? "true" : "false")
                       << ", \"suggested_scope\": " << jsonString(profile->suggestedScope)
-                      << ", \"language\": " << jsonString(profile->language) << "}\n";
+                      << ", \"language\": " << jsonString(profile->language)
+                      << ",\n \"grammar\": " << jsonString(gf::ai::bl::LocalEngineProtocol::commitGrammar(*profile)) << "}\n";
             return 0;
         }
         std::cout << "{\"sampled\": " << profile->sampledCommits << ", \"expect_body\": "

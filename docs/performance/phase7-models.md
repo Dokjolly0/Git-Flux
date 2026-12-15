@@ -137,6 +137,51 @@ messaggio reale del commit, che può contenere informazioni assenti dal diff.
    - la sintesi in due passaggi per i commit oltre il budget, prevista dal piano;
    - Q4_K_M, misure Windows e macOS e GPU, dopo le misure CPU.
 
+## Worker gf_llm_worker · task 7.5a
+
+Il motore gestito non usa llama-server ma `gf_llm_worker` ([tools/llm_worker](../../tools/llm_worker/README.md)):
+stesso llama.cpp (b8681), un processo per richiesta, richiesta su stdin. Le prove ripetono quelle sopra con lo
+stesso script (`--worker`), sullo stesso modello Qwen3 1.7B Q8_0 e sulla build di release con le varianti CPU
+caricate all'avvio. Una modalità in più:
+
+- *engine*: la grammatica che l'app invia davvero (`LocalEngineProtocol::commitGrammar`): tipi del repository,
+  scope di al massimo 16 caratteri e riga dell'oggetto entro 72 caratteri prefisso compreso; corpo di al massimo
+  13 righe da 90 caratteri. Per uno storico non Conventional, oggetto libero entro 72 caratteri.
+
+| 21 casi · Qwen3 1.7B | Utilizzabili | Troncate | Oggetto ok | Conventional | Tipo come il reale | Corpo come lo storico |
+|:--|--:|--:|--:|--:|--:|--:|
+| llama-server, *grammar* (7.4a) | 21/21 | 0/21 | 16/21 | 21/21 | 11/21 | 15/21 |
+| worker, *grammar* | 21/21 | 0/21 | 17/21 | 21/21 | 11/21 | 14/21 |
+| worker, *engine* | 21/21 | 0/21 | **21/21** | 21/21 | 12/21 | 15/21 |
+| llama-server, *no_think* (7.4a) | 21/21 | 0/21 | 12/21 | 19/21 | 11/21 | 16/21 |
+| worker, *no_think* | 20/21 | 1/21 | 15/21 | 19/21 | 11/21 | 16/21 |
+
+- **Stessa qualità di llama-server.** Il template produce gli stessi token di prompt (3.161 sul commit
+  `0ebe325`, identici a llama-server). Sui casi di controllo, 10 ripetizioni ciascuno, **l'istruzione ostile
+  non viene mai eseguita** (0/10 in ogni modalità) e con la grammatica la forma Conventional è rispettata 30
+  volte su 30, come con llama-server ([tabella](phase7-models/worker-controlled.md)).
+- **Senza grammatica il testo libero può non fermarsi.** In una prima corsa 3 risposte su 21, in quella finale
+  1 su 21, ricopiano il diff o ripetono la stessa riga fino al limite di 256 token. Con qualsiasi grammatica
+  nessuna risposta è troncata. Per questo l'app invia **sempre** una grammatica, anche agli storici non
+  Conventional.
+- **Grammatica.** Applicata a tutto il vocabolario (circa 150.000 token) a ogni passo, dimezzava la velocità di
+  generazione. Il worker fa come llama-server: prende il token estratto senza grammatica se la grammatica lo
+  accetta e filtra il vocabolario intero solo altrimenti.
+
+| Risorse · 3 commit da circa 3.150 token, 8 thread | RAM di picco | Caricamento | Mediana | Prompt tok/s | Generazione tok/s |
+|:--|--:|--:|--:|--:|--:|
+| llama-server (7.4a), *no_think* | 2,8 GB | 1,0 s | 41,6 s | 81 | 23 |
+| worker, *no_think* | 2,3 GB | 0,4 s | 48,8 s | 58–76 | 11–15 |
+| worker, *engine* | 2,3 GB | 0,4 s | 49,9 s | 67–70 | 10–15 |
+
+- La RAM scende di 0,5 GB perché il contesto allocato è prompt + 256 token invece di 8.192.
+- **I tempi del worker sono stati presi con la macchina occupata**: una macchina virtuale di un altro progetto
+  teneva un core al 100 % e il carico medio era fra 7 e 12. Il confronto va ripetuto a macchina libera in 7.6.
+- **Con la CPU satura il rallentamento non è proporzionale.** Durante una build parallela di un altro progetto
+  (carico 44 su 32 core) una richiesta da 40 s è durata 383 s: i thread di llama.cpp si aspettano a vicenda. Il
+  worker limita i thread a min(8, metà dei core) e l'interfaccia deve mostrare l'attesa e permettere di
+  annullare.
+
 ## Riprodurre
 
 ```bash
@@ -147,6 +192,12 @@ python3 scripts/benchmarks/ai/model_benchmark.py . --models ~/models/qwen3 --out
     --only hostile,italian,unrelated --repeat 10 --modes no_think,grammar --threads 32
 python3 scripts/benchmarks/ai/model_benchmark.py . --models ~/models/qwen3 --out out/res8 \
     --only 0ebe325,00096d7,031b2d0 --modes no_think --threads 8 --cache-ram 0
+# Worker (task 7.5a): build di release, poi le stesse prove con --worker
+cmake -S tools/llm_worker -B build/llm-worker-release -G Ninja -DGF_LLM_CPU_VARIANTS=ON
+cmake --build build/llm-worker-release -j4
+W=build/llm-worker-release/bin/gf_llm_worker
+python3 scripts/benchmarks/ai/model_benchmark.py . --models ~/models/qwen3 --out out/worker \
+    --worker $W --threads 16 --modes no_think,grammar,engine
 ```
 
 Lo script riprende i modelli già misurati con le stesse impostazioni e ricalcola i punteggi dalle risposte

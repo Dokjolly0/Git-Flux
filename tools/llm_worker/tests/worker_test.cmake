@@ -1,0 +1,32 @@
+# One gf_llm_worker check (task 7.5), portable through CTest:
+#   cmake -DWORKER=<exe> -DREQUEST=<json file> -DEXPECT=<regex on stdout> [-DEXIT=<code>] -P worker_test.cmake
+# REQUEST may contain @MODEL@, replaced by $GF_LLM_TEST_MODEL; without that variable such a test is skipped
+# (exit code 77, marked SKIP_RETURN_CODE). The worker must write nothing on stderr.
+file(READ "${REQUEST}" body)
+if(body MATCHES "@MODEL@")
+    if(NOT DEFINED ENV{GF_LLM_TEST_MODEL} OR "$ENV{GF_LLM_TEST_MODEL}" STREQUAL "")
+        message("GF_LLM_TEST_MODEL is not set: skipped")
+        cmake_language(EXIT 77)
+    endif()
+    file(TO_CMAKE_PATH "$ENV{GF_LLM_TEST_MODEL}" model)
+    string(REPLACE "@MODEL@" "${model}" body "${body}")
+endif()
+get_filename_component(name "${REQUEST}" NAME_WE)
+set(input "${CMAKE_CURRENT_BINARY_DIR}/${name}.in.json")
+file(WRITE "${input}" "${body}")
+execute_process(COMMAND "${WORKER}" INPUT_FILE "${input}" OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE code
+                TIMEOUT 600)
+file(REMOVE "${input}")
+if(NOT DEFINED EXIT)
+    set(EXIT 0)
+endif()
+if(NOT code STREQUAL "${EXIT}")
+    message(FATAL_ERROR "exit code ${code}, expected ${EXIT}\nstdout: ${out}\nstderr: ${err}")
+endif()
+if(NOT err STREQUAL "")
+    message(FATAL_ERROR "the worker wrote on stderr: ${err}")
+endif()
+if(NOT out MATCHES "${EXPECT}")
+    message(FATAL_ERROR "stdout does not match ${EXPECT}:\n${out}")
+endif()
+message("${out}")

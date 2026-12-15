@@ -1,0 +1,49 @@
+#pragma once
+
+#include "core/modules/ai/bo/commit_style.hpp"
+#include "core/modules/ai/bo/local_engine.hpp"
+
+#include <expected>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gf::ai::bl
+{
+    /// A piece of the prompt. Template markers are tokenized as special tokens; instructions and data never are,
+    /// so a diff that contains "<|im_end|>" stays text and cannot close the user turn.
+    struct PromptPiece
+    {
+        std::string text;
+        bool special = false;
+
+        auto operator<=>(const PromptPiece&) const = default;
+    };
+
+    /// The pipe protocol between GitFlux and gf_llm_worker (task 7.5). Shared by both sides, without Qt or
+    /// llama.cpp:
+    /// - stdin: one JSON request, then end of input;
+    /// - stdout: one JSON event per line (loaded, progress..., then done or error), then the process exits.
+    /// The worker opens no socket and writes no file; cancelling means ending the process.
+    class LocalEngineProtocol
+    {
+    public:
+        [[nodiscard]] static std::string encodeRequest(const bo::LocalEngineRequest& request);
+        /// Errors are short English texts. Unknown fields are ignored; a missing model, prompt or wrong protocol
+        /// version is an error.
+        [[nodiscard]] static std::expected<bo::LocalEngineRequest, std::string> decodeRequest(std::string_view json);
+
+        /// One line, newline included.
+        [[nodiscard]] static std::string encodeEvent(const bo::LocalEngineEvent& event);
+        [[nodiscard]] static std::expected<bo::LocalEngineEvent, std::string> decodeEvent(std::string_view line);
+
+        [[nodiscard]] static std::vector<PromptPiece> promptPieces(bo::LocalPromptFormat format, std::string_view system,
+                                                                   std::string_view user);
+
+        /// GBNF that bounds every answer: a subject line, then optionally a blank line and at most 13 body lines
+        /// of 90 characters, so the model always stops (free text copied the diff or repeated lines until the
+        /// token limit in 3 of 21 cases, task 7.5a). For a Conventional Commits history the subject starts with
+        /// one of the repository's types and fits in 72 characters with its "type(scope): " prefix.
+        [[nodiscard]] static std::string commitGrammar(const bo::CommitStyleProfile& style);
+    };
+} // namespace gf::ai::bl
