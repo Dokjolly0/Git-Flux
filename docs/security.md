@@ -146,6 +146,13 @@ The managed local engine (task 7.5 of [Phase 7](phase7-ai-assisted-commit-review
 - **Installed files.** Weights are data: owner read/write, never executable. A worker archive may contain only
   plain file names (no folders, `..`, drive letters); after extraction every entry must be a regular file, not
   a link, and only `gf_llm_worker` is made executable. A new version replaces the old one only once complete.
+- **Packages.** `.github/workflows/llm-worker.yml` builds the worker from a pinned llama.cpp commit and publishes
+  it on its own tag (`llm-worker-v<version>`). Each archive is flat, holds only regular files and the MIT notices,
+  and is tested after extraction into an empty folder with the build folder moved away; on Windows with only the
+  system folders on `PATH`. On Linux every library's RUNPATH must be `$ORIGIN`, and the package is also started on
+  Ubuntu, Debian, Fedora and Arch containers. The OpenMP runtime is LLVM's (Apache-2.0 with LLVM exception), the
+  Windows C++ runtime DLLs are Microsoft's redistributable files. Not signed yet: GitFlux downloads with Qt, so no
+  quarantine attribute or Mark of the Web is set, and only the catalog's SHA-256 vouches for the file.
 - **Running it.** `QtLocalEngineRunner` starts the worker with no arguments, in its own folder, with a minimal
   environment (no `PATH`, proxy or token variables; on Windows only `SystemRoot` and `windir`) and stderr sent to
   the null device. It reads at most 4 MiB of stdout, kills the process on cancel, after 10 minutes or on a line

@@ -182,6 +182,31 @@ caricate all'avvio. Una modalità in più:
   worker limita i thread a min(8, metà dei core) e l'interfaccia deve mostrare l'attesa e permettere di
   annullare.
 
+## OpenMP nei pacchetti · task 7.5d
+
+I pacchetti del worker sono compilati senza `-march=native`, con tutte le varianti CPU, e con un runtime OpenMP
+dentro l'archivio. Stessa richiesta (commit `0ebe325`, 3.161 token di prompt, Qwen3 1.7B Q8_0, 8 thread,
+temperatura 0), quattro giri alternati sulla stessa macchina: i9-13900HX (core P ed E), con una macchina virtuale
+attiva e carico medio fra 7 e 9. Le risposte sono identiche in tutte le build.
+
+| Build | Lettura del prompt | Generazione (201 token) | Totale |
+|:--|--:|--:|--:|
+| GCC + libgomp | 51,3–51,8 s | 17,9 s | ~69 s |
+| **clang + libomp, `KMP_BLOCKTIME=0` (pacchetti)** | **53,4–54,0 s** | **19,7 s** | **~73,5 s** |
+| clang + libomp, impostazioni predefinite | 68,8–69,0 s | 16,9 s | ~86 s |
+| GCC con libomp precaricata | 73,4–74,5 s | 17–22 s | ~93 s |
+| GCC senza OpenMP | 70,0–72,0 s | 16,6 s | ~88 s |
+
+- **OpenMP conta solo nella lettura del prompt**, circa il 25 % in meno di tempo; la generazione cambia poco.
+- **Il runtime di LLVM, con le impostazioni predefinite, annulla il vantaggio.** I thread inattivi restano in
+  attesa attiva per 200 ms fra un passo e l'altro di ggml e, su una macchina occupata, tolgono core ai thread che
+  lavorano. La causa è il runtime e non il compilatore: il worker compilato con GCC rallenta allo stesso modo con
+  libomp. `OMP_WAIT_POLICY=passive` non basta (70–81 s); `KMP_BLOCKTIME=0` sì, e il worker lo imposta da sé
+  all'avvio.
+- Si usa libomp e non libgomp per la licenza (Apache-2.0 con LLVM exception contro GPLv3 con eccezione): costa
+  circa il 6 % sul totale.
+- Misure da ripetere a macchina libera in 7.6, anche su CPU senza core ibridi.
+
 ## Riprodurre
 
 ```bash
@@ -198,6 +223,10 @@ cmake --build build/llm-worker-release -j4
 W=build/llm-worker-release/bin/gf_llm_worker
 python3 scripts/benchmarks/ai/model_benchmark.py . --models ~/models/qwen3 --out out/worker \
     --worker $W --threads 16 --modes no_think,grammar,engine
+# Runtime OpenMP (task 7.5d): una richiesta fissa, poi lo stesso file a ogni build
+./build/qt-linux/gf_ai_evidence . --request-for 0ebe325 \
+    | python3 scripts/benchmarks/ai/worker_request.py --model ~/models/qwen3/Qwen3-1.7B-Q8_0.gguf > req.json
+for i in 1 2 3 4; do $W < req.json | tail -1; done      # prompt_ms, generation_ms nell'evento "done"
 ```
 
 Lo script riprende i modelli già misurati con le stesse impostazioni e ricalcola i punteggi dalle risposte

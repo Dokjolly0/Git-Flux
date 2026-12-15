@@ -25,6 +25,15 @@ namespace gf::ai::bl::detail
             Object
         };
 
+        // Defined after the class, where JsonValue is complete: clang instantiates the vector destructors at
+        // the default member initializers otherwise, while the pair's JsonValue is still incomplete
+        JsonValue() noexcept;
+        ~JsonValue();
+        JsonValue(const JsonValue&);
+        JsonValue(JsonValue&&) noexcept;
+        JsonValue& operator=(const JsonValue&);
+        JsonValue& operator=(JsonValue&&) noexcept;
+
         Type type = Type::Null;
         bool boolean = false;
         double number = 0.0;
@@ -60,6 +69,13 @@ namespace gf::ai::bl::detail
             return value != nullptr && value->type == Type::Bool && value->boolean;
         }
     };
+
+    inline JsonValue::JsonValue() noexcept = default;
+    inline JsonValue::~JsonValue() = default;
+    inline JsonValue::JsonValue(const JsonValue&) = default;
+    inline JsonValue::JsonValue(JsonValue&&) noexcept = default;
+    inline JsonValue& JsonValue::operator=(const JsonValue&) = default;
+    inline JsonValue& JsonValue::operator=(JsonValue&&) noexcept = default;
 
     namespace json_internal
     {

@@ -1,0 +1,290 @@
+# gf_llm_worker, the managed local engine of Phase 7 (task 7.5d): built per platform from tools/llm_worker on a
+# pinned llama.cpp, checked with a real model, packed as LocalEngineInstaller expects it and published apart from the
+# application, on its own tag (llm-worker-v<version>). GitFlux then pins URL, size and SHA-256 of each package in
+# LocalEngineCatalog; the release job prints the lines to paste.
+#
+# Not signed yet, like the application packages (docs/security.md).
+name: LLM worker
+
+on:
+  push:
+    tags:
+      - 'llm-worker-v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, check and package only (no GitHub Release)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  # Must match the worker release in src/core/modules/ai/bl/local_engine_catalog.cpp
+  WORKER_VERSION: '1'
+
+jobs:
+  # ==============================================================================
+  # 1. BUILD, TEST AND PACK — one job per platform
+  # ==============================================================================
+  build:
+    name: 🧠 gf_llm_worker ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # glibc 2.39, the oldest the application supports; clang 18 with LLVM's libomp; every x86 CPU variant
+          - platform: linux-x64
+            os: ubuntu-24.04
+          # clang targeting MSVC, as llama.cpp's own Windows CPU builds, with LLVM's libomp; every x86 CPU variant
+          - platform: windows-x64
+            os: windows-2025
+          # One static binary: Apple Silicon has a common baseline (M1). Apple clang has no OpenMP
+          - platform: macos-arm64
+            os: macos-14
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check the tag against the catalog version
+        if: startsWith(github.ref, 'refs/tags/llm-worker-v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF#refs/tags/llm-worker-v}"
+          if [ "$tag" != "$WORKER_VERSION" ]; then
+            echo "::error::Tag llm-worker-v$tag does not match WORKER_VERSION $WORKER_VERSION"
+            exit 1
+          fi
+          grep -q "\.version = \"$WORKER_VERSION\"" src/core/modules/ai/bl/local_engine_catalog.cpp || {
+            echo "::error::LocalEngineCatalog does not declare worker version $WORKER_VERSION"
+            exit 1
+          }
+
+      - name: Install Ninja, clang and libomp (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-18 libomp-18-dev
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Install Ninja (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ninja --no-progress
+
+      - name: Configure and build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_REQUIRE_OPENMP=ON -DGGML_NATIVE=OFF
+          cmake --build build/llm-worker -j 4
+          # LLVM's OpenMP runtime goes with the CPU variants, which load it through their $ORIGIN RUNPATH
+          cp -L /usr/lib/llvm-18/lib/libomp.so.5 build/llm-worker/bin/
+
+      - name: Configure and build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # The same minimum as Qt 6, which the application needs anyway
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DGF_LLM_CPU_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build build/llm-worker -j 4
+
+      - name: Configure and build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_REQUIRE_OPENMP=ON -DGGML_NATIVE=OFF || exit /b 1
+          cmake --build build/llm-worker -j 4 || exit /b 1
+          rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
+          for %%f in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
+            copy /y "%VCToolsRedistDir%x64\Microsoft.VC143.CRT\%%f" build\llm-worker\bin\ || exit /b 1
+          )
+
+      - name: Add the OpenMP runtime (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Every DLL the CPU variants import whose name mentions omp comes from LLVM's own folder
+          $bin = "build/llm-worker/bin"
+          $objdump = "C:\Program Files\LLVM\bin\llvm-objdump.exe"
+          $names = Get-ChildItem $bin -Filter "ggml-cpu-*.dll" | ForEach-Object { & $objdump -p $_.FullName } |
+            Select-String 'DLL Name: (\S*omp\S*\.dll)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+          if (-not $names) { throw "The CPU variants do not import an OpenMP runtime" }
+          foreach ($name in $names) {
+            $source = Join-Path "C:\Program Files\LLVM\bin" $name
+            if (-not (Test-Path $source)) { throw "$name is not in LLVM's bin folder" }
+            Copy-Item $source $bin
+            Write-Host "copied $name"
+          }
+
+      - name: Cache the test model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: qwen3-0.6b-q8_0-9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031
+
+      - name: Download the test model (pinned revision, SHA-256 checked)
+        shell: bash
+        run: |
+          root=$(pwd); if command -v cygpath >/dev/null; then root=$(cygpath -m "$root"); fi
+          cmake -DDEST="$root/models" -P tools/llm_worker/tests/fetch_model.cmake
+          echo "GF_LLM_TEST_MODEL=$root/models/Qwen3-0.6B-Q8_0.gguf" >> "$GITHUB_ENV"
+          echo "ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Test the build
+        run: ctest --test-dir build/llm-worker --output-on-failure --no-tests=error
+
+      - name: Pack
+        shell: bash
+        run: |
+          bin="$ROOT/build/llm-worker"
+          if [ -d build/llm-worker/bin ]; then bin="$ROOT/build/llm-worker/bin"; fi
+          cmake -DBIN="$bin" -DOUT="$ROOT/dist" -DPLATFORM=${{ matrix.platform }} -DVERSION="$WORKER_VERSION" \
+            -DLLAMA_LICENSE="$ROOT/build/llm-worker/_deps/llama_cpp-src/LICENSE" -P tools/llm_worker/package.cmake
+
+      - name: Test the package away from the build folder
+        shell: bash
+        run: |
+          # Nothing may come from the build: move it away, extract the archive in an empty folder, run every check
+          mv build build.moved
+          archive=$(ls "$ROOT"/dist/gf_llm_worker-*-${{ matrix.platform }}.* | grep -v '\.sha256$')
+          mkdir package-check
+          (cd package-check && cmake -E tar xf "$archive")
+          ls -l package-check
+          worker="$ROOT/package-check/gf_llm_worker"
+          cmake_exe=$(command -v cmake)
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            worker="$worker.exe"
+            # Only the system folders: a DLL missing from the package cannot come from LLVM or Visual Studio
+            PATH="/c/Windows/System32:/c/Windows" "$cmake_exe" -DWORKER="$worker" -DMODEL="$GF_LLM_TEST_MODEL" \
+              -P tools/llm_worker/tests/check_package.cmake
+          else
+            env -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH "$cmake_exe" -DWORKER="$worker" -DMODEL="$GF_LLM_TEST_MODEL" \
+              -P tools/llm_worker/tests/check_package.cmake
+          fi
+          mv build.moved build
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-worker-${{ matrix.platform }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  # ==============================================================================
+  # 2. LINUX DISTRIBUTIONS — the package loads its libraries and CPU variant on each
+  # ==============================================================================
+  verify-linux:
+    name: ✅ linux-x64 on ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ 'ubuntu:24.04', 'debian:13', 'fedora:latest', 'archlinux:latest' ]
+
+    steps:
+      - name: Install tar
+        shell: sh
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y tar gzip; fi
+          if command -v pacman >/dev/null; then pacman -Sy --noconfirm tar gzip; fi
+
+      - name: Download the package
+        uses: actions/download-artifact@v4
+        with:
+          name: llm-worker-linux-x64
+          path: dist
+
+      - name: Load the libraries and a CPU variant
+        shell: sh
+        run: |
+          set -eu
+          mkdir /tmp/worker
+          tar -xzf dist/gf_llm_worker-*-linux-x64.tar.gz -C /tmp/worker
+          : > /tmp/worker/empty.gguf
+          out=$(printf '%s' '{"protocol":1,"format":"qwen3_no_think","model":"/tmp/worker/empty.gguf","user":"u"}' \
+            | /tmp/worker/gf_llm_worker 2>/tmp/stderr || true)
+          echo "$out"
+          test ! -s /tmp/stderr
+          # "No CPU backend fits this processor." or a loader error would mean a broken package
+          test "$out" = '{"event":"error","code":"model_load","message":"The model could not be loaded."}'
+
+  # ==============================================================================
+  # 3. RELEASE — on the llm-worker-v* tag (or a manual run with dry_run off)
+  # ==============================================================================
+  publish:
+    name: 🚀 Publish the release
+    needs: [ build, verify-linux ]
+    if: >
+      startsWith(github.ref, 'refs/tags/llm-worker-v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: SHA256SUMS and the catalog entries
+        working-directory: dist
+        run: |
+          cat *.sha256 > SHA256SUMS
+          rm -f *.sha256
+          cat SHA256SUMS
+          tag="llm-worker-v${WORKER_VERSION}"
+          {
+            echo "### LocalEngineCatalog packages for $tag"
+            echo
+            echo '```cpp'
+            while read -r digest file; do
+              case "$file" in
+                *linux-x64*) target=LinuxX64; kind=TarGz ;;
+                *windows-x64*) target=WindowsX64; kind=Zip ;;
+                *macos-arm64*) target=MacOsArm64; kind=TarGz ;;
+                *) continue ;;
+              esac
+              bytes=$(stat -c %s "$file")
+              echo "LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::$target, .archive = plugins::bo::ArchiveKind::$kind,"
+              echo "    .artifact = {.url = \"https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/$file\","
+              echo "                 .bytes = ${bytes}ULL, .sha256 = \"$digest\"}},"
+            done < SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: llm-worker-v${{ env.WORKER_VERSION }}
+          name: gf_llm_worker ${{ env.WORKER_VERSION }}
+          draft: false
+          prerelease: false
+          make_latest: false
+          files: dist/*
+          body: |
+            ## gf_llm_worker ${{ env.WORKER_VERSION }} — GitFlux's local inference process
+
+            Downloaded by GitFlux from Settings > AI > Local engine; there is no need to install it by hand.
+            Built from `tools/llm_worker` at commit `${{ github.sha }}` on llama.cpp b8681, CPU only.
+
+            - `linux-x64`: glibc 2.39 or newer; every x86-64 CPU variant, chosen at start
+            - `windows-x64`: Windows 10 or newer; every x86-64 CPU variant, chosen at start
+            - `macos-arm64`: Apple Silicon
+
+            Licences: MIT (GitFlux, llama.cpp/ggml), in each archive. Checksums in `SHA256SUMS`.
+            Not signed yet.

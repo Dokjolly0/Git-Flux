@@ -1,0 +1,12 @@
+# The gf_llm_worker checks, shared by CTest (CMakeLists.txt) and check_package.cmake: request file, regex on
+# stdout, exit code. The ones whose request names @MODEL@ need GF_LLM_TEST_MODEL.
+gf_worker_test(bad_json "^{\"event\":\"error\",\"code\":\"bad_request\"[^\n]*}\n$" 1)
+gf_worker_test(bad_protocol "\"code\":\"bad_request\",\"message\":\"Unsupported protocol version.\"" 1)
+gf_worker_test(missing_model "^{\"event\":\"error\",\"code\":\"model_load\"" 1)
+gf_worker_test(bad_grammar "\"code\":\"grammar\"" 1)
+gf_worker_test(too_long "^{\"event\":\"error\",\"code\":\"too_long\"" 1)
+# A diff that tries to close the user turn with Qwen3's markers stays data: the grammar still holds
+gf_worker_test(commit_grammar
+        "^{\"event\":\"loaded\"[^\n]*}\n({\"event\":\"progress\"[^\n]*}\n)+{\"event\":\"done\",\"text\":\"(feat|fix)[(:][^\n]*\"finish\":\"stop\"" 0)
+# An empty .gguf: the CPU backends are loaded (else "No CPU backend fits this processor."), then the model fails
+gf_worker_test(empty_model "^{\"event\":\"error\",\"code\":\"model_load\",\"message\":\"The model could not be loaded.\"}\n$" 1)

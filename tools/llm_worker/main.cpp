@@ -306,6 +306,14 @@ int main()
 #else
     unsetenv("GGML_BACKEND_PATH");
 #endif
+    // LLVM's OpenMP (release packages) keeps idle threads spinning for 200 ms; between ggml's parallel steps they
+    // take cores from the threads still at work, and the prompt is read about 30% slower on a busy machine
+    // (task 7.5d). Set before the first parallel region, when libomp reads its settings; libgomp ignores it.
+#if defined(_WIN32)
+    _putenv_s("KMP_BLOCKTIME", "0");
+#else
+    setenv("KMP_BLOCKTIME", "0", 1);
+#endif
 #if defined(_WIN32)
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);

@@ -1,8 +1,15 @@
 # One gf_llm_worker check (task 7.5), portable through CTest:
 #   cmake -DWORKER=<exe> -DREQUEST=<json file> -DEXPECT=<regex on stdout> [-DEXIT=<code>] -P worker_test.cmake
 # REQUEST may contain @MODEL@, replaced by $GF_LLM_TEST_MODEL; without that variable such a test is skipped
-# (exit code 77, marked SKIP_RETURN_CODE). The worker must write nothing on stderr.
+# (exit code 77, marked SKIP_RETURN_CODE). @EMPTY_GGUF@ becomes an empty .gguf file created for the check.
+# The worker must write nothing on stderr.
 file(READ "${REQUEST}" body)
+get_filename_component(name "${REQUEST}" NAME_WE)
+if(body MATCHES "@EMPTY_GGUF@")
+    set(empty "${CMAKE_CURRENT_BINARY_DIR}/${name}.empty.gguf")
+    file(WRITE "${empty}" "")
+    string(REPLACE "@EMPTY_GGUF@" "${empty}" body "${body}")
+endif()
 if(body MATCHES "@MODEL@")
     if(NOT DEFINED ENV{GF_LLM_TEST_MODEL} OR "$ENV{GF_LLM_TEST_MODEL}" STREQUAL "")
         message("GF_LLM_TEST_MODEL is not set: skipped")
@@ -11,12 +18,14 @@ if(body MATCHES "@MODEL@")
     file(TO_CMAKE_PATH "$ENV{GF_LLM_TEST_MODEL}" model)
     string(REPLACE "@MODEL@" "${model}" body "${body}")
 endif()
-get_filename_component(name "${REQUEST}" NAME_WE)
 set(input "${CMAKE_CURRENT_BINARY_DIR}/${name}.in.json")
 file(WRITE "${input}" "${body}")
 execute_process(COMMAND "${WORKER}" INPUT_FILE "${input}" OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE code
                 TIMEOUT 600)
 file(REMOVE "${input}")
+if(DEFINED empty)
+    file(REMOVE "${empty}")
+endif()
 if(NOT DEFINED EXIT)
     set(EXIT 0)
 endif()

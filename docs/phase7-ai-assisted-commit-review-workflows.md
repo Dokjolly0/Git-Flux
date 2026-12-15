@@ -636,6 +636,58 @@ permessi, file mancanti, annullamento, risposte troncate o vuote),
 motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di repository, **Disabilitato**),
 `tests/unit/settings_qml_unit_tests.cpp` e `tests/unit/ai_evidence_preview_viewmodel_tests.cpp` (QML).
 
+### Stato di 7.5d
+
+- **Workflow.** `.github/workflows/llm-worker.yml` parte con il tag `llm-worker-v<versione>` (o a mano, con
+  `dry_run` disattivato) e controlla che la versione sia quella dichiarata da `LocalEngineCatalog`. llama.cpp
+  resta fissato al commit `506200cf` (tag b8681), mai `main`.
+- **Piattaforme.** `linux-x64` su ubuntu-24.04 (glibc 2.39, come l'app) con clang 18; `windows-x64` su
+  windows-2025 con clang per l'ABI MSVC, come le build CPU di llama.cpp, e le DLL del runtime C++ accanto al worker;
+  `macos-arm64` su macos-14, un binario statico per macOS 13 o successivo. Linux e Windows contengono tutte le
+  varianti x86-64 (`GGML_CPU_ALL_VARIANTS`) e scelgono all'avvio quella del processore; nessuna build usa
+  `-march=native`.
+- **OpenMP.** Linux e Windows usano il runtime OpenMP di LLVM (`libomp`, Apache-2.0 con LLVM exception) dentro il
+  pacchetto. Si compila con clang anche su Linux per non distribuire `libgomp` di GCC, che è GPLv3 con eccezione.
+  `GF_LLM_REQUIRE_OPENMP` fa fallire la build se OpenMP manca, invece di produrre in silenzio un worker più lento.
+  Apple clang non ha OpenMP: su macOS resta il pool di thread di ggml. Misure su un pack reale (3.161 token,
+  Qwen3 1.7B, 8 thread, i9-13900HX con core P ed E e una VM attiva, 4 giri alternati):
+
+  | Build | Lettura del prompt | Generazione (201 token) | Totale |
+  |:--|--:|--:|--:|
+  | GCC + libgomp | 51,3–51,8 s | 17,9 s | ~69 s |
+  | clang + libomp, `KMP_BLOCKTIME=0` | 53,4–54,0 s | 19,7 s | ~73,5 s |
+  | clang + libomp, impostazioni predefinite | ~69 s | 16,9 s | ~86 s |
+  | GCC senza OpenMP | 70,0–72,0 s | 16,6 s | ~88 s |
+
+  Con le impostazioni predefinite libomp tiene i thread inattivi in attesa attiva per 200 ms. Su una macchina
+  occupata tolgono core ai thread che lavorano, e il vantaggio di OpenMP sparisce: lo stesso succede al worker
+  compilato con GCC se gli si fa usare libomp (~74 s). Il worker imposta quindi `KMP_BLOCKTIME=0` all'avvio, prima
+  della prima regione parallela; libgomp ignora la variabile. Le risposte sono identiche in tutte le build.
+- **Pacchetti.** `tools/llm_worker/package.cmake` produce un archivio piatto (`.tar.gz`, `.zip` per Windows) con
+  il worker, le librerie con il nome che il loader cerca (`libllama.so.0`, mai link), le varianti CPU, il runtime
+  OpenMP e le licenze MIT di GitFlux e llama.cpp. Su Linux rifiuta ogni libreria con un RUNPATH diverso da
+  `$ORIGIN`. Il pacchetto Linux pesa 8,8 MB.
+- **Controlli.** Ogni job esegue CTest con Qwen3 0.6B Q8_0, scaricato a una revisione fissata e verificato con
+  SHA-256 (`tests/fetch_model.cmake`). Poi sposta la cartella di build, estrae l'archivio in una cartella vuota e
+  ripete tutti i controlli (`tests/check_package.cmake`); su Windows con il solo `PATH` di sistema, così una DLL
+  mancante non arriva da LLVM o Visual Studio. Il pacchetto Linux viene poi avviato su Ubuntu 24.04, Debian 13,
+  Fedora e Arch con un `.gguf` vuoto: la risposta "The model could not be loaded." prova che librerie, runtime e
+  una variante CPU si caricano. Il nuovo caso `empty_model` fa lo stesso in CTest.
+- **Pubblicazione.** Il job di release scrive `SHA256SUMS` e, nel riepilogo del run, le voci `LocalWorkerPackage`
+  da copiare in `LocalEngineCatalog`. Il catalogo resta vuoto finché non esiste la release `llm-worker-v1`:
+  dimensione e SHA-256 si conoscono solo dopo la build.
+- **Firma.** Non ancora, come l'applicazione: mancano i certificati Authenticode e Developer ID. GitFlux scarica
+  con Qt, quindi i file non hanno l'attributo di quarantena né il Mark of the Web, e il controllo resta lo SHA-256
+  del catalogo. Su macOS arm64 il linker firma il binario ad-hoc, condizione necessaria per avviarlo.
+- **Correzione emersa.** Il primo pacchetto caricava `libggml-base.so.0` dalla cartella di build: le librerie di
+  llama.cpp avevano un RUNPATH assoluto. Ora tutti i target usano `$ORIGIN` e lo script lo verifica. La build con
+  clang ha anche rivelato che `JsonValue` (`provider_json.hpp`) non compilava con clang e libstdc++ 15: i suoi
+  membri speciali ora sono definiti dopo la classe.
+
+Verificato qui solo il pacchetto Linux (clang 21, libomp 22 di sistema): 7 controlli su 7 con Qwen3 0.6B dopo
+l'estrazione, tutte le librerie risolte nella cartella del pacchetto. Windows e macOS si verificano al primo run
+del workflow su GitHub.
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

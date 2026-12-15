@@ -21,6 +21,14 @@ endif()
 set(GF_LLAMA_CPP_COMMIT 506200cf8b5c8419ce97d16dc8c50f4634e21ebe)
 
 option(GF_LLM_CPU_VARIANTS "Build every x86 CPU variant as a module loaded at run time (release packages)" OFF)
+# OpenMP reads the prompt about 25% faster than ggml's own thread pool (task 7.5d). Release builds use clang with
+# LLVM's libomp, shipped next to the worker (Apache-2.0 with LLVM exception); ggml silently drops OpenMP when it is
+# missing, so they ask for it explicitly.
+option(GF_LLM_REQUIRE_OPENMP "Fail when OpenMP is not available (release packages)" OFF)
+if(GF_LLM_REQUIRE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS C CXX)
+    set(GGML_OPENMP ON CACHE BOOL "" FORCE)
+endif()
 
 # Only the library: no server, tools, examples, tests or network code
 set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
@@ -37,6 +45,14 @@ if(GF_LLM_CPU_VARIANTS)
     set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
     set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
     set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+    # Every library finds the others next to itself, also in the build folder: a RUNPATH to the build folder
+    # would hide a library missing from the package while that folder exists (task 7.5d)
+    set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+    if(APPLE)
+        set(CMAKE_INSTALL_RPATH "@loader_path")
+    else()
+        set(CMAKE_INSTALL_RPATH "$ORIGIN")
+    endif()
 else()
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 endif()
@@ -59,12 +75,6 @@ if(GF_LLM_CPU_VARIANTS)
     target_compile_definitions(gf_llm_worker PRIVATE GF_LLM_BACKEND_DL)
     # Next to libllama, libggml and the libggml-cpu-* variants, as in the package
     set_target_properties(gf_llm_worker PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    # The worker finds libllama, libggml and the CPU variants next to itself
-    if(APPLE)
-        set_target_properties(gf_llm_worker PROPERTIES INSTALL_RPATH "@loader_path" BUILD_RPATH "@loader_path")
-    elseif(UNIX)
-        set_target_properties(gf_llm_worker PROPERTIES INSTALL_RPATH "$ORIGIN" BUILD_RPATH "$ORIGIN")
-    endif()
 endif()
 if(MSVC)
     target_compile_options(gf_llm_worker PRIVATE /W4 /utf-8)
@@ -83,12 +93,5 @@ if(BUILD_TESTING)
                         "-DEXPECT=${expect}" -DEXIT=${exit_code} -P ${GF_WORKER_TESTS}/worker_test.cmake)
         set_tests_properties(worker.${name} PROPERTIES SKIP_RETURN_CODE 77)
     endfunction()
-    gf_worker_test(bad_json "^{\"event\":\"error\",\"code\":\"bad_request\"[^\n]*}\n$" 1)
-    gf_worker_test(bad_protocol "\"code\":\"bad_request\",\"message\":\"Unsupported protocol version.\"" 1)
-    gf_worker_test(missing_model "^{\"event\":\"error\",\"code\":\"model_load\"" 1)
-    gf_worker_test(bad_grammar "\"code\":\"grammar\"" 1)
-    gf_worker_test(too_long "^{\"event\":\"error\",\"code\":\"too_long\"" 1)
-    # A diff that tries to close the user turn with Qwen3's markers stays data: the grammar still holds
-    gf_worker_test(commit_grammar
-            "^{\"event\":\"loaded\"[^\n]*}\n({\"event\":\"progress\"[^\n]*}\n)+{\"event\":\"done\",\"text\":\"(feat|fix)[(:][^\n]*\"finish\":\"stop\"" 0)
+    include(${GF_WORKER_TESTS}/cases.cmake)
 endif()
