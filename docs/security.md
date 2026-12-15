@@ -137,7 +137,18 @@ The managed local engine (task 7.5 of [Phase 7](phase7-ai-assisted-commit-review
   characters, with the repository's types when its history uses Conventional Commits.
 - **Libraries.** The release build loads its CPU variant (`libggml-cpu-*`) from the worker's own folder only;
   `GGML_BACKEND_PATH`, which makes ggml load any library it names, is removed at start.
+- **Downloads.** `LocalEngineInstaller` takes the worker and the weights only from the catalog compiled into
+  GitFlux (`LocalEngineCatalog`): pinned URL, exact size and SHA-256. Weights come from `huggingface.co` or its
+  `*.hf.co` CDN at a fixed revision, the worker from GitHub releases; HTTPS on port 443 only, no userinfo, at most
+  5 redirects, each checked against the same list. A download stops at the declared size, is resumed with
+  `Range` only when the server answers 206 at the right offset, and is verified before an atomic rename; a wrong
+  file is deleted, never resumed. Free space (file + 256 MiB) is checked before the first request.
+- **Installed files.** Weights are data: owner read/write, never executable. A worker archive may contain only
+  plain file names (no folders, `..`, drive letters); after extraction every entry must be a regular file, not
+  a link, and only `gf_llm_worker` is made executable. A new version replaces the old one only once complete.
 - Tests: `tests/unit/ai_local_engine_unit_tests.cpp` (protocol, prompt pieces, grammar),
+  `tests/unit/ai_local_catalog_unit_tests.cpp`, `tests/unit/ai_local_installer_desktop_tests.cpp` (loopback
+  server: resume, redirects, wrong offset, digest, size, space, hosts, unsafe archives),
   `tools/llm_worker/tests` through CTest (bad requests, missing model, bad grammar, context overflow, a diff with
   Qwen3 markers; nothing on stderr).
 

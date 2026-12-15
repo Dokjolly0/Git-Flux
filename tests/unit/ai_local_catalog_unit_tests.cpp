@@ -1,0 +1,83 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "core/modules/ai/bl/local_engine_catalog.hpp"
+
+#include <set>
+#include <string>
+
+// Task 7.5b: the compiled-in catalog of the managed local engine.
+
+using gf::ai::bl::LocalEngineCatalog;
+
+TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][local]")
+{
+    const auto& model = LocalEngineCatalog::recommendedModel();
+    CHECK(model.id == "qwen3-1.7b-q8_0");
+    CHECK(model.artifact.bytes == 1834426016ULL);
+    CHECK(model.artifact.sha256 == "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a");
+    CHECK(model.artifact.url.find(model.revision) != std::string::npos); // the URL names the pinned revision
+    CHECK(model.artifact.url.ends_with("/" + model.fileName));
+    CHECK(model.license == "Apache-2.0");
+
+    std::set<std::string> ids;
+    for (const auto& entry : LocalEngineCatalog::models())
+    {
+        INFO(entry.id);
+        CHECK(LocalEngineCatalog::isValid(entry));
+        CHECK(ids.insert(entry.id).second);
+    }
+    CHECK(LocalEngineCatalog::findModel("qwen3-1.7b-q8_0").has_value());
+    CHECK_FALSE(LocalEngineCatalog::findModel("qwen3-4b-q8_0").has_value());
+
+    const auto& worker = LocalEngineCatalog::worker();
+    CHECK(worker.protocol == gf::ai::bo::LocalEngineRequest::kProtocol);
+    for (const auto& package : worker.packages) CHECK(LocalEngineCatalog::isValid(package));
+}
+
+TEST_CASE("Only official HTTPS hosts are allowed for the local engine", "[unit][ai][local]")
+{
+    CHECK(LocalEngineCatalog::isAllowedModelUrl("https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/abc/x.gguf"));
+    CHECK(LocalEngineCatalog::isAllowedModelUrl("https://us.aws.cdn.hf.co/xet-bridge-us/abc?x=1"));
+    CHECK(LocalEngineCatalog::isAllowedModelUrl("HTTPS://HuggingFace.co:443/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("http://huggingface.co/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://huggingface.co:8443/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://huggingface.co.evil.com/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://evilhf.co/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://.hf.co/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://user@huggingface.co/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedModelUrl("https://github.com/x"));
+
+    CHECK(LocalEngineCatalog::isAllowedWorkerUrl("https://github.com/o/GitFlux/releases/download/llm-worker-v1/a.tar.gz"));
+    CHECK(LocalEngineCatalog::isAllowedWorkerUrl("https://release-assets.githubusercontent.com/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedWorkerUrl("https://raw.githubusercontent.com/x"));
+    CHECK_FALSE(LocalEngineCatalog::isAllowedWorkerUrl("https://huggingface.co/x"));
+}
+
+TEST_CASE("Catalog entries with unsafe names or digests are invalid", "[unit][ai][local]")
+{
+    const auto good = LocalEngineCatalog::recommendedModel();
+    const auto invalid = [&](auto change)
+    {
+        auto model = good;
+        change(model);
+        return !LocalEngineCatalog::isValid(model);
+    };
+    CHECK(invalid([](auto& m) { m.id = "Qwen"; }));
+    CHECK(invalid([](auto& m) { m.id = "../x"; }));
+    CHECK(invalid([](auto& m) { m.fileName = "../x.gguf"; }));
+    CHECK(invalid([](auto& m) { m.fileName = "x.bin"; }));
+    CHECK(invalid([](auto& m) { m.fileName = ".gguf"; }));
+    CHECK(invalid([](auto& m) { m.revision = "main"; }));
+    CHECK(invalid([](auto& m) { m.artifact.sha256 = std::string(64, 'A'); }));
+    CHECK(invalid([](auto& m) { m.artifact.bytes = 0; }));
+    CHECK(invalid([](auto& m) { m.artifact.url = "https://example.com/x.gguf"; }));
+
+    gf::ai::bo::LocalWorkerPackage package{.platform = gf::plugins::bo::PlatformTarget::LinuxX64,
+                                           .archive = gf::plugins::bo::ArchiveKind::TarGz,
+                                           .artifact = {.url = "https://github.com/o/r/releases/download/t/a.tar.gz",
+                                                        .bytes = 10,
+                                                        .sha256 = std::string(64, 'a')}};
+    CHECK(LocalEngineCatalog::isValid(package));
+    package.archive = gf::plugins::bo::ArchiveKind::RawExecutable;
+    CHECK_FALSE(LocalEngineCatalog::isValid(package));
+}

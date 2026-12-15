@@ -116,6 +116,11 @@ namespace gf::desktop::services
     {
     }
 
+    std::filesystem::path PluginPrebuiltInstaller::findSystemTar(const plugins::ports::IExternalProcessRunner& runner)
+    {
+        return findSystemTarExecutable(runner);
+    }
+
     bool PluginPrebuiltInstaller::isAllowedDownloadUrl(const QUrl& url)
     {
         if (!url.isValid() || url.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0)

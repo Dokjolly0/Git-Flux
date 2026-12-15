@@ -576,6 +576,35 @@ grammatica non valida, contesto insufficiente e un diff con i marcatori di Qwen3
 Quelli che caricano un modello partono con `GF_LLM_TEST_MODEL`. `model_benchmark.py --worker` ripete le prove
 di 7.4a sul worker.
 
+### Stato di 7.5b
+
+- **Catalogo.** `LocalEngineCatalog` è compilato nell'app. Il modello proposto è **Qwen3 1.7B Q8_0** dal
+  repository `Qwen/Qwen3-1.7B-GGUF` alla revisione `90862c4b…`, 1.834.426.016 byte, SHA-256 `061b54da…`, licenza
+  Apache-2.0. L'URL nomina la revisione, mai `main`. Il worker è dichiarato per versione (`1`) e protocollo; i
+  pacchetti per piattaforma restano vuoti finché il workflow di 7.5d non pubblica `llm-worker-v1`.
+- **Host ammessi.** Pesi: `huggingface.co` e il suo CDN `*.hf.co`, dove il download viene reindirizzato. Worker:
+  `github.com` e i domini dei file delle release. Solo HTTPS sulla porta 443, niente credenziali nell'URL, al
+  massimo 5 redirect e ognuno ricontrollato. I limiti dei plugin restano invariati.
+- **Download dei pesi.** `LocalEngineInstaller` verifica lo spazio libero (file mancante + 256 MiB) prima di
+  chiedere qualcosa, scrive in `models/.partial/<sha256>.part` e si ferma alla dimensione del catalogo. Un
+  download interrotto o annullato riprende con `Range: bytes=N-` anche dopo il redirect. Se il server ignora il
+  Range ricomincia da zero; se riprende dall'offset sbagliato il file parziale viene cancellato.
+- **Verifica.** Dimensione e SHA-256 prima del rename atomico in `models/<id>/<file>.gguf`. Un file sbagliato
+  viene cancellato e non viene ripreso. Il modello installato ha permessi di sola lettura e scrittura per
+  l'utente, mai di esecuzione.
+- **Worker.** L'archivio (`.tar.gz`, `.zip` su Windows) è verificato prima dell'estrazione. Il suo indice deve
+  contenere solo nomi semplici: niente cartelle, `..`, lettere di unità; dopo l'estrazione ogni voce deve essere
+  un file regolare, non un link. Solo `gf_llm_worker` è eseguibile. La nuova versione sostituisce la vecchia
+  solo quando è completa; su qualsiasi errore resta quella installata.
+- **Disposizione.** Tutto sotto la cartella dati dell'app, `ai/engine/<versione>/` e `ai/models/<id>/`; la
+  rimozione cancella la cartella e l'eventuale file parziale.
+
+Verifiche: `tests/unit/ai_local_catalog_unit_tests.cpp` (voci, host, nomi e digest non validi) e
+`tests/unit/ai_local_installer_desktop_tests.cpp` contro un server di loopback: download completo, permessi,
+ripresa dopo interruzione, server che ignora il Range, redirect con Range, offset sbagliato, digest errato, file
+troncato, byte in eccesso, spazio insufficiente, host fuori elenco anche dopo un redirect, annullamento,
+pacchetti con cartelle, link o senza worker, sostituzione e rimozione delle versioni.
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

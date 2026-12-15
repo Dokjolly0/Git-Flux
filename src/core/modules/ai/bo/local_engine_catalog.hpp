@@ -1,0 +1,78 @@
+#pragma once
+
+#include "core/modules/ai/bo/local_engine.hpp"
+#include "core/modules/plugins/bo/plugin_types.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gf::ai::bo
+{
+    /// A file the managed local engine downloads (task 7.5b): pinned URL, exact size and SHA-256. Nothing is
+    /// accepted that differs by one byte.
+    struct LocalArtifact
+    {
+        std::string url;
+        std::uint64_t bytes = 0;
+        std::string sha256; // lowercase hex
+
+        bool operator==(const LocalArtifact&) const = default;
+    };
+
+    /// gf_llm_worker for one platform: an archive with the worker, its libraries and CPU variants, flat.
+    struct LocalWorkerPackage
+    {
+        plugins::bo::PlatformTarget platform = plugins::bo::PlatformTarget::Unsupported;
+        plugins::bo::ArchiveKind archive = plugins::bo::ArchiveKind::TarGz;
+        LocalArtifact artifact;
+    };
+
+    /// The worker release this GitFlux version accepts, published by .github/workflows/llm-worker.yml.
+    struct LocalWorkerRelease
+    {
+        std::string version;
+        int protocol = LocalEngineRequest::kProtocol;
+        std::string license;
+        std::string homepage;
+        std::vector<LocalWorkerPackage> packages;
+    };
+
+    /// A model the user can choose. Weights are data: stored without execute permission, never run.
+    struct LocalModel
+    {
+        std::string id;          // stable settings value, e.g. "qwen3-1.7b-q8_0"
+        std::string displayName; // "Qwen3 1.7B"
+        std::string quantization;
+        std::string fileName; // name on disk, .gguf
+        std::string repository;
+        std::string revision; // immutable commit of the repository
+        std::string license;
+        LocalArtifact artifact;
+        LocalPromptFormat format = LocalPromptFormat::Qwen3NoThink;
+        /// Context requested by GitFlux: a full 3,072 token pack, the request around it and 256 answer tokens.
+        std::size_t contextTokens = 4608;
+        /// Peak memory measured with that context (task 7.4a), shown before the download.
+        std::uint64_t peakMemoryBytes = 0;
+        bool recommended = false;
+    };
+
+    enum class LocalInstallErrorKind
+    {
+        Unavailable,    // nothing published for this platform
+        InvalidCatalog, // a catalog entry that GitFlux refuses to use
+        NotEnoughSpace,
+        Network,
+        TooLarge,          // more bytes than the catalog declares
+        ChecksumMismatch,  // size or SHA-256 differ: the file is deleted
+        UnsafeArchive,     // path traversal, links, nested folders
+        Io,
+        Cancelled
+    };
+
+    struct LocalInstallError
+    {
+        LocalInstallErrorKind kind = LocalInstallErrorKind::Io;
+        std::string message; // short English detail, never a path of the user
+    };
+} // namespace gf::ai::bo

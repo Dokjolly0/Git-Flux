@@ -90,6 +90,7 @@ add_library(gf_application STATIC
         src/core/modules/ai/bl/openai_compatible_protocol.cpp
         src/core/modules/ai/bl/provider_protocol.cpp
         src/core/modules/ai/bl/local_engine_protocol.cpp
+        src/core/modules/ai/bl/local_engine_catalog.cpp
         src/core/modules/ai/bl/commit_proposal_parser.cpp
         src/core/modules/ai/bl/commit_message_generator.cpp
         src/core/modules/ai/bl/evidence_diff_parser.cpp
@@ -368,6 +369,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/ai_evidence_preview_viewmodel.cpp
             src/desktop/viewmodels/ai_provider_viewmodel.cpp
             src/desktop/services/qt_http_transport.cpp
+            src/desktop/services/local_engine_installer.cpp
             src/desktop/services/ai_provider_messages.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
             src/desktop/viewmodels/history_rewrite_viewmodel.cpp
@@ -889,6 +891,7 @@ if (GF_BUILD_TESTING)
             tests/unit/ai_provider_unit_tests.cpp
             tests/unit/ai_native_providers_unit_tests.cpp
             tests/unit/ai_local_engine_unit_tests.cpp
+            tests/unit/ai_local_catalog_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
@@ -981,6 +984,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/settings_viewmodel_unit_tests.cpp
                 tests/unit/ai_evidence_preview_viewmodel_tests.cpp
                 tests/unit/ai_provider_desktop_tests.cpp
+                tests/unit/ai_local_installer_desktop_tests.cpp
                 tests/unit/plugins_viewmodel_unit_tests.cpp
                 tests/unit/history_rewrite_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp
