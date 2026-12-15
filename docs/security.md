@@ -93,13 +93,14 @@ accepted on decryption) from a per-user master secret kept in `~/.local/share/Gi
 
 ## Requests to AI providers
 
-GitFlux sends repository content to an AI provider only through `ai::bl::CommitMessageGenerator` (task 7.3 of
-[Phase 7](phase7-ai-assisted-commit-review-workflows.md)).
+GitFlux sends repository content to an AI provider only through `ai::bl::CommitMessageGenerator` (tasks 7.3 and
+7.4b of [Phase 7](phase7-ai-assisted-commit-review-workflows.md)). The provider kind (OpenAI compatible, OpenAI
+Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::bl::ProviderProtocol`.
 
 - **Destination.** `EndpointPolicy` accepts `https://` anywhere and `http://` only on explicit loopback hosts
   (`localhost`, `127.0.0.0/8`, `[::1]`; `127.0.0.1.evil.com` and `localhost.evil.com` are not loopback). URLs with
   user info, query, fragment, `.`/`..` segments, spaces, controls or backslashes are refused.
-- **Consent.** `prepare()` builds the exact body and an approval key over URL, model and body; the dialog shows that
+- **Consent.** `prepare()` builds the exact body and an approval key over provider kind, URL, model and body; the dialog shows that
   text, its size, the URL and whether the API key goes with it. `generate()` runs every check again at send time
   (AI on, repository in *Send with confirmation*, endpoint, secret check) and sends only if the key matches: a new
   note, language, model, URL, staging or selection needs a new confirmation. *Local only* refuses even a loopback
@@ -108,12 +109,16 @@ GitFlux sends repository content to an AI provider only through `ai::bl::CommitM
   error, the target is never called), no cookies or cache, a total timeout, a 1 MiB answer cap, cancellation. It
   logs nothing; transport errors keep only their category, never the URL.
 - **API key.** Encrypted with `CryptoVault` on a worker, stored as `ai.provider.key` with the URL it was entered
-  for; it is sent only to that URL, as an `Authorization` header (never in the body), and saving another URL
-  removes it. It never reaches QML.
+  for; it is sent only to that URL, in the provider's header (`Authorization: Bearer`, `x-goog-api-key` or
+  `x-api-key`; never in the body or the URL), and saving another URL removes it. It never reaches QML. Native
+  providers send nothing without a key bound to their URL. Gemini carries the model id in the URL path, so only
+  `[A-Za-z0-9._-]` is accepted there.
 - **Answers.** Provider error texts are reduced to 300 bytes without controls; the proposal is plain text (no rich
   text) and changes the draft only through *Use subject* / *Use message*, for the repository it was generated for.
-- Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback
-  endpoint).
+- **Native requests.** OpenAI requests carry `"store": false`; none of the requests declares tools. A refused or
+  truncated answer is an error, never retried and never sent to another model.
+- Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_native_providers_unit_tests.cpp`,
+  `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint).
 
 ## HTTPS credentials for git
 

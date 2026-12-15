@@ -95,8 +95,8 @@
     </message>
     <message>
         <location line="+1"/>
-        <source>No provider yet: set the endpoint and the model in Settings &gt; AI.</source>
-        <translation>Nessun provider: imposta endpoint e modello in Impostazioni &gt; AI.</translation>
+        <source>No provider ready: set the endpoint and the model in Settings &gt; AI (and the API key for OpenAI, Gemini or Anthropic).</source>
+        <translation>Nessun provider pronto: imposta l&apos;endpoint e il modello in Impostazioni &gt; AI (e la chiave API per OpenAI, Gemini o Anthropic).</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -272,12 +272,22 @@
         <translation>L&apos;invio non è consentito per questo repository.</translation>
     </message>
     <message>
+        <location line="+3"/>
+        <source>This provider needs an API key: save one in Settings &gt; AI.</source>
+        <translation>Questo provider richiede una chiave API: salvala in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The model id contains characters this provider does not accept.</source>
+        <translation>L&apos;id del modello contiene caratteri che questo provider non accetta.</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Set the endpoint URL and the model in Settings &gt; AI.</source>
         <translation>Imposta l&apos;URL dell&apos;endpoint e il modello in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+3"/>
         <source>The endpoint URL is not valid: %1</source>
         <translation>L&apos;URL dell&apos;endpoint non è valido: %1</translation>
     </message>
@@ -345,6 +355,16 @@
         <location line="+1"/>
         <source>The model gave no usable message.</source>
         <translation>Il modello non ha dato un messaggio utilizzabile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The answer was cut off at the output limit before the message was complete.</source>
+        <translation>La risposta è stata troncata al limite di output prima che il messaggio fosse completo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s safety filters declined the request.</source>
+        <translation>I filtri di sicurezza del provider hanno rifiutato la richiesta.</translation>
     </message>
 </context>
 <context>
@@ -9939,17 +9959,37 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Predefinita</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Provider</source>
         <translation>Provider</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+18"/>
+        <source>OpenAI compatible</source>
+        <translation>Compatibile OpenAI</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>OpenAI Responses API. GitFlux calls &lt;base URL&gt;/responses once, with &quot;store&quot;: false and no tools. An API key is required.</source>
+        <translation>API Responses di OpenAI. GitFlux chiama &lt;base URL&gt;/responses una sola volta, con &quot;store&quot;: false e senza strumenti. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Gemini API. GitFlux calls &lt;base URL&gt;/models/&lt;model&gt;:generateContent; the key travels in a header, never in the URL. An API key is required.</source>
+        <translation>API Gemini. GitFlux chiama &lt;base URL&gt;/models/&lt;modello&gt;:generateContent; la chiave viaggia in un header, mai nell&apos;URL. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Anthropic Messages API. GitFlux calls &lt;base URL&gt;/messages with an explicit API version. An API key is required.</source>
+        <translation>API Messages di Anthropic. GitFlux chiama &lt;base URL&gt;/messages con una versione dell&apos;API esplicita. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
         <source>OpenAI compatible endpoint. GitFlux calls &lt;base URL&gt;/chat/completions. Use https://; http:// is accepted only on this computer. Even a local server is treated as an external service: it may forward what it receives.</source>
         <translation>Endpoint compatibile con OpenAI. GitFlux chiama &lt;URL di base&gt;/chat/completions. Usa https://; http:// è accettato solo su questo computer. Anche un server locale è trattato come servizio esterno: potrebbe inoltrare ciò che riceve.</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+18"/>
         <source>Base URL</source>
         <translation>URL di base</translation>
     </message>
@@ -9959,19 +9999,34 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Modello</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+10"/>
+        <source>e.g. claude-opus-5-5</source>
+        <translation>es. claude-opus-5-5</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Model id, as the provider lists it</source>
+        <translation>Id del modello, come lo elenca il provider</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>e.g. qwen3:4b</source>
         <translation>es. qwen3:4b</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+15"/>
         <source>Save endpoint</source>
         <translation>Salva endpoint</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+24"/>
         <source>An API key is saved, encrypted, for this URL. Changing the URL removes it.</source>
         <translation>Per questo URL è salvata una chiave API cifrata. Cambiando l&apos;URL viene rimossa.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No API key saved. This provider needs one.</source>
+        <translation>Nessuna chiave API salvata. Questo provider ne richiede una.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -12448,7 +12503,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+72"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+73"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -12493,7 +12548,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+205"/>
+        <location line="+207"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
@@ -13075,7 +13130,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::SettingsViewModel</name>
     <message>
-        <location filename="../viewmodels/settings_viewmodel.cpp" line="+482"/>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+483"/>
+        <source>This model id cannot be used: only letters, digits, &apos;.&apos;, &apos;_&apos; and &apos;-&apos; are accepted.</source>
+        <translation>Questo id del modello non è utilizzabile: sono ammessi solo lettere, cifre, &apos;.&apos;, &apos;_&apos; e &apos;-&apos;.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Use https://. Plain http:// is accepted only on this computer (localhost, 127.0.0.1, [::1]).</source>
         <translation>Usa https://. http:// semplice è accettato solo su questo computer (localhost, 127.0.0.1, [::1]).</translation>
     </message>

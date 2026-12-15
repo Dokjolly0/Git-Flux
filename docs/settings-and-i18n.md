@@ -42,8 +42,9 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `ai.enabled` | bool | `false` (also when invalid) | General. Global AI switch: while off, only this control exists (no AI area, action, service or activity) |
 | `ai.default_repository_mode` | `send_with_confirmation` / `local_only` / `disabled` | `send_with_confirmation` | AI (shown only while AI is on) |
 | `ai.repository_modes.<repository id>` | same values | absent (default mode) | AI. Exception for one registered repository |
+| `ai.provider.kind` | `openai_compatible` \| `openai` \| `gemini` \| `anthropic` (unknown values read as `openai_compatible`) | `openai_compatible` | AI > Provider |
 | `ai.provider.base_url` | URL, checked by `EndpointPolicy` when saved and at each use | empty (no provider) | AI > Provider |
-| `ai.provider.model` | model id as the endpoint expects it | empty | AI > Provider |
+| `ai.provider.model` | model id as the endpoint expects it (Gemini: `[A-Za-z0-9._-]` only, it goes in the URL path) | empty | AI > Provider |
 | `ai.provider.key` | `v1:<ciphertext>:<salt>:<iv>:<tag>` (CryptoVault, hex) | absent | AI > Provider. Never plain text |
 | `ai.provider.key_destination` | base URL the key was saved for | absent | internal: a key is used only for this URL, and saving another URL removes it |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |

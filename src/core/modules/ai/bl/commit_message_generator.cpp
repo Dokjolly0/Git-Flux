@@ -6,6 +6,7 @@
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/openai_compatible_protocol.hpp"
+#include "core/modules/ai/bl/provider_protocol.hpp"
 
 #include <cstdint>
 #include <format>
@@ -21,10 +22,11 @@ namespace gf::ai::bl
             return std::unexpected(bo::ProviderError{.kind = kind, .httpStatus = 0, .detail = std::move(detail)});
         }
 
-        std::string identity(const std::string_view url, const std::string_view model, const std::string_view body)
+        std::string identity(const std::string_view kind, const std::string_view url, const std::string_view model,
+                             const std::string_view body)
         {
             std::uint64_t hash = 0xcbf29ce484222325ULL;
-            for (const std::string_view part : {url, model, body})
+            for (const std::string_view part : {kind, url, model, body})
             {
                 for (const char c : part)
                 {
@@ -37,11 +39,22 @@ namespace gf::ai::bl
             return std::format("{:016x}-{}", hash, body.size());
         }
 
-        std::string trimmed(std::string_view s)
+        /// Model, endpoint and key presence: what every request needs, whatever it carries.
+        struct Target
         {
-            while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
-            while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.remove_suffix(1);
-            return std::string(s);
+            std::string model;
+            bo::ProviderEndpoint endpoint;
+        };
+
+        std::expected<Target, bo::ProviderError> resolve(const bo::AiProviderSettings& provider)
+        {
+            if (provider.baseUrl.empty()) return fail(Kind::NotConfigured);
+            auto model = ProviderProtocol::checkModel(provider.kind, provider.model);
+            if (!model) return std::unexpected(model.error());
+            auto endpoint = EndpointPolicy::parse(provider.baseUrl);
+            if (!endpoint) return std::unexpected(endpoint.error());
+            if (bo::requiresKey(provider.kind) && !provider.hasKey()) return fail(Kind::NotConfigured, "key");
+            return Target{.model = std::move(*model), .endpoint = std::move(*endpoint)};
         }
     } // namespace
 
@@ -53,23 +66,23 @@ namespace gf::ai::bl
     std::expected<PreparedSend, bo::ProviderError> CommitMessageGenerator::prepare(const GenerationInput& input)
     {
         if (!AiAccessPolicy::allows(input.preferences, input.repositoryId, AiCapability::ExternalSend)) return fail(Kind::NotAllowed);
-        const std::string model = trimmed(input.provider.model);
-        if (input.provider.baseUrl.empty() || model.empty()) return fail(Kind::NotConfigured);
-        auto endpoint = EndpointPolicy::parse(input.provider.baseUrl);
-        if (!endpoint) return std::unexpected(endpoint.error());
+        auto target = resolve(input.provider);
+        if (!target) return std::unexpected(target.error());
         if (!EvidenceSecretGate::allowsSend(input.secretCheck, EvidenceSecretGate::contentKey(input.pack, {}), input.secretOverride))
         {
             return fail(Kind::SecretsBlocked);
         }
 
         const auto prompt = CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
+        const bo::ProviderKind kind = input.provider.kind;
         PreparedSend send;
-        send.endpoint = *endpoint;
-        send.url = endpoint->chatCompletionsUrl();
-        send.model = model;
-        send.body = CommitPromptBuilder::chatCompletionsBody(model, prompt, input.maxAnswerTokens);
+        send.kind = kind;
+        send.endpoint = target->endpoint;
+        send.url = ProviderProtocol::url(kind, target->endpoint, target->model);
+        send.model = target->model;
+        send.body = ProviderProtocol::body(kind, target->model, prompt, input.maxAnswerTokens);
         send.readableText = "[instructions]\n" + prompt.system + "\n[data]\n" + prompt.user;
-        send.approvalKey = identity(send.url, send.model, send.body);
+        send.approvalKey = identity(bo::providerKindId(kind), send.url, send.model, send.body);
         send.sendsApiKey = input.provider.hasKey();
         return send;
     }
@@ -81,7 +94,7 @@ namespace gf::ai::bl
         auto prepared = prepare(input); // every check again, now
         if (!prepared) return std::unexpected(prepared.error());
         if (approvalKey.empty() || approvalKey != prepared->approvalKey) return fail(Kind::NotApproved);
-        auto text = post(prepared->endpoint, prepared->body, apiKey, input.provider.hasKey(), stopToken);
+        auto text = post(prepared->kind, prepared->url, prepared->body, apiKey, input.provider.hasKey(), stopToken);
         if (!text) return std::unexpected(text.error());
         return CommitProposalParser::parse(*text);
     }
@@ -91,30 +104,31 @@ namespace gf::ai::bl
                                            const std::string_view apiKey, const std::stop_token stopToken) const
     {
         if (!preferences.enabled) return fail(Kind::NotAllowed);
-        const std::string model = trimmed(provider.model);
-        if (provider.baseUrl.empty() || model.empty()) return fail(Kind::NotConfigured);
-        auto endpoint = EndpointPolicy::parse(provider.baseUrl);
-        if (!endpoint) return std::unexpected(endpoint.error());
-        auto text = post(*endpoint, CommitPromptBuilder::connectionTestBody(model), apiKey, provider.hasKey(), stopToken);
-        if (!text) return std::unexpected(text.error());
+        auto target = resolve(provider);
+        if (!target) return std::unexpected(target.error());
+        auto text = post(provider.kind, ProviderProtocol::url(provider.kind, target->endpoint, target->model),
+                         ProviderProtocol::connectionTestBody(provider.kind, target->model), apiKey, provider.hasKey(), stopToken);
+        if (!text && text.error().kind != Kind::EmptyAnswer && text.error().kind != Kind::Truncated)
+        {
+            return std::unexpected(text.error());
+        }
         return {};
     }
 
     std::expected<std::string, bo::ProviderError>
-    CommitMessageGenerator::post(const bo::ProviderEndpoint& endpoint, const std::string& body, const std::string_view apiKey,
-                                 const bool attachKey, const std::stop_token stopToken) const
+    CommitMessageGenerator::post(const bo::ProviderKind kind, const std::string& url, const std::string& body,
+                                 const std::string_view apiKey, const bool attachKey, const std::stop_token stopToken) const
     {
         bo::HttpRequest request;
-        request.url = endpoint.chatCompletionsUrl();
+        request.url = url;
         request.body = body;
-        request.headers = {{"Content-Type", "application/json"}, {"Accept", "application/json"}};
-        if (attachKey && !apiKey.empty()) request.headers.emplace_back("Authorization", "Bearer " + std::string(apiKey));
+        request.headers = ProviderProtocol::headers(kind, attachKey ? apiKey : std::string_view{});
         auto response = transport_.post(request, stopToken);
         if (!response) return std::unexpected(OpenAiCompatibleProtocol::fromTransport(response.error()));
         if (response->status < 200 || response->status >= 300)
         {
             return std::unexpected(OpenAiCompatibleProtocol::errorFor(response->status, response->body));
         }
-        return OpenAiCompatibleProtocol::parseAnswer(response->body);
+        return ProviderProtocol::parseAnswer(kind, response->body);
     }
 } // namespace gf::ai::bl

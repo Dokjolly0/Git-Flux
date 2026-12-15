@@ -36,6 +36,7 @@ namespace gf::ai::bl
     /// What would leave the device, shown to the user before the send.
     struct PreparedSend
     {
+        bo::ProviderKind kind = bo::ProviderKind::OpenAiCompatible;
         bo::ProviderEndpoint endpoint;
         std::string url;
         std::string model;
@@ -43,12 +44,13 @@ namespace gf::ai::bl
         std::string body;
         /// The same content as readable text: instructions, then data.
         std::string readableText;
-        /// Identity of url, model and body: the user's approval names it, and the send checks it again.
+        /// Identity of kind, url, model and body: the user's approval names it, and the send checks it again.
         std::string approvalKey;
         bool sendsApiKey = false;
     };
 
-    /// The first provider (task 7.3): an OpenAI compatible /chat/completions endpoint.
+    /// Asks the configured provider for a commit message: an OpenAI compatible endpoint (task 7.3) or the
+    /// native APIs of OpenAI, Gemini and Anthropic (task 7.4b, see ProviderProtocol).
     ///
     /// Nothing is sent unless every check passes again at the moment of the send: AI on, the repository in
     /// "Send with confirmation" (Local only refuses even a loopback endpoint), an accepted endpoint, the secret
@@ -62,19 +64,20 @@ namespace gf::ai::bl
         [[nodiscard]] static std::expected<PreparedSend, bo::ProviderError> prepare(const GenerationInput& input);
 
         /// Sends the request `approvalKey` approved. `apiKey` is attached only when the stored key belongs to this
-        /// base URL; it may be empty for endpoints without authentication.
+        /// base URL; it may be empty for compatible endpoints without authentication (native providers need one).
         [[nodiscard]] std::expected<bo::CommitProposal, bo::ProviderError>
         generate(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
                  std::stop_token stopToken = {}) const;
 
-        /// "Test connection": a fixed request with no repository data. Needs AI on.
+        /// "Test connection": a fixed request with no repository data. Needs AI on. Any readable answer passes, even
+        /// an empty or cut one: the test checks address, key and model, not the answer.
         [[nodiscard]] std::expected<void, bo::ProviderError>
         testConnection(const bo::AiPreferences& preferences, const bo::AiProviderSettings& provider, std::string_view apiKey,
                        std::stop_token stopToken = {}) const;
 
     private:
         [[nodiscard]] std::expected<std::string, bo::ProviderError>
-        post(const bo::ProviderEndpoint& endpoint, const std::string& body, std::string_view apiKey, bool attachKey,
+        post(bo::ProviderKind kind, const std::string& url, const std::string& body, std::string_view apiKey, bool attachKey,
              std::stop_token stopToken) const;
 
         ports::IHttpTransport& transport_;

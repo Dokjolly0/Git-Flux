@@ -1264,3 +1264,47 @@ TEST_CASE("Settings AI page stores the provider endpoint and refuses unsafe URLs
     CHECK_FALSE(save->isEnabled());
     CHECK_FALSE(test->isEnabled()); // no AiProviderViewModel on this page: nothing could be sent
 }
+
+TEST_CASE("Settings AI page switches provider kind and proposes the provider's URL", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1350);
+
+    auto* kind = findItemByObjectName(page, QStringLiteral("aiProviderKind"));
+    auto* url = findItemByObjectName(page, QStringLiteral("aiProviderBaseUrl"));
+    auto* model = findItemByObjectName(page, QStringLiteral("aiProviderModel"));
+    auto* save = findItemByObjectName(page, QStringLiteral("aiProviderSaveEndpoint"));
+    auto* intro = findItemByObjectName(page, QStringLiteral("aiProviderIntro"));
+    REQUIRE(kind != nullptr);
+    REQUIRE(url != nullptr);
+    REQUIRE(model != nullptr);
+    REQUIRE(save != nullptr);
+    REQUIRE(intro != nullptr);
+    CHECK(kind->property("currentValue").toString() == QStringLiteral("openai_compatible"));
+
+    SettingsUiFixture::click(fx.window, findItemByText(kind, QStringLiteral("Anthropic")));
+    CHECK(kind->property("currentValue").toString() == QStringLiteral("anthropic"));
+    CHECK(url->property("text").toString() == QStringLiteral("https://api.anthropic.com/v1"));
+    CHECK(intro->property("text").toString().contains(QStringLiteral("/messages")));
+    CHECK(fx.vm().aiProviderKind() == QStringLiteral("openai_compatible")); // nothing stored before Save
+
+    // The proposed URL follows the kind until the user types one
+    SettingsUiFixture::click(fx.window, findItemByText(kind, QStringLiteral("Gemini")));
+    CHECK(url->property("text").toString() == QStringLiteral("https://generativelanguage.googleapis.com/v1beta"));
+    url->setProperty("text", QStringLiteral("https://proxy.example.com/gemini"));
+    SettingsUiFixture::click(fx.window, findItemByText(kind, QStringLiteral("OpenAI")));
+    CHECK(url->property("text").toString() == QStringLiteral("https://proxy.example.com/gemini"));
+    url->setProperty("text", QStringLiteral("https://api.openai.com/v1"));
+
+    model->setProperty("text", QStringLiteral("model-test"));
+    REQUIRE(save->isEnabled());
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(fx.vm().aiProviderKind() == QStringLiteral("openai"));
+    const auto stored = fx.bootstrap.settingsService().loadAll()->aiProvider;
+    CHECK(stored.kind == gf::ai::bo::ProviderKind::OpenAi);
+    CHECK(stored.baseUrl == "https://api.openai.com/v1");
+    CHECK_FALSE(save->isEnabled());
+}

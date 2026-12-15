@@ -140,20 +140,66 @@ ColumnLayout {
 
     Item { Layout.fillHeight: true }
 
-    // OpenAI compatible endpoint: a cloud service or a server on this computer (Ollama, llama.cpp, LM Studio...)
+    // An OpenAI compatible endpoint (a cloud service or a server on this computer: Ollama, llama.cpp,
+    // LM Studio...) or the native API of OpenAI, Gemini or Anthropic
     SettingsSection {
         Layout.fillWidth: true
         title: qsTr("Provider")
 
         ColumnLayout {
+            id: providerSection
             Layout.fillWidth: true
             spacing: 8
 
+            // Kind chosen in the selector; saved together with URL and model
+            property string pendingKind: page.settingsVm ? page.settingsVm.aiProviderKind : "openai_compatible"
+
+            Connections {
+                target: page.settingsVm
+                function onAiProviderChanged() { providerSection.pendingKind = page.settingsVm.aiProviderKind }
+            }
+
+            FluxSegmentedControl {
+                objectName: "aiProviderKind"
+                options: [
+                    { value: "openai_compatible", label: qsTr("OpenAI compatible") },
+                    { value: "openai", label: "OpenAI" },
+                    { value: "gemini", label: "Gemini" },
+                    { value: "anthropic", label: "Anthropic" }
+                ]
+                currentValue: providerSection.pendingKind
+                onActivated: function(value) {
+                    if (!page.settingsVm) return;
+                    const previousDefault = page.settingsVm.aiProviderDefaultBaseUrl(providerSection.pendingKind);
+                    const current = baseUrlField.text.trim();
+                    // Propose the provider's address unless the user typed one of their own
+                    if (current.length === 0 || current === previousDefault)
+                        baseUrlField.text = page.settingsVm.aiProviderDefaultBaseUrl(value);
+                    providerSection.pendingKind = value;
+                    endpointError.text = "";
+                }
+            }
+
             Text {
+                objectName: "aiProviderIntro"
                 Layout.fillWidth: true
-                text: qsTr("OpenAI compatible endpoint. GitFlux calls <base URL>/chat/completions. Use https://; "
-                    + "http:// is accepted only on this computer. Even a local server is treated as an external "
-                    + "service: it may forward what it receives.")
+                text: {
+                    switch (providerSection.pendingKind) {
+                    case "openai":
+                        return qsTr("OpenAI Responses API. GitFlux calls <base URL>/responses once, with "
+                            + "\"store\": false and no tools. An API key is required.");
+                    case "gemini":
+                        return qsTr("Gemini API. GitFlux calls <base URL>/models/<model>:generateContent; the key "
+                            + "travels in a header, never in the URL. An API key is required.");
+                    case "anthropic":
+                        return qsTr("Anthropic Messages API. GitFlux calls <base URL>/messages with an explicit "
+                            + "API version. An API key is required.");
+                    default:
+                        return qsTr("OpenAI compatible endpoint. GitFlux calls <base URL>/chat/completions. Use https://; "
+                            + "http:// is accepted only on this computer. Even a local server is treated as an external "
+                            + "service: it may forward what it receives.");
+                    }
+                }
                 color: page.theme.textMuted
                 font.pixelSize: page.theme.fontCaption
                 wrapMode: Text.WordWrap
@@ -189,7 +235,14 @@ ColumnLayout {
                     id: modelField
                     objectName: "aiProviderModel"
                     Layout.fillWidth: true
-                    placeholderText: qsTr("e.g. qwen3:4b")
+                    placeholderText: {
+                        switch (providerSection.pendingKind) {
+                        case "anthropic": return qsTr("e.g. claude-opus-5-5");
+                        case "openai":
+                        case "gemini": return qsTr("Model id, as the provider lists it");
+                        default: return qsTr("e.g. qwen3:4b");
+                        }
+                    }
                     text: page.settingsVm ? page.settingsVm.aiProviderModel : ""
                     onAccepted: saveEndpointButton.clicked()
                 }
@@ -205,8 +258,10 @@ ColumnLayout {
                     text: qsTr("Save endpoint")
                     enabled: page.settingsVm
                         && (baseUrlField.text.trim() !== page.settingsVm.aiProviderBaseUrl
-                            || modelField.text.trim() !== page.settingsVm.aiProviderModel)
-                    onClicked: endpointError.text = page.settingsVm.setAiProviderEndpoint(baseUrlField.text, modelField.text)
+                            || modelField.text.trim() !== page.settingsVm.aiProviderModel
+                            || providerSection.pendingKind !== page.settingsVm.aiProviderKind)
+                    onClicked: endpointError.text = page.settingsVm.setAiProviderEndpoint(baseUrlField.text, modelField.text,
+                                                                                           providerSection.pendingKind)
                 }
 
                 Text {
@@ -225,7 +280,9 @@ ColumnLayout {
                 Layout.topMargin: 6
                 text: page.settingsVm && page.settingsVm.aiProviderHasKey
                     ? qsTr("An API key is saved, encrypted, for this URL. Changing the URL removes it.")
-                    : qsTr("No API key saved. Leave it empty for local servers without authentication.")
+                    : (page.settingsVm && page.settingsVm.aiProviderKind !== "openai_compatible"
+                        ? qsTr("No API key saved. This provider needs one.")
+                        : qsTr("No API key saved. Leave it empty for local servers without authentication."))
                 color: page.theme.textSecondary
                 font.pixelSize: page.theme.fontCaption
                 wrapMode: Text.WordWrap

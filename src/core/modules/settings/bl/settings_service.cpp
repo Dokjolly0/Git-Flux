@@ -245,6 +245,7 @@ namespace gf::settings::bl
             settings.ai.defaultRepositoryMode =
                 ai::bo::parseRepositoryMode(*v).value_or(settings.ai.defaultRepositoryMode);
         }
+        if (const auto* v = find(values, keys::kAiProviderKind)) settings.aiProvider.kind = ai::bo::providerKindFromId(*v);
         if (const auto* v = find(values, keys::kAiProviderBaseUrl)) settings.aiProvider.baseUrl = *v;
         if (const auto* v = find(values, keys::kAiProviderModel)) settings.aiProvider.model = *v;
         if (const auto* v = find(values, keys::kAiProviderKey)) settings.aiProvider.encryptedKey = *v;
@@ -599,12 +600,15 @@ namespace gf::settings::bl
     }
 
     std::expected<void, SettingsServiceError>
-    SettingsService::setAiProviderEndpoint(const std::string_view baseUrl, const std::string_view model) const
+    SettingsService::setAiProviderEndpoint(const std::string_view baseUrl, const std::string_view model,
+                                           const ai::bo::ProviderKind kind) const
     {
         const auto destination = store_.get(keys::kAiProviderKeyDestination);
         if (!destination) return std::unexpected(toServiceError(destination.error()));
-        const std::array<ports::SettingEntry, 2> entries{ports::SettingEntry{std::string(keys::kAiProviderBaseUrl), std::string(baseUrl)},
-                                                  ports::SettingEntry{std::string(keys::kAiProviderModel), std::string(model)}};
+        const std::array<ports::SettingEntry, 3> entries{
+            ports::SettingEntry{std::string(keys::kAiProviderKind), std::string(ai::bo::providerKindId(kind))},
+            ports::SettingEntry{std::string(keys::kAiProviderBaseUrl), std::string(baseUrl)},
+            ports::SettingEntry{std::string(keys::kAiProviderModel), std::string(model)}};
         if (const auto res = store_.setMany(entries); !res) return std::unexpected(toServiceError(res.error()));
         // The key belongs to the URL it was entered for: never hand it to another one
         if (destination->has_value() && **destination != baseUrl) return removeAiProviderKey();

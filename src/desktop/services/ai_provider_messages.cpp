@@ -13,7 +13,13 @@ namespace gf::desktop
         switch (error.kind)
         {
         case Kind::NotAllowed: text = QCoreApplication::translate("AiProviderMessages", "Sending is not allowed for this repository."); break;
-        case Kind::NotConfigured: text = QCoreApplication::translate("AiProviderMessages", "Set the endpoint URL and the model in Settings > AI."); break;
+        case Kind::NotConfigured:
+            if (error.detail == "key")
+                return QCoreApplication::translate("AiProviderMessages", "This provider needs an API key: save one in Settings > AI.");
+            if (error.detail == "model id")
+                return QCoreApplication::translate("AiProviderMessages", "The model id contains characters this provider does not accept.");
+            text = QCoreApplication::translate("AiProviderMessages", "Set the endpoint URL and the model in Settings > AI.");
+            break;
         case Kind::InvalidEndpoint:
             return QCoreApplication::translate("AiProviderMessages", "The endpoint URL is not valid: %1").arg(translateCoreMessage(error.detail));
         case Kind::InsecureEndpoint:
@@ -31,6 +37,8 @@ namespace gf::desktop
         case Kind::Redirect: text = QCoreApplication::translate("AiProviderMessages", "The endpoint answered with a redirect, which GitFlux does not follow. Use the final URL."); break;
         case Kind::MalformedResponse: text = QCoreApplication::translate("AiProviderMessages", "The provider's answer could not be read."); break;
         case Kind::EmptyAnswer: text = QCoreApplication::translate("AiProviderMessages", "The model gave no usable message."); break;
+        case Kind::Truncated: text = QCoreApplication::translate("AiProviderMessages", "The answer was cut off at the output limit before the message was complete."); break;
+        case Kind::Refused: text = QCoreApplication::translate("AiProviderMessages", "The provider's safety filters declined the request."); break;
         case Kind::Cancelled: return {};
         }
         if (error.httpStatus > 0 && error.httpStatus != 200) text += QStringLiteral(" (HTTP %1)").arg(error.httpStatus);

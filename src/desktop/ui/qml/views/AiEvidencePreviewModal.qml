@@ -258,7 +258,7 @@ Dialog {
                         Layout.fillWidth: true
                         text: !root.previewVm ? ""
                             : root.previewVm.providerReady ? qsTr("Provider: %1").arg(root.previewVm.destinationText)
-                            : qsTr("No provider yet: set the endpoint and the model in Settings > AI.")
+                            : qsTr("No provider ready: set the endpoint and the model in Settings > AI (and the API key for OpenAI, Gemini or Anthropic).")
                         color: root.theme.textSecondary
                         font.pixelSize: 11
                         elide: Text.ElideRight

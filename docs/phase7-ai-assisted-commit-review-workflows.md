@@ -476,6 +476,46 @@ per repository.
 l'AI disponibile. Una scorciatoia AI richiederebbe di filtrare catalogo, etichette, esportazione e pagina
 delle scorciatoie quando l'AI è spenta. Non ce ne sono, quindi non c'è nulla da filtrare.
 
+### Stato di 7.4b
+
+- **Scelta del provider.** In **Impostazioni → AI → Provider** un selettore offre **Compatibile OpenAI**,
+  **OpenAI**, **Gemini** e **Anthropic**. Scegliendo un provider nativo il campo URL propone l'indirizzo
+  ufficiale (`https://api.openai.com/v1`, `https://generativelanguage.googleapis.com/v1beta`,
+  `https://api.anthropic.com/v1`), a meno che l'utente non ne abbia scritto uno proprio, ad esempio un
+  proxy. Tipo, URL e modello si salvano insieme (`ai.provider.kind`). La chiave resta legata all'URL:
+  cambiare solo il tipo con lo stesso URL la conserva, cambiare URL la rimuove.
+- **Adattatori.** `ProviderProtocol` cambia solo l'involucro; prompt, pacchetto e nota sono gli stessi
+  del connettore compatibile, quindi la stima dei token mostrata resta valida (il corpo differisce di
+  poche decine di token).
+  - *OpenAI:* `POST <URL>/responses` una sola volta con `"store": false`, senza strumenti né
+    `temperature` (i modelli di ragionamento la rifiutano), chiave in `Authorization: Bearer`.
+  - *Gemini:* `POST <URL>/models/<modello>:generateContent`, chiave nell'intestazione `x-goog-api-key` e mai
+    nell'URL. L'id del modello finisce nel percorso: sono ammessi solo `[A-Za-z0-9._-]` (un `models/`
+    iniziale viene tolto), quindi `../`, `?`, `#` e `:` sono rifiutati prima del salvataggio.
+  - *Anthropic:* `POST <URL>/messages` con `anthropic-version: 2026-10-21` e chiave in `x-api-key`. Nessun
+    parametro di campionamento: quella versione li rifiuta.
+- **Limite di output.** I modelli di ragionamento spendono il limite pensando prima di scrivere: i
+  provider nativi ricevono 4096 token di output invece di 256. Si paga solo quanto viene generato, entro
+  quel limite. Le parti di ragionamento (`reasoning`, `thought`, blocchi `thinking`) sono scartate.
+- **Risposte.** Due nuovi errori tipizzati per tutti i provider, compatibile incluso: **Troncata** (limite
+  di output raggiunto: `finish_reason: length`, `status: incomplete`, `MAX_TOKENS`, `stop_reason:
+  max_tokens`) e **Rifiutata** (filtri di sicurezza: `content_filter`, parte `refusal`, `blockReason`,
+  `SAFETY`, `stop_reason: refusal`). Un messaggio tagliato non viene mai proposto. La lettura usa un
+  piccolo albero JSON (`provider_json.hpp`) e non dipende dall'ordine delle chiavi.
+- **Consenso e chiave.** La chiave di approvazione include ora anche il tipo di provider. Un provider
+  nativo senza chiave legata al suo URL non invia nulla e l'anteprima indica che manca la chiave.
+  **Verifica connessione** usa un limite di 16 token: una risposta vuota o troncata la supera, una
+  risposta illeggibile no.
+- **Fuori ambito.** Niente streaming, niente fallback automatico verso un altro modello in caso di rifiuto
+  (sarebbe un cambio silenzioso di modello), niente `effort` o `thinking` espliciti: dipendono dal modello
+  scelto dall'utente e alcuni modelli li rifiutano.
+
+Verifiche: `tests/unit/ai_native_providers_unit_tests.cpp` ripete per ognuno dei tre adattatori consenso,
+stima dei token, credenziali errate (401/403), quota (429), sovraccarico (529), timeout, risposte
+malformate e modifica dello staging dopo l'approvazione. `ai_provider_desktop_tests.cpp` controlla su un
+endpoint finto in loopback percorso e intestazioni realmente inviati, la chiave obbligatoria e
+l'annullamento della conferma quando lo staging cambia.
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

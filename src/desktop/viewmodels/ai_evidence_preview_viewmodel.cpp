@@ -4,6 +4,7 @@
 #include "core/modules/ai/bl/commit_message_generator.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
+#include "core/modules/ai/bl/provider_protocol.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/modules/ai/bo/ai_repository_mode.hpp"
@@ -505,7 +506,9 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::providerReady() const
     {
         const auto& provider = m_settings.aiProvider();
-        return !provider.model.empty() && ai::bl::EndpointPolicy::parse(provider.baseUrl).has_value();
+        return ai::bl::ProviderProtocol::checkModel(provider.kind, provider.model).has_value()
+            && ai::bl::EndpointPolicy::parse(provider.baseUrl).has_value()
+            && (!ai::bo::requiresKey(provider.kind) || provider.hasKey());
     }
 
     QString AiEvidencePreviewViewModel::destinationText() const

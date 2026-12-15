@@ -115,6 +115,7 @@ namespace gf::desktop
         // Exceptions: repository id -> mode code
         Q_PROPERTY(QVariantMap aiRepositoryModes READ aiRepositoryModes NOTIFY aiPreferencesChanged)
         // OpenAI compatible provider. The key itself never reaches QML: only whether one is saved for this URL.
+        Q_PROPERTY(QString aiProviderKind READ aiProviderKind NOTIFY aiProviderChanged)
         Q_PROPERTY(QString aiProviderBaseUrl READ aiProviderBaseUrl NOTIFY aiProviderChanged)
         Q_PROPERTY(QString aiProviderModel READ aiProviderModel NOTIFY aiProviderChanged)
         Q_PROPERTY(bool aiProviderHasKey READ aiProviderHasKey NOTIFY aiProviderChanged)
@@ -170,6 +171,11 @@ namespace gf::desktop
         /// Input of ai::bl::AiAccessPolicy, the check every AI entry point asks before it starts.
         [[nodiscard]] const gf::ai::bo::AiPreferences& aiPreferences() const noexcept { return m_settings.ai; }
         [[nodiscard]] const gf::ai::bo::AiProviderSettings& aiProvider() const noexcept { return m_settings.aiProvider; }
+        /// "openai_compatible", "openai", "gemini" or "anthropic".
+        [[nodiscard]] QString aiProviderKind() const
+        {
+            return QString::fromUtf8(gf::ai::bo::providerKindId(m_settings.aiProvider.kind));
+        }
         [[nodiscard]] QString aiProviderBaseUrl() const { return QString::fromStdString(m_settings.aiProvider.baseUrl); }
         [[nodiscard]] QString aiProviderModel() const { return QString::fromStdString(m_settings.aiProvider.model); }
         [[nodiscard]] bool aiProviderHasKey() const noexcept { return m_settings.aiProvider.hasKey(); }
@@ -234,7 +240,13 @@ namespace gf::desktop
         Q_INVOKABLE QString aiEffectiveMode(const QString& repositoryId) const;
         /// Checks `baseUrl` with EndpointPolicy and stores it with `model`: "" on success, else the translated
         /// reason. A key saved for another URL is removed.
-        Q_INVOKABLE QString setAiProviderEndpoint(const QString& baseUrl, const QString& model);
+        /// Empty `kindId` keeps the current kind. Returns "" or the message to show.
+        Q_INVOKABLE QString setAiProviderEndpoint(const QString& baseUrl, const QString& model, const QString& kindId = {});
+        /// Base URL proposed for a provider kind ("" for the compatible protocol).
+        Q_INVOKABLE QString aiProviderDefaultBaseUrl(const QString& kindId) const
+        {
+            return QString::fromUtf8(gf::ai::bo::defaultBaseUrl(gf::ai::bo::providerKindFromId(kindId.toStdString())));
+        }
         /// Stores an encrypted key (AiProviderViewModel encrypts it off the GUI thread) for the current URL.
         bool setAiProviderEncryptedKey(const std::string& encoded);
         Q_INVOKABLE bool removeAiProviderKey();

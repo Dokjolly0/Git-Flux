@@ -1,6 +1,7 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
 #include "core/modules/ai/bl/endpoint_policy.hpp"
+#include "core/modules/ai/bl/provider_protocol.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
@@ -470,10 +471,18 @@ namespace gf::desktop
         return mode ? fromCode(gf::ai::bo::toCode(*mode)) : QString();
     }
 
-    QString SettingsViewModel::setAiProviderEndpoint(const QString& baseUrl, const QString& model)
+    QString SettingsViewModel::setAiProviderEndpoint(const QString& baseUrl, const QString& model, const QString& kindId)
     {
+        const auto kind = kindId.isEmpty() ? m_settings.aiProvider.kind : gf::ai::bo::providerKindFromId(kindId.toStdString());
         const std::string url = baseUrl.trimmed().toStdString();
         const std::string name = model.trimmed().toStdString();
+        if (!name.empty())
+        {
+            if (const auto checked = gf::ai::bl::ProviderProtocol::checkModel(kind, name); !checked)
+            {
+                return tr("This model id cannot be used: only letters, digits, '.', '_' and '-' are accepted.");
+            }
+        }
         if (!url.empty())
         {
             if (const auto parsed = gf::ai::bl::EndpointPolicy::parse(url); !parsed)
@@ -483,13 +492,17 @@ namespace gf::desktop
                     : tr("This is not a valid endpoint URL: %1").arg(translateCoreMessage(parsed.error().detail));
             }
         }
-        if (url == m_settings.aiProvider.baseUrl && name == m_settings.aiProvider.model) return {};
-        if (!report(m_service.setAiProviderEndpoint(url, name))) return m_lastError;
+        if (kind == m_settings.aiProvider.kind && url == m_settings.aiProvider.baseUrl && name == m_settings.aiProvider.model)
+        {
+            return {};
+        }
+        if (!report(m_service.setAiProviderEndpoint(url, name, kind))) return m_lastError;
         if (url != m_settings.aiProvider.keyDestination)
         {
             m_settings.aiProvider.encryptedKey.clear();
             m_settings.aiProvider.keyDestination.clear();
         }
+        m_settings.aiProvider.kind = kind;
         m_settings.aiProvider.baseUrl = url;
         m_settings.aiProvider.model = name;
         emit aiProviderChanged();

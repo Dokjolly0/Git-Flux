@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/settings/bl/settings_service.hpp"
@@ -397,4 +398,103 @@ Window { width: 400; height: 300; visible: true
     CHECK(description->property("text").toString() == QStringLiteral("b body"));
     session->setProperty("activeRepoPath", QStringLiteral("A"));
     CHECK(summary->property("text").toString() == QStringLiteral("feat: s2"));
+}
+
+TEST_CASE("Native providers: key required, provider headers on the wire, staging changes void the approval", "[viewmodel][ai][provider][native]")
+{
+    using gf::ai::bo::ProviderKind;
+    const auto kind = GENERATE(ProviderKind::OpenAi, ProviderKind::Gemini, ProviderKind::Anthropic);
+    const QString kindId = QString::fromUtf8(gf::ai::bo::providerKindId(kind));
+    CAPTURE(kindId.toStdString());
+    SendRig rig;
+    // The fake server stands in for the provider on loopback; only the envelope matters here
+    switch (kind)
+    {
+    case ProviderKind::OpenAi:
+        rig.server.body = R"({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"feat(app): add answer"}]}]})";
+        break;
+    case ProviderKind::Gemini:
+        rig.server.body = R"({"candidates":[{"content":{"parts":[{"text":"feat(app): add answer"}]},"finishReason":"STOP"}]})";
+        break;
+    default:
+        rig.server.body = R"({"type":"message","content":[{"type":"text","text":"feat(app): add answer"}],"stop_reason":"end_turn"})";
+        break;
+    }
+    REQUIRE(rig.settings.setAiProviderEndpoint(rig.server.baseUrl(), QStringLiteral("model-test"), kindId).isEmpty());
+    CHECK(rig.settings.aiProviderKind() == kindId);
+    // A model id that cannot travel in Gemini's URL is refused before it is stored
+    if (kind == ProviderKind::Gemini)
+    {
+        CHECK_FALSE(rig.settings.setAiProviderEndpoint(rig.server.baseUrl(), QStringLiteral("../x"), kindId).isEmpty());
+        CHECK(rig.settings.aiProviderModel() == QStringLiteral("model-test"));
+    }
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    REQUIRE(vm.hasPack());
+    CHECK_FALSE(vm.providerReady()); // no key yet
+    CHECK_FALSE(vm.prepareSend());
+
+    AiProviderViewModel provider(rig.settings, rig.vault, rig.transport);
+    REQUIRE(provider.saveKey(QStringLiteral("native-key-1")));
+    REQUIRE(QTest::qWaitFor([&provider]() { return !provider.isBusy(); }, 10000));
+    CHECK(vm.providerReady());
+
+    // Staging moves while the confirmation is open: the approval is void and nothing is sent
+    REQUIRE(vm.prepareSend());
+    std::ofstream(rig.repo / "src" / "app.cpp") << "int main()\n{\n    return 43;\n}\n";
+    rig.run({"add", "-A"});
+    vm.markStale();
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK_FALSE(vm.confirmSend());
+    QTest::qWait(100);
+    CHECK(rig.server.requests.isEmpty());
+
+    vm.refresh();
+    REQUIRE(idle(vm));
+    REQUIRE(vm.prepareSend());
+    const int bytes = vm.sendBytes();
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("proposal"));
+    CHECK(vm.proposalSubject() == QStringLiteral("feat(app): add answer"));
+    REQUIRE(rig.server.requests.size() == 1);
+    const auto& sent = rig.server.requests[0];
+    CHECK(sent.body.size() == bytes);
+    CHECK(sent.body.contains("return 43;"));
+    CHECK_FALSE(sent.body.contains("native-key-1"));
+    CHECK_FALSE(sent.path.contains("native-key-1"));
+    switch (kind)
+    {
+    case ProviderKind::OpenAi:
+        CHECK(sent.path == "/v1/responses");
+        CHECK(sent.headers.value("authorization") == "Bearer native-key-1");
+        CHECK(sent.body.contains(R"("store":false)"));
+        break;
+    case ProviderKind::Gemini:
+        CHECK(sent.path == "/v1/models/model-test:generateContent");
+        CHECK(sent.headers.value("x-goog-api-key") == "native-key-1");
+        CHECK_FALSE(sent.headers.contains("authorization"));
+        break;
+    default:
+        CHECK(sent.path == "/v1/messages");
+        CHECK(sent.headers.value("x-api-key") == "native-key-1");
+        CHECK(sent.headers.value("anthropic-version") == "2026-10-21");
+        CHECK_FALSE(sent.headers.contains("authorization"));
+        break;
+    }
+
+    // Wrong key: typed message, the proposal of the previous run is not reused
+    vm.discardProposal();
+    rig.server.status = kind == ProviderKind::Gemini ? 403 : 401;
+    rig.server.reason = "Unauthorized";
+    rig.server.body = R"({"error":{"message":"invalid key"}})";
+    REQUIRE(vm.prepareSend());
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK(vm.sendError().contains(QStringLiteral("invalid key")));
+    CHECK(rig.server.requests.size() == 2);
 }

@@ -1,5 +1,6 @@
 #include "core/modules/ai/bl/openai_compatible_protocol.hpp"
 
+#include "core/modules/ai/bl/provider_protocol.hpp"
 #include "core/modules/plugins/bl/plugin_json_reader.hpp"
 
 namespace gf::ai::bl
@@ -8,11 +9,6 @@ namespace gf::ai::bl
     {
         using Reader = plugins::bl::detail::PluginJsonReader;
         using Kind = bo::ProviderError::Kind;
-
-        std::unexpected<bo::ProviderError> malformed()
-        {
-            return std::unexpected(bo::ProviderError{.kind = Kind::MalformedResponse, .httpStatus = 200, .detail = {}});
-        }
 
         /// Calls `onKey(key)` for every member of the object at the reader's position; `onKey` must read the value.
         template <typename OnKey>
@@ -34,26 +30,7 @@ namespace gf::ai::bl
             return reader.skipValue(0).has_value();
         }
 
-        /// {"message":{"content":"..."}, ...}: the content of a choice
-        bool readChoice(Reader& reader, std::optional<std::string>& content)
-        {
-            return readObject(reader, [&](const std::string& key)
-            {
-                if (key != "message") return skip(reader);
-                return readObject(reader, [&](const std::string& field)
-                {
-                    if (field != "content") return skip(reader);
-                    reader.skipWhitespace();
-                    if (reader.peek() == 'n') return skip(reader); // null
-                    auto text = reader.parseString();
-                    if (!text) return false;
-                    content = std::move(*text);
-                    return true;
-                });
-            });
-        }
-
-        std::string cleanDetail(std::string_view text)
+        std::string cleanText(std::string_view text)
         {
             std::string out;
             for (const char c : text)
@@ -67,36 +44,12 @@ namespace gf::ai::bl
 
     std::expected<std::string, bo::ProviderError> OpenAiCompatibleProtocol::parseAnswer(const std::string_view body)
     {
-        Reader reader(body);
-        std::optional<std::string> content;
-        bool sawChoices = false;
-        const bool ok = readObject(reader, [&](const std::string& key)
-        {
-            if (key != "choices") return skip(reader);
-            sawChoices = true;
-            if (!reader.consume('[')) return false;
-            if (reader.consume(']')) return true;
-            bool first = true;
-            do
-            {
-                if (first)
-                {
-                    if (!readChoice(reader, content)) return false;
-                    first = false;
-                }
-                else if (!skip(reader))
-                {
-                    return false;
-                }
-            } while (reader.consume(','));
-            return reader.consume(']');
-        });
-        if (!ok || !sawChoices) return malformed();
-        if (!content || content->find_first_not_of(" \t\r\n") == std::string::npos)
-        {
-            return std::unexpected(bo::ProviderError{.kind = Kind::EmptyAnswer, .httpStatus = 200, .detail = {}});
-        }
-        return std::move(*content);
+        return ProviderProtocol::parseAnswer(bo::ProviderKind::OpenAiCompatible, body);
+    }
+
+    std::string OpenAiCompatibleProtocol::cleanDetail(const std::string_view text)
+    {
+        return cleanText(text);
     }
 
     bo::ProviderError OpenAiCompatibleProtocol::errorFor(const int status, const std::string_view body)
@@ -132,7 +85,7 @@ namespace gf::ai::bl
                 return text.has_value();
             });
         });
-        error.detail = cleanDetail(detail);
+        error.detail = cleanText(detail);
         return error;
     }
 
@@ -147,6 +100,6 @@ namespace gf::ai::bl
         case bo::HttpError::Kind::TooLarge: kind = Kind::MalformedResponse; break;
         case bo::HttpError::Kind::Cancelled: kind = Kind::Cancelled; break;
         }
-        return bo::ProviderError{.kind = kind, .httpStatus = 0, .detail = cleanDetail(error.message)};
+        return bo::ProviderError{.kind = kind, .httpStatus = 0, .detail = cleanText(error.message)};
     }
 } // namespace gf::ai::bl
