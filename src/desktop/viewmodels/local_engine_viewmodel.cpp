@@ -180,7 +180,8 @@ namespace gf::desktop
                     if (!self || generation != self->m_generation.load(std::memory_order_acquire)) return;
                     self->m_installing.clear();
                     self->m_verifying = false;
-                    self->m_error = result ? QString() : installErrorText(result.error());
+                    if (result) self->m_error.clear();
+                    else self->m_error = [error = result.error()] { return installErrorText(error); };
                     emit self->changed();
                 },
                 Qt::QueuedConnection);
@@ -194,7 +195,7 @@ namespace gf::desktop
         const auto package = Catalog::workerFor(plugins::bo::currentPlatformTarget());
         if (!package)
         {
-            m_error = installErrorText({.kind = LocalInstallErrorKind::Unavailable, .message = {}});
+            m_error = [] { return installErrorText({.kind = LocalInstallErrorKind::Unavailable, .message = {}}); };
             emit changed();
             return false;
         }
@@ -230,7 +231,8 @@ namespace gf::desktop
     {
         if (!m_installing.isEmpty()) return false;
         const auto removed = m_installer.removeWorker();
-        m_error = removed ? QString() : installErrorText(removed.error());
+        if (removed) m_error.clear();
+        else m_error = [error = removed.error()] { return installErrorText(error); };
         emit changed();
         return removed.has_value();
     }
@@ -239,7 +241,8 @@ namespace gf::desktop
     {
         if (!m_installing.isEmpty()) return false;
         const auto removed = m_installer.removeModel(model());
-        m_error = removed ? QString() : installErrorText(removed.error());
+        if (removed) m_error.clear();
+        else m_error = [error = removed.error()] { return installErrorText(error); };
         emit changed();
         return removed.has_value();
     }

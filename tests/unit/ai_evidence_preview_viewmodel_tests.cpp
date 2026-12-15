@@ -15,10 +15,12 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QQuickStyle>
+#include <QAccessible>
 #include <QTest>
 
 #include <atomic>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <memory>
 
@@ -316,6 +318,56 @@ Window { width: 900; height: 700; visible: true
     REQUIRE(localButton != nullptr);
     CHECK(localButton->isVisible());
     CHECK_FALSE(localButton->isEnabled());
+
+    // Assistive technology (task 7.6): names, roles and the current choice of the segmented control
+    const auto accessible = [quickWindow](const char* objectName) -> QAccessibleInterface*
+    {
+        auto* item = quickWindow->contentItem()->findChild<QQuickItem*>(QString::fromLatin1(objectName));
+        return item ? QAccessible::queryAccessibleInterface(item) : nullptr;
+    };
+    auto* language = accessible("aiLanguageControl");
+    REQUIRE(language != nullptr);
+    CHECK(language->role() == QAccessible::Grouping);
+    CHECK(language->text(QAccessible::Name) == QStringLiteral("Message language"));
+    int radios = 0;
+    int checked = 0;
+    std::function<void(QAccessibleInterface*)> visit = [&](QAccessibleInterface* node)
+    {
+        for (int i = 0; i < node->childCount(); ++i)
+        {
+            auto* child = node->child(i);
+            if (!child) continue;
+            if (child->role() == QAccessible::RadioButton)
+            {
+                ++radios;
+                if (child->state().checked)
+                {
+                    ++checked;
+                    CHECK(child->text(QAccessible::Name) == QStringLiteral("Automatic"));
+                }
+            }
+            visit(child);
+        }
+    };
+    visit(language);
+    CHECK(radios == 3);
+    CHECK(checked == 1);
+    auto* note = accessible("aiNoteField");
+    REQUIRE(note != nullptr);
+    CHECK(note->role() == QAccessible::EditableText);
+    CHECK(note->text(QAccessible::Name) == QStringLiteral("Reason for the change"));
+    auto* progress = accessible("aiLocalGenerationProgress");
+    REQUIRE(progress != nullptr);
+    CHECK(progress->text(QAccessible::Name) == QStringLiteral("Local generation progress"));
+
+    // Keyboard: the note field takes the focus and Tab leaves it for the next control
+    auto* noteItem = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiNoteField"));
+    REQUIRE(noteItem != nullptr);
+    noteItem->forceActiveFocus(Qt::TabFocusReason);
+    REQUIRE(noteItem->hasActiveFocus());
+    QTest::keyClick(quickWindow, Qt::Key_Tab);
+    CHECK_FALSE(noteItem->hasActiveFocus());
+    CHECK(quickWindow->activeFocusItem() != nullptr);
 
     rig.settings.setAiEnabled(false);
     CHECK(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));

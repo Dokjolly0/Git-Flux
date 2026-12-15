@@ -119,6 +119,12 @@ namespace gf::desktop
         return m_settings.aiEnabled();
     }
 
+    void AiEvidencePreviewViewModel::retranslate()
+    {
+        emit stateChanged();
+        emit sendStateChanged();
+    }
+
     bool AiEvidencePreviewViewModel::isAvailableFor(const QString& repositoryId) const
     {
         return ai::bl::AiAccessPolicy::allows(m_settings.aiPreferences(), repositoryId.toStdString(),
@@ -143,7 +149,7 @@ namespace gf::desktop
         m_repositoryId = repositoryId;
         if (repositoryPath.isEmpty() || !isAvailableFor(repositoryId))
         {
-            m_errorMessage = tr("AI assistance is turned off for this repository.");
+            m_errorMessage = [] { return tr("AI assistance is turned off for this repository."); };
             m_repositoryPath.clear();
             emit stateChanged();
             return false;
@@ -225,7 +231,7 @@ namespace gf::desktop
         if (!result.pack)
         {
             m_pack.reset();
-            m_errorMessage = errorText(result.pack.error());
+            m_errorMessage = [error = result.pack.error()] { return errorText(error); };
             emit stateChanged();
             return;
         }
@@ -233,7 +239,8 @@ namespace gf::desktop
         m_pinned = m_pack->pinned; // forget inclusions that no longer exist or fit
         m_style = std::move(result.style);
         m_secretCheck = std::move(result.secretCheck);
-        m_secretMessage = translateCoreMessage(m_secretCheck.message);
+        if (m_secretCheck.message.empty()) m_secretMessage.clear();
+        else m_secretMessage = [message = m_secretCheck.message] { return translateCoreMessage(message); };
         if (m_secretOverride && m_secretOverride->contentKey != m_secretCheck.contentKey) m_secretOverride.reset();
         emit stateChanged();
     }
@@ -580,14 +587,14 @@ namespace gf::desktop
         m_sendError.clear();
         if (!m_pack || m_isBuilding || m_stale || !m_transport)
         {
-            m_sendError = m_stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet.");
+            m_sendError = [stale = m_stale] { return stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet."); };
             emit sendStateChanged();
             return false;
         }
         auto prepared = ai::bl::CommitMessageGenerator::prepare(generationInput());
         if (!prepared)
         {
-            m_sendError = aiProviderErrorText(prepared.error());
+            m_sendError = [error = prepared.error()] { return aiProviderErrorText(error); };
             emit sendStateChanged();
             return false;
         }
@@ -611,7 +618,7 @@ namespace gf::desktop
         auto prepared = ai::bl::CommitMessageGenerator::prepare(generationInput());
         if (!prepared)
         {
-            m_sendError = aiProviderErrorText(prepared.error());
+            m_sendError = [error = prepared.error()] { return aiProviderErrorText(error); };
             emit sendStateChanged();
             return false;
         }
@@ -643,38 +650,38 @@ namespace gf::desktop
         {
             std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result =
                 std::unexpected(ai::bo::ProviderError{ai::bo::ProviderError::Kind::Cancelled, 0, {}});
-            QString keyError;
+            bool keyUnreadable = false;
             std::string apiKey;
             if (input.provider.hasKey())
             {
                 const auto secret = decodeAiSecret(input.provider.encryptedKey);
                 auto plain = (secret && m_vault) ? m_vault->decrypt(*secret) : std::unexpected(std::string("unreadable"));
                 if (plain) apiKey = std::move(*plain);
-                else keyError = tr("The saved API key cannot be read. Enter it again in Settings > AI.");
+                else keyUnreadable = true;
             }
-            if (keyError.isEmpty() && !stopToken.stop_requested())
+            if (!keyUnreadable && !stopToken.stop_requested())
             {
                 result = ai::bl::CommitMessageGenerator(*m_transport).generate(input, approvalKey, apiKey, stopToken);
             }
             QMetaObject::invokeMethod(
                 self,
-                [self, generation, keyError, result = std::move(result)]() mutable
+                [self, generation, keyUnreadable, result = std::move(result)]() mutable
                 {
                     if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
-                    self->finishGeneration(std::move(result), keyError);
+                    self->finishGeneration(std::move(result), keyUnreadable);
                 },
                 Qt::QueuedConnection);
         });
     }
 
     void AiEvidencePreviewViewModel::finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result,
-                                                      const QString& keyError)
+                                                      const bool keyUnreadable)
     {
         m_localStage.clear();
-        if (!keyError.isEmpty())
+        if (keyUnreadable)
         {
             m_sendPhase.clear();
-            m_sendError = keyError;
+            m_sendError = [] { return tr("The saved API key cannot be read. Enter it again in Settings > AI."); };
         }
         else if (result)
         {
@@ -685,7 +692,7 @@ namespace gf::desktop
         else
         {
             m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
-            m_sendError = aiProviderErrorText(result.error());
+            m_sendError = [error = result.error()] { return aiProviderErrorText(error); };
         }
         emit sendStateChanged();
     }
@@ -718,14 +725,14 @@ namespace gf::desktop
         m_sendError.clear();
         if (!m_pack || m_isBuilding || m_stale)
         {
-            m_sendError = m_stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet.");
+            m_sendError = [stale = m_stale] { return stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet."); };
             emit sendStateChanged();
             return false;
         }
         const auto setup = (m_localEngine && m_localRunner) ? m_localEngine->setup() : std::nullopt;
         if (!setup)
         {
-            m_sendError = tr("The local engine is not installed. Install it in Settings > AI.");
+            m_sendError = [] { return tr("The local engine is not installed. Install it in Settings > AI."); };
             emit sendStateChanged();
             return false;
         }
@@ -741,7 +748,7 @@ namespace gf::desktop
         input.model = setup->model;
         if (const auto request = ai::bl::LocalCommitGenerator::prepare(input); !request)
         {
-            m_sendError = aiProviderErrorText(request.error());
+            m_sendError = [error = request.error()] { return aiProviderErrorText(error); };
             emit sendStateChanged();
             return false;
         }
@@ -783,7 +790,7 @@ namespace gf::desktop
                 [self, generation, result = std::move(result)]() mutable
                 {
                     if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
-                    self->finishGeneration(std::move(result), {});
+                    self->finishGeneration(std::move(result), false);
                 },
                 Qt::QueuedConnection);
         });

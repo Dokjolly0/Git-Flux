@@ -194,7 +194,9 @@ namespace gf::desktop::services
                         return;
                     }
                     if (status == 200) received = 0; // the server ignored Range: start again
-                    const auto mode = status == 206 ? QIODevice::Append : QIODevice::WriteOnly | QIODevice::Truncate;
+                    // Unbuffered: a full disk fails this write, not a later flush whose result is easy to lose
+                    const auto mode = (status == 206 ? QIODevice::Append : QIODevice::WriteOnly | QIODevice::Truncate)
+                        | QIODevice::Unbuffered;
                     if (!output.open(mode))
                     {
                         writeFailed = true;
@@ -225,7 +227,7 @@ namespace gf::desktop::services
             stopPoll.stop();
             if (opened)
             {
-                output.flush();
+                if (!output.flush()) writeFailed = true;
                 output.close();
             }
 
@@ -240,7 +242,16 @@ namespace gf::desktop::services
                 fs::remove(file, ec);
                 return failure(LocalInstallErrorKind::TooLarge, "The server sent more bytes than the catalog declares.");
             }
-            if (writeFailed) return failure(LocalInstallErrorKind::Io, "The download cannot be written to disk.");
+            if (writeFailed)
+            {
+                // What was written is a valid prefix and stays for a resume once there is room again
+                const auto have = fs::is_regular_file(file, ec) ? static_cast<std::uint64_t>(fs::file_size(file, ec)) : 0;
+                if (!checkSpace(file.parent_path(), expectedBytes - std::min(have, expectedBytes)))
+                {
+                    return failure(LocalInstallErrorKind::NotEnoughSpace, "The disk filled up during the download.");
+                }
+                return failure(LocalInstallErrorKind::Io, "The download cannot be written to disk.");
+            }
             if (badRange)
             {
                 fs::remove(file, ec); // the next attempt starts from zero

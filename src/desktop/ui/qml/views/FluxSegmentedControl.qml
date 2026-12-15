@@ -12,6 +12,8 @@ Rectangle {
     // [{ value: "en", label: "English" }, ...]
     property var options: []
     property string currentValue: ""
+    // What the choice is about, for screen readers ("Default mode", "Language")
+    property string accessibleName: ""
 
     signal activated(string value)
 
@@ -21,6 +23,10 @@ Rectangle {
     color: theme.inputBg
     border.color: theme.border
     border.width: 1
+
+    // A group of radio buttons for assistive technology: each segment says whether it is the current choice
+    Accessible.role: Accessible.Grouping
+    Accessible.name: root.accessibleName
 
     RowLayout {
         id: segmentsRow
@@ -47,6 +53,10 @@ Rectangle {
                 baseBorderColor: segment.selected ? root.theme.info : "transparent"
                 hoverBorderColor: segment.selected ? root.theme.info : root.theme.borderHighlight
                 textColor: segment.selected ? root.theme.accentCyan : root.theme.textSecondary
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: segment.modelData.label
+                Accessible.checkable: true
+                Accessible.checked: segment.selected
                 onClicked: root.activated(segment.modelData.value)
             }
         }

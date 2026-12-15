@@ -688,6 +688,63 @@ Verificato qui solo il pacchetto Linux (clang 21, libomp 22 di sistema): 7 contr
 l'estrazione, tutte le librerie risolte nella cartella del pacchetto. Windows e macOS si verificano al primo run
 del workflow su GitHub.
 
+### Stato di 7.6
+
+Validazione su Linux. Ogni criterio del task ha un test automatico; i difetti trovati sono corretti nello stesso
+commit.
+
+| Criterio | Verifica | Esito |
+|:--|:--|:--|
+| Disattivazione a caldo | AI spenta o repository disattivato durante la lettura del prompt: il processo del worker termina, nessuna proposta arriva dopo. Già coperti: chiusura del dialogo, annullamento dell'installazione. | Superato |
+| Download interrotto | Ripresa con `Range`, server che ignora `Range` o reindirizza, annullamento che conserva il file parziale (7.5b). | Superato |
+| Hash errato | Hash, dimensione e file troncato rifiutati, mai un modello installato (7.5b). | Superato |
+| Disco pieno | Limite alla dimensione dei file del processo (`RLIMIT_FSIZE`) a metà download. | **Corretto**: vedi sotto |
+| Chiusura durante l'inferenza | Il ViewModel dell'anteprima viene distrutto, come alla chiusura della finestra, con un worker reale in attesa: il processo termina in meno di 10 s. | Superato |
+| Accessibilità | Nomi, ruoli e stato letti con `QAccessible` sull'anteprima; Tab esce dal campo della nota. | **Corretto**: vedi sotto |
+| Cambi di lingua | Errori e stati già visibili nei tre ViewModel AI, con il catalogo italiano compilato. | **Corretto**: vedi sotto |
+| CI senza chiavi, rete o pesi | Nessun test contatta host esterni: provider, file e release sono server di loopback. Il test con il worker reale si salta senza `GF_LLM_TEST_WORKER` e `GF_LLM_TEST_MODEL`. | Superato |
+
+Correzioni:
+
+- **Disco pieno.** Il download scriveva con un buffer e ignorava l'esito di `flush()`: l'ultimo blocco poteva
+  andare perso senza errore, e l'utente leggeva "Il download non è riuscito" anche a disco pieno. Ora il file è
+  aperto senza buffer, `flush()` è controllato e, dopo una scrittura fallita, lo spazio libero è misurato di nuovo:
+  se manca, l'errore è "Spazio su disco insufficiente". Il file parziale resta, è un prefisso valido e il download
+  riprende quando c'è spazio; lo SHA-256 finale lo conferma.
+- **Lingua.** Errori e stati erano tradotti quando nascevano: dopo un cambio di lingua restavano nella lingua
+  precedente. `LazyText` conserva il modo di scrivere il messaggio, non il testo; al cambio di lingua i ViewModel
+  dell'anteprima, del provider e del motore locale notificano le proprietà e il testo si rilegge tradotto.
+- **Accessibilità.** `FluxSegmentedControl`, usato in tutta l'app, ora è un gruppo con un nome e segmenti con
+  ruolo di pulsante di opzione e stato selezionato: prima un lettore di schermo non sapeva quale scelta fosse
+  attiva. Nelle viste AI hanno un nome i campi URL, modello, chiave e nota, le barre di avanzamento, il testo da
+  inviare e i pulsanti **Includi** dei singoli estratti, con il percorso come descrizione. Gli errori hanno il
+  ruolo di avviso.
+
+Misure Linux a macchina libera, stesso pack di 7.5d (3.161 token, Qwen3 1.7B Q8_0, 8 thread), tre giri. Il carico
+di sistema, a parte il benchmark, era sotto 2; **Core P** limita il processo ai 16 thread dei core P con
+`taskset -c 0-15`, per approssimare una CPU non ibrida:
+
+| Build | Tutti i core: prompt | Generazione | Totale | Core P: prompt | Generazione | Totale |
+|:--|--:|--:|--:|--:|--:|--:|
+| GCC + libgomp | 34,0–34,5 s | 13,5 s | ~48 s | 32,0–33,8 s | 13,1–14,3 s | ~46 s |
+| GCC senza OpenMP | 31,4–32,4 s | 13,4 s | **~45 s** | 30,3–31,2 s | 11,8–11,9 s | **~42,5 s** |
+| clang + libomp (pacchetti) | 35,5–36,0 s | 14,9–15,3 s | ~51 s | 35,4–35,8 s | 14,8–15,2 s | ~50,5 s |
+
+Il primo giro di GCC + libgomp (21,0 s di prompt) è escluso: era il primo processo, probabilmente a CPU ancora
+fredda, prima che il portatile riducesse la frequenza; l'ordine fisso dei giri favorisce comunque quella build. Le risposte sono
+identiche.
+
+**Il risultato rovescia la scelta di 7.5d.** A macchina carica (7.5d) OpenMP riduceva il totale di circa il 17%;
+a macchina libera il pacchetto con libomp è più lento di circa il 13–19% rispetto al pool di thread di ggml, e su
+soli core P la differenza cresce. Restano due strade, da decidere:
+
+1. tenere libomp, che conviene quando l'utente compila o ha altri programmi pesanti aperti;
+2. togliere OpenMP dai pacchetti, che conviene a macchina libera, il caso più comune quando si scrive un commit,
+   e semplifica i pacchetti: niente `libomp.so.5` né `libomp.dll`, una licenza in meno.
+
+Windows e macOS, e una CPU non ibrida vera, si misurano al primo run del workflow. Le build e i comandi sono in
+[le misure dei modelli](performance/phase7-models.md#openmp-a-macchina-libera--task-76).
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

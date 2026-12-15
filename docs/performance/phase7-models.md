@@ -207,6 +207,24 @@ attiva e carico medio fra 7 e 9. Le risposte sono identiche in tutte le build.
   circa il 6 % sul totale.
 - Misure da ripetere a macchina libera in 7.6, anche su CPU senza core ibridi.
 
+## OpenMP a macchina libera · task 7.6
+
+Stesso pack e stesse build della sezione precedente, con il carico di sistema sotto 2 oltre al benchmark, tre giri.
+Core P: `taskset -c 0-15`, per approssimare una CPU non ibrida.
+
+| Build | Tutti i core: totale | Core P: totale |
+|:--|--:|--:|
+| GCC + libgomp | ~48 s | ~46 s |
+| GCC senza OpenMP | **~45 s** | **~42,5 s** |
+| clang + libomp (pacchetti) | ~51 s | ~50,5 s |
+
+- A macchina libera il pool di thread di ggml batte entrambi i runtime OpenMP. Il vantaggio di OpenMP misurato in
+  7.5d dipende dal carico della macchina.
+- La scelta tra tenere libomp e togliere OpenMP dai pacchetti è aperta: dettagli nello
+  [stato di 7.6](../phase7-ai-assisted-commit-review-workflows.md#stato-di-76).
+- Per riprodurle basta ripetere i comandi di [Riprodurre](#riprodurre), con e senza `taskset -c 0-15` davanti al
+  worker.
+
 ## Riprodurre
 
 ```bash

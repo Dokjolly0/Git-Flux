@@ -7,7 +7,10 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/theme/theme_palette.hpp"
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
+#include "desktop/viewmodels/ai_provider_viewmodel.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
 #include "desktop/viewmodels/repository_list_model.hpp"
@@ -27,6 +30,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTest>
+#include <QTranslator>
 
 #include <cmath>
 #include <cstdlib>
@@ -35,7 +39,10 @@
 #include <memory>
 #include <vector>
 
+using gf::desktop::AiEvidencePreviewViewModel;
+using gf::desktop::AiProviderViewModel;
 using gf::desktop::AppBootstrap;
+using gf::desktop::LocalEngineViewModel;
 using gf::desktop::SettingsViewModel;
 using gf::settings::bo::AppLanguage;
 
@@ -427,6 +434,53 @@ TEST_CASE("Settings General page changes and persists the language", "[unit][set
     SettingsUiFixture::click(fx.window, findItemByText(page, QStringLiteral("English")));
     CHECK(fx.vm().language() == QStringLiteral("en"));
     CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::English);
+}
+
+TEST_CASE("AI messages already on screen follow a language change", "[unit][settings][i18n][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    auto& engine = fx.bootstrap.localEngineViewModel();
+    auto& provider = fx.bootstrap.aiProviderViewModel();
+    auto& preview = fx.bootstrap.aiEvidenceViewModel();
+
+    // One message per view model, produced in English: no worker is published yet, a key removal, a refused preview
+    REQUIRE_FALSE(engine.installWorker());
+    provider.removeKey();
+    REQUIRE_FALSE(preview.open({}, QStringLiteral("repo")));
+    const QString engineEn = engine.error();
+    const QString providerEn = provider.statusText();
+    const QString previewEn = preview.errorMessage();
+    CHECK(engineEn == QStringLiteral("No managed worker is published for this system yet. Choose a gf_llm_worker file."));
+    REQUIRE_FALSE(providerEn.isEmpty());
+    CHECK(previewEn == QStringLiteral("AI assistance is turned off for this repository."));
+
+    // The test binary does not embed the catalog: load the compiled one, as the bootstrap does from resources
+    QTranslator italian;
+    REQUIRE(italian.load(QStringLiteral(GF_TEST_TRANSLATIONS_DIR "/git_flux_it.qm")));
+    QCoreApplication::installTranslator(&italian);
+
+    QSignalSpy engineChanged(&engine, &LocalEngineViewModel::changed);
+    QSignalSpy providerChanged(&provider, &AiProviderViewModel::stateChanged);
+    QSignalSpy previewChanged(&preview, &AiEvidencePreviewViewModel::stateChanged);
+    fx.vm().setLanguage(QStringLiteral("it"));
+    REQUIRE(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::Italian);
+
+    // Bindings are told, and the same messages now read in Italian
+    CHECK(engineChanged.count() >= 1);
+    CHECK(providerChanged.count() >= 1);
+    CHECK(previewChanged.count() >= 1);
+    CHECK(engine.error() ==
+          QStringLiteral("Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker."));
+    CHECK(provider.statusText() != providerEn);
+    CHECK_FALSE(provider.statusText().isEmpty());
+    CHECK(preview.errorMessage() == QStringLiteral("L'assistenza AI è disattivata per questo repository."));
+
+    QCoreApplication::removeTranslator(&italian);
+    fx.vm().setLanguage(QStringLiteral("en"));
+    CHECK(engine.error() == engineEn);
+    CHECK(provider.statusText() == providerEn);
+    CHECK(preview.errorMessage() == previewEn);
 }
 
 TEST_CASE("Settings Appearance page toggles Home columns and keeps one visible", "[unit][settings][qml]")

@@ -101,6 +101,8 @@ namespace gf::desktop
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
         [[nodiscard]] TerminalSessionViewModel& terminalViewModel() noexcept;
         [[nodiscard]] LocalEngineViewModel& localEngineViewModel() noexcept { return *m_localEngineVm; }
+        [[nodiscard]] AiEvidencePreviewViewModel& aiEvidenceViewModel() noexcept { return *m_aiEvidenceVm; }
+        [[nodiscard]] AiProviderViewModel& aiProviderViewModel() noexcept { return *m_aiProviderVm; }
         [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
         [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
         [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;

@@ -70,6 +70,7 @@ ColumnLayout {
 
             FluxSegmentedControl {
                 objectName: "aiDefaultModeControl"
+                accessibleName: qsTr("Default mode")
                 options: page.modeOptions
                 currentValue: page.settingsVm ? page.settingsVm.aiDefaultRepositoryMode : ""
                 onActivated: function (value) {
@@ -136,6 +137,7 @@ ColumnLayout {
 
                 FluxSegmentedControl {
                     // "" = follows the default mode
+                    accessibleName: qsTr("Mode for %1").arg(repositoryRow.model.displayName)
                     options: [{ value: "", label: qsTr("Default") }].concat(page.modeOptions)
                     currentValue: repositoryRow.exceptionMode
                     onActivated: function (value) {
@@ -295,6 +297,7 @@ ColumnLayout {
 
                 ProgressBar {
                     objectName: "aiLocalProgress"
+                    Accessible.name: localSection.vm && localSection.vm.verifying ? qsTr("Checking the download") : qsTr("Download progress")
                     Layout.fillWidth: true
                     implicitHeight: 6
                     indeterminate: !localSection.vm || localSection.vm.totalBytes <= 0 || localSection.vm.verifying
@@ -323,6 +326,8 @@ ColumnLayout {
 
             Text {
                 objectName: "aiLocalError"
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: localSection.vm ? localSection.vm.error : ""
@@ -361,6 +366,7 @@ ColumnLayout {
 
             FluxSegmentedControl {
                 objectName: "aiProviderKind"
+                accessibleName: qsTr("Provider")
                 options: [
                     { value: "openai_compatible", label: qsTr("OpenAI compatible") },
                     { value: "openai", label: "OpenAI" },
@@ -420,6 +426,7 @@ ColumnLayout {
                 FluxTextField {
                     id: baseUrlField
                     objectName: "aiProviderBaseUrl"
+                    Accessible.name: qsTr("Base URL")
                     Layout.fillWidth: true
                     placeholderText: "https://api.example.com/v1"
                     text: page.settingsVm ? page.settingsVm.aiProviderBaseUrl : ""
@@ -434,6 +441,7 @@ ColumnLayout {
                 FluxTextField {
                     id: modelField
                     objectName: "aiProviderModel"
+                    Accessible.name: qsTr("Model")
                     Layout.fillWidth: true
                     placeholderText: {
                         switch (providerSection.pendingKind) {
@@ -495,6 +503,7 @@ ColumnLayout {
                 FluxTextField {
                     id: keyField
                     objectName: "aiProviderKey"
+                    Accessible.name: qsTr("API key")
                     Layout.fillWidth: true
                     echoMode: TextInput.Password
                     placeholderText: qsTr("API key")
@@ -537,6 +546,8 @@ ColumnLayout {
 
                 Text {
                     objectName: "aiProviderStatus"
+                    Accessible.role: page.aiProviderVm && page.aiProviderVm.statusOk ? Accessible.StaticText : Accessible.AlertMessage
+                    Accessible.name: text
                     Layout.fillWidth: true
                     text: page.aiProviderVm ? page.aiProviderVm.statusText : ""
                     color: page.aiProviderVm && page.aiProviderVm.statusOk ? page.theme.successText : page.theme.dangerText

@@ -4,6 +4,7 @@
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
+#include "desktop/i18n/lazy_text.hpp"
 
 #include <QObject>
 #include <QString>
@@ -161,7 +162,7 @@ namespace gf::desktop
         [[nodiscard]] bool isBuilding() const noexcept { return m_isBuilding; }
         [[nodiscard]] bool hasPack() const noexcept { return m_pack.has_value(); }
         [[nodiscard]] bool stale() const noexcept { return m_stale; }
-        [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
+        [[nodiscard]] QString errorMessage() const { return m_errorMessage.text(); }
         [[nodiscard]] int stagedFiles() const noexcept;
         [[nodiscard]] int evidenceFiles() const noexcept;
         [[nodiscard]] int metadataOnlyFiles() const noexcept;
@@ -175,7 +176,7 @@ namespace gf::desktop
         [[nodiscard]] QVariantList omittedExcerpts() const;
         [[nodiscard]] QVariantMap style() const;
         [[nodiscard]] QString secretState() const;
-        [[nodiscard]] QString secretMessage() const { return m_secretMessage; }
+        [[nodiscard]] QString secretMessage() const { return m_secretMessage.text(); }
         [[nodiscard]] QVariantList secretFindings() const;
         [[nodiscard]] bool secretsAcknowledged() const noexcept { return m_secretOverride.has_value(); }
         [[nodiscard]] bool externalSendAllowed() const;
@@ -191,7 +192,7 @@ namespace gf::desktop
         [[nodiscard]] int sendBytes() const;
         [[nodiscard]] QString sendUrl() const;
         [[nodiscard]] bool sendsApiKey() const;
-        [[nodiscard]] QString sendError() const { return m_sendError; }
+        [[nodiscard]] QString sendError() const { return m_sendError.text(); }
         [[nodiscard]] QString proposalSubject() const { return m_proposalSubject; }
         [[nodiscard]] QString proposalBody() const { return m_proposalBody; }
         [[nodiscard]] QString draftSubject() const { return m_draftSubject; }
@@ -207,6 +208,8 @@ namespace gf::desktop
 
         /// Whether AI analysis is allowed for `repositoryId` (AI on and the repository not Disabled).
         Q_INVOKABLE bool isAvailableFor(const QString& repositoryId) const;
+        /// The language changed: messages are translated on read, so notifying is enough.
+        void retranslate();
         /// Builds the preview of the staged changes of `repositoryPath`; false (and no git) when not allowed.
         Q_INVOKABLE bool open(const QString& repositoryPath, const QString& repositoryId);
         /// Builds again with the current staging, keeping the user's included excerpts.
@@ -257,7 +260,7 @@ namespace gf::desktop
         [[nodiscard]] bool allowedNow(int capability) const;
         [[nodiscard]] ai::bl::GenerationInput generationInput() const;
         void startGeneration(const std::string& approvalKey);
-        void finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result, const QString& keyError);
+        void finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result, bool keyUnreadable);
         void stopSendWorker();
         void resetSend();
         /// Content, destination or permissions changed: an approval waiting for confirmation is void.
@@ -272,13 +275,13 @@ namespace gf::desktop
         QString m_mode;
         bool m_isBuilding = false;
         bool m_stale = false;
-        QString m_errorMessage;
+        LazyText m_errorMessage;
         std::vector<ai::bo::ExcerptRef> m_pinned;
         std::optional<ai::bo::EvidencePack> m_pack;
         ai::bo::CommitStyleProfile m_style;
         ai::bo::SecretCheck m_secretCheck;
         bool m_secretNeeded = false;
-        QString m_secretMessage;
+        LazyText m_secretMessage;
         std::optional<ai::bo::SecretOverride> m_secretOverride;
 
         std::atomic<std::uint64_t> m_generation{0};
@@ -291,7 +294,7 @@ namespace gf::desktop
         QString m_sendPhase;
         std::shared_ptr<const ai::bl::PreparedSend> m_prepared;
         std::string m_approvedKey;
-        QString m_sendError;
+        LazyText m_sendError;
         QString m_proposalSubject;
         QString m_proposalBody;
         QString m_draftSubject;

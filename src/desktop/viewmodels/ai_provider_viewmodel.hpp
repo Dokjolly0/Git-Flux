@@ -1,5 +1,7 @@
 #pragma once
 
+#include "desktop/i18n/lazy_text.hpp"
+
 #include <QObject>
 #include <QString>
 
@@ -44,7 +46,7 @@ namespace gf::desktop
         AiProviderViewModel& operator=(const AiProviderViewModel&) = delete;
 
         [[nodiscard]] bool isBusy() const noexcept { return m_busy; }
-        [[nodiscard]] QString statusText() const { return m_statusText; }
+        [[nodiscard]] QString statusText() const { return m_statusText.text(); }
         [[nodiscard]] bool statusOk() const noexcept { return m_statusOk; }
 
         /// Encrypts and stores `key` for the current base URL. Returns false when it cannot start.
@@ -53,19 +55,21 @@ namespace gf::desktop
         /// Sends a fixed question with no repository data to the endpoint (it may have a cost).
         Q_INVOKABLE bool testConnection();
         Q_INVOKABLE void clearStatus();
+        /// The language changed: the status is translated on read, so notifying is enough.
+        void retranslate() { emit stateChanged(); }
 
     signals:
         void stateChanged();
 
     private:
-        void finish(std::uint64_t generation, bool ok, const QString& text);
+        void finish(std::uint64_t generation, bool ok, LazyText text);
         void stopWorker();
 
         SettingsViewModel& m_settings;
         infra::security::CryptoVault& m_vault;
         ai::ports::IHttpTransport& m_transport;
         bool m_busy = false;
-        QString m_statusText;
+        LazyText m_statusText;
         bool m_statusOk = false;
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_worker;

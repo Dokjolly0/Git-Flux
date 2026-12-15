@@ -39,7 +39,7 @@
         <translation>Lo staging è cambiato dopo la creazione dell&apos;anteprima. Aggiorna per vedere il contenuto attuale.</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+50"/>
         <source>Local only: the content stays on this device, no secret scan is needed.</source>
         <translation>Solo locale: il contenuto resta su questo dispositivo, la scansione dei segreti non serve.</translation>
     </message>
@@ -79,12 +79,22 @@
         <translation>Invia comunque (falso positivo)</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+36"/>
+        <source>Reason for the change</source>
+        <translation>Motivo della modifica</translation>
+    </message>
+    <message>
+        <location line="+3"/>
         <source>Why was this change made? (optional, sent with the changes)</source>
         <translation>Perché è stata fatta questa modifica? (facoltativo, inviato con le modifiche)</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+6"/>
+        <source>Message language</source>
+        <translation>Lingua del messaggio</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Automatic</source>
         <translation>Automatica</translation>
     </message>
@@ -119,7 +129,7 @@
         <translation>Genera in locale</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+37"/>
         <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
         <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
     </message>
@@ -129,7 +139,12 @@
         <translation>, con la tua chiave API</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+16"/>
+        <source>Exactly what will be sent</source>
+        <translation>Esattamente ciò che verrà inviato</translation>
+    </message>
+    <message>
+        <location line="+20"/>
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
@@ -159,7 +174,12 @@
         <translation>Avvio del motore locale...</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+8"/>
+        <source>Local generation progress</source>
+        <translation>Avanzamento della generazione locale</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>On the processor this can take about a minute for many changes.</source>
         <translation>Sul processore, con molte modifiche, può servire circa un minuto.</translation>
     </message>
@@ -184,7 +204,7 @@
         <translation>Lo staging è cambiato dopo questa proposta: potrebbe non corrispondere più.</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+24"/>
         <source>Discard</source>
         <translation>Scarta</translation>
     </message>
@@ -274,7 +294,7 @@
         <translation>Includi</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+36"/>
         <source>This repository allows local AI only.</source>
         <translation>Questo repository consente solo l&apos;AI locale.</translation>
     </message>
@@ -10020,16 +10040,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+8"/>
+        <location line="+16"/>
         <source>Default mode</source>
         <translation>Modalità predefinita</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-8"/>
         <source>Applies to every repository without an exception below.</source>
         <translation>Vale per ogni repository senza un&apos;eccezione qui sotto.</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+29"/>
         <source>Exceptions</source>
         <translation>Eccezioni</translation>
     </message>
@@ -10040,6 +10061,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+41"/>
+        <source>Mode for %1</source>
+        <translation>Modalità per %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Default</source>
         <translation>Predefinita</translation>
     </message>
@@ -10139,7 +10165,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Rimuovi modello</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+15"/>
+        <source>Checking the download</source>
+        <translation>Verifica del download</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Download progress</source>
+        <translation>Avanzamento del download</translation>
+    </message>
+    <message>
+        <location line="+13"/>
         <source>Checking...</source>
         <translation>Verifica...</translation>
     </message>
@@ -10154,17 +10190,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>Select gf_llm_worker</source>
         <translation>Seleziona gf_llm_worker</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location line="+17"/>
         <source>Provider</source>
         <translation>Provider</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+2"/>
         <source>OpenAI compatible</source>
         <translation>Compatibile OpenAI</translation>
     </message>
@@ -10190,16 +10227,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location line="+7"/>
         <source>Base URL</source>
         <translation>URL di base</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+8"/>
+        <location line="+7"/>
         <source>Model</source>
         <translation>Modello</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+4"/>
         <source>e.g. claude-opus-5-5</source>
         <translation>es. claude-opus-5-5</translation>
     </message>
@@ -10234,7 +10273,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessuna chiave API salvata. Lasciala vuota per i server locali senza autenticazione.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+13"/>
+        <location line="+3"/>
         <source>API key</source>
         <translation>Chiave API</translation>
     </message>
@@ -12723,12 +12763,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+65"/>
+        <location line="+71"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+222"/>
+        <location line="+229"/>
         <source>1 file staged</source>
         <translation>1 file in staging</translation>
     </message>
@@ -12760,12 +12800,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-68"/>
+        <location line="-44"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+75"/>
+        <location line="+51"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>
@@ -12783,17 +12823,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>L&apos;URL dell&apos;endpoint è cambiato: inserisci di nuovo la chiave.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+6"/>
         <source>API key saved, encrypted, for this URL.</source>
         <translation>Chiave API salvata, cifrata, per questo URL.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+0"/>
         <source>The key could not be saved.</source>
         <translation>Non è stato possibile salvare la chiave.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>API key removed.</source>
         <translation>Chiave API rimossa.</translation>
     </message>

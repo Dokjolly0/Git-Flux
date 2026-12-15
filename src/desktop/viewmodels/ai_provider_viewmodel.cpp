@@ -45,12 +45,12 @@ namespace gf::desktop
         emit stateChanged();
     }
 
-    void AiProviderViewModel::finish(const std::uint64_t generation, const bool ok, const QString& text)
+    void AiProviderViewModel::finish(const std::uint64_t generation, const bool ok, LazyText text)
     {
         if (generation != m_generation.load(std::memory_order_acquire)) return;
         m_busy = false;
         m_statusOk = ok;
-        m_statusText = text;
+        m_statusText = std::move(text);
         emit stateChanged();
     }
 
@@ -75,18 +75,20 @@ namespace gf::desktop
                     if (!self) return;
                     if (!encrypted)
                     {
-                        self->finish(generation, false, tr("The key could not be encrypted, so it was not saved."));
+                        self->finish(generation, false, [] { return tr("The key could not be encrypted, so it was not saved."); });
                         return;
                     }
                     // The URL changed while encrypting: the key was entered for the old one
                     if (self->m_settings.aiProvider().baseUrl != destination)
                     {
-                        self->finish(generation, false, tr("The endpoint URL changed: enter the key again."));
+                        self->finish(generation, false, [] { return tr("The endpoint URL changed: enter the key again."); });
                         return;
                     }
                     const bool saved = self->m_settings.setAiProviderEncryptedKey(encodeAiSecret(*encrypted));
-                    self->finish(generation, saved, saved ? tr("API key saved, encrypted, for this URL.")
-                                                          : tr("The key could not be saved."));
+                    self->finish(generation, saved, [saved]
+                    {
+                        return saved ? tr("API key saved, encrypted, for this URL.") : tr("The key could not be saved.");
+                    });
                 },
                 Qt::QueuedConnection);
         });
@@ -98,7 +100,7 @@ namespace gf::desktop
         if (m_busy) return false;
         const bool removed = m_settings.removeAiProviderKey();
         m_statusOk = removed;
-        m_statusText = removed ? tr("API key removed.") : tr("The key could not be removed.");
+        m_statusText = [removed] { return removed ? tr("API key removed.") : tr("The key could not be removed."); };
         emit stateChanged();
         return removed;
     }
@@ -135,9 +137,9 @@ namespace gf::desktop
                 [self, generation, keyUnreadable, result = std::move(result)]()
                 {
                     if (!self) return;
-                    if (keyUnreadable) self->finish(generation, false, tr("The saved API key cannot be read. Enter it again."));
-                    else if (result) self->finish(generation, true, tr("The endpoint answered."));
-                    else self->finish(generation, false, aiProviderErrorText(result.error()));
+                    if (keyUnreadable) self->finish(generation, false, [] { return tr("The saved API key cannot be read. Enter it again."); });
+                    else if (result) self->finish(generation, true, [] { return tr("The endpoint answered."); });
+                    else self->finish(generation, false, [error = result.error()] { return aiProviderErrorText(error); });
                 },
                 Qt::QueuedConnection);
         });

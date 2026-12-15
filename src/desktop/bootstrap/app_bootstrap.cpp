@@ -411,13 +411,20 @@ namespace gf::desktop
         QObject::connect(m_settingsVm.get(), &SettingsViewModel::languageChanged, m_languageManager.get(),
                          [manager = m_languageManager.get(),
                           pluginsVm = m_pluginsVm.get(),
-                          codeStatsVm = m_codeStatsVm.get()](const QString& code)
+                          codeStatsVm = m_codeStatsVm.get(),
+                          aiEvidenceVm = m_aiEvidenceVm.get(),
+                          aiProviderVm = m_aiProviderVm.get(),
+                          localEngineVm = m_localEngineVm.get()](const QString& code)
                          {
                              if (const auto language = settings::bo::parseLanguage(code.toStdString()))
                              {
                                  manager->apply(*language);
                                  pluginsVm->refresh();
                                  codeStatsVm->retranslate();
+                                 // Messages already on screen (errors, statuses) follow the new language
+                                 aiEvidenceVm->retranslate();
+                                 aiProviderVm->retranslate();
+                                 localEngineVm->retranslate();
                              }
                          });
 

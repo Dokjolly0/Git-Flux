@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/ai/bo/local_engine_catalog.hpp"
+#include "desktop/i18n/lazy_text.hpp"
 
 #include <QObject>
 #include <QString>
@@ -72,7 +73,7 @@ namespace gf::desktop
         [[nodiscard]] bool verifying() const noexcept { return m_verifying; }
         [[nodiscard]] qint64 receivedBytes() const noexcept { return m_received; }
         [[nodiscard]] qint64 totalBytes() const noexcept { return m_total; }
-        [[nodiscard]] QString error() const { return m_error; }
+        [[nodiscard]] QString error() const { return m_error.text(); }
         [[nodiscard]] bool ready() const { return setup().has_value(); }
 
         /// Worker and model to run, checked on disk now; nullopt when either is missing.
@@ -87,6 +88,8 @@ namespace gf::desktop
         Q_INVOKABLE bool removeModel();
         /// Reads the install folder again (after the folder changed outside the view model).
         Q_INVOKABLE void refresh();
+        /// The language changed: the error is translated on read, so notifying is enough.
+        void retranslate() { emit changed(); }
 
     signals:
         void changed();
@@ -102,7 +105,7 @@ namespace gf::desktop
         bool m_verifying = false;
         qint64 m_received = 0;
         qint64 m_total = 0;
-        QString m_error;
+        LazyText m_error;
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_worker;
     };

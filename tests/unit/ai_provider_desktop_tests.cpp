@@ -7,6 +7,7 @@
 #include "desktop/services/ai_secret_codec.hpp"
 #include "desktop/services/qt_path.hpp"
 #include "desktop/services/qt_http_transport.hpp"
+#include "desktop/services/qt_local_engine_runner.hpp"
 #include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
 #include "desktop/viewmodels/ai_provider_viewmodel.hpp"
 #include "desktop/viewmodels/local_engine_viewmodel.hpp"
@@ -29,6 +30,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <atomic>
@@ -742,3 +744,63 @@ TEST_CASE("Generate locally: no confirmation, allowed in Local only, cancellable
     CHECK_FALSE(vm.canGenerateLocally());
     rig.runner.block = false;
 }
+
+#ifdef __linux__
+TEST_CASE("Closing or turning AI off during local inference ends the worker process", "[viewmodel][ai][local]")
+{
+    LocalRig rig;
+    gf::desktop::services::QtLocalEngineRunner runner;
+    // A worker that never answers: it records its pid, then waits for its input to end
+    const fs::path pidFile = rig.send.dir.path / "bin" / "pid";
+    std::ofstream(rig.worker) << "#!/bin/sh\necho $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 60\n";
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+
+    const auto startWorker = [&](AiEvidencePreviewViewModel& vm) -> int
+    {
+        fs::remove(pidFile);
+        REQUIRE(vm.generateLocally());
+        REQUIRE(QTest::qWaitFor([&]() { return fs::exists(pidFile) && fs::file_size(pidFile) > 0; }, 10000));
+        int pid = 0;
+        std::ifstream(pidFile) >> pid;
+        REQUIRE(pid > 0);
+        REQUIRE(fs::exists("/proc/" + std::to_string(pid)));
+        return pid;
+    };
+    const auto gone = [](const int pid)
+    {
+        return QTest::qWaitFor([pid]() { return !fs::exists("/proc/" + std::to_string(pid)); }, 5000);
+    };
+
+    SECTION("the preview is destroyed, as when the window closes")
+    {
+        int pid = 0;
+        const auto start = std::chrono::steady_clock::now();
+        {
+            AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+            vm.setLocalEngine(&rig.engine, &runner);
+            REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+            REQUIRE(idle(vm));
+            REQUIRE(vm.canGenerateLocally());
+            pid = startWorker(vm);
+        } // the destructor stops and joins the generation
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10)); // not the worker's 60 s
+        CHECK(gone(pid));
+    }
+
+    SECTION("AI is turned off while the model reads")
+    {
+        AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+        vm.setLocalEngine(&rig.engine, &runner);
+        REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+        REQUIRE(idle(vm));
+        const int pid = startWorker(vm);
+        rig.send.settings.setAiEnabled(false);
+        CHECK_FALSE(vm.generatingLocally());
+        CHECK(vm.sendPhase().isEmpty());
+        CHECK(gone(pid));
+        CHECK(vm.proposalSubject().isEmpty()); // nothing arrives later
+    }
+}
+#endif

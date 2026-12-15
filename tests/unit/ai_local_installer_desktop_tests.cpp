@@ -15,6 +15,11 @@
 #include <optional>
 #include <thread>
 
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 // Task 7.5b: downloads of the managed local engine, against a loopback server.
 
 using gf::ai::bo::LocalInstallError;
@@ -71,9 +76,19 @@ namespace
         FakeFileServer server;
         gf::infra::process::NativeExternalProcessRunner runner;
         std::optional<std::uint64_t> freeBytes; // nullopt: unknown
+        int spaceChecks = 0;
+        bool fullAfterFirstCheck = false; // the disk fills up once the download started
         LocalEngineInstaller installer{dir.path / "ai", runner,
                                        LocalEngineInstaller::Options{.modelUrls = loopback, .workerUrls = loopback,
-                                                                     .freeSpace = [this](const fs::path&) { return freeBytes; }}};
+                                                                     .freeSpace = [this](const fs::path&)
+                                                                     {
+                                                                         ++spaceChecks;
+                                                                         if (fullAfterFirstCheck && spaceChecks > 1)
+                                                                         {
+                                                                             return std::optional<std::uint64_t>(1024);
+                                                                         }
+                                                                         return freeBytes;
+                                                                     }}};
         QByteArray weights = payload(300 * 1024 + 17);
         LocalModel model;
 
@@ -270,6 +285,65 @@ TEST_CASE("Cancelling a model download keeps the partial file", "[desktop][ai][l
 }
 
 #ifndef _WIN32
+namespace
+{
+    /// A full disk, for this process only: files cannot grow past `bytes` (EFBIG instead of the SIGXFSZ signal).
+    struct FileSizeLimit
+    {
+        rlimit previous{};
+        void (*previousHandler)(int) = SIG_DFL;
+        explicit FileSizeLimit(const rlim_t bytes)
+        {
+            REQUIRE(getrlimit(RLIMIT_FSIZE, &previous) == 0);
+            previousHandler = std::signal(SIGXFSZ, SIG_IGN);
+            rlimit limited = previous;
+            limited.rlim_cur = bytes;
+            REQUIRE(setrlimit(RLIMIT_FSIZE, &limited) == 0);
+        }
+        ~FileSizeLimit()
+        {
+            setrlimit(RLIMIT_FSIZE, &previous);
+            std::signal(SIGXFSZ, previousHandler);
+        }
+    };
+} // namespace
+
+TEST_CASE("A disk that fills up mid-download keeps a resumable partial file", "[desktop][ai][local]")
+{
+    Rig rig;
+    const fs::path partial = rig.dir.path / "ai" / "models" / ".partial" / (rig.model.artifact.sha256 + ".part");
+    {
+        const FileSizeLimit limit(100 * 1024);
+        const auto failed = rig.installModel();
+        REQUIRE_FALSE(failed.has_value());
+        CHECK(failed.error().kind == LocalInstallErrorKind::Io);
+    }
+    REQUIRE(fs::exists(partial));
+    const auto kept = fs::file_size(partial);
+    CHECK(kept > 0);
+    CHECK(kept <= 100 * 1024);
+    CHECK_FALSE(rig.installer.installedModel(rig.model).has_value());
+
+    // When the free space really ran out the error says so: free space is checked again after the failure
+    {
+        const FileSizeLimit limit(200 * 1024);
+        rig.spaceChecks = 0;
+        rig.fullAfterFirstCheck = true;
+        const auto failed = rig.installModel();
+        REQUIRE_FALSE(failed.has_value());
+        CHECK(failed.error().kind == LocalInstallErrorKind::NotEnoughSpace);
+        CHECK(rig.spaceChecks == 2); // before the download and after the failed write
+        rig.fullAfterFirstCheck = false;
+    }
+    CHECK(fs::file_size(partial) >= kept); // resumed, never truncated
+
+    // Room again: the download resumes and the digest holds
+    const auto installed = rig.installModel();
+    REQUIRE(installed.has_value());
+    CHECK(readAll(*installed) == rig.weights);
+    CHECK_FALSE(fs::exists(partial));
+}
+
 namespace
 {
     LocalWorkerRelease releaseNamed(const std::string& version)

@@ -128,6 +128,8 @@ Dialog {
 
                 Text {
                     objectName: "aiPreviewError"
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: root.previewVm ? root.previewVm.errorMessage : ""
@@ -234,6 +236,8 @@ Dialog {
                     FluxTextField {
                         id: noteField
                         objectName: "aiNoteField"
+                        Accessible.name: qsTr("Reason for the change")
+                        Accessible.description: placeholderText
                         Layout.fillWidth: true
                         placeholderText: qsTr("Why was this change made? (optional, sent with the changes)")
                         text: root.previewVm ? root.previewVm.note : ""
@@ -241,6 +245,7 @@ Dialog {
                     }
                     FluxSegmentedControl {
                         objectName: "aiLanguageControl"
+                        accessibleName: qsTr("Message language")
                         options: [
                             { value: "auto", label: qsTr("Automatic") },
                             { value: "en", label: "English" },
@@ -301,6 +306,8 @@ Dialog {
 
                 Text {
                     objectName: "aiSendError"
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: root.previewVm ? root.previewVm.sendError : ""
@@ -344,6 +351,7 @@ Dialog {
                 clip: true
                 TextArea {
                     objectName: "aiSendText"
+                    Accessible.name: qsTr("Exactly what will be sent")
                     readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.WrapAnywhere
@@ -404,6 +412,7 @@ Dialog {
             }
             ProgressBar {
                 objectName: "aiLocalGenerationProgress"
+                Accessible.name: qsTr("Local generation progress")
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: 240
                 implicitHeight: 6
@@ -509,6 +518,8 @@ Dialog {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 text: root.previewVm ? root.previewVm.sendError : ""
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
                 color: root.theme.dangerText
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
@@ -691,6 +702,8 @@ Dialog {
                         visible: excerptCard.omitted || excerptCard.included
                         enabled: root.previewVm && !root.previewVm.isBuilding
                         text: excerptCard.included ? qsTr("Remove inclusion") : qsTr("Include")
+                        // Every card has this button: say which excerpt it acts on
+                        Accessible.description: excerptCard.modelData.path + " " + excerptCard.modelData.location
                         iconName: excerptCard.included ? "remove" : "add"
                         Layout.preferredHeight: 24
                         fontPixelSize: 10
