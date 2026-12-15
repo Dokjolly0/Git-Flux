@@ -236,8 +236,26 @@ namespace gf::settings::bl
                 settings.tabNumberDelayMs = bo::clampTabNumberDelayMs(ms);
             }
         }
+        if (const auto* v = find(values, keys::kAiEnabled))
+        {
+            settings.ai.enabled = parseBool(*v, settings.ai.enabled);
+        }
+        if (const auto* v = find(values, keys::kAiDefaultRepositoryMode))
+        {
+            settings.ai.defaultRepositoryMode =
+                ai::bo::parseRepositoryMode(*v).value_or(settings.ai.defaultRepositoryMode);
+        }
         for (const auto& [key, value] : values)
         {
+            if (key.starts_with(keys::kAiRepositoryModePrefix))
+            {
+                const std::string_view id = std::string_view(key).substr(keys::kAiRepositoryModePrefix.size());
+                const auto mode = ai::bo::parseRepositoryMode(value);
+                if (isValidShortcutId(id) && mode)
+                {
+                    settings.ai.repositoryModes.emplace(std::string(id), *mode);
+                }
+            }
             if (key.starts_with(keys::kShortcutPrefix))
             {
                 const std::string_view id = std::string_view(key).substr(keys::kShortcutPrefix.size());
@@ -510,6 +528,58 @@ namespace gf::settings::bl
             {
                 return res;
             }
+        }
+        return {};
+    }
+
+    namespace
+    {
+        [[nodiscard]] SettingsServiceError invalidRepositoryId(const std::string_view id)
+        {
+            return SettingsServiceError{
+                .kind = SettingsServiceError::Kind::InvalidRepositoryId,
+                .message = "Invalid repository id: " + std::string(id)
+            };
+        }
+
+        [[nodiscard]] std::string aiRepositoryModeKey(const std::string_view id)
+        {
+            return std::string(keys::kAiRepositoryModePrefix) + std::string(id);
+        }
+    } // namespace
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiEnabled(const bool enabled) const
+    {
+        return put(keys::kAiEnabled, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiDefaultRepositoryMode(const ai::bo::AiRepositoryMode mode) const
+    {
+        return put(keys::kAiDefaultRepositoryMode, ai::bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiRepositoryMode(const std::string_view repositoryId, const ai::bo::AiRepositoryMode mode) const
+    {
+        // Repository ids ("repo_<hex>_<hex>") use the same characters as the shortcut ids
+        if (!isValidShortcutId(repositoryId))
+        {
+            return std::unexpected(invalidRepositoryId(repositoryId));
+        }
+        return put(aiRepositoryModeKey(repositoryId), ai::bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::removeAiRepositoryMode(const std::string_view repositoryId) const
+    {
+        if (!isValidShortcutId(repositoryId))
+        {
+            return std::unexpected(invalidRepositoryId(repositoryId));
+        }
+        if (const auto res = store_.remove(aiRepositoryModeKey(repositoryId)); !res)
+        {
+            return std::unexpected(toServiceError(res.error()));
         }
         return {};
     }

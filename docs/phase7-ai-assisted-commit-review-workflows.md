@@ -2,7 +2,7 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione da avviare.
+> Implementazione in corso: 7.1 completato (vedi [stato di 7.1](#stato-di-71)).
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -352,6 +352,19 @@ nativi sono ancora in sviluppo. La revisione segue in 7b.
 | **7.5 · Locale gestito** | Processo separato, catalogo, installer e modelli selezionabili | Funzionamento offline dopo l'installazione, nessun servizio esterno necessario. Verificare build CPU per architettura, firma, notarizzazione su macOS e distribuzione su Windows. Valutare GPU dopo le misure CPU. |
 | **7.6 · Validazione** | Test core, UI, installazione e misure Linux, Windows e macOS | Verificare disattivazione a caldo, download interrotto, hash errato, disco pieno, chiusura durante l'inferenza, accessibilità e cambi di lingua. CI ordinaria senza chiavi, rete o pesi reali. |
 | **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push, valuta due commit | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
+
+### Stato di 7.1
+
+Consegnati: chiavi `ai.enabled`, `ai.default_repository_mode` e `ai.repository_modes.<id>` in
+`SettingsService`; modulo `src/core/modules/ai` con `AiPreferences` e `AiAccessPolicy`, il controllo unico
+di disponibilità; interruttore in Generali; area **AI** di `SettingsModal` aggiunta in coda e caricata
+solo ad AI attiva, con modalità predefinita ed eccezioni per repository. I preset di layout scrivono solo
+chiavi di dock, diff e toolbar, quindi non possono toccare le chiavi AI.
+
+Rinviati al primo codice che li rende verificabili: oggi non esistono azioni, scorciatoie, servizi,
+thread o processi AI da filtrare o contare. Il filtro di menu contestuali, scorciatoie e ricerca e i
+test con contatori su processi, rete e chiamate Git entrano con le prime azioni AI (7.2c) e con il
+primo provider (7.3). Ognuna chiede `AiAccessPolicy::allows` prima di partire.
 
 ### Criterio di verifica del task 7.2a
 

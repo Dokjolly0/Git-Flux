@@ -10,6 +10,7 @@
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
+#include "desktop/viewmodels/repository_list_model.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/fake_settings_store.hpp"
@@ -1115,4 +1116,111 @@ TEST_CASE("CodeStatsModal switches views and edits the repository's exclusions",
 
     modal.reset();
     std::filesystem::remove_all(root);
+}
+
+TEST_CASE("SettingsModal shows the AI area only while AI is enabled", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    REQUIRE_FALSE(fx.vm().aiEnabled());
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))},
+         {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    const auto areaIds = [&modal]
+    {
+        QStringList ids;
+        for (const auto& area : modal->property("areas").toList())
+        {
+            ids << area.toMap().value(QStringLiteral("id")).toString();
+        }
+        return ids;
+    };
+    const auto aiPageShown = [&fx]
+    {
+        return gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("aiDefaultModeControl")) != nullptr;
+    };
+
+    // Off: no area, and asking for it directly opens nothing AI-related
+    CHECK_FALSE(areaIds().contains(QStringLiteral("ai")));
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 0);
+    QTest::qWait(50);
+    CHECK_FALSE(aiPageShown());
+
+    // On: the area is appended last, so the other areas keep their index
+    fx.vm().setAiEnabled(true);
+    REQUIRE(areaIds().size() == 8);
+    CHECK(areaIds().last() == QStringLiteral("ai"));
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 7);
+    REQUIRE(gf::tests::waitUntil(aiPageShown));
+
+    // Off again while the AI page is shown: back to General, the AI page is destroyed
+    fx.vm().setAiEnabled(false);
+    CHECK_FALSE(areaIds().contains(QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 0);
+    REQUIRE(gf::tests::waitUntil([&] { return !aiPageShown(); }));
+}
+
+TEST_CASE("Settings General page turns the AI features on and off", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    auto* check = findItemByObjectName(page, QStringLiteral("aiEnabledCheck"));
+    REQUIRE(check != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().aiEnabled());
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.enabled);
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK_FALSE(fx.vm().aiEnabled());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->ai.enabled);
+}
+
+TEST_CASE("Settings AI page sets the default mode and the repository exceptions", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+
+    gf::desktop::RepositoryListModel repositories;
+    gf::repositories::bo::Repository repo;
+    repo.id = gf::repositories::bo::RepositoryId("repo_18c4_00ab");
+    repo.displayName = "GitFlux";
+    repo.localPath = "/projects/GitFlux";
+    repositories.setRepositories({repo});
+
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setProperty("repositoriesModel", QVariant::fromValue(static_cast<QObject*>(&repositories)));
+
+    auto* defaultControl = findItemByObjectName(page, QStringLiteral("aiDefaultModeControl"));
+    REQUIRE(defaultControl != nullptr);
+    CHECK(defaultControl->property("currentValue").toString() == QStringLiteral("send_with_confirmation"));
+    SettingsUiFixture::click(fx.window, findItemByText(defaultControl, QStringLiteral("Local only")));
+    CHECK(fx.vm().aiDefaultRepositoryMode() == QStringLiteral("local_only"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.defaultRepositoryMode
+          == gf::ai::bo::AiRepositoryMode::LocalOnly);
+
+    QQuickItem* row = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]
+    {
+        row = findItemByObjectName(page, QStringLiteral("aiRepositoryRow_repo_18c4_00ab"));
+        return row != nullptr;
+    }));
+    SettingsUiFixture::click(fx.window, findItemByText(row, QStringLiteral("Disabled")));
+    CHECK(fx.vm().aiEffectiveMode(QStringLiteral("repo_18c4_00ab")) == QStringLiteral("disabled"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.repositoryModes.at("repo_18c4_00ab")
+          == gf::ai::bo::AiRepositoryMode::Disabled);
+
+    SettingsUiFixture::click(fx.window, findItemByText(row, QStringLiteral("Default")));
+    CHECK(fx.vm().aiRepositoryModes().isEmpty());
+    CHECK(fx.vm().aiEffectiveMode(QStringLiteral("repo_18c4_00ab")) == QStringLiteral("local_only"));
 }

@@ -82,6 +82,7 @@ add_library(gf_application STATIC
         src/core/modules/groups/bl/group_service.cpp
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
+        src/core/modules/ai/bl/ai_access_policy.cpp
         src/core/modules/session/bl/session_state_service.cpp
         src/core/modules/layouts/bl/dock_layout_engine.cpp
         src/core/modules/syntax/language_detector.cpp
@@ -535,6 +536,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsNavItem.qml
             src/desktop/ui/qml/views/SettingsSection.qml
             src/desktop/ui/qml/views/SettingsRow.qml
+            src/desktop/ui/qml/views/SettingsAiPage.qml
             src/desktop/ui/qml/views/SettingsGeneralPage.qml
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
@@ -855,6 +857,7 @@ if (GF_BUILD_TESTING)
             tests/unit/terminal_history_policy_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
+            tests/unit/ai_access_policy_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp

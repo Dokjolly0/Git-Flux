@@ -23,6 +23,10 @@ namespace gf::layouts::bo
 {
     struct DiffProfile;
 }
+namespace gf::ai::bo
+{
+    struct AiPreferences;
+}
 #endif
 
 namespace gf::desktop
@@ -103,6 +107,13 @@ namespace gf::desktop
         // Keyboard shortcut customizations: command id -> stored keys (FluxShortcutCatalog's format). Edited
         // through the FluxShortcuts singleton, which validates the keys and follows this property.
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
+        // AI assistance. Off by default: while off, no AI control, service, thread, process or network activity.
+        Q_PROPERTY(bool aiEnabled READ aiEnabled WRITE setAiEnabled NOTIFY aiEnabledChanged)
+        // "send_with_confirmation" | "local_only" | "disabled": mode of every repository without an exception
+        Q_PROPERTY(QString aiDefaultRepositoryMode READ aiDefaultRepositoryMode WRITE setAiDefaultRepositoryMode
+                       NOTIFY aiPreferencesChanged)
+        // Exceptions: repository id -> mode code
+        Q_PROPERTY(QVariantMap aiRepositoryModes READ aiRepositoryModes NOTIFY aiPreferencesChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -149,6 +160,11 @@ namespace gf::desktop
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
+        [[nodiscard]] bool aiEnabled() const noexcept { return m_settings.ai.enabled; }
+        [[nodiscard]] QString aiDefaultRepositoryMode() const;
+        [[nodiscard]] QVariantMap aiRepositoryModes() const;
+        /// Input of ai::bl::AiAccessPolicy, the check every AI entry point asks before it starts.
+        [[nodiscard]] const gf::ai::bo::AiPreferences& aiPreferences() const noexcept { return m_settings.ai; }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
         /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
@@ -200,6 +216,15 @@ namespace gf::desktop
         /// Replaces all customizations with `overrides` (id -> string value); an empty map resets everything.
         Q_INVOKABLE bool replaceShortcutOverrides(const QVariantMap& overrides);
 
+        void setAiEnabled(bool enabled);
+        /// Unknown modes are ignored.
+        void setAiDefaultRepositoryMode(const QString& mode);
+        /// Exception for one repository; an empty `mode` brings it back to the default mode. Returns false (and
+        /// sets lastError on a storage failure) when the mode or the id is rejected.
+        Q_INVOKABLE bool setAiRepositoryMode(const QString& repositoryId, const QString& mode);
+        /// Mode that applies to `repositoryId` ("" when AI is off), as AiAccessPolicy computes it.
+        Q_INVOKABLE QString aiEffectiveMode(const QString& repositoryId) const;
+
     signals:
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
@@ -222,6 +247,8 @@ namespace gf::desktop
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();
+        void aiEnabledChanged(bool enabled);
+        void aiPreferencesChanged();
         void lastErrorChanged(const QString& message);
 
     private:

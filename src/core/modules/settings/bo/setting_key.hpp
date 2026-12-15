@@ -38,6 +38,12 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kTerminalHistoryEnabled = "terminal.history_enabled";
     inline constexpr std::string_view kTerminalHistoryMaxEntries = "terminal.history_max_entries";
 
+    // AI assistance (ai::bo::AiPreferences). The global switch is off when missing or invalid; a repository
+    // without its own row ("ai.repository_modes.<repository id>") follows the default mode.
+    inline constexpr std::string_view kAiEnabled = "ai.enabled";
+    inline constexpr std::string_view kAiDefaultRepositoryMode = "ai.default_repository_mode";
+    inline constexpr std::string_view kAiRepositoryModePrefix = "ai.repository_modes.";
+
     // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their
     // default keys have no row.

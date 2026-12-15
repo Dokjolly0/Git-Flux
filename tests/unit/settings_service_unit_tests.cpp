@@ -379,3 +379,77 @@ TEST_CASE("SettingsService encodes diff profiles like its setters and stores the
     REQUIRE_FALSE(store.setMany(SettingsService::diffEntries({.mode = DiffViewMode::Inline, .svgPreview = false})));
     CHECK(service.loadAll()->diffDefaultViewMode == DiffViewMode::Hunk);
 }
+
+TEST_CASE("SettingsService keeps AI off unless explicitly enabled", "[unit][settings][service][ai]")
+{
+    for (const char* stored : {"", "1", "yes", "TRUE", "on"})
+    {
+        FakeSettingsStore store;
+        store.data["ai.enabled"] = stored;
+        const SettingsService service(store);
+        const auto loaded = service.loadAll();
+        REQUIRE(loaded.has_value());
+        INFO("stored value: " << stored);
+        CHECK_FALSE(loaded->ai.enabled);
+    }
+
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    REQUIRE(service.setAiEnabled(true));
+    CHECK(store.data.at("ai.enabled") == "true");
+    CHECK(service.loadAll()->ai.enabled);
+    REQUIRE(service.setAiEnabled(false));
+    CHECK(store.data.at("ai.enabled") == "false");
+    CHECK_FALSE(service.loadAll()->ai.enabled);
+}
+
+TEST_CASE("SettingsService persists the AI default mode and the repository exceptions", "[unit][settings][service][ai]")
+{
+    using gf::ai::bo::AiRepositoryMode;
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setAiDefaultRepositoryMode(AiRepositoryMode::LocalOnly));
+    REQUIRE(service.setAiRepositoryMode("repo_18c4_00ab", AiRepositoryMode::Disabled));
+    REQUIRE(service.setAiRepositoryMode("repo_18c5_00cd", AiRepositoryMode::SendWithConfirmation));
+    CHECK(store.data.at("ai.default_repository_mode") == "local_only");
+    CHECK(store.data.at("ai.repository_modes.repo_18c4_00ab") == "disabled");
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->ai.defaultRepositoryMode == AiRepositoryMode::LocalOnly);
+    CHECK(loaded->ai.repositoryModes == std::map<std::string, AiRepositoryMode>{
+                                            {"repo_18c4_00ab", AiRepositoryMode::Disabled},
+                                            {"repo_18c5_00cd", AiRepositoryMode::SendWithConfirmation}});
+
+    REQUIRE(service.removeAiRepositoryMode("repo_18c4_00ab"));
+    REQUIRE(service.removeAiRepositoryMode("repo_never_set"));
+    CHECK_FALSE(store.data.contains("ai.repository_modes.repo_18c4_00ab"));
+    loaded = service.loadAll();
+    CHECK(loaded->ai.repositoryModes.size() == 1);
+
+    for (const auto bad : {"", "repo with space", "../repo", "repo/x"})
+    {
+        const auto res = service.setAiRepositoryMode(bad, AiRepositoryMode::Disabled);
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().kind == SettingsServiceError::Kind::InvalidRepositoryId);
+        CHECK(service.removeAiRepositoryMode(bad).error().kind == SettingsServiceError::Kind::InvalidRepositoryId);
+    }
+}
+
+TEST_CASE("SettingsService ignores invalid stored AI modes", "[unit][settings][service][ai]")
+{
+    FakeSettingsStore store;
+    store.data["ai.default_repository_mode"] = "cloud";
+    store.data["ai.repository_modes.repo_a"] = "everything";
+    store.data["ai.repository_modes."] = "disabled";
+    store.data["ai.repository_modes.bad id"] = "disabled";
+    store.data["ai.repository_modes.repo_b"] = "local_only";
+    const SettingsService service(store);
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->ai.defaultRepositoryMode == gf::ai::bo::kDefaultRepositoryMode);
+    CHECK(loaded->ai.repositoryModes
+          == std::map<std::string, gf::ai::bo::AiRepositoryMode>{{"repo_b", gf::ai::bo::AiRepositoryMode::LocalOnly}});
+}

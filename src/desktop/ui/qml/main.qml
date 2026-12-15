@@ -190,6 +190,7 @@ ApplicationWindow {
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
         pluginsVm: appWindow.pluginsVmRef
+        repositoriesModel: (typeof homeHubVm !== "undefined") ? homeHubVm.repositories : null
     }
 
     Connections {

@@ -1,5 +1,7 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
+#include "core/modules/ai/bl/ai_access_policy.hpp"
+
 #include <QVariantMap>
 
 namespace gf::desktop
@@ -400,6 +402,69 @@ namespace gf::desktop
         }
         emit shortcutOverridesChanged();
         return ok;
+    }
+
+    QString SettingsViewModel::aiDefaultRepositoryMode() const
+    {
+        return fromCode(gf::ai::bo::toCode(m_settings.ai.defaultRepositoryMode));
+    }
+
+    QVariantMap SettingsViewModel::aiRepositoryModes() const
+    {
+        QVariantMap map;
+        for (const auto& [id, mode] : m_settings.ai.repositoryModes)
+        {
+            map.insert(QString::fromStdString(id), fromCode(gf::ai::bo::toCode(mode)));
+        }
+        return map;
+    }
+
+    void SettingsViewModel::setAiEnabled(const bool enabled)
+    {
+        if (enabled == m_settings.ai.enabled) return;
+        if (!report(m_service.setAiEnabled(enabled)))
+        {
+            emit aiEnabledChanged(m_settings.ai.enabled); // resync the bound checkbox
+            return;
+        }
+        m_settings.ai.enabled = enabled;
+        emit aiEnabledChanged(enabled);
+    }
+
+    void SettingsViewModel::setAiDefaultRepositoryMode(const QString& mode)
+    {
+        const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
+        if (!parsed || *parsed == m_settings.ai.defaultRepositoryMode) return;
+        if (!report(m_service.setAiDefaultRepositoryMode(*parsed))) return;
+        m_settings.ai.defaultRepositoryMode = *parsed;
+        emit aiPreferencesChanged();
+    }
+
+    bool SettingsViewModel::setAiRepositoryMode(const QString& repositoryId, const QString& mode)
+    {
+        const std::string id = repositoryId.toStdString();
+        auto& modes = m_settings.ai.repositoryModes;
+        if (mode.isEmpty())
+        {
+            if (!modes.contains(id)) return true;
+            if (!report(m_service.removeAiRepositoryMode(id))) return false;
+            modes.erase(id);
+            emit aiPreferencesChanged();
+            return true;
+        }
+        const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
+        if (!parsed) return false;
+        if (const auto it = modes.find(id); it != modes.end() && it->second == *parsed) return true;
+        if (!report(m_service.setAiRepositoryMode(id, *parsed))) return false;
+        modes[id] = *parsed;
+        emit aiPreferencesChanged();
+        return true;
+    }
+
+    QString SettingsViewModel::aiEffectiveMode(const QString& repositoryId) const
+    {
+        const auto mode = gf::ai::bl::AiAccessPolicy::effectiveMode(m_settings.ai, repositoryId.toStdString());
+        return mode ? fromCode(gf::ai::bo::toCode(*mode)) : QString();
     }
 
     void SettingsViewModel::setShowRepositories(const bool show)

@@ -9451,6 +9451,69 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsAiPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+18"/>
+        <source>Send with confirmation</source>
+        <translation>Invio con conferma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local only</source>
+        <translation>Solo locale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disabled</source>
+        <translation>Disattivata</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Local analysis, plus the managed local engine once it is installed. Nothing leaves this computer, not even for a provider on localhost.</source>
+        <translation>Analisi locale e, una volta installato, il motore locale gestito. Nessun dato lascia questo computer, neanche verso un provider su localhost.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>No AI action in the repository.</source>
+        <translation>Nessuna azione AI nel repository.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Local analysis and, when you ask, sending to the configured provider. Before each send you see the exact data and the destination, and you confirm it.</source>
+        <translation>Analisi locale e, su tua richiesta, invio al provider configurato. Prima di ogni invio vedi i dati esatti e la destinazione, e lo confermi.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Repositories</source>
+        <translation>Repository</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Default mode</source>
+        <translation>Modalità predefinita</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Applies to every repository without an exception below.</source>
+        <translation>Vale per ogni repository senza un&apos;eccezione qui sotto.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Exceptions</source>
+        <translation>Eccezioni</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>No repositories yet. Add one from the Home to set its own mode.</source>
+        <translation>Ancora nessun repository. Aggiungine uno dalla Home per impostarne la modalità.</translation>
+    </message>
+    <message>
+        <location line="+41"/>
+        <source>Default</source>
+        <translation>Predefinita</translation>
+    </message>
+</context>
+<context>
     <name>SettingsAppearancePage</name>
     <message>
         <location filename="../ui/qml/views/SettingsAppearancePage.qml" line="+17"/>
@@ -10105,11 +10168,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+4"/>
+        <location line="+57"/>
         <source>Enabled</source>
         <translation>Attivo</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-48"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
@@ -10134,7 +10198,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sfoglia...</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+11"/>
+        <source>AI assistance</source>
+        <translation>Assistenza AI</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Enable AI features</source>
+        <translation>Abilita funzionalità AI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Adds the AI settings and, where useful, actions such as suggesting a commit message. Nothing runs until you ask, and no data is sent without your confirmation. While off, Git Flux does no AI work at all.</source>
+        <translation>Aggiunge le impostazioni AI e, dove servono, azioni come il suggerimento del messaggio di commit. Nulla parte finché non lo chiedi e nessun dato viene inviato senza la tua conferma. Da disattivata, Git Flux non svolge alcuna attività AI.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Select the default clone folder</source>
         <translation>Seleziona la cartella di clonazione predefinita</translation>
     </message>
@@ -10142,7 +10221,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+22"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+27"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -10172,18 +10251,23 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Menu contestuali</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+2"/>
+        <source>AI</source>
+        <translation>AI</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <location line="+12"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+132"/>
+        <location line="+141"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-162"/>
+        <location line="-177"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
