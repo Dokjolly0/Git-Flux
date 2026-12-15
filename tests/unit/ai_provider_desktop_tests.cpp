@@ -9,6 +9,11 @@
 #include "desktop/services/qt_http_transport.hpp"
 #include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
 #include "desktop/viewmodels/ai_provider_viewmodel.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
+#include "desktop/services/local_engine_installer.hpp"
+#include "core/modules/ai/bl/local_engine_catalog.hpp"
+#include "core/modules/ai/ports/local_engine_runner.hpp"
+#include "infrastructure/process/native_external_process_runner.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
@@ -26,7 +31,9 @@
 
 #include <filesystem>
 #include <fstream>
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <thread>
 
 using gf::desktop::AiEvidencePreviewViewModel;
@@ -34,6 +41,7 @@ using gf::desktop::AiProviderViewModel;
 using gf::desktop::QtHttpTransport;
 using gf::desktop::SettingsViewModel;
 using HttpError = gf::ai::bo::HttpError;
+namespace fs = std::filesystem;
 
 namespace
 {
@@ -497,4 +505,240 @@ TEST_CASE("Native providers: key required, provider headers on the wire, staging
     CHECK(vm.sendPhase().isEmpty());
     CHECK(vm.sendError().contains(QStringLiteral("invalid key")));
     CHECK(rig.server.requests.size() == 2);
+}
+
+// --- Task 7.5c: the managed local engine ------------------------------------------------------------------
+
+namespace
+{
+    /// Answers like gf_llm_worker would, after a loaded and two progress events; with `block`, waits for stop.
+    class FakeLocalRunner final : public gf::ai::ports::ILocalEngineRunner
+    {
+    public:
+        std::atomic<int> calls{0};
+        std::atomic<bool> block{false};
+        gf::ai::bo::LocalEngineRequest last;
+        std::mutex mutex;
+        std::string answer = "feat(app): return the answer\n\nReturn 42 from main.";
+
+        std::expected<gf::ai::bo::LocalEngineEvent, gf::ai::bo::ProviderError>
+        run(const gf::ai::ports::LocalEngineRun& run, const gf::ai::ports::LocalEngineProgress& onProgress, std::stop_token stop) override
+        {
+            using Event = gf::ai::bo::LocalEngineEvent;
+            ++calls;
+            {
+                const std::scoped_lock lock(mutex);
+                last = run.request;
+            }
+            onProgress(Event{.kind = Event::Kind::Loaded, .promptTokens = 100});
+            onProgress(Event{.kind = Event::Kind::Progress, .promptTokens = 100, .processed = 50});
+            while (block && !stop.stop_requested()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            if (stop.stop_requested())
+            {
+                return std::unexpected(gf::ai::bo::ProviderError{.kind = gf::ai::bo::ProviderError::Kind::Cancelled, .httpStatus = 0, .detail = {}});
+            }
+            const std::scoped_lock lock(mutex);
+            return Event{.kind = Event::Kind::Done, .text = answer, .code = "stop"};
+        }
+    };
+
+    /// A local engine whose files exist: a custom worker and a sparse file the size of the recommended model.
+    struct LocalRig
+    {
+        SendRig send;
+        fs::path aiRoot = send.dir.path / "ai";
+        gf::infra::process::NativeExternalProcessRunner processRunner;
+        gf::desktop::services::LocalEngineInstaller installer{aiRoot, processRunner};
+        gf::desktop::LocalEngineViewModel engine{send.settings, installer};
+        FakeLocalRunner runner;
+        fs::path worker = send.dir.path / "bin" / "gf_llm_worker";
+
+        LocalRig()
+        {
+            fs::create_directories(worker.parent_path());
+            std::ofstream(worker) << "#!/bin/sh\n";
+            fs::permissions(worker, fs::perms::owner_all);
+        }
+
+        void installModel() const
+        {
+            const auto model = gf::ai::bl::LocalEngineCatalog::recommendedModel();
+            const fs::path file = aiRoot / "models" / model.id / model.fileName;
+            fs::create_directories(file.parent_path());
+            std::ofstream(file).close();
+            fs::resize_file(file, model.artifact.bytes); // sparse
+        }
+    };
+} // namespace
+
+TEST_CASE("Local engine settings: a custom worker must be an absolute executable file", "[viewmodel][ai][local]")
+{
+    LocalRig rig;
+    auto& settings = rig.send.settings;
+    QSignalSpy changed(&settings, &gf::desktop::SettingsViewModel::aiLocalChanged);
+
+    CHECK_FALSE(settings.setAiLocalWorkerPath(QStringLiteral("gf_llm_worker")).isEmpty());
+    CHECK_FALSE(settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.send.dir.path / "missing")).isEmpty());
+    CHECK_FALSE(settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.send.dir.path)).isEmpty()); // a folder
+#ifndef _WIN32
+    const fs::path plain = rig.send.dir.path / "plain";
+    std::ofstream(plain) << "x";
+    fs::permissions(plain, fs::perms::owner_read | fs::perms::owner_write);
+    CHECK(settings.setAiLocalWorkerPath(gf::desktop::pathToQString(plain)) == QStringLiteral("This file is not executable."));
+#endif
+    CHECK(changed.isEmpty());
+    CHECK(settings.aiLocalWorkerPath().isEmpty());
+
+    // A file:// URL from the dialog is accepted and stored as a path
+    const QString url = QUrl::fromLocalFile(gf::desktop::pathToQString(rig.worker)).toString();
+    CHECK(settings.setAiLocalWorkerPath(url).isEmpty());
+    CHECK(settings.aiLocalWorkerPath() == gf::desktop::pathToQString(rig.worker));
+    CHECK(rig.send.service.loadAll()->aiLocal.workerPath == gf::core::pathToUtf8(rig.worker));
+    CHECK(changed.size() == 1);
+
+    CHECK(settings.setAiLocalWorkerPath({}).isEmpty());
+    CHECK(rig.send.service.loadAll()->aiLocal.workerPath.empty());
+
+    CHECK_FALSE(settings.setAiLocalModel(QStringLiteral("../../etc")));
+    CHECK(settings.setAiLocalModel(QStringLiteral("qwen3-1.7b-q8_0")));
+    CHECK(rig.send.service.loadAll()->aiLocal.modelId == "qwen3-1.7b-q8_0");
+    CHECK(settings.setAiLocalModel({}));
+    CHECK(rig.send.service.loadAll()->aiLocal.modelId.empty());
+}
+
+TEST_CASE("Local engine view model reports worker and model from disk", "[viewmodel][ai][local]")
+{
+    LocalRig rig;
+    auto& engine = rig.engine;
+    const auto model = gf::ai::bl::LocalEngineCatalog::recommendedModel();
+    CHECK(engine.workerState() == QStringLiteral("missing"));
+    CHECK(engine.modelState() == QStringLiteral("missing"));
+    CHECK(engine.modelName().startsWith(QString::fromStdString(model.displayName)));
+    CHECK(engine.modelBytes() == static_cast<qint64>(model.artifact.bytes));
+    CHECK_FALSE(engine.ready());
+    CHECK_FALSE(engine.setup().has_value());
+
+    // No worker is published yet (task 7.5d): installing says so and downloads nothing
+    if (!engine.managedWorkerAvailable())
+    {
+        CHECK_FALSE(engine.installWorker());
+        CHECK_FALSE(engine.error().isEmpty());
+        CHECK(engine.installing().isEmpty());
+    }
+
+    // An interrupted download is reported, and removed with the model
+    const fs::path partial = rig.aiRoot / "models" / ".partial" / (model.artifact.sha256 + ".part");
+    fs::create_directories(partial.parent_path());
+    std::ofstream(partial) << "0123456789";
+    CHECK(engine.modelState() == QStringLiteral("partial"));
+    CHECK(engine.partialBytes() == 10);
+    CHECK(engine.removeModel());
+    CHECK(engine.modelState() == QStringLiteral("missing"));
+
+    QSignalSpy changed(&engine, &gf::desktop::LocalEngineViewModel::changed);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    CHECK(changed.size() == 1); // follows the settings
+    CHECK(engine.workerState() == QStringLiteral("custom"));
+    CHECK(engine.workerPath() == gf::desktop::pathToQString(rig.worker));
+    rig.installModel();
+    engine.refresh();
+    CHECK(engine.modelState() == QStringLiteral("installed"));
+    REQUIRE(engine.ready());
+    CHECK(engine.setup()->worker == rig.worker);
+    CHECK(engine.setup()->model.id == model.id);
+
+    // A custom worker that disappears is not ready, and the managed one is not used in its place
+    fs::remove(rig.worker);
+    CHECK_FALSE(engine.ready());
+
+    // With AI off nothing is downloaded
+    CHECK(engine.removeModel());
+    rig.send.settings.setAiEnabled(false);
+    CHECK_FALSE(engine.installModel());
+    CHECK_FALSE(engine.installWorker());
+    CHECK(engine.installing().isEmpty());
+}
+
+TEST_CASE("Generate locally: no confirmation, allowed in Local only, cancellable", "[viewmodel][ai][local]")
+{
+    LocalRig rig;
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    REQUIRE(vm.hasPack());
+    CHECK_FALSE(vm.localReady()); // not connected
+    CHECK_FALSE(vm.canGenerateLocally());
+    CHECK_FALSE(vm.generateLocally());
+
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    CHECK_FALSE(vm.localReady()); // nothing installed
+    CHECK_FALSE(vm.generateLocally());
+    CHECK(vm.sendError().contains(QStringLiteral("Settings > AI")));
+
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+    CHECK(vm.localReady());
+
+    // Local only: the provider is not offered, the local engine is
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
+    CHECK_FALSE(vm.canSend());
+    CHECK_FALSE(vm.canGenerateLocally()); // the secret check no longer applies: the preview is built again
+    vm.refresh();
+    REQUIRE(idle(vm));
+    REQUIRE(vm.canGenerateLocally());
+    vm.setNote(QStringLiteral("Users asked for the answer"));
+    REQUIRE(vm.generateLocally());
+    CHECK(vm.sendPhase() == QStringLiteral("generating"));
+    CHECK(vm.generatingLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("proposal"));
+    CHECK(vm.proposalSubject() == QStringLiteral("feat(app): return the answer"));
+    CHECK(vm.proposalBody() == QStringLiteral("Return 42 from main."));
+    CHECK(rig.runner.calls == 1);
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        CHECK(rig.runner.last.user.find("return 42;") != std::string::npos);
+        CHECK(rig.runner.last.user.find("Users asked for the answer") != std::string::npos);
+        CHECK_FALSE(rig.runner.last.grammar.empty());
+    }
+    CHECK(rig.send.server.requests.isEmpty()); // nothing reached the provider
+
+    // Regenerate stays local; a blocked run reports its stage and stops on cancel
+    rig.runner.block = true;
+    REQUIRE(vm.regenerate());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.localStage() == QStringLiteral("reading"); }, 5000));
+    CHECK(vm.localProgress() == 0.5);
+    // A settings change that keeps local inference allowed does not stop it
+    rig.send.settings.setAiDefaultRepositoryMode(QStringLiteral("local_only"));
+    QTest::qWait(50);
+    CHECK(vm.sendPhase() == QStringLiteral("generating"));
+    vm.cancelSend();
+    CHECK(vm.sendPhase() == QStringLiteral("proposal")); // the previous proposal stays
+    CHECK(vm.localStage().isEmpty());
+    CHECK(rig.runner.calls == 2);
+    rig.runner.block = false;
+
+    // Another repository: the running worker is stopped
+    rig.runner.block = true;
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.localStage() == QStringLiteral("reading"); }, 5000));
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("other")));
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK_FALSE(vm.generatingLocally());
+    REQUIRE(idle(vm));
+    rig.runner.block = false;
+
+    // Disabled: the dialog closes, a running generation stops
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("other"), QStringLiteral("local_only")));
+    vm.refresh();
+    REQUIRE(idle(vm));
+    rig.runner.block = true;
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.localStage() == QStringLiteral("reading"); }, 5000));
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("other"), QStringLiteral("disabled")));
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK_FALSE(vm.canGenerateLocally());
+    rig.runner.block = false;
 }

@@ -88,6 +88,7 @@ namespace gf::desktop
         m_codeSearchVm.reset();
         m_changelogVm.reset();
         m_aiEvidenceVm.reset();
+        m_localEngineVm.reset();
         m_aiProviderVm.reset();
         m_secretScanVm.reset();
         m_codeStatsVm.reset();
@@ -305,6 +306,14 @@ namespace gf::desktop
         m_aiEvidenceVm = std::make_unique<AiEvidencePreviewViewModel>(*m_gitExecutor, *m_settingsVm, m_secretScanService.get(),
                                                                       m_aiTransport.get(), m_cryptoVault.get());
         m_aiProviderVm = std::make_unique<AiProviderViewModel>(*m_settingsVm, *m_cryptoVault, *m_aiTransport);
+        // Next to plugins/: <appdata>/ai/{engine,models}
+        const std::filesystem::path aiRoot = (m_dbPath == ":memory:" || m_dbPath.parent_path().empty())
+            ? (std::filesystem::temp_directory_path() / "git-flux-ai-test")
+            : (m_dbPath.parent_path() / "ai");
+        m_localEngineInstaller = std::make_unique<services::LocalEngineInstaller>(aiRoot, *m_externalProcessRunner);
+        m_localEngineRunner = std::make_unique<services::QtLocalEngineRunner>();
+        m_localEngineVm = std::make_unique<LocalEngineViewModel>(*m_settingsVm, *m_localEngineInstaller);
+        m_aiEvidenceVm->setLocalEngine(m_localEngineVm.get(), m_localEngineRunner.get());
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
         m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
@@ -426,6 +435,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
         rootCtx->setContextProperty(QStringLiteral("aiEvidenceVm"), m_aiEvidenceVm.get());
         rootCtx->setContextProperty(QStringLiteral("aiProviderVm"), m_aiProviderVm.get());
+        rootCtx->setContextProperty(QStringLiteral("localEngineVm"), m_localEngineVm.get());
         rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());
         rootCtx->setContextProperty(QStringLiteral("codeSearchVm"), m_codeSearchVm.get());
         rootCtx->setContextProperty(QStringLiteral("historyRewriteVm"), m_historyRewriteVm.get());

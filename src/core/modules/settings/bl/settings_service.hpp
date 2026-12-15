@@ -117,6 +117,11 @@ namespace gf::settings::bl
         setAiProviderKey(std::string_view encryptedKey, std::string_view destination) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> removeAiProviderKey() const;
 
+        /// Managed local engine: an empty worker path means the managed worker, an empty model id the
+        /// recommended model. Stored as given; the desktop checks the path when it is chosen and at every use.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalWorkerPath(std::string_view workerPath) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalModel(std::string_view modelId) const;
+
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;
         [[nodiscard]] std::expected<void, SettingsServiceError> markLegacyImportDone() const;

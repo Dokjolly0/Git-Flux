@@ -47,6 +47,8 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `ai.provider.model` | model id as the endpoint expects it (Gemini: `[A-Za-z0-9._-]` only, it goes in the URL path) | empty | AI > Provider |
 | `ai.provider.key` | `v1:<ciphertext>:<salt>:<iv>:<tag>` (CryptoVault, hex) | absent | AI > Provider. Never plain text |
 | `ai.provider.key_destination` | base URL the key was saved for | absent | internal: a key is used only for this URL, and saving another URL removes it |
+| `ai.local.worker_path` | absolute path of a `gf_llm_worker` the user chose (checked: regular, executable file) | absent (managed worker) | AI > Local engine |
+| `ai.local.model` | model id of `LocalEngineCatalog` (unknown ids read as the recommended model) | absent (recommended model) | AI > Local engine |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
 | `plugins.<plugin id>.*` | per-plugin enabled flag, binary resolution mode, managed/custom paths and options | absent (disabled) | Plugins (see `docs/plugins.md`) |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |

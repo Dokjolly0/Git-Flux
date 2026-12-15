@@ -605,6 +605,37 @@ ripresa dopo interruzione, server che ignora il Range, redirect con Range, offse
 troncato, byte in eccesso, spazio insufficiente, host fuori elenco anche dopo un redirect, annullamento,
 pacchetti con cartelle, link o senza worker, sostituzione e rimozione delle versioni.
 
+### Stato di 7.5c
+
+- **Impostazioni → AI → Motore locale.** Stato del motore e del modello letto dal disco, con nome,
+  dimensione del download, memoria di picco e licenza. **Scarica modello** mostra l'avanzamento in byte, poi la
+  verifica, e si può annullare; un download interrotto resta come parziale e il pulsante diventa **Riprendi
+  download**. **Installa motore** compare solo quando il catalogo ha un pacchetto per la piattaforma, quindi da
+  7.5d. Fino ad allora, e per chi compila da sé, **Scegli file...** accetta un `gf_llm_worker` locale: percorso
+  assoluto di un file regolare ed eseguibile, salvato in `ai.local.worker_path`. **Usa quello gestito** torna al
+  worker installato. Il modello scelto è in `ai.local.model`; vuoto significa il modello raccomandato.
+  Spegnere l'AI ferma un download in corso (il parziale resta) e, con l'AI spenta, non se ne avvia nessuno.
+- **Anteprima.** Accanto a **Genera messaggio...** c'è **Genera in locale**. Non ha il passo di conferma perché
+  non si invia nulla, ed è attivo anche nei repository **Solo locale**. Durante la generazione la finestra
+  mostra le fasi (avvio, lettura delle modifiche con la percentuale, scrittura del messaggio) e il pulsante
+  **Annulla**. La proposta è la stessa del provider remoto: **Usa titolo**, **Usa messaggio** e
+  **Rigenera**, che resta in locale.
+- **Esecuzione.** `LocalCommitGenerator` costruisce prompt e grammatica come il provider remoto
+  (`CommitPromptBuilder`, `commitGrammar` dello stile del repository) e chiede `AiCapability::LocalInference`.
+  `QtLocalEngineRunner` avvia un processo per richiesta, con ambiente minimo, e lo termina su annullamento,
+  timeout di 10 minuti, cambio di repository o passaggio a **Disabilitato**. Un cambio di preferenze che lascia
+  permessa l'inferenza locale non interrompe la generazione.
+- **Errori.** Worker mancante o che non parte, modello mancante, contesto superato, richiesta rifiutata, timeout,
+  processo terminato senza risposta: ognuno ha un messaggio proprio, tradotto, che indica cosa fare.
+  `finish: length` diventa "risposta troncata" come per i provider.
+
+Verifiche: `tests/unit/ai_local_engine_unit_tests.cpp` (generatore con un runner finto: richiesta completa,
+permessi, file mancanti, annullamento, risposte troncate o vuote),
+`tests/unit/ai_local_runner_desktop_tests.cpp` (worker finti e, con `GF_LLM_TEST_WORKER` e
+`GF_LLM_TEST_MODEL`, il worker vero), `tests/unit/ai_provider_desktop_tests.cpp` (impostazioni, stato del
+motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di repository, **Disabilitato**),
+`tests/unit/settings_qml_unit_tests.cpp` e `tests/unit/ai_evidence_preview_viewmodel_tests.cpp` (QML).
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

@@ -4,6 +4,7 @@
 #include "core/modules/ai/bl/commit_message_generator.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
+#include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
@@ -12,6 +13,7 @@
 #include "desktop/services/ai_provider_messages.hpp"
 #include "desktop/services/ai_secret_codec.hpp"
 #include "desktop/services/qt_path.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "infrastructure/security/crypto_vault.hpp"
 
@@ -299,11 +301,17 @@ namespace gf::desktop
             close();
             return;
         }
-        // Local only now: a request on its way is stopped and an approval is void
+        // Local only now: a request on its way is stopped and an approval is void. A local generation goes on
+        // while the repository allows local inference.
         if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)))
         {
-            if (m_sendPhase == QStringLiteral("generating")) cancelSend();
+            if (m_sendPhase == QStringLiteral("generating") && !m_local) cancelSend();
             invalidateApproval();
+        }
+        if (m_local && m_sendPhase == QStringLiteral("generating")
+            && !allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)))
+        {
+            cancelSend();
         }
         emit sendStateChanged();
         // Local only <-> Send with confirmation: the secret check applies or not; build again on request
@@ -598,6 +606,7 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::regenerate()
     {
+        if (m_local && m_sendPhase != QStringLiteral("generating")) return generateLocally();
         if (m_approvedKey.empty() || m_sendPhase == QStringLiteral("generating")) return false;
         auto prepared = ai::bl::CommitMessageGenerator::prepare(generationInput());
         if (!prepared)
@@ -621,6 +630,8 @@ namespace gf::desktop
     void AiEvidencePreviewViewModel::startGeneration(const std::string& approvalKey)
     {
         stopSendWorker();
+        m_local = false;
+        m_localStage.clear();
         m_approvedKey = approvalKey;
         m_sendPhase = QStringLiteral("generating");
         m_sendError.clear();
@@ -647,29 +658,136 @@ namespace gf::desktop
             }
             QMetaObject::invokeMethod(
                 self,
-                [self, generation, keyError, result = std::move(result)]()
+                [self, generation, keyError, result = std::move(result)]() mutable
                 {
                     if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
-                    if (!keyError.isEmpty())
-                    {
-                        self->m_sendPhase.clear();
-                        self->m_sendError = keyError;
-                    }
-                    else if (result)
-                    {
-                        self->m_proposalSubject = QString::fromStdString(result->subject);
-                        self->m_proposalBody = QString::fromStdString(result->body);
-                        self->m_sendPhase = QStringLiteral("proposal");
-                    }
-                    else
-                    {
-                        self->m_sendPhase = self->m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
-                        self->m_sendError = aiProviderErrorText(result.error());
-                    }
-                    emit self->sendStateChanged();
+                    self->finishGeneration(std::move(result), keyError);
                 },
                 Qt::QueuedConnection);
         });
+    }
+
+    void AiEvidencePreviewViewModel::finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result,
+                                                      const QString& keyError)
+    {
+        m_localStage.clear();
+        if (!keyError.isEmpty())
+        {
+            m_sendPhase.clear();
+            m_sendError = keyError;
+        }
+        else if (result)
+        {
+            m_proposalSubject = QString::fromStdString(result->subject);
+            m_proposalBody = QString::fromStdString(result->body);
+            m_sendPhase = QStringLiteral("proposal");
+        }
+        else
+        {
+            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+            m_sendError = aiProviderErrorText(result.error());
+        }
+        emit sendStateChanged();
+    }
+
+    // --- Local generation (task 7.5c) -----------------------------------------------------------------------
+
+    void AiEvidencePreviewViewModel::setLocalEngine(LocalEngineViewModel* engine, ai::ports::ILocalEngineRunner* runner)
+    {
+        if (m_localEngine) disconnect(m_localEngine, nullptr, this, nullptr);
+        m_localEngine = engine;
+        m_localRunner = runner;
+        if (m_localEngine) connect(m_localEngine, &LocalEngineViewModel::changed, this, &AiEvidencePreviewViewModel::sendStateChanged);
+        emit sendStateChanged();
+    }
+
+    bool AiEvidencePreviewViewModel::localReady() const
+    {
+        return m_localEngine != nullptr && m_localRunner != nullptr && m_localEngine->ready();
+    }
+
+    bool AiEvidencePreviewViewModel::canGenerateLocally() const
+    {
+        return m_pack.has_value() && !m_stale && !m_isBuilding && localReady()
+            && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference));
+    }
+
+    bool AiEvidencePreviewViewModel::generateLocally()
+    {
+        if (m_sendPhase == QStringLiteral("generating")) return false;
+        m_sendError.clear();
+        if (!m_pack || m_isBuilding || m_stale)
+        {
+            m_sendError = m_stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet.");
+            emit sendStateChanged();
+            return false;
+        }
+        const auto setup = (m_localEngine && m_localRunner) ? m_localEngine->setup() : std::nullopt;
+        if (!setup)
+        {
+            m_sendError = tr("The local engine is not installed. Install it in Settings > AI.");
+            emit sendStateChanged();
+            return false;
+        }
+        ai::bl::LocalGenerationInput input;
+        input.preferences = m_settings.aiPreferences();
+        input.repositoryId = m_repositoryId.toStdString();
+        input.pack = *m_pack;
+        input.style = m_style;
+        input.note = m_note.trimmed().toStdString();
+        input.language = m_language.toStdString();
+        input.worker = setup->worker;
+        input.modelPath = setup->modelPath;
+        input.model = setup->model;
+        if (const auto request = ai::bl::LocalCommitGenerator::prepare(input); !request)
+        {
+            m_sendError = aiProviderErrorText(request.error());
+            emit sendStateChanged();
+            return false;
+        }
+
+        stopSendWorker();
+        m_prepared.reset();
+        m_approvedKey.clear();
+        m_local = true;
+        m_localStage = QStringLiteral("loading");
+        m_localProgress = 0.0;
+        m_sendPhase = QStringLiteral("generating");
+        emit sendStateChanged();
+
+        const std::uint64_t generation = m_sendGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
+        QPointer<AiEvidencePreviewViewModel> self(this);
+        auto* runner = m_localRunner;
+        m_sendWorker = std::jthread([self, runner, input = std::move(input), generation](const std::stop_token stop)
+        {
+            const auto onProgress = [self, generation](const ai::bo::LocalEngineEvent& event)
+            {
+                const bool reading = event.kind == ai::bo::LocalEngineEvent::Kind::Loaded
+                    || event.processed < event.promptTokens;
+                const double share = event.promptTokens > 0
+                    ? static_cast<double>(event.processed) / static_cast<double>(event.promptTokens) : 0.0;
+                QMetaObject::invokeMethod(
+                    self,
+                    [self, generation, reading, share]()
+                    {
+                        if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
+                        self->m_localStage = reading ? QStringLiteral("reading") : QStringLiteral("writing");
+                        self->m_localProgress = share;
+                        emit self->sendStateChanged();
+                    },
+                    Qt::QueuedConnection);
+            };
+            auto result = ai::bl::LocalCommitGenerator(*runner).generate(input, onProgress, stop);
+            QMetaObject::invokeMethod(
+                self,
+                [self, generation, result = std::move(result)]() mutable
+                {
+                    if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
+                    self->finishGeneration(std::move(result), {});
+                },
+                Qt::QueuedConnection);
+        });
+        return true;
     }
 
     void AiEvidencePreviewViewModel::cancelSend()
@@ -677,6 +795,7 @@ namespace gf::desktop
         if (m_sendPhase == QStringLiteral("generating"))
         {
             stopSendWorker();
+            m_localStage.clear();
             m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
         }
         else if (m_sendPhase == QStringLiteral("confirm"))
@@ -731,6 +850,8 @@ namespace gf::desktop
         m_sendError.clear();
         m_proposalSubject.clear();
         m_proposalBody.clear();
+        m_local = false;
+        m_localStage.clear();
         emit sendStateChanged();
     }
 } // namespace gf::desktop

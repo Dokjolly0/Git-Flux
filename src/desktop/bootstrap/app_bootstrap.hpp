@@ -55,6 +55,9 @@
 #include "desktop/services/qt_http_transport.hpp"
 #include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
 #include "desktop/viewmodels/ai_provider_viewmodel.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
+#include "desktop/services/local_engine_installer.hpp"
+#include "desktop/services/qt_local_engine_runner.hpp"
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/viewmodels/session_layout_viewmodel.hpp"
@@ -97,6 +100,7 @@ namespace gf::desktop
         [[nodiscard]] ThemeManager& themeManager() noexcept;
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
         [[nodiscard]] TerminalSessionViewModel& terminalViewModel() noexcept;
+        [[nodiscard]] LocalEngineViewModel& localEngineViewModel() noexcept { return *m_localEngineVm; }
         [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
         [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
         [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;
@@ -199,6 +203,10 @@ namespace gf::desktop
         std::unique_ptr<SecretScanViewModel> m_secretScanVm;
         std::unique_ptr<AiEvidencePreviewViewModel> m_aiEvidenceVm;
         std::unique_ptr<AiProviderViewModel> m_aiProviderVm;
+        // Managed local engine (task 7.5c): installs only on request, runs one worker per generation
+        std::unique_ptr<services::LocalEngineInstaller> m_localEngineInstaller;
+        std::unique_ptr<services::QtLocalEngineRunner> m_localEngineRunner;
+        std::unique_ptr<LocalEngineViewModel> m_localEngineVm;
         std::unique_ptr<ChangelogViewModel> m_changelogVm;
         std::unique_ptr<CodeSearchViewModel> m_codeSearchVm;
         std::unique_ptr<HistoryRewriteViewModel> m_historyRewriteVm;

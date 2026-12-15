@@ -275,6 +275,30 @@ Dialog {
                     }
                 }
 
+                // Managed local engine (task 7.5c): no confirmation, nothing leaves this computer
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: !root.previewVm ? ""
+                            : root.previewVm.localReady ? qsTr("Local engine: runs on this computer, nothing is sent.")
+                            : qsTr("Local engine not installed: install it in Settings > AI.")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                    FluxActionButton {
+                        objectName: "aiGenerateLocalButton"
+                        text: qsTr("Generate locally")
+                        iconName: "lightbulb"
+                        enabled: root.previewVm && root.previewVm.canGenerateLocally
+                        Layout.preferredHeight: 30
+                        fontPixelSize: 11
+                        onClicked: root.previewVm.generateLocally()
+                    }
+                }
+
                 Text {
                     objectName: "aiSendError"
                     Layout.fillWidth: true
@@ -364,10 +388,38 @@ Dialog {
             spacing: 10
             Item { Layout.fillHeight: true }
             Text {
+                objectName: "aiGeneratingText"
                 Layout.alignment: Qt.AlignHCenter
-                text: root.previewVm ? qsTr("Waiting for %1...").arg(root.previewVm.destinationText) : ""
+                text: {
+                    if (!root.previewVm) return "";
+                    if (!root.previewVm.generatingLocally) return qsTr("Waiting for %1...").arg(root.previewVm.destinationText);
+                    switch (root.previewVm.localStage) {
+                    case "reading": return qsTr("Reading the changes... %1%").arg(Math.round(root.previewVm.localProgress * 100));
+                    case "writing": return qsTr("Writing the message...");
+                    default: return qsTr("Starting the local engine...");
+                    }
+                }
                 color: root.theme.textSecondary
                 font.pixelSize: 12
+            }
+            ProgressBar {
+                objectName: "aiLocalGenerationProgress"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 240
+                implicitHeight: 6
+                visible: root.previewVm && root.previewVm.generatingLocally
+                indeterminate: !root.previewVm || root.previewVm.localStage !== "reading"
+                value: root.previewVm ? root.previewVm.localProgress : 0
+            }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: 420
+                visible: root.previewVm && root.previewVm.generatingLocally
+                text: qsTr("On the processor this can take about a minute for many changes.")
+                color: root.theme.textMuted
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
             }
             FluxActionButton {
                 objectName: "aiCancelGeneration"
@@ -479,7 +531,8 @@ Dialog {
                     text: qsTr("Regenerate")
                     iconName: "refresh"
                     Layout.preferredHeight: 32
-                    enabled: root.previewVm && root.previewVm.canSend
+                    enabled: root.previewVm && (root.previewVm.generatingLocally ? root.previewVm.canGenerateLocally
+                                                                                  : root.previewVm.canSend)
                     onClicked: root.previewVm.regenerate()
                 }
                 Item { Layout.fillWidth: true }

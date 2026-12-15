@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
@@ -11,6 +12,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <expected>
 #include <memory>
 #include <string>
 #include <optional>
@@ -30,6 +32,7 @@ namespace gf::plugins::bl
 namespace gf::ai::ports
 {
     class IHttpTransport;
+    class ILocalEngineRunner;
 }
 
 namespace gf::ai::bl
@@ -46,6 +49,7 @@ namespace gf::infra::security
 namespace gf::desktop
 {
     class SettingsViewModel;
+    class LocalEngineViewModel;
 
     /// Preview of what an AI commit action would read (task 7.2c), without any model: the evidence pack of the
     /// staged changes, its coverage, the files left out, the commit style and the secret check.
@@ -126,6 +130,19 @@ namespace gf::desktop
         Q_PROPERTY(QString draftSubject READ draftSubject NOTIFY sendStateChanged)
         Q_PROPERTY(QString draftBody READ draftBody NOTIFY sendStateChanged)
 
+        // Generation with the managed local engine (task 7.5c): nothing leaves the device, so there is no
+        // confirmation step and Local only repositories may use it. Same phases: "generating", then "proposal".
+        /// Worker and model are installed.
+        Q_PROPERTY(bool localReady READ localReady NOTIFY sendStateChanged)
+        /// A local generation may start now: a fresh pack, the repository allows local inference, localReady.
+        Q_PROPERTY(bool canGenerateLocally READ canGenerateLocally NOTIFY sendStateChanged)
+        /// The running or last generation was local.
+        Q_PROPERTY(bool generatingLocally READ generatingLocally NOTIFY sendStateChanged)
+        /// While generating locally: "loading", "reading" (the prompt), "writing" (the answer).
+        Q_PROPERTY(QString localStage READ localStage NOTIFY sendStateChanged)
+        /// Share of the prompt read, 0..1.
+        Q_PROPERTY(double localProgress READ localProgress NOTIFY sendStateChanged)
+
     public:
         /// `scanner` may be null (no Gitleaks support). Without `transport` (and `vault` for a stored key) the
         /// preview works but nothing can be sent.
@@ -179,6 +196,14 @@ namespace gf::desktop
         [[nodiscard]] QString proposalBody() const { return m_proposalBody; }
         [[nodiscard]] QString draftSubject() const { return m_draftSubject; }
         [[nodiscard]] QString draftBody() const { return m_draftBody; }
+        [[nodiscard]] bool localReady() const;
+        [[nodiscard]] bool canGenerateLocally() const;
+        [[nodiscard]] bool generatingLocally() const noexcept { return m_local; }
+        [[nodiscard]] QString localStage() const { return m_localStage; }
+        [[nodiscard]] double localProgress() const noexcept { return m_localProgress; }
+
+        /// Connects the managed local engine; both may stay null (no local generation).
+        void setLocalEngine(LocalEngineViewModel* engine, ai::ports::ILocalEngineRunner* runner);
 
         /// Whether AI analysis is allowed for `repositoryId` (AI on and the repository not Disabled).
         Q_INVOKABLE bool isAvailableFor(const QString& repositoryId) const;
@@ -206,6 +231,8 @@ namespace gf::desktop
         Q_INVOKABLE bool confirmSend();
         /// Asks again with the approved content; if anything changed it goes back to "confirm".
         Q_INVOKABLE bool regenerate();
+        /// Generates with the local engine; false (sendError says why) when it cannot start now.
+        Q_INVOKABLE bool generateLocally();
         /// Stops a running request, or leaves the confirmation: back to the preview, draft untouched.
         Q_INVOKABLE void cancelSend();
         Q_INVOKABLE void discardProposal();
@@ -230,6 +257,7 @@ namespace gf::desktop
         [[nodiscard]] bool allowedNow(int capability) const;
         [[nodiscard]] ai::bl::GenerationInput generationInput() const;
         void startGeneration(const std::string& approvalKey);
+        void finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result, const QString& keyError);
         void stopSendWorker();
         void resetSend();
         /// Content, destination or permissions changed: an approval waiting for confirmation is void.
@@ -270,5 +298,11 @@ namespace gf::desktop
         QString m_draftBody;
         std::atomic<std::uint64_t> m_sendGeneration{0};
         std::jthread m_sendWorker;
+
+        LocalEngineViewModel* m_localEngine = nullptr;
+        ai::ports::ILocalEngineRunner* m_localRunner = nullptr;
+        bool m_local = false;
+        QString m_localStage;
+        double m_localProgress = 0.0;
     };
 } // namespace gf::desktop

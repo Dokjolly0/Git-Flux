@@ -2,11 +2,16 @@
 
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
+#include "core/modules/ai/bl/local_engine_catalog.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 
 #include <QVariantMap>
+#include <QUrl>
+
+#include <filesystem>
 
 namespace gf::desktop
 {
@@ -507,6 +512,46 @@ namespace gf::desktop
         m_settings.aiProvider.model = name;
         emit aiProviderChanged();
         return {};
+    }
+
+    QString SettingsViewModel::setAiLocalWorkerPath(const QString& pathOrUrl)
+    {
+        QString text = pathOrUrl.trimmed();
+        if (text.startsWith(QStringLiteral("file:"))) text = QUrl(text).toLocalFile();
+        std::string path;
+        if (!text.isEmpty())
+        {
+            const auto file = gf::core::utf8ToPath(text.toStdString());
+            std::error_code ec;
+            if (!file.is_absolute() || !std::filesystem::is_regular_file(file, ec))
+            {
+                return tr("Choose the gf_llm_worker executable file.");
+            }
+#ifndef _WIN32
+            const auto perms = std::filesystem::status(file, ec).permissions();
+            if ((perms & std::filesystem::perms::owner_exec) == std::filesystem::perms::none)
+            {
+                return tr("This file is not executable.");
+            }
+#endif
+            path = gf::core::pathToUtf8(file);
+        }
+        if (path == m_settings.aiLocal.workerPath) return {};
+        if (!report(m_service.setAiLocalWorkerPath(path))) return m_lastError;
+        m_settings.aiLocal.workerPath = path;
+        emit aiLocalChanged();
+        return {};
+    }
+
+    bool SettingsViewModel::setAiLocalModel(const QString& modelId)
+    {
+        const std::string id = modelId.trimmed().toStdString();
+        if (!id.empty() && !gf::ai::bl::LocalEngineCatalog::findModel(id)) return false;
+        if (id == m_settings.aiLocal.modelId) return true;
+        if (!report(m_service.setAiLocalModel(id))) return false;
+        m_settings.aiLocal.modelId = id;
+        emit aiLocalChanged();
+        return true;
     }
 
     bool SettingsViewModel::setAiProviderEncryptedKey(const std::string& encoded)

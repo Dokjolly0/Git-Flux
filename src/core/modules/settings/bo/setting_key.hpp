@@ -51,6 +51,9 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kAiProviderModel = "ai.provider.model";
     inline constexpr std::string_view kAiProviderKey = "ai.provider.key";
     inline constexpr std::string_view kAiProviderKeyDestination = "ai.provider.key_destination";
+    // Managed local engine (task 7.5c): a custom gf_llm_worker path and the chosen model id
+    inline constexpr std::string_view kAiLocalWorkerPath = "ai.local.worker_path";
+    inline constexpr std::string_view kAiLocalModel = "ai.local.model";
 
     // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their

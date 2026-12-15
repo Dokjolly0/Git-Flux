@@ -309,6 +309,14 @@ Window { width: 900; height: 700; visible: true
     REQUIRE(coverage != nullptr);
     CHECK(coverage->property("text").toString() == QStringLiteral("1 file staged, 1 with excerpts, 0 metadata only"));
 
+    // No local engine connected: the local button is there and disabled (task 7.5c)
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(quickWindow != nullptr);
+    auto* localButton = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiGenerateLocalButton"));
+    REQUIRE(localButton != nullptr);
+    CHECK(localButton->isVisible());
+    CHECK_FALSE(localButton->isEnabled());
+
     rig.settings.setAiEnabled(false);
     CHECK(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));
     CHECK_FALSE(vm.hasPack());

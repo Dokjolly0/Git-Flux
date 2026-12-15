@@ -193,6 +193,7 @@ ApplicationWindow {
         settingsVm: appWindow.settingsVmRef
         pluginsVm: appWindow.pluginsVmRef
         aiProviderVm: (typeof aiProviderVm !== "undefined") ? aiProviderVm : null
+        localEngineVm: (typeof localEngineVm !== "undefined") ? localEngineVm : null
         repositoriesModel: (typeof homeHubVm !== "undefined") ? homeHubVm.repositories : null
     }
 

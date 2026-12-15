@@ -119,6 +119,9 @@ namespace gf::desktop
         Q_PROPERTY(QString aiProviderBaseUrl READ aiProviderBaseUrl NOTIFY aiProviderChanged)
         Q_PROPERTY(QString aiProviderModel READ aiProviderModel NOTIFY aiProviderChanged)
         Q_PROPERTY(bool aiProviderHasKey READ aiProviderHasKey NOTIFY aiProviderChanged)
+        /// Managed local engine (task 7.5c): a custom gf_llm_worker ("" for the managed one) and the model id.
+        Q_PROPERTY(QString aiLocalWorkerPath READ aiLocalWorkerPath NOTIFY aiLocalChanged)
+        Q_PROPERTY(QString aiLocalModel READ aiLocalModel NOTIFY aiLocalChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -179,6 +182,9 @@ namespace gf::desktop
         [[nodiscard]] QString aiProviderBaseUrl() const { return QString::fromStdString(m_settings.aiProvider.baseUrl); }
         [[nodiscard]] QString aiProviderModel() const { return QString::fromStdString(m_settings.aiProvider.model); }
         [[nodiscard]] bool aiProviderHasKey() const noexcept { return m_settings.aiProvider.hasKey(); }
+        [[nodiscard]] const gf::ai::bo::LocalEngineSettings& aiLocal() const noexcept { return m_settings.aiLocal; }
+        [[nodiscard]] QString aiLocalWorkerPath() const { return QString::fromStdString(m_settings.aiLocal.workerPath); }
+        [[nodiscard]] QString aiLocalModel() const { return QString::fromStdString(m_settings.aiLocal.modelId); }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
         /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
@@ -242,6 +248,11 @@ namespace gf::desktop
         /// reason. A key saved for another URL is removed.
         /// Empty `kindId` keeps the current kind. Returns "" or the message to show.
         Q_INVOKABLE QString setAiProviderEndpoint(const QString& baseUrl, const QString& model, const QString& kindId = {});
+        /// A custom worker: an absolute path or file:// URL to an existing regular file (executable on POSIX), or
+        /// "" for the managed worker. Returns an error text, empty on success.
+        Q_INVOKABLE QString setAiLocalWorkerPath(const QString& pathOrUrl);
+        /// A model id of the catalog, or "" for the recommended one.
+        Q_INVOKABLE bool setAiLocalModel(const QString& modelId);
         /// Base URL proposed for a provider kind ("" for the compatible protocol).
         Q_INVOKABLE QString aiProviderDefaultBaseUrl(const QString& kindId) const
         {
@@ -276,6 +287,7 @@ namespace gf::desktop
         void aiEnabledChanged(bool enabled);
         void aiPreferencesChanged();
         void aiProviderChanged();
+        void aiLocalChanged();
         void lastErrorChanged(const QString& message);
 
     private:

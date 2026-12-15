@@ -250,6 +250,8 @@ namespace gf::settings::bl
         if (const auto* v = find(values, keys::kAiProviderModel)) settings.aiProvider.model = *v;
         if (const auto* v = find(values, keys::kAiProviderKey)) settings.aiProvider.encryptedKey = *v;
         if (const auto* v = find(values, keys::kAiProviderKeyDestination)) settings.aiProvider.keyDestination = *v;
+        if (const auto* v = find(values, keys::kAiLocalWorkerPath)) settings.aiLocal.workerPath = *v;
+        if (const auto* v = find(values, keys::kAiLocalModel)) settings.aiLocal.modelId = *v;
         for (const auto& [key, value] : values)
         {
             if (key.starts_with(keys::kAiRepositoryModePrefix))
@@ -632,6 +634,26 @@ namespace gf::settings::bl
             if (const auto res = store_.remove(key); !res) return std::unexpected(toServiceError(res.error()));
         }
         return {};
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalWorkerPath(const std::string_view workerPath) const
+    {
+        if (workerPath.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiLocalWorkerPath); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalWorkerPath, workerPath);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalModel(const std::string_view modelId) const
+    {
+        if (modelId.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiLocalModel); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalModel, modelId);
     }
 
     std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const

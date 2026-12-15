@@ -9,6 +9,18 @@ namespace gf::desktop
     QString aiProviderErrorText(const ai::bo::ProviderError& error)
     {
         using Kind = ai::bo::ProviderError::Kind;
+        // The managed local engine (task 7.5c): its details name the part that failed
+        if (error.detail == "local worker") return QCoreApplication::translate("AiProviderMessages", "The local engine cannot start. Check the worker in Settings > AI.");
+        if (error.detail == "local model") return QCoreApplication::translate("AiProviderMessages", "The local model is missing or cannot be loaded. Install it again in Settings > AI.");
+        if (error.detail == "context") return QCoreApplication::translate("AiProviderMessages", "The changes do not fit in the local model's context. Stage fewer files.");
+        if (error.detail == "local request") return QCoreApplication::translate("AiProviderMessages", "The local engine rejected the request.");
+        if (error.detail == "local timeout") return QCoreApplication::translate("AiProviderMessages", "The local engine took too long and was stopped.");
+        if (error.detail == "local engine stopped") return QCoreApplication::translate("AiProviderMessages", "The local engine stopped before answering.");
+        if (error.detail == "local engine")
+        {
+            return error.kind == Kind::MalformedResponse ? QCoreApplication::translate("AiProviderMessages", "The local engine's answer could not be read.")
+                                                         : QCoreApplication::translate("AiProviderMessages", "The local engine had an internal error.");
+        }
         QString text;
         switch (error.kind)
         {

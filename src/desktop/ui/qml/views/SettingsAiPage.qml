@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../themes"
 
@@ -12,6 +13,7 @@ ColumnLayout {
 
     property var settingsVm: null
     property var aiProviderVm: null
+    property var localEngineVm: null
     // RepositoryListModel (roles id, displayName, localPath)
     property var repositoriesModel: null
 
@@ -20,6 +22,12 @@ ColumnLayout {
         { value: "local_only", label: qsTr("Local only") },
         { value: "disabled", label: qsTr("Disabled") }
     ]
+
+    function formatBytes(bytes) {
+        if (bytes >= 1000 * 1000 * 1000)
+            return qsTr("%1 GB").arg(Number(bytes / (1000 * 1000 * 1000)).toLocaleString(Qt.locale(), "f", 2));
+        return qsTr("%1 MB").arg(Number(bytes / (1000 * 1000)).toLocaleString(Qt.locale(), "f", 0));
+    }
 
     function modeDescription(mode) {
         switch (mode) {
@@ -139,6 +147,198 @@ ColumnLayout {
     }
 
     Item { Layout.fillHeight: true }
+
+    // Managed local engine (task 7.5c): gf_llm_worker and pinned weights, downloaded only when asked
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("Local engine")
+        visible: page.localEngineVm !== null
+
+        ColumnLayout {
+            id: localSection
+            Layout.fillWidth: true
+            spacing: 8
+
+            readonly property var vm: page.localEngineVm
+            readonly property bool busy: vm !== null && vm.installing.length > 0
+
+            Text {
+                objectName: "aiLocalIntro"
+                Layout.fillWidth: true
+                text: qsTr("Generates commit messages on this computer, also in Local only repositories. Nothing is "
+                    + "sent anywhere: the model runs in a separate process that GitFlux starts for each request and "
+                    + "closes afterwards. It works offline once installed.")
+                color: page.theme.textMuted
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
+            // Worker
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    objectName: "aiLocalWorkerStatus"
+                    Layout.fillWidth: true
+                    text: {
+                        const vm = localSection.vm;
+                        if (!vm) return "";
+                        switch (vm.workerState) {
+                        case "custom": return qsTr("Engine: your gf_llm_worker (%1)").arg(vm.workerPath);
+                        case "installed": return qsTr("Engine: installed");
+                        default:
+                            return vm.managedWorkerAvailable ? qsTr("Engine: not installed")
+                                : qsTr("Engine: no managed build for this system yet. Choose a gf_llm_worker file.");
+                        }
+                    }
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalInstallWorker"
+                    text: qsTr("Install engine")
+                    visible: localSection.vm && localSection.vm.workerState === "missing" && localSection.vm.managedWorkerAvailable
+                    enabled: !localSection.busy
+                    onClicked: localSection.vm.installWorker()
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalChooseWorker"
+                    text: qsTr("Choose file...")
+                    tooltipText: qsTr("Use a gf_llm_worker you built yourself instead of the managed one.")
+                    enabled: !localSection.busy
+                    onClicked: workerDialog.open()
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalResetWorker"
+                    text: qsTr("Use managed")
+                    visible: localSection.vm && localSection.vm.workerState === "custom"
+                    enabled: !localSection.busy
+                    onClicked: workerError.text = page.settingsVm.setAiLocalWorkerPath("")
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalRemoveWorker"
+                    text: qsTr("Remove engine")
+                    visible: localSection.vm && localSection.vm.workerState === "installed"
+                    enabled: !localSection.busy
+                    onClicked: localSection.vm.removeWorker()
+                }
+            }
+
+            Text {
+                id: workerError
+                objectName: "aiLocalWorkerError"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                color: page.theme.dangerText
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
+            // Model
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    objectName: "aiLocalModelStatus"
+                    Layout.fillWidth: true
+                    text: {
+                        const vm = localSection.vm;
+                        if (!vm) return "";
+                        const facts = qsTr("%1 · %2 download · about %3 of memory while it runs · %4")
+                            .arg(vm.modelName).arg(page.formatBytes(vm.modelBytes))
+                            .arg(page.formatBytes(vm.modelMemoryBytes)).arg(vm.modelLicense);
+                        switch (vm.modelState) {
+                        case "installed": return qsTr("Model: installed. %1").arg(facts);
+                        case "partial": return qsTr("Model: download interrupted at %1. %2").arg(page.formatBytes(vm.partialBytes)).arg(facts);
+                        default: return qsTr("Model: not installed. %1").arg(facts);
+                        }
+                    }
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalInstallModel"
+                    text: localSection.vm && localSection.vm.modelState === "partial" ? qsTr("Resume download") : qsTr("Download model")
+                    tooltipText: qsTr("Downloads the weights from Hugging Face at a pinned revision and checks their SHA-256.")
+                    visible: localSection.vm && localSection.vm.modelState !== "installed"
+                    enabled: !localSection.busy
+                    onClicked: localSection.vm.installModel()
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalRemoveModel"
+                    text: qsTr("Remove model")
+                    visible: localSection.vm && localSection.vm.modelState !== "missing"
+                    enabled: !localSection.busy
+                    onClicked: localSection.vm.removeModel()
+                }
+            }
+
+            // Progress of the running install
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: localSection.busy
+
+                ProgressBar {
+                    objectName: "aiLocalProgress"
+                    Layout.fillWidth: true
+                    implicitHeight: 6
+                    indeterminate: !localSection.vm || localSection.vm.totalBytes <= 0 || localSection.vm.verifying
+                    value: localSection.vm && localSection.vm.totalBytes > 0
+                        ? localSection.vm.receivedBytes / localSection.vm.totalBytes : 0
+                }
+
+                Text {
+                    objectName: "aiLocalProgressText"
+                    text: {
+                        const vm = localSection.vm;
+                        if (!vm) return "";
+                        if (vm.verifying) return qsTr("Checking...");
+                        return qsTr("%1 of %2").arg(page.formatBytes(vm.receivedBytes)).arg(page.formatBytes(vm.totalBytes));
+                    }
+                    color: page.theme.textMuted
+                    font.pixelSize: page.theme.fontCaption
+                }
+
+                FluxActionButton {
+                    objectName: "aiLocalCancel"
+                    text: qsTr("Cancel")
+                    onClicked: localSection.vm.cancelInstall()
+                }
+            }
+
+            Text {
+                objectName: "aiLocalError"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: localSection.vm ? localSection.vm.error : ""
+                color: page.theme.dangerText
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
+            FileDialog {
+                id: workerDialog
+                title: qsTr("Select gf_llm_worker")
+                onAccepted: workerError.text = page.settingsVm.setAiLocalWorkerPath(selectedFile.toString())
+            }
+        }
+    }
 
     // An OpenAI compatible endpoint (a cloud service or a server on this computer: Ollama, llama.cpp,
     // LM Studio...) or the native API of OpenAI, Gemini or Anthropic

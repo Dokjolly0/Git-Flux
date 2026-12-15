@@ -1,9 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/ai/bl/local_commit_generator.hpp"
+#include "core/modules/ai/bl/local_engine_catalog.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
+#include "core/shared/utf8_path.hpp"
 #include "core/modules/ai/bl/provider_json.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
+#include <vector>
 
 // Task 7.5: the pipe protocol between GitFlux and gf_llm_worker.
 
@@ -132,4 +138,147 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
 
     style.types.clear();
     CHECK(LocalEngineProtocol::commitGrammar(style).find("\"feat\" | \"fix\"") != std::string::npos);
+}
+
+// --- Task 7.5c: LocalCommitGenerator against a fake runner ------------------------------------------------
+
+namespace
+{
+    /// Records the run; answers with `next` after one progress event.
+    class FakeLocalRunner final : public gf::ai::ports::ILocalEngineRunner
+    {
+    public:
+        std::vector<gf::ai::ports::LocalEngineRun> runs;
+        std::expected<LocalEngineEvent, ProviderError> next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done,
+                                                                              .text = "feat(app): add answer\n\nReturn 42.",
+                                                                              .code = "stop"};
+
+        std::expected<LocalEngineEvent, ProviderError> run(const gf::ai::ports::LocalEngineRun& run,
+                                                           const gf::ai::ports::LocalEngineProgress& onProgress,
+                                                           std::stop_token) override
+        {
+            runs.push_back(run);
+            if (onProgress) onProgress(LocalEngineEvent{.kind = LocalEngineEvent::Kind::Progress, .promptTokens = 10, .processed = 5});
+            return next;
+        }
+    };
+
+    struct LocalFiles
+    {
+        std::filesystem::path dir = std::filesystem::temp_directory_path() / "gf_local_generator_test";
+        std::filesystem::path worker = dir / "gf_llm_worker";
+        std::filesystem::path model = dir / "model.gguf";
+
+        LocalFiles()
+        {
+            std::filesystem::remove_all(dir);
+            std::filesystem::create_directories(dir);
+            std::ofstream(worker) << "worker";
+            std::ofstream(model) << "weights";
+        }
+        ~LocalFiles()
+        {
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    };
+
+    LocalGenerationInput localInput(const LocalFiles& files)
+    {
+        LocalGenerationInput input;
+        input.preferences.enabled = true;
+        input.repositoryId = "repo";
+        input.pack.fingerprint = "fp";
+        ChangedFile file;
+        file.path = file.displayPath = "src/app.cpp";
+        file.added = 1;
+        input.pack.files.push_back(file);
+        input.pack.header = "1\t0\tsrc/app.cpp\n";
+        EvidenceExcerpt excerpt;
+        excerpt.newLine = 3;
+        excerpt.addedLines = 1;
+        excerpt.text = "+    return 42;";
+        input.pack.excerpts.push_back(excerpt);
+        input.style.sampledCommits = 10;
+        input.style.conventionalCommits = 10;
+        input.style.types = {{"feat", 6}, {"fix", 4}};
+        input.worker = files.worker;
+        input.modelPath = files.model;
+        input.model = LocalEngineCatalog::recommendedModel();
+        return input;
+    }
+} // namespace
+
+TEST_CASE("Local generation: prompt, grammar and model limits reach the runner", "[unit][ai][local]")
+{
+    const LocalFiles files;
+    FakeLocalRunner runner;
+    const LocalCommitGenerator generator(runner);
+    auto input = localInput(files);
+    input.note = "Users asked for it";
+
+    int progress = 0;
+    const auto proposal = generator.generate(input, [&progress](const LocalEngineEvent&) { ++progress; });
+    REQUIRE(proposal.has_value());
+    CHECK(proposal->subject == "feat(app): add answer");
+    CHECK(proposal->body == "Return 42.");
+    CHECK(progress == 1);
+
+    REQUIRE(runner.runs.size() == 1);
+    const auto& run = runner.runs[0];
+    CHECK(run.worker == files.worker);
+    CHECK(run.request.modelPath == gf::core::pathToUtf8(files.model));
+    CHECK(run.request.format == input.model.format);
+    CHECK(run.request.contextLimit == input.model.contextTokens);
+    CHECK(run.request.grammar == LocalEngineProtocol::commitGrammar(input.style));
+    CHECK(run.request.user.find("return 42;") != std::string::npos);
+    CHECK(run.request.user.find("Users asked for it") != std::string::npos);
+    CHECK(run.request.system.find("return 42") == std::string::npos);
+    CHECK(run.request.temperature == 0.2);
+    // The request is one the worker accepts
+    CHECK(LocalEngineProtocol::decodeRequest(LocalEngineProtocol::encodeRequest(run.request)).has_value());
+}
+
+TEST_CASE("Local generation: refused before the runner, mapped after it", "[unit][ai][local]")
+{
+    const LocalFiles files;
+    FakeLocalRunner runner;
+    const LocalCommitGenerator generator(runner);
+
+    // Local only allows it, Disabled and AI off do not
+    auto input = localInput(files);
+    input.preferences.repositoryModes["repo"] = AiRepositoryMode::LocalOnly;
+    CHECK(generator.generate(input).has_value());
+    input.preferences.repositoryModes["repo"] = AiRepositoryMode::Disabled;
+    CHECK(generator.generate(input).error().kind == ProviderError::Kind::NotAllowed);
+    input = localInput(files);
+    input.preferences.enabled = false;
+    CHECK(generator.generate(input).error().kind == ProviderError::Kind::NotAllowed);
+    CHECK(runner.runs.size() == 1);
+
+    // Missing or relative files
+    input = localInput(files);
+    input.worker = files.dir / "missing";
+    CHECK(generator.generate(input).error().detail == "local worker");
+    input = localInput(files);
+    input.worker = "gf_llm_worker";
+    CHECK(generator.generate(input).error().detail == "local worker");
+    input = localInput(files);
+    input.modelPath = files.worker; // not a .gguf
+    CHECK(generator.generate(input).error().detail == "local model");
+    CHECK(runner.runs.size() == 1);
+
+    // Cancelled before the start
+    std::stop_source stop;
+    stop.request_stop();
+    CHECK(generator.generate(localInput(files), {}, stop.get_token()).error().kind == ProviderError::Kind::Cancelled);
+    CHECK(runner.runs.size() == 1);
+
+    // Answers
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "feat(app): add", .code = "length"};
+    CHECK(generator.generate(localInput(files)).error().kind == ProviderError::Kind::Truncated);
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "", .code = "stop"};
+    CHECK(generator.generate(localInput(files)).error().kind == ProviderError::Kind::EmptyAnswer);
+    runner.next = std::unexpected(ProviderError{.kind = ProviderError::Kind::BadRequest, .httpStatus = 0, .detail = "context"});
+    CHECK(generator.generate(localInput(files)).error().detail == "context");
 }

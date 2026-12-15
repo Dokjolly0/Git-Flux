@@ -36,6 +36,17 @@ namespace gf::ai::bo
         std::uint32_t seed = 0;
     };
 
+    /// Settings of the managed local engine (task 7.5c).
+    struct LocalEngineSettings
+    {
+        /// A gf_llm_worker chosen by the user instead of the managed one (absolute path); empty for managed.
+        std::string workerPath{};
+        /// Catalog id of the chosen weights; empty for the recommended model.
+        std::string modelId{};
+
+        auto operator<=>(const LocalEngineSettings&) const = default;
+    };
+
     /// One line the worker writes on its standard output.
     struct LocalEngineEvent
     {

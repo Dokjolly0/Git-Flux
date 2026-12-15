@@ -104,7 +104,22 @@
         <translation>Genera messaggio...</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+17"/>
+        <source>Local engine: runs on this computer, nothing is sent.</source>
+        <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local engine not installed: install it in Settings &gt; AI.</source>
+        <translation>Motore locale non installato: installalo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Generate locally</source>
+        <translation>Genera in locale</translation>
+    </message>
+    <message>
+        <location line="+35"/>
         <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
         <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
     </message>
@@ -124,12 +139,32 @@
         <translation>Invia e genera</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+23"/>
         <source>Waiting for %1...</source>
         <translation>In attesa di %1...</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+2"/>
+        <source>Reading the changes... %1%</source>
+        <translation>Lettura delle modifiche... %1%</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Writing the message...</source>
+        <translation>Scrittura del messaggio...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Starting the local engine...</source>
+        <translation>Avvio del motore locale...</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>On the processor this can take about a minute for many changes.</source>
+        <translation>Sul processore, con molte modifiche, può servire circa un minuto.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
@@ -159,7 +194,7 @@
         <translation>Rigenera</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+10"/>
         <source>Use subject</source>
         <translation>Usa titolo</translation>
     </message>
@@ -267,7 +302,47 @@
 <context>
     <name>AiProviderMessages</name>
     <message>
-        <location filename="../services/ai_provider_messages.cpp" line="+15"/>
+        <location filename="../services/ai_provider_messages.cpp" line="+13"/>
+        <source>The local engine cannot start. Check the worker in Settings &gt; AI.</source>
+        <translation>Il motore locale non si avvia. Controlla il worker in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local model is missing or cannot be loaded. Install it again in Settings &gt; AI.</source>
+        <translation>Il modello locale manca o non si carica. Installalo di nuovo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The changes do not fit in the local model&apos;s context. Stage fewer files.</source>
+        <translation>Le modifiche non entrano nel contesto del modello locale. Metti in staging meno file.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine rejected the request.</source>
+        <translation>Il motore locale ha rifiutato la richiesta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine took too long and was stopped.</source>
+        <translation>Il motore locale ci ha messo troppo ed è stato fermato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine stopped before answering.</source>
+        <translation>Il motore locale si è fermato prima di rispondere.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The local engine&apos;s answer could not be read.</source>
+        <translation>Non è stato possibile leggere la risposta del motore locale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine had an internal error.</source>
+        <translation>Il motore locale ha avuto un errore interno.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Sending is not allowed for this repository.</source>
         <translation>L&apos;invio non è consentito per questo repository.</translation>
     </message>
@@ -9899,7 +9974,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsAiPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+19"/>
+        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+21"/>
         <source>Send with confirmation</source>
         <translation>Invio con conferma</translation>
     </message>
@@ -9912,6 +9987,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+1"/>
         <source>Disabled</source>
         <translation>Disattivata</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -9959,7 +10044,122 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Predefinita</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+15"/>
+        <source>Local engine</source>
+        <translation>Motore locale</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Generates commit messages on this computer, also in Local only repositories. Nothing is sent anywhere: the model runs in a separate process that GitFlux starts for each request and closes afterwards. It works offline once installed.</source>
+        <translation>Genera i messaggi di commit su questo computer, anche nei repository Solo locale. Non si invia nulla: il modello gira in un processo separato che GitFlux avvia per ogni richiesta e chiude subito dopo. Una volta installato funziona anche offline.</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Engine: your gf_llm_worker (%1)</source>
+        <translation>Motore: il tuo gf_llm_worker (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Engine: installed</source>
+        <translation>Motore: installato</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Engine: not installed</source>
+        <translation>Motore: non installato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Engine: no managed build for this system yet. Choose a gf_llm_worker file.</source>
+        <translation>Motore: per questo sistema non c&apos;è ancora una build gestita. Scegli un file gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Install engine</source>
+        <translation>Installa motore</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Choose file...</source>
+        <translation>Scegli file...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Use a gf_llm_worker you built yourself instead of the managed one.</source>
+        <translation>Usa un gf_llm_worker compilato da te al posto di quello gestito.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Use managed</source>
+        <translation>Usa quello gestito</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove engine</source>
+        <translation>Rimuovi motore</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 · %2 download · about %3 of memory while it runs · %4</source>
+        <translation>%1 · download di %2 · circa %3 di memoria mentre lavora · %4</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Model: installed. %1</source>
+        <translation>Modello: installato. %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Model: download interrupted at %1. %2</source>
+        <translation>Modello: download interrotto a %1. %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Model: not installed. %1</source>
+        <translation>Modello: non installato. %1</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Resume download</source>
+        <translation>Riprendi download</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Download model</source>
+        <translation>Scarica modello</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the weights from Hugging Face at a pinned revision and checks their SHA-256.</source>
+        <translation>Scarica i pesi da Hugging Face a una revisione fissata e ne verifica lo SHA-256.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove model</source>
+        <translation>Rimuovi modello</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Checking...</source>
+        <translation>Verifica...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 of %2</source>
+        <translation>%1 di %2</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Select gf_llm_worker</source>
+        <translation>Seleziona gf_llm_worker</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Provider</source>
         <translation>Provider</translation>
     </message>
@@ -10772,7 +10972,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+29"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+30"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -10813,12 +11013,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+142"/>
+        <location line="+143"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-178"/>
+        <location line="-179"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
@@ -12503,7 +12703,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+73"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+75"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -12549,18 +12749,25 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+207"/>
+        <location line="+138"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-138"/>
+        <location line="+138"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="+67"/>
+        <location line="-68"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+75"/>
+        <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
+        <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>
 </context>
 <context>
@@ -13057,6 +13264,44 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
 </context>
 <context>
+    <name>gf::desktop::LocalEngineViewModel</name>
+    <message>
+        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+25"/>
+        <source>No managed worker is published for this system yet. Choose a gf_llm_worker file.</source>
+        <translation>Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This catalog entry cannot be used.</source>
+        <translation>Questa voce del catalogo non è utilizzabile.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not enough free disk space.</source>
+        <translation>Spazio libero su disco insufficiente.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The download failed. Try again: it resumes where it stopped.</source>
+        <translation>Il download non è riuscito. Riprova: riparte da dove si è fermato.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The downloaded file does not match the expected one and was deleted.</source>
+        <translation>Il file scaricato non corrisponde a quello atteso ed è stato eliminato.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The downloaded package is not valid and was not installed.</source>
+        <translation>Il pacchetto scaricato non è valido e non è stato installato.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The file cannot be written to disk.</source>
+        <translation>Non è possibile scrivere il file su disco.</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::PluginsViewModel</name>
     <message>
         <location filename="../viewmodels/plugins_viewmodel.cpp" line="+47"/>
@@ -13130,7 +13375,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::SettingsViewModel</name>
     <message>
-        <location filename="../viewmodels/settings_viewmodel.cpp" line="+483"/>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+488"/>
         <source>This model id cannot be used: only letters, digits, &apos;.&apos;, &apos;_&apos; and &apos;-&apos; are accepted.</source>
         <translation>Questo id del modello non è utilizzabile: sono ammessi solo lettere, cifre, &apos;.&apos;, &apos;_&apos; e &apos;-&apos;.</translation>
     </message>
@@ -13143,6 +13388,16 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+1"/>
         <source>This is not a valid endpoint URL: %1</source>
         <translation>Questo non è un URL di endpoint valido: %1</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Choose the gf_llm_worker executable file.</source>
+        <translation>Scegli il file eseguibile gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>This file is not executable.</source>
+        <translation>Questo file non è eseguibile.</translation>
     </message>
 </context>
 <context>

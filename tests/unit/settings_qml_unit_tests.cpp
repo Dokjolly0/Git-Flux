@@ -1308,3 +1308,46 @@ TEST_CASE("Settings AI page switches provider kind and proposes the provider's U
     CHECK(stored.baseUrl == "https://api.openai.com/v1");
     CHECK_FALSE(save->isEnabled());
 }
+
+TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "[unit][settings][qml][ai][local]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    std::filesystem::remove_all(std::filesystem::temp_directory_path() / "git-flux-ai-test");
+    fx.window.resize(760, 2000);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1950);
+    auto& engine = fx.bootstrap.localEngineViewModel();
+    page->setProperty("localEngineVm", QVariant::fromValue(static_cast<QObject*>(&engine)));
+    engine.refresh();
+
+    auto* workerStatus = findItemByObjectName(page, QStringLiteral("aiLocalWorkerStatus"));
+    auto* modelStatus = findItemByObjectName(page, QStringLiteral("aiLocalModelStatus"));
+    auto* installWorker = findItemByObjectName(page, QStringLiteral("aiLocalInstallWorker"));
+    auto* downloadModel = findItemByObjectName(page, QStringLiteral("aiLocalInstallModel"));
+    auto* resetWorker = findItemByObjectName(page, QStringLiteral("aiLocalResetWorker"));
+    REQUIRE(workerStatus != nullptr);
+    REQUIRE(modelStatus != nullptr);
+    REQUIRE(installWorker != nullptr);
+    REQUIRE(downloadModel != nullptr);
+    REQUIRE(resetWorker != nullptr);
+
+    CHECK(modelStatus->property("text").toString().startsWith(QStringLiteral("Model: not installed. Qwen3")));
+    CHECK(modelStatus->property("text").toString().contains(QStringLiteral("Apache-2.0")));
+    CHECK(downloadModel->isVisible());
+    CHECK(installWorker->isVisible() == engine.managedWorkerAvailable());
+    CHECK_FALSE(resetWorker->isVisible());
+
+#ifndef _WIN32
+    const std::filesystem::path worker = std::filesystem::temp_directory_path() / "git-flux-ai-test-worker";
+    std::ofstream(worker) << "#!/bin/sh\n";
+    std::filesystem::permissions(worker, std::filesystem::perms::owner_all);
+    REQUIRE(fx.vm().setAiLocalWorkerPath(QUrl::fromLocalFile(QString::fromStdString(worker.string())).toString()).isEmpty());
+    CHECK(workerStatus->property("text").toString().contains(QString::fromStdString(worker.string())));
+    REQUIRE(resetWorker->isVisible());
+    SettingsUiFixture::click(fx.window, resetWorker);
+    CHECK(fx.vm().aiLocalWorkerPath().isEmpty());
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.workerPath.empty());
+    std::filesystem::remove(worker);
+#endif
+}

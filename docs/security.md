@@ -146,9 +146,20 @@ The managed local engine (task 7.5 of [Phase 7](phase7-ai-assisted-commit-review
 - **Installed files.** Weights are data: owner read/write, never executable. A worker archive may contain only
   plain file names (no folders, `..`, drive letters); after extraction every entry must be a regular file, not
   a link, and only `gf_llm_worker` is made executable. A new version replaces the old one only once complete.
-- Tests: `tests/unit/ai_local_engine_unit_tests.cpp` (protocol, prompt pieces, grammar),
-  `tests/unit/ai_local_catalog_unit_tests.cpp`, `tests/unit/ai_local_installer_desktop_tests.cpp` (loopback
-  server: resume, redirects, wrong offset, digest, size, space, hosts, unsafe archives),
+- **Running it.** `QtLocalEngineRunner` starts the worker with no arguments, in its own folder, with a minimal
+  environment (no `PATH`, proxy or token variables; on Windows only `SystemRoot` and `windir`) and stderr sent to
+  the null device. It reads at most 4 MiB of stdout, kills the process on cancel, after 10 minutes or on a line
+  that is not an event, and never shows the worker's own error text. A custom worker chosen in Settings must be
+  an absolute path to an executable regular file, and is checked again before each run.
+- **Consent.** Local generation sends nothing, so it has no confirmation step and is offered in **Local only**
+  repositories; **Disabled** or AI off stops a running worker and closes the preview, and so does switching
+  repository. Nothing starts on its own: the worker runs only on "Generate locally" or "Regenerate".
+- Tests: `tests/unit/ai_local_engine_unit_tests.cpp` (protocol, prompt pieces, grammar, generator),
+  `tests/unit/ai_local_runner_desktop_tests.cpp` (fake workers: environment, crash, garbage, timeout, cancel;
+  the real worker with `GF_LLM_TEST_WORKER` and `GF_LLM_TEST_MODEL`), `tests/unit/ai_provider_desktop_tests.cpp`
+  (Local only, cancel, repository switch), `tests/unit/ai_local_catalog_unit_tests.cpp`,
+  `tests/unit/ai_local_installer_desktop_tests.cpp` (loopback server: resume, redirects, wrong offset, digest,
+  size, space, hosts, unsafe archives),
   `tools/llm_worker/tests` through CTest (bad requests, missing model, bad grammar, context overflow, a diff with
   Qwen3 markers; nothing on stderr).
 
