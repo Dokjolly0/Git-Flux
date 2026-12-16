@@ -90,8 +90,16 @@ namespace
         }
     };
 
+    /// First member of a rig: the Qt application must exist before the transport and the fake server are built,
+    /// even when the rig belongs to the first test of the process.
+    struct QtApp
+    {
+        QtApp() { gf::tests::ensureQtApp(); }
+    };
+
     struct SendRig
     {
+        QtApp app;
         TempDir dir{"gf_ai_send_vm_test"};
         std::unique_ptr<gf::infra::git::NativeGitCommandExecutor> git;
         gf::tests::FakeSettingsStore store;
@@ -268,6 +276,73 @@ TEST_CASE("Only the approved content reaches the endpoint, and only after the co
     QTest::qWait(100);
     CHECK(rig.server.requests.size() == 3);
     CHECK(accepted.size() == 1);
+}
+
+TEST_CASE("Check the draft: the draft is approved with the changes and never changed", "[viewmodel][ai][provider][review]")
+{
+    SendRig rig;
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    QSignalSpy accepted(&vm, &AiEvidencePreviewViewModel::proposalAccepted);
+
+    // No draft in the commit box: nothing to check
+    vm.setTask(QStringLiteral("review"));
+    CHECK(vm.task() == QStringLiteral("review"));
+    CHECK_FALSE(vm.hasDraft());
+    CHECK_FALSE(vm.canSend());
+    CHECK_FALSE(vm.prepareSend());
+    CHECK(vm.sendError().contains(QStringLiteral("no draft")));
+
+    // GitFlux's own check runs on the draft at once, without any model
+    vm.setCurrentDraft(QStringLiteral("feat(app): return 42 and update README.md"), QStringLiteral("Also caches the answer."));
+    CHECK(vm.hasDraft());
+    REQUIRE(vm.draftChecks().size() == 1);
+    CHECK(vm.draftChecks()[0].toMap()[QStringLiteral("quote")].toString() == QStringLiteral("README.md"));
+    CHECK(rig.server.requests.isEmpty());
+
+    REQUIRE(vm.prepareSend());
+    CHECK(vm.sendText().contains(QStringLiteral("<draft>\nS1: feat(app): return 42 and update README.md\nS2: Also caches the answer.\n</draft>")));
+    // Editing the draft voids the confirmation: it is part of what is sent
+    vm.setCurrentDraft(QStringLiteral("feat(app): return 42"), QStringLiteral("Also caches the answer."));
+    CHECK(vm.sendPhase().isEmpty());
+
+    rig.server.body = R"({"choices":[{"message":{"role":"assistant","content":)"
+                      R"("S1: shown | src/app.cpp returns 42\nS2: unsupported | No cache in the changes.\nS7: unsupported | Invented.\n"}}]})";
+    REQUIRE(vm.prepareSend());
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("review"));
+    REQUIRE(rig.server.requests.size() == 1);
+    CHECK(rig.server.requests[0].body.contains("S1: feat(app): return 42\\nS2: Also caches the answer."));
+    const auto findings = vm.reviewFindings();
+    REQUIRE(findings.size() == 1);
+    CHECK(findings[0].toMap()[QStringLiteral("kind")].toString() == QStringLiteral("unsupported"));
+    CHECK(findings[0].toMap()[QStringLiteral("quote")].toString() == QStringLiteral("Also caches the answer."));
+    CHECK(vm.reviewDiscarded() == 1); // a statement the draft does not have
+    CHECK(vm.reviewUnchecked() == 0);
+    // The correction: the draft without the unsupported statement
+    CHECK(vm.proposalSubject() == QStringLiteral("feat(app): return 42"));
+    CHECK(vm.proposalBody().isEmpty());
+    CHECK(accepted.isEmpty()); // the draft is never changed by the review itself
+
+    // The suggestion is taken only on request, like a proposal
+    REQUIRE(vm.applyProposal(true));
+    REQUIRE(accepted.size() == 1);
+    CHECK(accepted[0][1].toString() == QStringLiteral("feat(app): return 42"));
+    CHECK(accepted[0][2].toString().isEmpty());
+
+    // Check again with the same draft needs no new confirmation; switching the action drops the result
+    REQUIRE(vm.regenerate());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() == QStringLiteral("review"); }, 10000));
+    CHECK(rig.server.requests.size() == 2);
+    vm.setTask(QStringLiteral("message"));
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK(vm.reviewFindings().isEmpty());
+    CHECK(vm.proposalSubject().isEmpty());
+    CHECK_FALSE(vm.regenerate()); // the review's approval does not cover a message
+    CHECK(rig.server.requests.size() == 2);
 }
 
 TEST_CASE("Local only sends nothing, not even to a loopback endpoint", "[viewmodel][ai][provider]")
@@ -659,6 +734,41 @@ TEST_CASE("Local engine view model reports worker and model from disk", "[viewmo
     CHECK_FALSE(engine.installModel());
     CHECK_FALSE(engine.installWorker());
     CHECK(engine.installing().isEmpty());
+}
+
+TEST_CASE("Check the draft locally: one verdict per statement, a warning for a weak model", "[viewmodel][ai][local][review]")
+{
+    LocalRig rig;
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+    REQUIRE(vm.localReady());
+    // The catalog's model was not measured good enough for this: the dialog warns
+    CHECK_FALSE(vm.localReviewReliable());
+
+    vm.setTask(QStringLiteral("review"));
+    CHECK_FALSE(vm.canGenerateLocally()); // no draft yet
+    vm.setCurrentDraft(QStringLiteral("feat(app): return 42"), QStringLiteral("Also adds a cache."));
+    REQUIRE(vm.canGenerateLocally());
+    rig.runner.answer = "S1: shown | src/app.cpp: return 42\nS2: unsupported | no cache in the changes\n";
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("review"));
+    REQUIRE(vm.reviewFindings().size() == 1);
+    CHECK(vm.reviewFindings()[0].toMap()[QStringLiteral("quote")].toString() == QStringLiteral("Also adds a cache."));
+    CHECK(vm.proposalSubject() == QStringLiteral("feat(app): return 42"));
+    CHECK(vm.proposalBody().isEmpty());
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        CHECK(rig.runner.last.user.find("<draft>\nS1: feat(app): return 42\nS2: Also adds a cache.\n</draft>") != std::string::npos);
+        CHECK(rig.runner.last.grammar.starts_with("root ::= \"S1: \" verdict"));
+    }
+    CHECK(rig.send.server.requests.isEmpty());
 }
 
 TEST_CASE("Generate locally: no confirmation, allowed in Local only, cancellable", "[viewmodel][ai][local]")

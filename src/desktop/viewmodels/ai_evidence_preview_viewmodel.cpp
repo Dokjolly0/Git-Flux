@@ -3,6 +3,7 @@
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 #include "core/modules/ai/bl/commit_message_generator.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
+#include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
@@ -65,6 +66,30 @@ namespace gf::desktop
             row[QStringLiteral("pinned")] = pinned;
             row[QStringLiteral("omitted")] = omitted;
             return row;
+        }
+
+        ai::bo::CommitProposal currentDraft(const QString& subject, const QString& body)
+        {
+            return ai::bo::CommitProposal{.subject = subject.trimmed().toStdString(), .body = body.trimmed().toStdString()};
+        }
+
+        QVariantList findingRows(const std::vector<ai::bo::DraftFinding>& findings)
+        {
+            using Kind = ai::bo::DraftFinding::Kind;
+            QVariantList rows;
+            for (const auto& finding : findings)
+            {
+                QVariantMap row;
+                row[QStringLiteral("kind")] = finding.kind == Kind::Unsupported ? QStringLiteral("unsupported")
+                    : finding.kind == Kind::Missing                             ? QStringLiteral("missing")
+                                                                                : QStringLiteral("unknown_file");
+                row[QStringLiteral("quote")] = QString::fromStdString(finding.quote);
+                row[QStringLiteral("path")] = QString::fromStdString(finding.path);
+                row[QStringLiteral("reason")] = QString::fromStdString(finding.reason);
+                row[QStringLiteral("fromGitFlux")] = finding.fromGitFlux;
+                rows.push_back(row);
+            }
+            return rows;
         }
 
         QString errorText(const ai::bo::EvidenceError& error)
@@ -536,7 +561,7 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::canSend() const
     {
-        return m_transport != nullptr && providerReady() && externalSendAllowed();
+        return m_transport != nullptr && providerReady() && externalSendAllowed() && (!reviewing() || hasDraft());
     }
 
     QString AiEvidencePreviewViewModel::sendText() const
@@ -571,14 +596,51 @@ namespace gf::desktop
         input.language = m_language.toStdString();
         input.secretCheck = m_secretCheck;
         input.secretOverride = m_secretOverride;
+        if (reviewing())
+        {
+            input.task = ai::bo::AiTask::DraftReview;
+            input.draft = currentDraft(m_draftSubject, m_draftBody);
+        }
         return input;
     }
 
     void AiEvidencePreviewViewModel::setCurrentDraft(const QString& subject, const QString& body)
     {
+        if (subject == m_draftSubject && body == m_draftBody) return;
         m_draftSubject = subject;
         m_draftBody = body;
+        if (reviewing()) invalidateApproval(); // the draft is part of what a review sends
         emit sendStateChanged();
+    }
+
+    void AiEvidencePreviewViewModel::setTask(const QString& task)
+    {
+        if (task == m_task || (task != QStringLiteral("message") && task != QStringLiteral("review"))) return;
+        if (m_sendPhase == QStringLiteral("generating")) return;
+        m_task = task;
+        resetSend(); // a result and an approval belong to one action
+    }
+
+    QVariantList AiEvidencePreviewViewModel::draftChecks() const
+    {
+        if (!m_pack || !hasDraft()) return {};
+        return findingRows(ai::bl::DraftReviewer::unknownFiles(currentDraft(m_draftSubject, m_draftBody), *m_pack));
+    }
+
+    bool AiEvidencePreviewViewModel::localReviewReliable() const
+    {
+        return m_localEngine != nullptr && m_localEngine->model().checksDrafts;
+    }
+
+    QVariantList AiEvidencePreviewViewModel::reviewFindings() const
+    {
+        return m_review ? findingRows(m_review->findings) : QVariantList();
+    }
+
+    QString AiEvidencePreviewViewModel::restingPhase() const
+    {
+        if (m_review) return QStringLiteral("review");
+        return m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
     }
 
     bool AiEvidencePreviewViewModel::prepareSend()
@@ -648,7 +710,7 @@ namespace gf::desktop
         QPointer<AiEvidencePreviewViewModel> self(this);
         m_sendWorker = std::jthread([this, self, input = generationInput(), approvalKey, generation](const std::stop_token stopToken)
         {
-            std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result =
+            std::expected<Answer, ai::bo::ProviderError> result =
                 std::unexpected(ai::bo::ProviderError{ai::bo::ProviderError::Kind::Cancelled, 0, {}});
             bool keyUnreadable = false;
             std::string apiKey;
@@ -661,7 +723,17 @@ namespace gf::desktop
             }
             if (!keyUnreadable && !stopToken.stop_requested())
             {
-                result = ai::bl::CommitMessageGenerator(*m_transport).generate(input, approvalKey, apiKey, stopToken);
+                const ai::bl::CommitMessageGenerator generator(*m_transport);
+                if (input.task == ai::bo::AiTask::DraftReview)
+                {
+                    result = generator.review(input, approvalKey, apiKey, stopToken)
+                                 .transform([](ai::bo::DraftReview review) { return Answer{.proposal = {}, .review = std::move(review)}; });
+                }
+                else
+                {
+                    result = generator.generate(input, approvalKey, apiKey, stopToken)
+                                 .transform([](ai::bo::CommitProposal proposal) { return Answer{.proposal = std::move(proposal), .review = {}}; });
+                }
             }
             QMetaObject::invokeMethod(
                 self,
@@ -674,8 +746,7 @@ namespace gf::desktop
         });
     }
 
-    void AiEvidencePreviewViewModel::finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result,
-                                                      const bool keyUnreadable)
+    void AiEvidencePreviewViewModel::finishGeneration(std::expected<Answer, ai::bo::ProviderError> result, const bool keyUnreadable)
     {
         m_localStage.clear();
         if (keyUnreadable)
@@ -683,16 +754,25 @@ namespace gf::desktop
             m_sendPhase.clear();
             m_sendError = [] { return tr("The saved API key cannot be read. Enter it again in Settings > AI."); };
         }
-        else if (result)
+        else if (result && result->review)
         {
-            m_proposalSubject = QString::fromStdString(result->subject);
-            m_proposalBody = QString::fromStdString(result->body);
+            m_review = std::move(*result->review);
+            // The corrected message, if any, goes through the same "Use subject" / "Use message" as a proposal
+            m_proposalSubject = m_review->suggestion ? QString::fromStdString(m_review->suggestion->subject) : QString();
+            m_proposalBody = m_review->suggestion ? QString::fromStdString(m_review->suggestion->body) : QString();
+            m_sendPhase = QStringLiteral("review");
+        }
+        else if (result && result->proposal)
+        {
+            m_proposalSubject = QString::fromStdString(result->proposal->subject);
+            m_proposalBody = QString::fromStdString(result->proposal->body);
             m_sendPhase = QStringLiteral("proposal");
         }
         else
         {
-            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
-            m_sendError = [error = result.error()] { return aiProviderErrorText(error); };
+            m_sendPhase = restingPhase();
+            m_sendError = [error = result ? ai::bo::ProviderError{ai::bo::ProviderError::Kind::EmptyAnswer, 0, {}} : result.error()]
+            { return aiProviderErrorText(error); };
         }
         emit sendStateChanged();
     }
@@ -716,7 +796,7 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::canGenerateLocally() const
     {
         return m_pack.has_value() && !m_stale && !m_isBuilding && localReady()
-            && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference));
+            && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)) && (!reviewing() || hasDraft());
     }
 
     bool AiEvidencePreviewViewModel::generateLocally()
@@ -746,6 +826,11 @@ namespace gf::desktop
         input.worker = setup->worker;
         input.modelPath = setup->modelPath;
         input.model = setup->model;
+        if (reviewing())
+        {
+            input.task = ai::bo::AiTask::DraftReview;
+            input.draft = currentDraft(m_draftSubject, m_draftBody);
+        }
         if (const auto request = ai::bl::LocalCommitGenerator::prepare(input); !request)
         {
             m_sendError = [error = request.error()] { return aiProviderErrorText(error); };
@@ -784,7 +869,13 @@ namespace gf::desktop
                     },
                     Qt::QueuedConnection);
             };
-            auto result = ai::bl::LocalCommitGenerator(*runner).generate(input, onProgress, stop);
+            const ai::bl::LocalCommitGenerator generator(*runner);
+            std::expected<Answer, ai::bo::ProviderError> result =
+                input.task == ai::bo::AiTask::DraftReview
+                    ? generator.review(input, onProgress, stop)
+                          .transform([](ai::bo::DraftReview review) { return Answer{.proposal = {}, .review = std::move(review)}; })
+                    : generator.generate(input, onProgress, stop)
+                          .transform([](ai::bo::CommitProposal proposal) { return Answer{.proposal = std::move(proposal), .review = {}}; });
             QMetaObject::invokeMethod(
                 self,
                 [self, generation, result = std::move(result)]() mutable
@@ -803,11 +894,11 @@ namespace gf::desktop
         {
             stopSendWorker();
             m_localStage.clear();
-            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+            m_sendPhase = restingPhase();
         }
         else if (m_sendPhase == QStringLiteral("confirm"))
         {
-            m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+            m_sendPhase = restingPhase();
             m_prepared.reset();
         }
         emit sendStateChanged();
@@ -818,6 +909,7 @@ namespace gf::desktop
         if (m_sendPhase == QStringLiteral("generating")) stopSendWorker();
         m_proposalSubject.clear();
         m_proposalBody.clear();
+        m_review.reset();
         m_sendPhase.clear();
         m_sendError.clear();
         emit sendStateChanged();
@@ -825,7 +917,8 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::applyProposal(const bool includeBody)
     {
-        if (m_sendPhase != QStringLiteral("proposal") || m_proposalSubject.isEmpty() || m_repositoryPath.isEmpty()) return false;
+        const bool resultShown = m_sendPhase == QStringLiteral("proposal") || m_sendPhase == QStringLiteral("review");
+        if (!resultShown || m_proposalSubject.isEmpty() || m_repositoryPath.isEmpty()) return false;
         emit proposalAccepted(m_repositoryPath, m_proposalSubject, includeBody ? m_proposalBody : QString(), includeBody);
         return true;
     }
@@ -834,7 +927,7 @@ namespace gf::desktop
     {
         if (m_sendPhase != QStringLiteral("confirm")) return;
         m_prepared.reset();
-        m_sendPhase = m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
+        m_sendPhase = restingPhase();
         emit sendStateChanged();
     }
 
@@ -857,6 +950,7 @@ namespace gf::desktop
         m_sendError.clear();
         m_proposalSubject.clear();
         m_proposalBody.clear();
+        m_review.reset();
         m_local = false;
         m_localStage.clear();
         emit sendStateChanged();

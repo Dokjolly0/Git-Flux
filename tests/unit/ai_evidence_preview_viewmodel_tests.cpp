@@ -369,6 +369,34 @@ Window { width: 900; height: 700; visible: true
     CHECK_FALSE(noteItem->hasActiveFocus());
     CHECK(quickWindow->activeFocusItem() != nullptr);
 
+    // "Check my draft" (task 7b.1): the action is chosen in the panel, the empty commit box is explained
+    auto* generatePanel = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiGeneratePanel"));
+    auto* draftSection = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiDraftCheckSection"));
+    auto* draftLine = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiDraftToCheck"));
+    auto* providerButton = quickWindow->contentItem()->findChild<QQuickItem*>(QStringLiteral("aiGenerateButton"));
+    REQUIRE(generatePanel != nullptr);
+    REQUIRE(draftSection != nullptr);
+    REQUIRE(draftLine != nullptr);
+    REQUIRE(providerButton != nullptr);
+    CHECK_FALSE(draftSection->isVisible());
+    vm.setTask(QStringLiteral("review"));
+    CHECK(draftSection->isVisible());
+    CHECK(draftLine->property("text").toString().contains(QStringLiteral("write a subject first")));
+    CHECK(localButton->property("text").toString() == QStringLiteral("Check locally"));
+    CHECK(providerButton->property("text").toString() == QStringLiteral("Check draft..."));
+    vm.setCurrentDraft(QStringLiteral("fix(app): return 3"), {});
+    CHECK(draftLine->property("text").toString() == QStringLiteral("Draft to check: fix(app): return 3"));
+    vm.setTask(QStringLiteral("message"));
+
+    // Local only: the panel stays, with the local engine as the only way; the provider row is gone (a 7.5c fix)
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
+    vm.refresh();
+    REQUIRE(waitIdle(vm));
+    CHECK(vm.mode() == QStringLiteral("local_only"));
+    CHECK(generatePanel->isVisible());
+    CHECK(localButton->isVisible());
+    CHECK_FALSE(providerButton->isVisible());
+
     rig.settings.setAiEnabled(false);
     CHECK(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));
     CHECK_FALSE(vm.hasPack());

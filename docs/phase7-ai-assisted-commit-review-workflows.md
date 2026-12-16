@@ -339,7 +339,10 @@ entrambe. Il connettore compatibile anticipa l'installer. La distribuzione local
 su qualità dei modelli, costo di avvio e manutenzione per piattaforma. **7.4a e 7.4b** dipendono
 entrambe da 7.3. Si può iniziare 7.5 dopo la decisione sui modelli di 7.4a anche se i provider
 nativi sono ancora in sviluppo. Il task 7.5 è diviso in quattro consegne: **7.5a** worker, **7.5b** catalogo
-e installer, **7.5c** provider nell'app, **7.5d** build firmate in CI. La revisione segue in 7b.
+e installer, **7.5c** provider nell'app, **7.5d** build firmate in CI. La revisione segue in 7b, divisa in
+quattro consegne, una per azione: **7b.1** controlla la bozza, **7b.2** spiega selezione, **7b.3** riepiloga
+prima del push, **7b.4** valuta due commit. 7b.1 riusa il pacchetto e il consenso del commit; le altre hanno un
+proprio contesto.
 
 | Task | Consegna | Criterio di accettazione |
 |:--|:--|:--|
@@ -355,7 +358,10 @@ e installer, **7.5c** provider nell'app, **7.5d** build firmate in CI. La revisi
 | **7.5c · Provider locale gestito** | Provider **Locale gestito** in Impostazioni → AI e nell'anteprima, canale stdin dedicato, annullamento, grammatica dello stile | Funzionamento offline dopo l'installazione, nessun servizio esterno. Consenso non richiesto per il locale, modalità **Solo locale** rispettata. Chiusura del processo su annullamento o cambio di repository. |
 | **7.5d · Build firmate** | Release `llm-worker-v*` in CI per Linux, Windows e macOS, firma e notarizzazione | Build CPU per architettura con varianti caricate all'avvio, binario Linux su glibc vecchia, firma Authenticode, notarizzazione su macOS. Valutare GPU dopo le misure CPU. |
 | **7.6 · Validazione** | Test core, UI, installazione e misure Linux, Windows e macOS | Verificare disattivazione a caldo, download interrotto, hash errato, disco pieno, chiusura durante l'inferenza, accessibilità e cambi di lingua. CI ordinaria senza chiavi, rete o pesi reali. |
-| **7b · Revisione** | Controlla la bozza, spiega selezione, riepiloga prima del push, valuta due commit | Distinguere staging, selezione e intervallo di commit. Nessuna azione automatica. Valutare separatamente i collegamenti sperimentali frase per frase. |
+| **7b.1 · Controlla la bozza** | Stessa anteprima, stesso pacchetto e stesso consenso del commit, con la bozza del riquadro nel contenuto approvato. Controllo di GitFlux senza modello sui file nominati, un giudizio del modello per ogni frase, correzione solo proposta | Ogni segnalazione del modello verificata da GitFlux: frase della bozza, file in staging. Una bozza modificata annulla la conferma. La bozza non cambia mai senza **Usa**. Misura su bozze reali e con frasi inventate prima di proporla col modello locale. |
+| **7b.2 · Spiega selezione** | Solo il blocco di diff scelto o il commit selezionato rispetto al genitore indicato | Distinguere selezione e staging. Collegamenti alle righe. Test aggiunti distinti da test eseguiti. |
+| **7b.3 · Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali | Nessun fetch, push o pubblicazione implicita. Segnalare il riferimento remoto locale mancante. |
+| **7b.4 · Valuta due commit** | Lo stesso staging del flusso di commit | Gruppi con file e ragione, nessuna modifica automatica all'indice. Valutare separatamente i collegamenti sperimentali frase per frase. |
 
 ### Stato di 7.1
 
@@ -752,6 +758,49 @@ solo quando l'utente ha altri programmi pesanti aperti.
 
 Windows e macOS, e una CPU non ibrida vera, si misurano al primo run del workflow. Le build e i comandi sono in
 [le misure dei modelli](performance/phase7-models.md#openmp-a-macchina-libera--task-76).
+
+### Stato di 7b.1
+
+**Controlla la bozza** è un'azione del dialogo dell'anteprima, accanto a **Scrivi un messaggio**. Usa lo stesso
+pacchetto, la stessa conferma e gli stessi controlli prima dell'invio. La bozza del riquadro del commit entra nel
+contenuto approvato, e modificarla annulla una conferma in attesa.
+
+1. **Senza modello.** Appena si sceglie l'azione, GitFlux segnala i file che la bozza nomina e lo staging non
+   contiene (`DraftReviewer::unknownFiles`): `README.md`, `lib/extra.cpp`, `docs/`. Non li scambia per nomi di
+   file quando sono prodotti, versioni, URL o codice come `config.load`.
+2. **Frasi numerate.** GitFlux divide la bozza in frasi: S1 è il titolo, poi ogni frase o punto elenco del
+   corpo, fino a 16. I trailer Git e le etichette come "Causes:" restano fuori. Il modello riceve prima le
+   modifiche, poi le frasi, e dà un giudizio per ognuna: `S3: shown | file: prova` oppure
+   `S3: unsupported | motivo`. Poi aggiunge al massimo 3 omissioni, `MISSING: percorso | cosa`. In locale la
+   grammatica impone una riga per frase, in ordine.
+3. **Verifica.** GitFlux scarta:
+   - i giudizi su frasi che la bozza non ha, e quelli doppi;
+   - le omissioni su file non in staging, o già nominati dalla bozza, anche in CamelCase;
+   - le omissioni su file che il modello stesso ha citato come prova.
+
+   Uno "shown" che non nomina un file in staging non conferma nulla: la frase resta *non confermata*. Le parti
+   scartate e le frasi non confermate sono contate nel dialogo.
+4. **Correzione.** GitFlux la costruisce togliendo dalla bozza le frasi non dimostrate. Nessun modello la
+   riscrive. Non c'è quando il titolo stesso non è dimostrato. Si applica solo con **Usa questo messaggio**.
+5. **Modello locale.** Nel catalogo `LocalModel::checksDrafts` dice se un modello è stato misurato
+   affidabile per questo controllo. L'1.7B non lo è: il controllo funziona, ma il dialogo avvisa che nelle prove
+   ha trovato 1 frase inventata su 8.
+
+Misure ([Controlla la bozza](performance/phase7-review.md), 8 commit, ciascuno con la bozza reale e con una
+frase inventata):
+- **Primo prompt**, il messaggio intero con le citazioni: nessuna frase inventata trovata;
+- **frasi numerate, 4B**: 7 frasi inventate trovate su 8 e 4 allarmi sulle 8 bozze reali, circa 1 min 50 s
+  per bozza;
+- **frasi numerate, 1.7B**: 1 frase inventata su 8.
+
+Il 4B non entra nel catalogo: va prima ripetuta sul controllo la prova delle istruzioni nascoste nel diff, che
+in 7.4a ha seguito in 20 casi su 20.
+
+Corretti nello stesso commit:
+- in modalità **Solo locale** il pannello di generazione era nascosto, quindi il motore locale non era
+  raggiungibile dal dialogo (7.5c);
+- il banco di prova dei test del provider creava il server finto prima dell'applicazione Qt, e il primo test
+  del processo falliva sempre (7.3).
 
 ### Criterio di verifica del task 7.2a
 

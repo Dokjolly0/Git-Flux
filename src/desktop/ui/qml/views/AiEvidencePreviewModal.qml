@@ -21,6 +21,14 @@ Dialog {
         return true;
     }
 
+    readonly property bool reviewing: root.previewVm !== null && root.previewVm.task === "review"
+
+    function findingLabel(kind) {
+        if (kind === "unsupported") return qsTr("Not shown by the changes");
+        if (kind === "missing") return qsTr("Not mentioned in the draft");
+        return qsTr("Not in the staging");
+    }
+
     function kindLabel(kind) {
         if (kind === "evidence") return qsTr("Excerpts");
         if (kind === "excluded") return qsTr("Excluded");
@@ -217,7 +225,7 @@ Dialog {
             Layout.rightMargin: 16
             Layout.preferredHeight: generateCol.implicitHeight + 16
             visible: root.previewVm && root.previewVm.hasPack && root.previewVm.sendPhase === ""
-                && root.previewVm.mode === "send_with_confirmation"
+                && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "local_only")
             radius: 9
             color: root.theme.inputBg
             border.color: root.theme.border
@@ -229,6 +237,51 @@ Dialog {
                 anchors.margins: 8
                 anchors.leftMargin: 12
                 spacing: 6
+
+                // What to ask: a message for the staging, or a check of the draft already in the commit box
+                FluxSegmentedControl {
+                    objectName: "aiTaskControl"
+                    accessibleName: qsTr("AI action")
+                    options: [
+                        { value: "message", label: qsTr("Write a message") },
+                        { value: "review", label: qsTr("Check my draft") }
+                    ]
+                    currentValue: root.previewVm ? root.previewVm.task : "message"
+                    onActivated: function (value) { root.previewVm.task = value; }
+                }
+
+                // The draft that will be checked, and GitFlux's own check of it (no model)
+                ColumnLayout {
+                    objectName: "aiDraftCheckSection"
+                    Layout.fillWidth: true
+                    visible: root.reviewing
+                    spacing: 4
+                    Text {
+                        objectName: "aiDraftToCheck"
+                        Layout.fillWidth: true
+                        text: !root.previewVm ? ""
+                            : root.previewVm.hasDraft ? qsTr("Draft to check: %1").arg(root.previewVm.draftSubject)
+                            : qsTr("The commit box is empty: write a subject first, then check it here.")
+                        color: root.previewVm && root.previewVm.hasDraft ? root.theme.textPrimary : root.theme.warningText
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    Repeater {
+                        model: root.previewVm && root.reviewing ? root.previewVm.draftChecks : []
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: qsTr("Not in the staging: %1").arg(modelData.quote)
+                            color: root.theme.warningText
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            Accessible.role: Accessible.AlertMessage
+                            Accessible.name: text
+                        }
+                    }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -258,6 +311,7 @@ Dialog {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: root.previewVm && root.previewVm.mode === "send_with_confirmation"
                     spacing: 8
                     Text {
                         Layout.fillWidth: true
@@ -270,7 +324,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateButton"
-                        text: qsTr("Generate message...")
+                        text: root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
                         iconName: "lightbulb"
                         variant: "primary"
                         enabled: root.previewVm && root.previewVm.canSend
@@ -295,13 +349,24 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateLocalButton"
-                        text: qsTr("Generate locally")
+                        text: root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
                         iconName: "lightbulb"
                         enabled: root.previewVm && root.previewVm.canGenerateLocally
                         Layout.preferredHeight: 30
                         fontPixelSize: 11
                         onClicked: root.previewVm.generateLocally()
                     }
+                }
+                Text {
+                    objectName: "aiLocalReviewWarning"
+                    Layout.fillWidth: true
+                    visible: root.reviewing && root.previewVm && root.previewVm.localReady && !root.previewVm.localReviewReliable
+                    text: qsTr("The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.")
+                    color: root.theme.warningText
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                 }
 
                 Text {
@@ -377,7 +442,7 @@ Dialog {
                 }
                 FluxActionButton {
                     objectName: "aiConfirmSend"
-                    text: qsTr("Send and generate")
+                    text: root.reviewing ? qsTr("Send and check") : qsTr("Send and generate")
                     variant: "primary"
                     Layout.preferredHeight: 32
                     onClicked: root.previewVm.confirmSend()
@@ -403,7 +468,7 @@ Dialog {
                     if (!root.previewVm.generatingLocally) return qsTr("Waiting for %1...").arg(root.previewVm.destinationText);
                     switch (root.previewVm.localStage) {
                     case "reading": return qsTr("Reading the changes... %1%").arg(Math.round(root.previewVm.localProgress * 100));
-                    case "writing": return qsTr("Writing the message...");
+                    case "writing": return root.reviewing ? qsTr("Writing the review...") : qsTr("Writing the message...");
                     default: return qsTr("Starting the local engine...");
                     }
                 }
@@ -556,6 +621,211 @@ Dialog {
                 FluxActionButton {
                     objectName: "aiUseMessage"
                     text: qsTr("Use message")
+                    variant: "primary"
+                    Layout.preferredHeight: 32
+                    onClicked: if (root.previewVm.applyProposal(true)) root.close()
+                }
+            }
+        }
+
+        // The review of the draft (task 7b.1): findings GitFlux checked, and a correction only on request
+        ColumnLayout {
+            objectName: "aiReviewPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "review"
+            spacing: 8
+
+            Text {
+                objectName: "aiReviewSummary"
+                Layout.fillWidth: true
+                text: !root.previewVm ? ""
+                    : root.previewVm.reviewFindings.length === 0
+                        ? qsTr("No problem found in the draft. A model can miss things: the changes are still worth a look.")
+                        : qsTr("Problems found in the draft: %1. Your draft has not been changed.").arg(root.previewVm.reviewFindings.length)
+                color: root.theme.textPrimary
+                font.pixelSize: 12
+                font.bold: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            ScrollView {
+                id: reviewScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: reviewScroll.availableWidth - 4
+                    spacing: 6
+
+                    Repeater {
+                        model: root.previewVm ? root.previewVm.reviewFindings : []
+                        delegate: Rectangle {
+                            id: findingCard
+                            required property var modelData
+                            required property int index
+                            objectName: "aiReviewFinding_" + index
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: findingCol.implicitHeight + 14
+                            radius: 8
+                            color: root.theme.card
+                            border.color: findingCard.modelData.kind === "missing" ? root.theme.border : root.theme.warningText
+                            border.width: 1
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: root.findingLabel(findingCard.modelData.kind) + ": "
+                                + (findingCard.modelData.kind === "missing" ? findingCard.modelData.path : findingCard.modelData.quote)
+                            Accessible.description: findingCard.modelData.reason
+
+                            ColumnLayout {
+                                id: findingCol
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 3
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Text {
+                                        text: root.findingLabel(findingCard.modelData.kind)
+                                        color: findingCard.modelData.kind === "missing" ? root.theme.textSecondary : root.theme.warningText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        visible: findingCard.modelData.fromGitFlux
+                                        text: qsTr("checked by GitFlux, no model")
+                                        color: root.theme.textMuted
+                                        font.pixelSize: 10
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: findingCard.modelData.kind === "missing" ? findingCard.modelData.path
+                                                                                  : "“" + findingCard.modelData.quote + "”"
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 11
+                                    font.family: findingCard.modelData.kind === "missing" ? "monospace" : Qt.application.font.family
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: text.length > 0
+                                    text: findingCard.modelData.reason
+                                    color: root.theme.textSecondary
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        objectName: "aiReviewDiscarded"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.reviewDiscarded > 0
+                        text: root.previewVm
+                            ? qsTr("Parts of the answer left out because they did not match the draft or the staging: %1.")
+                                .arg(root.previewVm.reviewDiscarded)
+                            : ""
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        objectName: "aiReviewUnchecked"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.reviewUnchecked > 0
+                        text: root.previewVm
+                            ? qsTr("Statements of the draft not confirmed, because no changed file was named for them: %1.")
+                                .arg(root.previewVm.reviewUnchecked)
+                            : ""
+                        color: root.theme.warningText
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        visible: root.previewVm && root.previewVm.proposalSubject.length > 0
+                        text: qsTr("Your draft without the statements the changes do not show")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    Rectangle {
+                        visible: root.previewVm && root.previewVm.proposalSubject.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: suggestionText.implicitHeight + 16
+                        radius: 8
+                        color: root.theme.card
+                        border.color: root.theme.accentCyan
+                        border.width: 1
+                        Text {
+                            id: suggestionText
+                            objectName: "aiReviewSuggestion"
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            text: root.previewVm ? root.previewVm.proposalSubject
+                                + (root.previewVm.proposalBody.length > 0 ? "\n\n" + root.previewVm.proposalBody : "") : ""
+                            color: root.theme.textPrimary
+                            font.pixelSize: 11
+                            font.family: "monospace"
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.previewVm && root.previewVm.stale
+                text: qsTr("The staging changed after this check: it may no longer match.")
+                color: root.theme.warningText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.previewVm ? root.previewVm.sendError : ""
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+                color: root.theme.dangerText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                FluxActionButton {
+                    objectName: "aiReviewClose"
+                    text: qsTr("Done")
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.discardProposal()
+                }
+                FluxActionButton {
+                    objectName: "aiReviewAgain"
+                    text: qsTr("Check again")
+                    iconName: "refresh"
+                    Layout.preferredHeight: 32
+                    enabled: root.previewVm && (root.previewVm.generatingLocally ? root.previewVm.canGenerateLocally
+                                                                                  : root.previewVm.canSend)
+                    onClicked: root.previewVm.regenerate()
+                }
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    objectName: "aiReviewUseMessage"
+                    visible: root.previewVm && root.previewVm.proposalSubject.length > 0
+                    text: qsTr("Use this message")
                     variant: "primary"
                     Layout.preferredHeight: 32
                     onClicked: if (root.previewVm.applyProposal(true)) root.close()

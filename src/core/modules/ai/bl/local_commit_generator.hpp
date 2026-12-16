@@ -3,6 +3,7 @@
 #include "core/modules/ai/bo/ai_preferences.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
+#include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/local_engine_catalog.hpp"
 #include "core/modules/ai/ports/local_engine_runner.hpp"
@@ -17,6 +18,7 @@ namespace gf::ai::bl
     /// Everything a local commit message request depends on.
     struct LocalGenerationInput
     {
+        bo::AiTask task = bo::AiTask::CommitMessage;
         bo::AiPreferences preferences{};
         std::string repositoryId{};
         bo::EvidencePack pack{};
@@ -30,6 +32,8 @@ namespace gf::ai::bl
         /// 0: the worker's default, min(8, hardware threads / 2).
         unsigned threads = 0;
         std::size_t maxAnswerTokens = 256;
+        /// DraftReview: the message to check.
+        bo::CommitProposal draft{};
     };
 
     /// Commit messages from the managed local engine (task 7.5c). Nothing leaves the device, so there is no
@@ -48,7 +52,15 @@ namespace gf::ai::bl
         generate(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
                  std::stop_token stop = {}) const;
 
+        /// "Check the draft" with the local engine (task 7b.1), bounded by DraftReviewer::grammar.
+        [[nodiscard]] std::expected<bo::DraftReview, bo::ProviderError>
+        review(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
+               std::stop_token stop = {}) const;
+
     private:
+        [[nodiscard]] std::expected<std::string, bo::ProviderError>
+        run(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress, std::stop_token stop) const;
+
         ports::ILocalEngineRunner& runner_;
     };
 } // namespace gf::ai::bl

@@ -105,6 +105,9 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   (AI on, repository in *Send with confirmation*, endpoint, secret check) and sends only if the key matches: a new
   note, language, model, URL, staging or selection needs a new confirmation. *Local only* refuses even a loopback
   endpoint. The focus of the confirmation starts on *Back*.
+- **Check the draft (task 7b.1).** The same path, consent and checks, with one more input: the commit message
+  typed by the user, inside `<draft>` in the approved text. Editing the draft voids a pending confirmation, and the
+  approval of one action never covers the other (a review cannot be resent as a message request, or the reverse).
 - **Transport.** `QtHttpTransport` uses a fresh `QNetworkAccessManager` per request: no redirects (a 3xx is an
   error, the target is never called), no cookies or cache, a total timeout, a 1 MiB answer cap, cancellation. It
   logs nothing; transport errors keep only their category, never the URL.
@@ -115,10 +118,13 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   `[A-Za-z0-9._-]` is accepted there.
 - **Answers.** Provider error texts are reduced to 300 bytes without controls; the proposal is plain text (no rich
   text) and changes the draft only through *Use subject* / *Use message*, for the repository it was generated for.
+  A review is read line by line by `ai::bl::DraftReviewer`: a quote must be in the draft and a path must be a
+  staged file the model was shown (never an excluded one), at most five findings, the rest counted as discarded;
+  a suggested message is dropped if it repeats a flagged statement or names a file outside the staging.
 - **Native requests.** OpenAI requests carry `"store": false`; none of the requests declares tools. A refused or
   truncated answer is an error, never retried and never sent to another model.
 - Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_native_providers_unit_tests.cpp`,
-  `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint).
+  `tests/unit/ai_draft_review_unit_tests.cpp`, `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint).
 
 ## Managed local engine
 

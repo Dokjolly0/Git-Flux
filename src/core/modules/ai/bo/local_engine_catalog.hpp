@@ -55,6 +55,9 @@ namespace gf::ai::bo
         /// Peak memory measured with that context (task 7.4a), shown before the download.
         std::uint64_t peakMemoryBytes = 0;
         bool recommended = false;
+        /// Measured to find invented statements in "Check the draft" (task 7b.1,
+        /// docs/performance/phase7-review.md). Without it the review still runs, with a warning.
+        bool checksDrafts = false;
     };
 
     enum class LocalInstallErrorKind

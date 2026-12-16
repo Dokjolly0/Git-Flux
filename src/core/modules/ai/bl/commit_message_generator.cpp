@@ -3,11 +3,13 @@
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
+#include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/openai_compatible_protocol.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 
@@ -73,14 +75,18 @@ namespace gf::ai::bl
             return fail(Kind::SecretsBlocked);
         }
 
-        const auto prompt = CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
+        const bool review = input.task == bo::AiTask::DraftReview;
+        if (review && input.draft.subject.empty()) return fail(Kind::NotConfigured, "draft");
+        const auto prompt = review ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
+                                   : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
+        const std::size_t maxTokens = review ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens) : input.maxAnswerTokens;
         const bo::ProviderKind kind = input.provider.kind;
         PreparedSend send;
         send.kind = kind;
         send.endpoint = target->endpoint;
         send.url = ProviderProtocol::url(kind, target->endpoint, target->model);
         send.model = target->model;
-        send.body = ProviderProtocol::body(kind, target->model, prompt, input.maxAnswerTokens);
+        send.body = ProviderProtocol::body(kind, target->model, prompt, maxTokens);
         send.readableText = "[instructions]\n" + prompt.system + "\n[data]\n" + prompt.user;
         send.approvalKey = identity(bo::providerKindId(kind), send.url, send.model, send.body);
         send.sendsApiKey = input.provider.hasKey();
@@ -91,12 +97,30 @@ namespace gf::ai::bl
     CommitMessageGenerator::generate(const GenerationInput& input, const std::string_view approvalKey,
                                      const std::string_view apiKey, const std::stop_token stopToken) const
     {
+        if (input.task != bo::AiTask::CommitMessage) return fail(Kind::NotConfigured, "task");
+        auto text = ask(input, approvalKey, apiKey, stopToken);
+        if (!text) return std::unexpected(text.error());
+        return CommitProposalParser::parse(*text);
+    }
+
+    std::expected<bo::DraftReview, bo::ProviderError>
+    CommitMessageGenerator::review(const GenerationInput& input, const std::string_view approvalKey,
+                                   const std::string_view apiKey, const std::stop_token stopToken) const
+    {
+        if (input.task != bo::AiTask::DraftReview) return fail(Kind::NotConfigured, "task");
+        auto text = ask(input, approvalKey, apiKey, stopToken);
+        if (!text) return std::unexpected(text.error());
+        return DraftReviewer::parse(*text, input.draft, input.pack);
+    }
+
+    std::expected<std::string, bo::ProviderError>
+    CommitMessageGenerator::ask(const GenerationInput& input, const std::string_view approvalKey,
+                                const std::string_view apiKey, const std::stop_token stopToken) const
+    {
         auto prepared = prepare(input); // every check again, now
         if (!prepared) return std::unexpected(prepared.error());
         if (approvalKey.empty() || approvalKey != prepared->approvalKey) return fail(Kind::NotApproved);
-        auto text = post(prepared->kind, prepared->url, prepared->body, apiKey, input.provider.hasKey(), stopToken);
-        if (!text) return std::unexpected(text.error());
-        return CommitProposalParser::parse(*text);
+        return post(prepared->kind, prepared->url, prepared->body, apiKey, input.provider.hasKey(), stopToken);
     }
 
     std::expected<void, bo::ProviderError>

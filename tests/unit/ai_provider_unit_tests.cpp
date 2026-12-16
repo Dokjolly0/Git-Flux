@@ -320,3 +320,47 @@ TEST_CASE("Settings bind the provider key to its base URL", "[unit][ai][provider
     REQUIRE(service.removeAiProviderKey().has_value());
     CHECK_FALSE(service.loadAll().value().aiProvider.hasKey());
 }
+
+TEST_CASE("Check the draft: the draft is part of the approved content and nothing else changes", "[unit][ai][provider][review]")
+{
+    RecordingTransport transport;
+    const CommitMessageGenerator generator(transport);
+    auto input = sampleInput();
+    input.task = AiTask::DraftReview;
+
+    // No draft, nothing to check
+    CHECK(CommitMessageGenerator::prepare(input).error().detail == "draft");
+
+    input.draft = CommitProposal{.subject = "feat(app): add the answer", .body = "Return 42. Also add a cache."};
+    const auto prepared = CommitMessageGenerator::prepare(input);
+    REQUIRE(prepared.has_value());
+    CHECK(prepared->readableText.find("<draft>\nS1: feat(app): add the answer\nS2: Return 42.\nS3: Also add a cache.\n</draft>") != std::string::npos);
+    CHECK(prepared->readableText.find("S<n>: unsupported") != std::string::npos);
+    CHECK(prepared->body.find("\"max_tokens\":768") != std::string::npos);
+
+    // Another draft is other content: the approval does not cover it
+    auto edited = input;
+    edited.draft.body = "Return 42.";
+    CHECK(CommitMessageGenerator::prepare(edited)->approvalKey != prepared->approvalKey);
+    CHECK(generator.review(edited, prepared->approvalKey, {}).error().kind == Kind::NotApproved);
+    CHECK(transport.requests.empty());
+
+    // Each task through its own entry point
+    CHECK(generator.generate(input, prepared->approvalKey, {}).error().detail == "task");
+    CHECK(transport.requests.empty());
+
+    transport.next = HttpResponse{200, R"({"choices":[{"index":0,"message":{"role":"assistant","content":)"
+                                       R"("S1: shown | src/app.cpp: the answer\nS2: shown | app.cpp: return 42\nS3: unsupported | No cache in the data.\n"}}]})"};
+    const auto review = generator.review(input, prepared->approvalKey, {});
+    REQUIRE(review.has_value());
+    REQUIRE(review->findings.size() == 1);
+    CHECK(review->findings[0].quote == "Also add a cache.");
+    REQUIRE(review->suggestion.has_value());
+    CHECK(review->suggestion->body == "Return 42.");
+    REQUIRE(transport.requests.size() == 1);
+    CHECK(transport.requests[0].body == prepared->body);
+
+    // Local only: the draft does not leave the device either
+    input.preferences.repositoryModes["repo"] = AiRepositoryMode::LocalOnly;
+    CHECK(CommitMessageGenerator::prepare(input).error().kind == Kind::NotAllowed);
+}

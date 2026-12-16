@@ -4,6 +4,9 @@
     gf_ai_evidence . --request-for 0ebe325 | python3 worker_request.py --model Qwen3-1.7B-Q8_0.gguf > req.json
     gf_llm_worker < req.json | tail -1      # the "done" event: prompt_ms, generation_ms, ...
 
+A "Check the draft" request (task 7b.1) works the same way: add --draft "<message>" to gf_ai_evidence and
+--max-tokens 768 here (DraftReviewer::kMaxAnswerTokens).
+
 Greedy (temperature 0) with a fixed seed, so every build answers the same text and only the timings differ.
 """
 import argparse

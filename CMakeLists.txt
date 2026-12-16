@@ -93,6 +93,7 @@ add_library(gf_application STATIC
         src/core/modules/ai/bl/local_engine_catalog.cpp
         src/core/modules/ai/bl/local_commit_generator.cpp
         src/core/modules/ai/bl/commit_proposal_parser.cpp
+        src/core/modules/ai/bl/draft_review.cpp
         src/core/modules/ai/bl/commit_message_generator.cpp
         src/core/modules/ai/bl/evidence_diff_parser.cpp
         src/core/modules/ai/bl/evidence_path_policy.cpp
@@ -894,6 +895,7 @@ if (GF_BUILD_TESTING)
             tests/unit/ai_provider_unit_tests.cpp
             tests/unit/ai_native_providers_unit_tests.cpp
             tests/unit/ai_local_engine_unit_tests.cpp
+            tests/unit/ai_draft_review_unit_tests.cpp
             tests/unit/ai_local_catalog_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp

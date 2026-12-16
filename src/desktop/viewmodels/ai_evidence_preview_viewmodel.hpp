@@ -2,6 +2,7 @@
 
 #include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
+#include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
 #include "desktop/i18n/lazy_text.hpp"
@@ -117,7 +118,7 @@ namespace gf::desktop
         Q_PROPERTY(QString destinationText READ destinationText NOTIFY sendStateChanged)
         /// A send may be prepared now: externalSendAllowed and providerReady.
         Q_PROPERTY(bool canSend READ canSend NOTIFY sendStateChanged)
-        /// "" (preview), "confirm", "generating" or "proposal"
+        /// "" (preview), "confirm", "generating", "proposal" (a message) or "review" (a draft check)
         Q_PROPERTY(QString sendPhase READ sendPhase NOTIFY sendStateChanged)
         /// The content to approve, as readable text (instructions, then data), its size and URL.
         Q_PROPERTY(QString sendText READ sendText NOTIFY sendStateChanged)
@@ -130,6 +131,26 @@ namespace gf::desktop
         /// The draft in the commit box when the dialog opened, for the comparison.
         Q_PROPERTY(QString draftSubject READ draftSubject NOTIFY sendStateChanged)
         Q_PROPERTY(QString draftBody READ draftBody NOTIFY sendStateChanged)
+
+        // "Check the draft" (task 7b.1): the same pack, consent and phases, with the draft of the commit box as part of
+        // the approved content. The answer is a review ("review"): findings that GitFlux checked, and, when some
+        // statements are unsupported, the draft without them, offered through proposalSubject/proposalBody and
+        // applyProposal(). The draft is never changed by the review.
+        /// "message" (write a message) or "review" (check the draft). Changing it drops the previous result.
+        Q_PROPERTY(QString task READ task WRITE setTask NOTIFY sendStateChanged)
+        /// The commit box has a subject to check.
+        Q_PROPERTY(bool hasDraft READ hasDraft NOTIFY sendStateChanged)
+        /// GitFlux's own check, without a model: files the draft names that are not staged. Same rows as
+        /// reviewFindings.
+        Q_PROPERTY(QVariantList draftChecks READ draftChecks NOTIFY sendStateChanged)
+        /// [{kind: "unsupported" | "missing" | "unknown_file", quote, path, reason, fromGitFlux}]
+        Q_PROPERTY(QVariantList reviewFindings READ reviewFindings NOTIFY sendStateChanged)
+        /// Parts of the answer GitFlux dropped because they did not check out.
+        Q_PROPERTY(int reviewDiscarded READ reviewDiscarded NOTIFY sendStateChanged)
+        /// The installed local model finds invented statements reliably enough (LocalModel::checksDrafts).
+        Q_PROPERTY(bool localReviewReliable READ localReviewReliable NOTIFY sendStateChanged)
+        /// Statements of the draft with no verdict backed by a staged file (past the limit, skipped, no evidence).
+        Q_PROPERTY(int reviewUnchecked READ reviewUnchecked NOTIFY sendStateChanged)
 
         // Generation with the managed local engine (task 7.5c): nothing leaves the device, so there is no
         // confirmation step and Local only repositories may use it. Same phases: "generating", then "proposal".
@@ -197,6 +218,14 @@ namespace gf::desktop
         [[nodiscard]] QString proposalBody() const { return m_proposalBody; }
         [[nodiscard]] QString draftSubject() const { return m_draftSubject; }
         [[nodiscard]] QString draftBody() const { return m_draftBody; }
+        [[nodiscard]] QString task() const { return m_task; }
+        void setTask(const QString& task);
+        [[nodiscard]] bool hasDraft() const { return !m_draftSubject.trimmed().isEmpty(); }
+        [[nodiscard]] QVariantList draftChecks() const;
+        [[nodiscard]] QVariantList reviewFindings() const;
+        [[nodiscard]] int reviewDiscarded() const noexcept { return m_review ? static_cast<int>(m_review->discarded) : 0; }
+        [[nodiscard]] bool localReviewReliable() const;
+        [[nodiscard]] int reviewUnchecked() const noexcept { return m_review ? static_cast<int>(m_review->unchecked) : 0; }
         [[nodiscard]] bool localReady() const;
         [[nodiscard]] bool canGenerateLocally() const;
         [[nodiscard]] bool generatingLocally() const noexcept { return m_local; }
@@ -260,7 +289,16 @@ namespace gf::desktop
         [[nodiscard]] bool allowedNow(int capability) const;
         [[nodiscard]] ai::bl::GenerationInput generationInput() const;
         void startGeneration(const std::string& approvalKey);
-        void finishGeneration(std::expected<ai::bo::CommitProposal, ai::bo::ProviderError> result, bool keyUnreadable);
+        /// What a request returns: a message, or the review of the draft.
+        struct Answer
+        {
+            std::optional<ai::bo::CommitProposal> proposal;
+            std::optional<ai::bo::DraftReview> review;
+        };
+        void finishGeneration(std::expected<Answer, ai::bo::ProviderError> result, bool keyUnreadable);
+        /// The phase to go back to after a cancel or an error: the last result, if any.
+        [[nodiscard]] QString restingPhase() const;
+        [[nodiscard]] bool reviewing() const { return m_task == QStringLiteral("review"); }
         void stopSendWorker();
         void resetSend();
         /// Content, destination or permissions changed: an approval waiting for confirmation is void.
@@ -299,6 +337,8 @@ namespace gf::desktop
         QString m_proposalBody;
         QString m_draftSubject;
         QString m_draftBody;
+        QString m_task = QStringLiteral("message");
+        std::optional<ai::bo::DraftReview> m_review;
         std::atomic<std::uint64_t> m_sendGeneration{0};
         std::jthread m_sendWorker;
 

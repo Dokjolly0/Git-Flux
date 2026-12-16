@@ -3,6 +3,7 @@
 #include "core/modules/ai/bo/ai_preferences.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
+#include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
 #include "core/modules/ai/ports/http_transport.hpp"
@@ -15,9 +16,10 @@
 
 namespace gf::ai::bl
 {
-    /// Everything a commit message request depends on.
+    /// Everything a request about the staging depends on: a commit message, or the review of the user's draft.
     struct GenerationInput
     {
+        bo::AiTask task = bo::AiTask::CommitMessage;
         bo::AiPreferences preferences{};
         std::string repositoryId{};
         bo::AiProviderSettings provider{};
@@ -31,6 +33,8 @@ namespace gf::ai::bl
         bo::SecretCheck secretCheck{};
         std::optional<bo::SecretOverride> secretOverride{};
         std::size_t maxAnswerTokens = 256;
+        /// DraftReview: the message to check. Part of the approved content; never changed.
+        bo::CommitProposal draft{};
     };
 
     /// What would leave the device, shown to the user before the send.
@@ -69,6 +73,12 @@ namespace gf::ai::bl
         generate(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
                  std::stop_token stopToken = {}) const;
 
+        /// "Check the draft" (task 7b.1): the same checks and approval as generate(), for an input whose task is
+        /// DraftReview. Findings that do not check out against the draft and the pack are dropped (DraftReviewer).
+        [[nodiscard]] std::expected<bo::DraftReview, bo::ProviderError>
+        review(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
+               std::stop_token stopToken = {}) const;
+
         /// "Test connection": a fixed request with no repository data. Needs AI on. Any readable answer passes, even
         /// an empty or cut one: the test checks address, key and model, not the answer.
         [[nodiscard]] std::expected<void, bo::ProviderError>
@@ -76,6 +86,10 @@ namespace gf::ai::bl
                        std::stop_token stopToken = {}) const;
 
     private:
+        /// Checks everything again, matches the approval and returns the answer's text.
+        [[nodiscard]] std::expected<std::string, bo::ProviderError>
+        ask(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey, std::stop_token stopToken) const;
+
         [[nodiscard]] std::expected<std::string, bo::ProviderError>
         post(bo::ProviderKind kind, const std::string& url, const std::string& body, std::string_view apiKey, bool attachKey,
              std::stop_token stopToken) const;

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bl/local_engine_catalog.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
@@ -281,4 +282,34 @@ TEST_CASE("Local generation: refused before the runner, mapped after it", "[unit
     CHECK(generator.generate(localInput(files)).error().kind == ProviderError::Kind::EmptyAnswer);
     runner.next = std::unexpected(ProviderError{.kind = ProviderError::Kind::BadRequest, .httpStatus = 0, .detail = "context"});
     CHECK(generator.generate(localInput(files)).error().detail == "context");
+}
+
+TEST_CASE("Local draft review: its prompt and grammar reach the runner", "[unit][ai][local][review]")
+{
+    const LocalFiles files;
+    FakeLocalRunner runner;
+    const LocalCommitGenerator generator(runner);
+    auto input = localInput(files);
+    input.task = AiTask::DraftReview;
+    CHECK(generator.review(input).error().detail == "draft"); // nothing to check
+    CHECK(runner.runs.empty());
+
+    input.draft = CommitProposal{.subject = "feat(app): return 42 from main", .body = {}};
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "S1: shown | src/app.cpp: returns 42\n", .code = "stop"};
+    const auto review = generator.review(input);
+    REQUIRE(review.has_value());
+    CHECK(review->clean());
+    CHECK(review->unchecked == 0);
+    REQUIRE(runner.runs.size() == 1);
+    const auto& run = runner.runs[0];
+    CHECK(run.request.grammar == DraftReviewer::grammar(input.draft));
+    CHECK(run.request.maxTokens == DraftReviewer::kMaxAnswerTokens);
+    CHECK(run.request.contextLimit == input.model.contextTokens + DraftReviewer::kExtraContextTokens);
+    CHECK(run.request.user.find("<draft>\nS1: feat(app): return 42 from main\n</draft>") != std::string::npos);
+    CHECK(LocalEngineProtocol::decodeRequest(LocalEngineProtocol::encodeRequest(run.request)).has_value());
+
+    // Each task through its own entry point; a cut answer is not a review
+    CHECK(generator.generate(input).error().detail == "task");
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "S1: unsupported | no", .code = "length"};
+    CHECK(generator.review(input).error().kind == ProviderError::Kind::Truncated);
 }

@@ -4,7 +4,22 @@
 <context>
     <name>AiEvidencePreviewModal</name>
     <message>
-        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+25"/>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+27"/>
+        <source>Not shown by the changes</source>
+        <translation>Non risulta dalle modifiche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not mentioned in the draft</source>
+        <translation>Non citato nella bozza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not in the staging</source>
+        <translation>Non è nello staging</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <source>Excerpts</source>
         <translation>Estratti</translation>
     </message>
@@ -79,7 +94,37 @@
         <translation>Invia comunque (falso positivo)</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+33"/>
+        <source>AI action</source>
+        <translation>Azione AI</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Write a message</source>
+        <translation>Scrivi un messaggio</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check my draft</source>
+        <translation>Controlla la bozza</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Draft to check: %1</source>
+        <translation>Bozza da controllare: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit box is empty: write a subject first, then check it here.</source>
+        <translation>Il riquadro del commit è vuoto: scrivi prima un titolo, poi controllalo qui.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Not in the staging: %1</source>
+        <translation>Non è nello staging: %1</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Reason for the change</source>
         <translation>Motivo della modifica</translation>
     </message>
@@ -99,7 +144,7 @@
         <translation>Automatica</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Provider: %1</source>
         <translation>Provider: %1</translation>
     </message>
@@ -112,6 +157,11 @@
         <location line="+7"/>
         <source>Generate message...</source>
         <translation>Genera messaggio...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Check draft...</source>
+        <translation>Controlla la bozza...</translation>
     </message>
     <message>
         <location line="+17"/>
@@ -129,7 +179,17 @@
         <translation>Genera in locale</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+0"/>
+        <source>Check locally</source>
+        <translation>Controlla in locale</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.</source>
+        <translation>Il modello locale installato spesso non si accorge delle frasi che le modifiche non mostrano: nelle nostre prove ha trovato 1 frase inventata su 8. Un provider o un modello più grande controllano meglio.</translation>
+    </message>
+    <message>
+        <location line="+36"/>
         <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
         <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
     </message>
@@ -154,6 +214,11 @@
         <translation>Invia e genera</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Send and check</source>
+        <translation>Invia e controlla</translation>
+    </message>
+    <message>
         <location line="+23"/>
         <source>Waiting for %1...</source>
         <translation>In attesa di %1...</translation>
@@ -167,6 +232,11 @@
         <location line="+1"/>
         <source>Writing the message...</source>
         <translation>Scrittura del messaggio...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Writing the review...</source>
+        <translation>Scrittura della revisione...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -224,7 +294,57 @@
         <translation>Usa messaggio</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+23"/>
+        <source>No problem found in the draft. A model can miss things: the changes are still worth a look.</source>
+        <translation>Nessun problema trovato nella bozza. Un modello può non accorgersi di qualcosa: vale comunque la pena guardare le modifiche.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Problems found in the draft: %1. Your draft has not been changed.</source>
+        <translation>Problemi trovati nella bozza: %1. La bozza non è stata modificata.</translation>
+    </message>
+    <message>
+        <location line="+86"/>
+        <source>Parts of the answer left out because they did not match the draft or the staging: %1.</source>
+        <translation>Parti della risposta escluse perché non corrispondevano alla bozza o allo staging: %1.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Statements of the draft not confirmed, because no changed file was named for them: %1.</source>
+        <translation>Frasi della bozza non confermate, perché non è stato indicato un file modificato: %1.</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <source>checked by GitFlux, no model</source>
+        <translation>verificato da GitFlux, senza modello</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Your draft without the statements the changes do not show</source>
+        <translation>La tua bozza senza le frasi che le modifiche non mostrano</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Use this message</source>
+        <translation>Usa questo messaggio</translation>
+    </message>
+    <message>
+        <location line="-39"/>
+        <source>The staging changed after this check: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questo controllo: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Check again</source>
+        <translation>Controlla di nuovo</translation>
+    </message>
+    <message>
+        <location line="+35"/>
         <source>Files</source>
         <translation>File</translation>
     </message>
@@ -370,6 +490,11 @@
         <location line="+3"/>
         <source>This provider needs an API key: save one in Settings &gt; AI.</source>
         <translation>Questo provider richiede una chiave API: salvala in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Write a commit message first: there is no draft to check.</source>
+        <translation>Scrivi prima un messaggio di commit: non c&apos;è una bozza da controllare.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -12743,7 +12868,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+75"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+100"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -12788,24 +12913,24 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+207"/>
-        <location line="+138"/>
+        <location line="+244"/>
+        <location line="+156"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-138"/>
-        <location line="+138"/>
+        <location line="-156"/>
+        <location line="+156"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-44"/>
+        <location line="-53"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+60"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>
