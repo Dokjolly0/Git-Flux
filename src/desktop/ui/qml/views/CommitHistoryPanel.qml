@@ -119,6 +119,17 @@ Rectangle {
         return true;
     }
 
+    // "Summarize before push with AI": the branch's commits after a local base; nothing is fetched or pushed
+    function summarizeBranch(branchName) {
+        if (!root.aiExplainAllowed || !branchName) return false;
+        const dialog = root.openAiExplain();
+        if (!dialog.openForRange(root.sessionVm.activeRepoPath, root.activeRepoId, branchName)) {
+            aiExplainLoader.active = false;
+            return false;
+        }
+        return true;
+    }
+
     // "Explain this block with AI": `range` from DiffViewerPanel.parseHunkHeader, for the diff on screen
     function explainHunk(range) {
         if (!root.aiExplainHunkAvailable || !range || !root.sessionVm.commitDiffViewer) return false;
@@ -150,6 +161,17 @@ Rectangle {
         root.pendingDiffPath = "";
         root.activeDiffCommitSha = "";
         root.activeDiffFileCommits = [];
+        if (source === "range") {
+            // The combined diff of the range: from where the branch left the base to its tip
+            const base = root.aiExplainVm ? root.aiExplainVm.parent : "";
+            if (!base) return;
+            root.workingDiff = false;
+            root.selectedFile = {path: path, isStaged: false};
+            root.isDiffOpen = true;
+            repositoryDock.showDiff();
+            viewer.loadCommitRangeFileDiff(root.sessionVm.activeRepoPath, base, commit, path);
+            return;
+        }
         if (source === "commit") {
             root.workingDiff = false;
             root.selectedFile = {path: path, isStaged: false};
@@ -1126,6 +1148,7 @@ Rectangle {
         branchManager: root.branchManager
         aiExplainAvailable: root.aiExplainAllowed
         onExplainCommitRequested: function (sha) { root.explainCommit(sha); }
+        onSummarizeBranchRequested: function (branchName) { root.summarizeBranch(branchName); }
 
         onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
         onCreateTagRequested: function (commitSha) { root.createTagRequested(commitSha); }

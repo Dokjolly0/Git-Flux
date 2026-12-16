@@ -1120,3 +1120,114 @@ TEST_CASE("Explain selection locally: the grammar bounds the answer, nothing is 
     }
     CHECK(rig.send.server.requests.isEmpty());
 }
+
+TEST_CASE("Summarize before push: the range is shown first, from local refs, and summarized for reviewers", "[viewmodel][ai][provider][explain][range]")
+{
+    SendRig rig;
+    const std::string first = rig.head();
+    // A local copy of the remote's main branch, as a fetch would have left it; the branch tracks nothing
+    rig.run({"update-ref", "refs/remotes/origin/main", first});
+    rig.run({"checkout", "-q", "-b", "feature"});
+    rig.run({"commit", "-q", "-m", "feat(app): answer 42"});
+    std::filesystem::create_directories(rig.repo / "tests");
+    std::ofstream(rig.repo / "tests" / "app_tests.cpp") << "TEST_CASE(\"answer\") { CHECK(run() == 42); }\n";
+    rig.run({"add", "-A"});
+    rig.run({"commit", "-q", "-m", "test(app): cover the answer"});
+    const std::string head = rig.head();
+    // Staged and not staged changes never travel with the summary
+    std::ofstream(rig.repo / "src" / "app.cpp") << "int main() { return 7; } // NOT COMMITTED\n";
+    rig.run({"add", "-A"});
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+    QSignalSpy lines(&vm, &AiEvidencePreviewViewModel::lineRequested);
+    CHECK_FALSE(vm.openRange(rig.path(), QStringLiteral("repo"), QStringLiteral("  ")));
+    REQUIRE(vm.openRange(rig.path(), QStringLiteral("repo"), QStringLiteral("feature")));
+    REQUIRE(idle(vm));
+    INFO(vm.errorMessage().toStdString());
+    REQUIRE(vm.hasPack());
+    CHECK(vm.source() == QStringLiteral("selection"));
+    CHECK(vm.selectionKind() == QStringLiteral("range"));
+    CHECK(vm.selectionSource() == QStringLiteral("range"));
+    CHECK(vm.task() == QStringLiteral("explain"));
+    CHECK(vm.upstreamState() == QStringLiteral("not_set"));
+    CHECK(vm.upstreamNotice().startsWith(QStringLiteral("The branch has no upstream")));
+    CHECK(vm.upstreamNotice().contains(QStringLiteral("Compared with origin/main instead. GitFlux did not fetch, and pushes nothing.")));
+    REQUIRE(vm.rangeBases().size() == 2);
+    CHECK(vm.rangeBase() == QStringLiteral("refs/remotes/origin/main"));
+    CHECK(vm.rangeBases()[1].toMap()[QStringLiteral("kind")].toString() == QStringLiteral("local_default"));
+    CHECK(vm.rangeTotal() == 2);
+    REQUIRE(vm.rangeCommits().size() == 2);
+    CHECK(vm.rangeCommits()[0].toMap()[QStringLiteral("subject")].toString() == QStringLiteral("feat(app): answer 42"));
+    CHECK(vm.selectionText() == QStringLiteral("2 commits of feature after origin/main (%1..%2)")
+                                    .arg(QString::fromStdString(first.substr(0, 7)), QString::fromStdString(head.substr(0, 7))));
+    CHECK(vm.parent() == QString::fromStdString(first));
+    REQUIRE(vm.testFiles().size() == 1);
+
+    REQUIRE(vm.prepareSend());
+    CHECK(vm.sendText().contains(QStringLiteral("You summarize, for the reviewers, the commits a developer is about to push.")));
+    CHECK(vm.sendText().contains(QStringLiteral("test(app): cover the answer")));
+    CHECK_FALSE(vm.sendText().contains(QStringLiteral("NOT COMMITTED")));
+    CHECK(rig.server.requests.isEmpty()); // nothing before the confirmation
+
+    rig.server.body = R"({"choices":[{"message":{"role":"assistant","content":)"
+                      R"("SUMMARY: main returns 42, with a test.\nCHANGE: E1 | main returns 42 instead of 0.\n)"
+                      R"(CHECK: E2 | Run the new test before pushing.\n"}}]})";
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("explanation"));
+    REQUIRE(rig.server.requests.size() == 1);
+    CHECK_FALSE(rig.server.requests[0].body.contains("NOT COMMITTED"));
+    REQUIRE(vm.explanationItems().size() == 2);
+
+    // A link opens the file in the range's combined diff: from where the branch left the base to its tip
+    REQUIRE(vm.openLine(0));
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0][1].toString() == QStringLiteral("range"));
+    CHECK(lines[0][2].toString() == QString::fromStdString(head));
+
+    // The copy for the review: the range, why it is not the upstream, the summary, the commits, tests not run
+    const QString text = vm.explanationText();
+    CHECK(text.startsWith(QStringLiteral("2 commits of feature after origin/main")));
+    CHECK(text.contains(QStringLiteral("The branch has no upstream")));
+    CHECK(text.contains(QStringLiteral("main returns 42 instead of 0.")));
+    CHECK(text.contains(QStringLiteral("Commits:\n- %1 feat(app): answer 42\n").arg(QString::fromStdString(rig.output({"rev-parse", "--short=7", "HEAD~1"})).trimmed())));
+    CHECK(text.contains(QStringLiteral("Tests added or changed (not run): tests/app_tests.cpp")));
+
+    // Another base: a new range, a new approval
+    vm.setBase(QStringLiteral("refs/heads/nope")); // not offered: ignored
+    CHECK(vm.rangeBase() == QStringLiteral("refs/remotes/origin/main"));
+    vm.setBase(QStringLiteral("refs/heads/main"));
+    REQUIRE(idle(vm));
+    CHECK(vm.rangeBase() == QStringLiteral("refs/heads/main"));
+    CHECK(vm.sendPhase().isEmpty());
+    CHECK(vm.explanationItems().isEmpty());
+    CHECK_FALSE(vm.regenerate());
+
+    // An upstream configured and never fetched is reported, and nothing is fetched to find it
+    rig.run({"config", "branch.feature.remote", "origin"});
+    rig.run({"config", "branch.feature.merge", "refs/heads/feature"});
+    rig.run({"config", "remote.origin.url", gf::desktop::pathToQString(rig.dir.path / "nowhere").toStdString()});
+    rig.run({"config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"});
+    REQUIRE(vm.openRange(rig.path(), QStringLiteral("repo"), QStringLiteral("feature")));
+    REQUIRE(idle(vm));
+    CHECK(vm.upstreamState() == QStringLiteral("not_fetched"));
+    CHECK(vm.upstreamName() == QStringLiteral("origin/feature"));
+    CHECK(vm.upstreamNotice().startsWith(QStringLiteral("No local copy of the upstream origin/feature")));
+    CHECK_FALSE(std::filesystem::exists(rig.repo / ".git" / "FETCH_HEAD"));
+
+    // Nothing after the base: said in words
+    rig.run({"update-ref", "refs/remotes/origin/feature", head});
+    vm.refresh();
+    REQUIRE(idle(vm));
+    CHECK(vm.upstreamState().isEmpty());
+    CHECK_FALSE(vm.hasPack());
+    CHECK(vm.errorMessage().startsWith(QStringLiteral("Nothing to summarize")));
+
+    // Back to the staging: the range is gone
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    CHECK(vm.rangeBases().isEmpty());
+    CHECK(vm.rangeCommits().isEmpty());
+    CHECK(vm.selectionKind().isEmpty());
+}

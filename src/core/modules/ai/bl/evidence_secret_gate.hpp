@@ -17,8 +17,9 @@ namespace gf::ai::bl
     /// Secret scan before an external send, through the Gitleaks plugin when it is installed and enabled.
     /// GitFlux adds no detector of its own besides the name rules of EvidencePathPolicy.
     ///
-    /// - Scanner available: the staged changes are scanned with redaction on; only findings on lines of the
-    ///   selected excerpts count. Any such finding blocks the send until the user accepts exactly those
+    /// - Scanner available: what the pack was read from is scanned with redaction on: the staged changes, the
+    ///   worktree (a hunk not staged) or the pack's commits (`git log` of base..head). Only findings on lines of the
+    ///   selected excerpts count; for commits, any finding in a file with excerpts, since later commits move lines. Any such finding blocks the send until the user accepts exactly those
     ///   findings for exactly that content ("Send anyway").
     /// - Scanner absent or disabled: not scanned, not blocked; the preview must say so.
     /// - Scan failed: blocked, without "Send anyway".

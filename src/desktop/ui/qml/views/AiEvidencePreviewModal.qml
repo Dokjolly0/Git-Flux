@@ -9,6 +9,8 @@ import "../themes"
 // the user include an excerpt that did not fit. Nothing is computed until openForRepository() is called.
 // With openForCommit() or openForHunk() the same dialog explains a selection (task 7b.2): it reads only that
 // commit or block, stays beside the diff (not modal) so the links of the explanation can show their lines.
+// With openForRange() it summarizes a branch before push (task 7b.3): the commits after a local base, shown before
+// any model runs; nothing is fetched or pushed.
 Dialog {
     id: root
 
@@ -36,8 +38,15 @@ Dialog {
         return true;
     }
 
+    function openForRange(repoPath, repoId, branch) {
+        if (!root.previewVm || !root.previewVm.openRange(repoPath, repoId, branch)) return false;
+        root.open();
+        return true;
+    }
+
     readonly property bool reviewing: root.previewVm !== null && root.previewVm.task === "review"
     readonly property bool explaining: root.previewVm !== null && root.previewVm.source === "selection"
+    readonly property bool summarizing: root.explaining && root.previewVm.selectionKind === "range"
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     function findingLabel(kind) {
@@ -52,7 +61,8 @@ Dialog {
         return qsTr("Metadata only");
     }
 
-    title: root.explaining ? qsTr("Explain selection with AI") : qsTr("AI context preview")
+    title: root.summarizing ? qsTr("Summarize before push with AI")
+        : root.explaining ? qsTr("Explain selection with AI") : qsTr("AI context preview")
     // An explanation sits on the right, over the diff's right side, and leaves the diff usable for its links
     modal: !root.explaining
     closePolicy: root.explaining ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
@@ -135,7 +145,72 @@ Dialog {
                 Text {
                     Layout.fillWidth: true
                     visible: root.explaining
-                    text: qsTr("Only this selection is read: not the staging, not the rest of the working tree, not the commit message.")
+                    text: root.summarizing
+                        ? qsTr("Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.")
+                        : qsTr("Only this selection is read: not the staging, not the rest of the working tree, not the commit message.")
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                // The range: what it is compared with, and why when it is not the upstream's local copy
+                Text {
+                    objectName: "aiRangeUpstream"
+                    Layout.fillWidth: true
+                    visible: root.summarizing && root.previewVm.upstreamNotice.length > 0
+                    text: root.summarizing ? root.previewVm.upstreamNotice : ""
+                    color: root.summarizing && root.previewVm.upstreamState !== "present" ? root.theme.warningText : root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.summarizing && root.previewVm.rangeBases.length > 1
+                    spacing: 8
+                    Text {
+                        text: qsTr("Compare with")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                    }
+                    FluxSegmentedControl {
+                        objectName: "aiRangeBaseControl"
+                        accessibleName: qsTr("Base to compare the branch with")
+                        enabled: root.previewVm && !root.previewVm.isBuilding && root.previewVm.sendPhase !== "generating"
+                        options: {
+                            const list = root.summarizing ? root.previewVm.rangeBases : [];
+                            return list.map(function (b) { return { value: b.ref, label: b.name }; });
+                        }
+                        currentValue: root.summarizing ? root.previewVm.rangeBase : ""
+                        onActivated: function (value) { root.previewVm.setBase(value); }
+                    }
+                }
+                ListView {
+                    id: rangeCommitList
+                    objectName: "aiRangeCommits"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, 96)
+                    visible: root.summarizing && count > 0
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.summarizing ? root.previewVm.rangeCommits : []
+                    ScrollBar.vertical: ScrollBar { policy: rangeCommitList.contentHeight > rangeCommitList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                    delegate: Text {
+                        required property var modelData
+                        width: ListView.view.width - 8
+                        text: modelData.shortId + "  " + modelData.subject
+                        color: root.theme.textPrimary
+                        font.pixelSize: 11
+                        font.family: "monospace"
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.summarizing && root.previewVm.rangeTotal > root.previewVm.rangeCommits.length
+                    text: root.summarizing ? qsTr("The %1 most recent of %2 commits are listed and sent with their subjects.")
+                        .arg(root.previewVm.rangeCommits.length).arg(root.previewVm.rangeTotal) : ""
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -168,7 +243,8 @@ Dialog {
                     Layout.fillWidth: true
                     text: !root.previewVm ? ""
                         : root.previewVm.isBuilding && !root.previewVm.hasPack
-                            ? (root.explaining ? qsTr("Reading the selection...") : qsTr("Reading the staged changes..."))
+                            ? (root.summarizing ? qsTr("Reading the branch...")
+                               : root.explaining ? qsTr("Reading the selection...") : qsTr("Reading the staged changes..."))
                         : root.previewVm.coverageText
                     color: root.theme.textPrimary
                     font.pixelSize: 12
@@ -192,7 +268,8 @@ Dialog {
                     objectName: "aiPreviewStale"
                     Layout.fillWidth: true
                     visible: root.previewVm && root.previewVm.stale
-                    text: root.explaining ? qsTr("The files changed after this preview was built. Refresh to read the block again.")
+                    text: root.summarizing ? qsTr("The branch changed after this preview was built. Refresh to read it again.")
+                        : root.explaining ? qsTr("The files changed after this preview was built. Refresh to read the block again.")
                                           : qsTr("The staging changed after this preview was built. Refresh to see the current content.")
                     color: root.theme.warningText
                     font.pixelSize: 11
@@ -407,7 +484,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateButton"
-                        text: root.explaining ? qsTr("Explain...") : root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
+                        text: root.summarizing ? qsTr("Summarize...") : root.explaining ? qsTr("Explain...") : root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
                         iconName: "lightbulb"
                         variant: "primary"
                         enabled: root.previewVm && root.previewVm.canSend
@@ -432,7 +509,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateLocalButton"
-                        text: root.explaining ? qsTr("Explain locally") : root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
+                        text: root.summarizing ? qsTr("Summarize locally") : root.explaining ? qsTr("Explain locally") : root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
                         iconName: "lightbulb"
                         enabled: root.previewVm && root.previewVm.canGenerateLocally
                         Layout.preferredHeight: 30
@@ -552,7 +629,8 @@ Dialog {
                     switch (root.previewVm.localStage) {
                     case "reading": return qsTr("Reading the changes... %1%").arg(Math.round(root.previewVm.localProgress * 100));
                     case "writing":
-                        return root.explaining ? qsTr("Writing the explanation...")
+                        return root.summarizing ? qsTr("Writing the summary...")
+                            : root.explaining ? qsTr("Writing the explanation...")
                             : root.reviewing ? qsTr("Writing the review...") : qsTr("Writing the message...");
                     default: return qsTr("Starting the local engine...");
                     }

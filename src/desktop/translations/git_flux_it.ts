@@ -4,7 +4,7 @@
 <context>
     <name>AiEvidencePreviewModal</name>
     <message>
-        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+44"/>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+53"/>
         <source>Not shown by the changes</source>
         <translation>Non risulta dalle modifiche</translation>
     </message>
@@ -35,6 +35,11 @@
     </message>
     <message>
         <location line="+3"/>
+        <source>Summarize before push with AI</source>
+        <translation>Riepiloga prima del push con l&apos;AI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>AI context preview</source>
         <translation>Anteprima del contesto AI</translation>
     </message>
@@ -44,12 +49,32 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+83"/>
+        <location line="+84"/>
+        <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
+        <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Only this selection is read: not the staging, not the rest of the working tree, not the commit message.</source>
         <translation>Si legge solo questa selezione: non lo staging, non il resto del working tree, non il messaggio del commit.</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+21"/>
+        <source>Compare with</source>
+        <translation>Confronta con</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Base to compare the branch with</source>
+        <translation>Base con cui confrontare il ramo</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>The %1 most recent of %2 commits are listed and sent with their subjects.</source>
+        <translation>Sono elencati, e inviati con i loro titoli, i %1 commit più recenti su %2.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Compare with parent</source>
         <translation>Confronta con il genitore</translation>
     </message>
@@ -60,6 +85,11 @@
     </message>
     <message>
         <location line="+16"/>
+        <source>Reading the branch...</source>
+        <translation>Lettura del ramo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Reading the staged changes...</source>
         <translation>Lettura delle modifiche in staging...</translation>
     </message>
@@ -75,6 +105,11 @@
     </message>
     <message>
         <location line="+12"/>
+        <source>The branch changed after this preview was built. Refresh to read it again.</source>
+        <translation>Il ramo è cambiato dopo questa anteprima. Aggiorna per rileggerlo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>The files changed after this preview was built. Refresh to read the block again.</source>
         <translation>I file sono cambiati dopo questa anteprima. Aggiorna per rileggere il blocco.</translation>
     </message>
@@ -214,6 +249,11 @@
         <translation>Spiega...</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Summarize...</source>
+        <translation>Riepiloga...</translation>
+    </message>
+    <message>
         <location line="+17"/>
         <source>Local engine: runs on this computer, nothing is sent.</source>
         <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
@@ -237,6 +277,11 @@
         <location line="+0"/>
         <source>Explain locally</source>
         <translation>Spiega in locale</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Summarize locally</source>
+        <translation>Riepiloga in locale</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -285,6 +330,11 @@
     </message>
     <message>
         <location line="+2"/>
+        <source>Writing the summary...</source>
+        <translation>Scrittura del riepilogo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Writing the explanation...</source>
         <translation>Scrittura della spiegazione...</translation>
     </message>
@@ -2317,7 +2367,7 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+163"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+165"/>
         <location line="+166"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
@@ -2340,12 +2390,12 @@ Autore: %1</translation>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="+390"/>
+        <location line="+395"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-406"/>
+        <location line="-411"/>
         <source>Pop Stash (%1)</source>
         <translation>Estrai stash (Pop %1)</translation>
     </message>
@@ -2361,6 +2411,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+59"/>
+        <source>Summarize &apos;%1&apos; before push with AI...</source>
+        <translation>Riepiloga &apos;%1&apos; prima del push con l&apos;AI...</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Checkout branch (%1)</source>
         <translation>Checkout del branch (%1)</translation>
     </message>
@@ -2690,7 +2745,7 @@ Autore: %1</translation>
         <translation>%1 · righe %2–%3</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+113"/>
         <source>%1 is no longer among the changes.</source>
         <translation>%1 non è più tra le modifiche.</translation>
     </message>
@@ -3093,24 +3148,24 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Soft (--soft): keep changed files staged</source>
         <translation>Soft (--soft): mantieni file modificati in staging</translation>
     </message>
     <message>
-        <location line="-14"/>
-        <location line="+15"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Mixed (--mixed): keep files in the working tree</source>
         <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
     </message>
     <message>
-        <location line="-14"/>
-        <location line="+15"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Hard (--hard): discard all changes</source>
         <translation>Hard (--hard): scarta tutte le modifiche</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-15"/>
         <source>Cherry-pick this commit</source>
         <translation>Cherry-pick di questo commit</translation>
     </message>
@@ -3131,17 +3186,22 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+24"/>
+        <location line="+25"/>
         <source>Copy SHA</source>
         <translation>Copia SHA</translation>
     </message>
     <message>
-        <location line="-23"/>
+        <location line="-24"/>
         <source>Copy commit message</source>
         <translation>Copia messaggio del commit</translation>
     </message>
     <message>
         <location line="+3"/>
+        <source>Summarize before push with AI...</source>
+        <translation>Riepiloga prima del push con l&apos;AI...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Checkout branch</source>
         <translation>Passa al branch</translation>
     </message>
@@ -13023,7 +13083,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+104"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+106"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -13043,7 +13103,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>La selezione non è più nel diff: è stata messa in staging, modificata o riscritta. Sceglila di nuovo.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+2"/>
+        <source>Nothing to summarize: the branch has no commit after the base.</source>
+        <translation>Niente da riepilogare: il ramo non ha commit dopo la base.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No local revision to compare the branch with: no local copy of its upstream, of the remote&apos;s main branch or of a local main branch shares its history. GitFlux does not fetch: fetch first, then try again.</source>
+        <translation>Nessuna revisione locale con cui confrontare il ramo: né la copia locale del suo upstream, né quella del ramo principale del remoto, né un ramo principale locale ne condividono la cronologia. GitFlux non fa fetch: esegui prima un fetch, poi riprova.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Git could not read the selection: %1</source>
         <translation>Git non è riuscito a leggere la selezione: %1</translation>
     </message>
@@ -13053,13 +13123,13 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+79"/>
-        <location line="+70"/>
+        <location line="+81"/>
+        <location line="+95"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+267"/>
+        <location line="+298"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -13089,7 +13159,22 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+264"/>
+        <location line="+272"/>
+        <source>Branch %1</source>
+        <translation>Ramo %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>1 commit of %1 after %2 (%3..%4)</source>
+        <translation>1 commit di %1 dopo %2 (%3..%4)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 commits of %2 after %3 (%4..%5)</source>
+        <translation>%1 commit di %2 dopo %3 (%4..%5)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Commit %1, the first of the history: compared with an empty tree</source>
         <translation>Commit %1, il primo della cronologia: confrontato con un albero vuoto</translation>
     </message>
@@ -13124,7 +13209,22 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>%1, in: %2</translation>
     </message>
     <message>
-        <location line="+83"/>
+        <location line="+91"/>
+        <source>Compared with %1 as of the last fetch. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Confrontato con %1 com&apos;era all&apos;ultimo fetch. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No local copy of the upstream %1: never fetched, or not on the remote yet. Compared with %2 instead. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Nessuna copia locale dell&apos;upstream %1: mai scaricato, o non ancora sul remoto. Confrontato invece con %2. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The branch has no upstream, so there is no local copy of a remote branch to compare with. Compared with %1 instead. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Il ramo non ha un upstream, quindi non c&apos;è una copia locale di un ramo remoto con cui confrontarlo. Confrontato invece con %1. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+68"/>
         <source>Changes:</source>
         <translation>Modifiche:</translation>
     </message>
@@ -13135,6 +13235,16 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+9"/>
+        <source>Commits (the %1 most recent of %2):</source>
+        <translation>Commit (i %1 più recenti su %2):</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commits:</source>
+        <translation>Commit:</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>Tests: the selection changes no test file.</source>
         <translation>Test: la selezione non modifica file di test.</translation>
     </message>

@@ -268,6 +268,43 @@ TEST_CASE("Secret gate blocks only with the scanner, and Send anyway binds to th
         CHECK(EvidenceSecretGate::allowsSend(clear, key));
     }
 
+    SECTION("The scan reads what the pack was read from: the worktree, or the pack's commits (tasks 7b.2 and 7b.3)")
+    {
+        ScannerFixture fx;
+        fx.install();
+        plugins::bo::SecretScanReport report;
+        // In history a finding carries the line of the commit that added it: any finding in a file with excerpts counts
+        report.findings = {finding("src/config.cpp", 40), finding("src/other.cpp", 11)};
+        fx.scanner.next = report;
+
+        auto worktree = pack;
+        worktree.source = EvidencePack::Source::Worktree;
+        const auto clear = EvidenceSecretGate(&fx.service).check("/repo", worktree, "");
+        REQUIRE(fx.scanner.requests.size() == 1);
+        CHECK(fx.scanner.requests[0].scope == plugins::bo::SecretScanScope::WorkingTree);
+        CHECK(clear.state == SecretCheck::State::Clear); // line 40 is outside the excerpt
+
+        fx.scanner.next = report;
+        auto range = pack;
+        range.source = EvidencePack::Source::Commits;
+        range.base = std::string(40, 'a');
+        range.head = std::string(40, 'b');
+        const auto blocked = EvidenceSecretGate(&fx.service).check("/repo", range, "");
+        REQUIRE(fx.scanner.requests.size() == 2);
+        CHECK(fx.scanner.requests[1].scope == plugins::bo::SecretScanScope::GitHistory);
+        CHECK(fx.scanner.requests[1].revisions == range.base + ".." + range.head);
+        CHECK(blocked.state == SecretCheck::State::Blocked);
+        REQUIRE(blocked.findings.size() == 1);
+        CHECK(blocked.findings[0].startLine == 40);
+
+        // A root commit: that commit alone
+        fx.scanner.next = report;
+        range.base.clear();
+        (void)EvidenceSecretGate(&fx.service).check("/repo", range, "");
+        REQUIRE(fx.scanner.requests.size() == 3);
+        CHECK(fx.scanner.requests[2].revisions == "-1 " + range.head);
+    }
+
     SECTION("A failed scan blocks without Send anyway")
     {
         ScannerFixture fx;

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -194,6 +195,57 @@ namespace gf::ai::bl
             return ids;
         }
 
+        /// The full id of a commit given by id. SelectionNotFound when there is none.
+        [[nodiscard]] std::expected<std::string, bo::EvidenceError> resolveCommit(const GitReader& reader, const std::string& id)
+        {
+            if (!isObjectId(id)) return std::unexpected(error(Kind::SelectionNotFound, "Not a commit id."));
+            auto ids = commitWithParents(reader, id);
+            if (!ids) return std::unexpected(ids.error());
+            return (*ids)[0];
+        }
+
+        /// Whether `ancestor` is `commit` or one of its ancestors (both full ids).
+        [[nodiscard]] bool isAncestor(const GitReader& reader, const std::string& ancestor, const std::string& commit)
+        {
+            std::vector<std::string> args = kConfig;
+            args.insert(args.end(), {"merge-base", "--is-ancestor", ancestor, commit});
+            return reader.run(std::move(args)).has_value(); // exit code 1: not an ancestor
+        }
+
+        /// A branch name GitFlux passes to git as refs/heads/<name>: never an option, a range or a revision
+        /// expression. Git's own rules are stricter; a name they reject is simply not found.
+        [[nodiscard]] bool isPlainBranchName(const std::string_view name) noexcept
+        {
+            if (name.empty() || name.size() > 255 || name.starts_with('-') || name.starts_with('/') || name.ends_with('/')
+                || name.ends_with(".lock") || name.find("..") != std::string_view::npos
+                || name.find("@{") != std::string_view::npos || name.find("//") != std::string_view::npos)
+            {
+                return false;
+            }
+            return std::ranges::none_of(name, [](const char c)
+            {
+                const auto u = static_cast<unsigned char>(c);
+                return u < 0x20 || u == 0x7f || c == ' ' || c == '~' || c == '^' || c == ':' || c == '?' || c == '*'
+                    || c == '[' || c == '\\';
+            });
+        }
+
+        /// Splits `text` at `separator`, dropping empty pieces at the end.
+        [[nodiscard]] std::vector<std::string_view> fields(const std::string_view text, const char separator)
+        {
+            std::vector<std::string_view> out;
+            std::size_t start = 0;
+            while (start <= text.size())
+            {
+                const auto end = text.find(separator, start);
+                out.push_back(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+                if (end == std::string_view::npos) break;
+                start = end + 1;
+            }
+            while (!out.empty() && out.back().empty()) out.pop_back();
+            return out;
+        }
+
         /// HEAD (absent before the first commit) and the raw staged diff.
         [[nodiscard]] std::expected<std::string, bo::EvidenceError>
         stagedFingerprint(const GitReader& reader, std::vector<RawDiffEntry>* entries)
@@ -238,6 +290,172 @@ namespace gf::ai::bl
         return std::move(*ids);
     }
 
+    std::expected<bo::RevisionRange, bo::EvidenceError>
+    StagedEvidenceService::range(const std::filesystem::path& repository, const std::string& branch, const std::string& baseRef,
+                                 const std::stop_token stopToken) const
+    {
+        bo::EvidenceRequest request;
+        request.repository = repository;
+        const GitReader reader(git_, request, stopToken);
+        if (!isPlainBranchName(branch)) return std::unexpected(error(Kind::SelectionNotFound, "Not a branch name."));
+        const std::string branchRef = "refs/heads/" + branch;
+
+        // Every local branch and remote-tracking ref in one read: no fetch, no remote contacted
+        std::vector<std::string> args = kConfig;
+        args.insert(args.end(), {"for-each-ref",
+                                 "--format=%(refname)%1f%(objectname)%1f%(symref)%1f%(upstream)%1f%(upstream:short)%1f%(upstream:remotename)",
+                                 "refs/heads/", "refs/remotes/"});
+        auto refs = reader.run(std::move(args));
+        if (!refs) return std::unexpected(refs.error());
+
+        struct Ref
+        {
+            std::string name;
+            std::string id;
+            std::string symref;
+        };
+        std::vector<Ref> all;
+        bo::RevisionRange result;
+        result.branch = branch;
+        std::string upstreamRef;
+        std::string upstreamRemote;
+        for (const auto line : fields(refs->stdoutBytes, '\n'))
+        {
+            const auto parts = fields(line, '\x1f');
+            if (parts.size() < 2) continue;
+            Ref ref{.name = std::string(parts[0]), .id = std::string(parts[1]), .symref = parts.size() > 2 ? std::string(parts[2]) : ""};
+            if (ref.name == branchRef)
+            {
+                result.head = ref.id;
+                if (parts.size() > 3) upstreamRef = std::string(parts[3]);
+                if (parts.size() > 4) result.upstreamName = std::string(parts[4]);
+                if (parts.size() > 5) upstreamRemote = std::string(parts[5]);
+            }
+            all.push_back(std::move(ref));
+        }
+        if (result.head.empty() || !isObjectId(result.head))
+        {
+            return std::unexpected(error(Kind::SelectionNotFound, "The branch was not found."));
+        }
+        const auto find = [&all](const std::string_view name) -> const Ref*
+        {
+            const auto it = std::ranges::find_if(all, [name](const Ref& ref) { return ref.name == name; });
+            return it == all.end() ? nullptr : &*it;
+        };
+        const auto shortName = [](const std::string_view ref)
+        {
+            for (const std::string_view prefix : {"refs/heads/", "refs/remotes/"})
+            {
+                if (ref.starts_with(prefix)) return std::string(ref.substr(prefix.size()));
+            }
+            return std::string(ref);
+        };
+        const auto add = [&result](bo::RangeBase::Kind kind, const Ref& ref, std::string name)
+        {
+            if (!isObjectId(ref.id)) return;
+            if (std::ranges::any_of(result.bases, [&ref](const bo::RangeBase& b) { return b.ref == ref.name; })) return;
+            result.bases.push_back(bo::RangeBase{.kind = kind, .ref = ref.name, .name = std::move(name), .id = ref.id});
+        };
+
+        // 1. The upstream, if its local copy exists
+        if (upstreamRef.empty())
+        {
+            result.upstream = bo::RevisionRange::Upstream::NotSet;
+            result.upstreamName.clear();
+        }
+        else if (const Ref* upstream = find(upstreamRef))
+        {
+            result.upstream = bo::RevisionRange::Upstream::Present;
+            add(bo::RangeBase::Kind::Upstream, *upstream, result.upstreamName);
+        }
+        else
+        {
+            result.upstream = bo::RevisionRange::Upstream::NotFetched;
+        }
+        // 2. The remote's default branch, as last fetched: the upstream's remote, else origin
+        const std::string remote = upstreamRemote.empty() || upstreamRemote == "." ? "origin" : upstreamRemote;
+        const std::string remotePrefix = "refs/remotes/" + remote + "/";
+        if (const Ref* head = find(remotePrefix + "HEAD"); head && head->symref.starts_with(remotePrefix))
+        {
+            if (const Ref* target = find(head->symref)) add(bo::RangeBase::Kind::RemoteDefault, *target, shortName(target->name));
+        }
+        else
+        {
+            for (const std::string_view name : {"main", "master"})
+            {
+                if (const Ref* target = find(remotePrefix + std::string(name)))
+                {
+                    add(bo::RangeBase::Kind::RemoteDefault, *target, shortName(target->name));
+                    break;
+                }
+            }
+        }
+        // 3. The local main or master
+        for (const std::string_view name : {"main", "master"})
+        {
+            if (name == branch) continue;
+            if (const Ref* local = find("refs/heads/" + std::string(name)))
+            {
+                add(bo::RangeBase::Kind::LocalDefault, *local, std::string(name));
+                break;
+            }
+        }
+        if (result.bases.empty())
+        {
+            return std::unexpected(error(Kind::NoRangeBase, "No local revision to compare the branch with."));
+        }
+        if (!baseRef.empty())
+        {
+            const auto chosen = std::ranges::find_if(result.bases, [&baseRef](const bo::RangeBase& b) { return b.ref == baseRef; });
+            if (chosen == result.bases.end()) return std::unexpected(error(Kind::SelectionNotFound, "Not a base of the branch."));
+            result.chosen = static_cast<std::size_t>(chosen - result.bases.begin());
+        }
+        const auto& base = result.bases[result.chosen];
+
+        // Where the branch left the base; the commits after it are the range
+        std::vector<std::string> mergeBase = kConfig;
+        mergeBase.insert(mergeBase.end(), {"merge-base", base.id, result.head});
+        auto found = reader.run(std::move(mergeBase));
+        if (!found)
+        {
+            if (found.error().kind != Kind::GitFailed) return std::unexpected(found.error());
+            return std::unexpected(error(Kind::NoRangeBase, "The branch shares no history with the base."));
+        }
+        result.mergeBase = std::string(core::trim(found->stdoutBytes));
+        if (!isObjectId(result.mergeBase)) return std::unexpected(error(Kind::NoRangeBase, "The branch shares no history with the base."));
+
+        const std::string span = result.mergeBase + ".." + result.head;
+        std::vector<std::string> count = kConfig;
+        count.insert(count.end(), {"rev-list", "--count", span, "--"});
+        auto counted = reader.run(std::move(count));
+        if (!counted) return std::unexpected(counted.error());
+        const std::string_view total = core::trim(counted->stdoutBytes);
+        std::from_chars(total.data(), total.data() + total.size(), result.totalCommits);
+        if (result.totalCommits == 0)
+        {
+            return std::unexpected(error(Kind::EmptyRange, "The branch has no commit after the base."));
+        }
+
+        // Subjects only, newest first from git, then oldest first
+        std::vector<std::string> log = kConfig;
+        log.insert(log.end(), {"-c", "log.showSignature=false", "log", "--no-color", "--no-decorate", "--no-show-signature",
+                               "--format=%H%x1f%s%x1e", std::format("--max-count={}", bo::RevisionRange::kMaxListedCommits),
+                               span, "--"});
+        auto listed = reader.run(std::move(log));
+        if (!listed) return std::unexpected(listed.error());
+        for (auto record : fields(listed->stdoutBytes, '\x1e'))
+        {
+            record = core::trim(record);
+            const auto parts = fields(record, '\x1f');
+            if (parts.empty() || !isObjectId(parts[0])) continue;
+            std::string subject(parts.size() > 1 ? parts[1] : std::string_view());
+            if (subject.size() > 200) subject.resize(200);
+            result.commits.push_back(bo::RangeCommit{.id = std::string(parts[0]), .subject = std::move(subject)});
+        }
+        std::ranges::reverse(result.commits);
+        return result;
+    }
+
     std::expected<bo::EvidencePack, bo::EvidenceError>
     StagedEvidenceService::build(const bo::EvidenceRequest& request, const std::stop_token stopToken) const
     {
@@ -251,17 +469,35 @@ namespace gf::ai::bl
             return std::unexpected(error(Kind::GitFailed, "Changes that are not staged are read one chosen hunk at a time."));
         }
         if (!request.parent.empty() && !commit) return std::unexpected(error(Kind::GitFailed, "A parent needs a commit."));
+        const bool range = !request.base.empty();
+        if (range && (!commit || !request.parent.empty() || selection))
+        {
+            return std::unexpected(error(Kind::GitFailed, "A base needs a commit, and no parent or hunk."));
+        }
 
         // 1. Identity of the change
         std::string fingerprint;
         std::string stagedIdentity; // the staging as read first, checked again at the end
         std::string parent;
+        std::string head;
         if (commit)
         {
             // The commit and the parent it is compared with, as full ids: a merge is compared with one parent only
             auto ids = commitWithParents(reader, request.commit);
             if (!ids) return std::unexpected(ids.error());
-            if (!request.parent.empty())
+            if (range)
+            {
+                // Any ancestor of the commit: the commits after it are what is read
+                auto base = resolveCommit(reader, request.base);
+                if (!base) return std::unexpected(base.error());
+                if (!isAncestor(reader, *base, (*ids)[0]))
+                {
+                    return std::unexpected(error(Kind::SelectionNotFound, "The base is not an ancestor of the commit."));
+                }
+                parent = std::move(*base);
+                if (parent == (*ids)[0]) return std::unexpected(error(Kind::EmptyRange, "The range has no commit."));
+            }
+            else if (!request.parent.empty())
             {
                 const auto chosen = std::ranges::find_if(ids->begin() + 1, ids->end(), [&request](const std::string& id)
                 {
@@ -277,7 +513,8 @@ namespace gf::ai::bl
             {
                 parent = (*ids)[1];
             }
-            fingerprint = (*ids)[0] + ".." + parent;
+            fingerprint = range ? "range:" + parent + ".." + (*ids)[0] : (*ids)[0] + ".." + parent;
+            head = (*ids)[0];
         }
         else if (request.unstaged)
         {
@@ -394,6 +631,10 @@ namespace gf::ai::bl
 
         auto pack = EvidenceSelector::select(std::move(*files), candidates, request.budgetTokens, request.pinned);
         pack.fingerprint = std::move(fingerprint);
+        pack.source = commit ? bo::EvidencePack::Source::Commits
+            : request.unstaged ? bo::EvidencePack::Source::Worktree : bo::EvidencePack::Source::Staged;
+        pack.head = std::move(head);
+        pack.base = std::move(parent);
         pack.coverage.massChange = massChange;
         return pack;
     }

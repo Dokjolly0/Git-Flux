@@ -115,6 +115,16 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   old name) and only its changed lines inside the block's `@@` ranges are kept. The working tree is read only for a
   block the user chose, never whole. No note, staging or commit message goes with an explanation; the same consent
   and checks apply, and its approval covers nothing else.
+- **Summarize before push (task 7b.3).** The same instance reads the commits of a local branch after a base, and
+  their subjects (never their bodies). The range is resolved from local refs only (`for-each-ref`, `merge-base`,
+  `rev-list`, `log`): GitFlux never fetches or pushes for it, and says when the upstream has no local copy or is
+  not set. The bases offered are the upstream's local copy, the remote's default branch and the local `main` or
+  `master`; the user picks among them, never a free revision. The branch name is passed as `refs/heads/<name>` and
+  refused if it could read as an option or a revision expression; the base must be an ancestor of the tip
+  (`merge-base --is-ancestor`). The range and its subjects are shown before any model runs.
+- **Secret check of a selection (tasks 7b.2 and 7b.3).** Gitleaks scans what the pack was read from: the staging,
+  the worktree for a block not staged, or `git log` of `<base>..<head>` for a commit or a range (ids only, checked
+  by the adapter). In history a finding counts when its file has excerpts, since later commits move its line.
 - **Transport.** `QtHttpTransport` uses a fresh `QNetworkAccessManager` per request: no redirects (a 3xx is an
   error, the target is never called), no cookies or cache, a total timeout, a 1 MiB answer cap, cancellation. It
   logs nothing; transport errors keep only their category, never the URL.

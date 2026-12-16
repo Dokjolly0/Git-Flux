@@ -12,7 +12,8 @@ Item {
 
     property var sessionVm: null
     property var branchManager: null
-    // "Explain this commit" shows only while AI is on and allowed for the repository (task 7b.2)
+    // "Explain this commit" and "Summarize before push" show only while AI is on and allowed for the repository
+    // (tasks 7b.2 and 7b.3)
     property bool aiExplainAvailable: false
     property int repositoryRevision: 0
     readonly property string repositoryTarget: sessionVm && sessionVm.activeRepoPath
@@ -49,6 +50,7 @@ Item {
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
     signal explainCommitRequested(string commitSha)
+    signal summarizeBranchRequested(string branchName)
 
     // "origin/x" for a known remote of the repository ("feature/x" is a local branch).
     function isRemoteBranchName(name) {
@@ -342,6 +344,11 @@ Item {
                         menusRoot.branchManager.pushRemote("", false, false, false, false, badgeContextMenu.targetName);
                     }
                 }
+            },
+            "branch.summarize": {
+                label: function() { return qsTr("Summarize '%1' before push with AI...").arg(badgeContextMenu.targetName); },
+                available: function() { return menusRoot.aiExplainAvailable && badgeContextMenu.badgeType === "local"; },
+                run: function() { menusRoot.summarizeBranchRequested(badgeContextMenu.targetName); }
             },
             "branch.checkout": {
                 label: function() { return qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"

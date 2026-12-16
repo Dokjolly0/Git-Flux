@@ -87,8 +87,22 @@ namespace gf::ai::bo
 
     struct EvidencePack
     {
+        /// What was read, for the secret scan, which must look at the same content.
+        enum class Source
+        {
+            Staged,
+            /// The worktree against the index (a hunk not staged).
+            Worktree,
+            /// The commits after `base` up to `head`: one commit against its parent, or a range.
+            Commits
+        };
+
         /// Identity of the change the pack describes (staged index or commit); see StagedEvidenceService.
         std::string fingerprint;
+        Source source = Source::Staged;
+        /// With Commits: full ids; `base` is empty for a root commit.
+        std::string head{};
+        std::string base{};
         std::vector<ChangedFile> files;
         std::string header;
         /// Selected excerpts grouped by file, files in the order of their first selected excerpt.
@@ -148,6 +162,9 @@ namespace gf::ai::bo
         /// With `commit`: the parent to compare with, an object id (a merge has several). Empty: the first parent,
         /// or the empty tree for a root commit.
         std::string parent{};
+        /// With `commit`: compare with this ancestor (an object id) instead of a parent, the range base..commit of
+        /// "Summarize before push" (task 7b.3). Not with `parent` or `hunk`.
+        std::string base{};
         /// Without `commit`: the worktree against the index (changes not staged) instead of the index against
         /// HEAD. Used only for a hunk the user chose ("Explain selection", task 7b.2).
         bool unstaged = false;
@@ -172,6 +189,10 @@ namespace gf::ai::bo
             StagingChanged,
             /// The chosen hunk or commit is no longer in the diff (it was staged, edited or rewritten meanwhile).
             SelectionNotFound,
+            /// "Summarize before push": the branch has no commit after the base.
+            EmptyRange,
+            /// "Summarize before push": no local revision to compare the branch with, or none it shares history with.
+            NoRangeBase,
             GitFailed,
             Cancelled
         };

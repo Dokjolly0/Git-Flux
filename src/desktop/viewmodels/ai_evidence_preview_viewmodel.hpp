@@ -159,9 +159,9 @@ namespace gf::desktop
         // an excerpt, so openLine() can show it in the diff; the test files are GitFlux's, never tests that ran.
         /// "staging" (open()) or "selection" (openCommit(), openHunk())
         Q_PROPERTY(QString source READ source NOTIFY stateChanged)
-        /// "commit" or "hunk"; empty for the staging.
+        /// "commit", "hunk" or "range"; empty for the staging.
         Q_PROPERTY(QString selectionKind READ selectionKind NOTIFY stateChanged)
-        /// Where a hunk comes from: "staged", "unstaged" or "commit"; "commit" for a commit.
+        /// Where a hunk comes from: "staged", "unstaged" or "commit"; "commit" for a commit, "range" for a range.
         Q_PROPERTY(QString selectionSource READ selectionSource NOTIFY stateChanged)
         /// The commit of the selection (full id), for a commit or a hunk of a commit.
         Q_PROPERTY(QString selectionCommit READ selectionCommit NOTIFY stateChanged)
@@ -171,8 +171,26 @@ namespace gf::desktop
         Q_PROPERTY(QString selectionText READ selectionText NOTIFY stateChanged)
         /// Parents of the selected commit: [{id, shortId}]; more than one for a merge.
         Q_PROPERTY(QVariantList parents READ parents NOTIFY stateChanged)
-        /// The parent the commit is compared with (full id); empty for a root commit or a hunk not from a commit.
+        /// The parent the commit is compared with (full id); empty for a root commit or a hunk not from a commit. For a
+        /// range: where the branch left the base.
         Q_PROPERTY(QString parent READ parent NOTIFY stateChanged)
+
+        // "Summarize before push" (task 7b.3): an instance opened with openRange() reads the commits of a local branch
+        // after a base, resolved from local refs only: GitFlux never fetches or pushes for it. The range is shown
+        // before any model runs; the answer has the same format as an explanation.
+        /// [{ref, name, shortId, kind: "upstream" | "remote_default" | "local_default"}]: what the branch can be
+        /// compared with.
+        Q_PROPERTY(QVariantList rangeBases READ rangeBases NOTIFY stateChanged)
+        /// The full ref of the base in use.
+        Q_PROPERTY(QString rangeBase READ rangeBase NOTIFY stateChanged)
+        /// The range's commits, oldest first, at most 50: [{id, shortId, subject}].
+        Q_PROPERTY(QVariantList rangeCommits READ rangeCommits NOTIFY stateChanged)
+        Q_PROPERTY(int rangeTotal READ rangeTotal NOTIFY stateChanged)
+        /// "present", "not_fetched" (configured, no local copy) or "not_set"; empty before the range is read.
+        Q_PROPERTY(QString upstreamState READ upstreamState NOTIFY stateChanged)
+        Q_PROPERTY(QString upstreamName READ upstreamName NOTIFY stateChanged)
+        /// What the range is compared with, in words, and why when it is not the upstream.
+        Q_PROPERTY(QString upstreamNotice READ upstreamNotice NOTIFY stateChanged)
         /// Test files of the selection, found by GitFlux from their paths: [{path, added, removed}]. Changed, not run.
         Q_PROPERTY(QVariantList testFiles READ testFiles NOTIFY stateChanged)
         Q_PROPERTY(QString explanationSummary READ explanationSummary NOTIFY sendStateChanged)
@@ -266,6 +284,13 @@ namespace gf::desktop
         [[nodiscard]] QVariantList parents() const;
         [[nodiscard]] QString parent() const;
         [[nodiscard]] QVariantList testFiles() const;
+        [[nodiscard]] QVariantList rangeBases() const;
+        [[nodiscard]] QString rangeBase() const;
+        [[nodiscard]] QVariantList rangeCommits() const;
+        [[nodiscard]] int rangeTotal() const noexcept;
+        [[nodiscard]] QString upstreamState() const;
+        [[nodiscard]] QString upstreamName() const;
+        [[nodiscard]] QString upstreamNotice() const;
         [[nodiscard]] QString explanationSummary() const;
         [[nodiscard]] QVariantList explanationItems() const;
         [[nodiscard]] int explanationDiscarded() const noexcept { return m_explanation ? static_cast<int>(m_explanation->discarded) : 0; }
@@ -292,6 +317,11 @@ namespace gf::desktop
         Q_INVOKABLE bool openHunk(const QString& repositoryPath, const QString& repositoryId, const QVariantMap& hunk);
         /// Compares the commit with another of its parents (a merge) and builds again.
         Q_INVOKABLE void setParent(const QString& parentId);
+        /// "Summarize before push" of local `branch`: its commits after the local copy of its upstream, else after the
+        /// remote's or the local main branch; false (and no git) when not allowed.
+        Q_INVOKABLE bool openRange(const QString& repositoryPath, const QString& repositoryId, const QString& branch);
+        /// Compares the branch with another of rangeBases (its `ref`) and builds again.
+        Q_INVOKABLE void setBase(const QString& ref);
         /// Emits lineRequested for item `index` of explanationItems.
         Q_INVOKABLE bool openLine(int index);
         /// The explanation as plain text, to copy into a review.
@@ -363,6 +393,7 @@ namespace gf::desktop
         [[nodiscard]] QString restingPhase() const;
         [[nodiscard]] bool reviewing() const { return m_task == QStringLiteral("review"); }
         [[nodiscard]] bool explaining() const { return m_selection.has_value(); }
+        [[nodiscard]] bool rangeMode() const { return m_selection && m_selection->kind == ai::bo::ExplainSelection::Kind::Range; }
         /// A request can be made of the current pack: a draft to review, changed lines to explain.
         [[nodiscard]] bool taskReady() const;
         void stopSendWorker();
@@ -409,6 +440,9 @@ namespace gf::desktop
         std::optional<ai::bo::ExplainSelection> m_selection;
         ai::bo::EvidenceRequest m_selectionRequest;
         std::vector<std::string> m_parents;
+        /// A range as last read, and the base the user chose (empty: the first offered).
+        std::optional<ai::bo::RevisionRange> m_range;
+        std::string m_rangeBaseRef;
         std::optional<ai::bo::SelectionExplanation> m_explanation;
         std::atomic<std::uint64_t> m_sendGeneration{0};
         std::jthread m_sendWorker;

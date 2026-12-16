@@ -479,3 +479,69 @@ Window { width: 1200; height: 700; visible: true
     CHECK_FALSE(item("aiSelectionText")->isVisible());
     CHECK(item("aiTaskControl")->isVisible());
 }
+
+TEST_CASE("The summary dialog shows the range before any model runs", "[qml][ai][explain][range]")
+{
+    PreviewRig rig;
+    const auto headOf = [&rig]()
+    {
+        const auto result = rig.git->execute(gf::git::bo::GitCommand{.args = {"rev-parse", "HEAD"}, .workingDirectory = rig.root});
+        REQUIRE(result.has_value());
+        return QString::fromStdString(result->stdoutBytes).trimmed();
+    };
+    rig.run({"update-ref", "refs/remotes/origin/main", headOf().toStdString()});
+    rig.run({"checkout", "-q", "-b", "feature"});
+    rig.write("src/app.cpp", "int main()\n{\n    return 3;\n}\n");
+    rig.run({"commit", "-qam", "fix(app): return 3"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 1200; height: 700; visible: true
+    property alias dialog: dialog
+    V.AiEvidencePreviewModal { id: dialog; objectName: "dialog" } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForRange", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")), Q_ARG(QVariant, QStringLiteral("feature")));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+    CHECK_FALSE(dialog->property("modal").toBool());
+    CHECK(dialog->property("title").toString() == QStringLiteral("Summarize before push with AI"));
+
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(quickWindow != nullptr);
+    const auto item = [quickWindow](const char* name)
+    { return quickWindow->contentItem()->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+    REQUIRE(item("aiSelectionText") != nullptr);
+    CHECK(item("aiSelectionText")->property("text").toString().startsWith(QStringLiteral("1 commit of feature after origin/main")));
+    // No upstream: said, with what is used instead
+    REQUIRE(item("aiRangeUpstream") != nullptr);
+    CHECK(item("aiRangeUpstream")->isVisible());
+    CHECK(item("aiRangeUpstream")->property("text").toString().startsWith(QStringLiteral("The branch has no upstream")));
+    REQUIRE(item("aiRangeCommits") != nullptr);
+    CHECK(item("aiRangeCommits")->isVisible());
+    CHECK(item("aiRangeCommits")->property("count").toInt() == 1);
+    REQUIRE(item("aiRangeBaseControl") != nullptr);
+    CHECK(item("aiRangeBaseControl")->isVisible()); // origin/main and main
+    CHECK(item("aiGenerateButton")->property("text").toString() == QStringLiteral("Summarize..."));
+    CHECK(item("aiGenerateLocalButton")->property("text").toString() == QStringLiteral("Summarize locally"));
+    CHECK_FALSE(item("aiTaskControl")->isVisible());
+    CHECK_FALSE(item("aiNoteField")->isVisible());
+}

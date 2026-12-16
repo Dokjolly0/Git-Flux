@@ -37,6 +37,8 @@ namespace gf::desktop
         /// A selection of a commit: its parents and the one it was compared with.
         std::vector<std::string> parents{};
         std::string parent{};
+        /// "Summarize before push": the range as resolved for this build.
+        std::optional<ai::bo::RevisionRange> range{};
     };
 
     namespace
@@ -106,6 +108,12 @@ namespace gf::desktop
             case Kind::StagingChanged: return AiEvidencePreviewViewModel::tr("The staging changed while it was read. Refresh to try again.");
             case Kind::SelectionNotFound:
                 return AiEvidencePreviewViewModel::tr("The selection is no longer in the diff: it was staged, edited or rewritten. Choose it again.");
+            case Kind::EmptyRange:
+                return AiEvidencePreviewViewModel::tr("Nothing to summarize: the branch has no commit after the base.");
+            case Kind::NoRangeBase:
+                return AiEvidencePreviewViewModel::tr("No local revision to compare the branch with: no local copy of its upstream, of the "
+                                                      "remote's main branch or of a local main branch shares its history. GitFlux "
+                                                      "does not fetch: fetch first, then try again.");
             case Kind::Cancelled: return {};
             case Kind::GitFailed: break;
             }
@@ -179,6 +187,8 @@ namespace gf::desktop
         stopWorker();
         m_selection.reset(); // the staging: never mixed with a selection
         m_parents.clear();
+        m_range.reset();
+        m_rangeBaseRef.clear();
         if (m_task == QStringLiteral("explain")) m_task = QStringLiteral("message");
         resetSend();
         m_note.clear();
@@ -206,6 +216,30 @@ namespace gf::desktop
                                            .source = ai::bo::ExplainSelection::Source::Commit,
                                            .commit = request.commit};
         return openSelection(repositoryPath, repositoryId, std::move(request), std::move(selection));
+    }
+
+    bool AiEvidencePreviewViewModel::openRange(const QString& repositoryPath, const QString& repositoryId, const QString& branch)
+    {
+        const std::string name = branch.trimmed().toStdString();
+        if (name.empty()) return false;
+        // The commits and the base are resolved by the worker, from local refs only
+        ai::bo::ExplainSelection selection{.kind = ai::bo::ExplainSelection::Kind::Range,
+                                           .source = ai::bo::ExplainSelection::Source::Commit};
+        selection.branch = name;
+        m_rangeBaseRef.clear();
+        return openSelection(repositoryPath, repositoryId, ai::bo::EvidenceRequest{}, std::move(selection));
+    }
+
+    void AiEvidencePreviewViewModel::setBase(const QString& ref)
+    {
+        if (!rangeMode() || !m_range || m_sendPhase == QStringLiteral("generating")) return;
+        const std::string wanted = ref.toStdString();
+        const auto& bases = m_range->bases;
+        const auto found = std::ranges::find_if(bases, [&wanted](const ai::bo::RangeBase& base) { return base.ref == wanted; });
+        if (found == bases.end() || static_cast<std::size_t>(found - bases.begin()) == m_range->chosen) return;
+        m_rangeBaseRef = wanted;
+        resetSend(); // a summary and an approval belong to one range
+        start();
     }
 
     bool AiEvidencePreviewViewModel::openHunk(const QString& repositoryPath, const QString& repositoryId, const QVariantMap& hunk)
@@ -249,6 +283,7 @@ namespace gf::desktop
         m_selection = std::move(selection);
         m_selectionRequest = std::move(request);
         m_parents.clear();
+        m_range.reset();
         m_task = QStringLiteral("explain");
         resetSend();
         m_note.clear(); // an explanation sends no note
@@ -308,15 +343,34 @@ namespace gf::desktop
         request.repository = qStringToPath(m_repositoryPath);
         request.pinned = m_pinned;
         const bool scan = m_secretNeeded;
+        const std::string rangeBranch = rangeMode() ? m_selection->branch : std::string();
+        const std::string rangeBase = m_rangeBaseRef;
         QPointer<AiEvidencePreviewViewModel> self(this);
-        m_worker = std::jthread([this, self, request, scan, generation](const std::stop_token stopToken)
+        m_worker = std::jthread([this, self, request, scan, generation, rangeBranch, rangeBase](const std::stop_token stopToken) mutable
         {
             const ai::bl::StagedEvidenceService service(m_git);
-            BuildResult result{.generation = generation,
-                               .pack = service.build(request, stopToken),
-                               .style = {},
-                               .secretCheck = {}};
-            if (result.pack && !request.commit.empty() && !stopToken.stop_requested())
+            BuildResult result{.generation = generation, .pack = std::unexpected(ai::bo::EvidenceError{}), .style = {}, .secretCheck = {}};
+            if (!rangeBranch.empty())
+            {
+                // "Summarize before push": the range from local refs (never a fetch), then its combined diff
+                auto range = service.range(request.repository, rangeBranch, rangeBase, stopToken);
+                if (range)
+                {
+                    request.commit = range->head;
+                    request.base = range->mergeBase;
+                    result.range = std::move(*range);
+                    result.pack = service.build(request, stopToken);
+                }
+                else
+                {
+                    result.pack = std::unexpected(range.error());
+                }
+            }
+            else
+            {
+                result.pack = service.build(request, stopToken);
+            }
+            if (result.pack && rangeBranch.empty() && !request.commit.empty() && !stopToken.stop_requested())
             {
                 if (auto parents = service.parents(request.repository, request.commit, stopToken))
                 {
@@ -372,13 +426,23 @@ namespace gf::desktop
         if (!result.pack)
         {
             m_pack.reset();
+            if (rangeMode()) m_range.reset();
             m_errorMessage = [error = result.pack.error(), selection = m_selection.has_value()] { return errorText(error, selection); };
             emit stateChanged();
             return;
         }
         m_pack = std::move(*result.pack);
         m_pinned = m_pack->pinned; // forget inclusions that no longer exist or fit
-        if (m_selection)
+        if (m_selection && result.range)
+        {
+            m_range = std::move(result.range);
+            m_selection->commit = m_range->head;
+            m_selection->parent = m_range->mergeBase;
+            m_selection->baseName = m_range->bases[m_range->chosen].name;
+            m_selection->commits = m_range->commits;
+            m_selection->totalCommits = m_range->totalCommits;
+        }
+        else if (m_selection)
         {
             m_parents = std::move(result.parents);
             m_selection->parent = std::move(result.parent);
@@ -405,6 +469,8 @@ namespace gf::desktop
         resetSend();
         m_selection.reset();
         m_parents.clear();
+        m_range.reset();
+        m_rangeBaseRef.clear();
         m_note.clear();
         clear();
         m_pinned.clear();
@@ -762,12 +828,19 @@ namespace gf::desktop
     QString AiEvidencePreviewViewModel::selectionKind() const
     {
         if (!m_selection) return {};
-        return m_selection->kind == ai::bo::ExplainSelection::Kind::Commit ? QStringLiteral("commit") : QStringLiteral("hunk");
+        switch (m_selection->kind)
+        {
+        case ai::bo::ExplainSelection::Kind::Commit: return QStringLiteral("commit");
+        case ai::bo::ExplainSelection::Kind::Hunk: return QStringLiteral("hunk");
+        case ai::bo::ExplainSelection::Kind::Range: break;
+        }
+        return QStringLiteral("range");
     }
 
     QString AiEvidencePreviewViewModel::selectionSource() const
     {
         if (!m_selection) return {};
+        if (rangeMode()) return QStringLiteral("range");
         switch (m_selection->source)
         {
         case ai::bo::ExplainSelection::Source::Staged: return QStringLiteral("staged");
@@ -791,6 +864,16 @@ namespace gf::desktop
     {
         if (!m_selection) return {};
         const auto& selection = *m_selection;
+        if (rangeMode())
+        {
+            const QString branch = QString::fromStdString(selection.branch);
+            if (!m_range) return tr("Branch %1").arg(branch);
+            const QString base = QString::fromStdString(selection.baseName);
+            return selection.totalCommits == 1
+                ? tr("1 commit of %1 after %2 (%3..%4)").arg(branch, base, shortId(selection.parent), shortId(selection.commit))
+                : tr("%1 commits of %2 after %3 (%4..%5)")
+                      .arg(QString::number(selection.totalCommits), branch, base, shortId(selection.parent), shortId(selection.commit));
+        }
         const QString commit = shortId(selection.commit);
         const QString against = selection.parent.empty()
             ? (m_pack ? tr("Commit %1, the first of the history: compared with an empty tree").arg(commit) : tr("Commit %1").arg(commit))
@@ -828,6 +911,88 @@ namespace gf::desktop
     QString AiEvidencePreviewViewModel::parent() const
     {
         return m_selection ? QString::fromStdString(m_selection->parent) : QString();
+    }
+
+    QVariantList AiEvidencePreviewViewModel::rangeBases() const
+    {
+        QVariantList rows;
+        if (!m_range) return rows;
+        for (const auto& base : m_range->bases)
+        {
+            QVariantMap row;
+            row[QStringLiteral("ref")] = QString::fromStdString(base.ref);
+            row[QStringLiteral("name")] = QString::fromStdString(base.name);
+            row[QStringLiteral("shortId")] = shortId(base.id);
+            switch (base.kind)
+            {
+            case ai::bo::RangeBase::Kind::Upstream: row[QStringLiteral("kind")] = QStringLiteral("upstream"); break;
+            case ai::bo::RangeBase::Kind::RemoteDefault: row[QStringLiteral("kind")] = QStringLiteral("remote_default"); break;
+            case ai::bo::RangeBase::Kind::LocalDefault: row[QStringLiteral("kind")] = QStringLiteral("local_default"); break;
+            }
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    QString AiEvidencePreviewViewModel::rangeBase() const
+    {
+        return m_range ? QString::fromStdString(m_range->bases[m_range->chosen].ref) : QString();
+    }
+
+    QVariantList AiEvidencePreviewViewModel::rangeCommits() const
+    {
+        QVariantList rows;
+        if (!m_range) return rows;
+        for (const auto& commit : m_range->commits)
+        {
+            QVariantMap row;
+            row[QStringLiteral("id")] = QString::fromStdString(commit.id);
+            row[QStringLiteral("shortId")] = shortId(commit.id);
+            row[QStringLiteral("subject")] = QString::fromStdString(commit.subject);
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    int AiEvidencePreviewViewModel::rangeTotal() const noexcept
+    {
+        return m_range ? static_cast<int>(m_range->totalCommits) : 0;
+    }
+
+    QString AiEvidencePreviewViewModel::upstreamState() const
+    {
+        if (!m_range) return {};
+        switch (m_range->upstream)
+        {
+        case ai::bo::RevisionRange::Upstream::Present: return QStringLiteral("present");
+        case ai::bo::RevisionRange::Upstream::NotFetched: return QStringLiteral("not_fetched");
+        case ai::bo::RevisionRange::Upstream::NotSet: break;
+        }
+        return QStringLiteral("not_set");
+    }
+
+    QString AiEvidencePreviewViewModel::upstreamName() const
+    {
+        return m_range ? QString::fromStdString(m_range->upstreamName) : QString();
+    }
+
+    QString AiEvidencePreviewViewModel::upstreamNotice() const
+    {
+        if (!m_range) return {};
+        const QString base = QString::fromStdString(m_range->bases[m_range->chosen].name);
+        switch (m_range->upstream)
+        {
+        case ai::bo::RevisionRange::Upstream::Present:
+            return tr("Compared with %1 as of the last fetch. GitFlux did not fetch, and pushes nothing.").arg(base);
+        case ai::bo::RevisionRange::Upstream::NotFetched:
+            return tr("No local copy of the upstream %1: never fetched, or not on the remote yet. Compared with %2 instead. "
+                      "GitFlux did not fetch, and pushes nothing.")
+                .arg(QString::fromStdString(m_range->upstreamName), base);
+        case ai::bo::RevisionRange::Upstream::NotSet: break;
+        }
+        return tr("The branch has no upstream, so there is no local copy of a remote branch to compare with. Compared with "
+                  "%1 instead. GitFlux did not fetch, and pushes nothing.")
+            .arg(base);
     }
 
     QVariantList AiEvidencePreviewViewModel::testFiles() const
@@ -885,6 +1050,7 @@ namespace gf::desktop
     {
         if (!m_explanation || !m_selection) return {};
         QString text = selectionText() + QStringLiteral("\n\n");
+        if (m_range && m_range->upstream != ai::bo::RevisionRange::Upstream::Present) text += upstreamNotice() + QStringLiteral("\n\n");
         if (!m_explanation->summary.empty()) text += QString::fromStdString(m_explanation->summary) + QStringLiteral("\n\n");
         for (const auto kind : {ai::bo::ExplanationItem::Kind::Change, ai::bo::ExplanationItem::Kind::Check})
         {
@@ -897,6 +1063,18 @@ namespace gf::desktop
                 text += QStringLiteral("- %1:%2 %3\n").arg(QString::fromStdString(item.path)).arg(item.line).arg(QString::fromStdString(item.text));
             }
             if (!first) text += QStringLiteral("\n");
+        }
+        if (m_range)
+        {
+            text += (m_range->commits.size() < m_range->totalCommits
+                         ? tr("Commits (the %1 most recent of %2):").arg(m_range->commits.size()).arg(m_range->totalCommits)
+                         : tr("Commits:"))
+                + QStringLiteral("\n");
+            for (const auto& commit : m_range->commits)
+            {
+                text += QStringLiteral("- %1 %2\n").arg(shortId(commit.id), QString::fromStdString(commit.subject));
+            }
+            text += QStringLiteral("\n");
         }
         const auto tests = testFiles();
         if (tests.isEmpty())

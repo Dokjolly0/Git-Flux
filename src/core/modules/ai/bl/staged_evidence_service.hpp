@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/ai/bo/evidence_models.hpp"
+#include "core/modules/ai/bo/revision_range.hpp"
 #include "core/modules/git/ports/git_command_executor.hpp"
 
 #include <expected>
@@ -28,7 +29,8 @@ namespace gf::ai::bl
     /// For a commit: `diff-tree` of the commit against the chosen parent (the first by default), both resolved to
     /// full ids, which are the fingerprint. For a selection ("Explain selection", task 7b.2): only the given paths
     /// and only the chosen hunk, which may come from the staging, the changes not staged or a commit. The hunk's
-    /// text is part of the fingerprint; a hunk no longer in the diff is SelectionNotFound.
+    /// text is part of the fingerprint; a hunk no longer in the diff is SelectionNotFound. For a range ("Summarize
+    /// before push", task 7b.3): `diff-tree` of the commit against an ancestor, the base.
     ///
     /// AI entry points call it only after ai::bl::AiAccessPolicy allowed LocalAnalysis for the repository.
     class StagedEvidenceService
@@ -43,6 +45,16 @@ namespace gf::ai::bl
         /// SelectionNotFound when the repository has no such commit.
         [[nodiscard]] std::expected<std::vector<std::string>, bo::EvidenceError>
         parents(const std::filesystem::path& repository, const std::string& commit, std::stop_token stopToken = {}) const;
+
+        /// "Summarize before push" (task 7b.3): the commits of local `branch` after a base, read from local refs only
+        /// (no fetch). The bases offered are the local copy of the upstream, the remote's default branch as last
+        /// fetched and the local main or master; `baseRef` (a full ref name among them) chooses one, empty the
+        /// first. The range starts where the branch left the base (merge-base).
+        /// SelectionNotFound for an unknown branch or base, NoRangeBase without any base or common history,
+        /// EmptyRange when the branch has no commit after the base.
+        [[nodiscard]] std::expected<bo::RevisionRange, bo::EvidenceError>
+        range(const std::filesystem::path& repository, const std::string& branch, const std::string& baseRef = {},
+              std::stop_token stopToken = {}) const;
 
     private:
         git::ports::IGitCommandExecutor& git_;

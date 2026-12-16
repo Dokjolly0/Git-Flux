@@ -39,6 +39,7 @@ namespace gf::desktop
             Action{Context::Commit, "commit.copyMessage", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy commit message"), "copy"},
             Action{Context::Branch, "branch.pull", QT_TRANSLATE_NOOP("ContextActionRegistry", "Pull branch"), "pull"},
             Action{Context::Branch, "branch.push", QT_TRANSLATE_NOOP("ContextActionRegistry", "Push branch"), "push"},
+            Action{Context::Branch, "branch.summarize", QT_TRANSLATE_NOOP("ContextActionRegistry", "Summarize before push with AI..."), "lightbulb"},
             Action{Context::Branch, "branch.checkout", QT_TRANSLATE_NOOP("ContextActionRegistry", "Checkout branch"), "checkout"},
             Action{Context::Branch, "branch.checkoutTag", QT_TRANSLATE_NOOP("ContextActionRegistry", "Checkout tag"), "checkout"},
             Action{Context::Branch, "branch.merge", QT_TRANSLATE_NOOP("ContextActionRegistry", "Merge into the current branch"), "merge"},
@@ -178,7 +179,7 @@ namespace gf::desktop
         }
         if (context == QLatin1String("branch"))
         {
-            auto result = rows({"branch.pull", "branch.push", "", "branch.checkout", "branch.checkoutTag",
+            auto result = rows({"branch.pull", "branch.push", "branch.summarize", "", "branch.checkout", "branch.checkoutTag",
                                 "branch.merge", "branch.rebase"});
             result.push_back(submenu("branch.reset", {"branch.resetSoft", "branch.resetMixed", "branch.resetHard"}));
             result.append(rows({"branch.pullRequest", "", "branch.create", "branch.createTag", "branch.worktree", "",

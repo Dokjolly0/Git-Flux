@@ -42,6 +42,20 @@ namespace gf::ai::bl
         {
             if (excerpt.addedLines == 0 || excerpt.fileIndex >= pack.files.size()) continue;
             const auto& file = pack.files[excerpt.fileIndex];
+            if (pack.source == bo::EvidencePack::Source::Commits)
+            {
+                // A finding in history carries the line of the commit that added it, which later commits of a range
+                // (or the other side of a merge) may have moved: any finding in a file with excerpts counts
+                for (const auto& finding : findings)
+                {
+                    if (finding.file != file.path) continue;
+                    const std::uint64_t end = std::max(finding.startLine, finding.endLine);
+                    bo::SecretFindingRef ref{.path = finding.file, .startLine = finding.startLine, .endLine = end,
+                                             .ruleId = finding.ruleId, .description = finding.description};
+                    if (std::ranges::find(result, ref) == result.end()) result.push_back(std::move(ref));
+                }
+                continue;
+            }
             const std::uint64_t first = excerpt.newLine;
             const std::uint64_t last = first + excerpt.addedLines - 1;
             for (const auto& finding : findings)
@@ -66,9 +80,18 @@ namespace gf::ai::bl
         const auto available = scanner_->isAvailable();
         if (!available || !*available) return result; // absent or disabled: not scanned, not blocked
 
+        // The scan reads what the pack was read from: the staging, the worktree, or the commits of the pack
         plugins::bo::SecretScanOptions options;
-        options.scope = plugins::bo::SecretScanScope::Staged;
         options.redactSecrets = true;
+        switch (pack.source)
+        {
+        case bo::EvidencePack::Source::Staged: options.scope = plugins::bo::SecretScanScope::Staged; break;
+        case bo::EvidencePack::Source::Worktree: options.scope = plugins::bo::SecretScanScope::WorkingTree; break;
+        case bo::EvidencePack::Source::Commits:
+            options.scope = plugins::bo::SecretScanScope::GitHistory;
+            options.revisions = pack.base.empty() ? "-1 " + pack.head : pack.base + ".." + pack.head;
+            break;
+        }
         const auto report = scanner_->scanRepository(repository, options, stopToken);
         if (!report)
         {

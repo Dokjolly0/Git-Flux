@@ -836,6 +836,39 @@ i test di integrazione con Git reale per il merge con il genitore scelto, i bloc
 un commit; i test del ViewModel con l'endpoint finto e con il motore locale finto; un test QML del dialogo. La
 qualità delle spiegazioni con i modelli del catalogo non è ancora misurata.
 
+### Stato di 7b.3
+
+**Riepiloga prima del push** è una voce del menu di un ramo locale. Usa la stessa istanza di **Spiega selezione**,
+con lo stesso formato di risposta, e la stessa conferma prima dell'invio.
+
+1. **Intervallo esplicito, solo da riferimenti locali.** GitFlux legge i commit del ramo dopo una base e li mostra
+   con i loro titoli prima di ogni analisi. Le basi proposte sono, in ordine:
+   - la copia locale dell'upstream;
+   - il ramo predefinito del remoto, com'era all'ultimo fetch (`origin/HEAD`, altrimenti `origin/main` o
+     `origin/master`);
+   - il `main` o `master` locale.
+
+   L'utente sceglie tra queste, mai una revisione libera. L'intervallo parte dal punto in cui il ramo si è
+   staccato dalla base (`merge-base`). Il diff è quello combinato tra quel punto e la punta del ramo. Si inviano
+   i titoli dei commit, al massimo i 50 più recenti, non i corpi.
+2. **Riferimento remoto locale mancante.** Il dialogo dice se l'upstream è configurato ma non ha una copia
+   locale (mai scaricato, o non ancora sul remoto), o se il ramo non ha upstream, e con cosa confronta al suo
+   posto. Senza nessuna base, o senza cronologia comune, spiega che serve un fetch. GitFlux non esegue fetch,
+   push o pubblicazioni.
+3. **Riepilogo copiabile.** Riepilogo, modifiche e verifiche legate agli estratti come in 7b.2. I collegamenti
+   aprono il file nel diff dell'intervallo. Il testo copiato contiene anche l'intervallo, l'avviso sull'upstream,
+   l'elenco dei commit e i file di test "aggiunti o modificati, non eseguiti".
+
+Corretto nello stesso commit: in 7b.2 il controllo Gitleaks analizzava sempre lo staging, anche per un commit o
+un blocco non in staging. Ora analizza ciò da cui è stato letto il pacchetto: lo staging, il working tree, oppure
+`git log` di `<base>..<head>`. Per i commit conta ogni segnalazione in un file con estratti, perché i commit
+successivi spostano le righe.
+
+Prove: test di integrazione con Git reale (upstream presente, mai scaricato o assente, scelta della base,
+intervallo vuoto, ramo senza cronologia comune, nomi rifiutati, nessun `FETCH_HEAD`), test del ViewModel con
+l'endpoint finto e un test QML del dialogo. La qualità dei riepiloghi con i modelli del catalogo non è ancora
+misurata.
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/modules/ai/bo/revision_range.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -15,7 +17,10 @@ namespace gf::ai::bo
         enum class Kind
         {
             Commit,
-            Hunk
+            Hunk,
+            /// "Summarize before push" (task 7b.3): the commits of a branch after a base, `parent` being where the
+            /// branch left the base and `commit` the branch's tip.
+            Range
         };
         /// Where a hunk comes from.
         enum class Source
@@ -37,6 +42,12 @@ namespace gf::ai::bo
         std::uint32_t oldCount = 0;
         std::uint32_t newStart = 0;
         std::uint32_t newCount = 0;
+        /// A range: the branch, the base it is compared with (origin/feature) and its commits, oldest first (at most
+        /// RevisionRange::kMaxListedCommits, the most recent), of `totalCommits`.
+        std::string branch{};
+        std::string baseName{};
+        std::vector<RangeCommit> commits{};
+        std::size_t totalCommits = 0;
 
         auto operator<=>(const ExplainSelection&) const = default;
     };

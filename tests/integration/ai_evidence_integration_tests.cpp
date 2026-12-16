@@ -369,3 +369,109 @@ TEST_CASE("Commit style reads the recent history and skips merges and fixups", "
     CHECK(profile->suggestedScope == "git");
     CHECK(profile->language == "");
 }
+
+TEST_CASE("Summarize before push: the range comes from local refs only, upstream first", "[integration][ai][explain][range]")
+{
+    EvidenceRepo repo;
+    repo.write("a.txt", "one\ntwo\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "root"});
+    const std::string root = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    // A remote never fetched: its refs exist only as GitFlux's test writes them
+    repo.git({"remote", "add", "origin", (repo.root / "no-such-remote").string()});
+    repo.git({"update-ref", "refs/remotes/origin/main", root});
+    repo.git({"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"});
+    repo.git({"checkout", "-b", "feature"});
+    repo.write("a.txt", "one\nTWO\n");
+    repo.git({"commit", "-am", "fix: two in capitals"});
+    const std::string c1 = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    repo.write("tests/a_test.cpp", "CHECK(two() == \"TWO\");\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "test: cover two"});
+    const std::string c2 = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    repo.git({"config", "branch.feature.remote", "origin"});
+    repo.git({"config", "branch.feature.merge", "refs/heads/feature"});
+    const std::string refsBefore = repo.git({"for-each-ref"});
+
+    const StagedEvidenceService service(repo.executor);
+    // The upstream is configured but was never fetched: said so, and the remote's main branch is used instead
+    auto range = service.range(repo.root, "feature");
+    REQUIRE(range.has_value());
+    CHECK(range->upstream == RevisionRange::Upstream::NotFetched);
+    CHECK(range->upstreamName == "origin/feature");
+    CHECK(range->head == c2);
+    REQUIRE(range->bases.size() == 2);
+    CHECK(range->bases[0].kind == RangeBase::Kind::RemoteDefault);
+    CHECK(range->bases[0].name == "origin/main");
+    CHECK(range->bases[1].kind == RangeBase::Kind::LocalDefault);
+    CHECK(range->bases[1].ref == "refs/heads/main");
+    CHECK(range->mergeBase == root);
+    CHECK(range->totalCommits == 2);
+    REQUIRE(range->commits.size() == 2);
+    CHECK(range->commits[0].id == c1); // oldest first
+    CHECK(range->commits[0].subject == "fix: two in capitals");
+    CHECK(range->commits[1].subject == "test: cover two");
+
+    // Its local copy exists: it comes first, and only the commits after it are the range
+    repo.git({"update-ref", "refs/remotes/origin/feature", c1});
+    range = service.range(repo.root, "feature");
+    REQUIRE(range.has_value());
+    CHECK(range->upstream == RevisionRange::Upstream::Present);
+    REQUIRE(range->bases.size() == 3);
+    CHECK(range->bases[0].kind == RangeBase::Kind::Upstream);
+    CHECK(range->bases[0].ref == "refs/remotes/origin/feature");
+    CHECK(range->mergeBase == c1);
+    REQUIRE(range->commits.size() == 1);
+    CHECK(range->commits[0].id == c2);
+
+    // The combined diff of the range: only what comes after the base
+    EvidenceRequest request{.repository = {}, .commit = range->head, .parent = {}, .base = range->mergeBase};
+    const auto pack = repo.evidence(request);
+    REQUIRE(pack.has_value());
+    CHECK(pack->header == "1\t0\ttests/a_test.cpp\n");
+    CHECK_FALSE(EvidenceRepo::mentions(*pack, "TWO\n+"));
+    CHECK(pack->source == EvidencePack::Source::Commits);
+    CHECK(pack->base == c1);
+    CHECK(pack->head == c2);
+    CHECK(pack->fingerprint == "range:" + c1 + ".." + c2);
+
+    // Another base the user chooses among those offered
+    range = service.range(repo.root, "feature", "refs/heads/main");
+    REQUIRE(range.has_value());
+    CHECK(range->chosen == 2);
+    CHECK(range->totalCommits == 2);
+    const auto wider = repo.evidence(EvidenceRequest{.repository = {}, .commit = range->head, .parent = {}, .base = range->mergeBase});
+    REQUIRE(wider.has_value());
+    CHECK(EvidenceRepo::mentions(*wider, "+TWO"));
+
+    // Nothing to push, unknown names, revision expressions and a base that is not an ancestor
+    repo.git({"update-ref", "refs/remotes/origin/feature", c2});
+    CHECK(service.range(repo.root, "feature").error().kind == EvidenceError::Kind::EmptyRange);
+    CHECK(service.range(repo.root, "feature", "refs/heads/nope").error().kind == EvidenceError::Kind::SelectionNotFound);
+    for (const char* name : {"nope", "--all", "main..feature", "feature~1", "feature^{commit}", "HEAD@{1}", ""})
+    {
+        INFO(name);
+        CHECK(service.range(repo.root, name).error().kind == EvidenceError::Kind::SelectionNotFound);
+    }
+    repo.git({"checkout", "main"});
+    repo.write("b.txt", "main only\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "main moves on"});
+    const std::string mainTip = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = c2, .parent = {}, .base = mainTip}).error().kind
+          == EvidenceError::Kind::SelectionNotFound);
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = c2, .parent = {}, .base = "--all"}).error().kind
+          == EvidenceError::Kind::SelectionNotFound);
+
+    // A branch that shares no history with any base
+    repo.git({"checkout", "--orphan", "lone"});
+    repo.write("lone.txt", "alone\n");
+    repo.git({"add", "lone.txt"});
+    repo.git({"commit", "-m", "lone"});
+    CHECK(service.range(repo.root, "lone").error().kind == EvidenceError::Kind::NoRangeBase);
+
+    // No fetch happened: no FETCH_HEAD, and only the refs this test wrote changed
+    CHECK_FALSE(std::filesystem::exists(repo.root / ".git" / "FETCH_HEAD"));
+    CHECK(repo.git({"for-each-ref", "refs/remotes/"}).find("origin/feature") != std::string::npos);
+    CHECK(refsBefore.find("refs/remotes/origin/feature") == std::string::npos);
+}

@@ -7,6 +7,7 @@
 //   gf_ai_evidence <repository> --request-for <commit> --draft <message> [--review-answer <file>]
 //   gf_ai_evidence <repository> --explain <commit> [--parent <id>] [--path <file> --hunk <o>,<oc>,<n>,<nc>]
 //                  [--model <id>] [--explain-answer <file>]
+//   gf_ai_evidence <repository> --range <branch> [--base <full ref>] [--model <id>] [--explain-answer <file>]
 //   gf_ai_evidence --parse < answer.txt
 //
 // Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
@@ -18,6 +19,8 @@
 // model's answer from a file and prints the findings GitFlux keeps.
 // --explain prints the "Explain selection" request (task 7b.2) for a commit against a parent (the first by default),
 // or for one hunk of it with --path and --hunk; --explain-answer reads a model's answer and prints what GitFlux keeps.
+// --range does the same for "Summarize before push" (task 7b.3): the commits of a local branch after a base (the
+// upstream's local copy first), with the range itself; nothing is fetched.
 // --parse cleans a model answer read from stdin with the application's CommitProposalParser.
 
 #include "core/modules/ai/bl/commit_prompt.hpp"
@@ -117,6 +120,8 @@ int main(int argc, char* argv[])
     std::string reviewAnswer;
     std::optional<gf::ai::bo::ExplainSelection> explain;
     std::string explainAnswer;
+    std::string rangeBranch;
+    std::string rangeBase;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -157,6 +162,15 @@ int main(int argc, char* argv[])
         {
             explain = gf::ai::bo::ExplainSelection{};
             request.commit = std::string(value);
+        }
+        else if (option == "--range")
+        {
+            explain = gf::ai::bo::ExplainSelection{.kind = gf::ai::bo::ExplainSelection::Kind::Range};
+            rangeBranch = std::string(value);
+        }
+        else if (option == "--base")
+        {
+            rangeBase = std::string(value);
         }
         else if (option == "--parent")
         {
@@ -213,16 +227,49 @@ int main(int argc, char* argv[])
     {
         namespace bl = gf::ai::bl;
         const bl::StagedEvidenceService service(executor);
-        const auto pack = service.build(request);
-        const auto parents = service.parents(request.repository, request.commit);
-        if (!pack || !parents)
+        auto& selection = *explain;
+        std::string rangeJson;
+        if (!rangeBranch.empty())
         {
-            std::cerr << "Error: " << (pack ? parents.error().message : pack.error().message) << "\n";
+            const auto range = service.range(request.repository, rangeBranch, rangeBase);
+            if (!range)
+            {
+                std::cerr << "Error: " << range.error().message << "\n";
+                return 1;
+            }
+            request.commit = range->head;
+            request.base = range->mergeBase;
+            selection.commit = range->head;
+            selection.parent = range->mergeBase;
+            selection.branch = range->branch;
+            selection.baseName = range->bases[range->chosen].name;
+            selection.commits = range->commits;
+            selection.totalCommits = range->totalCommits;
+            const char* upstream = range->upstream == gf::ai::bo::RevisionRange::Upstream::Present ? "present"
+                : range->upstream == gf::ai::bo::RevisionRange::Upstream::NotFetched ? "not_fetched" : "not_set";
+            rangeJson = std::string("{\"upstream\": \"") + upstream + "\", \"upstream_name\": " + jsonString(range->upstreamName)
+                + ", \"base\": " + jsonString(range->bases[range->chosen].ref) + ", \"merge_base\": " + jsonString(range->mergeBase)
+                + ", \"commits\": " + std::to_string(range->totalCommits) + ", \"bases\": [";
+            for (std::size_t i = 0; i < range->bases.size(); ++i) rangeJson += (i ? ", " : "") + jsonString(range->bases[i].ref);
+            rangeJson += "]}";
+        }
+        const auto pack = service.build(request);
+        if (!pack)
+        {
+            std::cerr << "Error: " << pack.error().message << "\n";
             return 1;
         }
-        auto& selection = *explain;
-        selection.commit = request.commit;
-        selection.parent = request.parent.empty() ? (parents->empty() ? std::string() : parents->front()) : request.parent;
+        if (rangeBranch.empty())
+        {
+            const auto parents = service.parents(request.repository, request.commit);
+            if (!parents)
+            {
+                std::cerr << "Error: " << parents.error().message << "\n";
+                return 1;
+            }
+            selection.commit = request.commit;
+            selection.parent = request.parent.empty() ? (parents->empty() ? std::string() : parents->front()) : request.parent;
+        }
         if (request.hunk)
         {
             selection.kind = gf::ai::bo::ExplainSelection::Kind::Hunk;
@@ -262,7 +309,9 @@ int main(int argc, char* argv[])
         const auto prompt = bl::SelectionExplainer::buildPrompt(*pack, selection, {}, "auto");
         const auto body = bl::ProviderProtocol::body(gf::ai::bo::ProviderKind::OpenAiCompatible, model, prompt,
                                                      bl::SelectionExplainer::kMaxAnswerTokens);
-        std::cout << "{\"body\": " << jsonString(body) << ",\n \"estimated_tokens\": " << pack->estimatedTokens
+        if (!rangeJson.empty()) std::cout << "{\"range\": " << rangeJson << ",\n \"body\": " << jsonString(body);
+        else std::cout << "{\"body\": " << jsonString(body);
+        std::cout << ",\n \"estimated_tokens\": " << pack->estimatedTokens
                   << ",\n \"grammar\": " << jsonString(bl::SelectionExplainer::grammar()) << "}\n";
         return 0;
     }

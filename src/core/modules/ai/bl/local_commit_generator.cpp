@@ -64,7 +64,7 @@ namespace gf::ai::bl
         request.threads = input.threads;
         // A review also carries the draft's statements, and both a review and an explanation a longer answer
         request.contextLimit = input.model.contextTokens
-            + (review ? DraftReviewer::kExtraContextTokens : explain ? SelectionExplainer::kExtraContextTokens : 0);
+            + (review ? DraftReviewer::kExtraContextTokens : explain ? SelectionExplainer::extraContextTokens(input.selection) : 0);
         request.temperature = review || explain ? 0.0 : 0.2; // a check or an explanation should not vary between runs
         return request;
     }

@@ -419,6 +419,8 @@ TEST_CASE("The worker package installs flat, with only the worker executable", "
         tampered.artifact.sha256 = std::string(64, '0');
         rig.server.files.insert("/w.tar.gz", tarGz(rig.dir.path, {{"gf_llm_worker", "#!/bin/sh\n"}, {"libllama.so.0", "lib"},
                                                                   {"libggml-cpu-haswell.so", "cpu"}}));
+        // The declared size must match, or the download stops as TooLarge before the hash is checked
+        tampered.artifact.bytes = static_cast<std::uint64_t>(rig.server.files.value("/w.tar.gz").size());
         CHECK(install(tampered).error().kind == LocalInstallErrorKind::ChecksumMismatch);
         CHECK(rig.installer.installedWorker(release) == *installed);
         CHECK(readAll(installed->parent_path() / "libllama.so.0") == "lib");
