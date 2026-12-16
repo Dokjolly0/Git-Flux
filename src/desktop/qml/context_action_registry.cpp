@@ -34,6 +34,7 @@ namespace gf::desktop
             Action{Context::Commit, "commit.cherryPick", QT_TRANSLATE_NOOP("ContextActionRegistry", "Cherry-pick this commit"), "cherry-pick"},
             Action{Context::Commit, "commit.revert", QT_TRANSLATE_NOOP("ContextActionRegistry", "Revert this commit"), "revert"},
             Action{Context::Commit, "commit.worktree", QT_TRANSLATE_NOOP("ContextActionRegistry", "Create Git worktree at this commit..."), "worktree"},
+            Action{Context::Commit, "commit.explain", QT_TRANSLATE_NOOP("ContextActionRegistry", "Explain this commit with AI..."), "lightbulb"},
             Action{Context::Commit, "commit.copySha", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy SHA"), "copy"},
             Action{Context::Commit, "commit.copyMessage", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy commit message"), "copy"},
             Action{Context::Branch, "branch.pull", QT_TRANSLATE_NOOP("ContextActionRegistry", "Pull branch"), "pull"},
@@ -171,7 +172,7 @@ namespace gf::desktop
             auto result = rows({"commit.pull", "commit.push", "", "commit.checkout",
                                 "commit.editMessage", "commit.createBranch", "commit.createTag", ""});
             result.push_back(submenu("commit.reset", {"commit.resetSoft", "commit.resetMixed", "commit.resetHard"}));
-            result.append(rows({"", "commit.cherryPick", "commit.revert", "commit.worktree", "",
+            result.append(rows({"", "commit.cherryPick", "commit.revert", "commit.worktree", "", "commit.explain", "",
                                 "commit.copySha", "commit.copyMessage"}));
             return result;
         }

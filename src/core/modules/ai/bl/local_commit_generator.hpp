@@ -6,6 +6,7 @@
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/local_engine_catalog.hpp"
+#include "core/modules/ai/bo/selection_explanation.hpp"
 #include "core/modules/ai/ports/local_engine_runner.hpp"
 
 #include <expected>
@@ -34,6 +35,8 @@ namespace gf::ai::bl
         std::size_t maxAnswerTokens = 256;
         /// DraftReview: the message to check.
         bo::CommitProposal draft{};
+        /// Explain: what the pack holds.
+        bo::ExplainSelection selection{};
     };
 
     /// Commit messages from the managed local engine (task 7.5c). Nothing leaves the device, so there is no
@@ -56,6 +59,11 @@ namespace gf::ai::bl
         [[nodiscard]] std::expected<bo::DraftReview, bo::ProviderError>
         review(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
                std::stop_token stop = {}) const;
+
+        /// "Explain selection" with the local engine (task 7b.2), bounded by SelectionExplainer::grammar.
+        [[nodiscard]] std::expected<bo::SelectionExplanation, bo::ProviderError>
+        explain(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
+                std::stop_token stop = {}) const;
 
     private:
         [[nodiscard]] std::expected<std::string, bo::ProviderError>

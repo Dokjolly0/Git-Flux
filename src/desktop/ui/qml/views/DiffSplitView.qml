@@ -193,7 +193,7 @@ ColumnLayout {
                     Text {
                         anchors.left: parent.left
                         anchors.leftMargin: 12
-                        anchors.right: splitExpandActions.left
+                        anchors.right: splitExplainButton.left
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
@@ -202,6 +202,15 @@ ColumnLayout {
                         font.pixelSize: 10
                         font.bold: true
                         elide: Text.ElideRight
+                    }
+
+                    DiffHunkExplainButton {
+                        id: splitExplainButton
+                        panel: splitRoot.panel
+                        headerText: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
+                        anchors.right: splitExpandActions.visible ? splitExpandActions.left : parent.right
+                        anchors.rightMargin: splitExpandActions.visible ? 8 : 16
+                        anchors.verticalCenter: parent.verticalCenter
                     }
 
                     DiffHunkExpandActions {

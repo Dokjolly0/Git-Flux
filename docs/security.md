@@ -108,6 +108,13 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
 - **Check the draft (task 7b.1).** The same path, consent and checks, with one more input: the commit message
   typed by the user, inside `<draft>` in the approved text. Editing the draft voids a pending confirmation, and the
   approval of one action never covers the other (a review cannot be resent as a message request, or the reverse).
+- **Explain selection (task 7b.2).** A second instance of the preview reads only what the user chose: a commit
+  against one of its parents, or one block of a diff (staged, not staged, or of a commit). Commit and parent are
+  object ids, hexadecimal only, so they are never read as an option or a range, and the parent must be one of the
+  commit's own (`rev-list --parents`). A block is read through literal pathspecs (`:(literal)`, the file and its
+  old name) and only its changed lines inside the block's `@@` ranges are kept. The working tree is read only for a
+  block the user chose, never whole. No note, staging or commit message goes with an explanation; the same consent
+  and checks apply, and its approval covers nothing else.
 - **Transport.** `QtHttpTransport` uses a fresh `QNetworkAccessManager` per request: no redirects (a 3xx is an
   error, the target is never called), no cookies or cache, a total timeout, a 1 MiB answer cap, cancellation. It
   logs nothing; transport errors keep only their category, never the URL.
@@ -121,10 +128,13 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   A review is read line by line by `ai::bl::DraftReviewer`: a quote must be in the draft and a path must be a
   staged file the model was shown (never an excluded one), at most five findings, the rest counted as discarded;
   a suggested message is dropped if it repeats a flagged statement or names a file outside the staging.
+  An explanation is read by `ai::bl::SelectionExplainer`: a line that cites no excerpt of the selection is dropped,
+  and so is a summary or change that reports tests as run or passed; both are counted.
 - **Native requests.** OpenAI requests carry `"store": false`; none of the requests declares tools. A refused or
   truncated answer is an error, never retried and never sent to another model.
 - Tests: `tests/unit/ai_provider_unit_tests.cpp`, `tests/unit/ai_native_providers_unit_tests.cpp`,
-  `tests/unit/ai_draft_review_unit_tests.cpp`, `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint).
+  `tests/unit/ai_draft_review_unit_tests.cpp`, `tests/unit/ai_selection_explainer_unit_tests.cpp`,
+  `tests/unit/ai_provider_desktop_tests.cpp` (fake loopback endpoint), `tests/integration/ai_evidence_integration_tests.cpp`.
 
 ## Managed local engine
 

@@ -802,6 +802,40 @@ Corretti nello stesso commit:
 - il banco di prova dei test del provider creava il server finto prima dell'applicazione Qt, e il primo test
   del processo falliva sempre (7.3).
 
+### Stato di 7b.2
+
+**Spiega selezione** usa una seconda istanza del dialogo dell'anteprima, separata da quella dello staging. Si
+apre in due modi:
+- dal menu di un commit, con **Spiega questo commit con l'AI...**;
+- dal pulsante con la lampadina sull'intestazione di un blocco del diff: in staging, non in staging o di un commit.
+
+Il dialogo non è modale e sta sulla destra, così il diff dietro resta usabile.
+
+1. **Solo la selezione.** Un commit si legge rispetto a uno dei suoi genitori: di norma il primo, e per un merge
+   si può scegliere l'altro. Un commit radice si confronta con l'albero vuoto. Un blocco si legge con pathspec
+   letterali, cioè il file e il suo vecchio nome. Del blocco restano solo le righe cambiate dentro i suoi
+   intervalli `@@`, qualunque sia il contesto mostrato dal visualizzatore. Lo staging intero, il resto del working
+   tree, la nota e il messaggio del commit non entrano mai. Commit e genitore devono essere id esadecimali, e il
+   genitore deve appartenere al commit. Un blocco sparito dal diff è segnalato e va scelto di nuovo.
+2. **Collegamenti alle righe.** Il modello riceve gli estratti numerati E1, E2… Risponde con un riepilogo, da 1 a
+   6 righe `CHANGE: E<n> | ...` e al massimo 4 righe `CHECK: E<n> | ...`. Ogni voce porta file e riga dell'estratto
+   che cita; cliccarla evidenzia la riga nel diff, e per le sole rimozioni usa la posizione nel nuovo file.
+   GitFlux scarta e conta:
+   - le righe che citano un estratto inesistente;
+   - i doppioni dello stesso tipo sullo stesso estratto;
+   - le righe oltre i limiti.
+
+   In locale la grammatica impone lo stesso formato, a temperatura 0.
+3. **Test aggiunti, non eseguiti.** GitFlux riconosce dai percorsi i file di test toccati dalla selezione e li
+   mostra come "aggiunti o modificati, non eseguiti": cartelle `test`/`tests`/`spec`/`__tests__`, nomi `test_*`,
+   `*_test(s)`, `*.spec.*`, `*Test(s)`. Un riepilogo o una modifica che dicono che i test passano o sono stati
+   eseguiti vengono scartati e contati a parte. Una riga `CHECK` può solo suggerire di eseguirli.
+
+Prove: i test unitari per il filtro del blocco, il riconoscimento dei test, il prompt e la lettura della risposta;
+i test di integrazione con Git reale per il merge con il genitore scelto, i blocchi in staging, non in staging e di
+un commit; i test del ViewModel con l'endpoint finto e con il motore locale finto; un test QML del dialogo. La
+qualità delle spiegazioni con i modelli del catalogo non è ancora misurata.
+
 ### Criterio di verifica del task 7.2a
 
 Fissare prima della prova i [fatti e le righe necessarie](../scripts/benchmarks/ai/commit-facts.json). A 3.072

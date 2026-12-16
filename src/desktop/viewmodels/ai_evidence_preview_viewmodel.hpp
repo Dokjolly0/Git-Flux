@@ -5,6 +5,7 @@
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
+#include "core/modules/ai/bo/selection_explanation.hpp"
 #include "desktop/i18n/lazy_text.hpp"
 
 #include <QObject>
@@ -118,7 +119,7 @@ namespace gf::desktop
         Q_PROPERTY(QString destinationText READ destinationText NOTIFY sendStateChanged)
         /// A send may be prepared now: externalSendAllowed and providerReady.
         Q_PROPERTY(bool canSend READ canSend NOTIFY sendStateChanged)
-        /// "" (preview), "confirm", "generating", "proposal" (a message) or "review" (a draft check)
+        /// "" (preview), "confirm", "generating", "proposal" (a message), "review" (a draft check) or "explanation"
         Q_PROPERTY(QString sendPhase READ sendPhase NOTIFY sendStateChanged)
         /// The content to approve, as readable text (instructions, then data), its size and URL.
         Q_PROPERTY(QString sendText READ sendText NOTIFY sendStateChanged)
@@ -136,7 +137,8 @@ namespace gf::desktop
         // the approved content. The answer is a review ("review"): findings that GitFlux checked, and, when some
         // statements are unsupported, the draft without them, offered through proposalSubject/proposalBody and
         // applyProposal(). The draft is never changed by the review.
-        /// "message" (write a message) or "review" (check the draft). Changing it drops the previous result.
+        /// "message" (write a message) or "review" (check the draft) for the staging; always "explain" for a selection.
+        /// Changing it drops the previous result.
         Q_PROPERTY(QString task READ task WRITE setTask NOTIFY sendStateChanged)
         /// The commit box has a subject to check.
         Q_PROPERTY(bool hasDraft READ hasDraft NOTIFY sendStateChanged)
@@ -151,6 +153,35 @@ namespace gf::desktop
         Q_PROPERTY(bool localReviewReliable READ localReviewReliable NOTIFY sendStateChanged)
         /// Statements of the draft with no verdict backed by a staged file (past the limit, skipped, no evidence).
         Q_PROPERTY(int reviewUnchecked READ reviewUnchecked NOTIFY sendStateChanged)
+
+        // "Explain selection" (task 7b.2): an instance opened with openCommit() or openHunk() reads only that
+        // selection, never the staging, and its only task is "explain". The answer ("explanation") ties every line to
+        // an excerpt, so openLine() can show it in the diff; the test files are GitFlux's, never tests that ran.
+        /// "staging" (open()) or "selection" (openCommit(), openHunk())
+        Q_PROPERTY(QString source READ source NOTIFY stateChanged)
+        /// "commit" or "hunk"; empty for the staging.
+        Q_PROPERTY(QString selectionKind READ selectionKind NOTIFY stateChanged)
+        /// Where a hunk comes from: "staged", "unstaged" or "commit"; "commit" for a commit.
+        Q_PROPERTY(QString selectionSource READ selectionSource NOTIFY stateChanged)
+        /// The commit of the selection (full id), for a commit or a hunk of a commit.
+        Q_PROPERTY(QString selectionCommit READ selectionCommit NOTIFY stateChanged)
+        /// A hunk's file.
+        Q_PROPERTY(QString selectionPath READ selectionPath NOTIFY stateChanged)
+        /// The selection in words: "Commit 1a2b3c4 against its parent 5d6e7f8", "One block of a.cpp, staged changes".
+        Q_PROPERTY(QString selectionText READ selectionText NOTIFY stateChanged)
+        /// Parents of the selected commit: [{id, shortId}]; more than one for a merge.
+        Q_PROPERTY(QVariantList parents READ parents NOTIFY stateChanged)
+        /// The parent the commit is compared with (full id); empty for a root commit or a hunk not from a commit.
+        Q_PROPERTY(QString parent READ parent NOTIFY stateChanged)
+        /// Test files of the selection, found by GitFlux from their paths: [{path, added, removed}]. Changed, not run.
+        Q_PROPERTY(QVariantList testFiles READ testFiles NOTIFY stateChanged)
+        Q_PROPERTY(QString explanationSummary READ explanationSummary NOTIFY sendStateChanged)
+        /// [{kind: "change" | "check", text, path, line, oldSide, newLine, excerpt}] in the order of the diff, changes
+        /// first. `line` is on the old side for an excerpt that only removes lines.
+        Q_PROPERTY(QVariantList explanationItems READ explanationItems NOTIFY sendStateChanged)
+        /// Lines of the answer GitFlux dropped: no excerpt of the selection, or a claim that tests ran or passed.
+        Q_PROPERTY(int explanationDiscarded READ explanationDiscarded NOTIFY sendStateChanged)
+        Q_PROPERTY(int explanationTestClaims READ explanationTestClaims NOTIFY sendStateChanged)
 
         // Generation with the managed local engine (task 7.5c): nothing leaves the device, so there is no
         // confirmation step and Local only repositories may use it. Same phases: "generating", then "proposal".
@@ -226,6 +257,19 @@ namespace gf::desktop
         [[nodiscard]] int reviewDiscarded() const noexcept { return m_review ? static_cast<int>(m_review->discarded) : 0; }
         [[nodiscard]] bool localReviewReliable() const;
         [[nodiscard]] int reviewUnchecked() const noexcept { return m_review ? static_cast<int>(m_review->unchecked) : 0; }
+        [[nodiscard]] QString source() const { return m_selection ? QStringLiteral("selection") : QStringLiteral("staging"); }
+        [[nodiscard]] QString selectionKind() const;
+        [[nodiscard]] QString selectionSource() const;
+        [[nodiscard]] QString selectionCommit() const;
+        [[nodiscard]] QString selectionPath() const;
+        [[nodiscard]] QString selectionText() const;
+        [[nodiscard]] QVariantList parents() const;
+        [[nodiscard]] QString parent() const;
+        [[nodiscard]] QVariantList testFiles() const;
+        [[nodiscard]] QString explanationSummary() const;
+        [[nodiscard]] QVariantList explanationItems() const;
+        [[nodiscard]] int explanationDiscarded() const noexcept { return m_explanation ? static_cast<int>(m_explanation->discarded) : 0; }
+        [[nodiscard]] int explanationTestClaims() const noexcept { return m_explanation ? static_cast<int>(m_explanation->testClaims) : 0; }
         [[nodiscard]] bool localReady() const;
         [[nodiscard]] bool canGenerateLocally() const;
         [[nodiscard]] bool generatingLocally() const noexcept { return m_local; }
@@ -241,6 +285,17 @@ namespace gf::desktop
         void retranslate();
         /// Builds the preview of the staged changes of `repositoryPath`; false (and no git) when not allowed.
         Q_INVOKABLE bool open(const QString& repositoryPath, const QString& repositoryId);
+        /// "Explain selection" of a commit (full id) against its first parent; false (and no git) when not allowed.
+        Q_INVOKABLE bool openCommit(const QString& repositoryPath, const QString& repositoryId, const QString& commit);
+        /// "Explain selection" of one hunk: {source: "staged" | "unstaged" | "commit", commit, path, oldPath,
+        /// oldStart, oldCount, newStart, newCount} as its "@@" line reads. Only the changed lines inside it are read.
+        Q_INVOKABLE bool openHunk(const QString& repositoryPath, const QString& repositoryId, const QVariantMap& hunk);
+        /// Compares the commit with another of its parents (a merge) and builds again.
+        Q_INVOKABLE void setParent(const QString& parentId);
+        /// Emits lineRequested for item `index` of explanationItems.
+        Q_INVOKABLE bool openLine(int index);
+        /// The explanation as plain text, to copy into a review.
+        Q_INVOKABLE QString explanationText() const;
         /// Builds again with the current staging, keeping the user's included excerpts.
         Q_INVOKABLE void refresh();
         Q_INVOKABLE void cancel();
@@ -277,6 +332,11 @@ namespace gf::desktop
         void sendStateChanged();
         /// The user took the proposal for `repositoryPath`: replace the subject, and the body when `includeBody`.
         void proposalAccepted(const QString& repositoryPath, const QString& subject, const QString& body, bool includeBody);
+        /// The user followed a link of the explanation: show `path` in the selection's diff at new-side line
+        /// `newLine` (for removed lines, the line they come before). `source` and `commit` as selectionSource and
+        /// selectionCommit.
+        void lineRequested(const QString& repositoryPath, const QString& source, const QString& commit, const QString& path,
+                           int newLine);
 
     private:
         struct BuildResult;
@@ -289,16 +349,22 @@ namespace gf::desktop
         [[nodiscard]] bool allowedNow(int capability) const;
         [[nodiscard]] ai::bl::GenerationInput generationInput() const;
         void startGeneration(const std::string& approvalKey);
-        /// What a request returns: a message, or the review of the draft.
+        /// What a request returns: a message, the review of the draft or the explanation of a selection.
         struct Answer
         {
             std::optional<ai::bo::CommitProposal> proposal;
             std::optional<ai::bo::DraftReview> review;
+            std::optional<ai::bo::SelectionExplanation> explanation{};
         };
+        bool openSelection(const QString& repositoryPath, const QString& repositoryId, ai::bo::EvidenceRequest request,
+                           ai::bo::ExplainSelection selection);
         void finishGeneration(std::expected<Answer, ai::bo::ProviderError> result, bool keyUnreadable);
         /// The phase to go back to after a cancel or an error: the last result, if any.
         [[nodiscard]] QString restingPhase() const;
         [[nodiscard]] bool reviewing() const { return m_task == QStringLiteral("review"); }
+        [[nodiscard]] bool explaining() const { return m_selection.has_value(); }
+        /// A request can be made of the current pack: a draft to review, changed lines to explain.
+        [[nodiscard]] bool taskReady() const;
         void stopSendWorker();
         void resetSend();
         /// Content, destination or permissions changed: an approval waiting for confirmation is void.
@@ -339,6 +405,11 @@ namespace gf::desktop
         QString m_draftBody;
         QString m_task = QStringLiteral("message");
         std::optional<ai::bo::DraftReview> m_review;
+        /// Set for a selection: what it is (the parent once resolved) and the request that reads it.
+        std::optional<ai::bo::ExplainSelection> m_selection;
+        ai::bo::EvidenceRequest m_selectionRequest;
+        std::vector<std::string> m_parents;
+        std::optional<ai::bo::SelectionExplanation> m_explanation;
         std::atomic<std::uint64_t> m_sendGeneration{0};
         std::jthread m_sendWorker;
 

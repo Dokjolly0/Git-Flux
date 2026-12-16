@@ -2,6 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
+#include "core/modules/ai/bl/selection_explainer.hpp"
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/ai_secret_codec.hpp"
@@ -139,6 +140,16 @@ namespace
         }
 
         [[nodiscard]] QString path() const { return gf::desktop::pathToQString(repo); }
+
+        [[nodiscard]] std::string output(std::vector<std::string> args) const
+        {
+            const auto result = git->execute(gf::git::bo::GitCommand{.args = std::move(args), .workingDirectory = repo});
+            REQUIRE(result.has_value());
+            REQUIRE(result->exitCode == 0);
+            return result->stdoutBytes;
+        }
+
+        [[nodiscard]] std::string head() const { return output({"rev-parse", "HEAD"}).substr(0, 40); }
     };
 
     bool idle(const AiEvidencePreviewViewModel& vm)
@@ -914,3 +925,198 @@ TEST_CASE("Closing or turning AI off during local inference ends the worker proc
     }
 }
 #endif
+
+TEST_CASE("Explain selection: a commit is read alone, explained with links, tests never claimed", "[viewmodel][ai][provider][explain]")
+{
+    SendRig rig;
+    // The staged change of the rig, with a test file, becomes a commit
+    std::filesystem::create_directories(rig.repo / "tests");
+    std::ofstream(rig.repo / "tests" / "app_tests.cpp") << "TEST_CASE(\"answer\") { CHECK(run() == 42); }\n";
+    rig.run({"add", "-A"});
+    const std::string first = rig.output({"rev-parse", "HEAD"}).substr(0, 40);
+    rig.run({"commit", "-q", "-m", "feat(app): answer 42"});
+    const std::string commit = rig.head();
+    // Something staged afterwards must never travel with the commit's explanation
+    std::ofstream(rig.repo / "src" / "app.cpp") << "int main()\n{\n    return 7; // STAGED LATER\n}\n";
+    rig.run({"add", "-A"});
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+    QSignalSpy lines(&vm, &AiEvidencePreviewViewModel::lineRequested);
+    REQUIRE(vm.openCommit(rig.path(), QStringLiteral("repo"), QString::fromStdString(commit)));
+    REQUIRE(idle(vm));
+    INFO(vm.errorMessage().toStdString());
+    REQUIRE(vm.hasPack());
+    CHECK(vm.source() == QStringLiteral("selection"));
+    CHECK(vm.selectionKind() == QStringLiteral("commit"));
+    CHECK(vm.selectionSource() == QStringLiteral("commit"));
+    CHECK(vm.task() == QStringLiteral("explain"));
+    CHECK(vm.parent() == QString::fromStdString(first));
+    CHECK(vm.parents().size() == 1);
+    CHECK(vm.selectionText() == QStringLiteral("Commit %1 against its parent %2")
+                                    .arg(QString::fromStdString(commit.substr(0, 7)), QString::fromStdString(first.substr(0, 7))));
+    CHECK(vm.coverageText().startsWith(QStringLiteral("2 files in the selection")));
+    REQUIRE(vm.testFiles().size() == 1);
+    CHECK(vm.testFiles()[0].toMap()[QStringLiteral("path")].toString() == QStringLiteral("tests/app_tests.cpp"));
+
+    // A selection has one action, and no note travels with it
+    vm.setTask(QStringLiteral("message"));
+    CHECK(vm.task() == QStringLiteral("explain"));
+    vm.setNote(QStringLiteral("NOTE NEVER SENT"));
+    REQUIRE(vm.canSend());
+    REQUIRE(vm.prepareSend());
+    REQUIRE(vm.excerpts().size() == 2); // E1 the program, E2 the test
+    CHECK(vm.sendText().contains(QStringLiteral("You explain a change to a code reviewer")));
+    CHECK(vm.sendText().contains(QStringLiteral("[E1] src/app.cpp")));
+    CHECK_FALSE(vm.sendText().contains(QStringLiteral("STAGED LATER")));
+    CHECK_FALSE(vm.sendText().contains(QStringLiteral("NOTE NEVER SENT")));
+    CHECK(rig.server.requests.isEmpty()); // nothing before the confirmation
+
+    rig.server.body = R"({"choices":[{"message":{"role":"assistant","content":)"
+                      R"("SUMMARY: main now returns 42 and a test checks it.\nCHANGE: E1 | The program returns 42 instead of 0.\n)"
+                      R"(CHANGE: E7 | A line the selection does not have.\nCHANGE: E2 | Adds a test, and the tests pass.\n)"
+                      R"(CHECK: E2 | Run the new test.\n"}}]})";
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("explanation"));
+    REQUIRE(rig.server.requests.size() == 1);
+    CHECK_FALSE(rig.server.requests[0].body.contains("STAGED LATER"));
+    CHECK(vm.explanationSummary() == QStringLiteral("main now returns 42 and a test checks it."));
+    const auto items = vm.explanationItems();
+    REQUIRE(items.size() == 2);
+    CHECK(items[0].toMap()[QStringLiteral("kind")].toString() == QStringLiteral("change"));
+    CHECK(items[0].toMap()[QStringLiteral("path")].toString() == QStringLiteral("src/app.cpp"));
+    CHECK(items[1].toMap()[QStringLiteral("kind")].toString() == QStringLiteral("check"));
+    CHECK(items[1].toMap()[QStringLiteral("path")].toString() == QStringLiteral("tests/app_tests.cpp"));
+    CHECK(vm.explanationDiscarded() == 2);
+    CHECK(vm.explanationTestClaims() == 1);
+
+    // A link shows the line in the commit's diff
+    REQUIRE(vm.openLine(0));
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0][1].toString() == QStringLiteral("commit"));
+    CHECK(lines[0][2].toString() == QString::fromStdString(commit));
+    CHECK(lines[0][3].toString() == QStringLiteral("src/app.cpp"));
+    CHECK(lines[0][4].toInt() == items[0].toMap()[QStringLiteral("newLine")].toInt());
+    CHECK_FALSE(vm.openLine(5));
+
+    const QString text = vm.explanationText();
+    CHECK(text.contains(QStringLiteral("The program returns 42 instead of 0.")));
+    CHECK(text.contains(QStringLiteral("Tests added or changed (not run): tests/app_tests.cpp")));
+
+    // Explain again with the same approval, then the staging view of the same object drops the selection
+    REQUIRE(vm.regenerate());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() == QStringLiteral("explanation"); }, 10000));
+    CHECK(rig.server.requests.size() == 2);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    CHECK(vm.source() == QStringLiteral("staging"));
+    CHECK(vm.task() == QStringLiteral("message"));
+    CHECK(vm.explanationItems().isEmpty());
+    CHECK(vm.testFiles().isEmpty());
+    CHECK_FALSE(vm.regenerate()); // the explanation's approval does not cover the staging
+}
+
+TEST_CASE("Explain selection: a merge against the chosen parent, a block of the staging", "[viewmodel][ai][explain]")
+{
+    SendRig rig;
+    rig.run({"commit", "-q", "-m", "main change"});
+    const std::string mainTip = rig.head();
+    rig.run({"checkout", "-q", "-b", "side", "HEAD~1"});
+    std::ofstream(rig.repo / "side.txt") << "from side\n";
+    rig.run({"add", "-A"});
+    rig.run({"commit", "-q", "-m", "side change"});
+    const std::string side = rig.head();
+    rig.run({"checkout", "-q", "main"});
+    rig.run({"merge", "-q", "--no-ff", "-m", "merge side", "side"});
+    const std::string merge = rig.head();
+
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+    REQUIRE(vm.openCommit(rig.path(), QStringLiteral("repo"), QString::fromStdString(merge)));
+    REQUIRE(idle(vm));
+    REQUIRE(vm.parents().size() == 2);
+    CHECK(vm.parent() == QString::fromStdString(mainTip));
+    REQUIRE(vm.files().size() == 1);
+    CHECK(vm.files()[0].toMap()[QStringLiteral("path")].toString() == QStringLiteral("side.txt"));
+
+    vm.setParent(QString::fromStdString(side));
+    REQUIRE(idle(vm));
+    CHECK(vm.parent() == QString::fromStdString(side));
+    REQUIRE(vm.files().size() == 1);
+    CHECK(vm.files()[0].toMap()[QStringLiteral("path")].toString() == QStringLiteral("src/app.cpp"));
+    vm.setParent(QStringLiteral("0123456789abcdef0123456789abcdef01234567")); // not a parent: ignored
+    CHECK(vm.parent() == QString::fromStdString(side));
+
+    // One block of the staging, next to a change that is not staged
+    std::string body;
+    for (int i = 1; i <= 20; ++i) body += "line " + std::to_string(i) + "\n";
+    std::ofstream(rig.repo / "notes.txt") << body;
+    rig.run({"add", "-A"});
+    rig.run({"commit", "-q", "-m", "notes"});
+    std::string staged = body;
+    staged.replace(staged.find("line 2\n"), 7, "LINE 2\n");
+    std::ofstream(rig.repo / "notes.txt") << staged;
+    rig.run({"add", "-A"});
+    std::string worktree = staged;
+    worktree.replace(worktree.find("line 18\n"), 8, "WORKTREE 18\n");
+    std::ofstream(rig.repo / "notes.txt") << worktree;
+
+    QVariantMap hunk{{QStringLiteral("source"), QStringLiteral("staged")}, {QStringLiteral("path"), QStringLiteral("notes.txt")},
+                     {QStringLiteral("oldStart"), 1}, {QStringLiteral("oldCount"), 5},
+                     {QStringLiteral("newStart"), 1}, {QStringLiteral("newCount"), 5}};
+    REQUIRE(vm.openHunk(rig.path(), QStringLiteral("repo"), hunk));
+    REQUIRE(idle(vm));
+    INFO(vm.errorMessage().toStdString());
+    REQUIRE(vm.hasPack());
+    CHECK(vm.selectionKind() == QStringLiteral("hunk"));
+    CHECK(vm.selectionSource() == QStringLiteral("staged"));
+    CHECK(vm.parents().isEmpty());
+    CHECK(vm.selectionText() == QStringLiteral("One block of notes.txt (@@ -1,5 +1,5 @@), in the staged changes"));
+    REQUIRE(vm.excerpts().size() == 1);
+    CHECK(vm.excerpts()[0].toMap()[QStringLiteral("text")].toString() == QStringLiteral("-line 2\n+LINE 2"));
+
+    // The staging moved: the explanation is marked, nothing reruns by itself
+    vm.markStale();
+    CHECK(vm.stale());
+    CHECK_FALSE(vm.canSend());
+
+    // Unknown sources and missing paths are refused before any git
+    CHECK_FALSE(vm.openHunk(rig.path(), QStringLiteral("repo"), QVariantMap{{QStringLiteral("source"), QStringLiteral("elsewhere")},
+                                                                            {QStringLiteral("path"), QStringLiteral("notes.txt")}}));
+    CHECK_FALSE(vm.openHunk(rig.path(), QStringLiteral("repo"), QVariantMap{{QStringLiteral("source"), QStringLiteral("commit")},
+                                                                            {QStringLiteral("path"), QStringLiteral("notes.txt")}}));
+    // AI off for the repository: nothing opens
+    rig.settings.setAiEnabled(false);
+    CHECK_FALSE(vm.openCommit(rig.path(), QStringLiteral("repo"), QString::fromStdString(merge)));
+    CHECK(vm.source() == QStringLiteral("staging"));
+}
+
+TEST_CASE("Explain selection locally: the grammar bounds the answer, nothing is sent", "[viewmodel][ai][local][explain]")
+{
+    LocalRig rig;
+    rig.send.run({"commit", "-q", "-m", "feat(app): answer 42"});
+    const std::string commit = rig.send.head();
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+    REQUIRE(vm.openCommit(rig.send.path(), QStringLiteral("repo"), QString::fromStdString(commit)));
+    REQUIRE(idle(vm));
+    REQUIRE(vm.canGenerateLocally());
+
+    rig.runner.answer = "SUMMARY: Returns 42.\nCHANGE: E1 | main returns 42 instead of 0.\n";
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("explanation"));
+    CHECK(vm.explanationSummary() == QStringLiteral("Returns 42."));
+    REQUIRE(vm.explanationItems().size() == 1);
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        CHECK(rig.runner.last.grammar == gf::ai::bl::SelectionExplainer::grammar());
+        CHECK(rig.runner.last.temperature == 0.0);
+        CHECK(rig.runner.last.user.find("[E1] src/app.cpp") != std::string::npos);
+    }
+    CHECK(rig.send.server.requests.isEmpty());
+}

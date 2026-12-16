@@ -7,6 +7,7 @@
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
+#include "core/modules/ai/bl/selection_explainer.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/modules/ai/bo/ai_repository_mode.hpp"
@@ -33,6 +34,9 @@ namespace gf::desktop
         std::expected<ai::bo::EvidencePack, ai::bo::EvidenceError> pack;
         ai::bo::CommitStyleProfile style;
         ai::bo::SecretCheck secretCheck;
+        /// A selection of a commit: its parents and the one it was compared with.
+        std::vector<std::string> parents{};
+        std::string parent{};
     };
 
     namespace
@@ -92,7 +96,7 @@ namespace gf::desktop
             return rows;
         }
 
-        QString errorText(const ai::bo::EvidenceError& error)
+        QString errorText(const ai::bo::EvidenceError& error, const bool selection)
         {
             using Kind = ai::bo::EvidenceError::Kind;
             switch (error.kind)
@@ -100,10 +104,18 @@ namespace gf::desktop
             case Kind::NothingStaged: return AiEvidencePreviewViewModel::tr("Nothing is staged: stage the changes to describe first.");
             case Kind::UnresolvedConflicts: return AiEvidencePreviewViewModel::tr("Resolve the conflicts before asking for a commit message.");
             case Kind::StagingChanged: return AiEvidencePreviewViewModel::tr("The staging changed while it was read. Refresh to try again.");
+            case Kind::SelectionNotFound:
+                return AiEvidencePreviewViewModel::tr("The selection is no longer in the diff: it was staged, edited or rewritten. Choose it again.");
             case Kind::Cancelled: return {};
             case Kind::GitFailed: break;
             }
+            if (selection) return AiEvidencePreviewViewModel::tr("Git could not read the selection: %1").arg(translateCoreMessage(error.message));
             return AiEvidencePreviewViewModel::tr("Git could not read the staged changes: %1").arg(translateCoreMessage(error.message));
+        }
+
+        QString shortId(const std::string& id)
+        {
+            return QString::fromStdString(id.substr(0, 7));
         }
     } // namespace
 
@@ -165,6 +177,9 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::open(const QString& repositoryPath, const QString& repositoryId)
     {
         stopWorker();
+        m_selection.reset(); // the staging: never mixed with a selection
+        m_parents.clear();
+        if (m_task == QStringLiteral("explain")) m_task = QStringLiteral("message");
         resetSend();
         m_note.clear();
         m_language = QStringLiteral("auto");
@@ -181,6 +196,87 @@ namespace gf::desktop
         }
         start();
         return true;
+    }
+
+    bool AiEvidencePreviewViewModel::openCommit(const QString& repositoryPath, const QString& repositoryId, const QString& commit)
+    {
+        ai::bo::EvidenceRequest request;
+        request.commit = commit.trimmed().toStdString();
+        ai::bo::ExplainSelection selection{.kind = ai::bo::ExplainSelection::Kind::Commit,
+                                           .source = ai::bo::ExplainSelection::Source::Commit,
+                                           .commit = request.commit};
+        return openSelection(repositoryPath, repositoryId, std::move(request), std::move(selection));
+    }
+
+    bool AiEvidencePreviewViewModel::openHunk(const QString& repositoryPath, const QString& repositoryId, const QVariantMap& hunk)
+    {
+        using Source = ai::bo::ExplainSelection::Source;
+        const QString source = hunk.value(QStringLiteral("source")).toString();
+        const QString path = hunk.value(QStringLiteral("path")).toString();
+        const QString oldPath = hunk.value(QStringLiteral("oldPath")).toString();
+        const auto number = [&hunk](const QString& key) { return static_cast<std::uint32_t>(std::max(0, hunk.value(key).toInt())); };
+        ai::bo::ExplainSelection selection{.kind = ai::bo::ExplainSelection::Kind::Hunk,
+                                           .source = source == QStringLiteral("staged")     ? Source::Staged
+                                                     : source == QStringLiteral("unstaged") ? Source::Unstaged
+                                                                                            : Source::Commit,
+                                           .commit = {},
+                                           .parent = {},
+                                           .path = path.toStdString(),
+                                           .oldStart = number(QStringLiteral("oldStart")),
+                                           .oldCount = number(QStringLiteral("oldCount")),
+                                           .newStart = number(QStringLiteral("newStart")),
+                                           .newCount = number(QStringLiteral("newCount"))};
+        ai::bo::EvidenceRequest request;
+        if (selection.source == Source::Commit)
+        {
+            selection.commit = hunk.value(QStringLiteral("commit")).toString().trimmed().toStdString();
+            request.commit = selection.commit;
+        }
+        request.unstaged = selection.source == Source::Unstaged;
+        request.paths.push_back(selection.path);
+        if (!oldPath.isEmpty() && oldPath != path) request.paths.push_back(oldPath.toStdString());
+        request.hunk = ai::bo::HunkSelector{.oldStart = selection.oldStart, .oldCount = selection.oldCount,
+                                            .newStart = selection.newStart, .newCount = selection.newCount};
+        const bool known = source == QStringLiteral("staged") || source == QStringLiteral("unstaged") || source == QStringLiteral("commit");
+        if (!known || path.isEmpty() || (selection.source == Source::Commit && selection.commit.empty())) return false;
+        return openSelection(repositoryPath, repositoryId, std::move(request), std::move(selection));
+    }
+
+    bool AiEvidencePreviewViewModel::openSelection(const QString& repositoryPath, const QString& repositoryId,
+                                                   ai::bo::EvidenceRequest request, ai::bo::ExplainSelection selection)
+    {
+        stopWorker();
+        m_selection = std::move(selection);
+        m_selectionRequest = std::move(request);
+        m_parents.clear();
+        m_task = QStringLiteral("explain");
+        resetSend();
+        m_note.clear(); // an explanation sends no note
+        m_language = QStringLiteral("auto");
+        clear();
+        m_pinned.clear();
+        m_repositoryPath = repositoryPath;
+        m_repositoryId = repositoryId;
+        if (repositoryPath.isEmpty() || !isAvailableFor(repositoryId))
+        {
+            m_errorMessage = [] { return tr("AI assistance is turned off for this repository."); };
+            m_repositoryPath.clear();
+            m_selection.reset();
+            emit stateChanged();
+            return false;
+        }
+        start();
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::setParent(const QString& parentId)
+    {
+        if (!m_selection || m_selection->commit.empty() || m_sendPhase == QStringLiteral("generating")) return;
+        const std::string id = parentId.toStdString();
+        if (std::ranges::find(m_parents, id) == m_parents.end() || id == m_selection->parent) return;
+        m_selectionRequest.parent = id;
+        resetSend(); // an explanation and an approval belong to one comparison
+        start();
     }
 
     void AiEvidencePreviewViewModel::refresh()
@@ -207,17 +303,37 @@ namespace gf::desktop
         emit stateChanged();
 
         const std::uint64_t generation = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
-        ai::bo::EvidenceRequest request;
+        // A selection reads only what the user chose; the staging is read only by open()
+        ai::bo::EvidenceRequest request = m_selection ? m_selectionRequest : ai::bo::EvidenceRequest{};
         request.repository = qStringToPath(m_repositoryPath);
         request.pinned = m_pinned;
         const bool scan = m_secretNeeded;
         QPointer<AiEvidencePreviewViewModel> self(this);
         m_worker = std::jthread([this, self, request, scan, generation](const std::stop_token stopToken)
         {
+            const ai::bl::StagedEvidenceService service(m_git);
             BuildResult result{.generation = generation,
-                               .pack = ai::bl::StagedEvidenceService(m_git).build(request, stopToken),
+                               .pack = service.build(request, stopToken),
                                .style = {},
                                .secretCheck = {}};
+            if (result.pack && !request.commit.empty() && !stopToken.stop_requested())
+            {
+                if (auto parents = service.parents(request.repository, request.commit, stopToken))
+                {
+                    result.parents = std::move(*parents);
+                    const auto chosen = std::ranges::find_if(result.parents, [&request](const std::string& id)
+                    {
+                        return !request.parent.empty() && id.starts_with(request.parent);
+                    });
+                    result.parent = chosen != result.parents.end() ? *chosen
+                                    : result.parents.empty()       ? std::string()
+                                                                   : result.parents.front();
+                }
+                else
+                {
+                    result.pack = std::unexpected(parents.error());
+                }
+            }
             if (result.pack && !stopToken.stop_requested())
             {
                 std::vector<std::string> paths;
@@ -256,12 +372,17 @@ namespace gf::desktop
         if (!result.pack)
         {
             m_pack.reset();
-            m_errorMessage = [error = result.pack.error()] { return errorText(error); };
+            m_errorMessage = [error = result.pack.error(), selection = m_selection.has_value()] { return errorText(error, selection); };
             emit stateChanged();
             return;
         }
         m_pack = std::move(*result.pack);
         m_pinned = m_pack->pinned; // forget inclusions that no longer exist or fit
+        if (m_selection)
+        {
+            m_parents = std::move(result.parents);
+            m_selection->parent = std::move(result.parent);
+        }
         m_style = std::move(result.style);
         m_secretCheck = std::move(result.secretCheck);
         if (m_secretCheck.message.empty()) m_secretMessage.clear();
@@ -282,6 +403,8 @@ namespace gf::desktop
     {
         stopWorker();
         resetSend();
+        m_selection.reset();
+        m_parents.clear();
         m_note.clear();
         clear();
         m_pinned.clear();
@@ -403,7 +526,8 @@ namespace gf::desktop
     QString AiEvidencePreviewViewModel::coverageText() const
     {
         if (!m_pack) return {};
-        QString text = stagedFiles() == 1 ? tr("1 file staged") : tr("%1 files staged").arg(stagedFiles());
+        QString text = m_selection ? (stagedFiles() == 1 ? tr("1 file in the selection") : tr("%1 files in the selection").arg(stagedFiles()))
+                                   : (stagedFiles() == 1 ? tr("1 file staged") : tr("%1 files staged").arg(stagedFiles()));
         text += tr(", %1 with excerpts, %2 metadata only").arg(evidenceFiles()).arg(metadataOnlyFiles());
         if (excludedFiles() > 0) text += tr(", %1 excluded").arg(excludedFiles());
         return text;
@@ -561,7 +685,7 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::canSend() const
     {
-        return m_transport != nullptr && providerReady() && externalSendAllowed() && (!reviewing() || hasDraft());
+        return m_transport != nullptr && providerReady() && externalSendAllowed() && taskReady();
     }
 
     QString AiEvidencePreviewViewModel::sendText() const
@@ -596,7 +720,13 @@ namespace gf::desktop
         input.language = m_language.toStdString();
         input.secretCheck = m_secretCheck;
         input.secretOverride = m_secretOverride;
-        if (reviewing())
+        if (explaining())
+        {
+            input.task = ai::bo::AiTask::Explain;
+            input.selection = *m_selection;
+            input.note.clear();
+        }
+        else if (reviewing())
         {
             input.task = ai::bo::AiTask::DraftReview;
             input.draft = currentDraft(m_draftSubject, m_draftBody);
@@ -616,9 +746,170 @@ namespace gf::desktop
     void AiEvidencePreviewViewModel::setTask(const QString& task)
     {
         if (task == m_task || (task != QStringLiteral("message") && task != QStringLiteral("review"))) return;
-        if (m_sendPhase == QStringLiteral("generating")) return;
+        if (m_sendPhase == QStringLiteral("generating") || explaining()) return; // a selection has only "explain"
         m_task = task;
         resetSend(); // a result and an approval belong to one action
+    }
+
+    bool AiEvidencePreviewViewModel::taskReady() const
+    {
+        if (explaining()) return m_pack.has_value() && !m_pack->excerpts.empty();
+        return !reviewing() || hasDraft();
+    }
+
+    // --- Explain selection (task 7b.2) ------------------------------------------------------------------------
+
+    QString AiEvidencePreviewViewModel::selectionKind() const
+    {
+        if (!m_selection) return {};
+        return m_selection->kind == ai::bo::ExplainSelection::Kind::Commit ? QStringLiteral("commit") : QStringLiteral("hunk");
+    }
+
+    QString AiEvidencePreviewViewModel::selectionSource() const
+    {
+        if (!m_selection) return {};
+        switch (m_selection->source)
+        {
+        case ai::bo::ExplainSelection::Source::Staged: return QStringLiteral("staged");
+        case ai::bo::ExplainSelection::Source::Unstaged: return QStringLiteral("unstaged");
+        case ai::bo::ExplainSelection::Source::Commit: break;
+        }
+        return QStringLiteral("commit");
+    }
+
+    QString AiEvidencePreviewViewModel::selectionCommit() const
+    {
+        return m_selection ? QString::fromStdString(m_selection->commit) : QString();
+    }
+
+    QString AiEvidencePreviewViewModel::selectionPath() const
+    {
+        return m_selection ? QString::fromStdString(m_selection->path) : QString();
+    }
+
+    QString AiEvidencePreviewViewModel::selectionText() const
+    {
+        if (!m_selection) return {};
+        const auto& selection = *m_selection;
+        const QString commit = shortId(selection.commit);
+        const QString against = selection.parent.empty()
+            ? (m_pack ? tr("Commit %1, the first of the history: compared with an empty tree").arg(commit) : tr("Commit %1").arg(commit))
+            : tr("Commit %1 against its parent %2").arg(commit, shortId(selection.parent));
+        if (selection.kind == ai::bo::ExplainSelection::Kind::Commit) return against;
+        const QString hunk = tr("One block of %1 (%2)")
+                                 .arg(QString::fromStdString(selection.path),
+                                      QStringLiteral("@@ -%1,%2 +%3,%4 @@")
+                                          .arg(selection.oldStart)
+                                          .arg(selection.oldCount)
+                                          .arg(selection.newStart)
+                                          .arg(selection.newCount));
+        switch (selection.source)
+        {
+        case ai::bo::ExplainSelection::Source::Staged: return tr("%1, in the staged changes").arg(hunk);
+        case ai::bo::ExplainSelection::Source::Unstaged: return tr("%1, in the changes not staged").arg(hunk);
+        case ai::bo::ExplainSelection::Source::Commit: break;
+        }
+        return tr("%1, in: %2").arg(hunk, against);
+    }
+
+    QVariantList AiEvidencePreviewViewModel::parents() const
+    {
+        QVariantList rows;
+        for (const auto& id : m_parents)
+        {
+            QVariantMap row;
+            row[QStringLiteral("id")] = QString::fromStdString(id);
+            row[QStringLiteral("shortId")] = shortId(id);
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    QString AiEvidencePreviewViewModel::parent() const
+    {
+        return m_selection ? QString::fromStdString(m_selection->parent) : QString();
+    }
+
+    QVariantList AiEvidencePreviewViewModel::testFiles() const
+    {
+        QVariantList rows;
+        if (!m_pack || !m_selection) return rows;
+        for (const auto& test : ai::bl::SelectionExplainer::testFiles(*m_pack))
+        {
+            QVariantMap row;
+            row[QStringLiteral("path")] = QString::fromStdString(test.path);
+            row[QStringLiteral("added")] = static_cast<int>(test.added);
+            row[QStringLiteral("removed")] = static_cast<int>(test.removed);
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    QString AiEvidencePreviewViewModel::explanationSummary() const
+    {
+        return m_explanation ? QString::fromStdString(m_explanation->summary) : QString();
+    }
+
+    QVariantList AiEvidencePreviewViewModel::explanationItems() const
+    {
+        QVariantList rows;
+        if (!m_explanation) return rows;
+        for (const auto& item : m_explanation->items)
+        {
+            QVariantMap row;
+            row[QStringLiteral("kind")] = item.kind == ai::bo::ExplanationItem::Kind::Change ? QStringLiteral("change") : QStringLiteral("check");
+            row[QStringLiteral("text")] = QString::fromStdString(item.text);
+            row[QStringLiteral("path")] = QString::fromStdString(item.path);
+            row[QStringLiteral("line")] = static_cast<int>(item.line);
+            row[QStringLiteral("oldSide")] = item.oldSide;
+            row[QStringLiteral("newLine")] = static_cast<int>(item.newLine);
+            row[QStringLiteral("excerpt")] = static_cast<int>(item.excerpt);
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    bool AiEvidencePreviewViewModel::openLine(const int index)
+    {
+        if (!m_explanation || !m_selection || index < 0 || static_cast<std::size_t>(index) >= m_explanation->items.size())
+        {
+            return false;
+        }
+        const auto& item = m_explanation->items[static_cast<std::size_t>(index)];
+        emit lineRequested(m_repositoryPath, selectionSource(), selectionCommit(), QString::fromStdString(item.path),
+                           static_cast<int>(item.newLine));
+        return true;
+    }
+
+    QString AiEvidencePreviewViewModel::explanationText() const
+    {
+        if (!m_explanation || !m_selection) return {};
+        QString text = selectionText() + QStringLiteral("\n\n");
+        if (!m_explanation->summary.empty()) text += QString::fromStdString(m_explanation->summary) + QStringLiteral("\n\n");
+        for (const auto kind : {ai::bo::ExplanationItem::Kind::Change, ai::bo::ExplanationItem::Kind::Check})
+        {
+            bool first = true;
+            for (const auto& item : m_explanation->items)
+            {
+                if (item.kind != kind) continue;
+                if (first) text += (kind == ai::bo::ExplanationItem::Kind::Change ? tr("Changes:") : tr("To verify:")) + QStringLiteral("\n");
+                first = false;
+                text += QStringLiteral("- %1:%2 %3\n").arg(QString::fromStdString(item.path)).arg(item.line).arg(QString::fromStdString(item.text));
+            }
+            if (!first) text += QStringLiteral("\n");
+        }
+        const auto tests = testFiles();
+        if (tests.isEmpty())
+        {
+            text += tr("Tests: the selection changes no test file.");
+        }
+        else
+        {
+            QStringList paths;
+            for (const auto& row : tests) paths.push_back(row.toMap().value(QStringLiteral("path")).toString());
+            text += tr("Tests added or changed (not run): %1").arg(paths.join(QStringLiteral(", ")));
+        }
+        return text + QStringLiteral("\n");
     }
 
     QVariantList AiEvidencePreviewViewModel::draftChecks() const
@@ -639,6 +930,7 @@ namespace gf::desktop
 
     QString AiEvidencePreviewViewModel::restingPhase() const
     {
+        if (m_explanation) return QStringLiteral("explanation");
         if (m_review) return QStringLiteral("review");
         return m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
     }
@@ -649,7 +941,11 @@ namespace gf::desktop
         m_sendError.clear();
         if (!m_pack || m_isBuilding || m_stale || !m_transport)
         {
-            m_sendError = [stale = m_stale] { return stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet."); };
+            m_sendError = [stale = m_stale, selection = explaining()]
+            {
+                if (!stale) return tr("Nothing to send yet.");
+                return selection ? tr("The selection changed: refresh the preview first.") : tr("The staging changed: refresh the preview first.");
+            };
             emit sendStateChanged();
             return false;
         }
@@ -724,7 +1020,13 @@ namespace gf::desktop
             if (!keyUnreadable && !stopToken.stop_requested())
             {
                 const ai::bl::CommitMessageGenerator generator(*m_transport);
-                if (input.task == ai::bo::AiTask::DraftReview)
+                if (input.task == ai::bo::AiTask::Explain)
+                {
+                    result = generator.explain(input, approvalKey, apiKey, stopToken)
+                                 .transform([](ai::bo::SelectionExplanation explanation)
+                                 { return Answer{.proposal = {}, .review = {}, .explanation = std::move(explanation)}; });
+                }
+                else if (input.task == ai::bo::AiTask::DraftReview)
                 {
                     result = generator.review(input, approvalKey, apiKey, stopToken)
                                  .transform([](ai::bo::DraftReview review) { return Answer{.proposal = {}, .review = std::move(review)}; });
@@ -753,6 +1055,11 @@ namespace gf::desktop
         {
             m_sendPhase.clear();
             m_sendError = [] { return tr("The saved API key cannot be read. Enter it again in Settings > AI."); };
+        }
+        else if (result && result->explanation)
+        {
+            m_explanation = std::move(*result->explanation);
+            m_sendPhase = QStringLiteral("explanation");
         }
         else if (result && result->review)
         {
@@ -796,7 +1103,7 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::canGenerateLocally() const
     {
         return m_pack.has_value() && !m_stale && !m_isBuilding && localReady()
-            && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)) && (!reviewing() || hasDraft());
+            && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)) && taskReady();
     }
 
     bool AiEvidencePreviewViewModel::generateLocally()
@@ -805,7 +1112,11 @@ namespace gf::desktop
         m_sendError.clear();
         if (!m_pack || m_isBuilding || m_stale)
         {
-            m_sendError = [stale = m_stale] { return stale ? tr("The staging changed: refresh the preview first.") : tr("Nothing to send yet."); };
+            m_sendError = [stale = m_stale, selection = explaining()]
+            {
+                if (!stale) return tr("Nothing to send yet.");
+                return selection ? tr("The selection changed: refresh the preview first.") : tr("The staging changed: refresh the preview first.");
+            };
             emit sendStateChanged();
             return false;
         }
@@ -826,7 +1137,13 @@ namespace gf::desktop
         input.worker = setup->worker;
         input.modelPath = setup->modelPath;
         input.model = setup->model;
-        if (reviewing())
+        if (explaining())
+        {
+            input.task = ai::bo::AiTask::Explain;
+            input.selection = *m_selection;
+            input.note.clear();
+        }
+        else if (reviewing())
         {
             input.task = ai::bo::AiTask::DraftReview;
             input.draft = currentDraft(m_draftSubject, m_draftBody);
@@ -871,7 +1188,11 @@ namespace gf::desktop
             };
             const ai::bl::LocalCommitGenerator generator(*runner);
             std::expected<Answer, ai::bo::ProviderError> result =
-                input.task == ai::bo::AiTask::DraftReview
+                input.task == ai::bo::AiTask::Explain
+                    ? generator.explain(input, onProgress, stop)
+                          .transform([](ai::bo::SelectionExplanation explanation)
+                          { return Answer{.proposal = {}, .review = {}, .explanation = std::move(explanation)}; })
+                : input.task == ai::bo::AiTask::DraftReview
                     ? generator.review(input, onProgress, stop)
                           .transform([](ai::bo::DraftReview review) { return Answer{.proposal = {}, .review = std::move(review)}; })
                     : generator.generate(input, onProgress, stop)
@@ -910,6 +1231,7 @@ namespace gf::desktop
         m_proposalSubject.clear();
         m_proposalBody.clear();
         m_review.reset();
+        m_explanation.reset();
         m_sendPhase.clear();
         m_sendError.clear();
         emit sendStateChanged();
@@ -951,6 +1273,7 @@ namespace gf::desktop
         m_proposalSubject.clear();
         m_proposalBody.clear();
         m_review.reset();
+        m_explanation.reset();
         m_local = false;
         m_localStage.clear();
         emit sendStateChanged();

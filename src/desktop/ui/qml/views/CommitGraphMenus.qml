@@ -12,6 +12,8 @@ Item {
 
     property var sessionVm: null
     property var branchManager: null
+    // "Explain this commit" shows only while AI is on and allowed for the repository (task 7b.2)
+    property bool aiExplainAvailable: false
     property int repositoryRevision: 0
     readonly property string repositoryTarget: sessionVm && sessionVm.activeRepoPath
         ? repositoryRevision + "|" + sessionVm.activeRepoPath : ""
@@ -46,6 +48,7 @@ Item {
     signal createPullRequestRequested(string sourceBranch, string targetBranch)
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
+    signal explainCommitRequested(string commitSha)
 
     // "origin/x" for a known remote of the repository ("feature/x" is a local branch).
     function isRemoteBranchName(name) {
@@ -223,6 +226,10 @@ Item {
                 run: function() {
                     menusRoot.createWorktreeRequested(commitContextMenu.targetSha);
                 }
+            },
+            "commit.explain": {
+                available: function() { return menusRoot.aiExplainAvailable && commitContextMenu.targetSha !== ""; },
+                run: function() { menusRoot.explainCommitRequested(commitContextMenu.targetSha); }
             },
             "commit.copySha": {
                 label: function() { return qsTr("Copy SHA (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "")); },

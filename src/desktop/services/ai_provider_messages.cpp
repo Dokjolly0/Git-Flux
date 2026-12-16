@@ -30,6 +30,8 @@ namespace gf::desktop
                 return QCoreApplication::translate("AiProviderMessages", "This provider needs an API key: save one in Settings > AI.");
             if (error.detail == "draft")
                 return QCoreApplication::translate("AiProviderMessages", "Write a commit message first: there is no draft to check.");
+            if (error.detail == "selection")
+                return QCoreApplication::translate("AiProviderMessages", "The selection has no changed lines to explain.");
             if (error.detail == "model id")
                 return QCoreApplication::translate("AiProviderMessages", "The model id contains characters this provider does not accept.");
             text = QCoreApplication::translate("AiProviderMessages", "Set the endpoint URL and the model in Settings > AI.");

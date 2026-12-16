@@ -4,7 +4,7 @@
 <context>
     <name>AiEvidencePreviewModal</name>
     <message>
-        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+27"/>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+44"/>
         <source>Not shown by the changes</source>
         <translation>Non risulta dalle modifiche</translation>
     </message>
@@ -39,9 +39,34 @@
         <translation>Anteprima del contesto AI</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+0"/>
+        <source>Explain selection with AI</source>
+        <translation>Spiega la selezione con l&apos;AI</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>Only this selection is read: not the staging, not the rest of the working tree, not the commit message.</source>
+        <translation>Si legge solo questa selezione: non lo staging, non il resto del working tree, non il messaggio del commit.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Compare with parent</source>
+        <translation>Confronta con il genitore</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Parent to compare with</source>
+        <translation>Genitore con cui confrontare</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Reading the staged changes...</source>
         <translation>Lettura delle modifiche in staging...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Reading the selection...</source>
+        <translation>Lettura della selezione...</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -50,11 +75,26 @@
     </message>
     <message>
         <location line="+12"/>
+        <source>The files changed after this preview was built. Refresh to read the block again.</source>
+        <translation>I file sono cambiati dopo questa anteprima. Aggiorna per rileggere il blocco.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>The staging changed after this preview was built. Refresh to see the current content.</source>
         <translation>Lo staging è cambiato dopo la creazione dell&apos;anteprima. Aggiorna per vedere il contenuto attuale.</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+12"/>
+        <source>Tests: the selection changes no test file.</source>
+        <translation>Test: la selezione non modifica file di test.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Test files added or changed in the selection: %1. Not run: GitFlux runs no test.</source>
+        <translation>File di test aggiunti o modificati nella selezione: %1. Non eseguiti: GitFlux non esegue test.</translation>
+    </message>
+    <message>
+        <location line="+52"/>
         <source>Local only: the content stays on this device, no secret scan is needed.</source>
         <translation>Solo locale: il contenuto resta su questo dispositivo, la scansione dei segreti non serve.</translation>
     </message>
@@ -94,7 +134,7 @@
         <translation>Invia comunque (falso positivo)</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+34"/>
         <source>AI action</source>
         <translation>Azione AI</translation>
     </message>
@@ -124,7 +164,7 @@
         <translation>Non è nello staging: %1</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+19"/>
         <source>Reason for the change</source>
         <translation>Motivo della modifica</translation>
     </message>
@@ -137,6 +177,11 @@
         <location line="+6"/>
         <source>Message language</source>
         <translation>Lingua del messaggio</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explanation language</source>
+        <translation>Lingua della spiegazione</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -164,6 +209,11 @@
         <translation>Controlla la bozza...</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Explain...</source>
+        <translation>Spiega...</translation>
+    </message>
+    <message>
         <location line="+17"/>
         <source>Local engine: runs on this computer, nothing is sent.</source>
         <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
@@ -182,6 +232,11 @@
         <location line="+0"/>
         <source>Check locally</source>
         <translation>Controlla in locale</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explain locally</source>
+        <translation>Spiega in locale</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -227,6 +282,11 @@
         <location line="+2"/>
         <source>Reading the changes... %1%</source>
         <translation>Lettura delle modifiche... %1%</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the explanation...</source>
+        <translation>Scrittura della spiegazione...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -335,16 +395,87 @@
     </message>
     <message>
         <location line="+22"/>
+        <location line="+187"/>
         <source>Done</source>
         <translation>Fatto</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-181"/>
         <source>Check again</source>
         <translation>Controlla di nuovo</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+34"/>
+        <source>No summary: the explanation below is what checked out.</source>
+        <translation>Nessun riepilogo: qui sotto c&apos;è la parte della spiegazione che ha superato i controlli.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>(removed)</source>
+        <translation>(rimossa)</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>To verify</source>
+        <translation>Da verificare</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Change</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Show %1 in the diff</source>
+        <translation>Mostra %1 nel diff</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Tests</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Added or changed: %1 (+%2 -%3)</source>
+        <translation>Aggiunto o modificato: %1 (+%2 -%3)</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The selection changes no test file. Run: none, GitFlux runs no test.</source>
+        <translation>La selezione non modifica file di test. Eseguiti: nessuno, GitFlux non esegue test.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Run: none. GitFlux runs no test, and a diff cannot show whether a test passes.</source>
+        <translation>Eseguiti: nessuno. GitFlux non esegue test, e un diff non può mostrare se un test passa.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Parts of the answer left out: %1, of which %2 said that tests ran or passed.</source>
+        <translation>Parti della risposta scartate: %1, di cui %2 dicevano che i test erano stati eseguiti o superati.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Parts of the answer left out because they cited no line of the selection: %1.</source>
+        <translation>Parti della risposta scartate perché non citavano righe della selezione: %1.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The files changed after this explanation: it may no longer match.</source>
+        <translation>I file sono cambiati dopo questa spiegazione: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Explain again</source>
+        <translation>Spiega di nuovo</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message>
+        <location line="+25"/>
         <source>Files</source>
         <translation>File</translation>
     </message>
@@ -364,7 +495,7 @@
         <translation>Esclusi per mancanza di spazio (%1)</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+20"/>
         <source>Commit style: no earlier commits to learn from.</source>
         <translation>Stile dei commit: nessun commit precedente da cui imparare.</translation>
     </message>
@@ -495,6 +626,11 @@
         <location line="+2"/>
         <source>Write a commit message first: there is no draft to check.</source>
         <translation>Scrivi prima un messaggio di commit: non c&apos;è una bozza da controllare.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The selection has no changed lines to explain.</source>
+        <translation>La selezione non ha righe modificate da spiegare.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -2004,7 +2140,7 @@
 <context>
     <name>CommitDiffViewerPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+58"/>
+        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+61"/>
         <source>Compare:</source>
         <translation>Confronto:</translation>
     </message>
@@ -2181,24 +2317,24 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+160"/>
-        <location line="+162"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+163"/>
+        <location line="+166"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-153"/>
-        <location line="+162"/>
+        <location line="-157"/>
+        <location line="+166"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-153"/>
+        <location line="-157"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+54"/>
         <location line="+59"/>
         <source>Copy SHA (%1)</source>
         <translation>Copia SHA (%1)</translation>
@@ -2539,7 +2675,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+57"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+76"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -2554,7 +2690,12 @@ Autore: %1</translation>
         <translation>%1 · righe %2–%3</translation>
     </message>
     <message>
-        <location line="+931"/>
+        <location line="+91"/>
+        <source>%1 is no longer among the changes.</source>
+        <translation>%1 non è più tra le modifiche.</translation>
+    </message>
+    <message>
+        <location line="+923"/>
         <source>Show staging</source>
         <translation>Mostra staging</translation>
     </message>
@@ -2920,18 +3061,18 @@ Autore: %1</translation>
     <name>ContextActionRegistry</name>
     <message>
         <location filename="../qml/context_action_registry.cpp" line="+25"/>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>Pull branch</source>
         <translation>Esegui il pull del branch</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-14"/>
+        <location line="+15"/>
         <source>Push branch</source>
         <translation>Esegui il push del branch</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-14"/>
         <source>Checkout commit</source>
         <translation>Passa al commit</translation>
     </message>
@@ -2952,24 +3093,24 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>Soft (--soft): keep changed files staged</source>
         <translation>Soft (--soft): mantieni file modificati in staging</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-14"/>
+        <location line="+15"/>
         <source>Mixed (--mixed): keep files in the working tree</source>
         <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-14"/>
+        <location line="+15"/>
         <source>Hard (--hard): discard all changes</source>
         <translation>Hard (--hard): scarta tutte le modifiche</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-14"/>
         <source>Cherry-pick this commit</source>
         <translation>Cherry-pick di questo commit</translation>
     </message>
@@ -2982,6 +3123,11 @@ Autore: %1</translation>
         <location line="+1"/>
         <source>Create Git worktree at this commit...</source>
         <translation>Crea Git Worktree a questo commit...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Explain this commit with AI...</source>
+        <translation>Spiega questo commit con l&apos;AI...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -5597,6 +5743,15 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>DiffHunkExplainButton</name>
+    <message>
+        <location filename="../ui/qml/views/DiffHunkExplainButton.qml" line="+20"/>
+        <location line="+1"/>
+        <source>Explain this block with AI</source>
+        <translation>Spiega questo blocco con l&apos;AI</translation>
+    </message>
+</context>
+<context>
     <name>DiffOverviewScrollBar</name>
     <message>
         <location filename="../ui/qml/views/DiffOverviewScrollBar.qml" line="+166"/>
@@ -5786,7 +5941,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+343"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+359"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -12695,7 +12850,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+207"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+209"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -12868,7 +13023,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+100"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+104"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -12883,17 +13038,38 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Lo staging è cambiato durante la lettura. Aggiorna per riprovare.</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>The selection is no longer in the diff: it was staged, edited or rewritten. Choose it again.</source>
+        <translation>La selezione non è più nel diff: è stata messa in staging, modificata o riscritta. Sceglila di nuovo.</translation>
+    </message>
+    <message>
         <location line="+4"/>
+        <source>Git could not read the selection: %1</source>
+        <translation>Git non è riuscito a leggere la selezione: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Git could not read the staged changes: %1</source>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+71"/>
+        <location line="+79"/>
+        <location line="+70"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+229"/>
+        <location line="+267"/>
+        <source>1 file in the selection</source>
+        <translation>1 file nella selezione</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 files in the selection</source>
+        <translation>%1 file nella selezione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>1 file staged</source>
         <translation>1 file in staging</translation>
     </message>
@@ -12913,24 +13089,85 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+244"/>
-        <location line="+156"/>
+        <location line="+264"/>
+        <source>Commit %1, the first of the history: compared with an empty tree</source>
+        <translation>Commit %1, il primo della cronologia: confrontato con un albero vuoto</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Commit %1</source>
+        <translation>Commit %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit %1 against its parent %2</source>
+        <translation>Commit %1 rispetto al genitore %2</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>One block of %1 (%2)</source>
+        <translation>Un blocco di %1 (%2)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>%1, in the staged changes</source>
+        <translation>%1, nelle modifiche in staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1, in the changes not staged</source>
+        <translation>%1, nelle modifiche non in staging</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1, in: %2</source>
+        <translation>%1, in: %2</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>Changes:</source>
+        <translation>Modifiche:</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>To verify:</source>
+        <translation>Da verificare:</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Tests: the selection changes no test file.</source>
+        <translation>Test: la selezione non modifica file di test.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Tests added or changed (not run): %1</source>
+        <translation>Test aggiunti o modificati (non eseguiti): %1</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <location line="+171"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-156"/>
-        <location line="+156"/>
+        <location line="-172"/>
+        <location line="+171"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-53"/>
+        <location line="-170"/>
+        <location line="+171"/>
+        <source>The selection changed: refresh the preview first.</source>
+        <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="-61"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+69"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>

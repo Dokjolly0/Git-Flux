@@ -401,3 +401,81 @@ Window { width: 900; height: 700; visible: true
     CHECK(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));
     CHECK_FALSE(vm.hasPack());
 }
+
+TEST_CASE("The explain dialog reads the selection only and leaves the diff usable", "[qml][ai][explain]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main()\n{\n    return 3;\n}\n");
+    rig.write("tests/app_test.cpp", "CHECK(run() == 3);\n");
+    rig.run({"add", "-A"});
+    rig.run({"commit", "-q", "-m", "fix(app): return 3"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 1200; height: 700; visible: true
+    property alias dialog: dialog
+    V.AiEvidencePreviewModal { id: dialog; objectName: "dialog" } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+
+    QString head;
+    {
+        const auto result = rig.git->execute(gf::git::bo::GitCommand{.args = {"rev-parse", "HEAD"}, .workingDirectory = rig.root});
+        REQUIRE(result.has_value());
+        head = QString::fromStdString(result->stdoutBytes).trimmed();
+    }
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForCommit", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")), Q_ARG(QVariant, head));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+    // Beside the diff, not over it: not modal, on the right
+    CHECK_FALSE(dialog->property("modal").toBool());
+    CHECK(dialog->property("title").toString() == QStringLiteral("Explain selection with AI"));
+    CHECK(dialog->property("x").toReal() > 300);
+
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(quickWindow != nullptr);
+    const auto item = [quickWindow](const char* name)
+    { return quickWindow->contentItem()->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+    REQUIRE(item("aiSelectionText") != nullptr);
+    CHECK(item("aiSelectionText")->isVisible());
+    CHECK(item("aiSelectionText")->property("text").toString().startsWith(QStringLiteral("Commit %1 against its parent").arg(head.left(7))));
+    REQUIRE(item("aiSelectionTests") != nullptr);
+    CHECK(item("aiSelectionTests")->property("text").toString()
+          == QStringLiteral("Test files added or changed in the selection: tests/app_test.cpp. Not run: GitFlux runs no test."));
+    // A selection has one action and sends no note
+    CHECK_FALSE(item("aiTaskControl")->isVisible());
+    CHECK_FALSE(item("aiNoteField")->isVisible());
+    CHECK(item("aiGenerateLocalButton")->property("text").toString() == QStringLiteral("Explain locally"));
+    CHECK(item("aiGenerateButton")->property("text").toString() == QStringLiteral("Explain..."));
+    CHECK((item("aiParentControl") == nullptr || !item("aiParentControl")->isVisible())); // one parent only
+
+    // The staging view of the same dialog is the usual preview again
+    QMetaObject::invokeMethod(dialog, "close");
+    REQUIRE(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }, 3000));
+    rig.write("src/app.cpp", "int main() { return 4; }\n");
+    rig.run({"add", "-A"});
+    QMetaObject::invokeMethod(dialog, "openForRepository", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    CHECK(dialog->property("modal").toBool());
+    CHECK_FALSE(item("aiSelectionText")->isVisible());
+    CHECK(item("aiTaskControl")->isVisible());
+}

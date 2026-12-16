@@ -46,6 +46,9 @@ namespace gf::ai::bo
         /// Line of the first changed line on each side of the diff, counted from 1 (0 when the side is empty).
         std::uint32_t oldLine = 0;
         std::uint32_t newLine = 0;
+        /// New-side line where the excerpt starts, also when it only removes lines (the line the removal comes
+        /// before): where a diff viewer shows it.
+        std::uint32_t newAnchor = 0;
         std::uint32_t addedLines = 0;
         std::uint32_t removedLines = 0;
         std::string text;
@@ -124,12 +127,34 @@ namespace gf::ai::bo
         std::chrono::milliseconds gitTimeout{30'000};
     };
 
+    /// One hunk of a diff as the user saw it, by its "@@ -oldStart,oldCount +newStart,newCount @@" line. The viewer
+    /// may show more context than the evidence diff (3 lines), so GitFlux keeps the changed lines inside these
+    /// ranges, whichever hunks of its own diff they fall in.
+    struct HunkSelector
+    {
+        std::uint32_t oldStart = 0;
+        std::uint32_t oldCount = 0;
+        std::uint32_t newStart = 0;
+        std::uint32_t newCount = 0;
+
+        auto operator<=>(const HunkSelector&) const = default;
+    };
+
     struct EvidenceRequest
     {
         std::filesystem::path repository;
-        /// Empty: the staged changes of the worktree. Otherwise the commit against its first parent (the empty
-        /// tree for a root commit), as the benchmark harness uses it.
+        /// Empty: the staged changes of the worktree. Otherwise the commit (an object id) against `parent`.
         std::string commit;
+        /// With `commit`: the parent to compare with, an object id (a merge has several). Empty: the first parent,
+        /// or the empty tree for a root commit.
+        std::string parent{};
+        /// Without `commit`: the worktree against the index (changes not staged) instead of the index against
+        /// HEAD. Used only for a hunk the user chose ("Explain selection", task 7b.2).
+        bool unstaged = false;
+        /// Only these paths, taken literally (a file and its old name). Empty: every path.
+        std::vector<std::string> paths{};
+        /// Only this hunk of the diff: what the user chose, not the whole staging or commit.
+        std::optional<HunkSelector> hunk{};
         /// Tokens for inventory and excerpts, without instructions, chat format or answer.
         std::size_t budgetTokens = 3072;
         /// Excerpts to take first, within the budget (unknown ones are ignored).
@@ -145,6 +170,8 @@ namespace gf::ai::bo
             UnresolvedConflicts,
             /// The staged changes moved while they were read: nothing is returned.
             StagingChanged,
+            /// The chosen hunk or commit is no longer in the diff (it was staged, edited or rewritten meanwhile).
+            SelectionNotFound,
             GitFailed,
             Cancelled
         };

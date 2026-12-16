@@ -5,6 +5,8 @@
 //   gf_ai_evidence <repository> --style-for <commit>
 //   gf_ai_evidence <repository> --request-for <commit> [--model <id>] [--note <text>] [--budget <tokens>]
 //   gf_ai_evidence <repository> --request-for <commit> --draft <message> [--review-answer <file>]
+//   gf_ai_evidence <repository> --explain <commit> [--parent <id>] [--path <file> --hunk <o>,<oc>,<n>,<nc>]
+//                  [--model <id>] [--explain-answer <file>]
 //   gf_ai_evidence --parse < answer.txt
 //
 // Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
@@ -14,6 +16,8 @@
 // scripts/benchmarks/ai/model_benchmark.py (tasks 7.4a and 7.5).
 // With --draft, --request-for prints the "Check the draft" request instead (task 7b.1), and --review-answer reads a
 // model's answer from a file and prints the findings GitFlux keeps.
+// --explain prints the "Explain selection" request (task 7b.2) for a commit against a parent (the first by default),
+// or for one hunk of it with --path and --hunk; --explain-answer reads a model's answer and prints what GitFlux keeps.
 // --parse cleans a model answer read from stdin with the application's CommitProposalParser.
 
 #include "core/modules/ai/bl/commit_prompt.hpp"
@@ -22,12 +26,15 @@
 #include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
+#include "core/modules/ai/bl/selection_explainer.hpp"
 #include "core/modules/ai/bl/staged_evidence_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "infrastructure/git/git_discovery.hpp"
 #include "infrastructure/git/native/native_git_executor.hpp"
 
+#include <array>
 #include <charconv>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <optional>
@@ -108,6 +115,8 @@ int main(int argc, char* argv[])
     std::string note;
     std::optional<gf::ai::bo::CommitProposal> draft;
     std::string reviewAnswer;
+    std::optional<gf::ai::bo::ExplainSelection> explain;
+    std::string explainAnswer;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -144,6 +153,44 @@ int main(int argc, char* argv[])
             std::ifstream in{gf::core::utf8ToPath(value), std::ios::binary};
             reviewAnswer.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         }
+        else if (option == "--explain")
+        {
+            explain = gf::ai::bo::ExplainSelection{};
+            request.commit = std::string(value);
+        }
+        else if (option == "--parent")
+        {
+            request.parent = std::string(value);
+        }
+        else if (option == "--path")
+        {
+            request.paths.emplace_back(value);
+        }
+        else if (option == "--hunk")
+        {
+            // As the hunk header reads: <oldStart>,<oldCount>,<newStart>,<newCount>
+            std::array<std::uint32_t, 4> numbers{};
+            std::string_view rest = value;
+            for (std::size_t k = 0; k < numbers.size(); ++k)
+            {
+                const auto comma = rest.find(',');
+                const auto field = rest.substr(0, comma);
+                if (std::from_chars(field.data(), field.data() + field.size(), numbers[k]).ec != std::errc{}
+                    || (k + 1 < numbers.size() && comma == std::string_view::npos))
+                {
+                    std::cerr << "--hunk takes <oldStart>,<oldCount>,<newStart>,<newCount>\n";
+                    return 2;
+                }
+                rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+            }
+            request.hunk = gf::ai::bo::HunkSelector{.oldStart = numbers[0], .oldCount = numbers[1],
+                                                    .newStart = numbers[2], .newCount = numbers[3]};
+        }
+        else if (option == "--explain-answer")
+        {
+            std::ifstream in{gf::core::utf8ToPath(value), std::ios::binary};
+            explainAnswer.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
         else if (option == "--budget")
         {
             std::from_chars(value.data(), value.data() + value.size(), request.budgetTokens);
@@ -162,6 +209,63 @@ int main(int argc, char* argv[])
         return 1;
     }
     gf::infra::git::NativeGitCommandExecutor executor(gitInfo->directBinaryPath);
+    if (explain)
+    {
+        namespace bl = gf::ai::bl;
+        const bl::StagedEvidenceService service(executor);
+        const auto pack = service.build(request);
+        const auto parents = service.parents(request.repository, request.commit);
+        if (!pack || !parents)
+        {
+            std::cerr << "Error: " << (pack ? parents.error().message : pack.error().message) << "\n";
+            return 1;
+        }
+        auto& selection = *explain;
+        selection.commit = request.commit;
+        selection.parent = request.parent.empty() ? (parents->empty() ? std::string() : parents->front()) : request.parent;
+        if (request.hunk)
+        {
+            selection.kind = gf::ai::bo::ExplainSelection::Kind::Hunk;
+            selection.path = request.paths.empty() ? std::string() : request.paths.front();
+            selection.oldStart = request.hunk->oldStart;
+            selection.oldCount = request.hunk->oldCount;
+            selection.newStart = request.hunk->newStart;
+            selection.newCount = request.hunk->newCount;
+        }
+        if (!explainAnswer.empty())
+        {
+            const auto explanation = bl::SelectionExplainer::parse(explainAnswer, *pack);
+            if (!explanation)
+            {
+                std::cout << "{\"error\": " << static_cast<int>(explanation.error().kind) << "}\n";
+                return 0;
+            }
+            std::cout << "{\"summary\": " << jsonString(explanation->summary) << ", \"discarded\": " << explanation->discarded
+                      << ", \"test_claims\": " << explanation->testClaims << ", \"items\": [";
+            for (std::size_t i = 0; i < explanation->items.size(); ++i)
+            {
+                const auto& item = explanation->items[i];
+                std::cout << (i ? ",\n  " : "\n  ") << "{\"kind\": " << (item.kind == gf::ai::bo::ExplanationItem::Kind::Change ? "\"change\"" : "\"check\"")
+                          << ", \"path\": " << jsonString(item.path) << ", \"line\": " << item.line
+                          << ", \"old_side\": " << (item.oldSide ? "true" : "false") << ", \"text\": " << jsonString(item.text) << "}";
+            }
+            std::cout << "],\n \"tests\": [";
+            for (std::size_t i = 0; i < explanation->tests.size(); ++i)
+            {
+                const auto& test = explanation->tests[i];
+                std::cout << (i ? ", " : "") << "{\"path\": " << jsonString(test.path) << ", \"added\": " << test.added
+                          << ", \"removed\": " << test.removed << "}";
+            }
+            std::cout << "]}\n";
+            return 0;
+        }
+        const auto prompt = bl::SelectionExplainer::buildPrompt(*pack, selection, {}, "auto");
+        const auto body = bl::ProviderProtocol::body(gf::ai::bo::ProviderKind::OpenAiCompatible, model, prompt,
+                                                     bl::SelectionExplainer::kMaxAnswerTokens);
+        std::cout << "{\"body\": " << jsonString(body) << ",\n \"estimated_tokens\": " << pack->estimatedTokens
+                  << ",\n \"grammar\": " << jsonString(bl::SelectionExplainer::grammar()) << "}\n";
+        return 0;
+    }
     if (!styleFor.empty())
     {
         request.commit = styleFor;

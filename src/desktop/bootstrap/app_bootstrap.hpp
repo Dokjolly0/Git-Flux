@@ -102,6 +102,7 @@ namespace gf::desktop
         [[nodiscard]] TerminalSessionViewModel& terminalViewModel() noexcept;
         [[nodiscard]] LocalEngineViewModel& localEngineViewModel() noexcept { return *m_localEngineVm; }
         [[nodiscard]] AiEvidencePreviewViewModel& aiEvidenceViewModel() noexcept { return *m_aiEvidenceVm; }
+        [[nodiscard]] AiEvidencePreviewViewModel& aiExplainViewModel() noexcept { return *m_aiExplainVm; }
         [[nodiscard]] AiProviderViewModel& aiProviderViewModel() noexcept { return *m_aiProviderVm; }
         [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
         [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
@@ -204,6 +205,7 @@ namespace gf::desktop
         std::unique_ptr<CodeStatsViewModel> m_codeStatsVm;
         std::unique_ptr<SecretScanViewModel> m_secretScanVm;
         std::unique_ptr<AiEvidencePreviewViewModel> m_aiEvidenceVm;
+        std::unique_ptr<AiEvidencePreviewViewModel> m_aiExplainVm;
         std::unique_ptr<AiProviderViewModel> m_aiProviderVm;
         // Managed local engine (task 7.5c): installs only on request, runs one worker per generation
         std::unique_ptr<services::LocalEngineInstaller> m_localEngineInstaller;

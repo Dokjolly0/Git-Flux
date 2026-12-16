@@ -8,6 +8,7 @@
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/openai_compatible_protocol.hpp"
 #include "core/modules/ai/bl/provider_protocol.hpp"
+#include "core/modules/ai/bl/selection_explainer.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -76,10 +77,15 @@ namespace gf::ai::bl
         }
 
         const bool review = input.task == bo::AiTask::DraftReview;
+        const bool explain = input.task == bo::AiTask::Explain;
         if (review && input.draft.subject.empty()) return fail(Kind::NotConfigured, "draft");
-        const auto prompt = review ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
-                                   : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
-        const std::size_t maxTokens = review ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens) : input.maxAnswerTokens;
+        if (explain && input.pack.excerpts.empty()) return fail(Kind::NotConfigured, "selection");
+        const auto prompt = review    ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
+                            : explain ? SelectionExplainer::buildPrompt(input.pack, input.selection, input.style, input.language)
+                                      : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
+        const std::size_t maxTokens = review    ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens)
+                                      : explain ? std::max(input.maxAnswerTokens, SelectionExplainer::kMaxAnswerTokens)
+                                                : input.maxAnswerTokens;
         const bo::ProviderKind kind = input.provider.kind;
         PreparedSend send;
         send.kind = kind;
@@ -111,6 +117,16 @@ namespace gf::ai::bl
         auto text = ask(input, approvalKey, apiKey, stopToken);
         if (!text) return std::unexpected(text.error());
         return DraftReviewer::parse(*text, input.draft, input.pack);
+    }
+
+    std::expected<bo::SelectionExplanation, bo::ProviderError>
+    CommitMessageGenerator::explain(const GenerationInput& input, const std::string_view approvalKey,
+                                    const std::string_view apiKey, const std::stop_token stopToken) const
+    {
+        if (input.task != bo::AiTask::Explain) return fail(Kind::NotConfigured, "task");
+        auto text = ask(input, approvalKey, apiKey, stopToken);
+        if (!text) return std::unexpected(text.error());
+        return SelectionExplainer::parse(*text, input.pack);
     }
 
     std::expected<std::string, bo::ProviderError>

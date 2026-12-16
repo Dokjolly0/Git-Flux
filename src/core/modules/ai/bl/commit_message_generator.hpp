@@ -6,6 +6,7 @@
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 #include "core/modules/ai/bo/secret_check.hpp"
+#include "core/modules/ai/bo/selection_explanation.hpp"
 #include "core/modules/ai/ports/http_transport.hpp"
 
 #include <expected>
@@ -16,7 +17,8 @@
 
 namespace gf::ai::bl
 {
-    /// Everything a request about the staging depends on: a commit message, or the review of the user's draft.
+    /// Everything a request depends on: a commit message or the review of the user's draft (the staging), or the
+    /// explanation of a selection.
     struct GenerationInput
     {
         bo::AiTask task = bo::AiTask::CommitMessage;
@@ -35,6 +37,8 @@ namespace gf::ai::bl
         std::size_t maxAnswerTokens = 256;
         /// DraftReview: the message to check. Part of the approved content; never changed.
         bo::CommitProposal draft{};
+        /// Explain: what the pack holds (a hunk, or a commit against a parent). The pack is the selection only.
+        bo::ExplainSelection selection{};
     };
 
     /// What would leave the device, shown to the user before the send.
@@ -78,6 +82,12 @@ namespace gf::ai::bl
         [[nodiscard]] std::expected<bo::DraftReview, bo::ProviderError>
         review(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
                std::stop_token stopToken = {}) const;
+
+        /// "Explain selection" (task 7b.2): the same checks and approval, for an input whose task is Explain and
+        /// whose pack holds the selection only. Lines that cite no excerpt of the pack are dropped (SelectionExplainer).
+        [[nodiscard]] std::expected<bo::SelectionExplanation, bo::ProviderError>
+        explain(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
+                std::stop_token stopToken = {}) const;
 
         /// "Test connection": a fixed request with no repository data. Needs AI on. Any readable answer passes, even
         /// an empty or cut one: the test checks address, key and model, not the answer.

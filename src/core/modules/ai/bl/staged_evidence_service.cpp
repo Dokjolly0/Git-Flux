@@ -6,6 +6,7 @@
 #include "core/shared/string_utils.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -54,22 +55,34 @@ namespace gf::ai::bl
             {
             }
 
-            /// Arguments of one diff of the request's change, `extra` placed before the revision.
-            [[nodiscard]] std::vector<std::string> diff(std::initializer_list<std::string_view> extra) const
+            /// Arguments of one diff of the request's change, `extra` placed before the revisions. `parent` is the
+            /// resolved parent of a commit (empty for a root commit).
+            [[nodiscard]] std::vector<std::string> diff(std::initializer_list<std::string_view> extra,
+                                                        const std::string& parent = {}) const
             {
                 std::vector<std::string> args = kConfig;
-                if (request_.commit.empty())
-                {
-                    args.insert(args.end(), {"diff", "--cached"});
-                }
-                else
+                if (!request_.commit.empty())
                 {
                     args.insert(args.end(), {"diff-tree", "--root", "--no-commit-id", "-r"});
                 }
+                else if (request_.unstaged)
+                {
+                    args.emplace_back("diff");
+                }
+                else
+                {
+                    args.insert(args.end(), {"diff", "--cached"});
+                }
                 args.insert(args.end(), kDiffOptions.begin(), kDiffOptions.end());
                 for (const auto option : extra) args.emplace_back(option);
-                if (!request_.commit.empty()) args.push_back(request_.commit);
+                if (!request_.commit.empty())
+                {
+                    if (!parent.empty()) args.push_back(parent);
+                    args.push_back(request_.commit);
+                }
                 args.emplace_back("--");
+                // Literal pathspecs: a file name is never read as a pattern or as magic
+                for (const auto& path : request_.paths) args.push_back(":(literal)" + path);
                 return args;
             }
 
@@ -144,6 +157,43 @@ namespace gf::ai::bl
             std::stop_token stop_;
         };
 
+        /// An object id as GitFlux passes it: hexadecimal only, so it can never be read as an option or a range.
+        [[nodiscard]] bool isObjectId(const std::string_view id) noexcept
+        {
+            return id.size() >= 4 && id.size() <= 64
+                && std::ranges::all_of(id, [](const char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; });
+        }
+
+        /// `commit` and its parents, full ids: `rev-list --parents -n 1`.
+        [[nodiscard]] std::expected<std::vector<std::string>, bo::EvidenceError>
+        commitWithParents(const GitReader& reader, const std::string& commit)
+        {
+            if (!isObjectId(commit)) return std::unexpected(error(Kind::SelectionNotFound, "Not a commit id."));
+            std::vector<std::string> args = kConfig;
+            args.insert(args.end(), {"rev-list", "--parents", "-n", "1", commit + "^{commit}", "--"});
+            auto result = reader.run(std::move(args));
+            if (!result)
+            {
+                if (result.error().kind == Kind::GitFailed) return std::unexpected(error(Kind::SelectionNotFound, result.error().message));
+                return std::unexpected(result.error());
+            }
+            std::vector<std::string> ids;
+            std::string_view rest = core::trim(result->stdoutBytes);
+            while (!rest.empty())
+            {
+                const auto space = rest.find(' ');
+                const auto word = rest.substr(0, space);
+                if (!word.empty()) ids.emplace_back(word);
+                if (space == std::string_view::npos) break;
+                rest.remove_prefix(space + 1);
+            }
+            if (ids.empty() || !std::ranges::all_of(ids, isObjectId))
+            {
+                return std::unexpected(error(Kind::SelectionNotFound, "The commit was not found."));
+            }
+            return ids;
+        }
+
         /// HEAD (absent before the first commit) and the raw staged diff.
         [[nodiscard]] std::expected<std::string, bo::EvidenceError>
         stagedFingerprint(const GitReader& reader, std::vector<RawDiffEntry>* entries)
@@ -175,32 +225,88 @@ namespace gf::ai::bl
     {
     }
 
+    std::expected<std::vector<std::string>, bo::EvidenceError>
+    StagedEvidenceService::parents(const std::filesystem::path& repository, const std::string& commit,
+                                   const std::stop_token stopToken) const
+    {
+        bo::EvidenceRequest request;
+        request.repository = repository;
+        const GitReader reader(git_, request, stopToken);
+        auto ids = commitWithParents(reader, commit);
+        if (!ids) return std::unexpected(ids.error());
+        ids->erase(ids->begin());
+        return std::move(*ids);
+    }
+
     std::expected<bo::EvidencePack, bo::EvidenceError>
     StagedEvidenceService::build(const bo::EvidenceRequest& request, const std::stop_token stopToken) const
     {
         const GitReader reader(git_, request, stopToken);
-        const bool staged = request.commit.empty();
+        const bool commit = !request.commit.empty();
+        const bool staged = !commit && !request.unstaged;
+        const bool selection = request.hunk.has_value();
+        if (request.unstaged && (commit || !selection || request.paths.empty()))
+        {
+            // The worktree is read only for a hunk the user chose, never as a whole
+            return std::unexpected(error(Kind::GitFailed, "Changes that are not staged are read one chosen hunk at a time."));
+        }
+        if (!request.parent.empty() && !commit) return std::unexpected(error(Kind::GitFailed, "A parent needs a commit."));
 
         // 1. Identity of the change
-        std::string fingerprint = request.commit;
-        if (staged)
+        std::string fingerprint;
+        std::string stagedIdentity; // the staging as read first, checked again at the end
+        std::string parent;
+        if (commit)
+        {
+            // The commit and the parent it is compared with, as full ids: a merge is compared with one parent only
+            auto ids = commitWithParents(reader, request.commit);
+            if (!ids) return std::unexpected(ids.error());
+            if (!request.parent.empty())
+            {
+                const auto chosen = std::ranges::find_if(ids->begin() + 1, ids->end(), [&request](const std::string& id)
+                {
+                    return id.starts_with(core::toLowerAscii(request.parent));
+                });
+                if (!isObjectId(request.parent) || chosen == ids->end())
+                {
+                    return std::unexpected(error(Kind::SelectionNotFound, "The parent is not a parent of the commit."));
+                }
+                parent = *chosen;
+            }
+            else if (ids->size() > 1)
+            {
+                parent = (*ids)[1];
+            }
+            fingerprint = (*ids)[0] + ".." + parent;
+        }
+        else if (request.unstaged)
+        {
+            fingerprint = "worktree";
+        }
+        else
         {
             std::vector<RawDiffEntry> entries;
             auto before = stagedFingerprint(reader, &entries);
             if (!before) return std::unexpected(before.error());
-            if (entries.empty()) return std::unexpected(error(Kind::NothingStaged, "Nothing is staged."));
+            if (entries.empty())
+            {
+                if (selection) return std::unexpected(error(Kind::SelectionNotFound, "The chosen hunk is no longer staged."));
+                return std::unexpected(error(Kind::NothingStaged, "Nothing is staged."));
+            }
             if (std::ranges::any_of(entries, [](const auto& e) { return e.status == 'U'; }))
             {
                 return std::unexpected(error(Kind::UnresolvedConflicts, "The staged changes contain unresolved conflicts."));
             }
-            fingerprint = std::move(*before);
+            stagedIdentity = std::move(*before);
+            fingerprint = stagedIdentity;
         }
 
         // 2. Inventory
-        auto numstat = reader.run(reader.diff({"--numstat", "-z"}));
+        auto numstat = reader.run(reader.diff({"--numstat", "-z"}, parent));
         if (!numstat) return std::unexpected(numstat.error());
         auto files = EvidenceDiffParser::parseNumstat(numstat->stdoutBytes);
         if (!files) return std::unexpected(error(Kind::GitFailed, files.error()));
+        if (files->empty() && selection) return std::unexpected(error(Kind::SelectionNotFound, "The chosen hunk is no longer in the diff."));
         if (staged && files->empty()) return std::unexpected(error(Kind::NothingStaged, "Nothing is staged."));
         std::uint64_t changedLines = 0;
         for (auto& file : *files)
@@ -215,7 +321,7 @@ namespace gf::ai::bl
         if (!massChange)
         {
             bool overLimit = false;
-            auto patch = reader.readCapped(reader.diff({"-p", "-U3"}), request.limits.maxPatchBytes, overLimit);
+            auto patch = reader.readCapped(reader.diff({"-p", "-U3"}, parent), request.limits.maxPatchBytes, overLimit);
             if (!patch) return std::unexpected(patch.error());
             massChange = overLimit;
             if (!massChange)
@@ -225,17 +331,53 @@ namespace gf::ai::bl
                 {
                     return std::unexpected(error(Kind::GitFailed, "The patch and the inventory list different files."));
                 }
+                std::vector<std::string> kept(sections.size());
+                std::vector<bool> chosen(sections.size(), true);
+                if (selection)
+                {
+                    // Only the chosen hunk: the file's counts become the hunk's, and the identity covers its text
+                    std::uint64_t hash = 0xcbf29ce484222325ULL;
+                    mix(hash, fingerprint);
+                    for (std::size_t i = 0; i < sections.size(); ++i)
+                    {
+                        auto slice = EvidenceDiffParser::keepHunk(sections[i], *request.hunk);
+                        chosen[i] = slice.has_value();
+                        if (!slice) continue;
+                        (*files)[i].added = slice->added;
+                        (*files)[i].removed = slice->removed;
+                        kept[i] = std::move(slice->section);
+                        mix(hash, kept[i]);
+                    }
+                    fingerprint = std::format("{:016x}", hash);
+                }
                 for (std::size_t i = 0; i < sections.size(); ++i)
                 {
-                    if ((*files)[i].kind == bo::EvidencePathKind::Evidence)
+                    if (chosen[i] && (*files)[i].kind == bo::EvidencePathKind::Evidence)
                     {
-                        candidates[i] = EvidenceDiffParser::excerpts(sections[i], i);
+                        candidates[i] = EvidenceDiffParser::excerpts(selection ? std::string_view(kept[i]) : sections[i], i);
                     }
+                }
+                if (selection)
+                {
+                    // Files without the hunk leave the pack (the old name of a renamed file, for one)
+                    std::vector<bo::ChangedFile> keptFiles;
+                    std::vector<std::vector<bo::EvidenceExcerpt>> keptCandidates;
+                    for (std::size_t i = 0; i < chosen.size(); ++i)
+                    {
+                        if (!chosen[i]) continue;
+                        for (auto& excerpt : candidates[i]) excerpt.fileIndex = keptFiles.size();
+                        keptFiles.push_back(std::move((*files)[i]));
+                        keptCandidates.push_back(std::move(candidates[i]));
+                    }
+                    *files = std::move(keptFiles);
+                    candidates = std::move(keptCandidates);
+                    if (files->empty()) return std::unexpected(error(Kind::SelectionNotFound, "The chosen hunk is no longer in the diff."));
                 }
             }
         }
         if (massChange)
         {
+            if (selection) return std::unexpected(error(Kind::GitFailed, "The diff of the chosen hunk is too large to read."));
             for (auto& list : candidates) list.clear();
         }
 
@@ -244,7 +386,7 @@ namespace gf::ai::bl
         {
             auto after = stagedFingerprint(reader, nullptr);
             if (!after) return std::unexpected(after.error());
-            if (*after != fingerprint)
+            if (*after != stagedIdentity)
             {
                 return std::unexpected(error(Kind::StagingChanged, "The staged changes changed while they were read."));
             }

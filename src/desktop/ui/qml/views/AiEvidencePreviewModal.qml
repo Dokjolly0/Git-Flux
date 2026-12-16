@@ -7,6 +7,8 @@ import "../themes"
 // What an AI commit action would read (task 7.2c), backed by AiEvidencePreviewViewModel. No model runs here:
 // the preview shows coverage, the excerpts, the files left out, the commit style and the secret check, and lets
 // the user include an excerpt that did not fit. Nothing is computed until openForRepository() is called.
+// With openForCommit() or openForHunk() the same dialog explains a selection (task 7b.2): it reads only that
+// commit or block, stays beside the diff (not modal) so the links of the explanation can show their lines.
 Dialog {
     id: root
 
@@ -21,7 +23,22 @@ Dialog {
         return true;
     }
 
+    function openForCommit(repoPath, repoId, sha) {
+        if (!root.previewVm || !root.previewVm.openCommit(repoPath, repoId, sha)) return false;
+        root.open();
+        return true;
+    }
+
+    // `hunk`: {source, commit, path, oldPath, oldStart, oldCount, newStart, newCount}
+    function openForHunk(repoPath, repoId, hunk) {
+        if (!root.previewVm || !root.previewVm.openHunk(repoPath, repoId, hunk)) return false;
+        root.open();
+        return true;
+    }
+
     readonly property bool reviewing: root.previewVm !== null && root.previewVm.task === "review"
+    readonly property bool explaining: root.previewVm !== null && root.previewVm.source === "selection"
+    readonly property FluxClipboard clipboard: FluxClipboard {}
 
     function findingLabel(kind) {
         if (kind === "unsupported") return qsTr("Not shown by the changes");
@@ -35,12 +52,15 @@ Dialog {
         return qsTr("Metadata only");
     }
 
-    title: qsTr("AI context preview")
-    modal: true
-    width: Math.min(820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
+    title: root.explaining ? qsTr("Explain selection with AI") : qsTr("AI context preview")
+    // An explanation sits on the right, over the diff's right side, and leaves the diff usable for its links
+    modal: !root.explaining
+    closePolicy: root.explaining ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+    width: Math.min(root.explaining ? 560 : 820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
     height: Math.min(640, (Overlay.overlay ? Overlay.overlay.height : 640) - 40)
     padding: 0
-    anchors.centerIn: Overlay.overlay
+    x: Overlay.overlay ? (root.explaining ? Overlay.overlay.width - root.width - 20 : (Overlay.overlay.width - root.width) / 2) : 0
+    y: Overlay.overlay ? (Overlay.overlay.height - root.height) / 2 : 0
     focus: true
 
     onOpened: refreshButton.forceActiveFocus()
@@ -100,11 +120,55 @@ Dialog {
                 anchors.leftMargin: 12
                 spacing: 4
 
+                // What an explanation reads: this selection, never the staging or the rest of the working tree
+                Text {
+                    objectName: "aiSelectionText"
+                    Layout.fillWidth: true
+                    visible: root.explaining
+                    text: root.explaining ? root.previewVm.selectionText : ""
+                    color: root.theme.textPrimary
+                    font.pixelSize: 12
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.explaining
+                    text: qsTr("Only this selection is read: not the staging, not the rest of the working tree, not the commit message.")
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                // A merge: the user chooses the parent to compare with
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.explaining && root.previewVm.parents.length > 1
+                    spacing: 8
+                    Text {
+                        text: qsTr("Compare with parent")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                    }
+                    FluxSegmentedControl {
+                        objectName: "aiParentControl"
+                        accessibleName: qsTr("Parent to compare with")
+                        enabled: root.previewVm && !root.previewVm.isBuilding && root.previewVm.sendPhase !== "generating"
+                        options: {
+                            const list = root.explaining ? root.previewVm.parents : [];
+                            return list.map(function (p, i) { return { value: p.id, label: (i + 1) + ". " + p.shortId }; });
+                        }
+                        currentValue: root.explaining ? root.previewVm.parent : ""
+                        onActivated: function (value) { root.previewVm.setParent(value); }
+                    }
+                }
+
                 Text {
                     objectName: "aiPreviewCoverage"
                     Layout.fillWidth: true
                     text: !root.previewVm ? ""
-                        : root.previewVm.isBuilding && !root.previewVm.hasPack ? qsTr("Reading the staged changes...")
+                        : root.previewVm.isBuilding && !root.previewVm.hasPack
+                            ? (root.explaining ? qsTr("Reading the selection...") : qsTr("Reading the staged changes..."))
                         : root.previewVm.coverageText
                     color: root.theme.textPrimary
                     font.pixelSize: 12
@@ -128,10 +192,26 @@ Dialog {
                     objectName: "aiPreviewStale"
                     Layout.fillWidth: true
                     visible: root.previewVm && root.previewVm.stale
-                    text: qsTr("The staging changed after this preview was built. Refresh to see the current content.")
+                    text: root.explaining ? qsTr("The files changed after this preview was built. Refresh to read the block again.")
+                                          : qsTr("The staging changed after this preview was built. Refresh to see the current content.")
                     color: root.theme.warningText
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
+                }
+
+                // Tests: what GitFlux sees in the paths. Nothing here ran a test
+                Text {
+                    objectName: "aiSelectionTests"
+                    Layout.fillWidth: true
+                    visible: root.explaining && root.previewVm.hasPack
+                    text: !root.explaining ? ""
+                        : root.previewVm.testFiles.length === 0 ? qsTr("Tests: the selection changes no test file.")
+                        : qsTr("Test files added or changed in the selection: %1. Not run: GitFlux runs no test.")
+                            .arg(root.previewVm.testFiles.map(function (t) { return t.path; }).join(", "))
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                 }
 
                 Text {
@@ -241,6 +321,7 @@ Dialog {
                 // What to ask: a message for the staging, or a check of the draft already in the commit box
                 FluxSegmentedControl {
                     objectName: "aiTaskControl"
+                    visible: !root.explaining
                     accessibleName: qsTr("AI action")
                     options: [
                         { value: "message", label: qsTr("Write a message") },
@@ -289,6 +370,8 @@ Dialog {
                     FluxTextField {
                         id: noteField
                         objectName: "aiNoteField"
+                        // An explanation sends the selection only
+                        visible: !root.explaining
                         Accessible.name: qsTr("Reason for the change")
                         Accessible.description: placeholderText
                         Layout.fillWidth: true
@@ -298,7 +381,7 @@ Dialog {
                     }
                     FluxSegmentedControl {
                         objectName: "aiLanguageControl"
-                        accessibleName: qsTr("Message language")
+                        accessibleName: root.explaining ? qsTr("Explanation language") : qsTr("Message language")
                         options: [
                             { value: "auto", label: qsTr("Automatic") },
                             { value: "en", label: "English" },
@@ -324,7 +407,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateButton"
-                        text: root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
+                        text: root.explaining ? qsTr("Explain...") : root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
                         iconName: "lightbulb"
                         variant: "primary"
                         enabled: root.previewVm && root.previewVm.canSend
@@ -349,7 +432,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateLocalButton"
-                        text: root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
+                        text: root.explaining ? qsTr("Explain locally") : root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
                         iconName: "lightbulb"
                         enabled: root.previewVm && root.previewVm.canGenerateLocally
                         Layout.preferredHeight: 30
@@ -468,7 +551,9 @@ Dialog {
                     if (!root.previewVm.generatingLocally) return qsTr("Waiting for %1...").arg(root.previewVm.destinationText);
                     switch (root.previewVm.localStage) {
                     case "reading": return qsTr("Reading the changes... %1%").arg(Math.round(root.previewVm.localProgress * 100));
-                    case "writing": return root.reviewing ? qsTr("Writing the review...") : qsTr("Writing the message...");
+                    case "writing":
+                        return root.explaining ? qsTr("Writing the explanation...")
+                            : root.reviewing ? qsTr("Writing the review...") : qsTr("Writing the message...");
                     default: return qsTr("Starting the local engine...");
                     }
                 }
@@ -833,6 +918,193 @@ Dialog {
             }
         }
 
+        // The explanation (task 7b.2): every line tied by GitFlux to a line of the selection
+        ColumnLayout {
+            objectName: "aiExplanationPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "explanation"
+            spacing: 8
+
+            Text {
+                objectName: "aiExplanationSummary"
+                Layout.fillWidth: true
+                text: !root.previewVm ? ""
+                    : root.previewVm.explanationSummary.length > 0 ? root.previewVm.explanationSummary
+                    : qsTr("No summary: the explanation below is what checked out.")
+                color: root.theme.textPrimary
+                font.pixelSize: 12
+                font.bold: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            ScrollView {
+                id: explanationScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: explanationScroll.availableWidth - 4
+                    spacing: 6
+
+                    Repeater {
+                        model: root.previewVm ? root.previewVm.explanationItems : []
+                        delegate: Rectangle {
+                            id: itemCard
+                            required property var modelData
+                            required property int index
+                            readonly property string where: itemCard.modelData.path + ":" + itemCard.modelData.line
+                                + (itemCard.modelData.oldSide ? " " + qsTr("(removed)") : "")
+                            objectName: "aiExplanationItem_" + index
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: itemCol.implicitHeight + 14
+                            radius: 8
+                            color: root.theme.card
+                            border.color: itemCard.modelData.kind === "check" ? root.theme.warningText : root.theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: itemCol
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 3
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Text {
+                                        text: itemCard.modelData.kind === "check" ? qsTr("To verify") : qsTr("Change")
+                                        color: itemCard.modelData.kind === "check" ? root.theme.warningText : root.theme.textSecondary
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    // The link to the line: shows it in the diff beside the dialog
+                                    FluxActionButton {
+                                        objectName: "aiExplanationLink_" + itemCard.index
+                                        text: itemCard.where
+                                        iconName: "view-hunk"
+                                        Accessible.name: qsTr("Show %1 in the diff").arg(itemCard.where)
+                                        Layout.preferredHeight: 24
+                                        Layout.maximumWidth: 300
+                                        fontPixelSize: 10
+                                        onClicked: root.previewVm.openLine(itemCard.index)
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: itemCard.modelData.text
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+
+                    // Tests added are not tests run: GitFlux lists the first from the paths and never claims the second
+                    Text {
+                        Layout.topMargin: 6
+                        text: qsTr("Tests")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    Repeater {
+                        model: root.previewVm ? root.previewVm.testFiles : []
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: qsTr("Added or changed: %1 (+%2 -%3)").arg(modelData.path).arg(modelData.added).arg(modelData.removed)
+                            color: root.theme.textPrimary
+                            font.pixelSize: 11
+                            font.family: "monospace"
+                            elide: Text.ElideMiddle
+                        }
+                    }
+                    Text {
+                        objectName: "aiExplanationTestsRun"
+                        Layout.fillWidth: true
+                        text: root.previewVm && root.previewVm.testFiles.length === 0
+                            ? qsTr("The selection changes no test file. Run: none, GitFlux runs no test.")
+                            : qsTr("Run: none. GitFlux runs no test, and a diff cannot show whether a test passes.")
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        objectName: "aiExplanationDiscarded"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.explanationDiscarded > 0
+                        text: !root.previewVm ? ""
+                            : root.previewVm.explanationTestClaims > 0
+                                ? qsTr("Parts of the answer left out: %1, of which %2 said that tests ran or passed.")
+                                    .arg(root.previewVm.explanationDiscarded).arg(root.previewVm.explanationTestClaims)
+                                : qsTr("Parts of the answer left out because they cited no line of the selection: %1.")
+                                    .arg(root.previewVm.explanationDiscarded)
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.previewVm && root.previewVm.stale
+                text: qsTr("The files changed after this explanation: it may no longer match.")
+                color: root.theme.warningText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.previewVm ? root.previewVm.sendError : ""
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+                color: root.theme.dangerText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                FluxActionButton {
+                    objectName: "aiExplanationClose"
+                    text: qsTr("Done")
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.discardProposal()
+                }
+                FluxActionButton {
+                    objectName: "aiExplanationAgain"
+                    text: qsTr("Explain again")
+                    iconName: "refresh"
+                    Layout.preferredHeight: 32
+                    enabled: root.previewVm && (root.previewVm.generatingLocally ? root.previewVm.canGenerateLocally
+                                                                                  : root.previewVm.canSend)
+                    onClicked: root.previewVm.regenerate()
+                }
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    objectName: "aiExplanationCopy"
+                    text: qsTr("Copy")
+                    iconName: "copy"
+                    variant: "primary"
+                    Layout.preferredHeight: 32
+                    onClicked: root.clipboard.copy(root.previewVm.explanationText())
+                }
+            }
+        }
+
         // Files, excerpts and the excerpts left out
         ScrollView {
             id: detailsScroll
@@ -914,7 +1186,8 @@ Dialog {
 
                 Text {
                     Layout.topMargin: 8
-                    visible: root.previewVm && root.previewVm.hasPack
+                    // The commit style matters to a message, not to an explanation
+                    visible: root.previewVm && root.previewVm.hasPack && !root.explaining
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: {

@@ -87,6 +87,7 @@ namespace gf::desktop
         m_historyRewriteVm.reset();
         m_codeSearchVm.reset();
         m_changelogVm.reset();
+        m_aiExplainVm.reset();
         m_aiEvidenceVm.reset();
         m_localEngineVm.reset();
         m_aiProviderVm.reset();
@@ -305,6 +306,9 @@ namespace gf::desktop
         m_aiTransport = std::make_unique<QtHttpTransport>();
         m_aiEvidenceVm = std::make_unique<AiEvidencePreviewViewModel>(*m_gitExecutor, *m_settingsVm, m_secretScanService.get(),
                                                                       m_aiTransport.get(), m_cryptoVault.get());
+        // "Explain selection" (task 7b.2): a second instance, so a selection never shares state with the commit box
+        m_aiExplainVm = std::make_unique<AiEvidencePreviewViewModel>(*m_gitExecutor, *m_settingsVm, m_secretScanService.get(),
+                                                                     m_aiTransport.get(), m_cryptoVault.get());
         m_aiProviderVm = std::make_unique<AiProviderViewModel>(*m_settingsVm, *m_cryptoVault, *m_aiTransport);
         // Next to plugins/: <appdata>/ai/{engine,models}
         const std::filesystem::path aiRoot = (m_dbPath == ":memory:" || m_dbPath.parent_path().empty())
@@ -314,6 +318,7 @@ namespace gf::desktop
         m_localEngineRunner = std::make_unique<services::QtLocalEngineRunner>();
         m_localEngineVm = std::make_unique<LocalEngineViewModel>(*m_settingsVm, *m_localEngineInstaller);
         m_aiEvidenceVm->setLocalEngine(m_localEngineVm.get(), m_localEngineRunner.get());
+        m_aiExplainVm->setLocalEngine(m_localEngineVm.get(), m_localEngineRunner.get());
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);
         m_codeSearchVm = std::make_unique<CodeSearchViewModel>(*m_codeSearchService);
         m_historyRewriteVm = std::make_unique<HistoryRewriteViewModel>(*m_historyRewriteService);
@@ -413,6 +418,7 @@ namespace gf::desktop
                           pluginsVm = m_pluginsVm.get(),
                           codeStatsVm = m_codeStatsVm.get(),
                           aiEvidenceVm = m_aiEvidenceVm.get(),
+                          aiExplainVm = m_aiExplainVm.get(),
                           aiProviderVm = m_aiProviderVm.get(),
                           localEngineVm = m_localEngineVm.get()](const QString& code)
                          {
@@ -423,6 +429,7 @@ namespace gf::desktop
                                  codeStatsVm->retranslate();
                                  // Messages already on screen (errors, statuses) follow the new language
                                  aiEvidenceVm->retranslate();
+                                 aiExplainVm->retranslate();
                                  aiProviderVm->retranslate();
                                  localEngineVm->retranslate();
                              }
@@ -441,6 +448,7 @@ namespace gf::desktop
         rootCtx->setContextProperty(QStringLiteral("codeStatsVm"), m_codeStatsVm.get());
         rootCtx->setContextProperty(QStringLiteral("secretScanVm"), m_secretScanVm.get());
         rootCtx->setContextProperty(QStringLiteral("aiEvidenceVm"), m_aiEvidenceVm.get());
+        rootCtx->setContextProperty(QStringLiteral("aiExplainVm"), m_aiExplainVm.get());
         rootCtx->setContextProperty(QStringLiteral("aiProviderVm"), m_aiProviderVm.get());
         rootCtx->setContextProperty(QStringLiteral("localEngineVm"), m_localEngineVm.get());
         rootCtx->setContextProperty(QStringLiteral("changelogVm"), m_changelogVm.get());

@@ -91,6 +91,7 @@ ApplicationWindow {
     readonly property var codeStatsVmRef: (typeof codeStatsVm !== "undefined") ? codeStatsVm : null
     readonly property var secretScanVmRef: (typeof secretScanVm !== "undefined") ? secretScanVm : null
     readonly property var aiEvidenceVmRef: (typeof aiEvidenceVm !== "undefined") ? aiEvidenceVm : null
+    readonly property var aiExplainVmRef: (typeof aiExplainVm !== "undefined") ? aiExplainVm : null
     readonly property var changelogVmRef: (typeof changelogVm !== "undefined") ? changelogVm : null
     readonly property var codeSearchVmRef: (typeof codeSearchVm !== "undefined") ? codeSearchVm : null
     readonly property var historyRewriteVmRef: (typeof historyRewriteVm !== "undefined") ? historyRewriteVm : null
@@ -143,6 +144,7 @@ ApplicationWindow {
                 codeStatsVm: appWindow.codeStatsVmRef
                 secretScanVm: appWindow.secretScanVmRef
                 aiEvidenceVm: appWindow.aiEvidenceVmRef
+                aiExplainVm: appWindow.aiExplainVmRef
                 changelogVm: appWindow.changelogVmRef
                 codeSearchVm: appWindow.codeSearchVmRef
                 historyRewriteVm: appWindow.historyRewriteVmRef

@@ -218,7 +218,129 @@ TEST_CASE("Evidence of a commit matches the benchmark's view of it", "[integrati
     const auto secondPack = repo.evidence(EvidenceRequest{.repository = {}, .commit = second});
     REQUIRE(secondPack.has_value());
     CHECK(secondPack->render() == "1\t0\ta.txt\na.txt\n+beta\n");
-    CHECK(secondPack->fingerprint == second);
+    CHECK(secondPack->fingerprint == second + ".." + root); // the commit and the parent it is compared with
+    CHECK(rootPack->fingerprint == root + "..");
+}
+
+TEST_CASE("Explain selection: a merge is compared with the parent the user chooses", "[integration][ai][explain]")
+{
+    EvidenceRepo repo;
+    repo.write("a.txt", "one\ntwo\nthree\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "root"});
+    repo.git({"checkout", "-b", "side"});
+    repo.write("side.txt", "from side\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "side"});
+    const std::string side = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    repo.git({"checkout", "main"});
+    repo.write("a.txt", "one\nTWO\nthree\n");
+    repo.git({"commit", "-am", "main"});
+    const std::string mainTip = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    repo.git({"merge", "--no-ff", "-m", "merge side", "side"});
+    const std::string merge = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+
+    const StagedEvidenceService service(repo.executor);
+    const auto parents = service.parents(repo.root, merge);
+    REQUIRE(parents.has_value());
+    REQUIRE(parents->size() == 2);
+    CHECK((*parents)[0] == mainTip);
+    CHECK((*parents)[1] == side);
+    CHECK(service.parents(repo.root, mainTip).value().size() == 1);
+
+    // First parent by default: what the merge brought in from the side branch
+    const auto first = repo.evidence(EvidenceRequest{.repository = {}, .commit = merge});
+    REQUIRE(first.has_value());
+    CHECK(first->header == "1\t0\tside.txt\n");
+    CHECK(first->fingerprint == merge + ".." + mainTip);
+    // Against the second parent (a short id is enough): what main had that side did not
+    const auto second = repo.evidence(EvidenceRequest{.repository = {}, .commit = merge, .parent = side.substr(0, 8)});
+    REQUIRE(second.has_value());
+    CHECK(EvidenceRepo::mentions(*second, "+TWO"));
+    CHECK_FALSE(EvidenceRepo::mentions(*second, "side.txt"));
+    CHECK(second->fingerprint == merge + ".." + side);
+
+    // Not a parent of the commit, not an id, not a commit of the repository
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = merge, .parent = merge}).error().kind
+          == EvidenceError::Kind::SelectionNotFound);
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = "--output=/tmp/x"}).error().kind
+          == EvidenceError::Kind::SelectionNotFound);
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = "HEAD"}).error().kind == EvidenceError::Kind::SelectionNotFound);
+    CHECK(repo.evidence(EvidenceRequest{.repository = {}, .commit = std::string(40, 'a')}).error().kind
+          == EvidenceError::Kind::SelectionNotFound);
+}
+
+TEST_CASE("Explain selection: one block of the staging, of the changes not staged or of a commit", "[integration][ai][explain]")
+{
+    EvidenceRepo repo;
+    std::string lines;
+    for (int i = 1; i <= 30; ++i) lines += "line " + std::to_string(i) + "\n";
+    repo.write("f.txt", lines);
+    repo.write("other.txt", "other\n");
+    repo.git({"add", "."});
+    repo.git({"commit", "-m", "root"});
+
+    // Two far apart staged changes, another staged file, and a change not staged
+    std::string staged = lines;
+    staged.replace(staged.find("line 3\n"), 7, "LINE 3\n");
+    staged.replace(staged.find("line 25\n"), 8, "LINE 25\n");
+    repo.write("f.txt", staged);
+    repo.write("other.txt", "OTHER\n");
+    repo.git({"add", "."});
+    std::string worktree = staged;
+    worktree.replace(worktree.find("line 12\n"), 8, "WORKTREE 12\n");
+    repo.write("f.txt", worktree);
+    const std::string indexBefore = repo.git({"ls-files", "--stage", "--debug"});
+
+    // The viewer showed the first staged block with 5 lines of context: only its changed line is read
+    EvidenceRequest first{.repository = {}, .commit = {}};
+    first.paths = {"f.txt"};
+    first.hunk = HunkSelector{.oldStart = 1, .oldCount = 8, .newStart = 1, .newCount = 8};
+    const auto pack = repo.evidence(first);
+    REQUIRE(pack.has_value());
+    CHECK(pack->header == "1\t1\tf.txt\n");
+    REQUIRE(pack->excerpts.size() == 1);
+    CHECK(pack->excerpts[0].text == "-line 3\n+LINE 3");
+    CHECK(pack->excerpts[0].newLine == 3);
+    CHECK_FALSE(EvidenceRepo::mentions(*pack, "LINE 25"));
+    CHECK_FALSE(EvidenceRepo::mentions(*pack, "OTHER"));
+    CHECK_FALSE(EvidenceRepo::mentions(*pack, "WORKTREE"));
+
+    // The same block, not staged: the change of the working tree only
+    EvidenceRequest unstaged = first;
+    unstaged.unstaged = true;
+    unstaged.hunk = HunkSelector{.oldStart = 9, .oldCount = 7, .newStart = 9, .newCount = 7};
+    const auto worktreePack = repo.evidence(unstaged);
+    REQUIRE(worktreePack.has_value());
+    REQUIRE(worktreePack->excerpts.size() == 1);
+    CHECK(worktreePack->excerpts[0].text == "-line 12\n+WORKTREE 12");
+    CHECK_FALSE(EvidenceRepo::mentions(*worktreePack, "LINE 3"));
+    CHECK(worktreePack->fingerprint != pack->fingerprint);
+
+    // The working tree is never read whole, and a block that is gone is reported as such
+    EvidenceRequest whole{.repository = {}, .commit = {}};
+    whole.unstaged = true;
+    CHECK(repo.evidence(whole).error().kind == EvidenceError::Kind::GitFailed);
+    EvidenceRequest gone = first;
+    gone.hunk = HunkSelector{.oldStart = 14, .oldCount = 3, .newStart = 14, .newCount = 3};
+    CHECK(repo.evidence(gone).error().kind == EvidenceError::Kind::SelectionNotFound);
+
+    // Nothing was written by the reads: index and working tree as before
+    CHECK(repo.git({"ls-files", "--stage", "--debug"}) == indexBefore);
+    CHECK(repo.git({"diff", "--name-only"}) == "f.txt\n");
+
+    // A block of a commit
+    repo.git({"commit", "-m", "staged"});
+    const std::string commit = repo.git({"rev-parse", "HEAD"}).substr(0, 40);
+    EvidenceRequest ofCommit{.repository = {}, .commit = commit};
+    ofCommit.paths = {"f.txt"};
+    ofCommit.hunk = HunkSelector{.oldStart = 22, .oldCount = 7, .newStart = 22, .newCount = 7};
+    const auto commitPack = repo.evidence(ofCommit);
+    REQUIRE(commitPack.has_value());
+    REQUIRE(commitPack->excerpts.size() == 1);
+    CHECK(commitPack->excerpts[0].text == "-line 25\n+LINE 25");
+    CHECK(commitPack->coverage.changedFiles == 1);
+
 }
 
 TEST_CASE("Commit style reads the recent history and skips merges and fixups", "[integration][ai][style]")

@@ -5,6 +5,7 @@
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
 #include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
+#include "core/modules/ai/bl/selection_explainer.hpp"
 #include "core/shared/utf8_path.hpp"
 
 #include <algorithm>
@@ -43,20 +44,28 @@ namespace gf::ai::bl
         if (!isFile(input.modelPath) || input.modelPath.extension() != ".gguf") return fail(Kind::NotConfigured, "local model");
 
         const bool review = input.task == bo::AiTask::DraftReview;
+        const bool explain = input.task == bo::AiTask::Explain;
         if (review && input.draft.subject.empty()) return fail(Kind::NotConfigured, "draft");
-        const CommitPrompt prompt = review ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
-                                           : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
+        if (explain && input.pack.excerpts.empty()) return fail(Kind::NotConfigured, "selection");
+        const CommitPrompt prompt = review    ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
+                                    : explain ? SelectionExplainer::buildPrompt(input.pack, input.selection, input.style, input.language)
+                                              : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
         bo::LocalEngineRequest request;
         request.modelPath = core::pathToUtf8(input.modelPath);
         request.format = input.model.format;
         request.system = prompt.system;
         request.user = prompt.user;
-        request.grammar = review ? DraftReviewer::grammar(input.draft) : LocalEngineProtocol::commitGrammar(input.style);
-        request.maxTokens = review ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens) : input.maxAnswerTokens;
+        request.grammar = review    ? DraftReviewer::grammar(input.draft)
+                          : explain ? SelectionExplainer::grammar()
+                                    : LocalEngineProtocol::commitGrammar(input.style);
+        request.maxTokens = review    ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens)
+                            : explain ? std::max(input.maxAnswerTokens, SelectionExplainer::kMaxAnswerTokens)
+                                      : input.maxAnswerTokens;
         request.threads = input.threads;
-        // A review also carries the draft's statements and a longer answer than a message
-        request.contextLimit = input.model.contextTokens + (review ? DraftReviewer::kExtraContextTokens : 0);
-        request.temperature = review ? 0.0 : 0.2; // a check should not vary between runs
+        // A review also carries the draft's statements, and both a review and an explanation a longer answer
+        request.contextLimit = input.model.contextTokens
+            + (review ? DraftReviewer::kExtraContextTokens : explain ? SelectionExplainer::kExtraContextTokens : 0);
+        request.temperature = review || explain ? 0.0 : 0.2; // a check or an explanation should not vary between runs
         return request;
     }
 
@@ -78,6 +87,16 @@ namespace gf::ai::bl
         auto text = run(input, onProgress, stop);
         if (!text) return std::unexpected(text.error());
         return DraftReviewer::parse(*text, input.draft, input.pack);
+    }
+
+    std::expected<bo::SelectionExplanation, bo::ProviderError> LocalCommitGenerator::explain(const LocalGenerationInput& input,
+                                                                                            const ports::LocalEngineProgress& onProgress,
+                                                                                            const std::stop_token stop) const
+    {
+        if (input.task != bo::AiTask::Explain) return fail(Kind::NotConfigured, "task");
+        auto text = run(input, onProgress, stop);
+        if (!text) return std::unexpected(text.error());
+        return SelectionExplainer::parse(*text, input.pack);
     }
 
     std::expected<std::string, bo::ProviderError> LocalCommitGenerator::run(const LocalGenerationInput& input,

@@ -13,6 +13,25 @@ Rectangle {
 
     property var sessionVm: null
     property var aiEvidenceVm: null
+    // "Explain selection" (task 7b.2): a commit, or one block of the diff on screen. Its own view model, so the
+    // commit box's preview is never touched.
+    property var aiExplainVm: null
+    property int aiExplainRevision: 0
+    readonly property string activeRepoId: (root.sessionVm && root.sessionVm.activeRepoId) ? root.sessionVm.activeRepoId : ""
+    readonly property bool aiExplainAllowed: {
+        if (!root.aiExplainVm || !root.aiExplainVm.aiEnabled || !root.sessionVm || !root.sessionVm.activeRepoPath) return false;
+        root.aiExplainRevision; // re-evaluated when the per-repository modes change
+        return root.aiExplainVm.isAvailableFor(root.activeRepoId);
+    }
+    // A block can be explained when the diff on screen is one GitFlux can read again: a commit's file, or a staged
+    // or unstaged file (not an untracked one, a range of commits or a line history)
+    readonly property bool aiExplainHunkAvailable: {
+        if (!root.aiExplainAllowed || !root.isDiffOpen || !root.selectedFile || root.isLineHistoryMode) return false;
+        if (root.workingDiff) return root.selectedFile.kind !== "untracked" && root.selectedFile.kind !== "Untracked";
+        if (root.isMultiSelectMode) return root.activeDiffCommitSha !== "";
+        return Boolean(root.selectedCommit && root.selectedCommit.sha && root.selectedCommit.sha !== "WIP"
+            && !root.isStashSelected);
+    }
     property var branchManager: (sessionVm && sessionVm.branchManager) ? sessionVm.branchManager : null
     readonly property var terminalVm: (sessionVm && sessionVm.terminal) ? sessionVm.terminal : null
     // Panel sizes of the last run (absent in QML-only tests, which keep the defaults)
@@ -75,6 +94,87 @@ Rectangle {
     signal conflictResolveRequested(string filePath)
     // Short message for the session banner (e.g. "These lines have no history yet")
     signal noticeRequested(string message)
+
+    Connections {
+        target: root.aiExplainVm
+        function onAvailabilityChanged() { root.aiExplainRevision++; }
+        function onLineRequested(repositoryPath, source, commit, path, newLine) {
+            if (root.sessionVm && repositoryPath === root.sessionVm.activeRepoPath) root.showExplainedLine(source, commit, path, newLine);
+        }
+    }
+
+    function openAiExplain() {
+        aiExplainLoader.active = true;
+        return aiExplainLoader.item;
+    }
+
+    // "Explain this commit with AI": the commit against its first parent (the dialog offers the others of a merge)
+    function explainCommit(sha) {
+        if (!root.aiExplainAllowed || !sha) return false;
+        const dialog = root.openAiExplain();
+        if (!dialog.openForCommit(root.sessionVm.activeRepoPath, root.activeRepoId, sha)) {
+            aiExplainLoader.active = false;
+            return false;
+        }
+        return true;
+    }
+
+    // "Explain this block with AI": `range` from DiffViewerPanel.parseHunkHeader, for the diff on screen
+    function explainHunk(range) {
+        if (!root.aiExplainHunkAvailable || !range || !root.sessionVm.commitDiffViewer) return false;
+        const viewer = root.sessionVm.commitDiffViewer;
+        const hunk = {
+            path: viewer.filePath || root.selectedFile.path,
+            oldPath: viewer.oldPath || "",
+            oldStart: range.oldStart, oldCount: range.oldCount, newStart: range.newStart, newCount: range.newCount
+        };
+        if (root.workingDiff) {
+            hunk.source = root.selectedFile.isStaged === true ? "staged" : "unstaged";
+        } else {
+            hunk.source = "commit";
+            hunk.commit = root.activeDiffCommitSha !== "" ? root.activeDiffCommitSha : root.selectedCommit.sha;
+        }
+        const dialog = root.openAiExplain();
+        if (!dialog.openForHunk(root.sessionVm.activeRepoPath, root.activeRepoId, hunk)) {
+            aiExplainLoader.active = false;
+            return false;
+        }
+        return true;
+    }
+
+    // A link of the explanation: the file of the selection, scrolled to the line (marked on the new side)
+    function showExplainedLine(source, commit, path, newLine) {
+        if (!root.sessionVm || !root.sessionVm.commitDiffViewer || !path) return;
+        const viewer = root.sessionVm.commitDiffViewer;
+        viewer.setHighlightRange(newLine, newLine);
+        root.pendingDiffPath = "";
+        root.activeDiffCommitSha = "";
+        root.activeDiffFileCommits = [];
+        if (source === "commit") {
+            root.workingDiff = false;
+            root.selectedFile = {path: path, isStaged: false};
+            root.isDiffOpen = true;
+            repositoryDock.showDiff();
+            viewer.loadCommitFileDiff(root.sessionVm.activeRepoPath, commit, path);
+            return;
+        }
+        if (!root.statusReady) return;
+        const staged = source === "staged";
+        const files = root.workingTree.workingFiles || [];
+        let file = null;
+        for (let i = 0; i < files.length && !file; ++i) {
+            if (files[i].path === path && (files[i].isStaged === true) === staged) file = files[i];
+        }
+        if (!file) {
+            root.noticeRequested(qsTr("%1 is no longer among the changes.").arg(path));
+            return;
+        }
+        root.workingDiff = true;
+        root.selectedFile = file;
+        root.isDiffOpen = true;
+        repositoryDock.showDiff();
+        viewer.loadDiff(root.sessionVm.activeRepoPath, file.path, staged ? "staged" : "unstaged");
+    }
 
     property string draggingBranchName: ""
     property string hoveredTargetBranch: ""
@@ -952,6 +1052,8 @@ Rectangle {
                     onSelectionHistoryRequested: function (range) { root.openSelectionHistory(range); }
                     onLineHistoryFullFileRequested: function (fullFile) { root.setLineHistoryFullFile(fullFile); }
                     onAdjacentBlockCommitRequested: function (step) { root.selectAdjacentBlockCommit(step); }
+                    aiExplainAvailable: root.aiExplainHunkAvailable
+                    onExplainHunkRequested: function (range) { root.explainHunk(range); }
                 }
             }
         }
@@ -1022,6 +1124,8 @@ Rectangle {
         id: graphMenus
         sessionVm: root.sessionVm
         branchManager: root.branchManager
+        aiExplainAvailable: root.aiExplainAllowed
+        onExplainCommitRequested: function (sha) { root.explainCommit(sha); }
 
         onCreateBranchRequested: function (startPoint) { root.createBranchRequested(startPoint); }
         onCreateTagRequested: function (commitSha) { root.createTagRequested(commitSha); }
@@ -1029,6 +1133,28 @@ Rectangle {
         onCreatePullRequestRequested: function (src, tgt) { root.createPullRequestRequested(src, tgt); }
         onStashModalRequested: root.stashModalRequested()
         onFileHistoryRequested: function (filePath) { root.selectFileForHistory(filePath); }
+    }
+
+    // Created on first use: nothing of the explanation exists until the user asks for one
+    Loader {
+        id: aiExplainLoader
+        active: false
+        sourceComponent: Component {
+            AiEvidencePreviewModal {
+                objectName: "aiExplainModal"
+                previewVm: root.aiExplainVm
+                // A block of the working tree goes stale when the files change; a commit never does
+                workingTree: root.aiExplainVm && (root.aiExplainVm.selectionSource === "staged"
+                    || root.aiExplainVm.selectionSource === "unstaged") ? root.workingTree : null
+            }
+        }
+    }
+
+    Connections {
+        target: root.sessionVm
+        ignoreUnknownSignals: true
+        // Another repository: the explanation belongs to the one it was asked for
+        function onActiveTabChanged() { if (aiExplainLoader.item) aiExplainLoader.item.close(); }
     }
 
     FileHistoryModal {

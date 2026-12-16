@@ -4,7 +4,10 @@
 #include "core/modules/git/ports/git_command_executor.hpp"
 
 #include <expected>
+#include <filesystem>
 #include <stop_token>
+#include <string>
+#include <vector>
 
 namespace gf::ai::bl
 {
@@ -22,6 +25,11 @@ namespace gf::ai::bl
     /// Every diff disables external diff drivers and text conversion and uses the same rename detection, so
     /// inventory and patch list the same files in the same order.
     ///
+    /// For a commit: `diff-tree` of the commit against the chosen parent (the first by default), both resolved to
+    /// full ids, which are the fingerprint. For a selection ("Explain selection", task 7b.2): only the given paths
+    /// and only the chosen hunk, which may come from the staging, the changes not staged or a commit. The hunk's
+    /// text is part of the fingerprint; a hunk no longer in the diff is SelectionNotFound.
+    ///
     /// AI entry points call it only after ai::bl::AiAccessPolicy allowed LocalAnalysis for the repository.
     class StagedEvidenceService
     {
@@ -30,6 +38,11 @@ namespace gf::ai::bl
 
         [[nodiscard]] std::expected<bo::EvidencePack, bo::EvidenceError>
         build(const bo::EvidenceRequest& request, std::stop_token stopToken = {}) const;
+
+        /// The parents of `commit` (an object id), full ids, first parent first; empty for a root commit.
+        /// SelectionNotFound when the repository has no such commit.
+        [[nodiscard]] std::expected<std::vector<std::string>, bo::EvidenceError>
+        parents(const std::filesystem::path& repository, const std::string& commit, std::stop_token stopToken = {}) const;
 
     private:
         git::ports::IGitCommandExecutor& git_;

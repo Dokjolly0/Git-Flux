@@ -1,6 +1,7 @@
 #include "core/modules/ai/bl/evidence_diff_parser.hpp"
 
 #include <charconv>
+#include <format>
 
 namespace gf::ai::bl
 {
@@ -193,6 +194,7 @@ namespace gf::ai::bl
             if (!change || runCharacters + length > kMaxExcerptCharacters) flush();
             if (change)
             {
+                if (run.text.empty()) run.newAnchor = newLine;
                 if (!run.text.empty()) run.text.push_back('\n');
                 run.text.append(line);
                 runCharacters += length;
@@ -217,5 +219,64 @@ namespace gf::ai::bl
         }
         flush();
         return result;
+    }
+
+    std::optional<HunkSlice> EvidenceDiffParser::keepHunk(const std::string_view section, const bo::HunkSelector& hunk)
+    {
+        const std::size_t firstHunk = section.find("\n@@ ");
+        if (firstHunk == std::string_view::npos) return std::nullopt;
+        const auto inside = [](const std::uint32_t line, const std::uint32_t start, const std::uint32_t count)
+        {
+            return line >= start && line - start < count;
+        };
+
+        HunkSlice slice;
+        slice.section.assign(section.substr(0, firstHunk + 1)); // diff --git, index, ---, +++ lines
+        std::uint32_t oldLine = 0;
+        std::uint32_t newLine = 0;
+        bool open = false; // a run of kept lines is open: its "@@" line is written
+        std::size_t lineStart = firstHunk + 1;
+        while (lineStart < section.size())
+        {
+            std::size_t lineEnd = section.find('\n', lineStart);
+            if (lineEnd == std::string_view::npos) lineEnd = section.size();
+            std::string_view line = section.substr(lineStart, lineEnd - lineStart);
+            lineStart = lineEnd + 1;
+            if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+            if (line.starts_with("@@ "))
+            {
+                open = false;
+                if (const auto starts = hunkStarts(line))
+                {
+                    oldLine = starts->first;
+                    newLine = starts->second;
+                }
+                continue;
+            }
+            const char marker = line.empty() ? '\0' : line.front();
+            const bool keep = (marker == '-' && inside(oldLine, hunk.oldStart, hunk.oldCount))
+                || (marker == '+' && inside(newLine, hunk.newStart, hunk.newCount));
+            if (keep)
+            {
+                if (!open) slice.section += std::format("@@ -{} +{} @@\n", oldLine, newLine);
+                open = true;
+                slice.section.append(line);
+                slice.section.push_back('\n');
+                ++(marker == '+' ? slice.added : slice.removed);
+            }
+            else if (marker != '\\')
+            {
+                open = false; // "\ No newline" belongs to the line before it
+            }
+            if (marker == '+') ++newLine;
+            else if (marker == '-') ++oldLine;
+            else if (marker == ' ')
+            {
+                ++oldLine;
+                ++newLine;
+            }
+        }
+        if (slice.added + slice.removed == 0) return std::nullopt;
+        return slice;
     }
 } // namespace gf::ai::bl
