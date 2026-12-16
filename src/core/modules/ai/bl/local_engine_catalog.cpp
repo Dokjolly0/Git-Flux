@@ -73,7 +73,8 @@ namespace gf::ai::bl
                 .contextTokens = 4608,
                 .peakMemoryBytes = 2400ULL * 1000 * 1000, // task 7.5a: 2.3 GB with gf_llm_worker on a full pack
                 .recommended = true,
-                .checksDrafts = false, // task 7b.1: 1 invented statement found in 8
+                .checksDrafts = false,   // task 7b.1: 1 invented statement found in 8
+                .assessesSplits = false, // task 7b.4: 1 pair of independent commits split right in 14
             },
         };
     } // namespace

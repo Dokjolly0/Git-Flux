@@ -58,6 +58,9 @@ namespace gf::ai::bo
         /// Measured to find invented statements in "Check the draft" (task 7b.1,
         /// docs/performance/phase7-review.md). Without it the review still runs, with a warning.
         bool checksDrafts = false;
+        /// Measured to find independent groups in "Assess two commits" (task 7b.4,
+        /// docs/performance/phase7-split.md). Without it the assessment still runs, with a warning.
+        bool assessesSplits = false;
     };
 
     enum class LocalInstallErrorKind

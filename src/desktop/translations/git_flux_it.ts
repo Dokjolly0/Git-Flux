@@ -4,7 +4,7 @@
 <context>
     <name>AiEvidencePreviewModal</name>
     <message>
-        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+53"/>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+56"/>
         <source>Not shown by the changes</source>
         <translation>Non risulta dalle modifiche</translation>
     </message>
@@ -49,7 +49,7 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+84"/>
+        <location line="+87"/>
         <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
         <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
     </message>
@@ -184,6 +184,11 @@
         <translation>Controlla la bozza</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>Assess two commits</source>
+        <translation>Valuta due commit</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Draft to check: %1</source>
         <translation>Bozza da controllare: %1</translation>
@@ -199,7 +204,17 @@
         <translation>Non è nello staging: %1</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+18"/>
+        <source>Proposes whether the staged files make one commit or two independent ones, file by file. Nothing is staged or unstaged for you.</source>
+        <translation>Propone se i file in staging formano un commit o due indipendenti, file per file. Nulla viene aggiunto o tolto dallo staging al posto tuo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A split needs at least two staged files the model may see.</source>
+        <translation>Per dividere servono almeno due file in staging che il modello possa vedere.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>Reason for the change</source>
         <translation>Motivo della modifica</translation>
     </message>
@@ -234,7 +249,7 @@
         <translation>Nessun provider pronto: imposta l&apos;endpoint e il modello in Impostazioni &gt; AI (e la chiave API per OpenAI, Gemini o Anthropic).</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <source>Generate message...</source>
         <translation>Genera messaggio...</translation>
     </message>
@@ -244,7 +259,7 @@
         <translation>Controlla la bozza...</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-1"/>
         <source>Explain...</source>
         <translation>Spiega...</translation>
     </message>
@@ -254,7 +269,7 @@
         <translation>Riepiloga...</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+18"/>
         <source>Local engine: runs on this computer, nothing is sent.</source>
         <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
     </message>
@@ -264,7 +279,7 @@
         <translation>Motore locale non installato: installalo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <source>Generate locally</source>
         <translation>Genera in locale</translation>
     </message>
@@ -274,7 +289,7 @@
         <translation>Controlla in locale</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-1"/>
         <source>Explain locally</source>
         <translation>Spiega in locale</translation>
     </message>
@@ -284,12 +299,12 @@
         <translation>Riepiloga in locale</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.</source>
         <translation>Il modello locale installato spesso non si accorge delle frasi che le modifiche non mostrano: nelle nostre prove ha trovato 1 frase inventata su 8. Un provider o un modello più grande controllano meglio.</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+48"/>
         <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
         <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
     </message>
@@ -339,17 +354,17 @@
         <translation>Scrittura della spiegazione...</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Writing the message...</source>
         <translation>Scrittura del messaggio...</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-1"/>
         <source>Writing the review...</source>
         <translation>Scrittura della revisione...</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Starting the local engine...</source>
         <translation>Avvio del motore locale...</translation>
     </message>
@@ -445,17 +460,18 @@
     </message>
     <message>
         <location line="+22"/>
-        <location line="+187"/>
+        <location line="+221"/>
+        <location line="+186"/>
         <source>Done</source>
         <translation>Fatto</translation>
     </message>
     <message>
-        <location line="-181"/>
+        <location line="-401"/>
         <source>Check again</source>
         <translation>Controlla di nuovo</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+254"/>
         <source>No summary: the explanation below is what checked out.</source>
         <translation>Nessun riepilogo: qui sotto c&apos;è la parte della spiegazione che ha superato i controlli.</translation>
     </message>
@@ -520,12 +536,103 @@
         <translation>Spiega di nuovo</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="-176"/>
+        <location line="+186"/>
         <source>Copy</source>
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="-924"/>
+        <source>Assess...</source>
+        <translation>Valuta...</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Assess locally</source>
+        <translation>Valuta in locale</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The installed local model rarely finds the right groups: in our tests it split 1 pair of independent commits right in 14. A provider or a larger model assesses better.</source>
+        <translation>Il modello locale installato trova raramente i gruppi giusti: nelle nostre prove ha diviso correttamente 1 coppia di commit indipendenti su 14. Un provider o un modello più grande valuta meglio.</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Send and assess</source>
+        <translation>Invia e valuta</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Writing the assessment...</source>
+        <translation>Scrittura della valutazione...</translation>
+    </message>
+    <message>
+        <location line="+380"/>
+        <source>Two independent commits are possible. Click a group to highlight its files in the staging.</source>
+        <translation>Sono possibili due commit indipendenti. Fai clic su un gruppo per evidenziarne i file nello staging.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No usable split: the proposed groups did not match the staged files.</source>
+        <translation>Nessuna divisione utilizzabile: i gruppi proposti non corrispondono ai file in staging.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One commit: the staged changes belong together.</source>
+        <translation>Un solo commit: le modifiche in staging vanno insieme.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Commit %1: %2 files</source>
+        <translation>Commit %1: %2 file</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Commit %1 · highlighted in the staging</source>
+        <translation>Commit %1 · evidenziato nello staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit %1</source>
+        <translation>Commit %1</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Only tests: they usually go in the same commit as the code they test.</source>
+        <translation>Solo test: di solito vanno nello stesso commit del codice che verificano.</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Not placed by the model, decide yourself: %1</source>
+        <translation>Non assegnati dal modello, decidi tu: %1</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Not shown to the model: %1</source>
+        <translation>Non mostrati al modello: %1</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Parts of the answer left out because they did not match the staged files: %1.</source>
+        <translation>Parti della risposta scartate perché non corrispondevano ai file in staging: %1.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Groups are whole files. To commit them apart, unstage one group, commit, then stage it again.</source>
+        <translation>I gruppi sono file interi. Per farne due commit, togli un gruppo dallo staging, fai il commit, poi rimettilo in staging.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The staging changed after this assessment: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questa valutazione: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Assess again</source>
+        <translation>Valuta di nuovo</translation>
+    </message>
+    <message>
+        <location line="+221"/>
         <source>Files</source>
         <translation>File</translation>
     </message>
@@ -2296,7 +2403,7 @@ Autore: %1</translation>
         <translation>Nessun file</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+41"/>
         <source>In conflict: click to resolve</source>
         <translation>In conflitto: clic per risolvere</translation>
     </message>
@@ -2955,7 +3062,7 @@ Autore: %1</translation>
 <context>
     <name>CommitWipFilesSplitPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+86"/>
+        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+88"/>
         <source>Unstaged / untracked changes</source>
         <translation>Modifiche Unstaged / Untracked</translation>
     </message>
@@ -2966,17 +3073,17 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+49"/>
+        <location line="+50"/>
         <source>No files match the selected filter</source>
         <translation>Nessun file corrisponde al filtro selezionato</translation>
     </message>
     <message>
-        <location line="-15"/>
+        <location line="-16"/>
         <source>Staged changes</source>
         <translation>Modifiche in Staging</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>No staged files (use + on the files above to prepare them for the commit)</source>
         <translation>Nessun file in staging (usa + sui file sopra per prepararli al commit)</translation>
     </message>
@@ -13083,7 +13190,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+106"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+107"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -13159,7 +13266,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+272"/>
+        <location line="+280"/>
         <source>Branch %1</source>
         <translation>Ramo %1</translation>
     </message>
@@ -13180,11 +13287,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+0"/>
+        <location line="+231"/>
         <source>Commit %1</source>
         <translation>Commit %1</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-230"/>
         <source>Commit %1 against its parent %2</source>
         <translation>Commit %1 rispetto al genitore %2</translation>
     </message>
@@ -13224,7 +13332,32 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Il ramo non ha un upstream, quindi non c&apos;è una copia locale di un ramo remoto con cui confrontarlo. Confrontato invece con %1. GitFlux non ha fatto fetch e non fa push.</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+107"/>
+        <source>One commit: the staged changes belong together.</source>
+        <translation>Un solo commit: le modifiche in staging vanno insieme.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>No usable split: the proposed groups did not match the staged files.</source>
+        <translation>Nessuna divisione utilizzabile: i gruppi proposti non corrispondono ai file in staging.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Two independent commits:</source>
+        <translation>Due commit indipendenti:</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Not placed by the model:</source>
+        <translation>Non assegnati dal modello:</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Not shown to the model:</source>
+        <translation>Non mostrati al modello:</translation>
+    </message>
+    <message>
+        <location line="+49"/>
         <source>Changes:</source>
         <translation>Modifiche:</translation>
     </message>
@@ -13254,30 +13387,30 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Test aggiunti o modificati (non eseguiti): %1</translation>
     </message>
     <message>
-        <location line="+37"/>
-        <location line="+171"/>
+        <location line="+43"/>
+        <location line="+182"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+171"/>
+        <location line="-183"/>
+        <location line="+182"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-170"/>
-        <location line="+171"/>
+        <location line="-181"/>
+        <location line="+182"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-61"/>
+        <location line="-67"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+75"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>

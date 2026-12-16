@@ -2,6 +2,7 @@
 
 #include "core/modules/ai/bo/ai_preferences.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
+#include "core/modules/ai/bo/commit_split.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
@@ -88,6 +89,12 @@ namespace gf::ai::bl
         [[nodiscard]] std::expected<bo::SelectionExplanation, bo::ProviderError>
         explain(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
                 std::stop_token stopToken = {}) const;
+
+        /// "Assess two commits" (task 7b.4): the same checks and approval, for an input whose task is Split. Groups
+        /// are checked against the staged files (CommitSplitter); nothing changes the index.
+        [[nodiscard]] std::expected<bo::CommitSplit, bo::ProviderError>
+        split(const GenerationInput& input, std::string_view approvalKey, std::string_view apiKey,
+              std::stop_token stopToken = {}) const;
 
         /// "Test connection": a fixed request with no repository data. Needs AI on. Any readable answer passes, even
         /// an empty or cut one: the test checks address, key and model, not the answer.

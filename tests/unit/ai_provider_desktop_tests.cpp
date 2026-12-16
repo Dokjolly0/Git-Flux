@@ -1231,3 +1231,104 @@ TEST_CASE("Summarize before push: the range is shown first, from local refs, and
     CHECK(vm.rangeCommits().isEmpty());
     CHECK(vm.selectionKind().isEmpty());
 }
+
+TEST_CASE("Assess two commits: groups checked against the staging, highlighted on request, the index untouched", "[viewmodel][ai][provider][split]")
+{
+    SendRig rig;
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr, &rig.transport, &rig.vault);
+
+    // One staged file: GitFlux says there is nothing to split before any model runs
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    vm.setTask(QStringLiteral("split"));
+    CHECK(vm.task() == QStringLiteral("split"));
+    CHECK_FALSE(vm.canSplitFiles());
+    CHECK_FALSE(vm.canSend());
+    CHECK_FALSE(vm.prepareSend());
+
+    // A second, unrelated change staged with the first
+    std::filesystem::create_directories(rig.repo / "docs");
+    std::ofstream(rig.repo / "docs" / "guide.md") << "# Guide\n\nRun the app.\n";
+    rig.run({"add", "-A"});
+    const std::string indexBefore = rig.output({"diff", "--cached", "--name-status"});
+    vm.refresh();
+    REQUIRE(idle(vm));
+    REQUIRE(vm.canSplitFiles());
+    REQUIRE(vm.prepareSend());
+    // The files go labelled, with the note, as part of the approved content
+    CHECK(vm.sendText().contains(QStringLiteral("<files>\nF1 docs/guide.md (+3 -0)\nF2 src/app.cpp (+4 -1)\n</files>")));
+
+    rig.server.body = R"({"choices":[{"message":{"role":"assistant","content":)"
+                      R"("VERDICT: split\nGROUP 1: F2, F7 | return 42\nGROUP 2: F1 | a guide\nWHY: the guide documents nothing of the change\n"}}]})";
+    REQUIRE(vm.confirmSend());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("split"));
+    CHECK(vm.splitVerdict() == QStringLiteral("split"));
+    const auto groups = vm.splitGroups();
+    REQUIRE(groups.size() == 2);
+    CHECK(groups[0].toMap()[QStringLiteral("paths")].toStringList() == QStringList{QStringLiteral("src/app.cpp")});
+    CHECK(groups[0].toMap()[QStringLiteral("reason")].toString() == QStringLiteral("return 42"));
+    CHECK(groups[1].toMap()[QStringLiteral("paths")].toStringList() == QStringList{QStringLiteral("docs/guide.md")});
+    CHECK(vm.splitReason() == QStringLiteral("the guide documents nothing of the change"));
+    CHECK(vm.splitDiscarded() == 1); // F7: the staging has two files
+    CHECK(vm.splitUnassigned().isEmpty());
+
+    // A click highlights a group's files; the same click clears them
+    CHECK(vm.highlightedFiles().isEmpty());
+    vm.highlightGroup(1);
+    CHECK(vm.highlightedGroup() == 1);
+    CHECK(vm.highlightedFiles() == QStringList{QStringLiteral("docs/guide.md")});
+    vm.highlightGroup(1);
+    CHECK(vm.highlightedFiles().isEmpty());
+    vm.highlightGroup(5);
+    CHECK(vm.highlightedGroup() == -1);
+    vm.highlightGroup(0);
+
+    const QString copied = vm.splitText();
+    CHECK(copied.contains(QStringLiteral("Commit 1: return 42\n- src/app.cpp\n")));
+    CHECK(copied.contains(QStringLiteral("Commit 2: a guide\n- docs/guide.md\n")));
+
+    // Nothing was staged, unstaged or committed for it
+    CHECK(rig.output({"diff", "--cached", "--name-status"}) == indexBefore);
+
+    // Another action drops the result and the highlight
+    vm.setTask(QStringLiteral("message"));
+    CHECK(vm.splitVerdict().isEmpty());
+    CHECK(vm.highlightedFiles().isEmpty());
+    CHECK_FALSE(vm.regenerate()); // the assessment's approval does not cover a message
+    CHECK(rig.server.requests.size() == 1);
+}
+
+TEST_CASE("Assess two commits locally: the grammar holds the staging's labels, nothing is sent", "[viewmodel][ai][local][split]")
+{
+    LocalRig rig;
+    std::ofstream(rig.send.repo / "src" / "theme.qml") << "Item { color: \"black\" }\n";
+    rig.send.run({"add", "-A"});
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+
+    vm.setTask(QStringLiteral("split"));
+    CHECK_FALSE(vm.localSplitReliable()); // measured: the catalog's model rarely finds the groups
+    REQUIRE(vm.canGenerateLocally());
+    rig.runner.answer = "VERDICT: together | the theme shows the answer\n";
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    INFO(vm.sendError().toStdString());
+    REQUIRE(vm.sendPhase() == QStringLiteral("split"));
+    CHECK(vm.splitVerdict() == QStringLiteral("together"));
+    CHECK(vm.splitReason() == QStringLiteral("the theme shows the answer"));
+    CHECK(vm.splitGroups().isEmpty());
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        CHECK(rig.runner.last.grammar.find("file ::= \"F2\" | \"F1\"\n") != std::string::npos);
+        CHECK(rig.runner.last.user.find("<files>\nF1 src/app.cpp") != std::string::npos);
+        CHECK(rig.runner.last.temperature == 0.0);
+    }
+    CHECK(rig.send.server.requests.isEmpty());
+}

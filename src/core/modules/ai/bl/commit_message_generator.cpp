@@ -3,6 +3,7 @@
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
+#include "core/modules/ai/bl/commit_splitter.hpp"
 #include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
@@ -78,13 +79,17 @@ namespace gf::ai::bl
 
         const bool review = input.task == bo::AiTask::DraftReview;
         const bool explain = input.task == bo::AiTask::Explain;
+        const bool split = input.task == bo::AiTask::Split;
         if (review && input.draft.subject.empty()) return fail(Kind::NotConfigured, "draft");
         if (explain && input.pack.excerpts.empty()) return fail(Kind::NotConfigured, "selection");
+        if (split && !CommitSplitter::canSplit(input.pack)) return fail(Kind::NotConfigured, "files");
         const auto prompt = review    ? DraftReviewer::buildPrompt(input.pack, input.style, input.draft, input.note, input.language)
                             : explain ? SelectionExplainer::buildPrompt(input.pack, input.selection, input.style, input.language)
+                            : split   ? CommitSplitter::buildPrompt(input.pack, input.style, input.note, input.language)
                                       : CommitPromptBuilder::build(input.pack, input.style, input.note, input.language);
         const std::size_t maxTokens = review    ? std::max(input.maxAnswerTokens, DraftReviewer::kMaxAnswerTokens)
                                       : explain ? std::max(input.maxAnswerTokens, SelectionExplainer::kMaxAnswerTokens)
+                                      : split   ? std::max(input.maxAnswerTokens, CommitSplitter::kMaxAnswerTokens)
                                                 : input.maxAnswerTokens;
         const bo::ProviderKind kind = input.provider.kind;
         PreparedSend send;
@@ -127,6 +132,16 @@ namespace gf::ai::bl
         auto text = ask(input, approvalKey, apiKey, stopToken);
         if (!text) return std::unexpected(text.error());
         return SelectionExplainer::parse(*text, input.pack);
+    }
+
+    std::expected<bo::CommitSplit, bo::ProviderError>
+    CommitMessageGenerator::split(const GenerationInput& input, const std::string_view approvalKey,
+                                  const std::string_view apiKey, const std::stop_token stopToken) const
+    {
+        if (input.task != bo::AiTask::Split) return fail(Kind::NotConfigured, "task");
+        auto text = ask(input, approvalKey, apiKey, stopToken);
+        if (!text) return std::unexpected(text.error());
+        return CommitSplitter::parse(*text, input.pack);
     }
 
     std::expected<std::string, bo::ProviderError>

@@ -14,6 +14,8 @@ Item {
     property string emptyText: qsTr("No files")
     property string fileViewMode: "path" // "path" | "tree"
     property var selectedFile: null
+    // Paths to highlight without selecting them (a group of "Assess two commits")
+    property var highlightedPaths: []
     property bool isWipSelected: false
     property bool isMultiSelectMode: false
     property var sessionVm: null
@@ -279,12 +281,14 @@ Item {
                 readonly property bool isSelected: Boolean(pane.selectedFile
                     && pane.selectedFile.path === modelData.path
                     && (!pane.isWipSelected || Boolean(pane.selectedFile.isStaged) === Boolean(modelData.isStaged)))
+                readonly property bool isHighlighted: pane.highlightedPaths.indexOf(modelData.path) >= 0
 
                 color: isSelected
                     ? Qt.alpha(pane.theme.accentBlue, 0.33)
+                    : isHighlighted ? Qt.alpha(pane.theme.accentTeal, 0.18)
                     : ((fileRowMouse.containsMouse || pathTrailing.actionsHovered) ? pane.theme.cardHover : "transparent")
 
-                border.color: isSelected ? pane.theme.accentCyan : "transparent"
+                border.color: isSelected ? pane.theme.accentCyan : isHighlighted ? pane.theme.accentTeal : "transparent"
                 border.width: 1
 
                 MouseArea {
@@ -376,12 +380,14 @@ Item {
                 readonly property bool isSelected: (!isFolder && pane.selectedFile
                     && pane.selectedFile.path === modelData.path
                     && (!pane.isWipSelected || Boolean(pane.selectedFile.isStaged) === Boolean(modelData.isStaged)))
+                readonly property bool isHighlighted: !isFolder && pane.highlightedPaths.indexOf(modelData.path) >= 0
 
                 color: isSelected
                     ? Qt.alpha(pane.theme.accentBlue, 0.33)
+                    : isHighlighted ? Qt.alpha(pane.theme.accentTeal, 0.18)
                     : ((treeRowMouse.containsMouse || treeTrailing.actionsHovered) ? pane.theme.cardHover : "transparent")
 
-                border.color: isSelected ? pane.theme.accentCyan : "transparent"
+                border.color: isSelected ? pane.theme.accentCyan : isHighlighted ? pane.theme.accentTeal : "transparent"
                 border.width: 1
 
                 MouseArea {

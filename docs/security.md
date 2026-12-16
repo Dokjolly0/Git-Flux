@@ -122,6 +122,11 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   `master`; the user picks among them, never a free revision. The branch name is passed as `refs/heads/<name>` and
   refused if it could read as an option or a revision expression; the base must be an ancestor of the tip
   (`merge-base --is-ancestor`). The range and its subjects are shown before any model runs.
+- **Assess two commits (task 7b.4).** The same pack, consent and checks as a message, with the staged files
+  listed as F1, F2, ... (files excluded by name are neither labelled nor named). The answer is only a proposal:
+  GitFlux turns labels back into staged paths, drops labels the staging lacks and files placed twice, and never
+  stages, unstages or commits for it. Highlighting a group only colours rows of the staging list of the same
+  repository; closing the dialog clears it.
 - **Secret check of a selection (tasks 7b.2 and 7b.3).** Gitleaks scans what the pack was read from: the staging,
   the worktree for a block not staged, or `git log` of `<base>..<head>` for a commit or a range (ids only, checked
   by the adapter). In history a finding counts when its file has excerpts, since later commits move its line.

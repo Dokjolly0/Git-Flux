@@ -2,6 +2,7 @@
 
 #include "core/modules/ai/bo/ai_preferences.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
+#include "core/modules/ai/bo/commit_split.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
@@ -64,6 +65,11 @@ namespace gf::ai::bl
         [[nodiscard]] std::expected<bo::SelectionExplanation, bo::ProviderError>
         explain(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
                 std::stop_token stop = {}) const;
+
+        /// "Assess two commits" with the local engine (task 7b.4), bounded by CommitSplitter::grammar.
+        [[nodiscard]] std::expected<bo::CommitSplit, bo::ProviderError>
+        split(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
+              std::stop_token stop = {}) const;
 
     private:
         [[nodiscard]] std::expected<std::string, bo::ProviderError>

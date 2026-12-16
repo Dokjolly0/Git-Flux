@@ -10,12 +10,14 @@
 namespace gf::ai::bo
 {
     /// What an AI request asks for. Every task shares the privacy rules of the commit flow: the same consent and the
-    /// same checks before a send (task 7b). The first two read the staged changes; Explain reads only a selection.
+    /// same checks before a send (task 7b). CommitMessage, DraftReview and Split read the staged changes; Explain reads
+    /// only a selection.
     enum class AiTask
     {
         CommitMessage, // write a message for the staging (tasks 7.3, 7.5c)
         DraftReview,   // "Check the draft": compare the user's message with the staging (task 7b.1)
-        Explain        // "Explain selection": one chosen hunk, or a commit against a parent (task 7b.2)
+        Explain,       // "Explain selection": one chosen hunk, or a commit against a parent (task 7b.2)
+        Split          // "Assess two commits": independent groups of staged files (task 7b.4)
     };
 
     /// One problem of the draft. A finding from the model is kept only when GitFlux can check it: it judges a

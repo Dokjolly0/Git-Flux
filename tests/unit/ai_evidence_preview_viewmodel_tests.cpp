@@ -545,3 +545,94 @@ Window { width: 1200; height: 700; visible: true
     CHECK_FALSE(item("aiTaskControl")->isVisible());
     CHECK_FALSE(item("aiNoteField")->isVisible());
 }
+
+TEST_CASE("Assess two commits: the dialog leaves the staging usable and its rows show the highlighted group", "[qml][ai][split]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main()\n{\n    return 3;\n}\n");
+    rig.run({"add", "-A"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 1200; height: 700; visible: true
+    property alias dialog: dialog
+    property alias files: files
+    V.CommitFilesPane { id: files; width: 400; height: 200; isWipSelected: true
+        pathFiles: [{ path: "src/app.cpp", isStaged: true, kind: "modified" }, { path: "docs/a.md", isStaged: true, kind: "added" }] }
+    V.AiEvidencePreviewModal { id: dialog; objectName: "dialog" } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForRepository", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+    CHECK(dialog->property("modal").toBool());
+
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(quickWindow != nullptr);
+    const auto item = [quickWindow](const char* name)
+    { return quickWindow->contentItem()->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+
+    // The action: beside the staging, not modal; one staged file is explained before any model runs
+    vm.setTask(QStringLiteral("split"));
+    CHECK_FALSE(dialog->property("modal").toBool());
+    CHECK(dialog->property("x").toDouble() == 20.0);
+    REQUIRE(item("aiSplitIntro") != nullptr);
+    CHECK(item("aiSplitIntro")->isVisible());
+    CHECK(item("aiSplitIntro")->property("text").toString() == QStringLiteral("A split needs at least two staged files the model may see."));
+    CHECK(item("aiGenerateButton")->property("text").toString() == QStringLiteral("Assess..."));
+    CHECK(item("aiGenerateLocalButton")->property("text").toString() == QStringLiteral("Assess locally"));
+    CHECK_FALSE(item("aiGenerateLocalButton")->isEnabled());
+    CHECK(item("aiNoteField")->isVisible()); // the note is part of the content, as for a message
+
+    rig.write("docs/a.md", "# A\n");
+    rig.run({"add", "-A"});
+    vm.refresh();
+    REQUIRE(waitIdle(vm));
+    CHECK(item("aiSplitIntro")->property("text").toString().startsWith(QStringLiteral("Proposes whether the staged files")));
+
+    vm.setTask(QStringLiteral("message"));
+    CHECK(dialog->property("modal").toBool());
+
+    // A staged row of the list shows a highlighted group without being selected
+    auto* files = window->property("files").value<QQuickItem*>();
+    REQUIRE(files != nullptr);
+    files->setProperty("highlightedPaths", QStringList{QStringLiteral("docs/a.md")});
+    QList<QQuickItem*> rows;
+    std::function<void(QQuickItem*)> collect = [&](QQuickItem* node)
+    {
+        for (auto* child : node->childItems())
+        {
+            if (child->property("isHighlighted").isValid()) rows.append(child);
+            collect(child);
+        }
+    };
+    REQUIRE(QTest::qWaitFor([&]() { rows.clear(); collect(files); return rows.size() == 2; }, 3000));
+    int highlighted = 0;
+    for (auto* row : rows)
+    {
+        if (row->property("isHighlighted").toBool())
+        {
+            ++highlighted;
+            CHECK_FALSE(row->property("isSelected").toBool());
+        }
+    }
+    CHECK(highlighted == 1);
+}

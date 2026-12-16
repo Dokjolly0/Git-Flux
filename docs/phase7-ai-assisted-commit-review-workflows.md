@@ -2,7 +2,9 @@
 
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
-> Implementazione in corso: 7.1, 7.2 e 7.3 completati (vedi [stato di 7.1](#stato-di-71), [7.2a](#stato-di-72a), [7.2b](#stato-di-72b), [7.2c](#stato-di-72c) e [7.3](#stato-di-73)).
+> Implementazione completata per tutti i task, da 7.1 a 7b.4 (vedi gli stati in [Sequenza di realizzazione](#7-sequenza-di-realizzazione)).
+> Restano aperti la release `llm-worker-v1` con le voci del catalogo, la firma e la notarizzazione (7.5d), le misure su
+> Windows e macOS (7.6) e la qualità di 7b.2–7b.4 con i provider esterni.
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -868,6 +870,46 @@ Prove: test di integrazione con Git reale (upstream presente, mai scaricato o as
 intervallo vuoto, ramo senza cronologia comune, nomi rifiutati, nessun `FETCH_HEAD`), test del ViewModel con
 l'endpoint finto e un test QML del dialogo. La qualità dei riepiloghi con i modelli del catalogo non è ancora
 misurata.
+
+### Stato di 7b.4
+
+**Valuta due commit** è la terza azione del dialogo dello staging, accanto a **Scrivi un messaggio** e
+**Controlla la bozza**. Usa lo stesso pacchetto, la stessa nota facoltativa, la stessa conferma e gli stessi
+controlli prima dell'invio. La conferma di un'azione non vale per le altre.
+
+1. **Senza modello.** GitFlux numera i file in staging F1, F2… nell'ordine dello staging, al massimo 60. I file
+   esclusi per nome non hanno etichetta e il loro nome non viene inviato. Con meno di due file visibili al
+   modello il dialogo spiega che non c'è nulla da dividere e non prepara richieste.
+2. **Giudizio, poi gruppi.** Il modello risponde `VERDICT: together | motivo` oppure `VERDICT: split`, due righe
+   `GROUP n: F<n>, ... | cosa cambia` e `WHY:`. In locale la grammatica ammette solo le etichette dello staging e
+   esattamente due gruppi, a temperatura 0.
+3. **Verifica.** GitFlux riporta le etichette ai percorsi e scarta, contandoli:
+   - le etichette che lo staging non ha;
+   - i file già messi nell'altro gruppo;
+   - i gruppi oltre il secondo.
+
+   Una divisione con meno di due gruppi validi non viene proposta. I file che il modello non assegna sono elencati
+   perché li collochi l'utente, così come quelli che non ha visto. Un gruppo fatto di soli test è segnalato: di
+   solito i test vanno con il codice che verificano.
+4. **Un clic evidenzia i file.** Con quest'azione il dialogo non è modale e sta a sinistra. Un clic su un gruppo
+   colora le righe dei suoi file nella lista dello staging dello stesso repository; un secondo clic le spegne.
+   Chiudere il dialogo toglie l'evidenziazione. GitFlux non aggiunge né toglie nulla dallo staging: i gruppi sono
+   file interi, e un file con modifiche per entrambi i commit richiede uno staging parziale fatto dall'utente. Il
+   risultato si può copiare.
+
+Misure ([Valuta due commit](performance/phase7-split.md), 14 coppie di commit indipendenti messe insieme nello
+staging e 8 commit reali):
+- **4B**: 6 coppie su 14 divise esattamente nei due commit, ma anche 5 commit reali su 8 divisi, 2 dei quali con i
+  test separati dal codice; circa 71 s per caso;
+- **1.7B**: 1 coppia su 14.
+
+Nessun modello del catalogo è affidabile per quest'azione: `LocalModel::assessesSplits` è falso e il dialogo lo
+dice. Due formati con una riga obbligatoria per file, provati sulle prime coppie, hanno reso i modelli ancora più
+restii a dividere. La misura non valuta i collegamenti sperimentali frase per frase: restano da valutare a parte, con
+una revisione umana. La qualità con i provider esterni non è misurata.
+
+Prove: test unitari di prompt, grammatica e verifica dei gruppi; test del ViewModel con l'endpoint finto e con il
+motore locale finto, con l'indice di Git confrontato prima e dopo; un test QML del dialogo e delle righe evidenziate.
 
 ### Criterio di verifica del task 7.2a
 

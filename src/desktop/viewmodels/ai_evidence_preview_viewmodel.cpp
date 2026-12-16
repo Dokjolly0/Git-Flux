@@ -2,6 +2,7 @@
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
 #include "core/modules/ai/bl/commit_message_generator.hpp"
+#include "core/modules/ai/bl/commit_splitter.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/endpoint_policy.hpp"
@@ -797,6 +798,10 @@ namespace gf::desktop
             input.task = ai::bo::AiTask::DraftReview;
             input.draft = currentDraft(m_draftSubject, m_draftBody);
         }
+        else if (splitting())
+        {
+            input.task = ai::bo::AiTask::Split;
+        }
         return input;
     }
 
@@ -811,7 +816,10 @@ namespace gf::desktop
 
     void AiEvidencePreviewViewModel::setTask(const QString& task)
     {
-        if (task == m_task || (task != QStringLiteral("message") && task != QStringLiteral("review"))) return;
+        if (task == m_task || (task != QStringLiteral("message") && task != QStringLiteral("review") && task != QStringLiteral("split")))
+        {
+            return;
+        }
         if (m_sendPhase == QStringLiteral("generating") || explaining()) return; // a selection has only "explain"
         m_task = task;
         resetSend(); // a result and an approval belong to one action
@@ -820,6 +828,7 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::taskReady() const
     {
         if (explaining()) return m_pack.has_value() && !m_pack->excerpts.empty();
+        if (splitting()) return m_pack.has_value() && ai::bl::CommitSplitter::canSplit(*m_pack);
         return !reviewing() || hasDraft();
     }
 
@@ -1015,6 +1024,119 @@ namespace gf::desktop
         return m_explanation ? QString::fromStdString(m_explanation->summary) : QString();
     }
 
+    // --- Assess two commits (task 7b.4) -------------------------------------------------------------------------
+
+    bool AiEvidencePreviewViewModel::canSplitFiles() const
+    {
+        return m_pack.has_value() && ai::bl::CommitSplitter::canSplit(*m_pack);
+    }
+
+    QString AiEvidencePreviewViewModel::splitVerdict() const
+    {
+        if (!m_split) return {};
+        switch (m_split->verdict)
+        {
+        case ai::bo::CommitSplit::Verdict::Split:
+            return QStringLiteral("split");
+        case ai::bo::CommitSplit::Verdict::Unclear:
+            return QStringLiteral("unclear");
+        case ai::bo::CommitSplit::Verdict::Together:
+            break;
+        }
+        return QStringLiteral("together");
+    }
+
+    namespace
+    {
+        QStringList toStringList(const std::vector<std::string>& paths)
+        {
+            QStringList out;
+            out.reserve(static_cast<qsizetype>(paths.size()));
+            for (const auto& path : paths) out.append(QString::fromStdString(path));
+            return out;
+        }
+    } // namespace
+
+    QVariantList AiEvidencePreviewViewModel::splitGroups() const
+    {
+        QVariantList rows;
+        if (!m_split) return rows;
+        for (const auto& group : m_split->groups)
+        {
+            rows.append(QVariantMap{{QStringLiteral("paths"), toStringList(group.paths)},
+                                    {QStringLiteral("reason"), QString::fromStdString(group.reason)},
+                                    {QStringLiteral("onlyTests"), group.onlyTests}});
+        }
+        return rows;
+    }
+
+    QStringList AiEvidencePreviewViewModel::splitUnassigned() const
+    {
+        return m_split ? toStringList(m_split->unassigned) : QStringList();
+    }
+
+    QStringList AiEvidencePreviewViewModel::splitNotShown() const
+    {
+        return m_split ? toStringList(m_split->notShown) : QStringList();
+    }
+
+    QStringList AiEvidencePreviewViewModel::highlightedFiles() const
+    {
+        if (!m_split || m_highlightedGroup < 0 || m_highlightedGroup >= static_cast<int>(m_split->groups.size())) return {};
+        return toStringList(m_split->groups[static_cast<std::size_t>(m_highlightedGroup)].paths);
+    }
+
+    void AiEvidencePreviewViewModel::highlightGroup(const int index)
+    {
+        const bool valid = m_split && index >= 0 && index < static_cast<int>(m_split->groups.size());
+        const int next = valid && index != m_highlightedGroup ? index : -1;
+        if (next == m_highlightedGroup) return;
+        m_highlightedGroup = next;
+        emit sendStateChanged();
+    }
+
+    QString AiEvidencePreviewViewModel::splitText() const
+    {
+        if (!m_split) return {};
+        QString text;
+        const auto list = [&text](const std::vector<std::string>& paths)
+        {
+            for (const auto& path : paths) text += QStringLiteral("- ") + QString::fromStdString(path) + QStringLiteral("\n");
+        };
+        switch (m_split->verdict)
+        {
+        case ai::bo::CommitSplit::Verdict::Together:
+            text = tr("One commit: the staged changes belong together.") + QStringLiteral("\n");
+            break;
+        case ai::bo::CommitSplit::Verdict::Unclear:
+            text = tr("No usable split: the proposed groups did not match the staged files.") + QStringLiteral("\n");
+            break;
+        case ai::bo::CommitSplit::Verdict::Split:
+            text = tr("Two independent commits:") + QStringLiteral("\n");
+            for (std::size_t i = 0; i < m_split->groups.size(); ++i)
+            {
+                const auto& group = m_split->groups[i];
+                text += QStringLiteral("\n") + tr("Commit %1").arg(i + 1);
+                if (!group.reason.empty()) text += QStringLiteral(": ") + QString::fromStdString(group.reason);
+                text += QStringLiteral("\n");
+                list(group.paths);
+            }
+            break;
+        }
+        if (!m_split->reason.empty()) text += QStringLiteral("\n") + QString::fromStdString(m_split->reason) + QStringLiteral("\n");
+        if (!m_split->unassigned.empty())
+        {
+            text += QStringLiteral("\n") + tr("Not placed by the model:") + QStringLiteral("\n");
+            list(m_split->unassigned);
+        }
+        if (!m_split->notShown.empty())
+        {
+            text += QStringLiteral("\n") + tr("Not shown to the model:") + QStringLiteral("\n");
+            list(m_split->notShown);
+        }
+        return text;
+    }
+
     QVariantList AiEvidencePreviewViewModel::explanationItems() const
     {
         QVariantList rows;
@@ -1101,6 +1223,11 @@ namespace gf::desktop
         return m_localEngine != nullptr && m_localEngine->model().checksDrafts;
     }
 
+    bool AiEvidencePreviewViewModel::localSplitReliable() const
+    {
+        return m_localEngine != nullptr && m_localEngine->model().assessesSplits;
+    }
+
     QVariantList AiEvidencePreviewViewModel::reviewFindings() const
     {
         return m_review ? findingRows(m_review->findings) : QVariantList();
@@ -1109,6 +1236,7 @@ namespace gf::desktop
     QString AiEvidencePreviewViewModel::restingPhase() const
     {
         if (m_explanation) return QStringLiteral("explanation");
+        if (m_split) return QStringLiteral("split");
         if (m_review) return QStringLiteral("review");
         return m_proposalSubject.isEmpty() ? QString() : QStringLiteral("proposal");
     }
@@ -1198,7 +1326,12 @@ namespace gf::desktop
             if (!keyUnreadable && !stopToken.stop_requested())
             {
                 const ai::bl::CommitMessageGenerator generator(*m_transport);
-                if (input.task == ai::bo::AiTask::Explain)
+                if (input.task == ai::bo::AiTask::Split)
+                {
+                    result = generator.split(input, approvalKey, apiKey, stopToken)
+                                 .transform([](ai::bo::CommitSplit split) { return Answer{.proposal = {}, .review = {}, .explanation = {}, .split = std::move(split)}; });
+                }
+                else if (input.task == ai::bo::AiTask::Explain)
                 {
                     result = generator.explain(input, approvalKey, apiKey, stopToken)
                                  .transform([](ai::bo::SelectionExplanation explanation)
@@ -1233,6 +1366,12 @@ namespace gf::desktop
         {
             m_sendPhase.clear();
             m_sendError = [] { return tr("The saved API key cannot be read. Enter it again in Settings > AI."); };
+        }
+        else if (result && result->split)
+        {
+            m_split = std::move(*result->split);
+            m_highlightedGroup = -1;
+            m_sendPhase = QStringLiteral("split");
         }
         else if (result && result->explanation)
         {
@@ -1326,6 +1465,10 @@ namespace gf::desktop
             input.task = ai::bo::AiTask::DraftReview;
             input.draft = currentDraft(m_draftSubject, m_draftBody);
         }
+        else if (splitting())
+        {
+            input.task = ai::bo::AiTask::Split;
+        }
         if (const auto request = ai::bl::LocalCommitGenerator::prepare(input); !request)
         {
             m_sendError = [error = request.error()] { return aiProviderErrorText(error); };
@@ -1366,7 +1509,10 @@ namespace gf::desktop
             };
             const ai::bl::LocalCommitGenerator generator(*runner);
             std::expected<Answer, ai::bo::ProviderError> result =
-                input.task == ai::bo::AiTask::Explain
+                input.task == ai::bo::AiTask::Split
+                    ? generator.split(input, onProgress, stop)
+                          .transform([](ai::bo::CommitSplit split) { return Answer{.proposal = {}, .review = {}, .explanation = {}, .split = std::move(split)}; })
+                : input.task == ai::bo::AiTask::Explain
                     ? generator.explain(input, onProgress, stop)
                           .transform([](ai::bo::SelectionExplanation explanation)
                           { return Answer{.proposal = {}, .review = {}, .explanation = std::move(explanation)}; })
@@ -1410,6 +1556,8 @@ namespace gf::desktop
         m_proposalBody.clear();
         m_review.reset();
         m_explanation.reset();
+        m_split.reset();
+        m_highlightedGroup = -1;
         m_sendPhase.clear();
         m_sendError.clear();
         emit sendStateChanged();
@@ -1452,6 +1600,8 @@ namespace gf::desktop
         m_proposalBody.clear();
         m_review.reset();
         m_explanation.reset();
+        m_split.reset();
+        m_highlightedGroup = -1;
         m_local = false;
         m_localStage.clear();
         emit sendStateChanged();

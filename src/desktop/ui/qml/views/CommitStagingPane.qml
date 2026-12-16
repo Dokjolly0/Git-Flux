@@ -135,6 +135,10 @@ Rectangle {
             theme: staging.theme
             sessionVm: staging.sessionVm
             selectedFile: staging.selectedFile
+            // "Assess two commits" (task 7b.4): the files of the group the user clicked, for this repository only
+            highlightedPaths: staging.aiEvidenceVm && staging.sessionVm
+                && staging.aiEvidenceVm.repositoryPath === staging.sessionVm.activeRepoPath
+                ? staging.aiEvidenceVm.highlightedFiles : []
             isWipSelected: true
             fileViewMode: filters.fileViewMode
             wipUnstagedPathFiles: filters.wipUnstagedPathFiles

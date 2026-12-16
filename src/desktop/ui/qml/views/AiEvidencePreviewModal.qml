@@ -11,6 +11,8 @@ import "../themes"
 // commit or block, stays beside the diff (not modal) so the links of the explanation can show their lines.
 // With openForRange() it summarizes a branch before push (task 7b.3): the commits after a local base, shown before
 // any model runs; nothing is fetched or pushed.
+// With the "Assess two commits" action (task 7b.4) it proposes two groups of staged files; it then stays beside the
+// staging list (not modal), where a click on a group highlights its files. Nothing is staged or unstaged for it.
 Dialog {
     id: root
 
@@ -47,6 +49,7 @@ Dialog {
     readonly property bool reviewing: root.previewVm !== null && root.previewVm.task === "review"
     readonly property bool explaining: root.previewVm !== null && root.previewVm.source === "selection"
     readonly property bool summarizing: root.explaining && root.previewVm.selectionKind === "range"
+    readonly property bool splitting: !root.explaining && root.previewVm !== null && root.previewVm.task === "split"
     readonly property FluxClipboard clipboard: FluxClipboard {}
 
     function findingLabel(kind) {
@@ -63,13 +66,16 @@ Dialog {
 
     title: root.summarizing ? qsTr("Summarize before push with AI")
         : root.explaining ? qsTr("Explain selection with AI") : qsTr("AI context preview")
-    // An explanation sits on the right, over the diff's right side, and leaves the diff usable for its links
-    modal: !root.explaining
-    closePolicy: root.explaining ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
-    width: Math.min(root.explaining ? 560 : 820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
+    // An explanation sits on the right, over the diff's right side, and leaves the diff usable for its links. An
+    // assessment sits on the left and leaves the staging list usable, where its groups are highlighted.
+    readonly property bool beside: root.explaining || root.splitting
+    modal: !root.beside
+    closePolicy: root.beside ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+    width: Math.min(root.beside ? 560 : 820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
     height: Math.min(640, (Overlay.overlay ? Overlay.overlay.height : 640) - 40)
     padding: 0
-    x: Overlay.overlay ? (root.explaining ? Overlay.overlay.width - root.width - 20 : (Overlay.overlay.width - root.width) / 2) : 0
+    x: Overlay.overlay ? (root.explaining ? Overlay.overlay.width - root.width - 20
+                          : root.splitting ? 20 : (Overlay.overlay.width - root.width) / 2) : 0
     y: Overlay.overlay ? (Overlay.overlay.height - root.height) / 2 : 0
     focus: true
 
@@ -402,7 +408,8 @@ Dialog {
                     accessibleName: qsTr("AI action")
                     options: [
                         { value: "message", label: qsTr("Write a message") },
-                        { value: "review", label: qsTr("Check my draft") }
+                        { value: "review", label: qsTr("Check my draft") },
+                        { value: "split", label: qsTr("Assess two commits") }
                     ]
                     currentValue: root.previewVm ? root.previewVm.task : "message"
                     onActivated: function (value) { root.previewVm.task = value; }
@@ -439,6 +446,21 @@ Dialog {
                             Accessible.name: text
                         }
                     }
+                }
+
+                // A split is by whole file: GitFlux says so before any model runs
+                Text {
+                    objectName: "aiSplitIntro"
+                    Layout.fillWidth: true
+                    visible: root.splitting
+                    text: !root.previewVm ? ""
+                        : root.previewVm.canSplitFiles
+                            ? qsTr("Proposes whether the staged files make one commit or two independent ones, file by file. Nothing is staged or unstaged for you.")
+                            : qsTr("A split needs at least two staged files the model may see.")
+                    color: root.previewVm && root.previewVm.canSplitFiles ? root.theme.textSecondary : root.theme.warningText
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                 }
 
                 RowLayout {
@@ -484,7 +506,8 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateButton"
-                        text: root.summarizing ? qsTr("Summarize...") : root.explaining ? qsTr("Explain...") : root.reviewing ? qsTr("Check draft...") : qsTr("Generate message...")
+                        text: root.summarizing ? qsTr("Summarize...") : root.explaining ? qsTr("Explain...")
+                            : root.reviewing ? qsTr("Check draft...") : root.splitting ? qsTr("Assess...") : qsTr("Generate message...")
                         iconName: "lightbulb"
                         variant: "primary"
                         enabled: root.previewVm && root.previewVm.canSend
@@ -509,7 +532,8 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateLocalButton"
-                        text: root.summarizing ? qsTr("Summarize locally") : root.explaining ? qsTr("Explain locally") : root.reviewing ? qsTr("Check locally") : qsTr("Generate locally")
+                        text: root.summarizing ? qsTr("Summarize locally") : root.explaining ? qsTr("Explain locally")
+                            : root.reviewing ? qsTr("Check locally") : root.splitting ? qsTr("Assess locally") : qsTr("Generate locally")
                         iconName: "lightbulb"
                         enabled: root.previewVm && root.previewVm.canGenerateLocally
                         Layout.preferredHeight: 30
@@ -522,6 +546,18 @@ Dialog {
                     Layout.fillWidth: true
                     visible: root.reviewing && root.previewVm && root.previewVm.localReady && !root.previewVm.localReviewReliable
                     text: qsTr("The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.")
+                    color: root.theme.warningText
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
+                }
+
+                Text {
+                    objectName: "aiLocalSplitWarning"
+                    Layout.fillWidth: true
+                    visible: root.splitting && root.previewVm && root.previewVm.localReady && !root.previewVm.localSplitReliable
+                    text: qsTr("The installed local model rarely finds the right groups: in our tests it split 1 pair of independent commits right in 14. A provider or a larger model assesses better.")
                     color: root.theme.warningText
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -602,7 +638,7 @@ Dialog {
                 }
                 FluxActionButton {
                     objectName: "aiConfirmSend"
-                    text: root.reviewing ? qsTr("Send and check") : qsTr("Send and generate")
+                    text: root.reviewing ? qsTr("Send and check") : root.splitting ? qsTr("Send and assess") : qsTr("Send and generate")
                     variant: "primary"
                     Layout.preferredHeight: 32
                     onClicked: root.previewVm.confirmSend()
@@ -631,7 +667,8 @@ Dialog {
                     case "writing":
                         return root.summarizing ? qsTr("Writing the summary...")
                             : root.explaining ? qsTr("Writing the explanation...")
-                            : root.reviewing ? qsTr("Writing the review...") : qsTr("Writing the message...");
+                            : root.reviewing ? qsTr("Writing the review...")
+                            : root.splitting ? qsTr("Writing the assessment...") : qsTr("Writing the message...");
                     default: return qsTr("Starting the local engine...");
                     }
                 }
@@ -992,6 +1029,226 @@ Dialog {
                     variant: "primary"
                     Layout.preferredHeight: 32
                     onClicked: if (root.previewVm.applyProposal(true)) root.close()
+                }
+            }
+        }
+
+        // The assessment (task 7b.4): two groups of whole staged files checked by GitFlux, or one commit. A click on a
+        // group highlights its files in the staging list; nothing changes the index
+        ColumnLayout {
+            objectName: "aiSplitPanel"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sendPhase === "split"
+            spacing: 8
+
+            Text {
+                objectName: "aiSplitVerdict"
+                Layout.fillWidth: true
+                text: !root.previewVm ? ""
+                    : root.previewVm.splitVerdict === "split" ? qsTr("Two independent commits are possible. Click a group to highlight its files in the staging.")
+                    : root.previewVm.splitVerdict === "unclear" ? qsTr("No usable split: the proposed groups did not match the staged files.")
+                    : qsTr("One commit: the staged changes belong together.")
+                color: root.theme.textPrimary
+                font.pixelSize: 12
+                font.bold: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+            Text {
+                objectName: "aiSplitReason"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.previewVm ? root.previewVm.splitReason : ""
+                color: root.theme.textSecondary
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            ScrollView {
+                id: splitScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: splitScroll.availableWidth - 4
+                    spacing: 6
+
+                    Repeater {
+                        model: root.previewVm ? root.previewVm.splitGroups : []
+                        delegate: Rectangle {
+                            id: groupCard
+                            required property var modelData
+                            required property int index
+                            readonly property bool highlighted: root.previewVm && root.previewVm.highlightedGroup === groupCard.index
+                            objectName: "aiSplitGroup_" + index
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: groupCol.implicitHeight + 14
+                            radius: 8
+                            color: groupCard.highlighted ? Qt.alpha(root.theme.accentTeal, 0.14)
+                                : groupMouse.containsMouse ? root.theme.cardHover : root.theme.card
+                            border.color: groupCard.highlighted || groupCard.activeFocus ? root.theme.accentTeal : root.theme.border
+                            border.width: 1
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Commit %1: %2 files").arg(groupCard.index + 1).arg(groupCard.modelData.paths.length)
+                            Accessible.description: groupCard.modelData.reason
+                            Accessible.onPressAction: root.previewVm.highlightGroup(groupCard.index)
+                            Keys.onSpacePressed: root.previewVm.highlightGroup(groupCard.index)
+                            Keys.onReturnPressed: root.previewVm.highlightGroup(groupCard.index)
+
+                            MouseArea {
+                                id: groupMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.previewVm.highlightGroup(groupCard.index)
+                            }
+
+                            ColumnLayout {
+                                id: groupCol
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 3
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: groupCard.highlighted ? qsTr("Commit %1 · highlighted in the staging").arg(groupCard.index + 1)
+                                                                : qsTr("Commit %1").arg(groupCard.index + 1)
+                                    color: root.theme.accentTeal
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: groupCard.modelData.onlyTests
+                                    text: qsTr("Only tests: they usually go in the same commit as the code they test.")
+                                    color: root.theme.warningText
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: text.length > 0
+                                    text: groupCard.modelData.reason
+                                    color: root.theme.textPrimary
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Repeater {
+                                    model: groupCard.modelData.paths
+                                    delegate: Text {
+                                        required property string modelData
+                                        Layout.fillWidth: true
+                                        text: modelData
+                                        color: root.theme.textSecondary
+                                        font.pixelSize: 11
+                                        font.family: "monospace"
+                                        elide: Text.ElideMiddle
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        objectName: "aiSplitUnassigned"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.splitUnassigned.length > 0
+                        text: root.previewVm
+                            ? qsTr("Not placed by the model, decide yourself: %1").arg(root.previewVm.splitUnassigned.join(", "))
+                            : ""
+                        color: root.theme.warningText
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        objectName: "aiSplitNotShown"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.splitNotShown.length > 0
+                        text: root.previewVm
+                            ? qsTr("Not shown to the model: %1").arg(root.previewVm.splitNotShown.join(", "))
+                            : ""
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        objectName: "aiSplitDiscarded"
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.splitDiscarded > 0
+                        text: root.previewVm
+                            ? qsTr("Parts of the answer left out because they did not match the staged files: %1.")
+                                .arg(root.previewVm.splitDiscarded)
+                            : ""
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.previewVm && root.previewVm.splitVerdict === "split"
+                        text: qsTr("Groups are whole files. To commit them apart, unstage one group, commit, then stage it again.")
+                        color: root.theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.previewVm && root.previewVm.stale
+                text: qsTr("The staging changed after this assessment: it may no longer match.")
+                color: root.theme.warningText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.previewVm ? root.previewVm.sendError : ""
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+                color: root.theme.dangerText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                FluxActionButton {
+                    objectName: "aiSplitClose"
+                    text: qsTr("Done")
+                    Layout.preferredHeight: 32
+                    onClicked: root.previewVm.discardProposal()
+                }
+                FluxActionButton {
+                    objectName: "aiSplitAgain"
+                    text: qsTr("Assess again")
+                    iconName: "refresh"
+                    Layout.preferredHeight: 32
+                    enabled: root.previewVm && (root.previewVm.generatingLocally ? root.previewVm.canGenerateLocally
+                                                                                  : root.previewVm.canSend)
+                    onClicked: root.previewVm.regenerate()
+                }
+                Item { Layout.fillWidth: true }
+                FluxActionButton {
+                    objectName: "aiSplitCopy"
+                    text: qsTr("Copy")
+                    iconName: "copy"
+                    Layout.preferredHeight: 32
+                    onClicked: root.clipboard.copy(root.previewVm.splitText())
                 }
             }
         }

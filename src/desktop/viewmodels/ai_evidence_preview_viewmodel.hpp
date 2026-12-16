@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/ai/bo/ai_provider.hpp"
+#include "core/modules/ai/bo/commit_split.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/draft_review.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
@@ -10,6 +11,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -137,7 +139,8 @@ namespace gf::desktop
         // the approved content. The answer is a review ("review"): findings that GitFlux checked, and, when some
         // statements are unsupported, the draft without them, offered through proposalSubject/proposalBody and
         // applyProposal(). The draft is never changed by the review.
-        /// "message" (write a message) or "review" (check the draft) for the staging; always "explain" for a selection.
+        /// "message" (write a message), "review" (check the draft) or "split" (assess two commits) for the staging;
+        /// always "explain" for a selection.
         /// Changing it drops the previous result.
         Q_PROPERTY(QString task READ task WRITE setTask NOTIFY sendStateChanged)
         /// The commit box has a subject to check.
@@ -153,6 +156,30 @@ namespace gf::desktop
         Q_PROPERTY(bool localReviewReliable READ localReviewReliable NOTIFY sendStateChanged)
         /// Statements of the draft with no verdict backed by a staged file (past the limit, skipped, no evidence).
         Q_PROPERTY(int reviewUnchecked READ reviewUnchecked NOTIFY sendStateChanged)
+
+        // "Assess two commits" (task 7b.4): the same pack, consent and phases as a message. The answer ("split") is a
+        // proposal of two groups of whole staged files, checked by GitFlux against the staging. highlightGroup() shows a
+        // group's files in the staging list; nothing stages, unstages or commits for it.
+        /// At least two staged files the model may see: a split by file is possible.
+        Q_PROPERTY(bool canSplitFiles READ canSplitFiles NOTIFY stateChanged)
+        /// "together", "split", "unclear" (a split that did not check out) or "" (no answer).
+        Q_PROPERTY(QString splitVerdict READ splitVerdict NOTIFY sendStateChanged)
+        /// Why the changes belong together, or why the groups are independent.
+        Q_PROPERTY(QString splitReason READ splitReason NOTIFY sendStateChanged)
+        /// [{paths: [..], reason, onlyTests}] for a split: two groups, no file in both. onlyTests: a group of test files
+        /// alone, which usually belong with the code they test.
+        Q_PROPERTY(QVariantList splitGroups READ splitGroups NOTIFY sendStateChanged)
+        /// Staged files the model saw but put in no group.
+        Q_PROPERTY(QStringList splitUnassigned READ splitUnassigned NOTIFY sendStateChanged)
+        /// Staged files the model never saw (excluded by name, or too many files).
+        Q_PROPERTY(QStringList splitNotShown READ splitNotShown NOTIFY sendStateChanged)
+        Q_PROPERTY(int splitDiscarded READ splitDiscarded NOTIFY sendStateChanged)
+        /// The installed local model finds independent groups reliably enough (LocalModel::assessesSplits).
+        Q_PROPERTY(bool localSplitReliable READ localSplitReliable NOTIFY sendStateChanged)
+        /// The group whose files are highlighted (0 or 1), or -1.
+        Q_PROPERTY(int highlightedGroup READ highlightedGroup NOTIFY sendStateChanged)
+        /// The highlighted group's paths, for the staging list of the same repository.
+        Q_PROPERTY(QStringList highlightedFiles READ highlightedFiles NOTIFY sendStateChanged)
 
         // "Explain selection" (task 7b.2): an instance opened with openCommit() or openHunk() reads only that
         // selection, never the staging, and its only task is "explain". The answer ("explanation") ties every line to
@@ -275,6 +302,16 @@ namespace gf::desktop
         [[nodiscard]] int reviewDiscarded() const noexcept { return m_review ? static_cast<int>(m_review->discarded) : 0; }
         [[nodiscard]] bool localReviewReliable() const;
         [[nodiscard]] int reviewUnchecked() const noexcept { return m_review ? static_cast<int>(m_review->unchecked) : 0; }
+        [[nodiscard]] bool canSplitFiles() const;
+        [[nodiscard]] QString splitVerdict() const;
+        [[nodiscard]] QString splitReason() const { return m_split ? QString::fromStdString(m_split->reason) : QString(); }
+        [[nodiscard]] QVariantList splitGroups() const;
+        [[nodiscard]] QStringList splitUnassigned() const;
+        [[nodiscard]] QStringList splitNotShown() const;
+        [[nodiscard]] bool localSplitReliable() const;
+        [[nodiscard]] int splitDiscarded() const noexcept { return m_split ? static_cast<int>(m_split->discarded) : 0; }
+        [[nodiscard]] int highlightedGroup() const noexcept { return m_highlightedGroup; }
+        [[nodiscard]] QStringList highlightedFiles() const;
         [[nodiscard]] QString source() const { return m_selection ? QStringLiteral("selection") : QStringLiteral("staging"); }
         [[nodiscard]] QString selectionKind() const;
         [[nodiscard]] QString selectionSource() const;
@@ -322,6 +359,10 @@ namespace gf::desktop
         Q_INVOKABLE bool openRange(const QString& repositoryPath, const QString& repositoryId, const QString& branch);
         /// Compares the branch with another of rangeBases (its `ref`) and builds again.
         Q_INVOKABLE void setBase(const QString& ref);
+        /// Highlights the files of group `index` of splitGroups in the staging list; the same index again, or -1, clears.
+        Q_INVOKABLE void highlightGroup(int index);
+        /// The assessment as plain text, to copy.
+        Q_INVOKABLE QString splitText() const;
         /// Emits lineRequested for item `index` of explanationItems.
         Q_INVOKABLE bool openLine(int index);
         /// The explanation as plain text, to copy into a review.
@@ -385,6 +426,7 @@ namespace gf::desktop
             std::optional<ai::bo::CommitProposal> proposal;
             std::optional<ai::bo::DraftReview> review;
             std::optional<ai::bo::SelectionExplanation> explanation{};
+            std::optional<ai::bo::CommitSplit> split{};
         };
         bool openSelection(const QString& repositoryPath, const QString& repositoryId, ai::bo::EvidenceRequest request,
                            ai::bo::ExplainSelection selection);
@@ -392,6 +434,7 @@ namespace gf::desktop
         /// The phase to go back to after a cancel or an error: the last result, if any.
         [[nodiscard]] QString restingPhase() const;
         [[nodiscard]] bool reviewing() const { return m_task == QStringLiteral("review"); }
+        [[nodiscard]] bool splitting() const { return m_task == QStringLiteral("split") && !m_selection; }
         [[nodiscard]] bool explaining() const { return m_selection.has_value(); }
         [[nodiscard]] bool rangeMode() const { return m_selection && m_selection->kind == ai::bo::ExplainSelection::Kind::Range; }
         /// A request can be made of the current pack: a draft to review, changed lines to explain.
@@ -444,6 +487,8 @@ namespace gf::desktop
         std::optional<ai::bo::RevisionRange> m_range;
         std::string m_rangeBaseRef;
         std::optional<ai::bo::SelectionExplanation> m_explanation;
+        std::optional<ai::bo::CommitSplit> m_split;
+        int m_highlightedGroup = -1;
         std::atomic<std::uint64_t> m_sendGeneration{0};
         std::jthread m_sendWorker;
 

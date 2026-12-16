@@ -25,6 +25,7 @@
 
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
+#include "core/modules/ai/bl/commit_splitter.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/draft_review.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
@@ -122,6 +123,9 @@ int main(int argc, char* argv[])
     std::string explainAnswer;
     std::string rangeBranch;
     std::string rangeBase;
+    std::string splitFor;
+    std::string splitBase;
+    std::string splitAnswer;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -171,6 +175,20 @@ int main(int argc, char* argv[])
         else if (option == "--base")
         {
             rangeBase = std::string(value);
+        }
+        else if (option == "--split-for")
+        {
+            // "Assess two commits" on the changes <split-base>..<split-for> as if they were staged together
+            splitFor = std::string(value);
+        }
+        else if (option == "--split-base")
+        {
+            splitBase = std::string(value);
+        }
+        else if (option == "--split-answer")
+        {
+            std::ifstream in{gf::core::utf8ToPath(value), std::ios::binary};
+            splitAnswer.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         }
         else if (option == "--parent")
         {
@@ -313,6 +331,66 @@ int main(int argc, char* argv[])
         else std::cout << "{\"body\": " << jsonString(body);
         std::cout << ",\n \"estimated_tokens\": " << pack->estimatedTokens
                   << ",\n \"grammar\": " << jsonString(bl::SelectionExplainer::grammar()) << "}\n";
+        return 0;
+    }
+    if (!splitFor.empty())
+    {
+        namespace bl = gf::ai::bl;
+        request.commit = splitFor;
+        request.base = splitBase;
+        const auto pack = bl::StagedEvidenceService(executor).build(request);
+        if (!pack)
+        {
+            std::cerr << "Error: " << pack.error().message << "\n";
+            return 1;
+        }
+        const auto labelled = bl::CommitSplitter::labelledFiles(*pack);
+        std::string files = "[";
+        for (std::size_t i = 0; i < labelled.size(); ++i) files += (i ? ", " : "") + jsonString(pack->files[labelled[i]].path);
+        files += "]";
+        if (!splitAnswer.empty())
+        {
+            const auto split = bl::CommitSplitter::parse(splitAnswer, *pack);
+            if (!split)
+            {
+                std::cout << "{\"error\": " << static_cast<int>(split.error().kind) << "}\n";
+                return 0;
+            }
+            const char* verdict = split->verdict == gf::ai::bo::CommitSplit::Verdict::Split ? "split"
+                : split->verdict == gf::ai::bo::CommitSplit::Verdict::Together ? "together" : "unclear";
+            const auto list = [](const std::vector<std::string>& paths)
+            {
+                std::string out = "[";
+                for (std::size_t i = 0; i < paths.size(); ++i) out += (i ? ", " : "") + jsonString(paths[i]);
+                return out + "]";
+            };
+            std::cout << "{\"verdict\": \"" << verdict << "\", \"reason\": " << jsonString(split->reason)
+                      << ", \"discarded\": " << split->discarded << ", \"groups\": [";
+            for (std::size_t i = 0; i < split->groups.size(); ++i)
+            {
+                std::cout << (i ? ", " : "") << "{\"paths\": " << list(split->groups[i].paths)
+                          << ", \"reason\": " << jsonString(split->groups[i].reason)
+                          << ", \"only_tests\": " << (split->groups[i].onlyTests ? "true" : "false") << "}";
+            }
+            std::cout << "], \"unassigned\": " << list(split->unassigned) << ", \"not_shown\": " << list(split->notShown) << "}\n";
+            return 0;
+        }
+        std::vector<std::string> paths;
+        for (const auto& file : pack->files) paths.push_back(file.path);
+        const auto profile = gf::ai::bl::CommitStyleService(executor).profile(
+            request.repository, splitBase.empty() ? splitFor + "^" : splitBase, paths);
+        if (!profile)
+        {
+            std::cerr << "Error: " << profile.error().message << "\n";
+            return 1;
+        }
+        const auto prompt = bl::CommitSplitter::buildPrompt(*pack, *profile, note, "auto");
+        const auto body = bl::ProviderProtocol::body(gf::ai::bo::ProviderKind::OpenAiCompatible, model, prompt,
+                                                     bl::CommitSplitter::kMaxAnswerTokens);
+        std::cout << "{\"body\": " << jsonString(body) << ",\n \"files\": " << files
+                  << ",\n \"estimated_tokens\": " << pack->estimatedTokens
+                  << ",\n \"extra_context\": " << bl::CommitSplitter::extraContextTokens(*pack)
+                  << ",\n \"grammar\": " << jsonString(bl::CommitSplitter::grammar(*pack)) << "}\n";
         return 0;
     }
     if (!styleFor.empty())
