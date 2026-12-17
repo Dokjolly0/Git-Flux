@@ -649,9 +649,9 @@ motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di rep
 - **Workflow.** `.github/workflows/llm-worker.yml` parte con il tag `llm-worker-v<versione>` (o a mano, con
   `dry_run` disattivato) e controlla che la versione sia quella dichiarata da `LocalEngineCatalog`. llama.cpp
   resta fissato al commit `506200cf` (tag b8681), mai `main`.
-- **Piattaforme.** `linux-x64` su ubuntu-24.04 (glibc 2.39, come l'app) con clang 18; `windows-x64` su
-  windows-2025 con clang per l'ABI MSVC, come le build CPU di llama.cpp, e le DLL del runtime C++ accanto al worker;
-  `macos-arm64` su macos-14, un binario statico per macOS 13 o successivo. Linux e Windows contengono tutte le
+- **Piattaforme.** `linux-x64` su ubuntu-24.04 (glibc 2.39, come l'app) con clang 19; `windows-x64` su
+  windows-2025 con il clang di Visual Studio per l'ABI MSVC, come le build CPU di llama.cpp, e le DLL del runtime C++ accanto al worker;
+  `macos-arm64` su macos-15, un binario statico per macOS 13 o successivo. Linux e Windows contengono tutte le
   varianti x86-64 (`GGML_CPU_ALL_VARIANTS`) e scelgono all'avvio quella del processore; nessuna build usa
   `-march=native`.
 - **OpenMP** (scelta poi abbandonata in 7.6: i pacchetti non usano più OpenMP). Linux e Windows usavano il runtime OpenMP di LLVM (`libomp`, Apache-2.0 con LLVM exception) dentro il

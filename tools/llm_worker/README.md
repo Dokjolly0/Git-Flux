@@ -59,9 +59,9 @@ hand, with `dry_run` off). The version must be the one `LocalEngineCatalog` decl
 
 | Package | Runner | Build |
 |:--|:--|:--|
-| `gf_llm_worker-<v>-linux-x64.tar.gz` | ubuntu-24.04 (glibc 2.39) | clang 18, every x86-64 CPU variant as a module |
-| `gf_llm_worker-<v>-windows-x64.zip` | windows-2025 | clang for the MSVC ABI, every x86-64 CPU variant, the C++ runtime DLLs next to the worker |
-| `gf_llm_worker-<v>-macos-arm64.tar.gz` | macos-14 | one static binary, macOS 13 or newer |
+| `gf_llm_worker-<v>-linux-x64.tar.gz` | ubuntu-24.04 (glibc 2.39) | clang 19, every x86-64 CPU variant as a module |
+| `gf_llm_worker-<v>-windows-x64.zip` | windows-2025 | Visual Studio's clang for the MSVC ABI, every x86-64 CPU variant, the C++ runtime DLLs next to the worker |
+| `gf_llm_worker-<v>-macos-arm64.tar.gz` | macos-15 | one static binary, macOS 13 or newer |
 
 No package uses OpenMP: `GGML_OPENMP` is off by default in this project, and the workers run on ggml's own thread
 pool. On an idle machine it read a 3,161-token prompt 13-19% faster than LLVM's libomp and also beat GCC's libgomp;

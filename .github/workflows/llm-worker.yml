@@ -40,15 +40,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # glibc 2.39, the oldest the application supports; clang 18; every x86 CPU variant
+          # glibc 2.39, the oldest the application supports; clang 19 (clang 18 lacks std::expected with libstdc++ 13); every x86 CPU variant
           - platform: linux-x64
             os: ubuntu-24.04
-          # clang targeting MSVC, as llama.cpp's own Windows CPU builds; every x86 CPU variant
+          # Visual Studio's clang targeting MSVC, as llama.cpp's own Windows CPU builds; every x86 CPU variant
           - platform: windows-x64
             os: windows-2025
           # One static binary: Apple Silicon has a common baseline (M1)
           - platform: macos-arm64
-            os: macos-14
+            os: macos-15
 
     steps:
       - name: Checkout Code
@@ -70,7 +70,7 @@ jobs:
 
       - name: Install Ninja and clang (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-18
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-19
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -84,7 +84,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
             -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
           cmake --build build/llm-worker -j 4
 
@@ -96,18 +96,34 @@ jobs:
             -DGF_LLM_CPU_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           cmake --build build/llm-worker -j 4
 
+      - name: Find Visual Studio and its Clang (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The Clang that ships with Visual Studio matches its STL; a Clang from PATH may be too old for it
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath
+          if (-not $vs) { Write-Error "No Visual Studio with the Clang component"; exit 1 }
+          $llvm = (Join-Path $vs 'VC\Tools\Llvm\x64\bin') -replace '\\', '/'
+          & "$llvm/clang.exe" --version
+          "VS_DIR=$vs" >> $env:GITHUB_ENV
+          "VS_LLVM=$llvm" >> $env:GITHUB_ENV
+
       - name: Configure and build (Windows)
         if: runner.os == 'Windows'
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 || exit /b 1
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
-            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
+            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" ^
             -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
           cmake --build build/llm-worker -j 4 || exit /b 1
           rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
+          set "CRT="
+          for /d %%d in ("%VCToolsRedistDir%x64\Microsoft.VC*.CRT") do set "CRT=%%d"
+          if not defined CRT (echo No C++ runtime in %VCToolsRedistDir% & exit /b 1)
           for %%f in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
-            copy /y "%VCToolsRedistDir%x64\Microsoft.VC143.CRT\%%f" build\llm-worker\bin\ || exit /b 1
+            copy /y "%CRT%\%%f" build\llm-worker\bin\ || exit /b 1
           )
 
       - name: Cache the test model
