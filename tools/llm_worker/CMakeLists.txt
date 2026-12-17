@@ -13,6 +13,14 @@ project(gf_llm_worker LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# No C++ modules here or in llama.cpp: without this CMake scans every source with clang-scan-deps, which is a
+# separate package on Linux distributions and slows every build
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND WIN32)
+    # clang 22 makes this an error in C; ggml's x86 code passes block pointers to _mm_prefetch, whose Windows
+    # declaration takes const char* (llama.cpp b8681)
+    string(APPEND CMAKE_C_FLAGS " -Wno-error=incompatible-pointer-types")
+endif()
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()

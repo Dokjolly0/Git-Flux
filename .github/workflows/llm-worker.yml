@@ -91,9 +91,9 @@ jobs:
       - name: Configure and build (macOS)
         if: runner.os == 'macOS'
         run: |
-          # The same minimum as Qt 6, which the application needs anyway
+          # 13.3: the first macOS whose libc++ formats floating point (std::format needs std::to_chars)
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DGF_LLM_CPU_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+            -DGF_LLM_CPU_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3
           cmake --build build/llm-worker -j 4
 
       - name: Find Visual Studio and its Clang (Windows)

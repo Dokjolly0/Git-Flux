@@ -651,7 +651,7 @@ motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di rep
   resta fissato al commit `506200cf` (tag b8681), mai `main`.
 - **Piattaforme.** `linux-x64` su ubuntu-24.04 (glibc 2.39, come l'app) con clang 19; `windows-x64` su
   windows-2025 con il clang di Visual Studio per l'ABI MSVC, come le build CPU di llama.cpp, e le DLL del runtime C++ accanto al worker;
-  `macos-arm64` su macos-15, un binario statico per macOS 13 o successivo. Linux e Windows contengono tutte le
+  `macos-arm64` su macos-15, un binario statico per macOS 13.3 o successivo (la prima con `std::to_chars` per i decimali, che `std::format` richiede). Linux e Windows contengono tutte le
   varianti x86-64 (`GGML_CPU_ALL_VARIANTS`) e scelgono all'avvio quella del processore; nessuna build usa
   `-march=native`.
 - **OpenMP** (scelta poi abbandonata in 7.6: i pacchetti non usano più OpenMP). Linux e Windows usavano il runtime OpenMP di LLVM (`libomp`, Apache-2.0 con LLVM exception) dentro il
