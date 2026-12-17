@@ -10,6 +10,11 @@ on:
   push:
     tags:
       - 'llm-worker-v*'
+  # Build, check and package only: the publish job runs on the tag or a manual run, never here
+  pull_request:
+    paths:
+      - 'tools/llm_worker/**'
+      - '.github/workflows/llm-worker.yml'
   workflow_dispatch:
     inputs:
       dry_run:
