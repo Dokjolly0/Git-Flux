@@ -81,7 +81,16 @@ Dialog {
     y: Overlay.overlay ? (Overlay.overlay.height - root.height) / 2 : 0
     focus: true
 
-    onOpened: refreshButton.forceActiveFocus()
+    onOpened: {
+        root.excerptsShown = false;
+        refreshButton.forceActiveFocus();
+    }
+    // The excerpts stay folded (task 7.8): who commits knows the changes, and the confirmation before a send
+    // shows the exact text. Folded, their cards are not even created.
+    property bool excerptsShown: false
+    // Include changes only the pack: with a digest the local engine reads every excerpt anyway
+    readonly property bool includeMatters: !root.previewVm || root.previewVm.localDigestParts === 0
+        || (root.previewVm.mode !== "local_only" && root.previewVm.providerReady)
 
     Connections {
         target: root.previewVm
@@ -1596,8 +1605,45 @@ Dialog {
                     }
                 }
 
-                Text {
+                RowLayout {
                     Layout.topMargin: 8
+                    Layout.fillWidth: true
+                    visible: root.previewVm && (root.previewVm.excerpts.length + root.previewVm.omittedExcerpts.length) > 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.previewVm
+                            ? qsTr("Excerpts: %1 in the pack, %2 left out for lack of space")
+                                .arg(root.previewVm.excerpts.length).arg(root.previewVm.omittedExcerpts.length)
+                            : ""
+                        color: root.theme.textSecondary
+                        font.pixelSize: 11
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    FluxActionButton {
+                        objectName: "aiPreviewExcerptsToggle"
+                        text: root.excerptsShown ? qsTr("Hide excerpts") : qsTr("Show excerpts")
+                        Layout.preferredHeight: 24
+                        fontPixelSize: 10
+                        onClicked: root.excerptsShown = !root.excerptsShown
+                    }
+                }
+                Text {
+                    objectName: "aiPreviewDigestExcerpts"
+                    Layout.fillWidth: true
+                    visible: root.previewVm && root.previewVm.localDigestParts > 0
+                        && root.previewVm.omittedExcerpts.length > 0
+                    text: root.includeMatters
+                        ? qsTr("The local engine reads every excerpt, those left out too, in its parts. Include changes only what a provider receives.")
+                        : qsTr("The local engine reads every excerpt, those left out too, in its parts.")
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    Layout.topMargin: 4
+                    visible: root.excerptsShown && root.previewVm && root.previewVm.excerpts.length > 0
                     text: qsTr("Excerpts the model would read")
                     color: root.theme.textSecondary
                     font.pixelSize: 11
@@ -1605,13 +1651,13 @@ Dialog {
                 }
 
                 Repeater {
-                    model: root.previewVm ? root.previewVm.excerpts : []
+                    model: root.excerptsShown && root.previewVm ? root.previewVm.excerpts : []
                     delegate: excerptDelegate
                 }
 
                 Text {
                     Layout.topMargin: 8
-                    visible: root.previewVm && root.previewVm.omittedExcerpts.length > 0
+                    visible: root.excerptsShown && root.previewVm && root.previewVm.omittedExcerpts.length > 0
                     text: qsTr("Left out for lack of space (%1)").arg(root.previewVm ? root.previewVm.omittedExcerpts.length : 0)
                     color: root.theme.textSecondary
                     font.pixelSize: 11
@@ -1619,7 +1665,7 @@ Dialog {
                 }
 
                 Repeater {
-                    model: root.previewVm ? root.previewVm.omittedExcerpts : []
+                    model: root.excerptsShown && root.previewVm ? root.previewVm.omittedExcerpts : []
                     delegate: excerptDelegate
                 }
 
@@ -1681,7 +1727,7 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiPreviewInclude_" + excerptCard.modelData.path + "_" + excerptCard.modelData.excerptId
-                        visible: excerptCard.omitted || excerptCard.included
+                        visible: excerptCard.included || (excerptCard.omitted && root.includeMatters)
                         enabled: root.previewVm && !root.previewVm.isBuilding
                         text: excerptCard.included ? qsTr("Remove inclusion") : qsTr("Include")
                         // Every card has this button: say which excerpt it acts on

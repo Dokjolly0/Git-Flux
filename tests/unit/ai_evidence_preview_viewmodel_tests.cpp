@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <fstream>
 #include <memory>
@@ -683,4 +684,26 @@ Window { width: 1200; height: 700; visible: true
         }
     }
     CHECK(highlighted == 1);
+}
+
+TEST_CASE("A large staging tells how many parts the local engine reads it in", "[viewmodel][ai][digest]")
+{
+    PreviewRig rig;
+    for (int f = 0; f < 8; ++f)
+    {
+        std::string text;
+        for (int block = 0; block < 12; ++block)
+        {
+            for (int line = 0; line < 12; ++line) text += std::format("int value_{}_{}_{} = compute({}, {});\n", f, block, line, block, line);
+            text += "\n\n\n\n\n\n\n\n"; // apart: one hunk per block
+        }
+        rig.write(std::format("src/part_{}.cpp", f), text);
+    }
+    rig.run({"add", "-A"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(waitIdle(vm));
+    REQUIRE(vm.hasPack());
+    CHECK(vm.localDigestParts() >= 2);
 }

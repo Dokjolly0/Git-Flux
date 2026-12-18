@@ -974,6 +974,10 @@ sul processore e i modelli piccoli perdono il centro dei prompt lunghi. Misure: 
 6. **Dialogo.** Prima di generare: «Modifica grande: il motore locale la legge in N parti». Durante: «Lettura della
    parte 3 di 5… mancano circa 2 min», poi «Scrittura del messaggio dai riassunti». Annulla ferma il worker e non
    avvia altre parti.
+   Gli estratti dell'anteprima ora sono chiusi in ogni azione: restano copertura e file, e «Mostra gli estratti» li
+   apre. Chi committa conosce le modifiche, e prima di un invio la conferma mostra il testo esatto. Con la lettura a
+   parti il dialogo dice che il motore locale legge anche gli estratti lasciati fuori; **Includi** sparisce quando non
+   cambierebbe nulla (repository in **Solo locale** o nessun provider pronto).
 7. **Cache.** I riassunti restano per modello e richiesta finché il dialogo vive: rigenerare rilegge solo le parti
    cambiate. A temperatura 0 e numero di thread fisso la stessa parte dà lo stesso riassunto.
 8. **Scope.** La misura ha mostrato `feat(history-rewrite)` su tutti i commit: senza codice da leggere il modello

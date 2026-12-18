@@ -49,7 +49,7 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+89"/>
+        <location line="+98"/>
         <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
         <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
     </message>
@@ -727,7 +727,32 @@
         <translation>binario</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+22"/>
+        <source>Excerpts: %1 in the pack, %2 left out for lack of space</source>
+        <translation>Estratti: %1 nel pacchetto, %2 lasciati fuori per mancanza di spazio</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Hide excerpts</source>
+        <translation>Nascondi gli estratti</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Show excerpts</source>
+        <translation>Mostra gli estratti</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The local engine reads every excerpt, those left out too, in its parts. Include changes only what a provider receives.</source>
+        <translation>Il motore locale legge ogni estratto, anche quelli lasciati fuori, nelle sue parti. Includi cambia solo cosa riceve un provider.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine reads every excerpt, those left out too, in its parts.</source>
+        <translation>Il motore locale legge ogni estratto, anche quelli lasciati fuori, nelle sue parti.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Excerpts the model would read</source>
         <translation>Estratti che il modello leggerebbe</translation>
     </message>

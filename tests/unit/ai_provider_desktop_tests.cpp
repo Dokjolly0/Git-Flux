@@ -31,6 +31,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QQuickStyle>
 #include <QSignalSpy>
 #include <QTest>
@@ -1482,4 +1483,94 @@ TEST_CASE("Assess two commits locally: the grammar holds the staging's labels, n
         CHECK(rig.runner.last.temperature == 0.0);
     }
     CHECK(rig.send.server.requests.isEmpty());
+}
+
+TEST_CASE("A large staging: the dialog says it is read in parts, folds the excerpts and drops a useless Include", "[qml][ai][digest]")
+{
+    LocalRig rig;
+    for (int f = 0; f < 8; ++f)
+    {
+        std::string text;
+        for (int block = 0; block < 12; ++block)
+        {
+            for (int line = 0; line < 12; ++line)
+            {
+                text += "int value_" + std::to_string(f) + "_" + std::to_string(block) + "_" + std::to_string(line) + " = compute(1, 2);\n";
+            }
+            text += "\n\n\n\n\n\n\n\n"; // apart: one hunk per block
+        }
+        std::ofstream(rig.send.repo / "src" / ("part_" + std::to_string(f) + ".cpp")) << text;
+    }
+    rig.send.run({"add", "-A"});
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+    REQUIRE(vm.localReady());
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 1200; height: 800; visible: true
+    property alias dialog: dialog
+    V.AiEvidencePreviewModal { id: dialog } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForRepository", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.send.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")));
+    REQUIRE(opened.toBool());
+    REQUIRE(QTest::qWaitFor([&vm]() { return !vm.isBuilding() && vm.hasPack(); }, 10000));
+    REQUIRE(vm.localDigestParts() >= 2);
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+
+    auto* content = qobject_cast<QQuickWindow*>(window.get())->contentItem();
+    const auto item = [content](const QString& name) { return content->findChild<QQuickItem*>(name); };
+    // Repeater delegates are found through the item tree, not the object tree
+    const auto includes = [content]()
+    {
+        int n = 0;
+        std::vector<QQuickItem*> stack{content};
+        while (!stack.empty())
+        {
+            QQuickItem* current = stack.back();
+            stack.pop_back();
+            if (current->objectName().startsWith(QStringLiteral("aiPreviewInclude_")) && current->isVisible()) ++n;
+            for (auto* child : current->childItems()) stack.push_back(child);
+        }
+        return n;
+    };
+    REQUIRE(item(QStringLiteral("aiLocalDigestNote")) != nullptr);
+    CHECK(item(QStringLiteral("aiLocalDigestNote"))->isVisible());
+    CHECK(item(QStringLiteral("aiLocalDigestNote"))->property("text").toString().contains(QStringLiteral("parts")));
+
+    // Folded: no excerpt card at all
+    CHECK(includes() == 0);
+    REQUIRE(item(QStringLiteral("aiPreviewDigestExcerpts")) != nullptr);
+    CHECK(item(QStringLiteral("aiPreviewDigestExcerpts"))->isVisible());
+    // A provider is configured: Include still changes what it receives
+    CHECK(item(QStringLiteral("aiPreviewDigestExcerpts"))->property("text").toString().contains(QStringLiteral("provider")));
+    auto* toggle = item(QStringLiteral("aiPreviewExcerptsToggle"));
+    REQUIRE(toggle != nullptr);
+    QMetaObject::invokeMethod(toggle, "clicked");
+    REQUIRE(QTest::qWaitFor([&includes]() { return includes() > 0; }, 3000));
+
+    // Local only: nothing would reach a provider, so Include has no effect and is gone
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
+    vm.refresh();
+    REQUIRE(QTest::qWaitFor([&vm]() { return !vm.isBuilding() && vm.hasPack(); }, 10000));
+    REQUIRE(QTest::qWaitFor([&includes]() { return includes() == 0; }, 3000));
+    CHECK_FALSE(item(QStringLiteral("aiPreviewDigestExcerpts"))->property("text").toString().contains(QStringLiteral("provider")));
 }
