@@ -521,7 +521,8 @@ namespace gf::desktop
         std::string path;
         if (!text.isEmpty())
         {
-            const auto file = gf::core::utf8ToPath(text.toStdString());
+            // Native separators: a file:// URL gives C:/... on Windows, a typed path C:\...
+            auto file = gf::core::utf8ToPath(text.toStdString()).make_preferred();
             std::error_code ec;
             if (!file.is_absolute() || !std::filesystem::is_regular_file(file, ec))
             {
