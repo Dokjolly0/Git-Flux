@@ -479,6 +479,30 @@ TEST_CASE("Local context: the processor keeps the measured pack, a GPU grows it 
     CHECK_FALSE(LocalContextPlanner::plan(*large, LocalGpuMode::Auto, tight).onGpu);
 }
 
+TEST_CASE("Suggested local model: the largest that fits the GPU, the default one otherwise", "[unit][ai][local][gpu]")
+{
+    const auto& models = LocalEngineCatalog::models();
+    const auto suggested = [&models](const LocalGpuMode mode, const std::optional<LocalDeviceProbe>& probe)
+    { return LocalContextPlanner::suggestedModel(models, mode, probe).id; };
+    const LocalDeviceProbe laptop{.device = "NVIDIA GeForce RTX 4070 Laptop GPU", .gpuFreeBytes = 8'216'182'784ULL};
+    const LocalDeviceProbe desktop{.device = "NVIDIA GeForce RTX 4090", .gpuFreeBytes = 24'000'000'000ULL};
+    const LocalDeviceProbe sixGb{.device = "GPU", .gpuFreeBytes = 5'800'000'000ULL};
+    const std::string fallback = LocalEngineCatalog::recommendedModel().id;
+
+    // The 8B Q8_0 does not fit 8 GB; its Q4_K_M does, with a context larger than the processor's
+    CHECK(suggested(LocalGpuMode::Auto, laptop) == "qwen3-8b-q4_k_m");
+    CHECK(suggested(LocalGpuMode::Auto, desktop) == "qwen3-8b-q8_0");
+    CHECK(suggested(LocalGpuMode::On, desktop) == "qwen3-8b-q8_0");
+    // Room for no GPU model, no GPU, Processor only or no probe: the default
+    CHECK(suggested(LocalGpuMode::Auto, sixGb) == fallback);
+    CHECK(suggested(LocalGpuMode::Auto, LocalDeviceProbe{}) == fallback);
+    CHECK(suggested(LocalGpuMode::Off, desktop) == fallback);
+    CHECK(suggested(LocalGpuMode::Auto, std::nullopt) == fallback);
+    // A GPU between the two sizes of the 8B: the 4B fits, the 8B Q4 does not
+    const LocalDeviceProbe sevenGb{.device = "GPU", .gpuFreeBytes = 7'100'000'000ULL};
+    CHECK(suggested(LocalGpuMode::Auto, sevenGb) == "qwen3-4b-q8_0");
+}
+
 TEST_CASE("Local generation with a GPU plan: the larger context, the GPU only, a clear error without its memory", "[unit][ai][local][gpu]")
 {
     const LocalFiles files;

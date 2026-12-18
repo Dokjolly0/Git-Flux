@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/local_engine_viewmodel.hpp"
 
+#include "core/modules/ai/bl/local_context_planner.hpp"
 #include "core/modules/ai/bl/local_engine_catalog.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/local_engine_installer.hpp"
@@ -69,6 +70,7 @@ namespace gf::desktop
     LocalEngineViewModel::~LocalEngineViewModel()
     {
         stopInstall();
+        stopProbe();
     }
 
     bool LocalEngineViewModel::managedWorkerAvailable() const
@@ -131,27 +133,24 @@ namespace gf::desktop
         return static_cast<qint64>(m_installer.partialBytes(model()));
     }
 
-    std::optional<LocalEngineViewModel::Setup> LocalEngineViewModel::setup() const
+    std::optional<std::filesystem::path> LocalEngineViewModel::workerFile() const
     {
-        std::filesystem::path worker;
         if (!m_settings.aiLocal().workerPath.empty())
         {
-            worker = core::utf8ToPath(m_settings.aiLocal().workerPath);
+            auto worker = core::utf8ToPath(m_settings.aiLocal().workerPath);
             std::error_code ec;
             if (!std::filesystem::is_regular_file(worker, ec)) return std::nullopt;
+            return worker;
         }
-        else if (const auto installed = m_installer.installedWorker(Catalog::worker()))
-        {
-            worker = *installed;
-        }
-        else if (const auto older = m_installer.olderWorker(Catalog::worker()))
-        {
-            worker = *older; // the protocol is the same: it answers until the update
-        }
-        else
-        {
-            return std::nullopt;
-        }
+        if (auto installed = m_installer.installedWorker(Catalog::worker())) return installed;
+        return m_installer.olderWorker(Catalog::worker()); // the protocol is the same: it answers until the update
+    }
+
+    std::optional<LocalEngineViewModel::Setup> LocalEngineViewModel::setup() const
+    {
+        auto file = workerFile();
+        if (!file) return std::nullopt;
+        std::filesystem::path worker = std::move(*file);
         const auto current = model();
         const auto modelPath = m_installer.installedModel(current);
         if (!modelPath) return std::nullopt;
@@ -160,6 +159,7 @@ namespace gf::desktop
 
     QVariantList LocalEngineViewModel::models() const
     {
+        const QString suggested = suggestedModelId();
         QVariantList list;
         for (const auto& entry : Catalog::models())
         {
@@ -172,9 +172,62 @@ namespace gf::desktop
                 {QStringLiteral("recommended"), entry.recommended},
                 {QStringLiteral("recommendedWithGpu"), entry.recommendedWithGpu},
                 {QStringLiteral("installed"), m_installer.installedModel(entry).has_value()},
+                {QStringLiteral("suggested"), QString::fromStdString(entry.id) == suggested},
             });
         }
         return list;
+    }
+
+    QString LocalEngineViewModel::suggestedModelId() const
+    {
+        return QString::fromStdString(ai::bl::LocalContextPlanner::suggestedModel(Catalog::models(), m_settings.aiLocal().gpu, m_probe).id);
+    }
+
+    QString LocalEngineViewModel::probedDevice() const
+    {
+        return m_probe ? QString::fromStdString(m_probe->device) : QString();
+    }
+
+    qint64 LocalEngineViewModel::probedFreeBytes() const
+    {
+        return m_probe ? static_cast<qint64>(m_probe->gpuFreeBytes) : 0;
+    }
+
+    void LocalEngineViewModel::probeDevice()
+    {
+        if (m_runner == nullptr || m_probing || !m_settings.aiEnabled()) return;
+        auto worker = workerFile();
+        if (!worker) return;
+        stopProbe();
+        m_probing = true;
+        const std::uint64_t generation = ++m_probeGeneration;
+        QPointer<LocalEngineViewModel> self(this);
+        // Automatic: the hardware is probed even with Processor only, which suggestedModelId() applies on read
+        m_probeThread = std::jthread([self, generation, runner = m_runner, worker = std::move(*worker)](const std::stop_token stop)
+        {
+            auto probe = ai::bl::LocalCommitGenerator(*runner).probe(worker, ai::bo::LocalGpuMode::Auto, stop);
+            QMetaObject::invokeMethod(
+                self,
+                [self, generation, probe = std::move(probe)]()
+                {
+                    if (!self || generation != self->m_probeGeneration) return;
+                    self->m_probing = false;
+                    self->m_probe = probe;
+                    emit self->changed();
+                },
+                Qt::QueuedConnection);
+        });
+    }
+
+    void LocalEngineViewModel::stopProbe()
+    {
+        ++m_probeGeneration;
+        m_probing = false;
+        if (m_probeThread.joinable())
+        {
+            m_probeThread.request_stop();
+            m_probeThread.join();
+        }
     }
 
     bool LocalEngineViewModel::chooseModel(const QString& id)
@@ -212,7 +265,7 @@ namespace gf::desktop
 
         const std::uint64_t generation = m_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
         QPointer<LocalEngineViewModel> self(this);
-        m_worker = std::jthread([self, generation, install = std::move(install)](const std::stop_token stop)
+        m_worker = std::jthread([self, generation, what, install = std::move(install)](const std::stop_token stop)
         {
             const auto onProgress = [self, generation](const services::LocalEngineInstaller::Progress& progress)
             {
@@ -231,7 +284,7 @@ namespace gf::desktop
             const auto result = install(onProgress, stop);
             QMetaObject::invokeMethod(
                 self,
-                [self, generation, result]()
+                [self, generation, what, result]()
                 {
                     if (!self || generation != self->m_generation.load(std::memory_order_acquire)) return;
                     self->m_installing.clear();
@@ -239,6 +292,12 @@ namespace gf::desktop
                     if (result) self->m_error.clear();
                     else self->m_error = [error = result.error()] { return installErrorText(error); };
                     emit self->changed();
+                    // A new worker may know the probe: the suggestion follows it
+                    if (result && what == QStringLiteral("worker"))
+                    {
+                        self->m_probe.reset();
+                        self->probeDevice();
+                    }
                 },
                 Qt::QueuedConnection);
         });

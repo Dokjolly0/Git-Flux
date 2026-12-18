@@ -40,8 +40,14 @@ namespace gf::desktop
         /// Catalog id of the model in use (the chosen one, or the recommended one).
         Q_PROPERTY(QString modelId READ modelId NOTIFY changed)
         /// The catalog's models (task 7.9): id, name, bytes, memoryBytes, gpuMemoryBytes, recommended,
-        /// recommendedWithGpu, installed.
+        /// recommendedWithGpu, installed, suggested (the one for this computer).
         Q_PROPERTY(QVariantList models READ models NOTIFY changed)
+        /// The model suggested for this computer (task 7.9): the largest that fits the probed GPU, the default one
+        /// otherwise. Shown only; the user's choice stays.
+        Q_PROPERTY(QString suggestedModelId READ suggestedModelId NOTIFY changed)
+        /// The probed GPU's name, "cpu" without one, or "" before a probe or with a worker that does not know it.
+        Q_PROPERTY(QString probedDevice READ probedDevice NOTIFY changed)
+        Q_PROPERTY(qint64 probedFreeBytes READ probedFreeBytes NOTIFY changed)
         Q_PROPERTY(QString modelLicense READ modelLicense NOTIFY changed)
         Q_PROPERTY(qint64 modelBytes READ modelBytes NOTIFY changed)
         Q_PROPERTY(qint64 modelMemoryBytes READ modelMemoryBytes NOTIFY changed)
@@ -81,6 +87,9 @@ namespace gf::desktop
         [[nodiscard]] QString modelName() const;
         [[nodiscard]] QString modelId() const { return QString::fromStdString(model().id); }
         [[nodiscard]] QVariantList models() const;
+        [[nodiscard]] QString suggestedModelId() const;
+        [[nodiscard]] QString probedDevice() const;
+        [[nodiscard]] qint64 probedFreeBytes() const;
         [[nodiscard]] QString modelLicense() const;
         [[nodiscard]] qint64 modelBytes() const;
         [[nodiscard]] qint64 modelMemoryBytes() const;
@@ -113,6 +122,11 @@ namespace gf::desktop
         Q_INVOKABLE bool removeModel();
         /// Reads the install folder again (after the folder changed outside the view model).
         Q_INVOKABLE void refresh();
+        /// Runs the probes of probeDevice(); without one, nothing is suggested beyond the default model.
+        void setRunner(ai::ports::ILocalEngineRunner* runner) noexcept { m_runner = runner; }
+        /// Asks the worker for its GPU and free memory, off the UI thread (about 0.2 s), for the suggested model.
+        /// Again after a worker install; nothing runs with AI off, without a worker, or while a probe runs.
+        Q_INVOKABLE void probeDevice();
         /// The language changed: the error is translated on read, so notifying is enough.
         void retranslate() { emit changed(); }
 
@@ -123,6 +137,8 @@ namespace gf::desktop
         template <typename Install>
         bool start(const QString& what, Install install);
         void stopInstall();
+        void stopProbe();
+        [[nodiscard]] std::optional<std::filesystem::path> workerFile() const;
 
         SettingsViewModel& m_settings;
         services::LocalEngineInstaller& m_installer;
@@ -134,5 +150,10 @@ namespace gf::desktop
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_worker;
         std::shared_ptr<ai::bl::LocalDeviceState> m_device = std::make_shared<ai::bl::LocalDeviceState>();
+        ai::ports::ILocalEngineRunner* m_runner = nullptr;
+        std::optional<ai::bl::LocalDeviceProbe> m_probe;
+        bool m_probing = false;
+        std::uint64_t m_probeGeneration = 0;
+        std::jthread m_probeThread;
     };
 } // namespace gf::desktop

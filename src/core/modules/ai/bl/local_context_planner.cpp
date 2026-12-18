@@ -31,4 +31,25 @@ namespace gf::ai::bl
         gpu.device = probe->device;
         return gpu;
     }
+
+    const bo::LocalModel& LocalContextPlanner::suggestedModel(const std::vector<bo::LocalModel>& models, const bo::LocalGpuMode mode,
+                                                              const std::optional<LocalDeviceProbe>& probe)
+    {
+        const bo::LocalModel* suggested = nullptr;
+        for (const auto& model : models)
+        {
+            if (!model.recommended) continue;
+            suggested = &model;
+            break;
+        }
+        if (suggested == nullptr) suggested = &models.front();
+
+        const bo::LocalModel* best = nullptr;
+        for (const auto& model : models)
+        {
+            if (!model.recommendedWithGpu || !plan(model, mode, probe).onGpu) continue;
+            if (best == nullptr || model.gpuMemoryBytes > best->gpuMemoryBytes) best = &model;
+        }
+        return best != nullptr ? *best : *suggested;
+    }
 } // namespace gf::ai::bl

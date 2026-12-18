@@ -317,6 +317,7 @@ namespace gf::desktop
         m_localEngineInstaller = std::make_unique<services::LocalEngineInstaller>(aiRoot, *m_externalProcessRunner);
         m_localEngineRunner = std::make_unique<services::QtLocalEngineRunner>();
         m_localEngineVm = std::make_unique<LocalEngineViewModel>(*m_settingsVm, *m_localEngineInstaller);
+        m_localEngineVm->setRunner(m_localEngineRunner.get());
         m_aiEvidenceVm->setLocalEngine(m_localEngineVm.get(), m_localEngineRunner.get());
         m_aiExplainVm->setLocalEngine(m_localEngineVm.get(), m_localEngineRunner.get());
         m_changelogVm = std::make_unique<ChangelogViewModel>(*m_changelogService);

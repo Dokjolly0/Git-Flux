@@ -800,8 +800,8 @@ namespace
         fs::path aiRoot = send.dir.path / "ai";
         gf::infra::process::NativeExternalProcessRunner processRunner;
         gf::desktop::services::LocalEngineInstaller installer{aiRoot, processRunner};
+        FakeLocalRunner runner; // before the engine, whose probe thread may use it until it is destroyed
         gf::desktop::LocalEngineViewModel engine{send.settings, installer};
-        FakeLocalRunner runner;
         fs::path worker = send.dir.path / "bin" / "gf_llm_worker";
 
         LocalRig()
@@ -918,6 +918,66 @@ TEST_CASE("Local engine view model reports worker and model from disk", "[viewmo
     CHECK_FALSE(engine.installModel());
     CHECK_FALSE(engine.installWorker());
     CHECK(engine.installing().isEmpty());
+}
+
+TEST_CASE("Local engine view model suggests the model for this computer from a probe", "[viewmodel][ai][local][gpu]")
+{
+    using Event = gf::ai::bo::LocalEngineEvent;
+    LocalRig rig;
+    auto& engine = rig.engine;
+    const QString fallback = QString::fromStdString(gf::ai::bl::LocalEngineCatalog::recommendedModel().id);
+    const auto suggestedInList = [&engine]()
+    {
+        QStringList ids;
+        for (const auto& entry : engine.models())
+            if (entry.toMap()[QStringLiteral("suggested")].toBool()) ids << entry.toMap()[QStringLiteral("id")].toString();
+        return ids;
+    };
+    // Nothing probed: no runner, then no worker
+    engine.probeDevice();
+    CHECK(rig.runner.probes == 0);
+    engine.setRunner(&rig.runner);
+    engine.probeDevice();
+    CHECK(rig.runner.probes == 0);
+    CHECK(engine.probedDevice().isEmpty());
+    CHECK(engine.suggestedModelId() == fallback);
+    CHECK(suggestedInList() == QStringList{fallback});
+
+    // A worker before v3 answers no probe: still nothing known
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    engine.probeDevice();
+    REQUIRE(QTest::qWaitFor([&rig]() { return rig.runner.probes == 1; }, 5000));
+    QTest::qWait(50);
+    CHECK(engine.probedDevice().isEmpty());
+
+    // An 8 GB GPU: the 8B in Q4_K_M; the user's choice is not changed
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        rig.runner.probeAnswer = Event{.kind = Event::Kind::Probe, .device = "NVIDIA GeForce RTX 4070 Laptop GPU",
+                                       .gpuFreeBytes = 8'216'182'784ULL, .gpuTotalBytes = 8'585'740'288ULL};
+    }
+    QSignalSpy changed(&engine, &gf::desktop::LocalEngineViewModel::changed);
+    engine.probeDevice();
+    REQUIRE(QTest::qWaitFor([&engine]() { return !engine.probedDevice().isEmpty(); }, 5000));
+    CHECK(engine.probedDevice() == QStringLiteral("NVIDIA GeForce RTX 4070 Laptop GPU"));
+    CHECK(engine.probedFreeBytes() == 8'216'182'784LL);
+    CHECK(engine.suggestedModelId() == QStringLiteral("qwen3-8b-q4_k_m"));
+    CHECK(suggestedInList() == QStringList{QStringLiteral("qwen3-8b-q4_k_m")});
+    CHECK(engine.modelId() == fallback);
+    CHECK_FALSE(changed.isEmpty());
+
+    // Processor only: the default model, without probing again
+    REQUIRE(rig.send.settings.setAiLocalGpu(QStringLiteral("off")));
+    CHECK(engine.suggestedModelId() == fallback);
+    REQUIRE(rig.send.settings.setAiLocalGpu(QStringLiteral("auto")));
+    CHECK(engine.suggestedModelId() == QStringLiteral("qwen3-8b-q4_k_m"));
+
+    // AI off: no probe
+    const int before = rig.runner.probes;
+    rig.send.settings.setAiEnabled(false);
+    engine.probeDevice();
+    QTest::qWait(50);
+    CHECK(rig.runner.probes == before);
 }
 
 TEST_CASE("Check the draft locally: one verdict per statement, a warning for a weak model", "[viewmodel][ai][local][review]")

@@ -260,6 +260,8 @@ ColumnLayout {
 
             readonly property var vm: page.localEngineVm
             readonly property bool busy: vm !== null && vm.installing.length > 0
+            // The suggested model needs the GPU's free memory: probed when the page opens (about 0.2 s)
+            Component.onCompleted: if (vm) vm.probeDevice()
 
             Text {
                 objectName: "aiLocalIntro"
@@ -344,7 +346,7 @@ ColumnLayout {
                 textFormat: Text.PlainText
             }
 
-            // Which model (task 7.9): the 1.7B everywhere, the 4B with a GPU
+            // Which model (task 7.9): the 1.7B everywhere, larger ones with a GPU; the one for this computer in green
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -362,6 +364,9 @@ ColumnLayout {
                         ? localSection.vm.models.map(function (m) { return { value: m.id, label: m.name }; })
                         : []
                     currentValue: localSection.vm ? localSection.vm.modelId : ""
+                    // Only after a probe: without one nothing is known about this computer
+                    suggestedValue: localSection.vm && localSection.vm.probedDevice.length > 0 ? localSection.vm.suggestedModelId : ""
+                    suggestedText: qsTr("Recommended for this computer")
                     onActivated: function (value) { localSection.vm.chooseModel(value); }
                 }
             }
@@ -374,11 +379,18 @@ ColumnLayout {
                     if (!vm) return "";
                     const current = vm.models.find(function (m) { return m.id === vm.modelId; });
                     if (!current) return "";
-                    if (current.recommendedWithGpu)
-                        return qsTr("Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.")
-                            .arg(page.formatBytes(current.gpuMemoryBytes));
-                    return qsTr("Runs on any computer: about a minute per message on the processor, seconds on a GPU. With a GPU, %1 writes better messages.")
-                        .arg(vm.models.filter(function (m) { return m.recommendedWithGpu; }).map(function (m) { return m.name; }).join(", "));
+                    let advice = current.recommendedWithGpu
+                        ? qsTr("Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.")
+                            .arg(page.formatBytes(current.gpuMemoryBytes))
+                        : qsTr("Runs on any computer: about a minute per message on the processor, seconds on a GPU. With a GPU, %1 writes better messages.")
+                            .arg(vm.models.filter(function (m) { return m.recommendedWithGpu; }).map(function (m) { return m.name; }).join(", "));
+                    const suggested = vm.models.find(function (m) { return m.suggested; });
+                    if (vm.probedDevice.length === 0 || !suggested) return advice;
+                    const processorOnly = page.settingsVm && page.settingsVm.aiLocalGpu === "off";
+                    const where = processorOnly ? qsTr("Processor only")
+                        : vm.probedDevice === "cpu" ? qsTr("no GPU found")
+                        : qsTr("%1 with %2 free").arg(vm.probedDevice).arg(page.formatBytes(vm.probedFreeBytes));
+                    return advice + " " + qsTr("Recommended for this computer (%1): %2.").arg(where).arg(suggested.name);
                 }
                 color: page.theme.textSecondary
                 font.pixelSize: page.theme.fontCaption

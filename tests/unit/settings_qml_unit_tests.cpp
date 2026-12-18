@@ -1472,6 +1472,9 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     CHECK(modelControl->isVisible());
     CHECK(modelControl->property("options").toList().size() == 4);
     CHECK(modelControl->property("currentValue").toString() == QStringLiteral("qwen3-1.7b-q8_0"));
+    // No probe answered (no worker of llm-worker-v3 here): nothing is set apart as suggested
+    CHECK(modelControl->property("suggestedValue").toString().isEmpty());
+    CHECK_FALSE(modelAdvice->property("text").toString().contains(QStringLiteral("Recommended for this computer")));
     CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Runs on any computer")));
     CHECK(modelAdvice->property("text").toString().contains(QStringLiteral("Qwen3 4B")));
     CHECK_FALSE(engine.chooseModel(QStringLiteral("qwen3-70b")));

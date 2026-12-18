@@ -10743,7 +10743,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Motore locale</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Generates commit messages on this computer, also in Local only repositories. Nothing is sent anywhere: the model runs in a separate process that GitFlux starts for each request and closes afterwards. It works offline once installed.</source>
         <translation>Genera i messaggi di commit su questo computer, anche nei repository Solo locale. Non si invia nulla: il modello gira in un processo separato che GitFlux avvia per ogni richiesta e chiude subito dopo. Una volta installato funziona anche offline.</translation>
     </message>
@@ -10808,7 +10808,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Modello locale</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+8"/>
+        <source>Recommended for this computer</source>
+        <translation>Consigliato per questo computer</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <source>Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.</source>
         <translation>Scrive messaggi decisamente migliori. Serve una GPU con circa %1 di memoria libera: sul processore una modifica grande richiede diversi minuti.</translation>
     </message>
@@ -10818,7 +10823,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Funziona su qualsiasi computer: circa un minuto per messaggio sul processore, pochi secondi su una GPU. Con una GPU, %1 scrive messaggi migliori.</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+6"/>
+        <source>no GPU found</source>
+        <translation>nessuna GPU trovata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 with %2 free</source>
+        <translation>%1 con %2 liberi</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Recommended for this computer (%1): %2.</source>
+        <translation>Consigliato per questo computer (%1): %2.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>%1 · %2 download · about %3 of memory while it runs · %4</source>
         <translation>%1 · download di %2 · circa %3 di memoria mentre lavora · %4</translation>
     </message>
@@ -10869,7 +10889,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Automatica</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-68"/>
+        <location line="+69"/>
         <source>Processor only</source>
         <translation>Solo processore</translation>
     </message>
@@ -10976,8 +10997,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>URL di base</translation>
     </message>
     <message>
-        <location line="-261"/>
-        <location line="+269"/>
+        <location line="-271"/>
+        <location line="+279"/>
         <location line="+7"/>
         <source>Model</source>
         <translation>Modello</translation>
@@ -14214,7 +14235,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::LocalEngineViewModel</name>
     <message>
-        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+26"/>
+        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+27"/>
         <source>No managed worker is published for this system yet. Choose a gf_llm_worker file.</source>
         <translation>Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker.</translation>
     </message>

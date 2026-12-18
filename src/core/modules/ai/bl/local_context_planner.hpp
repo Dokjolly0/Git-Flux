@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace gf::ai::bl
 {
@@ -61,5 +62,11 @@ namespace gf::ai::bl
 
         [[nodiscard]] static LocalContextPlan plan(const bo::LocalModel& model, bo::LocalGpuMode mode,
                                                    const std::optional<LocalDeviceProbe>& probe);
+
+        /// The model to suggest for this computer: of the models measured better on a GPU, the largest whose plan
+        /// runs on the probed GPU; the default model (`recommended`) on the processor, with Processor only or
+        /// without a probe. `models` must not be empty. Settings shows it; it never replaces the user's choice.
+        [[nodiscard]] static const bo::LocalModel& suggestedModel(const std::vector<bo::LocalModel>& models, bo::LocalGpuMode mode,
+                                                                  const std::optional<LocalDeviceProbe>& probe);
     };
 } // namespace gf::ai::bl
