@@ -250,7 +250,8 @@ jobs:
       - name: SHA256SUMS and the catalog entries
         working-directory: dist
         run: |
-          cat *.sha256 > SHA256SUMS
+          # The Windows job writes its line with CRLF
+          cat *.sha256 | tr -d '\r' > SHA256SUMS
           rm -f *.sha256
           cat SHA256SUMS
           tag="llm-worker-v${WORKER_VERSION}"
