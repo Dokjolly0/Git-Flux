@@ -138,7 +138,7 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
     CHECK(LocalEngineProtocol::commitGrammar(style) == "root ::= subject (\"\\n\\n\" body)?\n"
                                                        "subject ::= [^\\n]{3,72}\n"
                                                        "body ::= line (\"\\n\" line){0,12}\n"
-                                                       "line ::= [^\\n]{0,90}\n");
+                                                       "line ::= [^\\n]{0,600}\n");
     CHECK(LocalEngineProtocol::commitGrammar(CommitStyleProfile{}).starts_with("root ::= subject "));
 
     style.conventionalCommits = 9;
@@ -151,7 +151,7 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
     style.types = {{"feat", 27}, {"ci", 7}, {"bench", 1}, {"build", 2}};
     CHECK(LocalEngineProtocol::commitGrammar(style).find("subject ::= [^\\n]{3,68}") != std::string::npos);
     CHECK(grammar.find("scope ::= \"(\" [a-z0-9_./,-]{1,16} \")\"") != std::string::npos);
-    CHECK(grammar.ends_with("body ::= line (\"\\n\" line){0,12}\nline ::= [^\\n]{0,90}\n"));
+    CHECK(grammar.ends_with("body ::= line (\"\\n\" line){0,12}\nline ::= [^\\n]{0,600}\n"));
 
     style.types.clear();
     CHECK(LocalEngineProtocol::commitGrammar(style).find("\"feat\" | \"fix\"") != std::string::npos);
@@ -225,6 +225,22 @@ namespace
         return input;
     }
 } // namespace
+
+TEST_CASE("Local generation: a single-pass body is wrapped at 72 with its words whole", "[unit][ai][local]")
+{
+    // Task 7.9: at 90 characters the grammar ended this line after "catalog", and the model wrote "catalognow"
+    const LocalFiles files;
+    FakeLocalRunner runner;
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done,
+                                   .text = "feat(ai): pin the v2 worker\n\nThe local engine catalog now uses the llm-worker-v2 release. "
+                                           "The catalog now includes the new packages.\n- Version 2.",
+                                   .code = "stop"};
+    const LocalCommitGenerator generator(runner);
+    const auto proposal = generator.generate(localInput(files), {});
+    REQUIRE(proposal.has_value());
+    CHECK(proposal->body == "The local engine catalog now uses the llm-worker-v2 release. The catalog\n"
+                            "now includes the new packages.\n- Version 2.");
+}
 
 TEST_CASE("Local generation: prompt, grammar and model limits reach the runner", "[unit][ai][local]")
 {

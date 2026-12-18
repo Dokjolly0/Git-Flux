@@ -357,7 +357,7 @@ TEST_CASE("Local generation reads a large change in parts, one after the other, 
     const auto& last = runner.runs.back().request;
     CHECK(last.grammar == CommitDigest::messageGrammar(input.style));
     CHECK(last.grammar.find("[^\\n]") == std::string::npos);
-    CHECK(last.grammar.find("line ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]{0,120}") != std::string::npos);
+    CHECK(last.grammar.find("line ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]{0,600}") != std::string::npos);
     CHECK(last.grammar.find("subject ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]{3,72}") != std::string::npos);
     CHECK(last.contextLimit == input.model.contextTokens + 1024);
     CHECK(last.user.find("- Summary of part 1.") != std::string::npos);

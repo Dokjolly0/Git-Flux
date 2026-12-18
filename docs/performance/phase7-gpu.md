@@ -107,6 +107,7 @@ Misurate solo su GPU: la qualità non dipende dal dispositivo, e sulla GPU ogni 
 - **Corpo troppo lungo.** La grammatica del messaggio letto a parti ammette 6 righe di corpo, come già chiedeva il prompt, e non più 13. Il prompt chiede una frase sotto i 100 caratteri per riga.
 - **Riempimento.** Al limite delle righe l'1.7B, che voleva andare a capo, riempiva la riga di `”””`. Ora il worker chiude la risposta quando il modello vuole una riga in più che la grammatica non ammette, e la risposta è già completa.
 - **Parole spezzate.** Il 4B scrive paragrafi, e al limite di 120 caratteri la grammatica spezzava le parole (`Im` / `plements`). GitFlux ora riunisce le righe tagliate esattamente al limite e va a capo a 72 caratteri tra una parola e l'altra.
+- **Parole incollate.** Nel passaggio unico il limite era di 90 caratteri. Al limite la grammatica accettava la parola senza lo spazio davanti, e il messaggio diventava «The catalognow». Con 200 caratteri succedeva lo stesso: «numberin», «alsobeen». Il 4B scrive un paragrafo per riga: su 9 commit le righe arrivano a 467 caratteri, con al massimo 106 token. Il limite di riga ora è 600 caratteri per entrambi i percorsi. GitFlux va a capo a 72 anche nel passaggio unico.
 
 Risultato sugli stessi 6 commit:
 

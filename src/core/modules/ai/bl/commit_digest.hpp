@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/modules/ai/bl/commit_prompt.hpp"
+#include "core/modules/ai/bl/local_engine_protocol.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/evidence_models.hpp"
 
@@ -63,11 +64,11 @@ namespace gf::ai::bl
         /// long English summaries (3 of 11 parts in the first measure).
         [[nodiscard]] static std::string partGrammar();
 
-        /// LocalEngineProtocol::commitGrammar in Latin script, with body lines up to 120 characters: the message from
-        /// the summaries slipped into a Chinese word in 1 of 5 measured cases, and 90-character lines cut words.
+        /// LocalEngineProtocol::commitGrammar in Latin script, with at most 6 body lines: the message from the
+        /// summaries slipped into a Chinese word in 1 of 5 measured cases.
         [[nodiscard]] static std::string messageGrammar(const bo::CommitStyleProfile& style);
-        /// Body line limit of messageGrammar, in characters.
-        static constexpr std::size_t kMessageLineChars = 120;
+        /// Body line limit of messageGrammar, in characters: the same as the single pass.
+        static constexpr std::size_t kMessageLineChars = LocalEngineProtocol::kBodyLineChars;
 
         /// The answer's body joined where the grammar ended a line at `lineChars` characters, which can be in the
         /// middle of a word, then wrapped at 72 between words (task 7.9). Lines starting with "- " stay items;

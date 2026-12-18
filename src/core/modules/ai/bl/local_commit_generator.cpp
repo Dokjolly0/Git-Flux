@@ -101,7 +101,8 @@ namespace gf::ai::bl
         {
             auto text = runRequest(input, *single, onProgress, stop);
             if (!text) return std::unexpected(text.error());
-            return CommitProposalParser::parse(*text);
+            // The body as the digest's: lines cut by the grammar joined, then wrapped at 72 between words
+            return CommitProposalParser::parse(CommitDigest::reflowBody(*text, LocalEngineProtocol::kBodyLineChars));
         }
 
         std::vector<std::vector<std::string>> summaries;

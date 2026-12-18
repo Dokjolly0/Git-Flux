@@ -242,8 +242,9 @@ namespace gf::ai::bl
 
     std::string LocalEngineProtocol::commitGrammar(const bo::CommitStyleProfile& style)
     {
-        constexpr std::string_view kBody = "body ::= line (\"\\n\" line){0,12}\n"
-                                           "line ::= [^\\n]{0,90}\n";
+        static const std::string kBody = std::format("body ::= line (\"\\n\" line){{0,12}}\n"
+                                                     "line ::= [^\\n]{{0,{}}}\n",
+                                                     kBodyLineChars);
         if (style.sampledCommits == 0 || style.conventionalCommits * 2 <= style.sampledCommits)
         {
             return "root ::= subject (\"\\n\\n\" body)?\n"

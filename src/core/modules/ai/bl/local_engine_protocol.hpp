@@ -40,8 +40,14 @@ namespace gf::ai::bl
         [[nodiscard]] static std::vector<PromptPiece> promptPieces(bo::LocalPromptFormat format, std::string_view system,
                                                                    std::string_view user);
 
+        /// Longest body line of a local commit message (task 7.9). A line the model writes longer than this is ended
+        /// inside a sentence, where the grammar takes "now" when " now" no longer fits: "catalognow" at 90 characters,
+        /// "numberin" at 200. Qwen3 4B writes a paragraph per line, measured up to 467 characters and 106 tokens on
+        /// 9 commits. GitFlux wraps the body at 72 afterwards (CommitDigest::reflowBody).
+        static constexpr std::size_t kBodyLineChars = 600;
+
         /// GBNF that bounds every answer: a subject line, then optionally a blank line and at most 13 body lines
-        /// of 90 characters, so the model always stops (free text copied the diff or repeated lines until the
+        /// of kBodyLineChars, so the model always stops (free text copied the diff or repeated lines until the
         /// token limit in 3 of 21 cases, task 7.5a). For a Conventional Commits history the subject starts with
         /// one of the repository's types and fits in 72 characters with its "type(scope): " prefix.
         [[nodiscard]] static std::string commitGrammar(const bo::CommitStyleProfile& style);

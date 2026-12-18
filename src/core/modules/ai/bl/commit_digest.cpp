@@ -234,12 +234,6 @@ namespace gf::ai::bl
     std::string CommitDigest::messageGrammar(const bo::CommitStyleProfile& style)
     {
         std::string grammar = LocalEngineProtocol::commitGrammar(style);
-        // Body lines up to 120 characters: at 90 the grammar ended lines in the middle of a word
-        constexpr std::string_view kLine = "line ::= [^\\n]{0,90}";
-        if (const auto at = grammar.find(kLine); at != std::string::npos)
-        {
-            grammar.replace(at, kLine.size(), std::format("line ::= [^\\n]{{0,{}}}", kMessageLineChars));
-        }
         // At most 6 body lines, as the prompt asks (task 7.9): with 13 the 4B model filled them and hit the token limit
         constexpr std::string_view kLines = "(\"\\n\" line){0,12}";
         if (const auto at = grammar.find(kLines); at != std::string::npos) grammar.replace(at, kLines.size(), "(\"\\n\" line){0,5}");
