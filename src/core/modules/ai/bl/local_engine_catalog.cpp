@@ -51,9 +51,22 @@ namespace gf::ai::bl
             .protocol = bo::LocalEngineRequest::kProtocol,
             .license = "MIT (llama.cpp b8681)",
             .homepage = "https://github.com/ggml-org/llama.cpp",
-            // Filled from the llm-worker-v1 release of .github/workflows/llm-worker.yml (task 7.5d). Until then no
-            // platform has a managed worker and Settings offer a custom worker path instead.
-            .packages = {},
+            // The llm-worker-v1 release of .github/workflows/llm-worker.yml (task 7.5d), built from commit feec8de.
+            // Settings still accept a custom worker path, for other platforms and for builds of one's own.
+            .packages = {
+                LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::LinuxX64, .archive = plugins::bo::ArchiveKind::TarGz,
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v1/gf_llm_worker-1-linux-x64.tar.gz",
+                                 .bytes = 8324852ULL,
+                                 .sha256 = "53beb60c8fc854234c5e09165958702f882cda836f47ea35dbf7935415f9e2bc"}},
+                LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::WindowsX64, .archive = plugins::bo::ArchiveKind::Zip,
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v1/gf_llm_worker-1-windows-x64.zip",
+                                 .bytes = 7811048ULL,
+                                 .sha256 = "b81856273d8a4a868a7d25049d0eb0af558102f8ea6a9a379a321f1b6f22fabe"}},
+                LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::MacOsArm64, .archive = plugins::bo::ArchiveKind::TarGz,
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v1/gf_llm_worker-1-macos-arm64.tar.gz",
+                                 .bytes = 1476346ULL,
+                                 .sha256 = "ffe36dfa03b9dad5966ad92ca9096d0988238c9e4bbba5f8197783239d6d3a4b"}},
+            },
         };
 
         const std::vector<LocalModel> kModels{

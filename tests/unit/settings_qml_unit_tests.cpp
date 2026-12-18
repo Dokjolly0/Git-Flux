@@ -444,14 +444,21 @@ TEST_CASE("AI messages already on screen follow a language change", "[unit][sett
     auto& provider = fx.bootstrap.aiProviderViewModel();
     auto& preview = fx.bootstrap.aiEvidenceViewModel();
 
-    // One message per view model, produced in English: no worker is published yet, a key removal, a refused preview
-    REQUIRE_FALSE(engine.installWorker());
+    // One message per view model, produced in English: a model download that cannot write its folder (offline: it
+    // fails before any request), a key removal, a refused preview. The bootstrap's AI root for ":memory:" is this one.
+    const std::filesystem::path partial = std::filesystem::temp_directory_path() / "git-flux-ai-test" / "models" / ".partial";
+    std::filesystem::remove_all(partial);
+    std::filesystem::create_directories(partial.parent_path());
+    std::ofstream(partial) << "not a folder";
+    REQUIRE(engine.installModel());
+    REQUIRE(QTest::qWaitFor([&engine] { return engine.installing().isEmpty(); }, 5000));
+    std::filesystem::remove(partial);
     provider.removeKey();
     REQUIRE_FALSE(preview.open({}, QStringLiteral("repo")));
     const QString engineEn = engine.error();
     const QString providerEn = provider.statusText();
     const QString previewEn = preview.errorMessage();
-    CHECK(engineEn == QStringLiteral("No managed worker is published for this system yet. Choose a gf_llm_worker file."));
+    CHECK(engineEn == QStringLiteral("The file cannot be written to disk."));
     REQUIRE_FALSE(providerEn.isEmpty());
     CHECK(previewEn == QStringLiteral("AI assistance is turned off for this repository."));
 
@@ -471,7 +478,7 @@ TEST_CASE("AI messages already on screen follow a language change", "[unit][sett
     CHECK(providerChanged.count() >= 1);
     CHECK(previewChanged.count() >= 1);
     CHECK(engine.error() ==
-          QStringLiteral("Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker."));
+          QStringLiteral("Non è possibile scrivere il file su disco."));
     CHECK(provider.statusText() != providerEn);
     CHECK_FALSE(provider.statusText().isEmpty());
     CHECK(preview.errorMessage() == QStringLiteral("L'assistenza AI è disattivata per questo repository."));

@@ -3,8 +3,9 @@
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
 > Implementazione completata per tutti i task, da 7.1 a 7b.4 (vedi gli stati in [Sequenza di realizzazione](#7-sequenza-di-realizzazione)).
-> Restano aperti la release `llm-worker-v1` con le voci del catalogo, la firma e la notarizzazione (7.5d), le misure su
-> Windows e macOS (7.6) e la qualità di 7b.2–7b.4 con i provider esterni.
+> La release [`llm-worker-v1`](https://github.com/Dokjolly0/Git-Flux/releases/tag/llm-worker-v1) è pubblicata e
+> fissata nel catalogo per linux-x64, windows-x64 e macos-arm64. Restano aperti la firma e la notarizzazione (7.5d), le
+> misure su Windows e macOS (7.6) e la qualità di 7b.2–7b.4 con i provider esterni.
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
 
@@ -588,8 +589,8 @@ di 7.4a sul worker.
 
 - **Catalogo.** `LocalEngineCatalog` è compilato nell'app. Il modello proposto è **Qwen3 1.7B Q8_0** dal
   repository `Qwen/Qwen3-1.7B-GGUF` alla revisione `90862c4b…`, 1.834.426.016 byte, SHA-256 `061b54da…`, licenza
-  Apache-2.0. L'URL nomina la revisione, mai `main`. Il worker è dichiarato per versione (`1`) e protocollo; i
-  pacchetti per piattaforma restano vuoti finché il workflow di 7.5d non pubblica `llm-worker-v1`.
+  Apache-2.0. L'URL nomina la revisione, mai `main`. Il worker è dichiarato per versione (`1`) e protocollo, con
+  un pacchetto per linux-x64, windows-x64 e macos-arm64 dalla release `llm-worker-v1` (URL, byte e SHA-256).
 - **Host ammessi.** Pesi: `huggingface.co` e il suo CDN `*.hf.co`, dove il download viene reindirizzato. Worker:
   `github.com` e i domini dei file delle release. Solo HTTPS sulla porta 443, niente credenziali nell'URL, al
   massimo 5 redirect e ognuno ricontrollato. I limiti dei plugin restano invariati.
@@ -618,8 +619,8 @@ pacchetti con cartelle, link o senza worker, sostituzione e rimozione delle vers
 - **Impostazioni → AI → Motore locale.** Stato del motore e del modello letto dal disco, con nome,
   dimensione del download, memoria di picco e licenza. **Scarica modello** mostra l'avanzamento in byte, poi la
   verifica, e si può annullare; un download interrotto resta come parziale e il pulsante diventa **Riprendi
-  download**. **Installa motore** compare solo quando il catalogo ha un pacchetto per la piattaforma, quindi da
-  7.5d. Fino ad allora, e per chi compila da sé, **Scegli file...** accetta un `gf_llm_worker` locale: percorso
+  download**. **Installa motore** compare solo quando il catalogo ha un pacchetto per la piattaforma: linux-x64,
+  windows-x64 e macos-arm64 da `llm-worker-v1`. Sulle altre piattaforme, e per chi compila da sé, **Scegli file...** accetta un `gf_llm_worker` locale: percorso
   assoluto di un file regolare ed eseguibile, salvato in `ai.local.worker_path`. **Usa quello gestito** torna al
   worker installato. Il modello scelto è in `ai.local.model`; vuoto significa il modello raccomandato.
   Spegnere l'AI ferma un download in corso (il parziale resta) e, con l'AI spenta, non se ne avvia nessuno.
@@ -682,8 +683,11 @@ motore, generazione in **Solo locale**, avanzamento, annullamento, cambio di rep
   Fedora e Arch con un `.gguf` vuoto: la risposta "The model could not be loaded." prova che librerie, runtime e
   una variante CPU si caricano. Il nuovo caso `empty_model` fa lo stesso in CTest.
 - **Pubblicazione.** Il job di release scrive `SHA256SUMS` e, nel riepilogo del run, le voci `LocalWorkerPackage`
-  da copiare in `LocalEngineCatalog`. Il catalogo resta vuoto finché non esiste la release `llm-worker-v1`:
-  dimensione e SHA-256 si conoscono solo dopo la build.
+  da copiare in `LocalEngineCatalog`: dimensione e SHA-256 si conoscono solo dopo la build. La prima release,
+  `llm-worker-v1`, è uscita dal commit `feec8de` dopo sei giri del workflow sulla PR, che hanno corretto clang 19 su
+  Linux (`std::expected`), la scansione dei moduli C++, macOS 13.3 (`std::format` sui decimali), Visual Studio 2022 su
+  windows-2022 (il clang 22 di windows-2025 non finiva mai la variante AMX di ggml) e il CRLF del checksum Windows.
+  Un test unitario controlla che il catalogo abbia un pacchetto valido per ognuna delle tre piattaforme.
 - **Firma.** Non ancora, come l'applicazione: mancano i certificati Authenticode e Developer ID. GitFlux scarica
   con Qt, quindi i file non hanno l'attributo di quarantena né il Mark of the Web, e il controllo resta lo SHA-256
   del catalogo. Su macOS arm64 il linker firma il binario ad-hoc, condizione necessaria per avviarlo.

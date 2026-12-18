@@ -34,6 +34,32 @@ TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][lo
     for (const auto& package : worker.packages) CHECK(LocalEngineCatalog::isValid(package));
 }
 
+TEST_CASE("The local catalog pins the llm-worker-v1 packages for the three release platforms", "[unit][ai][local]")
+{
+    using gf::plugins::bo::PlatformTarget;
+    const auto& worker = LocalEngineCatalog::worker();
+    CHECK(worker.version == "1");
+    CHECK(worker.packages.size() == 3);
+
+    std::set<PlatformTarget> platforms;
+    for (const auto& package : worker.packages) CHECK(platforms.insert(package.platform).second);
+
+    const std::string release = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v" + worker.version + "/";
+    for (const auto& [platform, name] : {std::pair{PlatformTarget::LinuxX64, "linux-x64.tar.gz"},
+                                        std::pair{PlatformTarget::WindowsX64, "windows-x64.zip"},
+                                        std::pair{PlatformTarget::MacOsArm64, "macos-arm64.tar.gz"}})
+    {
+        INFO(name);
+        const auto package = LocalEngineCatalog::workerFor(platform);
+        REQUIRE(package.has_value());
+        CHECK(package->artifact.url == release + "gf_llm_worker-" + worker.version + "-" + name);
+        CHECK(package->artifact.bytes > 1'000'000ULL);
+        CHECK(package->archive == (platform == PlatformTarget::WindowsX64 ? gf::plugins::bo::ArchiveKind::Zip
+                                                                            : gf::plugins::bo::ArchiveKind::TarGz));
+    }
+    CHECK_FALSE(LocalEngineCatalog::workerFor(PlatformTarget::Unsupported).has_value());
+}
+
 TEST_CASE("Only official HTTPS hosts are allowed for the local engine", "[unit][ai][local]")
 {
     CHECK(LocalEngineCatalog::isAllowedModelUrl("https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/abc/x.gguf"));

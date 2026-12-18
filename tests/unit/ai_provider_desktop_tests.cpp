@@ -706,7 +706,7 @@ TEST_CASE("Local engine view model reports worker and model from disk", "[viewmo
     CHECK_FALSE(engine.ready());
     CHECK_FALSE(engine.setup().has_value());
 
-    // No worker is published yet (task 7.5d): installing says so and downloads nothing
+    // A platform without a published worker (task 7.5d): installing says so and downloads nothing
     if (!engine.managedWorkerAvailable())
     {
         CHECK_FALSE(engine.installWorker());
