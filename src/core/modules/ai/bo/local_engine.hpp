@@ -56,6 +56,9 @@ namespace gf::ai::bo
         std::uint32_t seed = 0;
         /// Absent in the JSON means Auto; a worker without GPU support ignores the field.
         LocalGpuMode gpu = LocalGpuMode::Auto;
+        /// Only tell the GPU the model would run on and its free memory, without a model or a prompt (task 7.9).
+        /// The answer is one Probe event. A worker before llm-worker-v3 answers bad_request.
+        bool probe = false;
     };
 
     /// Settings of the managed local engine (task 7.5c).
@@ -79,7 +82,8 @@ namespace gf::ai::bo
             Loaded,   // model loaded, prompt tokenized: promptTokens, contextTokens, loadMs
             Progress, // prompt reading: processed of promptTokens
             Done,     // text, finish ("stop" or "length"), token counts and times
-            Error     // code and message
+            Error,    // code and message
+            Probe     // answer to a probe: device ("cpu" without a usable GPU), gpuFreeBytes, gpuTotalBytes
         };
 
         Kind kind = Kind::Error;
@@ -96,6 +100,10 @@ namespace gf::ai::bo
         /// Error: short English text for logs and the user; never prompt content.
         std::string message{};
         /// Loaded and Done: the GPU the model runs on, or "cpu". Empty from a worker that does not say.
+        /// Probe: the GPU a model would run on, or "cpu".
         std::string device{};
+        /// Probe: free and total memory of that GPU, 0 for "cpu".
+        std::uint64_t gpuFreeBytes = 0;
+        std::uint64_t gpuTotalBytes = 0;
     };
 } // namespace gf::ai::bo

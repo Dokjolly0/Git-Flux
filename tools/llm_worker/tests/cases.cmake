@@ -11,5 +11,8 @@ gf_worker_test(commit_grammar
 # Task 7.9: without a GPU, "on" fails clearly and "auto" answers on the processor
 gf_worker_test(no_gpu_on "^{\"event\":\"error\",\"code\":\"gpu\"" 1)
 gf_worker_test(no_gpu_auto "\"event\":\"done\"[^\n]*\"device\":\"cpu\"" 0)
+# Task 7.9: a probe names the GPU and its memory, or "cpu", without a model; without a GPU always "cpu"
+gf_worker_test(probe "^{\"event\":\"probe\",\"device\":\"[^\"]+\",\"gpu_free_bytes\":[0-9]+,\"gpu_total_bytes\":[0-9]+}\n$" 0)
+gf_worker_test(no_gpu_probe "^{\"event\":\"probe\",\"device\":\"cpu\",\"gpu_free_bytes\":0,\"gpu_total_bytes\":0}\n$" 0)
 # An empty .gguf: the CPU backends are loaded (else "No CPU backend fits this processor."), then the model fails
 gf_worker_test(empty_model "^{\"event\":\"error\",\"code\":\"model_load\",\"message\":\"The model could not be loaded.\"}\n$" 1)

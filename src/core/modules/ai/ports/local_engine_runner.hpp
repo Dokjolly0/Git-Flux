@@ -23,8 +23,8 @@ namespace gf::ai::ports
     using LocalEngineProgress = std::function<void(const bo::LocalEngineEvent&)>;
 
     /// Starts gf_llm_worker for one request (task 7.5c): request on its stdin, events from its stdout, process
-    /// ended on completion, cancellation or timeout. Returns the "done" event; a worker error, a crash or an
-    /// unreadable line becomes a ProviderError.
+    /// ended on completion, cancellation or timeout. Returns the "done" event, or the "probe" event for a probe;
+    /// a worker error, a crash or an unreadable line becomes a ProviderError.
     class ILocalEngineRunner
     {
     public:

@@ -31,10 +31,17 @@ request per process. It is not part of the desktop build: GitFlux downloads it o
   the most free memory, if the model file, the KV cache of `context_limit` and a margin fit; otherwise, or if the GPU
   refuses the model or the context, the processor. `on` fails with `gpu` instead. `off` keeps every tensor and
   operation on the processor. `device` in `loaded` and `done` names the GPU, or `cpu`.
+- **Probe** (from `llm-worker-v3`): `{"protocol":1,"format":"qwen3_no_think","probe":true,"gpu":"auto"}` loads no
+  model and answers in about 0.2 s with the GPU a model would run on and its memory:
+  `{"event":"probe","device":"NVIDIA GeForce RTX 4070 Laptop GPU","gpu_free_bytes":8216182784,"gpu_total_bytes":8585740288}`,
+  or `"device":"cpu"` with zeros. GitFlux sizes the evidence from it. The memory rule is
+  `LocalEngineProtocol::gpuBytesNeeded`, shared by both, so the worker accepts the context GitFlux plans.
 - **Prompt:** Qwen3's chat template with thinking off (an empty `<think>` block). Template markers are tokenized
   as special tokens; system text and repository data never are, so a diff containing `<|im_end|>` stays text.
 - **Sampling:** grammar first (GBNF), then top-k 40, top-p 0.95, min-p 0.05 and the temperature, as llama-server
-  measured in task 7.4a; temperature 0 is greedy.
+  measured in task 7.4a; temperature 0 is greedy. When the grammar refuses a word that starts with a space, is
+  plain ASCII and no longer fits on the line, the line ends there (from `llm-worker-v3`): before, the grammar took
+  the word without its space ("catalognow").
 - **CPU variants:** the release build (`GF_LLM_CPU_VARIANTS=ON`) ships `libggml-cpu-*` modules next to the worker
   and loads the best one for the processor, from that folder only. `GGML_BACKEND_PATH`, which names any library
   to load, is removed at start.

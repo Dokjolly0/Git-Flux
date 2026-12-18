@@ -409,3 +409,31 @@ TEST_CASE("Local generation on the GPU: a failed run is repeated on the processo
     REQUIRE(generator.generate(input).has_value());
     CHECK(runner.modes == std::vector{LocalGpuMode::Auto, LocalGpuMode::Off, LocalGpuMode::Auto, LocalGpuMode::Off});
 }
+
+TEST_CASE("Local engine probe: request and answer round-trip, nothing else is read", "[unit][ai][local][gpu]")
+{
+    LocalEngineRequest request;
+    request.probe = true;
+    request.modelPath = "/never/sent.gguf";
+    request.user = "never sent";
+    const std::string line = LocalEngineProtocol::encodeRequest(request);
+    CHECK(line == "{\"protocol\":1,\"format\":\"qwen3_no_think\",\"probe\":true,\"gpu\":\"auto\"}\n");
+    const auto decoded = LocalEngineProtocol::decodeRequest(line);
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->probe);
+    CHECK(decoded->modelPath.empty());
+    CHECK(LocalEngineProtocol::decodeRequest(R"({"protocol":1,"format":"qwen3_no_think","probe":true,"gpu":"off"})")->gpu == LocalGpuMode::Off);
+    CHECK_FALSE(LocalEngineProtocol::decodeRequest(R"({"protocol":1,"format":"qwen3_no_think","probe":"yes"})").has_value());
+    CHECK_FALSE(LocalEngineProtocol::decodeRequest(R"({"protocol":1,"format":"qwen3_no_think","probe":false})").has_value()); // no model
+
+    const LocalEngineEvent answer{.kind = LocalEngineEvent::Kind::Probe, .device = "NVIDIA GeForce RTX 4090",
+                                  .gpuFreeBytes = 24'000'000'000ULL, .gpuTotalBytes = 25'757'220'864ULL};
+    const auto event = LocalEngineProtocol::decodeEvent(LocalEngineProtocol::encodeEvent(answer));
+    REQUIRE(event.has_value());
+    CHECK(event->kind == LocalEngineEvent::Kind::Probe);
+    CHECK(event->device == "NVIDIA GeForce RTX 4090");
+    CHECK(event->gpuFreeBytes == 24'000'000'000ULL);
+    CHECK(event->gpuTotalBytes == 25'757'220'864ULL);
+    CHECK(LocalEngineProtocol::encodeEvent(LocalEngineEvent{.kind = LocalEngineEvent::Kind::Probe})
+          == "{\"event\":\"probe\",\"device\":\"cpu\",\"gpu_free_bytes\":0,\"gpu_total_bytes\":0}\n");
+}

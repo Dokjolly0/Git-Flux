@@ -52,6 +52,7 @@ namespace gf::ai::bl
             case LocalEngineEvent::Kind::Loaded: return "loaded";
             case LocalEngineEvent::Kind::Progress: return "progress";
             case LocalEngineEvent::Kind::Done: return "done";
+            case LocalEngineEvent::Kind::Probe: return "probe";
             case LocalEngineEvent::Kind::Error: break;
             }
             return "error";
@@ -68,6 +69,14 @@ namespace gf::ai::bl
     {
         std::string out = "{";
         number(out, "protocol", LocalEngineRequest::kProtocol);
+        if (request.probe)
+        {
+            field(out, "format", "qwen3_no_think");
+            out += ",\"probe\":true";
+            field(out, "gpu", bo::gpuModeId(request.gpu));
+            out += "}\n";
+            return out;
+        }
         field(out, "model", request.modelPath);
         field(out, "format", "qwen3_no_think");
         field(out, "system", request.system);
@@ -95,6 +104,20 @@ namespace gf::ai::bl
         if (root->stringAt("format") != "qwen3_no_think") return std::unexpected("Unsupported prompt format.");
 
         LocalEngineRequest request;
+        if (const JsonValue* probe = root->find("probe"); probe != nullptr)
+        {
+            if (probe->type != JsonValue::Type::Bool) return std::unexpected("probe must be true or false.");
+            request.probe = probe->boolean;
+        }
+        if (const JsonValue* gpu = root->find("gpu"); gpu != nullptr)
+        {
+            const std::string_view mode = gpu->isString() ? std::string_view(gpu->text) : std::string_view{};
+            if (mode == "auto") request.gpu = bo::LocalGpuMode::Auto;
+            else if (mode == "off") request.gpu = bo::LocalGpuMode::Off;
+            else if (mode == "on") request.gpu = bo::LocalGpuMode::On;
+            else return std::unexpected("gpu must be auto, off or on.");
+        }
+        if (request.probe) return request; // nothing else is read
         request.modelPath = root->stringAt("model");
         request.system = root->stringAt("system");
         request.user = root->stringAt("user");
@@ -126,14 +149,6 @@ namespace gf::ai::bl
                 return std::unexpected("temperature must be between 0 and 2.");
             }
             request.temperature = temperature->number;
-        }
-        if (const JsonValue* gpu = root->find("gpu"); gpu != nullptr)
-        {
-            const std::string_view mode = gpu->isString() ? std::string_view(gpu->text) : std::string_view{};
-            if (mode == "auto") request.gpu = bo::LocalGpuMode::Auto;
-            else if (mode == "off") request.gpu = bo::LocalGpuMode::Off;
-            else if (mode == "on") request.gpu = bo::LocalGpuMode::On;
-            else return std::unexpected("gpu must be auto, off or on.");
         }
         return request;
     }
@@ -167,6 +182,11 @@ namespace gf::ai::bl
             field(out, "code", event.code);
             field(out, "message", event.message);
             break;
+        case LocalEngineEvent::Kind::Probe:
+            field(out, "device", event.device.empty() ? std::string_view("cpu") : std::string_view(event.device));
+            number(out, "gpu_free_bytes", event.gpuFreeBytes);
+            number(out, "gpu_total_bytes", event.gpuTotalBytes);
+            break;
         }
         out += "}\n";
         return out;
@@ -183,13 +203,15 @@ namespace gf::ai::bl
         else if (kind == "progress") event.kind = LocalEngineEvent::Kind::Progress;
         else if (kind == "done") event.kind = LocalEngineEvent::Kind::Done;
         else if (kind == "error") event.kind = LocalEngineEvent::Kind::Error;
+        else if (kind == "probe") event.kind = LocalEngineEvent::Kind::Probe;
         else return std::unexpected("The worker wrote an unknown event.");
 
         std::uint64_t prompt = 0, context = 0, processed = 0, completion = 0;
         if (!readCount(*root, "prompt_tokens", prompt) || !readCount(*root, "context_tokens", context)
             || !readCount(*root, "processed", processed) || !readCount(*root, "completion_tokens", completion)
             || !readCount(*root, "load_ms", event.loadMs) || !readCount(*root, "prompt_ms", event.promptMs)
-            || !readCount(*root, "generation_ms", event.generationMs))
+            || !readCount(*root, "generation_ms", event.generationMs) || !readCount(*root, "gpu_free_bytes", event.gpuFreeBytes)
+            || !readCount(*root, "gpu_total_bytes", event.gpuTotalBytes))
         {
             return std::unexpected("The worker wrote an invalid number.");
         }

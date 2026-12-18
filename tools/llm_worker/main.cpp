@@ -156,14 +156,6 @@ namespace
         return best;
     }
 
-    /// Memory the model needs on the GPU: the weights, the KV cache of the largest context the request allows
-    /// (Qwen3 4B: 144 KiB a token in f16; 1.7B: 112 KiB) and room for the compute buffers.
-    std::size_t gpuBytesNeeded(const std::uintmax_t modelBytes, const std::size_t contextLimit)
-    {
-        constexpr std::size_t kKvBytesPerToken = 160 * 1024;
-        constexpr std::size_t kHeadroom = 768ULL * 1024 * 1024;
-        return static_cast<std::size_t>(modelBytes) + contextLimit * kKvBytesPerToken + kHeadroom;
-    }
 
     /// Printable ASCII, at most 128 characters: the protocol's rule for a device name.
     std::string deviceName(ggml_backend_dev_t device)
@@ -184,12 +176,6 @@ namespace
     int run(const LocalEngineRequest& request, const std::filesystem::path& executableDir)
     {
         std::error_code ec;
-        const std::filesystem::path modelPath = gf::core::utf8ToPath(request.modelPath);
-        if (modelPath.extension() != ".gguf" || !std::filesystem::is_regular_file(modelPath, ec))
-        {
-            return fail("model_load", "The model file is missing or is not a .gguf file.");
-        }
-
 #if defined(GF_LLM_BACKEND_DL)
         // CPU variants (AVX2, AVX-512...) ship next to the worker; ggml loads the best one for this processor.
         // Only that folder is searched: GGML_BACKEND_PATH, which names any library to load, is removed in main.
@@ -204,6 +190,28 @@ namespace
 #else
         (void)executableDir;
 #endif
+        if (request.probe)
+        {
+            // The GPU a model would run on and its free memory (task 7.9): GitFlux sizes the evidence from it
+            ggml_backend_dev_t gpu = request.gpu == LocalGpuMode::Off ? nullptr : pickGpu();
+            LocalEngineEvent answer{.kind = LocalEngineEvent::Kind::Probe, .device = "cpu"};
+            if (gpu != nullptr)
+            {
+                std::size_t free = 0;
+                std::size_t total = 0;
+                ggml_backend_dev_memory(gpu, &free, &total);
+                answer.device = deviceName(gpu);
+                answer.gpuFreeBytes = free;
+                answer.gpuTotalBytes = total;
+            }
+            emit(answer);
+            return 0;
+        }
+        const std::filesystem::path modelPath = gf::core::utf8ToPath(request.modelPath);
+        if (modelPath.extension() != ".gguf" || !std::filesystem::is_regular_file(modelPath, ec))
+        {
+            return fail("model_load", "The model file is missing or is not a .gguf file.");
+        }
         llama_backend_init();
         const auto loadStart = Clock::now();
 
@@ -215,7 +223,7 @@ namespace
             std::size_t free = 0;
             std::size_t total = 0;
             ggml_backend_dev_memory(gpu, &free, &total);
-            if (free < gpuBytesNeeded(std::filesystem::file_size(modelPath, ec), request.contextLimit)) gpu = nullptr;
+            if (free < LocalEngineProtocol::gpuBytesNeeded(std::filesystem::file_size(modelPath, ec), request.contextLimit)) gpu = nullptr;
         }
         if (request.gpu == LocalGpuMode::On && gpu == nullptr)
         {
@@ -326,6 +334,9 @@ namespace
         std::vector<llama_token_data> candidates(vocabularySize);
         // The end of the answer: Qwen3 closes its turn with <|im_end|>, the end-of-turn token
         const llama_token endOfTurn = llama_vocab_eot(vocab) != LLAMA_TOKEN_NULL ? llama_vocab_eot(vocab) : llama_vocab_eos(vocab);
+        // A line ends between two words at its length limit (task 7.9): " now" no longer fitting, the grammar
+        // took "now" and the message read "catalognow"
+        const auto newLine = tokenize(vocab, "\n", false);
         const auto grammarAllows = [&](const llama_token candidate)
         {
             llama_token_data single{candidate, 1.0F, 0.0F};
@@ -357,6 +368,17 @@ namespace
                     {
                         llama_sampler_accept(chain.get(), endOfTurn);
                         return endOfTurn;
+                    }
+                    // A word that no longer fits on the line, while a new line is allowed: the line ends before it.
+                    // Only for length: every commit grammar accepts printable ASCII anywhere in a line, so such a
+                    // word is refused for its length; one refused for its characters is filtered as usual.
+                    const std::string text = piece(vocab, token);
+                    const bool ascii = std::ranges::all_of(text, [](const char c) { return c >= 0x20 && c < 0x7f; });
+                    if (text.size() > 1 && text.front() == ' ' && ascii && newLine.size() == 1 && grammarAllows(newLine.front()))
+                    {
+                        llama_sampler_accept(grammar.get(), newLine.front());
+                        llama_sampler_accept(chain.get(), newLine.front());
+                        return newLine.front();
                     }
                     all = fill();
                     llama_sampler_apply(grammar.get(), &all);

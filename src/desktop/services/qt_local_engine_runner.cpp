@@ -113,7 +113,8 @@ namespace gf::desktop::services
                     stopProcess(process);
                     return fail(Kind::MalformedResponse, "local engine");
                 }
-                if (event->kind == LocalEngineEvent::Kind::Done || event->kind == LocalEngineEvent::Kind::Error)
+                if (event->kind == LocalEngineEvent::Kind::Done || event->kind == LocalEngineEvent::Kind::Error
+                    || event->kind == LocalEngineEvent::Kind::Probe)
                 {
                     last = std::move(*event);
                     break;

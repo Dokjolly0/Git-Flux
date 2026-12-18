@@ -3,6 +3,7 @@
 #include "core/modules/ai/bo/commit_style.hpp"
 #include "core/modules/ai/bo/local_engine.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -39,6 +40,16 @@ namespace gf::ai::bl
 
         [[nodiscard]] static std::vector<PromptPiece> promptPieces(bo::LocalPromptFormat format, std::string_view system,
                                                                    std::string_view user);
+
+        /// Memory the worker requires on a GPU before it loads a model there (task 7.9): the weights, a KV cache of
+        /// `contextTokens` at 160 KiB a token (Qwen3 4B and 8B use 144 KiB in f16, 1.7B 112 KiB) and 768 MiB for
+        /// the compute buffers. GitFlux sizes the context with the same rule, so the worker accepts what it sends.
+        [[nodiscard]] static constexpr std::uint64_t gpuBytesNeeded(const std::uint64_t modelBytes, const std::uint64_t contextTokens)
+        {
+            return modelBytes + contextTokens * kGpuBytesPerToken + kGpuHeadroomBytes;
+        }
+        static constexpr std::uint64_t kGpuBytesPerToken = 160ULL * 1024;
+        static constexpr std::uint64_t kGpuHeadroomBytes = 768ULL * 1024 * 1024;
 
         /// Longest body line of a local commit message (task 7.9). A line the model writes longer than this is ended
         /// inside a sentence, where the grammar takes "now" when " now" no longer fits: "catalognow" at 90 characters,
