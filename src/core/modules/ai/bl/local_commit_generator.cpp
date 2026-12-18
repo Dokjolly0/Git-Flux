@@ -148,7 +148,7 @@ namespace gf::ai::bl
         request.contextLimit = input.model.contextTokens + 1024;
         auto text = runRequest(input, std::move(request), onProgress, stop);
         if (!text) return std::unexpected(text.error());
-        return CommitProposalParser::parse(*text);
+        return CommitProposalParser::parse(CommitDigest::reflowBody(*text, CommitDigest::kMessageLineChars));
     }
 
     std::expected<bo::DraftReview, bo::ProviderError> LocalCommitGenerator::review(const LocalGenerationInput& input,

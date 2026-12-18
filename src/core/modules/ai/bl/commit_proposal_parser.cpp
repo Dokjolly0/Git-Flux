@@ -84,6 +84,18 @@ namespace gf::ai::bl
 
         bo::CommitProposal proposal;
         proposal.subject = std::string(subject);
+        // A placeholder copied from the instructions is no scope: "docs(scope): x" becomes "docs: x" (task 7.9)
+        for (const std::string_view placeholder : {"(scope)", "(area)", "(module)", "(component)"})
+        {
+            const auto at = proposal.subject.find(placeholder);
+            const auto colon = proposal.subject.find(':');
+            if (at != std::string::npos && at > 0 && colon != std::string::npos && at + placeholder.size() <= colon
+                && std::ranges::all_of(proposal.subject.substr(0, at), [](const char c) { return std::islower(static_cast<unsigned char>(c)) != 0; }))
+            {
+                proposal.subject.erase(at, placeholder.size());
+                break;
+            }
+        }
         bool blank = true; // drop the blank lines between subject and body
         for (std::size_t i = first + 1; i < lines.size(); ++i)
         {

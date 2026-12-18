@@ -66,6 +66,13 @@ namespace gf::ai::bl
         /// LocalEngineProtocol::commitGrammar in Latin script, with body lines up to 120 characters: the message from
         /// the summaries slipped into a Chinese word in 1 of 5 measured cases, and 90-character lines cut words.
         [[nodiscard]] static std::string messageGrammar(const bo::CommitStyleProfile& style);
+        /// Body line limit of messageGrammar, in characters.
+        static constexpr std::size_t kMessageLineChars = 120;
+
+        /// The answer's body joined where the grammar ended a line at `lineChars` characters, which can be in the
+        /// middle of a word, then wrapped at 72 between words (task 7.9). Lines starting with "- " stay items;
+        /// the subject is left as it is.
+        [[nodiscard]] static std::string reflowBody(std::string_view answer, std::size_t lineChars);
 
         /// The summary lines of a part's answer. A line naming a staged file that is not in the part is dropped:
         /// the model wrote about something it did not read.

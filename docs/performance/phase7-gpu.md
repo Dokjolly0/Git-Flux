@@ -17,17 +17,17 @@ Il 4B su GPU legge un commit grande in 22–33 secondi; sul processore ci mette 
 
 **La GPU cambia la velocità, non la qualità.**
 - Con l'1.7B restano i difetti del [task 7.8](phase7-digest.md): il titolo ripetuto in ogni riga del corpo, file elencati invece del comportamento.
-- Il 4B scrive corpi molto migliori: 2 messaggi buoni su 6 e altri 2 descrittivi ma troppo lunghi. Ha però difetti da correggere prima di consigliarlo:
-  - scrive `docs(scope):` alla lettera;
-  - un corpo arriva al limite di 384 token;
-  - sceglie il tipo `chore` dove non serve.
+- Il 4B scrive corpi molto migliori: 2 messaggi buoni su 6, che diventano 4 su 6 dopo le [correzioni del prompt](#correzioni-del-prompt). Prima delle correzioni:
+  - scriveva `docs(scope):` alla lettera;
+  - un corpo arrivava al limite di 384 token;
+  - sceglieva il tipo `chore` dove non serviva.
 
 **Decisione.**
 - **Backend.** Vulkan su Linux e Windows, Metal sul Mac, CUDA mai.
 - **Modulo.** Il backend Vulkan è un modulo del pacchetto accanto alle varianti del processore. Senza driver Vulkan il modulo non si carica e resta il processore.
 - **Scelta della GPU.** Automatica: una GPU dedicata se ha la memoria per il modello, altrimenti il processore.
 - **Ripiego.** Se un'esecuzione sulla GPU fallisce, GitFlux la ripete una volta sul processore e la sessione resta sul processore.
-- **Il 4B nel catalogo** si decide dopo le correzioni del prompt.
+- **Il 4B nel catalogo,** dopo le correzioni del prompt.
 
 ## Impianto
 
@@ -99,6 +99,24 @@ I difetti del 4B dipendono dal prompt e dalla grammatica, non dal dispositivo. D
 - **Corpo troppo lungo.** Serve un limite di righe più stretto nel passaggio finale, in modo che la risposta stia nei 384 token.
 - **Tipo `chore`.** Va proposto solo quando la storia del repository lo usa per modifiche simili.
 
+## Correzioni del prompt
+
+Misurate solo su GPU: la qualità non dipende dal dispositivo, e sulla GPU ogni commit richiede pochi secondi. Per ogni difetto, la correzione:
+- **Scope letterale.** L'istruzione ora chiede «one short word for the area the changed paths belong to, such as the folder they share. Write that word, never the word "scope"». Come rete di sicurezza, GitFlux toglie dal titolo uno scope segnaposto (`scope`, `area`, `module`, `component`): `docs(scope): x` diventa `docs: x`.
+- **Tipo.** Il prompt spiega come scegliere: `feat` per un comportamento nuovo, `fix` per un comportamento esistente sbagliato (anche una schermata che mostrava la cosa sbagliata), e gli altri tipi solo quando la modifica non è altro. Il titolo dice cosa cambia per chi usa il codice o l'app, mai quale file è cambiato.
+- **Corpo troppo lungo.** La grammatica del messaggio letto a parti ammette 6 righe di corpo, come già chiedeva il prompt, e non più 13. Il prompt chiede una frase sotto i 100 caratteri per riga.
+- **Riempimento.** Al limite delle righe l'1.7B, che voleva andare a capo, riempiva la riga di `”””`. Ora il worker chiude la risposta quando il modello vuole una riga in più che la grammatica non ammette, e la risposta è già completa.
+- **Parole spezzate.** Il 4B scrive paragrafi, e al limite di 120 caratteri la grammatica spezzava le parole (`Im` / `plements`). GitFlux ora riunisce le righe tagliate esattamente al limite e va a capo a 72 caratteri tra una parola e l'altra.
+
+Risultato sugli stessi 6 commit:
+
+| | Prima | Dopo |
+|:--|:--|:--|
+| 4B | 2 buoni su 6; `docs(scope)` 2 volte, `chore` 2 volte, 1 corpo troncato | **4 buoni su 6**, senza scope letterale, `chore` o corpi troncati. `e3f8df6` ha un corpo di una riga generica («updated to reflect the current state»); `f6c5853` è lungo e nomina metodi del codice |
+| 1.7B | Titolo ripetuto nel corpo, file elencati | Uguale, ma senza `”””`. Su `e3f8df6` ricopia il diff; il prompt precedente, provato con 4 seed, elencava i file in tutti e quattro i casi |
+
+Resta lo scope `history-rewrite` su 4 commit su 6, con entrambi i modelli. Viene dal profilo di stile: quei commit condividono davvero le cartelle dei commit recenti (vedi il task 7.8).
+
 ## Ripiego sul processore
 
 Prove con il worker della build GPU:
@@ -112,6 +130,6 @@ Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nel
 ## Cosa resta
 
 - Il pacchetto `llm-worker-v2` con Vulkan sulla CI: Linux, Windows, e Metal su macOS. Poi l'aggiornamento dal worker v1 nell'app.
-- Le correzioni del prompt per il 4B, e la misura ripetuta sui 6 commit.
 - Il 4B nel catalogo, consigliato quando c'è una GPU con almeno 6 GB liberi.
+- Lo scope suggerito dal profilo quando le cartelle sono condivise.
 - Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.

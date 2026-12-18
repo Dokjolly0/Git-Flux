@@ -398,7 +398,35 @@ TEST_CASE("The prompt names a scope only when it was used on the change's own fi
     style.suggestedScope = "history-rewrite";
     // The recent habit, voted only through the top-level folder: every message got it in the digest measure
     CHECK(CommitPromptBuilder::build(pack, style, "", "en").system.find("history-rewrite") == std::string::npos);
-    CHECK(CommitPromptBuilder::build(pack, style, "", "en").system.find("a short name of the area") != std::string::npos);
+    CHECK(CommitPromptBuilder::build(pack, style, "", "en").system.find("one short word for the area") != std::string::npos);
     style.scopeMatchesPaths = true;
     CHECK(CommitPromptBuilder::build(pack, style, "", "en").system.find("\"history-rewrite\" fits the changed paths best") != std::string::npos);
+}
+
+TEST_CASE("The message from the summaries: lines cut by the grammar are joined and wrapped at 72", "[unit][ai][digest]")
+{
+    using gf::ai::bl::CommitDigest;
+    // The grammar ended the first line at 120 characters, inside a word
+    const std::string line1 = "Adds a context menu editor in Settings, allowing users to hide and reorder actions, separators, submenus, and Im";
+    const std::string padded = line1 + std::string(120 - line1.size(), 'a');
+    const std::string text = "feat(ui): add a context menu editor\n\n" + padded + "\nplements storage.\n- Tests check the layout.";
+    const std::string out = CommitDigest::reflowBody(text, 120);
+    INFO(out);
+    CHECK(out.starts_with("feat(ui): add a context menu editor\n\n"));
+    CHECK(out.find("aaaaplements storage.") != std::string::npos); // joined without a space: one word
+    CHECK(out.ends_with("\n- Tests check the layout."));
+    for (std::size_t start = 0; start < out.size();)
+    {
+        const std::size_t end = std::min(out.find('\n', start), out.size());
+        const std::string_view line(out.data() + start, end - start);
+        CHECK((line.size() <= 72 || line.find(' ') == std::string_view::npos));
+        start = end + 1;
+    }
+
+    // A line shorter than the limit ends its paragraph; items keep their own lines, wrapped under their text
+    const std::string items = "fix: x\n\nShort line.\nNext sentence.\n- " + std::string(70, 'b') + " tail";
+    const std::string flowed = CommitDigest::reflowBody(items, 120);
+    CHECK(flowed == "fix: x\n\nShort line.\nNext sentence.\n- " + std::string(70, 'b') + "\n  tail");
+    // No body: unchanged
+    CHECK(CommitDigest::reflowBody("fix: only a subject", 120) == "fix: only a subject");
 }

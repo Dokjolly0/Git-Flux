@@ -324,6 +324,15 @@ namespace
         }
         const auto vocabularySize = static_cast<std::size_t>(llama_vocab_n_tokens(vocab));
         std::vector<llama_token_data> candidates(vocabularySize);
+        // The end of the answer: Qwen3 closes its turn with <|im_end|>, the end-of-turn token
+        const llama_token endOfTurn = llama_vocab_eot(vocab) != LLAMA_TOKEN_NULL ? llama_vocab_eot(vocab) : llama_vocab_eos(vocab);
+        const auto grammarAllows = [&](const llama_token candidate)
+        {
+            llama_token_data single{candidate, 1.0F, 0.0F};
+            llama_token_data_array one{&single, 1, -1, false};
+            llama_sampler_apply(grammar.get(), &one);
+            return one.data[0].logit != -std::numeric_limits<float>::infinity();
+        };
         const auto sample = [&]() -> llama_token
         {
             const float* logits = llama_get_logits_ith(context.get(), -1);
@@ -340,11 +349,15 @@ namespace
             llama_token token = all.data[all.selected].id;
             if (grammar)
             {
-                llama_token_data single{token, 1.0F, 0.0F};
-                llama_token_data_array one{&single, 1, -1, false};
-                llama_sampler_apply(grammar.get(), &one);
-                if (one.data[0].logit == -std::numeric_limits<float>::infinity())
+                if (!grammarAllows(token))
                 {
+                    // A new line where the grammar has no more lines, with the answer complete: the answer ends
+                    // here (task 7.9). Forcing another character made the 1.7B model fill the line with quotes.
+                    if (piece(vocab, token).starts_with('\n') && endOfTurn != LLAMA_TOKEN_NULL && grammarAllows(endOfTurn))
+                    {
+                        llama_sampler_accept(chain.get(), endOfTurn);
+                        return endOfTurn;
+                    }
                     all = fill();
                     llama_sampler_apply(grammar.get(), &all);
                     llama_sampler_apply(chain.get(), &all);

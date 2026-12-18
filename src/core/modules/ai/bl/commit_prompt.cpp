@@ -39,7 +39,9 @@ namespace gf::ai::bl
         s += std::format("Write in {}.\n", languageName(language, style));
 
         const std::size_t subjectLimit = style.medianSubjectLength > 0 ? std::min<std::size_t>(72, style.medianSubjectLength + 15) : 72;
-        s += std::format("Keep the subject under {} characters, in the imperative mood.\n", subjectLimit);
+        s += std::format("Keep the subject under {} characters, in the imperative mood. It says what changes for the "
+                         "user of the code or of the application, never which file changed.\n",
+                         subjectLimit);
         if (style.sampledCommits > 0 && style.conventionalCommits * 2 > style.sampledCommits)
         {
             s += "Use the Conventional Commits form \"type(scope): subject\".";
@@ -49,6 +51,10 @@ namespace gf::ai::bl
                 for (std::size_t i = 0; i < style.types.size() && i < 8; ++i) s += (i ? ", " : " ") + style.types[i].first;
                 s += '.';
             }
+            // Task 7.9: with "chore" among the types, the 4B model used it for features
+            s += " Pick the type from what the change does: feat for new behaviour, fix for existing behaviour that "
+                 "was wrong (also a screen that showed the wrong thing), and refactor, docs, test or chore only when "
+                 "the change is nothing else.";
             s += '\n';
             if (style.expectScope && !style.suggestedScope.empty() && style.scopeMatchesPaths)
             {
@@ -57,7 +63,9 @@ namespace gf::ai::bl
             else if (style.expectScope)
             {
                 // The recent scopes name other areas: naming one would mislabel the change
-                s += "A scope is expected: a short name of the area the changed paths belong to.\n";
+                // Task 7.9: "a short name of the area" made the 4B model write the word "scope" itself
+                s += "A scope is expected in the parentheses after the type: one short word for the area the changed "
+                     "paths belong to, such as the folder they share. Write that word, never the word \"scope\".\n";
             }
             else if (!style.expectScope)
             {

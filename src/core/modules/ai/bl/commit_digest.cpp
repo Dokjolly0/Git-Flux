@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <format>
 #include <map>
 #include <optional>
@@ -235,7 +236,13 @@ namespace gf::ai::bl
         std::string grammar = LocalEngineProtocol::commitGrammar(style);
         // Body lines up to 120 characters: at 90 the grammar ended lines in the middle of a word
         constexpr std::string_view kLine = "line ::= [^\\n]{0,90}";
-        if (const auto at = grammar.find(kLine); at != std::string::npos) grammar.replace(at, kLine.size(), "line ::= [^\\n]{0,120}");
+        if (const auto at = grammar.find(kLine); at != std::string::npos)
+        {
+            grammar.replace(at, kLine.size(), std::format("line ::= [^\\n]{{0,{}}}", kMessageLineChars));
+        }
+        // At most 6 body lines, as the prompt asks (task 7.9): with 13 the 4B model filled them and hit the token limit
+        constexpr std::string_view kLines = "(\"\\n\" line){0,12}";
+        if (const auto at = grammar.find(kLines); at != std::string::npos) grammar.replace(at, kLines.size(), "(\"\\n\" line){0,5}");
         constexpr std::string_view kAny = "[^\\n]";
         constexpr std::string_view kLatin = "[\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]";
         for (auto at = grammar.find(kAny); at != std::string::npos; at = grammar.find(kAny, at + kLatin.size()))
@@ -243,6 +250,87 @@ namespace gf::ai::bl
             grammar.replace(at, kAny.size(), kLatin);
         }
         return grammar;
+    }
+
+    std::string CommitDigest::reflowBody(const std::string_view answer, const std::size_t lineChars)
+    {
+        const auto characters = [](const std::string_view s)
+        {
+            return static_cast<std::size_t>(std::ranges::count_if(s, [](const char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+        };
+        const auto alnum = [](const char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+        std::vector<std::string> lines;
+        for (std::size_t start = 0; start <= answer.size();)
+        {
+            const std::size_t end = std::min(answer.find('\n', start), answer.size());
+            lines.emplace_back(answer.substr(start, end - start));
+            start = end + 1;
+        }
+        const auto blank = std::ranges::find_if(lines, [](const std::string& line) { return line.find_first_not_of(' ') == std::string::npos; });
+        if (blank == lines.end()) return std::string(answer);
+
+        // Paragraphs of the body: a line cut at the limit goes on in the next one
+        std::vector<std::string> paragraphs;
+        bool open = false;
+        for (auto it = std::next(blank); it != lines.end(); ++it)
+        {
+            std::string line = *it;
+            while (!line.empty() && line.back() == ' ') line.pop_back();
+            if (line.empty())
+            {
+                if (!paragraphs.empty() && !paragraphs.back().empty()) paragraphs.emplace_back();
+                open = false;
+                continue;
+            }
+            const bool cut = characters(*it) >= lineChars;
+            if (open && !line.starts_with("- "))
+            {
+                std::string& last = paragraphs.back();
+                const bool midWord = !last.empty() && alnum(last.back()) && alnum(line.front());
+                last += (midWord || last.back() == ' ') ? line : " " + line;
+            }
+            else
+            {
+                paragraphs.push_back(std::move(line));
+            }
+            open = cut;
+        }
+        while (!paragraphs.empty() && paragraphs.back().empty()) paragraphs.pop_back();
+
+        std::string out;
+        for (auto it = lines.begin(); it != std::next(blank); ++it) out += *it + "\n";
+        for (const auto& paragraph : paragraphs)
+        {
+            if (paragraph.empty())
+            {
+                out += "\n";
+                continue;
+            }
+            // Wrap at 72 between words; an item's next lines are indented under its text
+            const std::string indent = paragraph.starts_with("- ") ? "  " : "";
+            std::string line;
+            std::size_t from = 0;
+            while (from < paragraph.size())
+            {
+                std::size_t to = paragraph.find(' ', from);
+                if (to == std::string::npos) to = paragraph.size();
+                const std::string_view word(paragraph.data() + from, to - from);
+                if (!line.empty() && characters(line) + 1 + characters(word) > 72)
+                {
+                    out += line + "\n";
+                    line = indent;
+                }
+                else if (!line.empty() && line != indent)
+                {
+                    line += ' ';
+                }
+                line += word;
+                from = to + 1;
+            }
+            if (!line.empty()) out += line + "\n";
+        }
+        while (out.ends_with('\n')) out.pop_back();
+        return out;
     }
 
     std::vector<std::string> CommitDigest::parsePart(const std::string_view answer, const bo::EvidencePack& pack,
@@ -283,7 +371,8 @@ namespace gf::ai::bl
         prompt.system +=
             "The data has no excerpts: it gives the changed files and a short description of every part of the "
             "change, written by a model that read all the changed lines. Describe the change as a whole: the subject "
-            "says its main purpose; the body has at most 6 short lines that group what changed by purpose, never "
+            "says its main purpose; the body has at most 6 lines, each one sentence under 100 characters, that group "
+            "what changed by purpose, never "
             "file by file, with no file path and no code detail. Do not copy the descriptions: merge them. "
             "Mention tests, translations and documentation in one line at most.\n";
 

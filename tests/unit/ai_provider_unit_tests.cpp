@@ -183,6 +183,12 @@ TEST_CASE("Commit proposals are cleaned the same way for every provider", "[unit
     CHECK(CommitProposalParser::parse("<think>only thinking</think>").error().kind == Kind::EmptyAnswer);
     CHECK(CommitProposalParser::parse("<think>unfinished").error().kind == Kind::EmptyAnswer);
     CHECK(CommitProposalParser::parse("```\n```").error().kind == Kind::EmptyAnswer);
+
+    // A placeholder copied from the instructions is dropped (task 7.9); a real scope or a subject mentioning one stays
+    CHECK(CommitProposalParser::parse("docs(scope): add presets")->subject == "docs: add presets");
+    CHECK(CommitProposalParser::parse("feat(area)!: drop v1")->subject == "feat!: drop v1");
+    CHECK(CommitProposalParser::parse("feat(ai): add a (scope) hint")->subject == "feat(ai): add a (scope) hint");
+    CHECK(CommitProposalParser::parse("Fix(scope): keep")->subject == "Fix(scope): keep");
 }
 
 TEST_CASE("Only the approved request reaches the endpoint", "[unit][ai][provider]")
