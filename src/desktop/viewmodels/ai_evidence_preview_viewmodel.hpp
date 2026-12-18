@@ -42,6 +42,7 @@ namespace gf::ai::ports
 
 namespace gf::ai::bl
 {
+    struct DigestCache;
     struct GenerationInput;
     struct PreparedSend;
 }
@@ -247,6 +248,13 @@ namespace gf::desktop
         Q_PROPERTY(QString localStage READ localStage NOTIFY sendStateChanged)
         /// Share of the prompt read, 0..1.
         Q_PROPERTY(double localProgress READ localProgress NOTIFY sendStateChanged)
+        /// Parts a local commit message would read the staging in first (task 7.8); 0 when one pack is enough.
+        Q_PROPERTY(int localDigestParts READ localDigestParts NOTIFY stateChanged)
+        /// While a digest runs: its parts, and the part being read from 1 (localParts + 1: the message itself).
+        Q_PROPERTY(int localParts READ localParts NOTIFY sendStateChanged)
+        Q_PROPERTY(int localPart READ localPart NOTIFY sendStateChanged)
+        /// Seconds left, from the parts already read; -1 until the first part is done.
+        Q_PROPERTY(int localRemainingSeconds READ localRemainingSeconds NOTIFY sendStateChanged)
 
     public:
         /// `scanner` may be null (no Gitleaks support). Without `transport` (and `vault` for a stored key) the
@@ -347,6 +355,10 @@ namespace gf::desktop
         [[nodiscard]] bool generatingLocally() const noexcept { return m_local; }
         [[nodiscard]] QString localStage() const { return m_localStage; }
         [[nodiscard]] double localProgress() const noexcept { return m_localProgress; }
+        [[nodiscard]] int localDigestParts() const;
+        [[nodiscard]] int localParts() const noexcept { return m_localParts; }
+        [[nodiscard]] int localPart() const noexcept { return m_localPart; }
+        [[nodiscard]] int localRemainingSeconds() const noexcept { return m_localRemainingSeconds; }
 
         /// Connects the managed local engine; both may stay null (no local generation).
         void setLocalEngine(LocalEngineViewModel* engine, ai::ports::ILocalEngineRunner* runner);
@@ -510,5 +522,11 @@ namespace gf::desktop
         bool m_sentWithoutConfirmation = false;
         QString m_localStage;
         double m_localProgress = 0.0;
+        /// Part summaries kept between local generations (task 7.8).
+        std::shared_ptr<ai::bl::DigestCache> m_digestCache;
+        int m_localParts = 0;
+        int m_localPart = 0;
+        int m_localRemainingSeconds = -1;
+        std::int64_t m_digestStartMs = 0;
     };
 } // namespace gf::desktop

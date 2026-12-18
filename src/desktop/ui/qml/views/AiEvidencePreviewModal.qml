@@ -553,6 +553,18 @@ Dialog {
                     }
                 }
                 Text {
+                    objectName: "aiLocalDigestNote"
+                    Layout.fillWidth: true
+                    visible: root.previewVm && root.previewVm.localReady && root.previewVm.localDigestParts > 0
+                    text: root.previewVm
+                        ? qsTr("Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.")
+                            .arg(root.previewVm.localDigestParts)
+                        : ""
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                }
+                Text {
                     objectName: "aiLocalReviewWarning"
                     Layout.fillWidth: true
                     visible: root.reviewing && root.previewVm && root.previewVm.localReady && !root.previewVm.localReviewReliable
@@ -729,6 +741,17 @@ Dialog {
                 text: {
                     if (!root.previewVm) return "";
                     if (!root.previewVm.generatingLocally) return qsTr("Waiting for %1...").arg(root.previewVm.destinationText);
+                    const vm = root.previewVm;
+                    if (vm.localParts > 0) {
+                        // A digest (task 7.8): the parts, then the message from their summaries
+                        const left = vm.localRemainingSeconds < 0 ? ""
+                            : vm.localRemainingSeconds < 60 ? qsTr("less than a minute left")
+                            : qsTr("about %1 min left").arg(Math.round(vm.localRemainingSeconds / 60));
+                        const step = vm.localPart > vm.localParts
+                            ? qsTr("Writing the message from the summaries...")
+                            : qsTr("Reading part %1 of %2...").arg(vm.localPart).arg(vm.localParts);
+                        return left.length > 0 ? step + " " + left : step;
+                    }
                     switch (root.previewVm.localStage) {
                     case "reading": return qsTr("Reading the changes... %1%").arg(Math.round(root.previewVm.localProgress * 100));
                     case "writing":
@@ -756,7 +779,9 @@ Dialog {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: 420
                 visible: root.previewVm && root.previewVm.generatingLocally
-                text: qsTr("On the processor this can take about a minute for many changes.")
+                text: root.previewVm && root.previewVm.localParts > 0
+                    ? qsTr("Large change: every changed line is read once, in parts, so that the message covers all of it.")
+                    : qsTr("On the processor this can take about a minute for many changes.")
                 color: root.theme.textMuted
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap

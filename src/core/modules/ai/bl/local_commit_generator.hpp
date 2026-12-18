@@ -10,13 +10,30 @@
 #include "core/modules/ai/bo/selection_explanation.hpp"
 #include "core/modules/ai/ports/local_engine_runner.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <stop_token>
 #include <string>
+#include <vector>
 
 namespace gf::ai::bl
 {
+    /// Part summaries of earlier digests (task 7.8), by model and request: regenerating after a small edit reads
+    /// again only the parts that changed. Shared with the generation thread.
+    struct DigestCache
+    {
+        std::mutex mutex;
+        std::map<std::string, std::vector<std::string>> parts;
+    };
+
+    /// A digest (task 7.8) starts part `part` (from 0) of `parts`; `part == parts` is the message itself.
+    using LocalPartProgress = std::function<void(std::size_t part, std::size_t parts)>;
+
     /// Everything a local commit message request depends on.
     struct LocalGenerationInput
     {
@@ -38,6 +55,8 @@ namespace gf::ai::bl
         bo::CommitProposal draft{};
         /// Explain: what the pack holds.
         bo::ExplainSelection selection{};
+        /// Commit message: summaries kept between digests; may be null.
+        std::shared_ptr<DigestCache> digestCache{};
     };
 
     /// Commit messages from the managed local engine (task 7.5c). Nothing leaves the device, so there is no
@@ -52,9 +71,14 @@ namespace gf::ai::bl
         /// The request the worker would receive. NotAllowed or NotConfigured (worker or model missing) otherwise.
         [[nodiscard]] static std::expected<bo::LocalEngineRequest, bo::ProviderError> prepare(const LocalGenerationInput& input);
 
+        /// A change larger than the pack is read in parts first (CommitDigest, task 7.8): one worker run per part,
+        /// one after the other, then the message from their summaries. `onPart` follows the parts.
         [[nodiscard]] std::expected<bo::CommitProposal, bo::ProviderError>
         generate(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress = {},
-                 std::stop_token stop = {}) const;
+                 std::stop_token stop = {}, const LocalPartProgress& onPart = {}) const;
+
+        /// Parts a commit message for `input` would be read in; 0 when the pack is enough (one request).
+        [[nodiscard]] static std::size_t digestParts(const LocalGenerationInput& input);
 
         /// "Check the draft" with the local engine (task 7b.1), bounded by DraftReviewer::grammar.
         [[nodiscard]] std::expected<bo::DraftReview, bo::ProviderError>
@@ -74,6 +98,9 @@ namespace gf::ai::bl
     private:
         [[nodiscard]] std::expected<std::string, bo::ProviderError>
         run(const LocalGenerationInput& input, const ports::LocalEngineProgress& onProgress, std::stop_token stop) const;
+        [[nodiscard]] std::expected<std::string, bo::ProviderError>
+        runRequest(const LocalGenerationInput& input, bo::LocalEngineRequest request,
+                   const ports::LocalEngineProgress& onProgress, std::stop_token stop) const;
 
         ports::ILocalEngineRunner& runner_;
     };

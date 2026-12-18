@@ -8,6 +8,7 @@
 //   gf_ai_evidence <repository> --explain <commit> [--parent <id>] [--path <file> --hunk <o>,<oc>,<n>,<nc>]
 //                  [--model <id>] [--explain-answer <file>]
 //   gf_ai_evidence <repository> --range <branch> [--base <full ref>] [--model <id>] [--explain-answer <file>]
+//   gf_ai_evidence <repository> --request-for <commit> --digest plan|<answers file>
 //   gf_ai_evidence --parse < answer.txt
 //
 // Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
@@ -21,8 +22,11 @@
 // or for one hunk of it with --path and --hunk; --explain-answer reads a model's answer and prints what GitFlux keeps.
 // --range does the same for "Summarize before push" (task 7b.3): the commits of a local branch after a base (the
 // upstream's local copy first), with the range itself; nothing is fetched.
+// --digest (task 7.8) prints the part requests of a digest ("plan"), or, given the parts' answers separated by
+// lines holding only \x1e, the summaries GitFlux keeps and the final request.
 // --parse cleans a model answer read from stdin with the application's CommitProposalParser.
 
+#include "core/modules/ai/bl/commit_digest.hpp"
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
 #include "core/modules/ai/bl/commit_splitter.hpp"
@@ -126,6 +130,7 @@ int main(int argc, char* argv[])
     std::string splitFor;
     std::string splitBase;
     std::string splitAnswer;
+    std::string digest;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string_view option = argv[i];
@@ -156,6 +161,10 @@ int main(int argc, char* argv[])
                 return 2;
             }
             draft = std::move(*parsed);
+        }
+        else if (option == "--digest")
+        {
+            digest = std::string(value);
         }
         else if (option == "--review-answer")
         {
@@ -437,6 +446,51 @@ int main(int argc, char* argv[])
                                                          bl::DraftReviewer::kMaxAnswerTokens);
             std::cout << "{\"body\": " << jsonString(body) << ",\n \"estimated_tokens\": " << pack->estimatedTokens
                       << ",\n \"grammar\": " << jsonString(bl::DraftReviewer::grammar(*draft)) << "}\n";
+            return 0;
+        }
+        if (requestMode && !digest.empty())
+        {
+            namespace bl = gf::ai::bl;
+            const auto plan = bl::CommitDigest::plan(*pack);
+            const auto strings = [](const std::vector<std::string>& list)
+            {
+                std::string out = "[";
+                for (std::size_t i = 0; i < list.size(); ++i) out += (i ? ", " : "") + jsonString(list[i]);
+                return out + "]";
+            };
+            if (digest == "plan")
+            {
+                std::cout << "{\"applies\": " << (bl::CommitDigest::applies(*pack, plan) ? "true" : "false")
+                          << ",\n \"grammar\": " << jsonString(bl::CommitDigest::partGrammar())
+                          << ",\n \"catalogs\": " << strings(plan.catalogLines) << ",\n \"parts\": [";
+                for (std::size_t i = 0; i < plan.parts.size(); ++i)
+                {
+                    const auto prompt = bl::CommitDigest::partPrompt(*pack, plan, i, note);
+                    std::vector<std::string> files;
+                    for (const auto f : plan.parts[i].files) files.push_back(pack->files[f].path);
+                    std::cout << (i ? ",\n  " : "\n  ") << "{\"files\": " << strings(files)
+                              << ", \"estimated_tokens\": " << plan.parts[i].estimatedTokens
+                              << ", \"system\": " << jsonString(prompt.system) << ", \"user\": " << jsonString(prompt.user) << "}";
+                }
+                std::cout << "]}\n";
+                return 0;
+            }
+            std::ifstream in(digest, std::ios::binary);
+            const std::string all((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            std::vector<std::vector<std::string>> summaries;
+            std::size_t start = 0;
+            for (std::size_t i = 0; i < plan.parts.size(); ++i)
+            {
+                const auto end = all.find("\n\x1e\n", start);
+                const std::string answer = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+                summaries.push_back(bl::CommitDigest::parsePart(answer, *pack, plan.parts[i]));
+                start = end == std::string::npos ? all.size() : end + 3;
+            }
+            const auto prompt = bl::CommitDigest::finalPrompt(*pack, plan, summaries, *profile, note, "auto");
+            std::cout << "{\"summaries\": [";
+            for (std::size_t i = 0; i < summaries.size(); ++i) std::cout << (i ? ", " : "") << strings(summaries[i]);
+            std::cout << "],\n \"system\": " << jsonString(prompt.system) << ",\n \"user\": " << jsonString(prompt.user)
+                      << ",\n \"grammar\": " << jsonString(bl::CommitDigest::messageGrammar(*profile)) << "}\n";
             return 0;
         }
         if (requestMode)

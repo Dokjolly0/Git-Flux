@@ -366,6 +366,7 @@ proprio contesto.
 | **7b.2 · Spiega selezione** | Solo il blocco di diff scelto o il commit selezionato rispetto al genitore indicato | Distinguere selezione e staging. Collegamenti alle righe. Test aggiunti distinti da test eseguiti. |
 | **7b.3 · Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali | Nessun fetch, push o pubblicazione implicita. Segnalare il riferimento remoto locale mancante. |
 | **7b.4 · Valuta due commit** | Lo stesso staging del flusso di commit | Gruppi con file e ragione, nessuna modifica automatica all'indice. Valutare separatamente i collegamenti sperimentali frase per frase. |
+| **7.8 · Modifiche grandi in locale** | Messaggio di commit dal motore locale per uno staging più grande del pacchetto: lettura a parti, un riassunto per parte, poi il messaggio dai riassunti. Traduzioni contate da GitFlux | Ogni riga cambiata letta una volta, nessuna parte oltre il contesto del modello. Traduzioni riconosciute dal contenuto, mai codice scambiato per traduzione. Avanzamento e tempo rimasto, annullamento. Misura dei tempi e del parallelismo |
 | **7.7 · Invio senza conferma** | Quarta modalità per repository, mai predefinita, approvata in Impostazioni per un provider, un URL e un modello | Nessun invio senza conferma verso un'altra destinazione o con risultati della scansione, anche accettati. File esclusi e limite di token invariati. Il contenuto inviato resta consultabile. Lasciare la modalità dimentica la destinazione. |
 
 ### Stato di 7.1
@@ -944,6 +945,50 @@ ripetitiva la conferma a ogni invio. La modalità resta un'eccezione esplicita, 
   `settings_service_unit_tests` (salvataggio e rimozione), `ai_provider_desktop_tests` (invio immediato, nota
   cambiata, modello cambiato e nuova approvazione, risultato della scansione accettato che torna alla conferma,
   nessun provider configurato).
+
+### Stato di 7.8
+
+Richiesta dopo la prova su una modifica reale: lo staging di 7.7 vale circa 18.400 token e il pacchetto da 3.072 ne
+porta circa un sesto, così il messaggio generato in locale descriveva solo il core. Un contesto più lungo costa minuti
+sul processore e i modelli piccoli perdono il centro dei prompt lunghi. Misure: [Modifiche grandi in locale](performance/phase7-digest.md).
+
+1. **Quando.** Solo per il messaggio di commit con il motore locale, quando il pacchetto ha lasciato fuori almeno un
+   sesto del suo budget e le parti sono da 2 a 16 (`CommitDigest::applies`). Altrimenti il passaggio unico di prima.
+   I provider esterni hanno contesti ampi e non lo usano: ogni parte sarebbe un invio da confermare.
+2. **Parti.** Tutti gli estratti del pacchetto, selezionati e lasciati fuori, in parti da circa 2.400 token. File
+   collegati restano insieme: intestazione e sorgente, un test e il file che verifica (stesso nome senza `_tests`,
+   `_unit_tests`, `test_`). Un estratto più grande di una parte viene tagliato, dicendo quante righe mancano.
+3. **Traduzioni senza modello** (`TranslationCatalog`). L'estensione sceglie solo quale controllo fare; decide il
+   contenuto: almeno nove righe cambiate su dieci devono avere la sintassi del catalogo, con almeno una voce. Formati:
+   Qt Linguist, gettext, XLIFF, Android, Apple, Flutter ARB; `.properties`, `.resx`, JSON e YAML solo con una lingua nel
+   percorso (e per JSON e YAML una cartella `locales`, `i18n`, `lang`…). Un TypeScript `.ts` non ha quella sintassi.
+   GitFlux scrive una riga con formato, lingua, voci aggiunte, cambiate e rimosse e i primi testi nuovi. Se lo staging
+   contiene solo traduzioni le legge il modello: sono l'argomento del messaggio.
+4. **Una parte alla volta.** Ogni parte riceve l'inventario, la nota e le sue righe, e risponde con 1–3 righe in inglese
+   sul comportamento, con una grammatica che ammette solo caratteri latini. GitFlux scarta le righe che nominano file di
+   altre parti. Poi una richiesta finale scrive il messaggio da inventario, riassunti e righe delle traduzioni, con la
+   grammatica del commit ristretta ai caratteri latini e righe del corpo fino a 120 caratteri (a 90 tagliava le
+   parole).
+5. **Niente worker in parallelo.** Sul processore ibrido della misura (8 core P e 16 E) due worker da 8 thread
+   rallentano ciascuno di oltre tre volte e il totale peggiora.
+6. **Dialogo.** Prima di generare: «Modifica grande: il motore locale la legge in N parti». Durante: «Lettura della
+   parte 3 di 5… mancano circa 2 min», poi «Scrittura del messaggio dai riassunti». Annulla ferma il worker e non
+   avvia altre parti.
+7. **Cache.** I riassunti restano per modello e richiesta finché il dialogo vive: rigenerare rilegge solo le parti
+   cambiate. A temperatura 0 e numero di thread fisso la stessa parte dà lo stesso riassunto.
+8. **Scope.** La misura ha mostrato `feat(history-rewrite)` su tutti i commit: senza codice da leggere il modello
+   prende sempre lo scope suggerito dal profilo di stile. Ora il prompt lo nomina solo se è stato usato sugli stessi
+   file o cartelle, non solo sulla stessa cartella di primo livello (`CommitStyleProfile::scopeMatchesPaths`);
+   altrimenti chiede un nome breve dell'area cambiata. Vale anche per il passaggio unico e per i provider. Non risolve
+   i casi misurati, che condividono davvero cartelle molto usate; togliere lo scope dal passaggio finale ha peggiorato
+   tutti i messaggi.
+9. **Qualità.** Sui 5 commit misurati il passaggio unico non ha mai dato un corpo corretto; la lettura a parti ne dà 2
+   buoni su 5 e copre sempre più della modifica. Il passaggio finale resta il limite del modello da 1.7B.
+
+Prove: test unitari di riconoscimento delle traduzioni (Qt contro TypeScript, gettext, XLIFF, Android, Apple, JSON e
+YAML con e senza lingua, `.properties`, `.resx`), conteggio delle voci, parti (ogni estratto una volta, file collegati
+insieme, limiti), grammatiche, lettura dei riassunti, prompt finale, generatore con un runner finto (ordine delle
+richieste, cache, annullamento) e scelta dello scope.
 
 ### Criterio di verifica del task 7.2a
 

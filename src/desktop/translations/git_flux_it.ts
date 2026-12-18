@@ -329,7 +329,7 @@
         <translation>Riepiloga in locale</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+25"/>
         <source>The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.</source>
         <translation>Il modello locale installato spesso non si accorge delle frasi che le modifiche non mostrano: nelle nostre prove ha trovato 1 frase inventata su 8. Un provider o un modello più grande controllano meglio.</translation>
     </message>
@@ -369,7 +369,7 @@
         <translation>In attesa di %1...</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+13"/>
         <source>Reading the changes... %1%</source>
         <translation>Lettura delle modifiche... %1%</translation>
     </message>
@@ -404,7 +404,7 @@
         <translation>Avanzamento della generazione locale</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+14"/>
         <source>On the processor this can take about a minute for many changes.</source>
         <translation>Sul processore, con molte modifiche, può servire circa un minuto.</translation>
     </message>
@@ -577,7 +577,7 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-992"/>
+        <location line="-1017"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
@@ -587,7 +587,12 @@
         <translation>Valuta in locale</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+13"/>
+        <source>Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.</source>
+        <translation>Modifica grande: il motore locale la legge in %1 parti, poi scrive il messaggio. Sul processore servono alcuni minuti.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
         <source>The installed local model rarely finds the right groups: in our tests it split 1 pair of independent commits right in 14. A provider or a larger model assesses better.</source>
         <translation>Il modello locale installato trova raramente i gruppi giusti: nelle nostre prove ha diviso correttamente 1 coppia di commit indipendenti su 14. Un provider o un modello più grande valuta meglio.</translation>
     </message>
@@ -617,12 +622,37 @@
         <translation>Cosa è stato inviato</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+34"/>
+        <source>less than a minute left</source>
+        <translation>manca meno di un minuto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>about %1 min left</source>
+        <translation>mancano circa %1 min</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the message from the summaries...</source>
+        <translation>Scrittura del messaggio dai riassunti...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reading part %1 of %2...</source>
+        <translation>Lettura della parte %1 di %2...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Writing the assessment...</source>
         <translation>Scrittura della valutazione...</translation>
     </message>
     <message>
-        <location line="+392"/>
+        <location line="+22"/>
+        <source>Large change: every changed line is read once, in parts, so that the message covers all of it.</source>
+        <translation>Modifica grande: ogni riga cambiata viene letta una volta, a parti, perché il messaggio la copra tutta.</translation>
+    </message>
+    <message>
+        <location line="+372"/>
         <source>Two independent commits are possible. Click a group to highlight its files in the staging.</source>
         <translation>Sono possibili due commit indipendenti. Fai clic su un gruppo per evidenziarne i file nello staging.</translation>
     </message>
@@ -13316,7 +13346,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+107"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+108"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -13356,7 +13386,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+82"/>
         <location line="+95"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
@@ -13514,29 +13544,29 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+202"/>
+        <location line="+211"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-203"/>
-        <location line="+202"/>
+        <location line="-212"/>
+        <location line="+211"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-201"/>
-        <location line="+202"/>
+        <location line="-210"/>
+        <location line="+211"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-67"/>
+        <location line="-75"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+75"/>
+        <location line="+83"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>

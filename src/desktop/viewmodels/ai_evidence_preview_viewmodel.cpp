@@ -20,6 +20,7 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "infrastructure/security/crypto_vault.hpp"
 
+#include <QDateTime>
 #include <QMetaObject>
 #include <QPointer>
 
@@ -133,7 +134,8 @@ namespace gf::desktop
                                                            const plugins::bl::SecretScanService* scanner,
                                                            ai::ports::IHttpTransport* transport,
                                                            const infra::security::CryptoVault* vault, QObject* parent)
-        : QObject(parent), m_git(git), m_settings(settings), m_scanner(scanner), m_transport(transport), m_vault(vault)
+        : QObject(parent), m_git(git), m_settings(settings), m_scanner(scanner), m_transport(transport), m_vault(vault),
+          m_digestCache(std::make_shared<ai::bl::DigestCache>())
     {
         // canSend and the other send properties depend on the preview state too
         connect(this, &AiEvidencePreviewViewModel::stateChanged, this, &AiEvidencePreviewViewModel::sendStateChanged);
@@ -1336,6 +1338,7 @@ namespace gf::desktop
         stopSendWorker();
         m_local = false;
         m_localStage.clear();
+        m_localParts = 0;
         m_approvedKey = approvalKey;
         m_sendPhase = QStringLiteral("generating");
         m_sendError.clear();
@@ -1456,6 +1459,14 @@ namespace gf::desktop
             && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)) && taskReady();
     }
 
+    int AiEvidencePreviewViewModel::localDigestParts() const
+    {
+        if (!m_pack || explaining() || reviewing() || splitting()) return 0;
+        ai::bl::LocalGenerationInput input;
+        input.pack = *m_pack;
+        return static_cast<int>(ai::bl::LocalCommitGenerator::digestParts(input));
+    }
+
     bool AiEvidencePreviewViewModel::generateLocally()
     {
         if (m_sendPhase == QStringLiteral("generating")) return false;
@@ -1487,6 +1498,7 @@ namespace gf::desktop
         input.worker = setup->worker;
         input.modelPath = setup->modelPath;
         input.model = setup->model;
+        input.digestCache = m_digestCache;
         if (explaining())
         {
             input.task = ai::bo::AiTask::Explain;
@@ -1516,6 +1528,9 @@ namespace gf::desktop
         m_sentWithoutConfirmation = false;
         m_localStage = QStringLiteral("loading");
         m_localProgress = 0.0;
+        m_localParts = 0;
+        m_localPart = 0;
+        m_localRemainingSeconds = -1;
         m_sendPhase = QStringLiteral("generating");
         emit sendStateChanged();
 
@@ -1541,6 +1556,26 @@ namespace gf::desktop
                     },
                     Qt::QueuedConnection);
             };
+            // A digest (task 7.8): which part is read, and the time left from the parts already read
+            const auto onPart = [self, generation](const std::size_t part, const std::size_t parts)
+            {
+                QMetaObject::invokeMethod(
+                    self,
+                    [self, generation, part, parts]()
+                    {
+                        if (!self || generation != self->m_sendGeneration.load(std::memory_order_acquire)) return;
+                        const std::int64_t now = QDateTime::currentMSecsSinceEpoch();
+                        if (part == 0) self->m_digestStartMs = now;
+                        self->m_localParts = static_cast<int>(parts);
+                        self->m_localPart = static_cast<int>(part) + 1;
+                        // The message itself costs about one part
+                        const std::int64_t left = static_cast<std::int64_t>(parts + 1 - part);
+                        self->m_localRemainingSeconds = part == 0 ? -1
+                            : static_cast<int>((now - self->m_digestStartMs) / static_cast<std::int64_t>(part) * left / 1000);
+                        emit self->sendStateChanged();
+                    },
+                    Qt::QueuedConnection);
+            };
             const ai::bl::LocalCommitGenerator generator(*runner);
             std::expected<Answer, ai::bo::ProviderError> result =
                 input.task == ai::bo::AiTask::Split
@@ -1553,7 +1588,7 @@ namespace gf::desktop
                 : input.task == ai::bo::AiTask::DraftReview
                     ? generator.review(input, onProgress, stop)
                           .transform([](ai::bo::DraftReview review) { return Answer{.proposal = {}, .review = std::move(review)}; })
-                    : generator.generate(input, onProgress, stop)
+                    : generator.generate(input, onProgress, stop, onPart)
                           .transform([](ai::bo::CommitProposal proposal) { return Answer{.proposal = std::move(proposal), .review = {}}; });
             QMetaObject::invokeMethod(
                 self,
@@ -1573,6 +1608,7 @@ namespace gf::desktop
         {
             stopSendWorker();
             m_localStage.clear();
+            m_localParts = 0;
             m_sendPhase = restingPhase();
         }
         else if (m_sendPhase == QStringLiteral("confirm"))
@@ -1639,6 +1675,7 @@ namespace gf::desktop
         m_highlightedGroup = -1;
         m_local = false;
         m_localStage.clear();
+        m_localParts = 0;
         m_sentWithoutConfirmation = false;
         emit sendStateChanged();
     }

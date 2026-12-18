@@ -1,6 +1,7 @@
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
+#include "core/modules/ai/bl/commit_digest.hpp"
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
 #include "core/modules/ai/bl/commit_splitter.hpp"
@@ -79,12 +80,72 @@ namespace gf::ai::bl
         return request;
     }
 
+    std::size_t LocalCommitGenerator::digestParts(const LocalGenerationInput& input)
+    {
+        if (input.task != bo::AiTask::CommitMessage) return 0;
+        const auto plan = CommitDigest::plan(input.pack);
+        return CommitDigest::applies(input.pack, plan) ? plan.parts.size() : 0;
+    }
+
     std::expected<bo::CommitProposal, bo::ProviderError> LocalCommitGenerator::generate(const LocalGenerationInput& input,
                                                                                        const ports::LocalEngineProgress& onProgress,
-                                                                                       const std::stop_token stop) const
+                                                                                       const std::stop_token stop,
+                                                                                       const LocalPartProgress& onPart) const
     {
         if (input.task != bo::AiTask::CommitMessage) return fail(Kind::NotConfigured, "task");
-        auto text = run(input, onProgress, stop);
+        const auto single = prepare(input);
+        if (!single) return std::unexpected(single.error());
+        const auto plan = CommitDigest::plan(input.pack);
+        if (!CommitDigest::applies(input.pack, plan))
+        {
+            auto text = runRequest(input, *single, onProgress, stop);
+            if (!text) return std::unexpected(text.error());
+            return CommitProposalParser::parse(*text);
+        }
+
+        std::vector<std::vector<std::string>> summaries;
+        for (std::size_t i = 0; i < plan.parts.size(); ++i)
+        {
+            if (stop.stop_requested()) return fail(Kind::Cancelled);
+            if (onPart) onPart(i, plan.parts.size());
+            const CommitPrompt prompt = CommitDigest::partPrompt(input.pack, plan, i, input.note);
+            const std::string key = input.model.id + '\x1f' + prompt.system + '\x1f' + prompt.user;
+            if (input.digestCache)
+            {
+                const std::scoped_lock lock(input.digestCache->mutex);
+                if (const auto it = input.digestCache->parts.find(key); it != input.digestCache->parts.end())
+                {
+                    summaries.push_back(it->second);
+                    continue;
+                }
+            }
+            bo::LocalEngineRequest request = *single;
+            request.system = prompt.system;
+            request.user = prompt.user;
+            request.grammar = CommitDigest::partGrammar();
+            request.maxTokens = CommitDigest::kPartAnswerTokens;
+            request.temperature = 0.0; // the same part always reads the same way, so the cache holds
+            auto text = runRequest(input, std::move(request), onProgress, stop);
+            if (!text) return std::unexpected(text.error());
+            summaries.push_back(CommitDigest::parsePart(*text, input.pack, plan.parts[i]));
+            if (input.digestCache)
+            {
+                const std::scoped_lock lock(input.digestCache->mutex);
+                if (input.digestCache->parts.size() >= 256) input.digestCache->parts.clear();
+                input.digestCache->parts[key] = summaries.back();
+            }
+        }
+
+        if (stop.stop_requested()) return fail(Kind::Cancelled);
+        if (onPart) onPart(plan.parts.size(), plan.parts.size());
+        const CommitPrompt prompt = CommitDigest::finalPrompt(input.pack, plan, summaries, input.style, input.note, input.language);
+        bo::LocalEngineRequest request = *single;
+        request.system = prompt.system;
+        request.user = prompt.user;
+        request.grammar = CommitDigest::messageGrammar(input.style);
+        // Up to 16 parts of summaries next to the inventory: a little more room than one pack
+        request.contextLimit = input.model.contextTokens + 1024;
+        auto text = runRequest(input, std::move(request), onProgress, stop);
         if (!text) return std::unexpected(text.error());
         return CommitProposalParser::parse(*text);
     }
@@ -125,9 +186,16 @@ namespace gf::ai::bl
     {
         auto request = prepare(input);
         if (!request) return std::unexpected(request.error());
-        if (stop.stop_requested()) return fail(Kind::Cancelled);
+        return runRequest(input, std::move(*request), onProgress, stop);
+    }
 
-        auto done = runner_.run(ports::LocalEngineRun{.worker = input.worker, .request = std::move(*request)}, onProgress, stop);
+    std::expected<std::string, bo::ProviderError> LocalCommitGenerator::runRequest(const LocalGenerationInput& input,
+                                                                                   bo::LocalEngineRequest request,
+                                                                                   const ports::LocalEngineProgress& onProgress,
+                                                                                   const std::stop_token stop) const
+    {
+        if (stop.stop_requested()) return fail(Kind::Cancelled);
+        auto done = runner_.run(ports::LocalEngineRun{.worker = input.worker, .request = std::move(request)}, onProgress, stop);
         if (!done) return std::unexpected(done.error());
         if (done->code == "length") return fail(Kind::Truncated);
         return std::move(done->text);
