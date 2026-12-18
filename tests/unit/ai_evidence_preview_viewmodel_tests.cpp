@@ -266,6 +266,54 @@ Window { width: 400; height: 300; visible: true
     CHECK_FALSE(button->isVisible());
 }
 
+TEST_CASE("The AI preview dialog opens inside the window wherever its owner sits", "[qml][ai]")
+{
+    PreviewRig rig;
+    rig.write("src/app.cpp", "int main()\n{\n    return 3;\n}\n");
+    rig.run({"add", "-A"});
+    rig.settings.setAiEnabled(true);
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, nullptr);
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    // As in WipCommitBox: the dialog belongs to an item in the lower right part of the window
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window { width: 1200; height: 800; visible: true
+    property alias dialog: dialog
+    Item { x: 900; y: 600; width: 280; height: 180
+        V.AiEvidencePreviewModal { id: dialog; objectName: "dialog" } } })").arg(url).toUtf8(),
+                      QUrl());
+    INFO(component.errorString().toStdString());
+    std::unique_ptr<QObject> window(component.create());
+    REQUIRE(window != nullptr);
+    auto* dialog = window->property("dialog").value<QObject*>();
+    REQUIRE(dialog != nullptr);
+    dialog->setProperty("previewVm", QVariant::fromValue(static_cast<QObject*>(&vm)));
+
+    QVariant opened;
+    QMetaObject::invokeMethod(dialog, "openForRepository", Q_RETURN_ARG(QVariant, opened), Q_ARG(QVariant, rig.path()),
+                              Q_ARG(QVariant, QStringLiteral("repo")));
+    REQUIRE(opened.toBool());
+    REQUIRE(waitIdle(vm));
+    REQUIRE(QTest::qWaitFor([dialog]() { return dialog->property("opened").toBool(); }, 3000));
+
+    auto* content = dialog->property("contentItem").value<QQuickItem*>();
+    REQUIRE(content != nullptr);
+    const QPointF topLeft = content->mapToScene(QPointF(0, 0));
+    const QPointF bottomRight = content->mapToScene(QPointF(content->width(), content->height()));
+    INFO("content from " << topLeft.x() << "," << topLeft.y() << " to " << bottomRight.x() << "," << bottomRight.y());
+    CHECK(topLeft.x() >= 0);
+    CHECK(topLeft.y() >= 0);
+    CHECK(bottomRight.x() <= 1200);
+    CHECK(bottomRight.y() <= 800);
+}
+
 TEST_CASE("The AI preview dialog shows the coverage and closes with AI", "[qml][ai]")
 {
     PreviewRig rig;

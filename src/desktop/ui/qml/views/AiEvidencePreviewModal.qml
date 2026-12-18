@@ -69,6 +69,8 @@ Dialog {
     // An explanation sits on the right, over the diff's right side, and leaves the diff usable for its links. An
     // assessment sits on the left and leaves the staging list usable, where its groups are highlighted.
     readonly property bool beside: root.explaining || root.splitting
+    // Positioned in window coordinates (x, y below): the owner (WipCommitBox, CommitHistoryPanel) sits anywhere
+    parent: Overlay.overlay
     modal: !root.beside
     closePolicy: root.beside ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
     width: Math.min(root.beside ? 560 : 820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
