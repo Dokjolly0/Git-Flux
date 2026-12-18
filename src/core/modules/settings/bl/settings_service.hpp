@@ -106,6 +106,9 @@ namespace gf::settings::bl
         /// Back to the default mode; a repository without exception is not an error.
         [[nodiscard]] std::expected<void, SettingsServiceError>
         removeAiRepositoryMode(std::string_view repositoryId) const;
+        /// The destination approved for "Send without confirmation"; empty removes it.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiUnconfirmedDestination(std::string_view destination) const;
 
         /// Stores provider kind, base URL and model as given (validation is EndpointPolicy's, at use). A key saved
         /// for another base URL is removed right after.

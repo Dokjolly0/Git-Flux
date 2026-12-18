@@ -16,6 +16,9 @@ namespace gf::ai::bo
         AiRepositoryMode defaultRepositoryMode = kDefaultRepositoryMode;
         /// Exceptions: repository id -> mode.
         std::map<std::string, AiRepositoryMode> repositoryModes{};
+        /// Destination (AiAccessPolicy::destinationKey) the user approved when turning on "Send without
+        /// confirmation". Any other provider, URL or model asks for confirmation again.
+        std::string unconfirmedDestination{};
 
         auto operator<=>(const AiPreferences&) const = default;
     };

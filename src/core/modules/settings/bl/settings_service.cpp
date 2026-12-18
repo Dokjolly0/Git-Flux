@@ -245,6 +245,7 @@ namespace gf::settings::bl
             settings.ai.defaultRepositoryMode =
                 ai::bo::parseRepositoryMode(*v).value_or(settings.ai.defaultRepositoryMode);
         }
+        if (const auto* v = find(values, keys::kAiUnconfirmedDestination)) settings.ai.unconfirmedDestination = *v;
         if (const auto* v = find(values, keys::kAiProviderKind)) settings.aiProvider.kind = ai::bo::providerKindFromId(*v);
         if (const auto* v = find(values, keys::kAiProviderBaseUrl)) settings.aiProvider.baseUrl = *v;
         if (const auto* v = find(values, keys::kAiProviderModel)) settings.aiProvider.model = *v;
@@ -644,6 +645,19 @@ namespace gf::settings::bl
             return {};
         }
         return put(keys::kAiLocalWorkerPath, workerPath);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiUnconfirmedDestination(const std::string_view destination) const
+    {
+        if (destination.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiUnconfirmedDestination); !res)
+            {
+                return std::unexpected(toServiceError(res.error()));
+            }
+            return {};
+        }
+        return put(keys::kAiUnconfirmedDestination, destination);
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setAiLocalModel(const std::string_view modelId) const

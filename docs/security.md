@@ -105,6 +105,11 @@ Responses, Gemini, Anthropic Messages) changes only the envelope, built by `ai::
   (AI on, repository in *Send with confirmation*, endpoint, secret check) and sends only if the key matches: a new
   note, language, model, URL, staging or selection needs a new confirmation. *Local only* refuses even a loopback
   endpoint. The focus of the confirmation starts on *Back*.
+- **Send without confirmation (task 7.7).** An explicit repository mode, never the default, approved in Settings for
+  one destination: provider kind, URL and model (`ai.unconfirmed_destination`). Only then the preview skips the
+  confirmation step; the pack, exclusions, token limit and the approval key check at send time are unchanged.
+  Another destination, or any secret finding in the content (even accepted with *Send anyway*), shows the
+  confirmation again. The text sent stays readable in the dialog. Leaving the mode everywhere forgets the destination.
 - **Check the draft (task 7b.1).** The same path, consent and checks, with one more input: the commit message
   typed by the user, inside `<draft>` in the approved text. Editing the draft voids a pending confirmation, and the
   approval of one action never covers the other (a review cannot be resent as a message request, or the reverse).

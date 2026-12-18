@@ -34,8 +34,25 @@ namespace gf::ai::bl
         {
         case bo::AiRepositoryMode::Disabled: return false;
         case bo::AiRepositoryMode::LocalOnly: return capability != AiCapability::ExternalSend;
-        case bo::AiRepositoryMode::SendWithConfirmation: return true;
+        case bo::AiRepositoryMode::SendWithConfirmation:
+        case bo::AiRepositoryMode::SendWithoutConfirmation: return true;
         }
         return false;
+    }
+
+    std::string AiAccessPolicy::destinationKey(const bo::AiProviderSettings& provider)
+    {
+        if (provider.baseUrl.empty() || provider.model.empty()) return {};
+        // '\n' cannot appear in a valid URL or model id
+        return std::string(bo::providerKindId(provider.kind)) + "\n" + provider.baseUrl + "\n" + provider.model;
+    }
+
+    bool AiAccessPolicy::skipsConfirmation(const bo::AiPreferences& preferences, const std::string_view repositoryId,
+                                           const bo::AiProviderSettings& provider)
+    {
+        const auto mode = effectiveMode(preferences, repositoryId);
+        if (!mode || *mode != bo::AiRepositoryMode::SendWithoutConfirmation) return false;
+        const std::string key = destinationKey(provider);
+        return !key.empty() && key == preferences.unconfirmedDestination;
     }
 } // namespace gf::ai::bl

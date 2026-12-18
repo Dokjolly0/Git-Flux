@@ -109,11 +109,18 @@ namespace gf::desktop
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
         // AI assistance. Off by default: while off, no AI control, service, thread, process or network activity.
         Q_PROPERTY(bool aiEnabled READ aiEnabled WRITE setAiEnabled NOTIFY aiEnabledChanged)
-        // "send_with_confirmation" | "local_only" | "disabled": mode of every repository without an exception
+        // "send_with_confirmation" | "send_without_confirmation" | "local_only" | "disabled": mode of every
+        // repository without an exception
         Q_PROPERTY(QString aiDefaultRepositoryMode READ aiDefaultRepositoryMode WRITE setAiDefaultRepositoryMode
                        NOTIFY aiPreferencesChanged)
         // Exceptions: repository id -> mode code
         Q_PROPERTY(QVariantMap aiRepositoryModes READ aiRepositoryModes NOTIFY aiPreferencesChanged)
+        // "Send without confirmation": the default or an exception uses it, and whether the provider configured now
+        // is the destination approved for it (else every send asks for confirmation again)
+        Q_PROPERTY(bool aiUsesSendWithoutConfirmation READ aiUsesSendWithoutConfirmation NOTIFY aiPreferencesChanged)
+        Q_PROPERTY(bool aiUnconfirmedDestinationActive READ aiUnconfirmedDestinationActive NOTIFY aiPreferencesChanged)
+        // "Kind · host · model" of the configured provider, "" when it is not configured
+        Q_PROPERTY(QString aiProviderDestination READ aiProviderDestination NOTIFY aiProviderChanged)
         // OpenAI compatible provider. The key itself never reaches QML: only whether one is saved for this URL.
         Q_PROPERTY(QString aiProviderKind READ aiProviderKind NOTIFY aiProviderChanged)
         Q_PROPERTY(QString aiProviderBaseUrl READ aiProviderBaseUrl NOTIFY aiProviderChanged)
@@ -171,6 +178,9 @@ namespace gf::desktop
         [[nodiscard]] bool aiEnabled() const noexcept { return m_settings.ai.enabled; }
         [[nodiscard]] QString aiDefaultRepositoryMode() const;
         [[nodiscard]] QVariantMap aiRepositoryModes() const;
+        [[nodiscard]] bool aiUsesSendWithoutConfirmation() const;
+        [[nodiscard]] bool aiUnconfirmedDestinationActive() const;
+        [[nodiscard]] QString aiProviderDestination() const;
         /// Input of ai::bl::AiAccessPolicy, the check every AI entry point asks before it starts.
         [[nodiscard]] const gf::ai::bo::AiPreferences& aiPreferences() const noexcept { return m_settings.ai; }
         [[nodiscard]] const gf::ai::bo::AiProviderSettings& aiProvider() const noexcept { return m_settings.aiProvider; }
@@ -237,11 +247,14 @@ namespace gf::desktop
         Q_INVOKABLE bool replaceShortcutOverrides(const QVariantMap& overrides);
 
         void setAiEnabled(bool enabled);
-        /// Unknown modes are ignored.
+        /// Unknown modes are ignored, and so is "send_without_confirmation" without a configured provider.
         void setAiDefaultRepositoryMode(const QString& mode);
         /// Exception for one repository; an empty `mode` brings it back to the default mode. Returns false (and
-        /// sets lastError on a storage failure) when the mode or the id is rejected.
+        /// sets lastError on a storage failure) when the mode or the id is rejected. "send_without_confirmation"
+        /// needs a configured provider, which becomes the approved destination; the dialog asks the user first.
         Q_INVOKABLE bool setAiRepositoryMode(const QString& repositoryId, const QString& mode);
+        /// Approves the provider configured now for "Send without confirmation" (after a provider change).
+        Q_INVOKABLE bool approveAiUnconfirmedDestination();
         /// Mode that applies to `repositoryId` ("" when AI is off), as AiAccessPolicy computes it.
         Q_INVOKABLE QString aiEffectiveMode(const QString& repositoryId) const;
         /// Checks `baseUrl` with EndpointPolicy and stores it with `model`: "" on success, else the translated
@@ -291,6 +304,9 @@ namespace gf::desktop
         void lastErrorChanged(const QString& message);
 
     private:
+        /// Stores the approved destination for "Send without confirmation": the current provider when a mode uses it,
+        /// none otherwise. False on a storage failure.
+        bool syncAiUnconfirmedDestination(bool approveCurrent);
         /// Applies a service result: on failure records the error and returns false.
         bool report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result);
         void setHomeColumnVisible(gf::settings::bo::HomeColumn column, bool visible);

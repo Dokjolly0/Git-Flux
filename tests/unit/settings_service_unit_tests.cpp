@@ -428,6 +428,16 @@ TEST_CASE("SettingsService persists the AI default mode and the repository excep
     loaded = service.loadAll();
     CHECK(loaded->ai.repositoryModes.size() == 1);
 
+    REQUIRE(service.setAiRepositoryMode("repo_18c5_00cd", AiRepositoryMode::SendWithoutConfirmation));
+    REQUIRE(service.setAiUnconfirmedDestination("openai\nhttps://api.openai.com/v1\ngpt-x"));
+    CHECK(store.data.at("ai.repository_modes.repo_18c5_00cd") == "send_without_confirmation");
+    loaded = service.loadAll();
+    CHECK(loaded->ai.repositoryModes.at("repo_18c5_00cd") == AiRepositoryMode::SendWithoutConfirmation);
+    CHECK(loaded->ai.unconfirmedDestination == "openai\nhttps://api.openai.com/v1\ngpt-x");
+    REQUIRE(service.setAiUnconfirmedDestination(""));
+    CHECK_FALSE(store.data.contains("ai.unconfirmed_destination"));
+    CHECK(service.loadAll()->ai.unconfirmedDestination.empty());
+
     for (const auto bad : {"", "repo with space", "../repo", "repo/x"})
     {
         const auto res = service.setAiRepositoryMode(bad, AiRepositoryMode::Disabled);

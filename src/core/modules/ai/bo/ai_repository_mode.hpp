@@ -9,6 +9,9 @@ namespace gf::ai::bo
     enum class AiRepositoryMode
     {
         SendWithConfirmation, // local analysis and, on request, sending to a provider after preview and consent
+        /// As SendWithConfirmation, but a send to the destination approved in Settings (AiPreferences::
+        /// unconfirmedDestination) skips the confirmation step, unless the secret scan found something
+        SendWithoutConfirmation,
         LocalOnly,            // local analysis and the managed local engine; nothing is ever sent
         Disabled              // no AI action in this repository
     };
@@ -23,6 +26,7 @@ namespace gf::ai::bo
         switch (mode)
         {
         case AiRepositoryMode::SendWithConfirmation: return "send_with_confirmation";
+        case AiRepositoryMode::SendWithoutConfirmation: return "send_without_confirmation";
         case AiRepositoryMode::LocalOnly: return "local_only";
         case AiRepositoryMode::Disabled: return "disabled";
         }
@@ -32,6 +36,7 @@ namespace gf::ai::bo
     [[nodiscard]] constexpr std::optional<AiRepositoryMode> parseRepositoryMode(const std::string_view code) noexcept
     {
         if (code == "send_with_confirmation") return AiRepositoryMode::SendWithConfirmation;
+        if (code == "send_without_confirmation") return AiRepositoryMode::SendWithoutConfirmation;
         if (code == "local_only") return AiRepositoryMode::LocalOnly;
         if (code == "disabled") return AiRepositoryMode::Disabled;
         return std::nullopt;

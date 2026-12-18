@@ -755,6 +755,19 @@ namespace gf::desktop
         return m_transport != nullptr && providerReady() && externalSendAllowed() && taskReady();
     }
 
+    bool AiEvidencePreviewViewModel::sendsWithoutConfirmation() const
+    {
+        if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend))) return false;
+        return ai::bl::AiAccessPolicy::skipsConfirmation(m_settings.aiPreferences(), m_repositoryId.toStdString(),
+                                                         m_settings.aiProvider());
+    }
+
+    bool AiEvidencePreviewViewModel::confirmationSuspended() const
+    {
+        const auto mode = ai::bl::AiAccessPolicy::effectiveMode(m_settings.aiPreferences(), m_repositoryId.toStdString());
+        return mode == ai::bo::AiRepositoryMode::SendWithoutConfirmation && !sendsWithoutConfirmation();
+    }
+
     QString AiEvidencePreviewViewModel::sendText() const
     {
         return m_prepared ? QString::fromStdString(m_prepared->readableText) : QString();
@@ -1263,14 +1276,28 @@ namespace gf::desktop
             return false;
         }
         m_prepared = std::make_shared<const ai::bl::PreparedSend>(std::move(*prepared));
+        if (skipsConfirmationNow())
+        {
+            // Approved once in Settings for this destination; the content stays readable in sendText
+            m_sentWithoutConfirmation = true;
+            startGeneration(m_prepared->approvalKey);
+            return true;
+        }
         m_sendPhase = QStringLiteral("confirm");
         emit sendStateChanged();
         return true;
     }
 
+    bool AiEvidencePreviewViewModel::skipsConfirmationNow() const
+    {
+        // Findings accepted with "Send anyway" are a decision about this content: it is shown before it leaves
+        return sendsWithoutConfirmation() && m_secretCheck.state != ai::bo::SecretCheck::State::Blocked;
+    }
+
     bool AiEvidencePreviewViewModel::confirmSend()
     {
         if (m_sendPhase != QStringLiteral("confirm") || !m_prepared) return false;
+        m_sentWithoutConfirmation = false;
         startGeneration(m_prepared->approvalKey);
         return true;
     }
@@ -1288,8 +1315,14 @@ namespace gf::desktop
         }
         if (prepared->approvalKey != m_approvedKey)
         {
-            // Something changed since the approval: show it again
+            // Something changed since the approval: show it again, unless no confirmation is needed
             m_prepared = std::make_shared<const ai::bl::PreparedSend>(std::move(*prepared));
+            if (skipsConfirmationNow())
+            {
+                m_sentWithoutConfirmation = true;
+                startGeneration(m_prepared->approvalKey);
+                return true;
+            }
             m_sendPhase = QStringLiteral("confirm");
             emit sendStateChanged();
             return true;
@@ -1480,6 +1513,7 @@ namespace gf::desktop
         m_prepared.reset();
         m_approvedKey.clear();
         m_local = true;
+        m_sentWithoutConfirmation = false;
         m_localStage = QStringLiteral("loading");
         m_localProgress = 0.0;
         m_sendPhase = QStringLiteral("generating");
@@ -1560,6 +1594,7 @@ namespace gf::desktop
         m_highlightedGroup = -1;
         m_sendPhase.clear();
         m_sendError.clear();
+        m_sentWithoutConfirmation = false;
         emit sendStateChanged();
     }
 
@@ -1604,6 +1639,7 @@ namespace gf::desktop
         m_highlightedGroup = -1;
         m_local = false;
         m_localStage.clear();
+        m_sentWithoutConfirmation = false;
         emit sendStateChanged();
     }
 } // namespace gf::desktop

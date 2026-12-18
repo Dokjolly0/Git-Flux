@@ -390,7 +390,8 @@ Dialog {
             Layout.rightMargin: 16
             Layout.preferredHeight: generateCol.implicitHeight + 16
             visible: root.previewVm && root.previewVm.hasPack && root.previewVm.sendPhase === ""
-                && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "local_only")
+                && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "send_without_confirmation"
+                    || root.previewVm.mode === "local_only")
             radius: 9
             color: root.theme.inputBg
             border.color: root.theme.border
@@ -495,12 +496,16 @@ Dialog {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: root.previewVm && root.previewVm.mode === "send_with_confirmation"
+                    visible: root.previewVm
+                        && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "send_without_confirmation")
                     spacing: 8
                     Text {
                         Layout.fillWidth: true
                         text: !root.previewVm ? ""
-                            : root.previewVm.providerReady ? qsTr("Provider: %1").arg(root.previewVm.destinationText)
+                            : root.previewVm.providerReady
+                                ? (root.previewVm.sendsWithoutConfirmation
+                                    ? qsTr("Provider: %1, sent without confirmation").arg(root.previewVm.destinationText)
+                                    : qsTr("Provider: %1").arg(root.previewVm.destinationText))
                             : qsTr("No provider ready: set the endpoint and the model in Settings > AI (and the API key for OpenAI, Gemini or Anthropic).")
                         color: root.theme.textSecondary
                         font.pixelSize: 11
@@ -508,8 +513,12 @@ Dialog {
                     }
                     FluxActionButton {
                         objectName: "aiGenerateButton"
-                        text: root.summarizing ? qsTr("Summarize...") : root.explaining ? qsTr("Explain...")
-                            : root.reviewing ? qsTr("Check draft...") : root.splitting ? qsTr("Assess...") : qsTr("Generate message...")
+                        // No ellipsis when nothing is asked before sending
+                        text: root.previewVm && root.previewVm.sendsWithoutConfirmation
+                            ? (root.summarizing ? qsTr("Summarize") : root.explaining ? qsTr("Explain")
+                                : root.reviewing ? qsTr("Check draft") : root.splitting ? qsTr("Assess") : qsTr("Generate message"))
+                            : (root.summarizing ? qsTr("Summarize...") : root.explaining ? qsTr("Explain...")
+                                : root.reviewing ? qsTr("Check draft...") : root.splitting ? qsTr("Assess...") : qsTr("Generate message..."))
                         iconName: "lightbulb"
                         variant: "primary"
                         enabled: root.previewVm && root.previewVm.canSend
@@ -644,6 +653,62 @@ Dialog {
                     variant: "primary"
                     Layout.preferredHeight: 32
                     onClicked: root.previewVm.confirmSend()
+                }
+            }
+        }
+
+        // Sent without confirmation ("Send without confirmation"): what left the computer stays readable
+        ColumnLayout {
+            id: unconfirmedPanel
+            objectName: "aiSentUnconfirmedPanel"
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.sentWithoutConfirmation && root.previewVm.sendPhase !== ""
+                && root.previewVm.sendPhase !== "confirm"
+            spacing: 6
+
+            property bool expanded: false
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Text {
+                    objectName: "aiSentUnconfirmedText"
+                    Layout.fillWidth: true
+                    text: root.previewVm
+                        ? qsTr("Sent to %1 without confirmation (%2 bytes).").arg(root.previewVm.sendUrl).arg(root.previewVm.sendBytes)
+                        : ""
+                    color: root.theme.warningText
+                    font.pixelSize: 11
+                    elide: Text.ElideMiddle
+                }
+                FluxActionButton {
+                    objectName: "aiSentUnconfirmedToggle"
+                    text: unconfirmedPanel.expanded ? qsTr("Hide") : qsTr("Show what was sent")
+                    Layout.preferredHeight: 26
+                    fontPixelSize: 11
+                    onClicked: unconfirmedPanel.expanded = !unconfirmedPanel.expanded
+                }
+            }
+
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 160
+                visible: unconfirmedPanel.expanded
+                clip: true
+                TextArea {
+                    objectName: "aiSentUnconfirmedContent"
+                    Accessible.name: qsTr("What was sent")
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    textFormat: TextEdit.PlainText
+                    text: root.previewVm ? root.previewVm.sendText : ""
+                    color: root.theme.textPrimary
+                    font.pixelSize: 10
+                    font.family: "monospace"
+                    background: Rectangle { color: root.theme.card; radius: 8; border.color: root.theme.border; border.width: 1 }
                 }
             }
         }
@@ -1616,8 +1681,12 @@ Dialog {
 
         Text {
             Layout.fillWidth: true
-            text: root.previewVm && root.previewVm.mode === "local_only"
-                ? qsTr("This repository allows local AI only.")
+            text: !root.previewVm ? ""
+                : root.previewVm.mode === "local_only" ? qsTr("This repository allows local AI only.")
+                : root.previewVm.sendsWithoutConfirmation
+                    ? qsTr("Sends to the approved provider do not ask for confirmation, unless the scan finds a secret.")
+                : root.previewVm.confirmationSuspended
+                    ? qsTr("The provider changed since it was approved: every send asks for confirmation.")
                 : qsTr("Sending to a provider will always ask for confirmation.")
             color: root.theme.textMuted
             font.pixelSize: 10

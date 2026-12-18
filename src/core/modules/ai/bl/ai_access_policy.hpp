@@ -1,9 +1,11 @@
 #pragma once
 
 #include "core/modules/ai/bo/ai_preferences.hpp"
+#include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/ai_repository_mode.hpp"
 
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace gf::ai::bl
@@ -25,8 +27,18 @@ namespace gf::ai::bl
         [[nodiscard]] static std::optional<bo::AiRepositoryMode>
         effectiveMode(const bo::AiPreferences& preferences, std::string_view repositoryId);
 
-        /// ExternalSend only says that sending may be offered: each send still needs the user's consent.
+        /// ExternalSend only says that sending may be offered: each send still needs the user's consent, given in
+        /// the preview or, for skipsConfirmation(), once in Settings for that destination.
         [[nodiscard]] static bool allows(const bo::AiPreferences& preferences, std::string_view repositoryId,
                                          AiCapability capability);
+
+        /// Provider kind, base URL and model: what "Send without confirmation" is approved for. Empty when the
+        /// provider is not configured.
+        [[nodiscard]] static std::string destinationKey(const bo::AiProviderSettings& provider);
+
+        /// The repository is in "Send without confirmation" and `provider` is the approved destination. The secret
+        /// scan is not part of it: a send with findings always goes through the preview.
+        [[nodiscard]] static bool skipsConfirmation(const bo::AiPreferences& preferences, std::string_view repositoryId,
+                                                    const bo::AiProviderSettings& provider);
     };
 } // namespace gf::ai::bl

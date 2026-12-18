@@ -11,6 +11,7 @@
 #include <QVariantMap>
 #include <QUrl>
 
+#include <algorithm>
 #include <filesystem>
 
 namespace gf::desktop
@@ -428,6 +429,58 @@ namespace gf::desktop
         return map;
     }
 
+    bool SettingsViewModel::aiUsesSendWithoutConfirmation() const
+    {
+        constexpr auto without = gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (m_settings.ai.defaultRepositoryMode == without) return true;
+        return std::ranges::any_of(m_settings.ai.repositoryModes, [](const auto& entry) { return entry.second == without; });
+    }
+
+    bool SettingsViewModel::aiUnconfirmedDestinationActive() const
+    {
+        const std::string key = gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider);
+        return !key.empty() && key == m_settings.ai.unconfirmedDestination;
+    }
+
+    QString SettingsViewModel::aiProviderDestination() const
+    {
+        const auto& provider = m_settings.aiProvider;
+        if (gf::ai::bl::AiAccessPolicy::destinationKey(provider).empty()) return {};
+        QString kind;
+        switch (provider.kind)
+        {
+        case gf::ai::bo::ProviderKind::OpenAi: kind = QStringLiteral("OpenAI"); break;
+        case gf::ai::bo::ProviderKind::Gemini: kind = QStringLiteral("Gemini"); break;
+        case gf::ai::bo::ProviderKind::Anthropic: kind = QStringLiteral("Anthropic"); break;
+        case gf::ai::bo::ProviderKind::OpenAiCompatible: kind = tr("OpenAI compatible"); break;
+        }
+        const auto endpoint = gf::ai::bl::EndpointPolicy::parse(provider.baseUrl);
+        const QString host = endpoint ? QString::fromStdString(endpoint->authority()) : QString::fromStdString(provider.baseUrl);
+        return QStringLiteral("%1 · %2 · %3").arg(kind, host, QString::fromStdString(provider.model));
+    }
+
+    bool SettingsViewModel::syncAiUnconfirmedDestination(const bool approveCurrent)
+    {
+        std::string next = m_settings.ai.unconfirmedDestination;
+        if (!aiUsesSendWithoutConfirmation()) next.clear();
+        else if (approveCurrent) next = gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider);
+        if (next == m_settings.ai.unconfirmedDestination) return true;
+        if (!report(m_service.setAiUnconfirmedDestination(next))) return false;
+        m_settings.ai.unconfirmedDestination = std::move(next);
+        return true;
+    }
+
+    bool SettingsViewModel::approveAiUnconfirmedDestination()
+    {
+        if (gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty() || !aiUsesSendWithoutConfirmation())
+        {
+            return false;
+        }
+        if (!syncAiUnconfirmedDestination(true)) return false;
+        emit aiPreferencesChanged();
+        return true;
+    }
+
     void SettingsViewModel::setAiEnabled(const bool enabled)
     {
         if (enabled == m_settings.ai.enabled) return;
@@ -444,8 +497,15 @@ namespace gf::desktop
     {
         const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
         if (!parsed || *parsed == m_settings.ai.defaultRepositoryMode) return;
+        const bool without = *parsed == gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (without && gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty())
+        {
+            emit aiPreferencesChanged(); // resync the bound control
+            return;
+        }
         if (!report(m_service.setAiDefaultRepositoryMode(*parsed))) return;
         m_settings.ai.defaultRepositoryMode = *parsed;
+        syncAiUnconfirmedDestination(without);
         emit aiPreferencesChanged();
     }
 
@@ -458,14 +518,22 @@ namespace gf::desktop
             if (!modes.contains(id)) return true;
             if (!report(m_service.removeAiRepositoryMode(id))) return false;
             modes.erase(id);
+            syncAiUnconfirmedDestination(false);
             emit aiPreferencesChanged();
             return true;
         }
         const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
         if (!parsed) return false;
         if (const auto it = modes.find(id); it != modes.end() && it->second == *parsed) return true;
+        const bool without = *parsed == gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (without && gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty())
+        {
+            emit aiPreferencesChanged();
+            return false;
+        }
         if (!report(m_service.setAiRepositoryMode(id, *parsed))) return false;
         modes[id] = *parsed;
+        syncAiUnconfirmedDestination(without);
         emit aiPreferencesChanged();
         return true;
     }
@@ -511,6 +579,7 @@ namespace gf::desktop
         m_settings.aiProvider.baseUrl = url;
         m_settings.aiProvider.model = name;
         emit aiProviderChanged();
+        emit aiPreferencesChanged(); // another destination suspends "Send without confirmation" until approved
         return {};
     }
 

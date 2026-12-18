@@ -121,6 +121,13 @@ namespace gf::desktop
         Q_PROPERTY(QString destinationText READ destinationText NOTIFY sendStateChanged)
         /// A send may be prepared now: externalSendAllowed and providerReady.
         Q_PROPERTY(bool canSend READ canSend NOTIFY sendStateChanged)
+        /// "Send without confirmation" applies: the repository uses it and the provider is the approved destination.
+        /// A send with secret findings still shows the confirmation.
+        Q_PROPERTY(bool sendsWithoutConfirmation READ sendsWithoutConfirmation NOTIFY sendStateChanged)
+        /// The repository uses "Send without confirmation" but the provider changed since it was approved.
+        Q_PROPERTY(bool confirmationSuspended READ confirmationSuspended NOTIFY sendStateChanged)
+        /// The last send skipped the confirmation; sendText still holds what was sent.
+        Q_PROPERTY(bool sentWithoutConfirmation READ sentWithoutConfirmation NOTIFY sendStateChanged)
         /// "" (preview), "confirm", "generating", "proposal" (a message), "review" (a draft check) or "explanation"
         Q_PROPERTY(QString sendPhase READ sendPhase NOTIFY sendStateChanged)
         /// The content to approve, as readable text (instructions, then data), its size and URL.
@@ -284,6 +291,9 @@ namespace gf::desktop
         [[nodiscard]] bool providerReady() const;
         [[nodiscard]] QString destinationText() const;
         [[nodiscard]] bool canSend() const;
+        [[nodiscard]] bool sendsWithoutConfirmation() const;
+        [[nodiscard]] bool confirmationSuspended() const;
+        [[nodiscard]] bool sentWithoutConfirmation() const noexcept { return m_sentWithoutConfirmation; }
         [[nodiscard]] QString sendPhase() const { return m_sendPhase; }
         [[nodiscard]] QString sendText() const;
         [[nodiscard]] int sendBytes() const;
@@ -433,6 +443,8 @@ namespace gf::desktop
         void finishGeneration(std::expected<Answer, ai::bo::ProviderError> result, bool keyUnreadable);
         /// The phase to go back to after a cancel or an error: the last result, if any.
         [[nodiscard]] QString restingPhase() const;
+        /// sendsWithoutConfirmation() and no secret finding in the content (accepted findings are shown again).
+        [[nodiscard]] bool skipsConfirmationNow() const;
         [[nodiscard]] bool reviewing() const { return m_task == QStringLiteral("review"); }
         [[nodiscard]] bool splitting() const { return m_task == QStringLiteral("split") && !m_selection; }
         [[nodiscard]] bool explaining() const { return m_selection.has_value(); }
@@ -495,6 +507,7 @@ namespace gf::desktop
         LocalEngineViewModel* m_localEngine = nullptr;
         ai::ports::ILocalEngineRunner* m_localRunner = nullptr;
         bool m_local = false;
+        bool m_sentWithoutConfirmation = false;
         QString m_localStage;
         double m_localProgress = 0.0;
     };

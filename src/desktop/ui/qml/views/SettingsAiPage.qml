@@ -19,6 +19,7 @@ ColumnLayout {
 
     readonly property var modeOptions: [
         { value: "send_with_confirmation", label: qsTr("Send with confirmation") },
+        { value: "send_without_confirmation", label: qsTr("Send without confirmation") },
         { value: "local_only", label: qsTr("Local only") },
         { value: "disabled", label: qsTr("Disabled") }
     ]
@@ -36,13 +37,113 @@ ColumnLayout {
                 + "computer, not even for a provider on localhost.");
         case "disabled":
             return qsTr("No AI action in the repository.");
+        case "send_without_confirmation":
+            return qsTr("Local analysis and, when you ask, sending to the provider approved here without showing the "
+                + "content first. Another provider, URL or model, or a secret found by the scan, asks for "
+                + "confirmation again. What was sent stays readable in the dialog.");
         default:
             return qsTr("Local analysis and, when you ask, sending to the configured provider. Before each send you "
                 + "see the exact data and the destination, and you confirm it.");
         }
     }
 
+    // repositoryId "" = the default mode. "Send without confirmation" is applied only after the dialog below.
+    function requestMode(repositoryId, mode) {
+        if (!page.settingsVm) return;
+        if (mode === "send_without_confirmation") {
+            const current = repositoryId === "" ? page.settingsVm.aiDefaultRepositoryMode
+                : (page.settingsVm.aiRepositoryModes[repositoryId] || "");
+            if (current === mode) return;
+            unconfirmedDialog.repositoryId = repositoryId;
+            unconfirmedDialog.open();
+            return;
+        }
+        applyMode(repositoryId, mode);
+    }
+
+    function applyMode(repositoryId, mode) {
+        if (repositoryId === "") page.settingsVm.aiDefaultRepositoryMode = mode;
+        else page.settingsVm.setAiRepositoryMode(repositoryId, mode);
+    }
+
     spacing: 20
+
+    FluxConfirmDialog {
+        id: unconfirmedDialog
+        objectName: "aiUnconfirmedDialog"
+
+        property string repositoryId: ""
+        readonly property string destination: page.settingsVm ? page.settingsVm.aiProviderDestination : ""
+
+        title: qsTr("Send without confirmation")
+        headerText: qsTr("Send without confirmation")
+        destructive: true
+        confirmEnabled: destination.length > 0
+        confirmText: qsTr("Send without confirmation")
+        messageText: destination.length > 0
+            ? qsTr("AI actions will send diffs, file names and your note to %1 as soon as you ask, without showing them first.")
+                .arg(destination)
+            : qsTr("Configure a provider below first: this mode is approved for one provider, URL and model.")
+        detailText: destination.length > 0
+            ? qsTr("Another provider, URL or model asks for confirmation again, and so does a send in which the secret "
+                + "scan found something. Excluded files and the token limit still apply. What the provider keeps "
+                + "depends on the provider.")
+            : ""
+        onConfirmed: page.applyMode(repositoryId, "send_without_confirmation")
+    }
+
+    // The provider changed since "Send without confirmation" was approved: every send asks again until approved
+    SettingsSection {
+        objectName: "aiUnconfirmedSuspended"
+        Layout.fillWidth: true
+        title: qsTr("Send without confirmation")
+        visible: page.settingsVm !== null && page.settingsVm.aiUsesSendWithoutConfirmation
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                objectName: "aiUnconfirmedStatus"
+                Layout.fillWidth: true
+                text: !page.settingsVm ? ""
+                    : page.settingsVm.aiUnconfirmedDestinationActive
+                        ? qsTr("Approved for %1. Sends to it from repositories in this mode skip the confirmation.")
+                            .arg(page.settingsVm.aiProviderDestination)
+                    : page.settingsVm.aiProviderDestination.length > 0
+                        ? qsTr("The provider changed since you approved it: sends to %1 ask for confirmation until you approve it.")
+                            .arg(page.settingsVm.aiProviderDestination)
+                        : qsTr("No provider is configured: nothing is sent.")
+                color: page.settingsVm && page.settingsVm.aiUnconfirmedDestinationActive
+                    ? page.theme.textSecondary : page.theme.warningText
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
+            FluxActionButton {
+                objectName: "aiUnconfirmedApprove"
+                text: qsTr("Approve this provider")
+                visible: page.settingsVm !== null && !page.settingsVm.aiUnconfirmedDestinationActive
+                    && page.settingsVm.aiProviderDestination.length > 0
+                onClicked: reapproveDialog.open()
+            }
+        }
+    }
+
+    FluxConfirmDialog {
+        id: reapproveDialog
+        objectName: "aiUnconfirmedReapproveDialog"
+        title: qsTr("Send without confirmation")
+        headerText: qsTr("Approve this provider")
+        destructive: true
+        confirmText: qsTr("Approve")
+        messageText: page.settingsVm
+            ? qsTr("Repositories in Send without confirmation will send to %1 without showing the content first.")
+                .arg(page.settingsVm.aiProviderDestination)
+            : ""
+        onConfirmed: page.settingsVm.approveAiUnconfirmedDestination()
+    }
 
     SettingsSection {
         Layout.fillWidth: true
@@ -73,9 +174,7 @@ ColumnLayout {
                 accessibleName: qsTr("Default mode")
                 options: page.modeOptions
                 currentValue: page.settingsVm ? page.settingsVm.aiDefaultRepositoryMode : ""
-                onActivated: function (value) {
-                    if (page.settingsVm) page.settingsVm.aiDefaultRepositoryMode = value;
-                }
+                onActivated: function (value) { page.requestMode("", value); }
             }
 
             Text {
@@ -140,9 +239,7 @@ ColumnLayout {
                     accessibleName: qsTr("Mode for %1").arg(repositoryRow.model.displayName)
                     options: [{ value: "", label: qsTr("Default") }].concat(page.modeOptions)
                     currentValue: repositoryRow.exceptionMode
-                    onActivated: function (value) {
-                        if (page.settingsVm) page.settingsVm.setAiRepositoryMode(repositoryRow.repositoryId, value);
-                    }
+                    onActivated: function (value) { page.requestMode(repositoryRow.repositoryId, value); }
                 }
             }
         }

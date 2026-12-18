@@ -43,6 +43,8 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kAiEnabled = "ai.enabled";
     inline constexpr std::string_view kAiDefaultRepositoryMode = "ai.default_repository_mode";
     inline constexpr std::string_view kAiRepositoryModePrefix = "ai.repository_modes.";
+    // Destination approved for "Send without confirmation" (ai::bl::AiAccessPolicy::destinationKey); none when missing
+    inline constexpr std::string_view kAiUnconfirmedDestination = "ai.unconfirmed_destination";
     // The AI provider (ai::bo::AiProviderSettings): kind ("openai_compatible", "openai", "gemini", "anthropic"),
     // base URL and model. The key is CryptoVault output, never plain text,
     // and belongs to the base URL in "ai.provider.key_destination": changing the URL removes it.

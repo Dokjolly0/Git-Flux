@@ -169,7 +169,7 @@
         <translation>Invia comunque (falso positivo)</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+35"/>
         <source>AI action</source>
         <translation>Azione AI</translation>
     </message>
@@ -239,7 +239,12 @@
         <translation>Automatica</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+19"/>
+        <source>Provider: %1, sent without confirmation</source>
+        <translation>Provider: %1, invio senza conferma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Provider: %1</source>
         <translation>Provider: %1</translation>
     </message>
@@ -249,7 +254,32 @@
         <translation>Nessun provider pronto: imposta l&apos;endpoint e il modello in Impostazioni &gt; AI (e la chiave API per OpenAI, Gemini o Anthropic).</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
+        <source>Summarize</source>
+        <translation>Riepiloga</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explain</source>
+        <translation>Spiega</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check draft</source>
+        <translation>Controlla la bozza</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Assess</source>
+        <translation>Valuta</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Generate message</source>
+        <translation>Genera messaggio</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Generate message...</source>
         <translation>Genera messaggio...</translation>
     </message>
@@ -334,7 +364,7 @@
         <translation>Invia e controlla</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+79"/>
         <source>Waiting for %1...</source>
         <translation>In attesa di %1...</translation>
     </message>
@@ -542,7 +572,7 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-924"/>
+        <location line="-980"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
@@ -562,7 +592,27 @@
         <translation>Invia e valuta</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+28"/>
+        <source>Sent to %1 without confirmation (%2 bytes).</source>
+        <translation>Inviato a %1 senza conferma (%2 byte).</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Hide</source>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Show what was sent</source>
+        <translation>Mostra cosa è stato inviato</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>What was sent</source>
+        <translation>Cosa è stato inviato</translation>
+    </message>
+    <message>
+        <location line="+36"/>
         <source>Writing the assessment...</source>
         <translation>Scrittura della valutazione...</translation>
     </message>
@@ -705,6 +755,16 @@
         <location line="+36"/>
         <source>This repository allows local AI only.</source>
         <translation>Questo repository consente solo l&apos;AI locale.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Sends to the approved provider do not ask for confirmation, unless the scan finds a secret.</source>
+        <translation>Gli invii al provider approvato non chiedono conferma, a meno che la scansione trovi un segreto.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The provider changed since it was approved: every send asks for confirmation.</source>
+        <translation>Il provider è cambiato dopo l&apos;approvazione: ogni invio chiede conferma.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10447,6 +10507,16 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+1"/>
+        <location line="+56"/>
+        <location line="+1"/>
+        <location line="+3"/>
+        <location line="+17"/>
+        <location line="+38"/>
+        <source>Send without confirmation</source>
+        <translation>Invia senza conferma</translation>
+    </message>
+    <message>
+        <location line="-114"/>
         <source>Local only</source>
         <translation>Solo locale</translation>
     </message>
@@ -10477,11 +10547,62 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+2"/>
+        <source>Local analysis and, when you ask, sending to the provider approved here without showing the content first. Another provider, URL or model, or a secret found by the scan, asks for confirmation again. What was sent stays readable in the dialog.</source>
+        <translation>Analisi locale e, quando lo chiedi, invio al provider approvato qui senza mostrare prima il contenuto. Un altro provider, URL o modello, o un segreto trovato dalla scansione, richiede di nuovo la conferma. Quello che è stato inviato resta leggibile nel dialogo.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <source>Local analysis and, when you ask, sending to the configured provider. Before each send you see the exact data and the destination, and you confirm it.</source>
         <translation>Analisi locale e, su tua richiesta, invio al provider configurato. Prima di ogni invio vedi i dati esatti e la destinazione, e lo confermi.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+39"/>
+        <source>AI actions will send diffs, file names and your note to %1 as soon as you ask, without showing them first.</source>
+        <translation>Le azioni AI invieranno diff, nomi dei file e la tua nota a %1 appena lo chiedi, senza mostrarli prima.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Configure a provider below first: this mode is approved for one provider, URL and model.</source>
+        <translation>Configura prima un provider qui sotto: questa modalità si approva per un provider, un URL e un modello.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Another provider, URL or model asks for confirmation again, and so does a send in which the secret scan found something. Excluded files and the token limit still apply. What the provider keeps depends on the provider.</source>
+        <translation>Un altro provider, URL o modello richiede di nuovo la conferma, e così un invio in cui la scansione dei segreti ha trovato qualcosa. I file esclusi e il limite di token restano validi. Cosa conserva il provider dipende dal provider.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Approved for %1. Sends to it from repositories in this mode skip the confirmation.</source>
+        <translation>Approvato per %1. Gli invii a questo provider dai repository in questa modalità saltano la conferma.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The provider changed since you approved it: sends to %1 ask for confirmation until you approve it.</source>
+        <translation>Il provider è cambiato dopo l&apos;approvazione: gli invii a %1 chiedono conferma finché non lo approvi.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No provider is configured: nothing is sent.</source>
+        <translation>Nessun provider configurato: non viene inviato nulla.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+12"/>
+        <source>Approve this provider</source>
+        <translation>Approva questo provider</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Approve</source>
+        <translation>Approva</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Repositories in Send without confirmation will send to %1 without showing the content first.</source>
+        <translation>I repository in Invia senza conferma invieranno a %1 senza mostrare prima il contenuto.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
@@ -10497,7 +10618,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Vale per ogni repository senza un&apos;eccezione qui sotto.</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+27"/>
         <source>Exceptions</source>
         <translation>Eccezioni</translation>
     </message>
@@ -10517,7 +10638,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Predefinita</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+13"/>
         <source>Local engine</source>
         <translation>Motore locale</translation>
     </message>
@@ -13266,7 +13387,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>, %1 esclusi</translation>
     </message>
     <message>
-        <location line="+280"/>
+        <location line="+293"/>
         <source>Branch %1</source>
         <translation>Ramo %1</translation>
     </message>
@@ -13388,19 +13509,19 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+182"/>
+        <location line="+202"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-183"/>
-        <location line="+182"/>
+        <location line="-203"/>
+        <location line="+202"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-181"/>
-        <location line="+182"/>
+        <location line="-201"/>
+        <location line="+202"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
@@ -14020,7 +14141,12 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::SettingsViewModel</name>
     <message>
-        <location filename="../viewmodels/settings_viewmodel.cpp" line="+488"/>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+455"/>
+        <source>OpenAI compatible</source>
+        <translation>Compatibile OpenAI</translation>
+    </message>
+    <message>
+        <location line="+101"/>
         <source>This model id cannot be used: only letters, digits, &apos;.&apos;, &apos;_&apos; and &apos;-&apos; are accepted.</source>
         <translation>Questo id del modello non è utilizzabile: sono ammessi solo lettere, cifre, &apos;.&apos;, &apos;_&apos; e &apos;-&apos;.</translation>
     </message>
@@ -14035,7 +14161,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Questo non è un URL di endpoint valido: %1</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+33"/>
         <source>Choose the gf_llm_worker executable file.</source>
         <translation>Scegli il file eseguibile gf_llm_worker.</translation>
     </message>

@@ -69,6 +69,7 @@ Le impostazioni sono due e hanno ruoli distinti.
 | Modalità | Effetto nel repository |
 |:--|:--|
 | **Consenti invio con conferma** · predefinita | Analisi locale e, su richiesta, invio al provider configurato dopo anteprima e conferma del contenuto effettivo. |
+| **Invia senza conferma** · task 7.7 | Come la precedente, ma l'invio al provider approvato in Impostazioni parte senza il passo di conferma. Un altro provider, URL o modello, o un risultato della scansione dei segreti, la richiede di nuovo. |
 | **Solo locale** | Analisi senza modello e motore locale gestito, quando disponibile. Nessun invio, neanche a un endpoint di loopback. |
 | **Disattivata** | Nessuna azione AI nel repository. |
 
@@ -365,6 +366,7 @@ proprio contesto.
 | **7b.2 · Spiega selezione** | Solo il blocco di diff scelto o il commit selezionato rispetto al genitore indicato | Distinguere selezione e staging. Collegamenti alle righe. Test aggiunti distinti da test eseguiti. |
 | **7b.3 · Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali | Nessun fetch, push o pubblicazione implicita. Segnalare il riferimento remoto locale mancante. |
 | **7b.4 · Valuta due commit** | Lo stesso staging del flusso di commit | Gruppi con file e ragione, nessuna modifica automatica all'indice. Valutare separatamente i collegamenti sperimentali frase per frase. |
+| **7.7 · Invio senza conferma** | Quarta modalità per repository, mai predefinita, approvata in Impostazioni per un provider, un URL e un modello | Nessun invio senza conferma verso un'altra destinazione o con risultati della scansione, anche accettati. File esclusi e limite di token invariati. Il contenuto inviato resta consultabile. Lasciare la modalità dimentica la destinazione. |
 
 ### Stato di 7.1
 
@@ -914,6 +916,30 @@ una revisione umana. La qualità con i provider esterni non è misurata.
 
 Prove: test unitari di prompt, grammatica e verifica dei gruppi; test del ViewModel con l'endpoint finto e con il
 motore locale finto, con l'indice di Git confrontato prima e dopo; un test QML del dialogo e delle righe evidenziate.
+
+### Stato di 7.7
+
+Richiesta dopo la prova dell'app: chi usa un provider approvato dall'azienda o un server sul proprio computer trova
+ripetitiva la conferma a ogni invio. La modalità resta un'eccezione esplicita, mai il valore predefinito.
+
+- **Approvazione.** Scegliere **Invia senza conferma**, come modalità predefinita o per un repository, apre una
+  conferma che nomina la destinazione (tipo di provider, host, modello) e dice cosa partirà. Senza provider
+  configurato la modalità non si attiva. La destinazione approvata (`ai.unconfirmed_destination`) è una sola,
+  costruita da `AiAccessPolicy::destinationKey` su tipo, URL e modello.
+- **Quando salta la conferma.** `AiAccessPolicy::skipsConfirmation` vale solo se il repository è in questa modalità
+  e il provider configurato coincide con la destinazione approvata. Il ViewModel aggiunge una condizione: nessun
+  risultato della scansione nel contenuto. Con Gitleaks e un risultato, anche dopo **Invia comunque**, il contenuto
+  torna nella conferma. **Rigenera** con un contenuto cambiato invia di nuovo senza chiedere.
+- **Cambio di provider.** Un altro tipo, URL o modello sospende la modalità: ogni invio chiede conferma, il dialogo
+  lo dice e Impostazioni offre **Approva questo provider**. Riportare tutti i repository a un'altra modalità
+  cancella la destinazione approvata.
+- **Cosa resta.** Il pacchetto è lo stesso: file esclusi per nome, minimizzazione, limite di token e controllo della
+  chiave di approvazione al momento dell'invio. Dopo l'invio il dialogo mostra «Inviato a … senza conferma» e
+  **Mostra cosa è stato inviato** apre il testo esatto.
+- **Test.** `ai_access_policy_unit_tests` (destinazione per tipo, URL e modello, AI spenta),
+  `settings_service_unit_tests` (salvataggio e rimozione), `ai_provider_desktop_tests` (invio immediato, nota
+  cambiata, modello cambiato e nuova approvazione, risultato della scansione accettato che torna alla conferma,
+  nessun provider configurato).
 
 ### Criterio di verifica del task 7.2a
 

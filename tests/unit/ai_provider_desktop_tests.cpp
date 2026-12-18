@@ -3,6 +3,10 @@
 
 #include "core/modules/ai/bl/evidence_secret_gate.hpp"
 #include "core/modules/ai/bl/selection_explainer.hpp"
+#include "core/modules/plugins/bl/official_plugin_catalog.hpp"
+#include "core/modules/plugins/bl/plugin_manager_service.hpp"
+#include "core/modules/plugins/bl/secret_scan_service.hpp"
+#include "core/modules/plugins/ports/secret_scanner_provider.hpp"
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "desktop/services/ai_secret_codec.hpp"
@@ -379,6 +383,153 @@ TEST_CASE("Local only sends nothing, not even to a loopback endpoint", "[viewmod
     CHECK_FALSE(vm.confirmSend());
     QTest::qWait(100);
     CHECK(rig.server.requests.isEmpty());
+}
+
+namespace
+{
+    /// Gitleaks installed (a fake binary recorded as managed) and a scripted report, as in the privacy unit tests.
+    struct ScriptedSecrets
+    {
+        class NoProcess final : public gf::plugins::ports::IExternalProcessRunner
+        {
+        public:
+            std::expected<gf::plugins::ports::ExternalProcessResult, gf::plugins::ports::ExternalProcessError>
+            run(const gf::plugins::ports::ExternalProcessRequest&, std::stop_token) override
+            {
+                return gf::plugins::ports::ExternalProcessResult{0, "", "", 1};
+            }
+            std::optional<std::filesystem::path> findExecutableInPath(std::string_view) const override { return std::nullopt; }
+        };
+
+        class Scanner final : public gf::plugins::ports::ISecretScannerProvider
+        {
+        public:
+            std::vector<gf::plugins::bo::SecretFinding> findings;
+            std::string_view pluginId() const noexcept override { return gf::plugins::bo::kGitleaksPluginId; }
+            std::expected<std::string, gf::plugins::bo::PluginError> detectVersion(const std::filesystem::path&,
+                                                                                    std::stop_token) const override
+            {
+                return "8.30.1";
+            }
+            std::expected<gf::plugins::bo::SecretScanReport, gf::plugins::bo::PluginError>
+            scanRepository(const std::filesystem::path&, const std::filesystem::path&, const gf::plugins::bo::SecretScanOptions&,
+                           std::stop_token, gf::plugins::bo::SecretScanProgressCallback) const override
+            {
+                gf::plugins::bo::SecretScanReport report;
+                report.findings = findings;
+                return report;
+            }
+        };
+
+        std::filesystem::path binary;
+        gf::plugins::bl::OfficialPluginCatalog catalog;
+        gf::tests::FakeSettingsStore store;
+        NoProcess runner;
+        gf::plugins::bl::PluginManagerService manager{catalog, store, runner, gf::plugins::bo::PlatformTarget::LinuxX64};
+        Scanner scanner;
+        gf::plugins::bl::SecretScanService service{manager, {&scanner}};
+
+        explicit ScriptedSecrets(const std::filesystem::path& folder) : binary(folder / "gitleaks")
+        {
+            std::filesystem::create_directories(folder);
+            std::ofstream(binary) << "fake";
+            REQUIRE(manager.recordManagedInstall(gf::plugins::bo::kGitleaksPluginId, "8.30.1", binary).has_value());
+        }
+    };
+} // namespace
+
+TEST_CASE("Send without confirmation: only to the approved destination, never with a secret finding", "[viewmodel][ai][provider]")
+{
+    SendRig rig;
+    ScriptedSecrets secrets(rig.dir.path / "plugins");
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, &secrets.service, &rig.transport, &rig.vault);
+
+    // Turning the mode on approves the provider configured now; it is stored with the mode
+    CHECK_FALSE(rig.settings.aiUsesSendWithoutConfirmation());
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("send_without_confirmation")));
+    CHECK(rig.settings.aiUsesSendWithoutConfirmation());
+    CHECK(rig.settings.aiUnconfirmedDestinationActive());
+    CHECK(rig.settings.aiProviderDestination().endsWith(QStringLiteral(" · qwen3:4b")));
+    CHECK_FALSE(rig.service.loadAll()->ai.unconfirmedDestination.empty());
+
+    REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    REQUIRE(vm.hasPack());
+    CHECK(vm.mode() == QStringLiteral("send_without_confirmation"));
+    CHECK(vm.sendsWithoutConfirmation());
+    CHECK_FALSE(vm.confirmationSuspended());
+
+    // The send starts at once; what was sent stays readable
+    REQUIRE(vm.prepareSend());
+    CHECK(vm.sendPhase() == QStringLiteral("generating"));
+    CHECK(vm.sentWithoutConfirmation());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    REQUIRE(vm.sendPhase() == QStringLiteral("proposal"));
+    REQUIRE(rig.server.requests.size() == 1);
+    CHECK(vm.sendText().contains(QStringLiteral("return 42")));
+    CHECK(rig.server.requests[0].body.size() == vm.sendBytes());
+
+    // Another content (a note) is sent again without asking
+    vm.setNote(QStringLiteral("Users asked for the answer"));
+    REQUIRE(vm.regenerate());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() == QStringLiteral("proposal"); }, 10000));
+    REQUIRE(rig.server.requests.size() == 2);
+    CHECK(rig.server.requests[1].body.contains("Users asked for the answer"));
+    vm.discardProposal();
+    CHECK_FALSE(vm.sentWithoutConfirmation());
+
+    // Another model: approval suspended, the preview asks again until the new destination is approved
+    REQUIRE(rig.settings.setAiProviderEndpoint(rig.server.baseUrl(), QStringLiteral("qwen3:8b")).isEmpty());
+    CHECK_FALSE(rig.settings.aiUnconfirmedDestinationActive());
+    CHECK_FALSE(vm.sendsWithoutConfirmation());
+    CHECK(vm.confirmationSuspended());
+    REQUIRE(vm.prepareSend());
+    CHECK(vm.sendPhase() == QStringLiteral("confirm"));
+    CHECK_FALSE(vm.sentWithoutConfirmation());
+    vm.cancelSend();
+    REQUIRE(rig.settings.approveAiUnconfirmedDestination());
+    CHECK(vm.sendsWithoutConfirmation());
+
+    // A secret finding in the content: shown first, also after "Send anyway"
+    gf::plugins::bo::SecretFinding finding;
+    finding.file = "src/app.cpp";
+    finding.startLine = 3;
+    finding.endLine = 3;
+    finding.ruleId = "generic-api-key";
+    finding.description = "Generic API Key";
+    finding.secretPreview = "abc***";
+    secrets.scanner.findings = {finding};
+    vm.refresh();
+    REQUIRE(idle(vm));
+    REQUIRE(vm.secretState() == QStringLiteral("blocked"));
+    CHECK_FALSE(vm.prepareSend()); // blocked until "Send anyway"
+    REQUIRE(vm.acknowledgeSecrets());
+    REQUIRE(vm.prepareSend());
+    CHECK(vm.sendPhase() == QStringLiteral("confirm"));
+    CHECK_FALSE(vm.sentWithoutConfirmation());
+    vm.cancelSend();
+    QTest::qWait(100);
+    CHECK(rig.server.requests.size() == 2);
+
+    // Leaving the mode forgets the approved destination
+    REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QString()));
+    CHECK_FALSE(rig.settings.aiUsesSendWithoutConfirmation());
+    CHECK(rig.service.loadAll()->ai.unconfirmedDestination.empty());
+}
+
+TEST_CASE("Send without confirmation needs a configured provider", "[viewmodel][ai][provider]")
+{
+    QtApp app;
+    gf::tests::FakeSettingsStore store;
+    gf::settings::bl::SettingsService service{store};
+    SettingsViewModel settings{service};
+    settings.setAiEnabled(true);
+    CHECK(settings.aiProviderDestination().isEmpty());
+    CHECK_FALSE(settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("send_without_confirmation")));
+    settings.setAiDefaultRepositoryMode(QStringLiteral("send_without_confirmation"));
+    CHECK(settings.aiDefaultRepositoryMode() == QStringLiteral("send_with_confirmation"));
+    CHECK_FALSE(settings.approveAiUnconfirmedDestination());
+    CHECK(service.loadAll()->ai.unconfirmedDestination.empty());
 }
 
 TEST_CASE("The API key is stored encrypted, bound to its URL, and sent only there", "[viewmodel][ai][provider]")
