@@ -36,7 +36,7 @@ jobs:
   build:
     name: 🧠 gf_llm_worker ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
-    # A hung step must not hold a runner for the 6 h default (a link once hung on windows-2025)
+    # A hung step must not hold a runner for the 6 h default (clang 22 once hung on a ggml source)
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -45,9 +45,11 @@ jobs:
           # glibc 2.39, the oldest the application supports; clang 19 (clang 18 lacks std::expected with libstdc++ 13); every x86 CPU variant
           - platform: linux-x64
             os: ubuntu-24.04
-          # Visual Studio's clang targeting MSVC, as llama.cpp's own Windows CPU builds; every x86 CPU variant
+          # Visual Studio 2022's clang targeting MSVC, as llama.cpp's own Windows CPU release; every x86 CPU variant.
+          # Not windows-2025: its clang 22 (Visual Studio 18) never finishes ggml-cpu/amx/mmq.cpp for the
+          # sapphirerapids variant of llama.cpp b8681
           - platform: windows-x64
-            os: windows-2025
+            os: windows-2022
           # One static binary: Apple Silicon has a common baseline (M1)
           - platform: macos-arm64
             os: macos-15
@@ -117,11 +119,9 @@ jobs:
         run: |
           call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 || exit /b 1
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
-            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" -DCMAKE_LINKER_TYPE=LLD ^
+            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" ^
             -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
-          rem Diagnostics for the link that hung until the job limit: after 20 minutes list what is still running
-          start "" /b powershell -NoProfile -Command "Start-Sleep 1200; Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'clang|lld|link|ninja|cmake|mt|rc|cmd|conhost' } | Format-List ProcessId,ParentProcessId,Name,CommandLine | Out-String -Width 600"
-          cmake --build build/llm-worker -j 4 -v || exit /b 1
+          cmake --build build/llm-worker -j 4 || exit /b 1
           rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
           set "CRT="
           for /d %%d in ("%VCToolsRedistDir%x64\Microsoft.VC*.CRT") do set "CRT=%%d"
