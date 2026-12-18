@@ -19,6 +19,9 @@ namespace gf::ai::bo
         bool expectScope = false;
         /// Scope the change most likely uses, voted with its paths: empty when no scope is expected or known.
         std::string suggestedScope;
+        /// suggestedScope was used on the same files or folders as the change, not only on the same top-level
+        /// folder: without that it is the habit of the moment, not the name of this change's area (task 7.8).
+        bool scopeMatchesPaths = false;
         /// Most frequent scope of the window, without paths (for comparison and diagnostics).
         std::string frequentScope;
         /// Conventional types by weighted frequency, highest first.

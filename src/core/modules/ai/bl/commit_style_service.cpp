@@ -185,6 +185,7 @@ namespace gf::ai::bl
         std::map<std::string, std::size_t> types;
         std::vector<std::size_t> lengths;
 
+        std::vector<std::string> matchedScopes;
         std::size_t age = 0;
         for (const auto& sample : window)
         {
@@ -207,6 +208,7 @@ namespace gf::ai::bl
                 : intersects(target.tops, old.tops)                       ? 2
                                                                           : 1;
             vote(byPath, conventional->scope, weight * factor);
+            if (factor >= 4) matchedScopes.push_back(conventional->scope);
         }
 
         profile.sampledCommits = age;
@@ -214,6 +216,8 @@ namespace gf::ai::bl
         profile.expectScope = total > 0 && 2 * scopeWeight > total;
         profile.frequentScope = winner(frequency);
         if (profile.expectScope) profile.suggestedScope = winner(byPath);
+        profile.scopeMatchesPaths = !profile.suggestedScope.empty()
+            && std::ranges::find(matchedScopes, profile.suggestedScope) != matchedScopes.end();
         profile.types.assign(types.begin(), types.end());
         std::ranges::stable_sort(profile.types, [](const auto& a, const auto& b) { return a.second > b.second; });
         if (!lengths.empty())

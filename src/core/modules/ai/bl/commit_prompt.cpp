@@ -50,9 +50,14 @@ namespace gf::ai::bl
                 s += '.';
             }
             s += '\n';
-            if (style.expectScope && !style.suggestedScope.empty())
+            if (style.expectScope && !style.suggestedScope.empty() && style.scopeMatchesPaths)
             {
                 s += std::format("A scope is expected; \"{}\" fits the changed paths best.\n", style.suggestedScope);
+            }
+            else if (style.expectScope)
+            {
+                // The recent scopes name other areas: naming one would mislabel the change
+                s += "A scope is expected: a short name of the area the changed paths belong to.\n";
             }
             else if (!style.expectScope)
             {

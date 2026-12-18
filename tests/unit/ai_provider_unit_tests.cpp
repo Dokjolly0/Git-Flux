@@ -63,6 +63,7 @@ namespace
         input.style.conventionalCommits = 10;
         input.style.expectScope = true;
         input.style.suggestedScope = "app";
+        input.style.scopeMatchesPaths = true;
         input.style.types = {{"feat", 6}, {"fix", 4}};
         input.secretCheck.contentKey = EvidenceSecretGate::contentKey(input.pack, {});
         return input;

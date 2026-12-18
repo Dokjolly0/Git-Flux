@@ -130,6 +130,7 @@ TEST_CASE("Commit style follows the weighted majority of the recent window", "[u
     CHECK(profile.expectBody);
     CHECK(profile.expectScope);
     CHECK(profile.suggestedScope == "git");
+    CHECK(profile.scopeMatchesPaths); // same folder
     CHECK(profile.frequentScope == "git");
     REQUIRE(profile.types.size() == 2);
     CHECK(profile.types[0].first == "feat");
@@ -158,10 +159,13 @@ TEST_CASE("Commit style votes the scope with the paths of the change", "[unit][a
     const auto profile = CommitStyleService::compute(window, {"src/core/git/status.cpp"});
     CHECK(profile.frequentScope == "ui");    // 50 + 49 + 47 = 146 against 48
     CHECK(profile.suggestedScope == "git");  // 48 * 8 = 384 against 146 * 2 = 292
+    CHECK(profile.scopeMatchesPaths);
 
     // Only a shared folder (x4): 192 is not enough
     window[2].paths = {"src/core/git/diff.cpp"};
-    CHECK(CommitStyleService::compute(window, {"src/core/git/status.cpp"}).suggestedScope == "ui");
+    const auto onlyTop = CommitStyleService::compute(window, {"src/core/git/status.cpp"});
+    CHECK(onlyTop.suggestedScope == "ui");
+    CHECK_FALSE(onlyTop.scopeMatchesPaths); // ui shares only "src": the habit, not this change's area
 }
 
 TEST_CASE("Commit style ignores references, odd subjects and gives no scope without a majority", "[unit][ai][style]")
