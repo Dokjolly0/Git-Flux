@@ -3,9 +3,10 @@
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
 > Implementazione completata per tutti i task, da 7.1 a 7b.4 (vedi gli stati in [Sequenza di realizzazione](#7-sequenza-di-realizzazione)).
-> La release [`llm-worker-v2`](https://github.com/Dokjolly0/Git-Flux/releases/tag/llm-worker-v2) è pubblicata e
+> La release [`llm-worker-v3`](https://github.com/Dokjolly0/Git-Flux/releases/tag/llm-worker-v3) è pubblicata e
 > fissata nel catalogo per linux-x64, windows-x64 e macos-arm64. Usa la GPU con Vulkan o Metal, e il processore
-> negli altri casi (7.9); sostituisce la `llm-worker-v1`. Restano aperti la firma e la notarizzazione (7.5d), le
+> negli altri casi; risponde alla «probe» con cui GitFlux dimensiona il contesto e consiglia il modello (7.9).
+> Sostituisce la `llm-worker-v2`, che l'app propone di aggiornare. Restano aperti la firma e la notarizzazione (7.5d), le
 > misure su Windows e macOS (7.6) e la qualità di 7b.2–7b.4 con i provider esterni.
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
@@ -1075,7 +1076,14 @@ limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md)
     worker v1 o v2 non conosce la «probe» e risponde `bad_request`: resta il pacchetto da 3.072 token. Il
     pacchetto più grande vale anche per i provider esterni, perché è quello mostrato e approvato nell'anteprima.
 
-Da fare: la scelta automatica del modello in base alla GPU.
+15. **Qwen3 8B e modello consigliato.** L'8B entra nel catalogo in Q8_0 (per GPU da 12 GB in su) e in Q4_K_M
+    (per GPU da 8 GB), con le misure in [phase7-gpu.md](performance/phase7-gpu.md#qwen3-8b). L'anteprima scrive
+    quale modello risponde, su quale dispositivo e con quanto contesto. Impostazioni > AI evidenzia in verde il
+    modello consigliato per il computer: il più grande che entra nella GPU secondo la «probe», l'1.7B senza GPU.
+    Il consiglio non cambia mai la scelta dell'utente.
+16. **Release `llm-worker-v3`.** Uscita dal commit `6df36f4`, con la «probe» e la regola delle righe tra le parole.
+    Il pacchetto Linux della release risponde alla «probe» con la RTX 4070 Laptop. Il catalogo è passato alla
+    versione 3: linux-x64 21,4 MB, windows-x64 24,7 MB, macos-arm64 1,6 MB, con URL, byte e SHA-256 verificati.
 
 Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
 negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che

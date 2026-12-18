@@ -157,7 +157,7 @@ Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nel
 
 ## Cosa resta
 
-- Il pacchetto `llm-worker-v2` con Vulkan sulla CI: Linux, Windows, e Metal su macOS. Poi l'aggiornamento dal worker v1 nell'app.
-- Una scelta automatica del modello, che proponga il 4B quando c'è una GPU con la memoria per lui. Oggi il 4B è nel catalogo e si sceglie in Impostazioni > AI, con il consiglio scritto accanto.
+- La memoria su GPU dell'8B Q8_0, oggi stimata: va misurata su una GPU da 12 GB o più (la RTX 4090).
+- Il tipo dei commit: l'8B scrive `feat` anche per le correzioni.
 - Lo scope suggerito dal profilo quando le cartelle sono condivise.
 - Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.

@@ -47,26 +47,26 @@ namespace gf::ai::bl
         }
 
         const LocalWorkerRelease kWorker{
-            .version = "2",
+            .version = "3",
             .protocol = bo::LocalEngineRequest::kProtocol,
             .license = "MIT (llama.cpp b8681)",
             .homepage = "https://github.com/ggml-org/llama.cpp",
-            // The llm-worker-v2 release of .github/workflows/llm-worker.yml (task 7.9), built from commit 5a11319: the
-            // GPU with Vulkan (Linux, Windows) or Metal (macOS), the processor otherwise.
+            // The llm-worker-v3 release of .github/workflows/llm-worker.yml (task 7.9), built from commit 6df36f4: the
+            // GPU with Vulkan (Linux, Windows) or Metal (macOS), the processor otherwise; it answers the GPU probe.
             // Settings still accept a custom worker path, for other platforms and for builds of one's own.
             .packages = {
                 LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::LinuxX64, .archive = plugins::bo::ArchiveKind::TarGz,
-                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v2/gf_llm_worker-2-linux-x64.tar.gz",
-                                 .bytes = 21400071ULL,
-                                 .sha256 = "970cdafa8c100e9112984f689c99c2ced24b01ffeb076dd795becd5065ae3f9d"}},
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v3/gf_llm_worker-3-linux-x64.tar.gz",
+                                 .bytes = 21405399ULL,
+                                 .sha256 = "e987e9943354e4a392ac380a436a72719f17fa9ad89dc45165cdffe9fdf4133d"}},
                 LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::WindowsX64, .archive = plugins::bo::ArchiveKind::Zip,
-                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v2/gf_llm_worker-2-windows-x64.zip",
-                                 .bytes = 24707924ULL,
-                                 .sha256 = "f721dcf2766e5b072f3b0418ef45441d63e3e4fa16c940e14df2842f5ed60385"}},
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v3/gf_llm_worker-3-windows-x64.zip",
+                                 .bytes = 24709135ULL,
+                                 .sha256 = "8440a06dbc00423ae3517e25aaa89a9f4b46c2ac7c40dae19f01b2f0388401f3"}},
                 LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::MacOsArm64, .archive = plugins::bo::ArchiveKind::TarGz,
-                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v2/gf_llm_worker-2-macos-arm64.tar.gz",
-                                 .bytes = 1629429ULL,
-                                 .sha256 = "658c123647061ce8932bea25ffc28af59b1ab27f73f7f8f1fcb6d61bb909f963"}},
+                    .artifact = {.url = "https://github.com/Dokjolly0/Git-Flux/releases/download/llm-worker-v3/gf_llm_worker-3-macos-arm64.tar.gz",
+                                 .bytes = 1631414ULL,
+                                 .sha256 = "831c709067d8537c0cc40cb4bebd8e10ce79e55b2d77f6cc7e260fcc1fd0a58c"}},
             },
         };
 

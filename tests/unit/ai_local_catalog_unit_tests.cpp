@@ -63,11 +63,11 @@ TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][lo
     for (const auto& package : worker.packages) CHECK(LocalEngineCatalog::isValid(package));
 }
 
-TEST_CASE("The local catalog pins the llm-worker-v2 packages for the three release platforms", "[unit][ai][local]")
+TEST_CASE("The local catalog pins the llm-worker-v3 packages for the three release platforms", "[unit][ai][local]")
 {
     using gf::plugins::bo::PlatformTarget;
     const auto& worker = LocalEngineCatalog::worker();
-    CHECK(worker.version == "2");
+    CHECK(worker.version == "3");
     CHECK(worker.packages.size() == 3);
 
     std::set<PlatformTarget> platforms;
