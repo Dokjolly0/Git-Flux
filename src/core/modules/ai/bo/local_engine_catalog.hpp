@@ -54,6 +54,8 @@ namespace gf::ai::bo
         std::size_t contextTokens = 4608;
         /// Peak memory measured with that context (task 7.4a), shown before the download.
         std::uint64_t peakMemoryBytes = 0;
+        /// GPU memory measured with the context of a digest (task 7.9); 0 when not measured.
+        std::uint64_t gpuMemoryBytes = 0;
         bool recommended = false;
         /// Measured to find invented statements in "Check the draft" (task 7b.1,
         /// docs/performance/phase7-review.md). Without it the review still runs, with a warning.
@@ -61,6 +63,8 @@ namespace gf::ai::bo
         /// Measured to find independent groups in "Assess two commits" (task 7b.4,
         /// docs/performance/phase7-split.md). Without it the assessment still runs, with a warning.
         bool assessesSplits = false;
+        /// Measured good enough to recommend with a GPU that has its memory, too slow on the processor (task 7.9).
+        bool recommendedWithGpu = false;
     };
 
     enum class LocalInstallErrorKind

@@ -115,6 +115,10 @@ Risultato sugli stessi 6 commit:
 | 4B | 2 buoni su 6; `docs(scope)` 2 volte, `chore` 2 volte, 1 corpo troncato | **4 buoni su 6**, senza scope letterale, `chore` o corpi troncati. `e3f8df6` ha un corpo di una riga generica («updated to reflect the current state»); `f6c5853` è lungo e nomina metodi del codice |
 | 1.7B | Titolo ripetuto nel corpo, file elencati | Uguale, ma senza `”””`. Su `e3f8df6` ricopia il diff; il prompt precedente, provato con 4 seed, elencava i file in tutti e quattro i casi |
 
+Il tipo resta incerto anche con il 4B. Provato con 4 seed nel passaggio unico, prima e dopo la correzione:
+- `e682c3d`, una funzione nuova: `feat` 3 volte su 4, contro 1 su 4 prima;
+- `e3f8df6`, una correzione dell'interfaccia: sempre `feat`, mentre prima era `fix` 1 volta su 4.
+
 Resta lo scope `history-rewrite` su 4 commit su 6, con entrambi i modelli. Viene dal profilo di stile: quei commit condividono davvero le cartelle dei commit recenti (vedi il task 7.8).
 
 ## Ripiego sul processore
@@ -130,6 +134,6 @@ Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nel
 ## Cosa resta
 
 - Il pacchetto `llm-worker-v2` con Vulkan sulla CI: Linux, Windows, e Metal su macOS. Poi l'aggiornamento dal worker v1 nell'app.
-- Il 4B nel catalogo, consigliato quando c'è una GPU con almeno 6 GB liberi.
+- Una scelta automatica del modello, che proponga il 4B quando c'è una GPU con la memoria per lui. Oggi il 4B è nel catalogo e si sceglie in Impostazioni > AI, con il consiglio scritto accanto.
 - Lo scope suggerito dal profilo quando le cartelle sono condivise.
 - Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.

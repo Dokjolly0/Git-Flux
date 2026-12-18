@@ -1030,8 +1030,18 @@ limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md)
    cambia con il dispositivo. Il 4B scrive corpi migliori, ma va corretto prima di entrare nel catalogo: scope
    letterale, corpi troppo lunghi, tipo `chore`.
 
+9. **Prompt.** Correzioni misurate sulla GPU: lo scope è una parola e mai la parola «scope», e un segnaposto viene
+   tolto dal titolo. Il tipo si sceglie da cosa fa la modifica. Il messaggio letto a parti ha al massimo 6 righe di
+   corpo. Le righe tagliate dalla grammatica vengono riunite e riportate a capo a 72 caratteri. Il worker chiude la
+   risposta quando il modello vuole una riga in più che la grammatica non ammette. Il 4B passa da 2 a 4 messaggi
+   buoni su 6.
+10. **Modello 4B.** Qwen3 4B Q8_0 nel catalogo (4,28 GB, revisione e SHA-256 fissati), scelto in Impostazioni > AI
+    accanto all'1.7B, che resta il predefinito. Il 4B viene consigliato con una GPU: circa 5 GB di memoria video,
+    mentre sul processore richiede minuti. Non è misurato per la revisione della bozza né per la divisione, che
+    restano con il loro avviso.
+
 Da fare: pacchetto `llm-worker-v2` sulla CI (Vulkan SDK su Linux e Windows, Metal su macOS) e aggiornamento dal
-worker v1 nell'app; correzioni del prompt e 4B nel catalogo, consigliato con una GPU.
+worker v1 nell'app; la scelta automatica del 4B quando c'è una GPU.
 
 Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
 negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che

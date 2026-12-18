@@ -6,6 +6,7 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
 #include <QPointer>
+#include <QVariantMap>
 
 #include <system_error>
 
@@ -148,6 +149,34 @@ namespace gf::desktop
         const auto modelPath = m_installer.installedModel(current);
         if (!modelPath) return std::nullopt;
         return Setup{.worker = std::move(worker), .modelPath = *modelPath, .model = current, .gpu = m_settings.aiLocal().gpu};
+    }
+
+    QVariantList LocalEngineViewModel::models() const
+    {
+        QVariantList list;
+        for (const auto& entry : Catalog::models())
+        {
+            list.push_back(QVariantMap{
+                {QStringLiteral("id"), QString::fromStdString(entry.id)},
+                {QStringLiteral("name"), QString::fromStdString(entry.displayName)},
+                {QStringLiteral("bytes"), static_cast<qint64>(entry.artifact.bytes)},
+                {QStringLiteral("memoryBytes"), static_cast<qint64>(entry.peakMemoryBytes)},
+                {QStringLiteral("gpuMemoryBytes"), static_cast<qint64>(entry.gpuMemoryBytes)},
+                {QStringLiteral("recommended"), entry.recommended},
+                {QStringLiteral("recommendedWithGpu"), entry.recommendedWithGpu},
+                {QStringLiteral("installed"), m_installer.installedModel(entry).has_value()},
+            });
+        }
+        return list;
+    }
+
+    bool LocalEngineViewModel::chooseModel(const QString& id)
+    {
+        if (!m_installing.isEmpty()) return false; // a download writes the current model's file
+        const auto entry = Catalog::findModel(id.toStdString());
+        if (!entry) return false;
+        // The recommended model is the default: no key for it
+        return m_settings.setAiLocalModel(entry->recommended ? QString() : id);
     }
 
     QString LocalEngineViewModel::lastDevice() const

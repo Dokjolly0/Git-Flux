@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 #include <atomic>
 #include <filesystem>
@@ -35,6 +36,11 @@ namespace gf::desktop
         /// "installed", "partial" (an interrupted download to resume), "missing"
         Q_PROPERTY(QString modelState READ modelState NOTIFY changed)
         Q_PROPERTY(QString modelName READ modelName NOTIFY changed)
+        /// Catalog id of the model in use (the chosen one, or the recommended one).
+        Q_PROPERTY(QString modelId READ modelId NOTIFY changed)
+        /// The catalog's models (task 7.9): id, name, bytes, memoryBytes, gpuMemoryBytes, recommended,
+        /// recommendedWithGpu, installed.
+        Q_PROPERTY(QVariantList models READ models NOTIFY changed)
         Q_PROPERTY(QString modelLicense READ modelLicense NOTIFY changed)
         Q_PROPERTY(qint64 modelBytes READ modelBytes NOTIFY changed)
         Q_PROPERTY(qint64 modelMemoryBytes READ modelMemoryBytes NOTIFY changed)
@@ -72,6 +78,8 @@ namespace gf::desktop
         [[nodiscard]] QString workerPath() const;
         [[nodiscard]] QString modelState() const;
         [[nodiscard]] QString modelName() const;
+        [[nodiscard]] QString modelId() const { return QString::fromStdString(model().id); }
+        [[nodiscard]] QVariantList models() const;
         [[nodiscard]] QString modelLicense() const;
         [[nodiscard]] qint64 modelBytes() const;
         [[nodiscard]] qint64 modelMemoryBytes() const;
@@ -94,6 +102,8 @@ namespace gf::desktop
         [[nodiscard]] std::optional<Setup> setup() const;
         [[nodiscard]] ai::bo::LocalModel model() const;
 
+        /// Uses another model of the catalog; its file is downloaded separately and the other one is kept.
+        Q_INVOKABLE bool chooseModel(const QString& id);
         Q_INVOKABLE bool installWorker();
         Q_INVOKABLE bool installModel();
         /// Stops the running install. A model download keeps its partial file and resumes next time.

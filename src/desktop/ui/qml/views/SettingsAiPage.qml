@@ -342,6 +342,48 @@ ColumnLayout {
                 textFormat: Text.PlainText
             }
 
+            // Which model (task 7.9): the 1.7B everywhere, the 4B with a GPU
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                visible: localSection.vm && localSection.vm.models.length > 1
+                Text {
+                    text: qsTr("Model")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                }
+                FluxSegmentedControl {
+                    objectName: "aiLocalModelControl"
+                    accessibleName: qsTr("Local model")
+                    enabled: !localSection.busy
+                    options: localSection.vm
+                        ? localSection.vm.models.map(function (m) { return { value: m.id, label: m.name }; })
+                        : []
+                    currentValue: localSection.vm ? localSection.vm.modelId : ""
+                    onActivated: function (value) { localSection.vm.chooseModel(value); }
+                }
+            }
+            Text {
+                objectName: "aiLocalModelAdvice"
+                Layout.fillWidth: true
+                visible: localSection.vm && localSection.vm.models.length > 1
+                text: {
+                    const vm = localSection.vm;
+                    if (!vm) return "";
+                    const current = vm.models.find(function (m) { return m.id === vm.modelId; });
+                    if (!current) return "";
+                    if (current.recommendedWithGpu)
+                        return qsTr("Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.")
+                            .arg(page.formatBytes(current.gpuMemoryBytes));
+                    return qsTr("Runs on any computer: about a minute per message on the processor, seconds on a GPU. With a GPU, %1 writes better messages.")
+                        .arg(vm.models.filter(function (m) { return m.recommendedWithGpu; }).map(function (m) { return m.name; }).join(", "));
+                }
+                color: page.theme.textSecondary
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
             // Model
             RowLayout {
                 Layout.fillWidth: true

@@ -10773,7 +10773,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Rimuovi motore</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+30"/>
+        <source>Local model</source>
+        <translation>Modello locale</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.</source>
+        <translation>Scrive messaggi decisamente migliori. Serve una GPU con circa %1 di memoria libera: sul processore una modifica grande richiede diversi minuti.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Runs on any computer: about a minute per message on the processor, seconds on a GPU. With a GPU, %1 writes better messages.</source>
+        <translation>Funziona su qualsiasi computer: circa un minuto per messaggio sul processore, pochi secondi su una GPU. Con una GPU, %1 scrive messaggi migliori.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
         <source>%1 · %2 download · about %3 of memory while it runs · %4</source>
         <translation>%1 · download di %2 · circa %3 di memoria mentre lavora · %4</translation>
     </message>
@@ -10931,7 +10946,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>URL di base</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-261"/>
+        <location line="+269"/>
         <location line="+7"/>
         <source>Model</source>
         <translation>Modello</translation>
@@ -14163,7 +14179,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::LocalEngineViewModel</name>
     <message>
-        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+25"/>
+        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+26"/>
         <source>No managed worker is published for this system yet. Choose a gf_llm_worker file.</source>
         <translation>Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker.</translation>
     </message>

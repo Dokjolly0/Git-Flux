@@ -1448,4 +1448,23 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("on")));
     CHECK_FALSE(engine.gpuFailed());
     CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The model always runs on the GPU")));
+
+    // The model (task 7.9): the recommended 1.7B, or the 4B for a GPU; the default is stored as no key
+    auto* modelControl = findItemByObjectName(page, QStringLiteral("aiLocalModelControl"));
+    auto* modelAdvice = findItemByObjectName(page, QStringLiteral("aiLocalModelAdvice"));
+    REQUIRE(modelControl != nullptr);
+    REQUIRE(modelAdvice != nullptr);
+    CHECK(modelControl->isVisible());
+    CHECK(modelControl->property("options").toList().size() == 2);
+    CHECK(modelControl->property("currentValue").toString() == QStringLiteral("qwen3-1.7b-q8_0"));
+    CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Runs on any computer")));
+    CHECK(modelAdvice->property("text").toString().contains(QStringLiteral("Qwen3 4B")));
+    CHECK_FALSE(engine.chooseModel(QStringLiteral("qwen3-70b")));
+    REQUIRE(engine.chooseModel(QStringLiteral("qwen3-4b-q8_0")));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.modelId == "qwen3-4b-q8_0");
+    CHECK(modelControl->property("currentValue").toString() == QStringLiteral("qwen3-4b-q8_0"));
+    CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Writes clearly better messages")));
+    CHECK(modelStatus->property("text").toString().startsWith(QStringLiteral("Model: not installed. Qwen3 4B")));
+    REQUIRE(engine.chooseModel(QStringLiteral("qwen3-1.7b-q8_0")));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.modelId.empty());
 }

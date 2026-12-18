@@ -85,9 +85,33 @@ namespace gf::ai::bl
                 .format = bo::LocalPromptFormat::Qwen3NoThink,
                 .contextTokens = 4608,
                 .peakMemoryBytes = 2400ULL * 1000 * 1000, // task 7.5a: 2.3 GB with gf_llm_worker on a full pack
+                .gpuMemoryBytes = 2500ULL * 1000 * 1000,  // task 7.9: 2.5 GB at the peak of a digest
                 .recommended = true,
                 .checksDrafts = false,   // task 7b.1: 1 invented statement found in 8
                 .assessesSplits = false, // task 7b.4: 1 pair of independent commits split right in 14
+            },
+            // Task 7.9: 4 good messages of 6 on large commits against 0 for the 1.7B, in 22-33 s on an RTX 4070
+            // Laptop; 5.5-8.5 min on the processor (docs/performance/phase7-gpu.md)
+            LocalModel{
+                .id = "qwen3-4b-q8_0",
+                .displayName = "Qwen3 4B",
+                .quantization = "Q8_0",
+                .fileName = "Qwen3-4B-Q8_0.gguf",
+                .repository = "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
+                .revision = "bc640142c66e1fdd12af0bd68f40445458f3869b",
+                .license = "Apache-2.0",
+                .artifact = {.url = "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/"
+                                    "bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q8_0.gguf",
+                             .bytes = 4280404704ULL,
+                             .sha256 = "8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300"},
+                .format = bo::LocalPromptFormat::Qwen3NoThink,
+                .contextTokens = 4608,
+                .peakMemoryBytes = 5000ULL * 1000 * 1000, // task 7.9: 4.9 GB on the processor with a full pack
+                .gpuMemoryBytes = 5000ULL * 1000 * 1000,  // task 7.9: 5.0 GB at the peak of a digest
+                .recommended = false,
+                .checksDrafts = false,   // not measured on draft reviews (task 7b.1)
+                .assessesSplits = false, // not measured on splits (task 7b.4)
+                .recommendedWithGpu = true,
             },
         };
     } // namespace

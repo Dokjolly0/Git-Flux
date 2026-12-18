@@ -27,7 +27,17 @@ TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][lo
         CHECK(ids.insert(entry.id).second);
     }
     CHECK(LocalEngineCatalog::findModel("qwen3-1.7b-q8_0").has_value());
-    CHECK_FALSE(LocalEngineCatalog::findModel("qwen3-4b-q8_0").has_value());
+    CHECK_FALSE(LocalEngineCatalog::findModel("qwen3-8b-q8_0").has_value());
+
+    // Task 7.9: the 4B, recommended with a GPU only, at the revision and hash measured
+    const auto large = LocalEngineCatalog::findModel("qwen3-4b-q8_0");
+    REQUIRE(large.has_value());
+    CHECK_FALSE(large->recommended);
+    CHECK(large->recommendedWithGpu);
+    CHECK(large->artifact.bytes == 4280404704ULL);
+    CHECK(large->artifact.sha256 == "8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300");
+    CHECK(large->artifact.url.find(large->revision) != std::string::npos);
+    CHECK(large->gpuMemoryBytes > model.gpuMemoryBytes);
 
     const auto& worker = LocalEngineCatalog::worker();
     CHECK(worker.protocol == gf::ai::bo::LocalEngineRequest::kProtocol);
