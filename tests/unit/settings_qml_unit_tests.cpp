@@ -1470,7 +1470,7 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     REQUIRE(modelControl != nullptr);
     REQUIRE(modelAdvice != nullptr);
     CHECK(modelControl->isVisible());
-    CHECK(modelControl->property("options").toList().size() == 2);
+    CHECK(modelControl->property("options").toList().size() == 4);
     CHECK(modelControl->property("currentValue").toString() == QStringLiteral("qwen3-1.7b-q8_0"));
     CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Runs on any computer")));
     CHECK(modelAdvice->property("text").toString().contains(QStringLiteral("Qwen3 4B")));

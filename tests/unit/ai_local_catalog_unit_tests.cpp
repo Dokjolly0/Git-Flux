@@ -27,7 +27,7 @@ TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][lo
         CHECK(ids.insert(entry.id).second);
     }
     CHECK(LocalEngineCatalog::findModel("qwen3-1.7b-q8_0").has_value());
-    CHECK_FALSE(LocalEngineCatalog::findModel("qwen3-8b-q8_0").has_value());
+    CHECK_FALSE(LocalEngineCatalog::findModel("qwen3-14b-q8_0").has_value());
 
     // Task 7.9: the 4B, recommended with a GPU only, at the revision and hash measured
     const auto large = LocalEngineCatalog::findModel("qwen3-4b-q8_0");
@@ -38,6 +38,25 @@ TEST_CASE("The local catalog pins the model chosen in task 7.4a", "[unit][ai][lo
     CHECK(large->artifact.sha256 == "8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300");
     CHECK(large->artifact.url.find(large->revision) != std::string::npos);
     CHECK(large->gpuMemoryBytes > model.gpuMemoryBytes);
+
+    // The 8B in two sizes (task 7.9): Q8_0 for a large GPU, Q4_K_M for an 8 GB one, both at the measured revision
+    const auto eight = LocalEngineCatalog::findModel("qwen3-8b-q8_0");
+    const auto eightSmall = LocalEngineCatalog::findModel("qwen3-8b-q4_k_m");
+    REQUIRE(eight.has_value());
+    REQUIRE(eightSmall.has_value());
+    CHECK(eight->artifact.sha256 == "408b955510e196121c1c375201744783b5c9a43c7956d73fc78df54c66e883d6");
+    CHECK(eight->artifact.bytes == 8709518112ULL);
+    CHECK(eightSmall->artifact.sha256 == "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785");
+    CHECK(eightSmall->artifact.bytes == 5027783488ULL);
+    for (const auto& entry : {*eight, *eightSmall})
+    {
+        CHECK(entry.recommendedWithGpu);
+        CHECK_FALSE(entry.recommended);
+        CHECK(entry.artifact.url.find(entry.revision) != std::string::npos);
+        CHECK(entry.artifact.url.ends_with("/" + entry.fileName));
+    }
+    CHECK(eight->gpuMemoryBytes > eightSmall->gpuMemoryBytes);
+    CHECK(eightSmall->gpuMemoryBytes > large->gpuMemoryBytes);
 
     const auto& worker = LocalEngineCatalog::worker();
     CHECK(worker.protocol == gf::ai::bo::LocalEngineRequest::kProtocol);

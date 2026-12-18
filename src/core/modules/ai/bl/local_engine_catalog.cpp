@@ -114,6 +114,52 @@ namespace gf::ai::bl
                 .assessesSplits = false, // not measured on splits (task 7b.4)
                 .recommendedWithGpu = true,
             },
+            // Task 7.9: on 9 commits the 8B wrote the most precise subjects, with no chore for a feature; Q4_K_M and Q8_0
+            // chose almost the same words. It still writes feat for fixes. Q8_0 for a GPU with 12 GB or more.
+            LocalModel{
+                .id = "qwen3-8b-q8_0",
+                .displayName = "Qwen3 8B",
+                .quantization = "Q8_0",
+                .fileName = "Qwen3-8B-Q8_0.gguf",
+                .repository = "https://huggingface.co/Qwen/Qwen3-8B-GGUF",
+                .revision = "7c41481f57cb95916b40956ab2f0b139b296d974",
+                .license = "Apache-2.0",
+                .artifact = {.url = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/"
+                                    "7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q8_0.gguf",
+                             .bytes = 8709518112ULL,
+                             .sha256 = "408b955510e196121c1c375201744783b5c9a43c7956d73fc78df54c66e883d6"},
+                .format = bo::LocalPromptFormat::Qwen3NoThink,
+                .contextTokens = 4608,
+                .peakMemoryBytes = 9600ULL * 1000 * 1000, // task 7.9: 9.5 GB on the processor, 52-190 s a message
+                .gpuMemoryBytes = 9800ULL * 1000 * 1000,  // task 7.9: estimated, weights + KV cache + buffers
+                .recommended = false,
+                .checksDrafts = false,   // not measured on draft reviews (task 7b.1)
+                .assessesSplits = false, // not measured on splits (task 7b.4)
+                .recommendedWithGpu = true,
+            },
+            // Q4_K_M: the 8B on an 8 GB GPU, in 4-5 s a message on an RTX 4070 Laptop
+            LocalModel{
+                .id = "qwen3-8b-q4_k_m",
+                .displayName = "Qwen3 8B Q4",
+                .quantization = "Q4_K_M",
+                .fileName = "Qwen3-8B-Q4_K_M.gguf",
+                .repository = "https://huggingface.co/Qwen/Qwen3-8B-GGUF",
+                .revision = "7c41481f57cb95916b40956ab2f0b139b296d974",
+                .license = "Apache-2.0",
+                .artifact = {.url = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/"
+                                    "7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf",
+                             .bytes = 5027783488ULL,
+                             .sha256 = "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"},
+                .format = bo::LocalPromptFormat::Qwen3NoThink,
+                .contextTokens = 4608,
+                // task 7.9: 8.9 GiB on the processor, 82 s a message; the processor keeps a repacked copy of Q4_K
+                .peakMemoryBytes = 9200ULL * 1000 * 1000,
+                .gpuMemoryBytes = 5600ULL * 1000 * 1000, // task 7.9: 5.3 GiB at the peak on an RTX 4070 Laptop
+                .recommended = false,
+                .checksDrafts = false,   // not measured on draft reviews (task 7b.1)
+                .assessesSplits = false, // not measured on splits (task 7b.4)
+                .recommendedWithGpu = true,
+            },
         };
     } // namespace
 

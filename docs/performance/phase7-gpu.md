@@ -122,6 +122,29 @@ Il tipo resta incerto anche con il 4B. Provato con 4 seed nel passaggio unico, p
 
 Resta lo scope `history-rewrite` su 4 commit su 6, con entrambi i modelli. Viene dal profilo di stile: quei commit condividono davvero le cartelle dei commit recenti (vedi il task 7.8).
 
+## Qwen3 8B
+
+Misurato su 9 commit con il prompt corretto, temperatura 0,2, passaggio unico a 4.608 token:
+
+| | Tempo per messaggio | Memoria |
+|:--|:--|:--|
+| 8B Q4_K_M, RTX 4070 Laptop | 4–5 s | 5,3 GiB di memoria video |
+| 8B Q4_K_M, processore | 82 s | 8,9 GiB di RAM |
+| 8B Q8_0, processore | 52–190 s | 9,1 GiB di RAM |
+
+La Q8_0 (8,7 GB) non entra in 8 GB di memoria video: la sua memoria su GPU nel catalogo è una stima, circa 9,8 GB.
+Sul processore la Q4_K_M usa quasi la stessa RAM della Q8_0, perché ggml tiene una copia dei pesi Q4_K
+riorganizzata per il processore.
+
+Qualità rispetto al 4B sugli stessi commit:
+- i titoli sono i più precisi, per esempio «implement workspace layout persistence and presets»;
+- nessun `chore` per una funzione e nessuno scope letterale;
+- sul commit del catalogo v2 sceglie `feat`, dove il 4B scrive `fix` 3 volte su 3;
+- però sceglie `feat` anche per le correzioni;
+- Q4_K_M e Q8_0 usano quasi le stesse parole: sull'8B la quantizzazione a 4 bit costa poco.
+
+Nel catalogo entrano entrambe: la Q8_0 per una GPU con 12 GB o più (una RTX 4090), la Q4_K_M per una da 8 GB.
+
 ## Ripiego sul processore
 
 Prove con il worker della build GPU:
