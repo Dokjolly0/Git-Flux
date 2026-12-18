@@ -571,7 +571,11 @@ l'annullamento della conferma quando lo staging cambia.
 - **Grammatica sempre.** Senza grammatica il testo libero ricopiava il diff o ripeteva righe fino al limite in
   1–3 casi su 21. L'app invia sempre una grammatica: tipi del repository e riga dell'oggetto entro 72
   caratteri per uno storico Conventional, oggetto libero entro 72 caratteri altrimenti, corpo di al massimo 13
-  righe.
+  righe. *Corretto dopo la prova su una modifica reale:* la grammatica non conosce il tipo e lo scope scelti, e
+  il limite calcolato sul tipo più lungo e su uno scope di 16 caratteri lasciava 47 caratteri all'oggetto:
+  «feat(ai): add send without confirmation support with dest» era tagliato a metà parola, con un'intestazione
+  di soli 57 caratteri. Ora il limite è quello dell'intestazione più corta (`tipo: `); un'intestazione oltre 72
+  caratteri resta intera e il dialogo lo segnala.
 - **Nessuna traccia.** Nessuna porta, nessun file scritto. Il log di llama.cpp è spento e stderr va al
   dispositivo nullo: il parser delle grammatiche scrive errori con `fprintf` e potrebbe citare il prompt (trovato
   dai test). `GGML_BACKEND_PATH`, che farebbe caricare a ggml una libreria qualsiasi, viene rimossa all'avvio e

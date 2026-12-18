@@ -49,7 +49,7 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+87"/>
+        <location line="+89"/>
         <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
         <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
     </message>
@@ -419,7 +419,12 @@
         <translation>Proposta</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+31"/>
+        <source>The subject is %1 characters long, over 72: shorten it after using it.</source>
+        <translation>Il titolo è lungo %1 caratteri, oltre 72: accorcialo dopo averlo usato.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>Your current draft</source>
         <translation>La tua bozza attuale</translation>
     </message>
@@ -572,7 +577,7 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-980"/>
+        <location line="-992"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
@@ -617,7 +622,7 @@
         <translation>Scrittura della valutazione...</translation>
     </message>
     <message>
-        <location line="+380"/>
+        <location line="+392"/>
         <source>Two independent commits are possible. Click a group to highlight its files in the staging.</source>
         <translation>Sono possibili due commit indipendenti. Fai clic su un gruppo per evidenziarne i file nello staging.</translation>
     </message>

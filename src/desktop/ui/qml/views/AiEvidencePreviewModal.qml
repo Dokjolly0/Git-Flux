@@ -808,6 +808,18 @@ Dialog {
                     textFormat: Text.PlainText
                 }
             }
+            Text {
+                objectName: "aiProposalLongSubject"
+                Layout.fillWidth: true
+                visible: root.previewVm && root.previewVm.proposalSubject.length > 72
+                text: root.previewVm
+                    ? qsTr("The subject is %1 characters long, over 72: shorten it after using it.")
+                        .arg(root.previewVm.proposalSubject.length)
+                    : ""
+                color: root.theme.warningText
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
 
             Text {
                 visible: root.previewVm && root.previewVm.draftSubject.length > 0

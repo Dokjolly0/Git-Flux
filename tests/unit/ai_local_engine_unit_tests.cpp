@@ -132,8 +132,11 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
     style.types = {{"feat", 5}, {"refactor", 2}, {"x\" | root", 1}, {"fix", 1}};
     const std::string grammar = LocalEngineProtocol::commitGrammar(style);
     CHECK(grammar.find(R"(type ::= "feat" | "refactor" | "fix")") != std::string::npos); // unsafe types dropped
-    // refactor (8) + (16 + 2) + ": " (2) leaves 44 characters of subject
-    CHECK(grammar.find("subject ::= [^\\n]{3,44}") != std::string::npos);
+    // Bounded by the shortest header, "fix: ": 72 - 3 - 2 leaves 67 characters of subject
+    CHECK(grammar.find("subject ::= [^\\n]{3,67}") != std::string::npos);
+    // The case that was cut mid-word at 47 characters: "feat(ai): " + 47 is a 57-character header
+    style.types = {{"feat", 27}, {"ci", 7}, {"bench", 1}, {"build", 2}};
+    CHECK(LocalEngineProtocol::commitGrammar(style).find("subject ::= [^\\n]{3,68}") != std::string::npos);
     CHECK(grammar.find("scope ::= \"(\" [a-z0-9_./,-]{1,16} \")\"") != std::string::npos);
     CHECK(grammar.ends_with("body ::= line (\"\\n\" line){0,12}\nline ::= [^\\n]{0,90}\n"));
 

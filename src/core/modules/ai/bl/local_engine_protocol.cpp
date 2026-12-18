@@ -238,16 +238,18 @@ namespace gf::ai::bl
             if (safeType(type) && types.size() < 12) types.push_back(type);
         }
         if (types.empty()) types = {"feat", "fix", "docs", "refactor", "test", "chore"};
-        std::size_t longest = 0;
+        std::size_t shortest = 72;
         std::string alternatives;
         for (const auto type : types)
         {
-            longest = std::max(longest, type.size());
+            shortest = std::min(shortest, type.size());
             alternatives += (alternatives.empty() ? "\"" : " | \"") + std::string(type) + "\"";
         }
-        // "type" + "(scope)" of at most 16 + ": " + subject <= 72
+        // The grammar cannot tie the subject to the type and scope actually chosen. Bounding it for the longest
+        // type and scope cut a 57-character "feat(ai): ..." header mid-word at 47, so the bound is the shortest
+        // header ("type: "): a longer header is shown with a warning, never cut.
         constexpr std::size_t kScope = 16;
-        const std::size_t subject = std::max<std::size_t>(30, 72 - longest - (kScope + 2) - 2);
+        const std::size_t subject = 72 - shortest - 2;
         return std::format("root ::= type scope? \": \" subject (\"\\n\\n\" body)?\n"
                            "type ::= {}\n"
                            "scope ::= \"(\" [a-z0-9_./,-]{{1,{}}} \")\"\n"

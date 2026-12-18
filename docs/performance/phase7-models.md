@@ -146,7 +146,9 @@ caricate all'avvio. Una modalità in più:
 
 - *engine*: la grammatica che l'app invia davvero (`LocalEngineProtocol::commitGrammar`): tipi del repository,
   scope di al massimo 16 caratteri e riga dell'oggetto entro 72 caratteri prefisso compreso; corpo di al massimo
-  13 righe da 90 caratteri. Per uno storico non Conventional, oggetto libero entro 72 caratteri.
+  13 righe da 90 caratteri. Per uno storico non Conventional, oggetto libero entro 72 caratteri. Il limite
+  «prefisso compreso» era calcolato sul tipo più lungo e sullo scope massimo, e su modifiche reali tagliava
+  l'oggetto a metà parola: ora vale per l'intestazione più corta e il dialogo segnala quelle oltre 72 caratteri.
 
 | 21 casi · Qwen3 1.7B | Utilizzabili | Troncate | Oggetto ok | Conventional | Tipo come il reale | Corpo come lo storico |
 |:--|--:|--:|--:|--:|--:|--:|
