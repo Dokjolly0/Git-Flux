@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bo/local_engine_catalog.hpp"
 #include "desktop/i18n/lazy_text.hpp"
 
@@ -8,6 +9,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <thread>
 
@@ -45,6 +47,10 @@ namespace gf::desktop
         Q_PROPERTY(QString error READ error NOTIFY changed)
         /// Worker and model are present: the preview can generate locally.
         Q_PROPERTY(bool ready READ ready NOTIFY changed)
+        /// The device of the last local answer in this session (task 7.9): a GPU's name, "cpu", or "" before any.
+        Q_PROPERTY(QString lastDevice READ lastDevice NOTIFY changed)
+        /// A GPU run failed in this session and Automatic now uses the processor.
+        Q_PROPERTY(bool gpuFailed READ gpuFailed NOTIFY changed)
 
     public:
         struct Setup
@@ -52,6 +58,7 @@ namespace gf::desktop
             std::filesystem::path worker;
             std::filesystem::path modelPath;
             ai::bo::LocalModel model;
+            ai::bo::LocalGpuMode gpu = ai::bo::LocalGpuMode::Auto;
         };
 
         LocalEngineViewModel(SettingsViewModel& settings, services::LocalEngineInstaller& installer, QObject* parent = nullptr);
@@ -75,6 +82,13 @@ namespace gf::desktop
         [[nodiscard]] qint64 totalBytes() const noexcept { return m_total; }
         [[nodiscard]] QString error() const { return m_error.text(); }
         [[nodiscard]] bool ready() const { return setup().has_value(); }
+        [[nodiscard]] QString lastDevice() const;
+        [[nodiscard]] bool gpuFailed() const;
+
+        /// Shared with every local run of the session: the device used and a GPU failure.
+        [[nodiscard]] std::shared_ptr<ai::bl::LocalDeviceState> deviceState() const { return m_device; }
+        /// A local run ended: shows the device it used.
+        void noteDeviceUsed() { emit changed(); }
 
         /// Worker and model to run, checked on disk now; nullopt when either is missing.
         [[nodiscard]] std::optional<Setup> setup() const;
@@ -108,5 +122,6 @@ namespace gf::desktop
         LazyText m_error;
         std::atomic<std::uint64_t> m_generation{0};
         std::jthread m_worker;
+        std::shared_ptr<ai::bl::LocalDeviceState> m_device = std::make_shared<ai::bl::LocalDeviceState>();
     };
 } // namespace gf::desktop

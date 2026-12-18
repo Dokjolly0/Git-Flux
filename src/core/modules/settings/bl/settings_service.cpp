@@ -253,6 +253,12 @@ namespace gf::settings::bl
         if (const auto* v = find(values, keys::kAiProviderKeyDestination)) settings.aiProvider.keyDestination = *v;
         if (const auto* v = find(values, keys::kAiLocalWorkerPath)) settings.aiLocal.workerPath = *v;
         if (const auto* v = find(values, keys::kAiLocalModel)) settings.aiLocal.modelId = *v;
+        if (const auto* v = find(values, keys::kAiLocalGpu))
+        {
+            // An unknown value (a later version's) reads as the default
+            if (*v == "off") settings.aiLocal.gpu = ai::bo::LocalGpuMode::Off;
+            else if (*v == "on") settings.aiLocal.gpu = ai::bo::LocalGpuMode::On;
+        }
         for (const auto& [key, value] : values)
         {
             if (key.starts_with(keys::kAiRepositoryModePrefix))
@@ -668,6 +674,16 @@ namespace gf::settings::bl
             return {};
         }
         return put(keys::kAiLocalModel, modelId);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalGpu(const ai::bo::LocalGpuMode mode) const
+    {
+        if (mode == ai::bo::LocalGpuMode::Auto)
+        {
+            if (const auto res = store_.remove(keys::kAiLocalGpu); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalGpu, ai::bo::gpuModeId(mode));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const

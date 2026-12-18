@@ -124,6 +124,8 @@ namespace gf::settings::bl
         /// recommended model. Stored as given; the desktop checks the path when it is chosen and at every use.
         [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalWorkerPath(std::string_view workerPath) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalModel(std::string_view modelId) const;
+        /// GPU use of the local engine (task 7.9); Auto removes the key.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalGpu(ai::bo::LocalGpuMode mode) const;
 
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;

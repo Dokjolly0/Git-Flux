@@ -27,6 +27,8 @@ namespace gf::desktop::services
         {
             if (event.code == "too_long") return {.kind = Kind::BadRequest, .httpStatus = 0, .detail = "context"};
             if (event.code == "model_load") return {.kind = Kind::NotConfigured, .httpStatus = 0, .detail = "local model"};
+            // "Always the GPU" without a GPU, or without the memory for the model (task 7.9)
+            if (event.code == "gpu") return {.kind = Kind::NotConfigured, .httpStatus = 0, .detail = "gpu"};
             if (event.code == "bad_request" || event.code == "grammar")
             {
                 return {.kind = Kind::BadRequest, .httpStatus = 0, .detail = "local request"};

@@ -367,6 +367,7 @@ proprio contesto.
 | **7b.3 · Riepiloga prima del push** | Intervallo esplicito tra due revisioni locali | Nessun fetch, push o pubblicazione implicita. Segnalare il riferimento remoto locale mancante. |
 | **7b.4 · Valuta due commit** | Lo stesso staging del flusso di commit | Gruppi con file e ragione, nessuna modifica automatica all'indice. Valutare separatamente i collegamenti sperimentali frase per frase. |
 | **7.8 · Modifiche grandi in locale** | Messaggio di commit dal motore locale per uno staging più grande del pacchetto: lettura a parti, un riassunto per parte, poi il messaggio dai riassunti. Traduzioni contate da GitFlux | Ogni riga cambiata letta una volta, nessuna parte oltre il contesto del modello. Traduzioni riconosciute dal contenuto, mai codice scambiato per traduzione. Avanzamento e tempo rimasto, annullamento. Misura dei tempi e del parallelismo |
+| **7.9 · GPU per il motore locale** | Il worker usa una GPU dedicata con Vulkan (Metal sul Mac) quando ha la memoria per il modello, altrimenti il processore. Impostazione «Accelerazione» in Impostazioni > AI, ripiego sul processore se la GPU fallisce | Nessun errore senza GPU o senza driver. Ripiego misurato e provato senza driver Vulkan. Tempi e memoria video di 1.7B e 4B su GPU e processore. Pacchetto v2 sulla CI e aggiornamento dal worker v1 |
 | **7.7 · Invio senza conferma** | Quarta modalità per repository, mai predefinita, approvata in Impostazioni per un provider, un URL e un modello | Nessun invio senza conferma verso un'altra destinazione o con risultati della scansione, anche accettati. File esclusi e limite di token invariati. Il contenuto inviato resta consultabile. Lasciare la modalità dimentica la destinazione. |
 
 ### Stato di 7.1
@@ -997,6 +998,46 @@ Prove: test unitari di riconoscimento delle traduzioni (Qt contro TypeScript, ge
 YAML con e senza lingua, `.properties`, `.resx`), conteggio delle voci, parti (ogni estratto una volta, file collegati
 insieme, limiti), grammatiche, lettura dei riassunti, prompt finale, generatore con un runner finto (ordine delle
 richieste, cache, annullamento) e scelta dello scope.
+
+### Stato di 7.9
+
+Richiesta dopo le misure del task 7.8: sul processore un commit grande richiede minuti e il modello da 1.7B resta il
+limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md).
+
+1. **Backend.** Vulkan su Linux e Windows: un solo eseguibile per NVIDIA, AMD e Intel, che usa i driver già
+   installati. Metal sul Mac. CUDA no: le sue librerie peserebbero centinaia di MB per le sole schede NVIDIA.
+   Opzione di build `GF_LLM_GPU`, spenta per difetto.
+2. **Pacchetto.** Con `GF_LLM_CPU_VARIANTS` il backend Vulkan è il modulo `libggml-vulkan` accanto alle varianti del
+   processore, caricato dalla cartella del worker come loro. Senza driver o senza loader Vulkan il modulo non si
+   carica e resta il processore.
+3. **Protocollo.** Campo facoltativo `gpu` della richiesta: `auto` (predefinito, anche quando manca), `off`, `on`. Il
+   protocollo resta 1: un worker v1 ignora il campo. Gli eventi `loaded` e `done` dicono `device`: il nome della GPU o
+   `cpu`.
+4. **Scelta nel worker.** Una GPU dedicata (le integrate restano fuori), quella con più memoria libera, se la memoria
+   basta per il file del modello, il contesto massimo della richiesta e un margine. Il modello va tutto sulla GPU.
+   Se la GPU rifiuta il modello o il contesto, con `auto` il worker riprova sul processore nello stesso processo; con
+   `on` restituisce l'errore `gpu`. Con `off` nessun tensore e nessuna operazione passa dalla GPU.
+5. **Ripiego in GitFlux.** Se il worker cade o risponde male con `auto`, `LocalCommitGenerator` ripete la richiesta
+   una volta con `off`. Da lì la sessione resta sul processore, finché l'utente non cambia l'impostazione o riavvia
+   GitFlux. Timeout, annullamento, modello mancante e richieste rifiutate non vengono ripetuti.
+6. **Impostazioni > AI.** «Accelerazione»: Automatica (predefinita), Solo processore, Sempre la GPU (chiave
+   `ai.local.gpu`, assente per Automatica). Sotto, il dispositivo dell'ultima esecuzione e un eventuale errore della
+   GPU nella sessione.
+7. **Dialogo.** Dopo un ripiego, sopra la risposta: «La GPU non ha funzionato: questa risposta viene dal processore».
+   Con la GPU la nota della lettura a parti non parla più di minuti.
+8. **Risultati.** Su una RTX 4070 Laptop l'1.7B legge un commit grande in 11–15 secondi, contro 2,5–3 minuti sul
+   processore. Il 4B ci mette 22–33 secondi, contro 5,5–8,5 minuti. Memoria video: 2,5 GB e 5 GB. La qualità non
+   cambia con il dispositivo. Il 4B scrive corpi migliori, ma va corretto prima di entrare nel catalogo: scope
+   letterale, corpi troppo lunghi, tipo `chore`.
+
+Da fare: pacchetto `llm-worker-v2` sulla CI (Vulkan SDK su Linux e Windows, Metal su macOS) e aggiornamento dal
+worker v1 nell'app; correzioni del prompt e 4B nel catalogo, consigliato con una GPU.
+
+Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
+negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che
+resta sul processore, `on` mai ripetuto, timeout non ripetuto, senza stato condiviso ogni volta la GPU). Impostazione
+salvata e riletta, valore sconosciuto letto come Automatica. Test QML del controllo e della riga del dispositivo.
+Test del worker `no_gpu_on` e `no_gpu_auto` senza driver Vulkan, anche sul pacchetto.
 
 ### Criterio di verifica del task 7.2a
 

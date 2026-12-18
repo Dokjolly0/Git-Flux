@@ -1414,4 +1414,38 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.workerPath.empty());
     std::filesystem::remove(worker);
 #endif
+
+    // Acceleration (task 7.9): saved, and the status follows the mode and the last run
+    auto* gpuControl = findItemByObjectName(page, QStringLiteral("aiLocalGpuControl"));
+    auto* gpuStatus = findItemByObjectName(page, QStringLiteral("aiLocalGpuStatus"));
+    REQUIRE(gpuControl != nullptr);
+    REQUIRE(gpuStatus != nullptr);
+    CHECK(gpuControl->property("currentValue").toString() == QStringLiteral("auto"));
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("Uses a dedicated GPU")));
+    CHECK_FALSE(gpuStatus->property("text").toString().contains(QStringLiteral("Last run")));
+    CHECK_FALSE(fx.vm().setAiLocalGpu(QStringLiteral("cuda")));
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("off")));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.gpu == gf::ai::bo::LocalGpuMode::Off);
+    CHECK(gpuControl->property("currentValue").toString() == QStringLiteral("off"));
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The model always runs on the processor.")));
+    {
+        const auto state = engine.deviceState();
+        const std::scoped_lock lock(state->mutex);
+        state->lastDevice = "NVIDIA GeForce RTX 4070 Laptop GPU";
+    }
+    engine.noteDeviceUsed();
+    CHECK(gpuStatus->property("text").toString().endsWith(QStringLiteral("Last run: GPU NVIDIA GeForce RTX 4070 Laptop GPU.")));
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("auto")));
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->aiLocal.gpu != gf::ai::bo::LocalGpuMode::Auto);
+    {
+        const auto state = engine.deviceState();
+        const std::scoped_lock lock(state->mutex);
+        state->gpuFailed = true;
+    }
+    engine.noteDeviceUsed();
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The GPU failed in this session")));
+    // A new choice gives the GPU another chance
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("on")));
+    CHECK_FALSE(engine.gpuFailed());
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The model always runs on the GPU")));
 }

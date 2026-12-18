@@ -844,6 +844,16 @@ TEST_CASE("Local engine settings: a custom worker must be an absolute executable
     CHECK(rig.send.service.loadAll()->aiLocal.modelId == "qwen3-1.7b-q8_0");
     CHECK(settings.setAiLocalModel({}));
     CHECK(rig.send.service.loadAll()->aiLocal.modelId.empty());
+
+    // GPU use (task 7.9): Auto is the absent key, an unknown stored value reads as Auto
+    CHECK(rig.send.service.loadAll()->aiLocal.gpu == gf::ai::bo::LocalGpuMode::Auto);
+    CHECK(settings.setAiLocalGpu(QStringLiteral("on")));
+    CHECK(rig.send.service.loadAll()->aiLocal.gpu == gf::ai::bo::LocalGpuMode::On);
+    CHECK(rig.send.store.data.at("ai.local.gpu") == "on");
+    CHECK(settings.setAiLocalGpu(QStringLiteral("auto")));
+    CHECK_FALSE(rig.send.store.data.contains("ai.local.gpu"));
+    rig.send.store.data["ai.local.gpu"] = "vulkan2";
+    CHECK(rig.send.service.loadAll()->aiLocal.gpu == gf::ai::bo::LocalGpuMode::Auto);
 }
 
 TEST_CASE("Local engine view model reports worker and model from disk", "[viewmodel][ai][local]")

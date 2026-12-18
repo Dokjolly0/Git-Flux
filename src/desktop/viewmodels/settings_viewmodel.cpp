@@ -624,6 +624,20 @@ namespace gf::desktop
         return true;
     }
 
+    bool SettingsViewModel::setAiLocalGpu(const QString& mode)
+    {
+        using gf::ai::bo::LocalGpuMode;
+        LocalGpuMode value = LocalGpuMode::Auto;
+        if (mode == QStringLiteral("off")) value = LocalGpuMode::Off;
+        else if (mode == QStringLiteral("on")) value = LocalGpuMode::On;
+        else if (mode != QStringLiteral("auto")) return false;
+        if (value == m_settings.aiLocal.gpu) return true;
+        if (!report(m_service.setAiLocalGpu(value))) return false;
+        m_settings.aiLocal.gpu = value;
+        emit aiLocalChanged();
+        return true;
+    }
+
     bool SettingsViewModel::setAiProviderEncryptedKey(const std::string& encoded)
     {
         if (m_settings.aiProvider.baseUrl.empty()) return false;

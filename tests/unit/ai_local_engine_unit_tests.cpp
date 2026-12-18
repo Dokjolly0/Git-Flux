@@ -329,3 +329,67 @@ TEST_CASE("Local draft review: its prompt and grammar reach the runner", "[unit]
     runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "S1: unsupported | no", .code = "length"};
     CHECK(generator.review(input).error().kind == ProviderError::Kind::Truncated);
 }
+
+TEST_CASE("Local generation on the GPU: a failed run is repeated on the processor, once", "[unit][ai][local][gpu]")
+{
+    // Fails on the GPU (Auto), answers on the processor (Off)
+    class GpuCrashRunner final : public gf::ai::ports::ILocalEngineRunner
+    {
+    public:
+        std::vector<LocalGpuMode> modes;
+        ProviderError::Kind gpuError = ProviderError::Kind::ServerError;
+
+        std::expected<LocalEngineEvent, ProviderError> run(const gf::ai::ports::LocalEngineRun& run,
+                                                           const gf::ai::ports::LocalEngineProgress&, std::stop_token) override
+        {
+            modes.push_back(run.request.gpu);
+            if (run.request.gpu != LocalGpuMode::Off)
+            {
+                return std::unexpected(ProviderError{.kind = gpuError, .httpStatus = 0, .detail = "local engine stopped"});
+            }
+            return LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "fix(app): return 42", .code = "stop",
+                                    .device = "cpu"};
+        }
+    };
+
+    const LocalFiles files;
+    GpuCrashRunner runner;
+    const LocalCommitGenerator generator(runner);
+    auto input = localInput(files);
+    input.device = std::make_shared<LocalDeviceState>();
+
+    REQUIRE(generator.generate(input).has_value());
+    CHECK(runner.modes == std::vector{LocalGpuMode::Auto, LocalGpuMode::Off});
+    CHECK(input.device->gpuFailed);
+    CHECK(input.device->fellBack);
+    CHECK(input.device->lastDevice == "cpu");
+
+    // The session stays on the processor: no second crash
+    REQUIRE(generator.generate(input).has_value());
+    CHECK(runner.modes.size() == 3);
+    CHECK(runner.modes.back() == LocalGpuMode::Off);
+    CHECK_FALSE(input.device->fellBack); // this answer was asked of the processor
+
+    // "Always the GPU" never falls back
+    runner.modes.clear();
+    input.device = std::make_shared<LocalDeviceState>();
+    input.gpu = LocalGpuMode::On;
+    CHECK(generator.generate(input).error().kind == ProviderError::Kind::ServerError);
+    CHECK(runner.modes == std::vector{LocalGpuMode::On});
+    CHECK_FALSE(input.device->gpuFailed);
+
+    // Errors the processor would repeat are not retried
+    runner.modes.clear();
+    input.gpu = LocalGpuMode::Auto;
+    runner.gpuError = ProviderError::Kind::Timeout;
+    CHECK(generator.generate(input).error().kind == ProviderError::Kind::Timeout);
+    CHECK(runner.modes.size() == 1);
+
+    // Without a shared state each run tries the GPU again
+    runner.modes.clear();
+    runner.gpuError = ProviderError::Kind::MalformedResponse;
+    input.device = nullptr;
+    REQUIRE(generator.generate(input).has_value());
+    REQUIRE(generator.generate(input).has_value());
+    CHECK(runner.modes == std::vector{LocalGpuMode::Auto, LocalGpuMode::Off, LocalGpuMode::Auto, LocalGpuMode::Off});
+}

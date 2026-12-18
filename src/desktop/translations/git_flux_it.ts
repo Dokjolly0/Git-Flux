@@ -324,7 +324,7 @@
         <translation>Riepiloga in locale</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+28"/>
         <source>The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.</source>
         <translation>Il modello locale installato spesso non si accorge delle frasi che le modifiche non mostrano: nelle nostre prove ha trovato 1 frase inventata su 8. Un provider o un modello più grande controllano meglio.</translation>
     </message>
@@ -409,7 +409,7 @@
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+33"/>
         <source>Proposal</source>
         <translation>Proposta</translation>
     </message>
@@ -572,7 +572,7 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-1019"/>
+        <location line="-1038"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
@@ -587,12 +587,17 @@
         <translation>Valuta in locale</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+15"/>
+        <source>Large change: the local engine reads it in %1 parts, then writes the message.</source>
+        <translation>Modifica grande: il motore locale la legge in %1 parti, poi scrive il messaggio.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.</source>
         <translation>Modifica grande: il motore locale la legge in %1 parti, poi scrive il messaggio. Sul processore servono alcuni minuti.</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+22"/>
         <source>The installed local model rarely finds the right groups: in our tests it split 1 pair of independent commits right in 14. A provider or a larger model assesses better.</source>
         <translation>Il modello locale installato trova raramente i gruppi giusti: nelle nostre prove ha diviso correttamente 1 coppia di commit indipendenti su 14. Un provider o un modello più grande valuta meglio.</translation>
     </message>
@@ -652,7 +657,12 @@
         <translation>Modifica grande: ogni riga cambiata viene letta una volta, a parti, perché il messaggio la copra tutta.</translation>
     </message>
     <message>
-        <location line="+372"/>
+        <location line="+24"/>
+        <source>The GPU failed: this answer comes from the processor, and so will the next ones in this session.</source>
+        <translation>La GPU non ha funzionato: questa risposta viene dal processore, e così le prossime di questa sessione.</translation>
+    </message>
+    <message>
+        <location line="+364"/>
         <source>Two independent commits are possible. Click a group to highlight its files in the staging.</source>
         <translation>Sono possibili due commit indipendenti. Fai clic su un gruppo per evidenziarne i file nello staging.</translation>
     </message>
@@ -868,6 +878,11 @@
         <location line="+1"/>
         <source>The changes do not fit in the local model&apos;s context. Stage fewer files.</source>
         <translation>Le modifiche non entrano nel contesto del modello locale. Metti in staging meno file.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No GPU with enough free memory for this model. Choose Automatic or Processor only in Settings &gt; AI.</source>
+        <translation>Nessuna GPU con abbastanza memoria libera per questo modello. Scegli Automatica o Solo processore in Impostazioni &gt; AI.</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -10798,7 +10813,58 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Rimuovi modello</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+12"/>
+        <location line="+6"/>
+        <source>Acceleration</source>
+        <translation>Accelerazione</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor only</source>
+        <translation>Solo processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Always the GPU</source>
+        <translation>Sempre la GPU</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Last run: processor.</source>
+        <translation>Ultima esecuzione: processore.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Last run: GPU %1.</source>
+        <translation>Ultima esecuzione: GPU %1.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The GPU failed in this session: the processor answers until you change this setting or restart GitFlux.</source>
+        <translation>La GPU non ha funzionato in questa sessione: risponde il processore finché non cambi questa impostazione o riavvii GitFlux.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The model always runs on the processor.</source>
+        <translation>Il modello gira sempre sul processore.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The model always runs on the GPU: without one, or without enough free memory, generation fails.</source>
+        <translation>Il modello gira sempre sulla GPU: senza GPU, o senza abbastanza memoria libera, la generazione non riesce.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Uses a dedicated GPU when it has the memory for the model, the processor otherwise.</source>
+        <translation>Usa una GPU dedicata quando ha la memoria per il modello, altrimenti il processore.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Checking the download</source>
         <translation>Verifica del download</translation>
     </message>
@@ -13574,19 +13640,19 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+211"/>
+        <location line="+227"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-212"/>
-        <location line="+211"/>
+        <location line="-228"/>
+        <location line="+227"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-210"/>
-        <location line="+211"/>
+        <location line="-226"/>
+        <location line="+227"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>

@@ -69,6 +69,7 @@ namespace gf::ai::bl
                             : split   ? std::max(input.maxAnswerTokens, CommitSplitter::kMaxAnswerTokens)
                                       : input.maxAnswerTokens;
         request.threads = input.threads;
+        request.gpu = input.gpu;
         // A review also carries the draft's statements, and both a review and an explanation a longer answer
         request.contextLimit = input.model.contextTokens
             + (review    ? DraftReviewer::kExtraContextTokens
@@ -195,7 +196,30 @@ namespace gf::ai::bl
                                                                                    const std::stop_token stop) const
     {
         if (stop.stop_requested()) return fail(Kind::Cancelled);
-        auto done = runner_.run(ports::LocalEngineRun{.worker = input.worker, .request = std::move(request)}, onProgress, stop);
+        const bool automatic = request.gpu == bo::LocalGpuMode::Auto;
+        if (automatic && input.device)
+        {
+            const std::scoped_lock lock(input.device->mutex);
+            if (input.device->gpuFailed) request.gpu = bo::LocalGpuMode::Off;
+        }
+        bool fellBack = false;
+        auto done = runner_.run(ports::LocalEngineRun{.worker = input.worker, .request = request}, onProgress, stop);
+        // A worker that crashed or failed while running (a GPU driver can): once more on the processor. Errors
+        // the processor would repeat (a missing model, a bad request, a timeout, a cancel) are not retried.
+        if (!done && automatic && request.gpu == bo::LocalGpuMode::Auto && !stop.stop_requested()
+            && (done.error().kind == Kind::ServerError || done.error().kind == Kind::MalformedResponse))
+        {
+            request.gpu = bo::LocalGpuMode::Off;
+            fellBack = true;
+            done = runner_.run(ports::LocalEngineRun{.worker = input.worker, .request = request}, onProgress, stop);
+        }
+        if (input.device)
+        {
+            const std::scoped_lock lock(input.device->mutex);
+            if (fellBack && done) input.device->gpuFailed = true;
+            input.device->fellBack = fellBack && done;
+            if (done) input.device->lastDevice = done->device;
+        }
         if (!done) return std::unexpected(done.error());
         if (done->code == "length") return fail(Kind::Truncated);
         return std::move(done->text);

@@ -129,6 +129,8 @@ namespace gf::desktop
         /// Managed local engine (task 7.5c): a custom gf_llm_worker ("" for the managed one) and the model id.
         Q_PROPERTY(QString aiLocalWorkerPath READ aiLocalWorkerPath NOTIFY aiLocalChanged)
         Q_PROPERTY(QString aiLocalModel READ aiLocalModel NOTIFY aiLocalChanged)
+        /// "auto", "off" or "on" (task 7.9).
+        Q_PROPERTY(QString aiLocalGpu READ aiLocalGpu NOTIFY aiLocalChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -195,6 +197,7 @@ namespace gf::desktop
         [[nodiscard]] const gf::ai::bo::LocalEngineSettings& aiLocal() const noexcept { return m_settings.aiLocal; }
         [[nodiscard]] QString aiLocalWorkerPath() const { return QString::fromStdString(m_settings.aiLocal.workerPath); }
         [[nodiscard]] QString aiLocalModel() const { return QString::fromStdString(m_settings.aiLocal.modelId); }
+        [[nodiscard]] QString aiLocalGpu() const { return QString::fromLatin1(gf::ai::bo::gpuModeId(m_settings.aiLocal.gpu)); }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
         /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
@@ -266,6 +269,8 @@ namespace gf::desktop
         Q_INVOKABLE QString setAiLocalWorkerPath(const QString& pathOrUrl);
         /// A model id of the catalog, or "" for the recommended one.
         Q_INVOKABLE bool setAiLocalModel(const QString& modelId);
+        /// "auto", "off" or "on"; false for another value.
+        Q_INVOKABLE bool setAiLocalGpu(const QString& mode);
         /// Base URL proposed for a provider kind ("" for the compatible protocol).
         Q_INVOKABLE QString aiProviderDefaultBaseUrl(const QString& kindId) const
         {

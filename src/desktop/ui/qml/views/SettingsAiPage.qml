@@ -386,6 +386,50 @@ ColumnLayout {
                 }
             }
 
+            // Acceleration (task 7.9): a GPU through Vulkan (Metal on a Mac), the processor otherwise
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Text {
+                    text: qsTr("Acceleration")
+                    color: page.theme.textPrimary
+                    font.pixelSize: page.theme.fontBody
+                }
+                FluxSegmentedControl {
+                    objectName: "aiLocalGpuControl"
+                    accessibleName: qsTr("Acceleration")
+                    options: [
+                        { value: "auto", label: qsTr("Automatic") },
+                        { value: "off", label: qsTr("Processor only") },
+                        { value: "on", label: qsTr("Always the GPU") }
+                    ]
+                    currentValue: page.settingsVm ? page.settingsVm.aiLocalGpu : "auto"
+                    onActivated: function (value) { page.settingsVm.setAiLocalGpu(value); }
+                }
+            }
+            Text {
+                objectName: "aiLocalGpuStatus"
+                Layout.fillWidth: true
+                text: {
+                    const vm = localSection.vm;
+                    const mode = page.settingsVm ? page.settingsVm.aiLocalGpu : "auto";
+                    const device = vm ? vm.lastDevice : "";
+                    const last = device === "" ? ""
+                        : device === "cpu" ? qsTr("Last run: processor.") : qsTr("Last run: GPU %1.").arg(device);
+                    if (vm && vm.gpuFailed && mode === "auto")
+                        return qsTr("The GPU failed in this session: the processor answers until you change this setting or restart GitFlux.");
+                    switch (mode) {
+                    case "off": return qsTr("The model always runs on the processor.") + (last ? " " + last : "");
+                    case "on": return qsTr("The model always runs on the GPU: without one, or without enough free memory, generation fails.") + (last ? " " + last : "");
+                    }
+                    return qsTr("Uses a dedicated GPU when it has the memory for the model, the processor otherwise.") + (last ? " " + last : "");
+                }
+                color: page.theme.textSecondary
+                font.pixelSize: page.theme.fontCaption
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+
             // Progress of the running install
             RowLayout {
                 Layout.fillWidth: true

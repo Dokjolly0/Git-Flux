@@ -569,10 +569,13 @@ Dialog {
                     objectName: "aiLocalDigestNote"
                     Layout.fillWidth: true
                     visible: root.previewVm && root.previewVm.localReady && root.previewVm.localDigestParts > 0
-                    text: root.previewVm
-                        ? qsTr("Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.")
-                            .arg(root.previewVm.localDigestParts)
-                        : ""
+                    // The device of the last run (task 7.9): on a GPU the parts take seconds each
+                    text: !root.previewVm ? ""
+                        : root.previewVm.localOnGpu
+                            ? qsTr("Large change: the local engine reads it in %1 parts, then writes the message.")
+                                .arg(root.previewVm.localDigestParts)
+                            : qsTr("Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.")
+                                .arg(root.previewVm.localDigestParts)
                     color: root.theme.textSecondary
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -807,6 +810,22 @@ Dialog {
                 onClicked: root.previewVm.cancelSend()
             }
             Item { Layout.fillHeight: true }
+        }
+
+        // Over any local answer (task 7.9): the GPU failed and the processor answered
+        Text {
+            objectName: "aiLocalFellBack"
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            visible: root.previewVm && root.previewVm.generatingLocally && root.previewVm.localFellBack
+                && root.previewVm.sendPhase !== "" && root.previewVm.sendPhase !== "generating"
+            text: qsTr("The GPU failed: this answer comes from the processor, and so will the next ones in this session.")
+            color: root.theme.warningText
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
         }
 
         // The proposal: the draft changes only on "Use subject" or "Use message"

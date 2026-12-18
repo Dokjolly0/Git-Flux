@@ -1395,9 +1395,25 @@ namespace gf::desktop
         });
     }
 
+    bool AiEvidencePreviewViewModel::localOnGpu() const
+    {
+        if (m_localEngine == nullptr) return false;
+        const QString device = m_localEngine->lastDevice();
+        return !device.isEmpty() && device != QStringLiteral("cpu");
+    }
+
+    bool AiEvidencePreviewViewModel::localFellBack() const
+    {
+        if (m_localEngine == nullptr) return false;
+        const auto state = m_localEngine->deviceState();
+        const std::scoped_lock lock(state->mutex);
+        return state->fellBack;
+    }
+
     void AiEvidencePreviewViewModel::finishGeneration(std::expected<Answer, ai::bo::ProviderError> result, const bool keyUnreadable)
     {
         m_localStage.clear();
+        if (m_local && m_localEngine) m_localEngine->noteDeviceUsed(); // Settings shows the device of this run
         if (keyUnreadable)
         {
             m_sendPhase.clear();
@@ -1498,6 +1514,8 @@ namespace gf::desktop
         input.worker = setup->worker;
         input.modelPath = setup->modelPath;
         input.model = setup->model;
+        input.gpu = setup->gpu;
+        input.device = m_localEngine->deviceState();
         input.digestCache = m_digestCache;
         if (explaining())
         {

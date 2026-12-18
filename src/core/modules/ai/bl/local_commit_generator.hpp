@@ -31,6 +31,18 @@ namespace gf::ai::bl
         std::map<std::string, std::vector<std::string>> parts;
     };
 
+    /// What the local runs of this session learned about the GPU (task 7.9). Shared with the generation thread.
+    struct LocalDeviceState
+    {
+        std::mutex mutex;
+        /// The device of the last answer: a GPU's name, "cpu", or empty before any (or from a worker v1).
+        std::string lastDevice;
+        /// A run on the GPU failed and the processor answered: the session stays on the processor.
+        bool gpuFailed = false;
+        /// The last answer came from the processor after a GPU failure: the dialog says so.
+        bool fellBack = false;
+    };
+
     /// A digest (task 7.8) starts part `part` (from 0) of `parts`; `part == parts` is the message itself.
     using LocalPartProgress = std::function<void(std::size_t part, std::size_t parts)>;
 
@@ -57,6 +69,10 @@ namespace gf::ai::bl
         bo::ExplainSelection selection{};
         /// Commit message: summaries kept between digests; may be null.
         std::shared_ptr<DigestCache> digestCache{};
+        /// Settings > AI (task 7.9). Auto falls back to the processor once a GPU run fails.
+        bo::LocalGpuMode gpu = bo::LocalGpuMode::Auto;
+        /// May be null: then every run starts with the GPU again.
+        std::shared_ptr<LocalDeviceState> device{};
     };
 
     /// Commit messages from the managed local engine (task 7.5c). Nothing leaves the device, so there is no

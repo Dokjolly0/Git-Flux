@@ -49,7 +49,15 @@ namespace gf::desktop
         , m_settings(settings)
         , m_installer(installer)
     {
-        connect(&m_settings, &SettingsViewModel::aiLocalChanged, this, &LocalEngineViewModel::changed);
+        connect(&m_settings, &SettingsViewModel::aiLocalChanged, this, [this]()
+        {
+            // A new choice (GPU mode, model, worker) gives the GPU another chance
+            {
+                const std::scoped_lock lock(m_device->mutex);
+                m_device->gpuFailed = false;
+            }
+            emit changed();
+        });
         // AI off stops a running download (the partial file is kept for a later resume)
         connect(&m_settings, &SettingsViewModel::aiEnabledChanged, this, [this](const bool enabled)
         {
@@ -139,7 +147,19 @@ namespace gf::desktop
         const auto current = model();
         const auto modelPath = m_installer.installedModel(current);
         if (!modelPath) return std::nullopt;
-        return Setup{.worker = std::move(worker), .modelPath = *modelPath, .model = current};
+        return Setup{.worker = std::move(worker), .modelPath = *modelPath, .model = current, .gpu = m_settings.aiLocal().gpu};
+    }
+
+    QString LocalEngineViewModel::lastDevice() const
+    {
+        const std::scoped_lock lock(m_device->mutex);
+        return QString::fromStdString(m_device->lastDevice);
+    }
+
+    bool LocalEngineViewModel::gpuFailed() const
+    {
+        const std::scoped_lock lock(m_device->mutex);
+        return m_device->gpuFailed;
     }
 
     template <typename Install>
