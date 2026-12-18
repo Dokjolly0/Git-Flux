@@ -90,7 +90,7 @@ Each job:
 The Linux package is then started on Ubuntu 24.04, Debian 13, Fedora and Arch containers with an empty `.gguf`:
 the answer "The model could not be loaded." proves that the libraries and a CPU variant were loaded. The release
 job writes `SHA256SUMS` and, in the run summary, the `LocalWorkerPackage` entries to paste into
-`LocalEngineCatalog`; those of the first release, `llm-worker-v1`, are pinned there. Packages are not signed yet,
+`LocalEngineCatalog`; those of the current release, `llm-worker-v2`, are pinned there. Packages are not signed yet,
 like the application's.
 
 From `llm-worker-v2` every package is built with `GF_LLM_GPU=ON`:

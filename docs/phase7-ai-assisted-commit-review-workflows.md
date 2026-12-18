@@ -3,8 +3,9 @@
 > **Stato** — Proposta tecnica del 14 dicembre 2026, rivista il 15 dicembre 2026 (preferenze per
 > repository, scansione dei segreti con Gitleaks, conteggio dei token, task 7.2 suddiviso, Qwen3 4B).
 > Implementazione completata per tutti i task, da 7.1 a 7b.4 (vedi gli stati in [Sequenza di realizzazione](#7-sequenza-di-realizzazione)).
-> La release [`llm-worker-v1`](https://github.com/Dokjolly0/Git-Flux/releases/tag/llm-worker-v1) è pubblicata e
-> fissata nel catalogo per linux-x64, windows-x64 e macos-arm64. Restano aperti la firma e la notarizzazione (7.5d), le
+> La release [`llm-worker-v2`](https://github.com/Dokjolly0/Git-Flux/releases/tag/llm-worker-v2) è pubblicata e
+> fissata nel catalogo per linux-x64, windows-x64 e macos-arm64. Usa la GPU con Vulkan o Metal, e il processore
+> negli altri casi (7.9); sostituisce la `llm-worker-v1`. Restano aperti la firma e la notarizzazione (7.5d), le
 > misure su Windows e macOS (7.6) e la qualità di 7b.2–7b.4 con i provider esterni.
 >
 > **Riferimenti** — [Roadmap](../README.md) · [Piano iniziale, sezione 15](plan.md) · [Prima analisi](performance/phase7-commit-context.md) · [Prove su due cronologie](performance/phase7-evidence.md)
@@ -1053,9 +1054,12 @@ limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md)
     processore: ha lo stesso protocollo e ignora il campo `gpu`. L'installazione della v2 rimuove la v1 dopo lo
     scambio.
 
-Da fare: release `llm-worker-v2`, con il pacchetto Linux provato a mano sulla GPU prima del tag; poi il catalogo
-alla versione 2 con URL, byte e SHA-256 dei tre pacchetti. Più avanti, la scelta automatica del 4B quando c'è una
-GPU.
+13. **Release `llm-worker-v2`.** Uscita dal commit `5a11319`. Prima del tag, il pacchetto Linux della CI è stato
+    provato a mano sulla RTX 4070: `device` riporta la GPU con `auto` e `cpu` con `off`. Il catalogo è passato alla
+    versione 2, con URL, byte e SHA-256 dei tre pacchetti: linux-x64 21,4 MB, windows-x64 24,7 MB, macos-arm64
+    1,6 MB. Il modulo Vulkan triplica la dimensione dei pacchetti Linux e Windows.
+
+Da fare: la scelta automatica del 4B quando c'è una GPU.
 
 Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
 negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che
