@@ -49,7 +49,7 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+98"/>
+        <location line="+101"/>
         <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
         <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
     </message>
@@ -129,7 +129,7 @@
         <translation>File di test aggiunti o modificati nella selezione: %1. Non eseguiti: GitFlux non esegue test.</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+53"/>
         <source>Local only: the content stays on this device, no secret scan is needed.</source>
         <translation>Solo locale: il contenuto resta su questo dispositivo, la scansione dei segreti non serve.</translation>
     </message>
@@ -239,7 +239,7 @@
         <translation>Automatica</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+18"/>
         <source>Provider: %1, sent without confirmation</source>
         <translation>Provider: %1, invio senza conferma</translation>
     </message>
@@ -247,11 +247,6 @@
         <location line="+1"/>
         <source>Provider: %1</source>
         <translation>Provider: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>No provider ready: set the endpoint and the model in Settings &gt; AI (and the API key for OpenAI, Gemini or Anthropic).</source>
-        <translation>Nessun provider pronto: imposta l&apos;endpoint e il modello in Impostazioni &gt; AI (e la chiave API per OpenAI, Gemini o Anthropic).</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -304,12 +299,12 @@
         <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Local engine not installed: install it in Settings &gt; AI.</source>
         <translation>Motore locale non installato: installalo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Generate locally</source>
         <translation>Genera in locale</translation>
     </message>
@@ -577,12 +572,17 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-1017"/>
+        <location line="-1019"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+20"/>
+        <source>No AI ready: install the local engine, or set a provider, in Settings &gt; AI.</source>
+        <translation>Nessuna AI pronta: installa il motore locale, o imposta un provider, in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Assess locally</source>
         <translation>Valuta in locale</translation>
     </message>
@@ -815,6 +815,11 @@
         <location line="+36"/>
         <source>This repository allows local AI only.</source>
         <translation>Questo repository consente solo l&apos;AI locale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No provider is set: the AI runs only on this computer.</source>
+        <translation>Nessun provider impostato: l&apos;AI gira solo su questo computer.</translation>
     </message>
     <message>
         <location line="+2"/>

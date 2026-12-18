@@ -1567,6 +1567,24 @@ Window { width: 1200; height: 800; visible: true
     QMetaObject::invokeMethod(toggle, "clicked");
     REQUIRE(QTest::qWaitFor([&includes]() { return includes() > 0; }, 3000));
 
+    // A provider is ready: its row is shown
+    REQUIRE(item(QStringLiteral("aiProviderRow")) != nullptr);
+    CHECK(item(QStringLiteral("aiProviderRow"))->isVisible());
+
+    // No provider ready (OpenAI without a key): nothing about providers is left, Include is gone
+    REQUIRE(rig.send.settings.setAiProviderEndpoint(QStringLiteral("https://api.openai.com/v1"), QStringLiteral("gpt-4o-mini"),
+                                                    QStringLiteral("openai"))
+                .isEmpty());
+    REQUIRE_FALSE(vm.providerReady());
+    REQUIRE(QTest::qWaitFor([&item]() { return !item(QStringLiteral("aiProviderRow"))->isVisible(); }, 3000));
+    CHECK(dialog->property("providerShown").toBool() == false);
+    CHECK(includes() == 0);
+    CHECK_FALSE(item(QStringLiteral("aiPreviewDigestExcerpts"))->property("text").toString().contains(QStringLiteral("provider")));
+    REQUIRE(rig.send.settings.setAiProviderEndpoint(rig.send.server.baseUrl(), QStringLiteral("qwen3:4b"), QStringLiteral("openai_compatible"))
+                .isEmpty());
+    REQUIRE(vm.providerReady());
+    REQUIRE(QTest::qWaitFor([&includes]() { return includes() > 0; }, 3000));
+
     // Local only: nothing would reach a provider, so Include has no effect and is gone
     REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("local_only")));
     vm.refresh();

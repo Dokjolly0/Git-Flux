@@ -88,6 +88,9 @@ Dialog {
     // The excerpts stay folded (task 7.8): who commits knows the changes, and the confirmation before a send
     // shows the exact text. Folded, their cards are not even created.
     property bool excerptsShown: false
+    // A provider can be used: the mode allows sends and one is set. Without it nothing about providers is shown.
+    readonly property bool providerShown: !!root.previewVm && root.previewVm.providerReady
+        && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "send_without_confirmation")
     // Include changes only the pack: with a digest the local engine reads every excerpt anyway
     readonly property bool includeMatters: !root.previewVm || root.previewVm.localDigestParts === 0
         || (root.previewVm.mode !== "local_only" && root.previewVm.providerReady)
@@ -331,7 +334,8 @@ Dialog {
             Layout.leftMargin: 16
             Layout.rightMargin: 16
             Layout.preferredHeight: secretCol.implicitHeight + 16
-            visible: state_.length > 0
+            // The scan guards a send: without a provider there is nothing to guard
+            visible: state_.length > 0 && (state_ === "not_needed" || root.providerShown)
             radius: 9
             color: state_ === "blocked" || state_ === "failed" ? root.theme.dangerBg
                 : state_ === "not_scanned" ? root.theme.warningBg : root.theme.successBg
@@ -504,18 +508,16 @@ Dialog {
                 }
 
                 RowLayout {
+                    objectName: "aiProviderRow"
                     Layout.fillWidth: true
-                    visible: root.previewVm
-                        && (root.previewVm.mode === "send_with_confirmation" || root.previewVm.mode === "send_without_confirmation")
+                    visible: root.providerShown
                     spacing: 8
                     Text {
                         Layout.fillWidth: true
                         text: !root.previewVm ? ""
-                            : root.previewVm.providerReady
-                                ? (root.previewVm.sendsWithoutConfirmation
-                                    ? qsTr("Provider: %1, sent without confirmation").arg(root.previewVm.destinationText)
-                                    : qsTr("Provider: %1").arg(root.previewVm.destinationText))
-                            : qsTr("No provider ready: set the endpoint and the model in Settings > AI (and the API key for OpenAI, Gemini or Anthropic).")
+                            : root.previewVm.sendsWithoutConfirmation
+                                ? qsTr("Provider: %1, sent without confirmation").arg(root.previewVm.destinationText)
+                                : qsTr("Provider: %1").arg(root.previewVm.destinationText)
                         color: root.theme.textSecondary
                         font.pixelSize: 11
                         elide: Text.ElideRight
@@ -545,7 +547,9 @@ Dialog {
                         Layout.fillWidth: true
                         text: !root.previewVm ? ""
                             : root.previewVm.localReady ? qsTr("Local engine: runs on this computer, nothing is sent.")
-                            : qsTr("Local engine not installed: install it in Settings > AI.")
+                            : root.providerShown || root.previewVm.mode === "local_only"
+                                ? qsTr("Local engine not installed: install it in Settings > AI.")
+                                : qsTr("No AI ready: install the local engine, or set a provider, in Settings > AI.")
                         color: root.theme.textSecondary
                         font.pixelSize: 11
                         elide: Text.ElideRight
@@ -1766,6 +1770,7 @@ Dialog {
             Layout.fillWidth: true
             text: !root.previewVm ? ""
                 : root.previewVm.mode === "local_only" ? qsTr("This repository allows local AI only.")
+                : !root.previewVm.providerReady ? qsTr("No provider is set: the AI runs only on this computer.")
                 : root.previewVm.sendsWithoutConfirmation
                     ? qsTr("Sends to the approved provider do not ask for confirmation, unless the scan finds a secret.")
                 : root.previewVm.confirmationSuspended

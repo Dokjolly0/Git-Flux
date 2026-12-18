@@ -978,6 +978,10 @@ sul processore e i modelli piccoli perdono il centro dei prompt lunghi. Misure: 
    apre. Chi committa conosce le modifiche, e prima di un invio la conferma mostra il testo esatto. Con la lettura a
    parti il dialogo dice che il motore locale legge anche gli estratti lasciati fuori; **Includi** sparisce quando non
    cambierebbe nulla (repository in **Solo locale** o nessun provider pronto).
+   Senza un provider pronto il dialogo non mostra nulla dei provider: niente riga del provider né pulsante
+   «Genera messaggio…», niente banner di Gitleaks (la scansione protegge solo un invio), e il piè di pagina dice che
+   l'AI gira solo su questo computer. Se manca anche il motore locale, una riga sola dice di installarlo o di impostare
+   un provider.
 7. **Cache.** I riassunti restano per modello e richiesta finché il dialogo vive: rigenerare rilegge solo le parti
    cambiate. A temperatura 0 e numero di thread fisso la stessa parte dà lo stesso riassunto.
 8. **Scope.** La misura ha mostrato `feat(history-rewrite)` su tutti i commit: senza codice da leggere il modello
