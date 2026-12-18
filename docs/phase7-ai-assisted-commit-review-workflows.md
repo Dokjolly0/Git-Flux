@@ -1059,7 +1059,23 @@ limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md)
     versione 2, con URL, byte e SHA-256 dei tre pacchetti: linux-x64 21,4 MB, windows-x64 24,7 MB, macos-arm64
     1,6 MB. Il modulo Vulkan triplica la dimensione dei pacchetti Linux e Windows.
 
-Da fare: la scelta automatica del 4B quando c'è una GPU.
+14. **Contesto in base alla memoria.** Prima di costruire il pacchetto, l'anteprima chiede al worker una «probe»
+    (`llm-worker-v3`, circa 0,2 s): quale GPU userebbe e quanta memoria ha libera. `LocalContextPlanner` ne
+    ricava il contesto con la regola che il worker applica prima di caricare il modello
+    (`LocalEngineProtocol::gpuBytesNeeded`):
+    - si pianifica il 90% della memoria libera, a blocchi di 512 token, fino ai 32.768 token nativi di Qwen3;
+    - 2.048 token restano liberi per la revisione della bozza, la spiegazione, la divisione e il messaggio finale
+      della lettura a parti;
+    - sul processore il pacchetto resta di 3.072 token: lì il limite è il tempo.
+
+    Sulla RTX 4070 Laptop (8,2 GB liberi) il 4B passa da 4.608 a 13.824 token di contesto, con 10.240 di
+    evidenze; l'1.7B arriva a 28.672. Con un contesto più grande del processore il worker riceve `gpu: on`, così
+    non ripiega in silenzio sul processore con un prompt da minuti. Se la memoria viene occupata tra la «probe» e
+    l'avvio, l'anteprima ricostruisce il pacchetto per il processore e lo mostra prima di un nuovo invio. Un
+    worker v1 o v2 non conosce la «probe» e risponde `bad_request`: resta il pacchetto da 3.072 token. Il
+    pacchetto più grande vale anche per i provider esterni, perché è quello mostrato e approvato nell'anteprima.
+
+Da fare: la scelta automatica del modello in base alla GPU.
 
 Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
 negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che

@@ -71,11 +71,13 @@ namespace gf::ai::bl
         request.threads = input.threads;
         request.gpu = input.gpu;
         // A review also carries the draft's statements, and both a review and an explanation a longer answer
-        request.contextLimit = input.model.contextTokens
-            + (review    ? DraftReviewer::kExtraContextTokens
-               : explain ? SelectionExplainer::extraContextTokens(input.selection)
-               : split   ? CommitSplitter::extraContextTokens(input.pack)
-                         : 0);
+        const std::size_t extra = review    ? DraftReviewer::kExtraContextTokens
+                                  : explain ? SelectionExplainer::extraContextTokens(input.selection)
+                                  : split   ? CommitSplitter::extraContextTokens(input.pack)
+                                            : 0;
+        request.contextLimit = input.context ? input.context->limitWith(extra) : input.model.contextTokens + extra;
+        // A context the processor would read for minutes: the GPU or nothing (task 7.9)
+        if (input.context && input.context->onGpu && input.gpu != bo::LocalGpuMode::Off) request.gpu = bo::LocalGpuMode::On;
         // A check, an explanation or an assessment should not vary between runs
         request.temperature = review || explain || split ? 0.0 : 0.2;
         return request;
@@ -86,6 +88,21 @@ namespace gf::ai::bl
         if (input.task != bo::AiTask::CommitMessage) return 0;
         const auto plan = CommitDigest::plan(input.pack);
         return CommitDigest::applies(input.pack, plan) ? plan.parts.size() : 0;
+    }
+
+    std::optional<LocalDeviceProbe> LocalCommitGenerator::probe(const std::filesystem::path& worker, const bo::LocalGpuMode mode,
+                                                                const std::stop_token stop) const
+    {
+        if (mode == bo::LocalGpuMode::Off || !isFile(worker) || stop.stop_requested()) return std::nullopt;
+        // A worker answers in about 0.2 s; one that hangs must not hold the preview for long
+        bo::LocalEngineRequest request;
+        request.probe = true;
+        request.gpu = mode;
+        const auto answer = runner_.run(ports::LocalEngineRun{.worker = worker, .request = request, .timeout = std::chrono::seconds(5)},
+                                        {}, stop);
+        if (!answer || answer->kind != bo::LocalEngineEvent::Kind::Probe) return std::nullopt;
+        return LocalDeviceProbe{.device = answer->device.empty() ? std::string("cpu") : answer->device,
+                                .gpuFreeBytes = answer->gpuFreeBytes, .gpuTotalBytes = answer->gpuTotalBytes};
     }
 
     std::expected<bo::CommitProposal, bo::ProviderError> LocalCommitGenerator::generate(const LocalGenerationInput& input,
@@ -146,7 +163,7 @@ namespace gf::ai::bl
         request.user = prompt.user;
         request.grammar = CommitDigest::messageGrammar(input.style);
         // Up to 16 parts of summaries next to the inventory: a little more room than one pack
-        request.contextLimit = input.model.contextTokens + 1024;
+        request.contextLimit = input.context ? input.context->limitWith(1024) : input.model.contextTokens + 1024;
         auto text = runRequest(input, std::move(request), onProgress, stop);
         if (!text) return std::unexpected(text.error());
         return CommitProposalParser::parse(CommitDigest::reflowBody(*text, CommitDigest::kMessageLineChars));
@@ -220,6 +237,12 @@ namespace gf::ai::bl
             if (fellBack && done) input.device->gpuFailed = true;
             input.device->fellBack = fellBack && done;
             if (done) input.device->lastDevice = done->device;
+        }
+        // The GPU's memory was taken after the probe: the pack must be built again for the processor
+        if (!done && input.context && input.context->onGpu && done.error().kind == Kind::NotConfigured
+            && done.error().detail == "gpu")
+        {
+            return fail(Kind::NotConfigured, "gpu_memory");
         }
         if (!done) return std::unexpected(done.error());
         if (done->code == "length") return fail(Kind::Truncated);

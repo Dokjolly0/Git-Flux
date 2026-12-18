@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/ai/bl/local_context_planner.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_split.hpp"
 #include "core/modules/ai/bo/commit_style.hpp"
@@ -530,6 +531,11 @@ namespace gf::desktop
         double m_localProgress = 0.0;
         /// Part summaries kept between local generations (task 7.8).
         std::shared_ptr<ai::bl::DigestCache> m_digestCache;
+        /// The local context the pack was built for (task 7.9), and the model it was planned for.
+        std::optional<ai::bl::LocalContextPlan> m_contextPlan;
+        std::string m_contextModelId;
+        /// The GPU's memory ran short after a probe: the next builds plan for the processor, until the preview closes.
+        bool m_cpuContext = false;
         int m_localParts = 0;
         int m_localPart = 0;
         int m_localRemainingSeconds = -1;

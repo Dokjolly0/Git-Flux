@@ -760,11 +760,22 @@ namespace
         gf::ai::bo::LocalEngineRequest last;
         std::mutex mutex;
         std::string answer = "feat(app): return the answer\n\nReturn 42 from main.";
+        /// Probes (task 7.9) are counted apart; without an answer the worker is one before llm-worker-v3.
+        std::atomic<int> probes{0};
+        std::optional<gf::ai::bo::LocalEngineEvent> probeAnswer;
 
         std::expected<gf::ai::bo::LocalEngineEvent, gf::ai::bo::ProviderError>
         run(const gf::ai::ports::LocalEngineRun& run, const gf::ai::ports::LocalEngineProgress& onProgress, std::stop_token stop) override
         {
             using Event = gf::ai::bo::LocalEngineEvent;
+            if (run.request.probe)
+            {
+                ++probes;
+                const std::scoped_lock lock(mutex);
+                if (probeAnswer) return *probeAnswer;
+                return std::unexpected(gf::ai::bo::ProviderError{.kind = gf::ai::bo::ProviderError::Kind::BadRequest, .httpStatus = 0,
+                                                                 .detail = "local request"});
+            }
             ++calls;
             {
                 const std::scoped_lock lock(mutex);
@@ -942,6 +953,76 @@ TEST_CASE("Check the draft locally: one verdict per statement, a warning for a w
         CHECK(rig.runner.last.grammar.starts_with("root ::= \"S1: \" verdict"));
     }
     CHECK(rig.send.server.requests.isEmpty());
+}
+
+TEST_CASE("Generate locally on a GPU: the probe sizes the evidence, a GPU short of memory reads it again", "[viewmodel][ai][local][gpu]")
+{
+    using Event = gf::ai::bo::LocalEngineEvent;
+    LocalRig rig;
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+    REQUIRE(idle(vm));
+    CHECK(vm.budgetTokens() == 3072); // no local engine: nothing is probed
+    CHECK(rig.runner.probes == 0);
+
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    rig.installModel();
+    rig.engine.refresh();
+
+    // A worker before v3 does not know the probe: the processor's pack
+    vm.refresh();
+    REQUIRE(idle(vm));
+    CHECK(rig.runner.probes == 1);
+    CHECK(vm.budgetTokens() == 3072);
+
+    // An 8 GB GPU: the pack grows, the run asks for the larger context and for the GPU only
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        rig.runner.probeAnswer = Event{.kind = Event::Kind::Probe, .device = "NVIDIA GeForce RTX 4070 Laptop GPU",
+                                       .gpuFreeBytes = 8'216'182'784ULL, .gpuTotalBytes = 8'585'740'288ULL};
+    }
+    vm.refresh();
+    REQUIRE(idle(vm));
+    CHECK(vm.budgetTokens() > 3072 * 3);
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    REQUIRE(vm.sendPhase() == QStringLiteral("proposal"));
+    {
+        const std::scoped_lock lock(rig.runner.mutex);
+        CHECK(rig.runner.last.contextLimit > 4608 * 3);
+        CHECK(rig.runner.last.gpu == gf::ai::bo::LocalGpuMode::On);
+    }
+
+    // Processor only in Settings: no probe answer is used, the processor's pack
+    REQUIRE(rig.send.settings.setAiLocalGpu(QStringLiteral("off")));
+    vm.refresh();
+    REQUIRE(idle(vm));
+    CHECK(vm.budgetTokens() == 3072);
+    REQUIRE(rig.send.settings.setAiLocalGpu(QStringLiteral("auto")));
+
+    // The memory was taken after the probe: the evidence is read again for the processor, shown before sending
+    vm.refresh();
+    REQUIRE(idle(vm));
+    REQUIRE(vm.budgetTokens() > 3072);
+    class NoMemoryRunner final : public gf::ai::ports::ILocalEngineRunner
+    {
+    public:
+        std::expected<Event, gf::ai::bo::ProviderError> run(const gf::ai::ports::LocalEngineRun& run,
+                                                             const gf::ai::ports::LocalEngineProgress&, std::stop_token) override
+        {
+            if (run.request.probe) return Event{.kind = Event::Kind::Probe, .device = "GPU", .gpuFreeBytes = 8'216'182'784ULL};
+            return std::unexpected(gf::ai::bo::ProviderError{.kind = gf::ai::bo::ProviderError::Kind::NotConfigured, .httpStatus = 0,
+                                                             .detail = "gpu"});
+        }
+    } noMemory;
+    vm.setLocalEngine(&rig.engine, &noMemory);
+    REQUIRE(vm.generateLocally());
+    REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
+    CHECK(vm.sendError().contains(QStringLiteral("read again for the processor")));
+    REQUIRE(idle(vm));
+    CHECK(vm.budgetTokens() == 3072);
+    vm.setLocalEngine(&rig.engine, &rig.runner);
 }
 
 TEST_CASE("Generate locally: no confirmation, allowed in Local only, cancellable", "[viewmodel][ai][local]")

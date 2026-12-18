@@ -14,6 +14,7 @@ namespace gf::desktop
         if (error.detail == "local model") return QCoreApplication::translate("AiProviderMessages", "The local model is missing or cannot be loaded. Install it again in Settings > AI.");
         if (error.detail == "context") return QCoreApplication::translate("AiProviderMessages", "The changes do not fit in the local model's context. Stage fewer files.");
         if (error.detail == "gpu") return QCoreApplication::translate("AiProviderMessages", "No GPU with enough free memory for this model. Choose Automatic or Processor only in Settings > AI.");
+        if (error.detail == "gpu_memory") return QCoreApplication::translate("AiProviderMessages", "The GPU no longer has the memory for these changes. They were read again for the processor: check them and generate again.");
         if (error.detail == "local request") return QCoreApplication::translate("AiProviderMessages", "The local engine rejected the request.");
         if (error.detail == "local timeout") return QCoreApplication::translate("AiProviderMessages", "The local engine took too long and was stopped.");
         if (error.detail == "local engine stopped") return QCoreApplication::translate("AiProviderMessages", "The local engine stopped before answering.");

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/ai/bl/local_context_planner.hpp"
 #include "core/modules/ai/bo/ai_preferences.hpp"
 #include "core/modules/ai/bo/ai_provider.hpp"
 #include "core/modules/ai/bo/commit_split.hpp"
@@ -17,6 +18,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -73,6 +75,9 @@ namespace gf::ai::bl
         bo::LocalGpuMode gpu = bo::LocalGpuMode::Auto;
         /// May be null: then every run starts with the GPU again.
         std::shared_ptr<LocalDeviceState> device{};
+        /// The context the pack was built for (LocalContextPlanner, task 7.9); none: the model's own.
+        /// A GPU plan runs only on the GPU: without its memory the run fails with NotConfigured "gpu_memory".
+        std::optional<LocalContextPlan> context{};
     };
 
     /// Commit messages from the managed local engine (task 7.5c). Nothing leaves the device, so there is no
@@ -83,6 +88,11 @@ namespace gf::ai::bl
     {
     public:
         explicit LocalCommitGenerator(ports::ILocalEngineRunner& runner) noexcept;
+
+        /// Asks the worker for its GPU and free memory (task 7.9), in a fraction of a second. Nullopt from a
+        /// worker before llm-worker-v3, which does not know the request, or on any failure: the processor's plan.
+        [[nodiscard]] std::optional<LocalDeviceProbe> probe(const std::filesystem::path& worker, bo::LocalGpuMode mode,
+                                                            std::stop_token stop) const;
 
         /// The request the worker would receive. NotAllowed or NotConfigured (worker or model missing) otherwise.
         [[nodiscard]] static std::expected<bo::LocalEngineRequest, bo::ProviderError> prepare(const LocalGenerationInput& input);

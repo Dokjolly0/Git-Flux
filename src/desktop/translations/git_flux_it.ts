@@ -886,6 +886,11 @@
     </message>
     <message>
         <location line="+1"/>
+        <source>The GPU no longer has the memory for these changes. They were read again for the processor: check them and generate again.</source>
+        <translation>La GPU non ha più la memoria per queste modifiche. Sono state rilette per il processore: controllale e genera di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>The local engine rejected the request.</source>
         <translation>Il motore locale ha rifiutato la richiesta.</translation>
     </message>
@@ -13468,7 +13473,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::AiEvidencePreviewViewModel</name>
     <message>
-        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+108"/>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+111"/>
         <source>Nothing is staged: stage the changes to describe first.</source>
         <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
     </message>
@@ -13514,7 +13519,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+298"/>
+        <location line="+320"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -13666,29 +13671,34 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+227"/>
+        <location line="+236"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-228"/>
-        <location line="+227"/>
+        <location line="+28"/>
+        <source>The local model changed: refresh the preview first.</source>
+        <translation>Il modello locale è cambiato: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="-265"/>
+        <location line="+236"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-226"/>
-        <location line="+227"/>
+        <location line="-235"/>
+        <location line="+236"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-75"/>
+        <location line="-84"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+83"/>
+        <location line="+92"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>

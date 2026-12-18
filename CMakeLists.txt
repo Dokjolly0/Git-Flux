@@ -90,6 +90,7 @@ add_library(gf_application STATIC
         src/core/modules/ai/bl/openai_compatible_protocol.cpp
         src/core/modules/ai/bl/provider_protocol.cpp
         src/core/modules/ai/bl/local_engine_protocol.cpp
+        src/core/modules/ai/bl/local_context_planner.cpp
         src/core/modules/ai/bl/local_engine_catalog.cpp
         src/core/modules/ai/bl/local_commit_generator.cpp
         src/core/modules/ai/bl/commit_proposal_parser.cpp

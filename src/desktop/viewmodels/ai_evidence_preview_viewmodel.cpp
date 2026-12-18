@@ -41,6 +41,9 @@ namespace gf::desktop
         std::string parent{};
         /// "Summarize before push": the range as resolved for this build.
         std::optional<ai::bo::RevisionRange> range{};
+        /// The local context the pack was sized for (task 7.9); none without the local engine.
+        std::optional<ai::bl::LocalContextPlan> plan{};
+        std::string planModelId{};
     };
 
     namespace
@@ -348,11 +351,30 @@ namespace gf::desktop
         const bool scan = m_secretNeeded;
         const std::string rangeBranch = rangeMode() ? m_selection->branch : std::string();
         const std::string rangeBase = m_rangeBaseRef;
+        // The local engine sizes the evidence (task 7.9): on a GPU with free memory the pack grows beyond the
+        // processor's 3,072 tokens. Without the engine, or with Local inference not allowed, nothing is asked.
+        std::optional<LocalEngineViewModel::Setup> local;
+        if (localReady() && allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference))) local = m_localEngine->setup();
+        if (local)
+        {
+            const auto state = m_localEngine->deviceState();
+            const std::scoped_lock lock(state->mutex);
+            // After a GPU failure in Automatic, or memory that ran short: the processor's plan
+            if ((local->gpu == ai::bo::LocalGpuMode::Auto && state->gpuFailed) || m_cpuContext) local->gpu = ai::bo::LocalGpuMode::Off;
+        }
+        auto* runner = m_localRunner;
         QPointer<AiEvidencePreviewViewModel> self(this);
-        m_worker = std::jthread([this, self, request, scan, generation, rangeBranch, rangeBase](const std::stop_token stopToken) mutable
+        m_worker = std::jthread([this, self, request, scan, generation, rangeBranch, rangeBase, local, runner](const std::stop_token stopToken) mutable
         {
             const ai::bl::StagedEvidenceService service(m_git);
             BuildResult result{.generation = generation, .pack = std::unexpected(ai::bo::EvidenceError{}), .style = {}, .secretCheck = {}};
+            if (local && runner != nullptr)
+            {
+                const auto probe = ai::bl::LocalCommitGenerator(*runner).probe(local->worker, local->gpu, stopToken);
+                result.plan = ai::bl::LocalContextPlanner::plan(local->model, local->gpu, probe);
+                result.planModelId = local->model.id;
+                if (result.plan->onGpu) request.budgetTokens = result.plan->packTokens;
+            }
             if (!rangeBranch.empty())
             {
                 // "Summarize before push": the range from local refs (never a fetch), then its combined diff
@@ -451,6 +473,8 @@ namespace gf::desktop
             m_selection->parent = std::move(result.parent);
         }
         m_style = std::move(result.style);
+        m_contextPlan = std::move(result.plan);
+        m_contextModelId = std::move(result.planModelId);
         m_secretCheck = std::move(result.secretCheck);
         if (m_secretCheck.message.empty()) m_secretMessage.clear();
         else m_secretMessage = [message = m_secretCheck.message] { return translateCoreMessage(message); };
@@ -475,6 +499,7 @@ namespace gf::desktop
         m_range.reset();
         m_rangeBaseRef.clear();
         m_note.clear();
+        m_cpuContext = false;
         clear();
         m_pinned.clear();
         m_repositoryPath.clear();
@@ -1449,6 +1474,15 @@ namespace gf::desktop
             m_sendPhase = restingPhase();
             m_sendError = [error = result ? ai::bo::ProviderError{ai::bo::ProviderError::Kind::EmptyAnswer, 0, {}} : result.error()]
             { return aiProviderErrorText(error); };
+            // The GPU's memory was taken after the probe (task 7.9): the evidence is built again for the
+            // processor, and the user sees it before sending
+            if (!result && result.error().detail == "gpu_memory")
+            {
+                m_cpuContext = true;
+                emit sendStateChanged();
+                start();
+                return;
+            }
         }
         emit sendStateChanged();
     }
@@ -1517,6 +1551,14 @@ namespace gf::desktop
         input.gpu = setup->gpu;
         input.device = m_localEngine->deviceState();
         input.digestCache = m_digestCache;
+        // A pack sized for another model's GPU context would not fit this one: build it again first
+        if (m_contextPlan && m_contextPlan->onGpu && m_contextModelId != setup->model.id)
+        {
+            m_sendError = [] { return tr("The local model changed: refresh the preview first."); };
+            emit sendStateChanged();
+            return false;
+        }
+        if (m_contextModelId == setup->model.id) input.context = m_contextPlan;
         if (explaining())
         {
             input.task = ai::bo::AiTask::Explain;

@@ -437,3 +437,89 @@ TEST_CASE("Local engine probe: request and answer round-trip, nothing else is re
     CHECK(LocalEngineProtocol::encodeEvent(LocalEngineEvent{.kind = LocalEngineEvent::Kind::Probe})
           == "{\"event\":\"probe\",\"device\":\"cpu\",\"gpu_free_bytes\":0,\"gpu_total_bytes\":0}\n");
 }
+
+TEST_CASE("Local context: the processor keeps the measured pack, a GPU grows it to its free memory", "[unit][ai][local][gpu]")
+{
+    const auto& small = LocalEngineCatalog::recommendedModel();
+    const auto large = LocalEngineCatalog::findModel("qwen3-4b-q8_0");
+    REQUIRE(large.has_value());
+    const LocalDeviceProbe laptop{.device = "NVIDIA GeForce RTX 4070 Laptop GPU", .gpuFreeBytes = 8'216'182'784ULL,
+                                  .gpuTotalBytes = 8'585'740'288ULL};
+
+    // No probe, the processor chosen, or no GPU: the measured 3,072 tokens in 4,608
+    for (const auto& plan : {LocalContextPlanner::plan(*large, LocalGpuMode::Auto, std::nullopt),
+                             LocalContextPlanner::plan(*large, LocalGpuMode::Off, laptop),
+                             LocalContextPlanner::plan(*large, LocalGpuMode::Auto, LocalDeviceProbe{})})
+    {
+        CHECK_FALSE(plan.onGpu);
+        CHECK(plan.contextTokens == 4608);
+        CHECK(plan.packTokens == 3072);
+        CHECK(plan.maxContextTokens == 0);
+        CHECK(plan.limitWith(1024) == 4608 + 1024);
+    }
+
+    // The 4B on an 8 GB laptop: what the worker accepts, in whole blocks, with room for the extra tasks
+    const auto plan = LocalContextPlanner::plan(*large, LocalGpuMode::Auto, laptop);
+    CHECK(plan.onGpu);
+    CHECK(plan.device == laptop.device);
+    CHECK(plan.maxContextTokens % 512 == 0);
+    CHECK(plan.contextTokens == plan.maxContextTokens - LocalContextPlanner::kReserveTokens);
+    CHECK(plan.packTokens == plan.contextTokens - (4608 - 3072));
+    CHECK(LocalEngineProtocol::gpuBytesNeeded(large->artifact.bytes, plan.maxContextTokens) <= laptop.gpuFreeBytes);
+    CHECK(plan.maxContextTokens == 13824); // three times the processor's evidence
+    CHECK(plan.limitWith(100000) == plan.maxContextTokens);
+
+    // The 1.7B gets more, and a large GPU stops at Qwen3's native 32K
+    CHECK(LocalContextPlanner::plan(small, LocalGpuMode::Auto, laptop).maxContextTokens == 28672);
+    const LocalDeviceProbe desktop{.device = "NVIDIA GeForce RTX 4090", .gpuFreeBytes = 24'000'000'000ULL};
+    CHECK(LocalContextPlanner::plan(*large, LocalGpuMode::On, desktop).maxContextTokens == LocalContextPlanner::kMaxContextTokens);
+
+    // A GPU without room beyond the processor's context: the worker decides as before
+    const LocalDeviceProbe tight{.device = "GPU", .gpuFreeBytes = 5'800'000'000ULL};
+    CHECK_FALSE(LocalContextPlanner::plan(*large, LocalGpuMode::Auto, tight).onGpu);
+}
+
+TEST_CASE("Local generation with a GPU plan: the larger context, the GPU only, a clear error without its memory", "[unit][ai][local][gpu]")
+{
+    const LocalFiles files;
+    FakeLocalRunner runner;
+    const LocalCommitGenerator generator(runner);
+    auto input = localInput(files);
+    input.context = LocalContextPlan{.contextTokens = 14336, .maxContextTokens = 16384, .packTokens = 12800, .onGpu = true,
+                                     .device = "GPU"};
+
+    REQUIRE(generator.generate(input).has_value());
+    CHECK(runner.runs.back().request.contextLimit == 14336);
+    CHECK(runner.runs.back().request.gpu == LocalGpuMode::On);
+    input.task = AiTask::DraftReview;
+    input.draft = CommitProposal{.subject = "feat(app): add answer", .body = {}};
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "VERDICT: OK", .code = "stop"};
+    (void)generator.review(input);
+    CHECK(runner.runs.back().request.contextLimit == 14336 + DraftReviewer::kExtraContextTokens);
+
+    // The memory was taken after the probe: no slow retry on the processor, a pack to build again
+    input.task = AiTask::CommitMessage;
+    runner.next = std::unexpected(ProviderError{.kind = ProviderError::Kind::NotConfigured, .httpStatus = 0, .detail = "gpu"});
+    const auto failed = generator.generate(input);
+    REQUIRE_FALSE(failed.has_value());
+    CHECK(failed.error().kind == ProviderError::Kind::NotConfigured);
+    CHECK(failed.error().detail == "gpu_memory");
+    CHECK(runner.runs.back().request.gpu == LocalGpuMode::On);
+
+    // The processor chosen in Settings wins over a stale plan
+    input.gpu = LocalGpuMode::Off;
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .text = "feat(app): add answer", .code = "stop"};
+    REQUIRE(generator.generate(input).has_value());
+    CHECK(runner.runs.back().request.gpu == LocalGpuMode::Off);
+
+    // The probe asks for nothing but the device
+    runner.next = LocalEngineEvent{.kind = LocalEngineEvent::Kind::Probe, .device = "GPU", .gpuFreeBytes = 9, .gpuTotalBytes = 10};
+    const auto probe = generator.probe(files.worker, LocalGpuMode::Auto, {});
+    REQUIRE(probe.has_value());
+    CHECK(probe->gpuFreeBytes == 9);
+    CHECK(runner.runs.back().request.probe);
+    CHECK(runner.runs.back().request.user.empty());
+    CHECK_FALSE(generator.probe(files.worker, LocalGpuMode::Off, {}).has_value());
+    runner.next = std::unexpected(ProviderError{.kind = ProviderError::Kind::BadRequest, .httpStatus = 0, .detail = "local request"});
+    CHECK_FALSE(generator.probe(files.worker, LocalGpuMode::Auto, {}).has_value()); // a v2 worker
+}
