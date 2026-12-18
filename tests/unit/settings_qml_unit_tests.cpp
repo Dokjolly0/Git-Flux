@@ -1413,6 +1413,21 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     CHECK(fx.vm().aiLocalWorkerPath().isEmpty());
     CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.workerPath.empty());
     std::filesystem::remove(worker);
+
+    // An earlier release (task 7.9): still used, with an update offered when the catalog has a package here
+    const auto older = std::filesystem::temp_directory_path() / "git-flux-ai-test" / "engine" / "0"; // older than any catalog version
+    std::filesystem::create_directories(older);
+    std::ofstream(older / "gf_llm_worker") << "#!/bin/sh\n";
+    engine.refresh();
+    CHECK(engine.workerState() == QStringLiteral("outdated"));
+    CHECK(engine.workerPath() == QString::fromStdString((older / "gf_llm_worker").string()));
+    CHECK(workerStatus->property("text").toString().startsWith(QStringLiteral("Engine: an update is available.")));
+    CHECK(installWorker->isVisible() == engine.managedWorkerAvailable());
+    CHECK(installWorker->property("text").toString() == QStringLiteral("Update engine"));
+    std::filesystem::remove_all(older.parent_path());
+    engine.refresh();
+    CHECK(engine.workerState() == QStringLiteral("missing"));
+    CHECK(installWorker->property("text").toString() == QStringLiteral("Install engine"));
 #endif
 
     // Acceleration (task 7.9): saved, and the status follows the mode and the last run

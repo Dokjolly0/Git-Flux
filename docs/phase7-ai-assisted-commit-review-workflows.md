@@ -1040,8 +1040,22 @@ limite della qualità. Misure: [Motore locale su GPU](performance/phase7-gpu.md)
     mentre sul processore richiede minuti. Non è misurato per la revisione della bozza né per la divisione, che
     restano con il loro avviso.
 
-Da fare: pacchetto `llm-worker-v2` sulla CI (Vulkan SDK su Linux e Windows, Metal su macOS) e aggiornamento dal
-worker v1 nell'app; la scelta automatica del 4B quando c'è una GPU.
+11. **Worker v2.** Il workflow `llm-worker.yml` passa a `WORKER_VERSION` 2 e compila con `GF_LLM_GPU=ON`:
+    - Linux con `libvulkan-dev` e `glslc`;
+    - Windows con il Vulkan SDK di LunarG 1.4.313.2;
+    - macOS con Metal.
+
+    Il pacchetto deve contenere il modulo Vulkan, e i casi `no_gpu_*` provano che senza GPU risponde il processore.
+    Il controllo del tag accetta che il catalogo dichiari ancora la versione precedente: i pacchetti vi si fissano
+    dopo la release.
+12. **Aggiornamento dal v1.** Quando il catalogo passa alla versione 2, chi ha installato la v1 vede «Motore: è
+    disponibile un aggiornamento» con il pulsante **Aggiorna motore**. Fino ad allora la v1 resta in uso, sul
+    processore: ha lo stesso protocollo e ignora il campo `gpu`. L'installazione della v2 rimuove la v1 dopo lo
+    scambio.
+
+Da fare: release `llm-worker-v2`, con il pacchetto Linux provato a mano sulla GPU prima del tag; poi il catalogo
+alla versione 2 con URL, byte e SHA-256 dei tre pacchetti. Più avanti, la scelta automatica del 4B quando c'è una
+GPU.
 
 Prove: test unitari del protocollo (campo `gpu` letto e scritto, valori rifiutati, default senza campo, `device`
 negli eventi e nomi non validi rifiutati) e del ripiego del generatore (una ripetizione sul processore, sessione che

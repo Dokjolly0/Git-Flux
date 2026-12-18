@@ -10738,6 +10738,11 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Motore: installato</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>Engine: an update is available. It adds the GPU; until then the installed version runs on the processor.</source>
+        <translation>Motore: è disponibile un aggiornamento, che aggiunge la GPU. Fino ad allora la versione installata usa il processore.</translation>
+    </message>
+    <message>
         <location line="+2"/>
         <source>Engine: not installed</source>
         <translation>Motore: non installato</translation>
@@ -10753,7 +10758,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Installa motore</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+0"/>
+        <source>Update engine</source>
+        <translation>Aggiorna motore</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Choose file...</source>
         <translation>Scegli file...</translation>
     </message>

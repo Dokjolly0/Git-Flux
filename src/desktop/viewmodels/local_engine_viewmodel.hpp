@@ -30,7 +30,8 @@ namespace gf::desktop
         Q_OBJECT
         /// The catalog has a worker package for this platform.
         Q_PROPERTY(bool managedWorkerAvailable READ managedWorkerAvailable CONSTANT)
-        /// "custom" (a path chosen in Settings), "installed", "missing"
+        /// "custom" (a path chosen in Settings), "installed", "outdated" (an earlier release, still used: task
+        /// 7.9), "missing"
         Q_PROPERTY(QString workerState READ workerState NOTIFY changed)
         Q_PROPERTY(QString workerPath READ workerPath NOTIFY changed)
         /// "installed", "partial" (an interrupted download to resume), "missing"

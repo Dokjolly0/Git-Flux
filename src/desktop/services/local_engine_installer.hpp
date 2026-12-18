@@ -70,6 +70,9 @@ namespace gf::desktop::services
         installWorker(const ai::bo::LocalWorkerRelease& release, const ai::bo::LocalWorkerPackage& package,
                       const ProgressCallback& onProgress = {}, std::stop_token stop = {});
         [[nodiscard]] std::optional<std::filesystem::path> installedWorker(const ai::bo::LocalWorkerRelease& release) const;
+        /// A worker of another version, installed before the catalog moved on (task 7.9): it still answers, the
+        /// newest of them if several. Nullopt when the catalog's own version is the only one or none is installed.
+        [[nodiscard]] std::optional<std::filesystem::path> olderWorker(const ai::bo::LocalWorkerRelease& release) const;
         /// Removes every installed worker version.
         [[nodiscard]] std::expected<void, ai::bo::LocalInstallError> removeWorker();
 

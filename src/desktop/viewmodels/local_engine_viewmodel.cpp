@@ -79,13 +79,16 @@ namespace gf::desktop
     QString LocalEngineViewModel::workerState() const
     {
         if (!m_settings.aiLocal().workerPath.empty()) return QStringLiteral("custom");
-        return m_installer.installedWorker(Catalog::worker()) ? QStringLiteral("installed") : QStringLiteral("missing");
+        if (m_installer.installedWorker(Catalog::worker())) return QStringLiteral("installed");
+        // An earlier release still answers (on the processor, for a v1): it is used until the update
+        return m_installer.olderWorker(Catalog::worker()) ? QStringLiteral("outdated") : QStringLiteral("missing");
     }
 
     QString LocalEngineViewModel::workerPath() const
     {
         if (!m_settings.aiLocal().workerPath.empty()) return QString::fromStdString(m_settings.aiLocal().workerPath);
-        const auto installed = m_installer.installedWorker(Catalog::worker());
+        auto installed = m_installer.installedWorker(Catalog::worker());
+        if (!installed) installed = m_installer.olderWorker(Catalog::worker());
         return installed ? QString::fromStdString(core::pathToUtf8(*installed)) : QString();
     }
 
@@ -140,6 +143,10 @@ namespace gf::desktop
         else if (const auto installed = m_installer.installedWorker(Catalog::worker()))
         {
             worker = *installed;
+        }
+        else if (const auto older = m_installer.olderWorker(Catalog::worker()))
+        {
+            worker = *older; // the protocol is the same: it answers until the update
         }
         else
         {

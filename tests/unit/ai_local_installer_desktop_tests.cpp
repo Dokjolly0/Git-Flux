@@ -428,10 +428,17 @@ TEST_CASE("The worker package installs flat, with only the worker executable", "
     SECTION("a newer version replaces the older one")
     {
         const LocalWorkerRelease next = releaseNamed("2");
+        // Task 7.9: until the update the v1 answers as the older worker; a folder in progress is never one
+        CHECK_FALSE(rig.installer.olderWorker(release).has_value());
+        CHECK(rig.installer.olderWorker(next) == *installed);
+        fs::create_directories(rig.dir.path / "ai" / "engine" / ".9.incoming");
+        std::ofstream(rig.dir.path / "ai" / "engine" / ".9.incoming" / LocalEngineInstaller::workerFileName()) << "x";
+        CHECK(rig.installer.olderWorker(next) == *installed);
         const auto updated = rig.run([&](std::stop_token stop) { return rig.installer.installWorker(next, good, {}, stop); });
         REQUIRE(updated.has_value());
         CHECK_FALSE(fs::exists(rig.dir.path / "ai" / "engine" / "1"));
         CHECK_FALSE(rig.installer.installedWorker(release).has_value());
+        CHECK_FALSE(rig.installer.olderWorker(next).has_value());
         REQUIRE(rig.installer.removeWorker().has_value());
         CHECK_FALSE(rig.installer.installedWorker(next).has_value());
     }

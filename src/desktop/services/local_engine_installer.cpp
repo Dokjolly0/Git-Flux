@@ -14,6 +14,7 @@
 #include <QNetworkRequest>
 #include <QTimer>
 
+#include <algorithm>
 #include <array>
 #include <system_error>
 
@@ -517,6 +518,32 @@ namespace gf::desktop::services
         const fs::path worker = m_root / "engine" / core::utf8ToPath(release.version) / workerFileName();
         std::error_code ec;
         return fs::is_regular_file(fs::symlink_status(worker, ec)) ? std::optional(worker) : std::nullopt;
+    }
+
+    std::optional<fs::path> LocalEngineInstaller::olderWorker(const ai::bo::LocalWorkerRelease& release) const
+    {
+        std::optional<fs::path> best;
+        unsigned long bestVersion = 0;
+        std::error_code ec;
+        for (const auto& entry : fs::directory_iterator(m_root / "engine", ec))
+        {
+            const std::string name = core::pathToUtf8(entry.path().filename());
+            // Version folders only: digits, never the folder of an install in progress (".2.incoming")
+            if (name.empty() || name == release.version || !std::ranges::all_of(name, [](const char c) { return c >= '0' && c <= '9'; }))
+            {
+                continue;
+            }
+            const fs::path worker = entry.path() / workerFileName();
+            std::error_code fileEc;
+            if (!fs::is_regular_file(fs::symlink_status(worker, fileEc))) continue;
+            const unsigned long version = std::stoul(name.size() > 9 ? name.substr(0, 9) : name);
+            if (!best || version > bestVersion)
+            {
+                best = worker;
+                bestVersion = version;
+            }
+        }
+        return best;
     }
 
     std::expected<void, LocalInstallError> LocalEngineInstaller::removeWorker()

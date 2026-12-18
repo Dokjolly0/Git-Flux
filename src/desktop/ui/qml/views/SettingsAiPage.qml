@@ -287,6 +287,7 @@ ColumnLayout {
                         switch (vm.workerState) {
                         case "custom": return qsTr("Engine: your gf_llm_worker (%1)").arg(vm.workerPath);
                         case "installed": return qsTr("Engine: installed");
+                        case "outdated": return qsTr("Engine: an update is available. It adds the GPU; until then the installed version runs on the processor.");
                         default:
                             return vm.managedWorkerAvailable ? qsTr("Engine: not installed")
                                 : qsTr("Engine: no managed build for this system yet. Choose a gf_llm_worker file.");
@@ -300,8 +301,9 @@ ColumnLayout {
 
                 FluxActionButton {
                     objectName: "aiLocalInstallWorker"
-                    text: qsTr("Install engine")
-                    visible: localSection.vm && localSection.vm.workerState === "missing" && localSection.vm.managedWorkerAvailable
+                    text: localSection.vm && localSection.vm.workerState === "outdated" ? qsTr("Update engine") : qsTr("Install engine")
+                    visible: localSection.vm && (localSection.vm.workerState === "missing" || localSection.vm.workerState === "outdated")
+                        && localSection.vm.managedWorkerAvailable
                     enabled: !localSection.busy
                     onClicked: localSection.vm.installWorker()
                 }
@@ -325,7 +327,7 @@ ColumnLayout {
                 FluxActionButton {
                     objectName: "aiLocalRemoveWorker"
                     text: qsTr("Remove engine")
-                    visible: localSection.vm && localSection.vm.workerState === "installed"
+                    visible: localSection.vm && (localSection.vm.workerState === "installed" || localSection.vm.workerState === "outdated")
                     enabled: !localSection.busy
                     onClicked: localSection.vm.removeWorker()
                 }
