@@ -163,8 +163,34 @@ jobs:
           echo "GF_LLM_TEST_MODEL=$root/models/Qwen3-0.6B-Q8_0.gguf" >> "$GITHUB_ENV"
           echo "ROOT=$root" >> "$GITHUB_ENV"
 
+      # The runners differ in hardware, and ggml loads the CPU variant that fits: name the processor in the log
+      - name: Show the processor
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            Linux) grep -m1 'model name' /proc/cpuinfo ;;
+            macOS) sysctl -n machdep.cpu.brand_string ;;
+            Windows) powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" ;;
+          esac
+
       - name: Test the build
         run: ctest --test-dir build/llm-worker --output-on-failure --no-tests=error
+
+      # Some Windows runners ended the worker with 0xc0000374 (heap corruption) after a model was loaded: run one
+      # case again with full page heap under cdb, so the log shows the module where the heap is first damaged
+      - name: Find the heap corruption (Windows, on failure)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dbg = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64"
+          if (-not (Test-Path "$dbg\cdb.exe")) { Write-Output "No cdb on this runner"; exit 0 }
+          & "$dbg\gflags.exe" /p /enable gf_llm_worker.exe /full
+          $request = (Get-Content tools/llm_worker/tests/too_long.json -Raw).Replace('@MODEL@', $env:GF_LLM_TEST_MODEL.Replace('\', '/'))
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\request.json", $request)
+          $worker = (Resolve-Path build/llm-worker/bin/gf_llm_worker.exe).Path
+          "lm; .lastevent; r; kn 60; q" | & "$dbg\cdb.exe" -o -g -G cmd.exe /c "`"$worker`" < `"$env:RUNNER_TEMP\request.json`""
+          & "$dbg\gflags.exe" /p /disable gf_llm_worker.exe
+          exit 0
 
       - name: Pack
         shell: bash
