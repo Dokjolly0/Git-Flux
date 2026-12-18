@@ -544,15 +544,23 @@ Dialog {
                     Layout.fillWidth: true
                     spacing: 8
                     Text {
+                        objectName: "aiLocalModelLine"
                         Layout.fillWidth: true
+                        // Which model, where and with how much context (task 7.9): the pack's size follows them
                         text: !root.previewVm ? ""
-                            : root.previewVm.localReady ? qsTr("Local engine: runs on this computer, nothing is sent.")
+                            : root.previewVm.localReady
+                                ? qsTr("Local engine: %1 on %2, with a context of %3 tokens. Nothing is sent.")
+                                    .arg(root.previewVm.localModelName)
+                                    .arg(root.previewVm.localDevice === "cpu" ? qsTr("the processor")
+                                        : root.previewVm.localDevice.length > 0 ? qsTr("the GPU %1").arg(root.previewVm.localDevice)
+                                        : qsTr("this computer"))
+                                    .arg(root.previewVm.localContextTokens.toLocaleString(Qt.locale(), "f", 0))
                             : root.providerShown || root.previewVm.mode === "local_only"
                                 ? qsTr("Local engine not installed: install it in Settings > AI.")
                                 : qsTr("No AI ready: install the local engine, or set a provider, in Settings > AI.")
                         color: root.theme.textSecondary
                         font.pixelSize: 11
-                        elide: Text.ElideRight
+                        wrapMode: Text.Wrap
                     }
                     FluxActionButton {
                         objectName: "aiGenerateLocalButton"

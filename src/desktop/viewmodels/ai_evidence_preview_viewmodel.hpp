@@ -256,8 +256,15 @@ namespace gf::desktop
         Q_PROPERTY(int localPart READ localPart NOTIFY sendStateChanged)
         /// Seconds left, from the parts already read; -1 until the first part is done.
         Q_PROPERTY(int localRemainingSeconds READ localRemainingSeconds NOTIFY sendStateChanged)
-        /// The last local answer ran on a GPU (task 7.9); false before any, on the processor, or without an engine.
+        /// The pack was planned for a GPU, or the last local answer ran on one (task 7.9); false on the processor
+        /// or without an engine.
         Q_PROPERTY(bool localOnGpu READ localOnGpu NOTIFY sendStateChanged)
+        /// The local model that would answer (task 7.9), e.g. "Qwen3 4B"; empty without an engine.
+        Q_PROPERTY(QString localModelName READ localModelName NOTIFY sendStateChanged)
+        /// Where it would run: the GPU's name from the probe, "cpu", or empty when unknown (no probe).
+        Q_PROPERTY(QString localDevice READ localDevice NOTIFY sendStateChanged)
+        /// The context the pack was planned for, in tokens; the model's own without a plan.
+        Q_PROPERTY(int localContextTokens READ localContextTokens NOTIFY sendStateChanged)
         /// The last local answer came from the processor after the GPU failed.
         Q_PROPERTY(bool localFellBack READ localFellBack NOTIFY sendStateChanged)
 
@@ -365,6 +372,9 @@ namespace gf::desktop
         [[nodiscard]] int localPart() const noexcept { return m_localPart; }
         [[nodiscard]] int localRemainingSeconds() const noexcept { return m_localRemainingSeconds; }
         [[nodiscard]] bool localOnGpu() const;
+        [[nodiscard]] QString localModelName() const;
+        [[nodiscard]] QString localDevice() const;
+        [[nodiscard]] int localContextTokens() const;
         [[nodiscard]] bool localFellBack() const;
 
         /// Connects the managed local engine; both may stay null (no local generation).

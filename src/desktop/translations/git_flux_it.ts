@@ -294,12 +294,7 @@
         <translation>Riepiloga...</translation>
     </message>
     <message>
-        <location line="+18"/>
-        <source>Local engine: runs on this computer, nothing is sent.</source>
-        <translation>Motore locale: lavora su questo computer, non si invia nulla.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+28"/>
         <source>Local engine not installed: install it in Settings &gt; AI.</source>
         <translation>Motore locale non installato: installalo in Impostazioni &gt; AI.</translation>
     </message>
@@ -572,12 +567,32 @@
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-1038"/>
+        <location line="-1046"/>
         <source>Assess...</source>
         <translation>Valuta...</translation>
     </message>
     <message>
         <location line="+20"/>
+        <source>Local engine: %1 on %2, with a context of %3 tokens. Nothing is sent.</source>
+        <translation>Motore locale: %1 su %2, con un contesto di %3 token. Non viene inviato nulla.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>the processor</source>
+        <translation>processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>the GPU %1</source>
+        <translation>GPU %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>this computer</source>
+        <translation>questo computer</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <source>No AI ready: install the local engine, or set a provider, in Settings &gt; AI.</source>
         <translation>Nessuna AI pronta: installa il motore locale, o imposta un provider, in Impostazioni &gt; AI.</translation>
     </message>
@@ -13519,7 +13534,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+320"/>
+        <location line="+321"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -13671,7 +13686,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+236"/>
+        <location line="+255"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
@@ -13681,14 +13696,14 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Il modello locale è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-265"/>
-        <location line="+236"/>
+        <location line="-284"/>
+        <location line="+255"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-235"/>
-        <location line="+236"/>
+        <location line="-254"/>
+        <location line="+255"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>

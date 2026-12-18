@@ -475,6 +475,7 @@ namespace gf::desktop
         m_style = std::move(result.style);
         m_contextPlan = std::move(result.plan);
         m_contextModelId = std::move(result.planModelId);
+        emit sendStateChanged(); // the model line follows the plan
         m_secretCheck = std::move(result.secretCheck);
         if (m_secretCheck.message.empty()) m_secretMessage.clear();
         else m_secretMessage = [message = m_secretCheck.message] { return translateCoreMessage(message); };
@@ -1423,8 +1424,27 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::localOnGpu() const
     {
         if (m_localEngine == nullptr) return false;
+        if (m_contextPlan && m_contextPlan->onGpu) return true;
         const QString device = m_localEngine->lastDevice();
         return !device.isEmpty() && device != QStringLiteral("cpu");
+    }
+
+    QString AiEvidencePreviewViewModel::localModelName() const
+    {
+        return m_localEngine != nullptr ? QString::fromStdString(m_localEngine->model().displayName) : QString();
+    }
+
+    QString AiEvidencePreviewViewModel::localDevice() const
+    {
+        if (m_contextPlan && !m_contextPlan->device.empty()) return QString::fromStdString(m_contextPlan->device);
+        return m_localEngine != nullptr ? m_localEngine->lastDevice() : QString();
+    }
+
+    int AiEvidencePreviewViewModel::localContextTokens() const
+    {
+        if (m_localEngine == nullptr) return 0;
+        if (m_contextPlan && m_contextModelId == m_localEngine->model().id) return static_cast<int>(m_contextPlan->contextTokens);
+        return static_cast<int>(m_localEngine->model().contextTokens);
     }
 
     bool AiEvidencePreviewViewModel::localFellBack() const

@@ -985,6 +985,10 @@ TEST_CASE("Generate locally on a GPU: the probe sizes the evidence, a GPU short 
     vm.refresh();
     REQUIRE(idle(vm));
     CHECK(vm.budgetTokens() > 3072 * 3);
+    CHECK(vm.localOnGpu());
+    CHECK(vm.localDevice() == QStringLiteral("NVIDIA GeForce RTX 4070 Laptop GPU"));
+    CHECK(vm.localModelName() == QStringLiteral("Qwen3 1.7B"));
+    CHECK(vm.localContextTokens() > 4608 * 3);
     REQUIRE(vm.generateLocally());
     REQUIRE(QTest::qWaitFor([&vm]() { return vm.sendPhase() != QStringLiteral("generating"); }, 10000));
     REQUIRE(vm.sendPhase() == QStringLiteral("proposal"));
@@ -999,6 +1003,7 @@ TEST_CASE("Generate locally on a GPU: the probe sizes the evidence, a GPU short 
     vm.refresh();
     REQUIRE(idle(vm));
     CHECK(vm.budgetTokens() == 3072);
+    CHECK(vm.localContextTokens() == 4608);
     REQUIRE(rig.send.settings.setAiLocalGpu(QStringLiteral("auto")));
 
     // The memory was taken after the probe: the evidence is read again for the processor, shown before sending
@@ -1646,6 +1651,10 @@ Window { width: 1200; height: 800; visible: true
     REQUIRE(item(QStringLiteral("aiLocalDigestNote")) != nullptr);
     CHECK(item(QStringLiteral("aiLocalDigestNote"))->isVisible());
     CHECK(item(QStringLiteral("aiLocalDigestNote"))->property("text").toString().contains(QStringLiteral("parts")));
+    // The model, where it runs and its context (task 7.9): an older worker answers no probe
+    REQUIRE(item(QStringLiteral("aiLocalModelLine")) != nullptr);
+    CHECK(item(QStringLiteral("aiLocalModelLine"))->property("text").toString().startsWith(QStringLiteral("Local engine: Qwen3 1.7B on this computer, with a context of")));
+    CHECK(vm.localContextTokens() == 4608);
 
     // Folded: no excerpt card at all
     CHECK(includes() == 0);
