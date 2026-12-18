@@ -27,7 +27,7 @@ permissions:
 
 env:
   # Must match the worker release in src/core/modules/ai/bl/local_engine_catalog.cpp
-  WORKER_VERSION: '2'
+  WORKER_VERSION: '3'
   # Vulkan SDK for the Windows build (task 7.9): the version llama.cpp b8681 releases with
   VULKAN_VERSION: '1.4.313.2'
 
@@ -343,8 +343,8 @@ jobs:
               Vulkan when its driver is installed
             - `macos-arm64`: Apple Silicon, with Metal
 
-            Without a usable GPU the processor answers. Licences: MIT (GitFlux, llama.cpp/ggml), in each archive.
-            Checksums in `SHA256SUMS`.
+            Without a usable GPU the processor answers. A probe request names the GPU and its free memory without
+            loading a model, so GitFlux sizes the context to it.
 
             Licences: MIT (GitFlux, llama.cpp/ggml), in each archive. Checksums in `SHA256SUMS`.
             Not signed yet.
