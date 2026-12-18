@@ -2,9 +2,18 @@
 #   cmake -DWORKER=<exe> -DREQUEST=<json file> -DEXPECT=<regex on stdout> [-DEXIT=<code>] -P worker_test.cmake
 # REQUEST may contain @MODEL@, replaced by $GF_LLM_TEST_MODEL; without that variable such a test is skipped
 # (exit code 77, marked SKIP_RETURN_CODE). @EMPTY_GGUF@ becomes an empty .gguf file created for the check.
-# The worker must write nothing on stderr.
+# The worker must write nothing on stderr. A request named no_gpu_* runs with no Vulkan driver (task 7.9), as on
+# a computer without a GPU; it is skipped on macOS, where Metal cannot be hidden.
 file(READ "${REQUEST}" body)
 get_filename_component(name "${REQUEST}" NAME_WE)
+if(name MATCHES "^no_gpu_")
+    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+        message("Metal cannot be hidden on macOS: skipped")
+        cmake_language(EXIT 77)
+    endif()
+    set(ENV{VK_ICD_FILENAMES} "${CMAKE_CURRENT_BINARY_DIR}/no-such-vulkan-driver.json")
+    set(ENV{VK_DRIVER_FILES} "${CMAKE_CURRENT_BINARY_DIR}/no-such-vulkan-driver.json")
+endif()
 if(body MATCHES "@EMPTY_GGUF@")
     set(empty "${CMAKE_CURRENT_BINARY_DIR}/${name}.empty.gguf")
     file(WRITE "${empty}" "")

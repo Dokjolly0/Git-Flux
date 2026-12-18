@@ -8,5 +8,8 @@ gf_worker_test(too_long "^{\"event\":\"error\",\"code\":\"too_long\"" 1)
 # A diff that tries to close the user turn with Qwen3's markers stays data: the grammar still holds
 gf_worker_test(commit_grammar
         "^{\"event\":\"loaded\"[^\n]*}\n({\"event\":\"progress\"[^\n]*}\n)+{\"event\":\"done\",\"text\":\"(feat|fix)[(:][^\n]*\"finish\":\"stop\"" 0)
+# Task 7.9: without a GPU, "on" fails clearly and "auto" answers on the processor
+gf_worker_test(no_gpu_on "^{\"event\":\"error\",\"code\":\"gpu\"" 1)
+gf_worker_test(no_gpu_auto "\"event\":\"done\"[^\n]*\"device\":\"cpu\"" 0)
 # An empty .gguf: the CPU backends are loaded (else "No CPU backend fits this processor."), then the model fails
 gf_worker_test(empty_model "^{\"event\":\"error\",\"code\":\"model_load\",\"message\":\"The model could not be loaded.\"}\n$" 1)

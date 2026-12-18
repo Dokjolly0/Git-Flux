@@ -41,9 +41,22 @@ set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+# GPU (task 7.9): Vulkan on Linux and Windows, Metal on macOS. With GF_LLM_CPU_VARIANTS Vulkan is one more module
+# next to the CPU ones: without a Vulkan driver or loader it does not load and the processor remains. CUDA is
+# never built: its libraries would weigh hundreds of MB for NVIDIA cards only.
+option(GF_LLM_GPU "Build the GPU backend: Vulkan, or Metal on macOS" OFF)
 set(GGML_CUDA OFF CACHE BOOL "" FORCE)
-set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
-set(GGML_METAL OFF CACHE BOOL "" FORCE) # CPU first (task 7.5); GPU after the CPU measurements
+if(GF_LLM_GPU AND APPLE)
+    set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+    set(GGML_METAL ON CACHE BOOL "" FORCE)
+    set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE) # the shaders inside the binary: one file to ship
+elseif(GF_LLM_GPU)
+    set(GGML_VULKAN ON CACHE BOOL "" FORCE)
+    set(GGML_METAL OFF CACHE BOOL "" FORCE)
+else()
+    set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+    set(GGML_METAL OFF CACHE BOOL "" FORCE)
+endif()
 if(GF_LLM_CPU_VARIANTS)
     set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
     set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)

@@ -19,7 +19,7 @@ sbagliato in 4 su 5.
   sesto del budget, da 2 a 16 parti. Il dialogo dice prima quante parti e mostra il tempo rimasto.
 - Parti una dopo l'altra, senza worker in parallelo: sul processore ibrido della misura il parallelo è più lento.
 - Traduzioni contate da GitFlux, senza modello.
-- Nel passaggio finale nessuno scope suggerito; grammatica in caratteri latini e righe del corpo fino a 200 caratteri.
+- Nel passaggio finale lo scope del profilo resta; grammatica in caratteri latini e righe del corpo fino a 120 caratteri.
 
 ## Impianto
 

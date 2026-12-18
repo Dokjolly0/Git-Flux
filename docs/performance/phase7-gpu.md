@@ -1,0 +1,117 @@
+# Fase 7 — Motore locale su GPU con Vulkan (task 7.9)
+
+[Proposta di Fase 7](../phase7-ai-assisted-commit-review-workflows.md) · [Script riproducibile](../../scripts/benchmarks/ai/digest_benchmark.py) · 18 dicembre 2026
+
+**Sulla GPU il motore locale è circa 15 volte più veloce del processore.** Il processore usato è un i9-13900HX con 8 thread, la GPU una RTX 4070 Laptop.
+- Il prompt viene letto circa 80 volte più in fretta.
+- La risposta viene generata circa 6 volte più in fretta.
+
+Tempi per un messaggio:
+
+| Messaggio | 1.7B su GPU | 1.7B sul processore |
+|:--|--:|--:|
+| Commit grande, letto a parti | 11–15 s | 2,5–3 min |
+| Commit piccolo | 1,5–5 s | 20–50 s |
+
+Il 4B su GPU legge un commit grande in 22–33 secondi; sul processore ci mette 5,5–8,5 minuti.
+
+**La GPU cambia la velocità, non la qualità.**
+- Con l'1.7B restano i difetti del [task 7.8](phase7-digest.md): il titolo ripetuto in ogni riga del corpo, file elencati invece del comportamento.
+- Il 4B scrive corpi molto migliori: 2 messaggi buoni su 6 e altri 2 descrittivi ma troppo lunghi. Ha però difetti da correggere prima di consigliarlo:
+  - scrive `docs(scope):` alla lettera;
+  - un corpo arriva al limite di 384 token;
+  - sceglie il tipo `chore` dove non serve.
+
+**Decisione.**
+- **Backend.** Vulkan su Linux e Windows, Metal sul Mac, CUDA mai.
+- **Modulo.** Il backend Vulkan è un modulo del pacchetto accanto alle varianti del processore. Senza driver Vulkan il modulo non si carica e resta il processore.
+- **Scelta della GPU.** Automatica: una GPU dedicata se ha la memoria per il modello, altrimenti il processore.
+- **Ripiego.** Se un'esecuzione sulla GPU fallisce, GitFlux la ripete una volta sul processore e la sessione resta sul processore.
+- **Il 4B nel catalogo** si decide dopo le correzioni del prompt.
+
+## Impianto
+
+- **Macchina.**
+  - Processore Intel i9-13900HX, 30 GB di RAM.
+  - GPU dedicata NVIDIA GeForce RTX 4070 Laptop, 8 GB, driver 620.73.04, Vulkan 1.4; grafica integrata Intel UHD.
+  - Carico medio della macchina tra 6 e 10 durante tutte le misure.
+- **Worker.**
+  - `gf_llm_worker` costruito con `-DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON`, llama.cpp b8681.
+  - Thread predefiniti, min(8, metà dei thread).
+  - `gpu` impostato su `on` per le misure su GPU e su `off` per quelle sul processore. Sono lo stesso eseguibile e la stessa build.
+- **Modelli.** Qwen3 1.7B Q8_0 (quello del catalogo) e Qwen3 4B Q8_0 (4,28 GB, non nel catalogo).
+- **Richieste.** Prompt e grammatiche sono quelli dell'app, come nel task 7.8:
+  - parti a temperatura 0;
+  - messaggio a 0,2;
+  - contesto 4.608 token, 5.632 per il messaggio dai riassunti.
+- **Commit.** I 5 commit grandi del task 7.8 (`e682c3d`, `f6c5853`, `2097750`, `a15b496`, `44500d5`) più `e3f8df6`, piccolo, che si legge in un passaggio unico.
+- **Memoria video.** Il picco di `memory.used` di `nvidia-smi`, campionato ogni 100 ms. Comprende circa 20–70 MiB usati dal desktop.
+
+## Tempi
+
+Secondi dal primo avvio del worker all'ultima risposta. Per i commit grandi, «parti» è la lettura a parti dell'app e «unico» il passaggio unico sul pacchetto.
+
+| Commit | Parti | 1.7B GPU parti | 1.7B GPU unico | 4B GPU parti | 4B GPU unico | 1.7B proc. parti | 1.7B proc. unico | 4B proc. parti | 4B proc. unico |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| `e3f8df6` | 1 | — | 4,7* | — | 12,7* | — | 21,5 | — | 59,1 |
+| `e682c3d` | 5 | 12,3 | 2,6 | 22,7 | 4,8 | 166,3 | 50,3 | 375,7 | 95,4 |
+| `f6c5853` | 5 | 10,6 | 3,6 | 23,5 | 4,5 | 146,9 | 43,0 | 333,1 | 108,3 |
+| `2097750` | 5 | 12,4 | 1,4 | 22,4 | 4,5 | 143,6 | 33,2 | 357,7 | 102,3 |
+| `a15b496` | 7 | 14,5 | 1,5 | 32,7 | 4,3 | 194,1 | 33,0 | 516,7 | 101,7 |
+| `44500d5` | 5 | 12,9 | 1,5 | 25,6 | 4,8 | 139,9 | 34,7 | 373,6 | 94,1 |
+
+\* Prima richiesta della misura: comprende circa 2 secondi di preparazione delle pipeline Vulkan, che il driver poi tiene in cache. Le richieste successive dello stesso tipo partono senza.
+
+Velocità, in token al secondo:
+
+| | 1.7B GPU | 4B GPU | 1.7B processore | 4B processore |
+|:--|--:|--:|--:|--:|
+| Lettura del prompt (parti) | 7.700–8.200 | 2.900–3.000 | 90–114 | 37–41 |
+| Generazione | 78–100 | 43–45 | 15–19 | 7–10 |
+
+Memoria video al picco: 2,4–2,5 GB con l'1.7B, 4,8–5,0 GB con il 4B. Il controllo della memoria del worker chiede il file del modello più 160 KiB per token di contesto più 768 MiB di margine:
+- 1.7B: 1,8 + 0,9 + 0,75 ≈ 3,5 GB;
+- 4B: 4,3 + 0,9 + 0,75 ≈ 6 GB.
+
+In entrambi i casi la stima è più alta della memoria misurata, quindi il worker non prova mai a caricare un modello che non ci sta.
+
+## Processore e GPU a temperatura 0
+
+Il testo non è identico: con l'1.7B 9 riassunti di parte su 27 sono uguali, con il 4B 6 su 27. I calcoli in virgola mobile seguono un ordine diverso, e a parità di logit quasi uguali basta questo per scegliere un altro token. Le differenze sono di dettaglio: la prima riga di una parte è quasi sempre la stessa, mentre le altre a volte descrivono un altro aspetto della stessa parte. Per esempio, su `e682c3d` la seconda riga parla delle preferenze dell'utente nella versione della GPU, e del cambio di provider dopo l'approvazione in quella del processore. Nessuna delle due versioni è sistematicamente migliore. Quindi:
+- un test che confronta il testo esatto vale per un solo dispositivo;
+- la cache dei riassunti del task 7.8 resta valida, perché la chiave non comprende il dispositivo e un riassunto del processore resta un buon riassunto.
+
+## Qualità dei messaggi
+
+Letture a parti per i commit grandi e passaggio unico per `e3f8df6`, con lo stesso giudizio del task 7.8.
+
+| Commit | 1.7B GPU | 4B GPU |
+|:--|:--|:--|
+| `e3f8df6` | Titolo «add provider message and visibility logic», senza corpo, seguito dall'elenco dei file | **Buono**: dice che le parti del provider compaiono solo con un provider pronto; tipo `feat` invece di `fix` |
+| `e682c3d` | Una riga per funzione o file, con i nomi del codice | **Buono**: modalità, approvazione, dialogo, test |
+| `f6c5853` | `feat(history-rewrite):` ripetuto in ogni riga | Descrittivo ma lungo (13 righe), tipo `chore` |
+| `2097750` | `feat(history-rewrite):` ripetuto in ogni riga | Buon corpo, titolo `docs(scope):` con «scope» alla lettera |
+| `a15b496` | Corpo di una riga | Corpo lungo e troncato al limite di 384 token; `docs(scope):` |
+| `44500d5` | Elenco di dettagli dell'interfaccia | Descrittivo ma lungo, tipo `chore` |
+
+I difetti del 4B dipendono dal prompt e dalla grammatica, non dal dispositivo. Da correggere prima di metterlo nel catalogo:
+- **Scope letterale.** «A scope is expected: a short name of the area…» viene letto come la parola `scope`.
+- **Corpo troppo lungo.** Serve un limite di righe più stretto nel passaggio finale, in modo che la risposta stia nei 384 token.
+- **Tipo `chore`.** Va proposto solo quando la storia del repository lo usa per modifiche simili.
+
+## Ripiego sul processore
+
+Prove con il worker della build GPU:
+- `VK_ICD_FILENAMES` impostata su un file inesistente simula un computer senza driver Vulkan;
+- con `gpu` su `auto` risponde il processore (`"device":"cpu"`);
+- con `gpu` su `on` il worker restituisce l'errore `gpu` prima di caricare il modello;
+- i due casi sono nei test del worker (`no_gpu_auto`, `no_gpu_on`), che girano anche sul pacchetto in CI.
+
+Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nello stesso processo. Se invece il processo cade, per esempio per un errore del driver, GitFlux ripete la richiesta una volta con `gpu` su `off` e lo dice nel dialogo.
+
+## Cosa resta
+
+- Il pacchetto `llm-worker-v2` con Vulkan sulla CI: Linux, Windows, e Metal su macOS. Poi l'aggiornamento dal worker v1 nell'app.
+- Le correzioni del prompt per il 4B, e la misura ripetuta sui 6 commit.
+- Il 4B nel catalogo, consigliato quando c'è una GPU con almeno 6 GB liberi.
+- Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.

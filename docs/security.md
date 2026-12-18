@@ -171,8 +171,11 @@ The managed local engine (task 7.5 of [Phase 7](phase7-ai-assisted-commit-review
   cannot close the user turn or open a system turn.
 - **Bounded answers.** Every request carries a GBNF grammar: a subject line and at most 13 body lines of 90
   characters, with the repository's types when its history uses Conventional Commits.
-- **Libraries.** The release build loads its CPU variant (`libggml-cpu-*`) from the worker's own folder only;
-  `GGML_BACKEND_PATH`, which makes ggml load any library it names, is removed at start.
+- **Libraries.** The release build loads its CPU variant (`libggml-cpu-*`) and, from task 7.9, the Vulkan backend
+  (`libggml-vulkan`) from the worker's own folder only; `GGML_BACKEND_PATH`, which makes ggml load any library it
+  names, is removed at start. The Vulkan backend loads the system's Vulkan loader and GPU driver; without them it
+  stays unloaded and the processor answers. The GPU name the worker reports is checked as printable ASCII of at most
+  128 characters before it is shown.
 - **Downloads.** `LocalEngineInstaller` takes the worker and the weights only from the catalog compiled into
   GitFlux (`LocalEngineCatalog`): pinned URL, exact size and SHA-256. Weights come from `huggingface.co` or its
   `*.hf.co` CDN at a fixed revision, the worker from GitHub releases; HTTPS on port 443 only, no userinfo, at most

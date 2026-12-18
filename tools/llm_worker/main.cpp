@@ -13,10 +13,8 @@
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
 #include "core/shared/utf8_path.hpp"
 
-#include "llama.h"
-#if defined(GF_LLM_BACKEND_DL)
 #include "ggml-backend.h"
-#endif
+#include "llama.h"
 
 #include <algorithm>
 #include <chrono>
@@ -50,6 +48,7 @@ namespace
 {
     using gf::ai::bl::LocalEngineProtocol;
     using gf::ai::bo::LocalEngineEvent;
+    using gf::ai::bo::LocalGpuMode;
     using gf::ai::bo::LocalEngineRequest;
     using Clock = std::chrono::steady_clock;
 
@@ -135,6 +134,47 @@ namespace
 #endif
     }
 
+    /// The GPU to run on (task 7.9): a dedicated one, the one with the most free memory. Integrated GPUs are
+    /// left out: they share the processor's memory and were not measured faster than it.
+    ggml_backend_dev_t pickGpu()
+    {
+        ggml_backend_dev_t best = nullptr;
+        std::size_t bestFree = 0;
+        for (std::size_t i = 0; i < ggml_backend_dev_count(); ++i)
+        {
+            ggml_backend_dev_t device = ggml_backend_dev_get(i);
+            if (ggml_backend_dev_type(device) != GGML_BACKEND_DEVICE_TYPE_GPU) continue;
+            std::size_t free = 0;
+            std::size_t total = 0;
+            ggml_backend_dev_memory(device, &free, &total);
+            if (best == nullptr || free > bestFree)
+            {
+                best = device;
+                bestFree = free;
+            }
+        }
+        return best;
+    }
+
+    /// Memory the model needs on the GPU: the weights, the KV cache of the largest context the request allows
+    /// (Qwen3 4B: 144 KiB a token in f16; 1.7B: 112 KiB) and room for the compute buffers.
+    std::size_t gpuBytesNeeded(const std::uintmax_t modelBytes, const std::size_t contextLimit)
+    {
+        constexpr std::size_t kKvBytesPerToken = 160 * 1024;
+        constexpr std::size_t kHeadroom = 768ULL * 1024 * 1024;
+        return static_cast<std::size_t>(modelBytes) + contextLimit * kKvBytesPerToken + kHeadroom;
+    }
+
+    /// Printable ASCII, at most 128 characters: the protocol's rule for a device name.
+    std::string deviceName(ggml_backend_dev_t device)
+    {
+        const char* description = ggml_backend_dev_description(device);
+        std::string name = description != nullptr && *description != '\0' ? description : ggml_backend_dev_name(device);
+        std::erase_if(name, [](const char c) { return c < 0x20 || c >= 0x7f; });
+        if (name.size() > 128) name.resize(128);
+        return name.empty() ? std::string("gpu") : name;
+    }
+
     unsigned defaultThreads()
     {
         const unsigned hardware = std::max(1U, std::thread::hardware_concurrency());
@@ -156,17 +196,50 @@ namespace
         if (executableDir.empty()) return fail("model_load", "The worker cannot find its own folder.");
         const auto folder = executableDir.u8string();
         ggml_backend_load_all_from_path(reinterpret_cast<const char*>(folder.c_str()));
-        if (ggml_backend_reg_count() == 0) return fail("model_load", "No CPU backend fits this processor.");
+        // A GPU module (Vulkan) that cannot load, with no driver or no loader, is simply absent: the CPU remains
+        if (ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU) == nullptr)
+        {
+            return fail("model_load", "No CPU backend fits this processor.");
+        }
 #else
         (void)executableDir;
 #endif
         llama_backend_init();
         const auto loadStart = Clock::now();
 
-        llama_model_params modelParams = llama_model_default_params();
-        modelParams.n_gpu_layers = 0;
-        std::unique_ptr<llama_model, ModelDeleter> model(llama_model_load_from_file(request.modelPath.c_str(), modelParams));
+        // The GPU, when asked and when the model fits in its free memory; otherwise the processor alone. An empty
+        // device list keeps every tensor and every operation on the processor (no offload of large batches).
+        ggml_backend_dev_t gpu = request.gpu == LocalGpuMode::Off ? nullptr : pickGpu();
+        if (gpu != nullptr)
+        {
+            std::size_t free = 0;
+            std::size_t total = 0;
+            ggml_backend_dev_memory(gpu, &free, &total);
+            if (free < gpuBytesNeeded(std::filesystem::file_size(modelPath, ec), request.contextLimit)) gpu = nullptr;
+        }
+        if (request.gpu == LocalGpuMode::On && gpu == nullptr)
+        {
+            return fail("gpu", "No GPU, or not enough free GPU memory for this model.");
+        }
+        ggml_backend_dev_t gpuDevices[2] = {gpu, nullptr};
+        ggml_backend_dev_t cpuOnly[1] = {nullptr};
+        const auto load = [&](const bool onGpu)
+        {
+            llama_model_params modelParams = llama_model_default_params();
+            modelParams.devices = onGpu ? gpuDevices : cpuOnly;
+            modelParams.n_gpu_layers = onGpu ? 999 : 0;
+            modelParams.split_mode = LLAMA_SPLIT_MODE_NONE;
+            modelParams.main_gpu = onGpu ? 0 : -1; // -1 with one GPU mode: no device at all
+            return std::unique_ptr<llama_model, ModelDeleter>(llama_model_load_from_file(request.modelPath.c_str(), modelParams));
+        };
+        std::unique_ptr<llama_model, ModelDeleter> model = load(gpu != nullptr);
+        if (!model && gpu != nullptr && request.gpu == LocalGpuMode::Auto)
+        {
+            gpu = nullptr; // the GPU refused the model: the processor, in the same process
+            model = load(false);
+        }
         if (!model) return fail("model_load", "The model could not be loaded.");
+        std::string device = gpu != nullptr ? deviceName(gpu) : std::string("cpu");
         const llama_vocab* vocab = llama_model_get_vocab(model.get());
 
         std::vector<llama_token> prompt;
@@ -194,10 +267,21 @@ namespace
         contextParams.n_threads_batch = static_cast<int32_t>(threads);
         contextParams.no_perf = true;
         std::unique_ptr<llama_context, ContextDeleter> context(llama_init_from_model(model.get(), contextParams));
+        if (!context && gpu != nullptr && request.gpu == LocalGpuMode::Auto)
+        {
+            // No room on the GPU for the context: the processor. Same file, so the same tokens.
+            gpu = nullptr;
+            device = "cpu";
+            model = load(false);
+            if (!model) return fail("model_load", "The model could not be loaded.");
+            vocab = llama_model_get_vocab(model.get());
+            context.reset(llama_init_from_model(model.get(), contextParams));
+        }
         if (!context) return fail("context", "The context could not be created.");
 
         emit(LocalEngineEvent{.kind = LocalEngineEvent::Kind::Loaded, .promptTokens = prompt.size(),
-                              .contextTokens = llama_n_ctx(context.get()), .loadMs = millisecondsSince(loadStart)});
+                              .contextTokens = llama_n_ctx(context.get()), .loadMs = millisecondsSince(loadStart),
+                              .device = device});
 
         // The prompt, in batches, with progress
         const auto promptStart = Clock::now();
@@ -294,7 +378,8 @@ namespace
 
         emit(LocalEngineEvent{.kind = LocalEngineEvent::Kind::Done, .promptTokens = prompt.size(),
                               .completionTokens = generated, .promptMs = promptMs,
-                              .generationMs = millisecondsSince(generationStart), .text = std::move(text), .code = finish});
+                              .generationMs = millisecondsSince(generationStart), .text = std::move(text), .code = finish,
+                              .device = device});
         return 0;
     }
 } // namespace

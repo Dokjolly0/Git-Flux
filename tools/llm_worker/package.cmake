@@ -45,6 +45,7 @@ foreach(entry IN LISTS entries)
     if(entry STREQUAL worker
             OR entry MATCHES "^lib[A-Za-z0-9_-]+\\.so\\.[0-9]+$"      # SONAME
             OR entry MATCHES "^libggml-cpu-[A-Za-z0-9_]+\\.so$"         # CPU variants, loaded by name
+            OR entry STREQUAL "libggml-vulkan.so"                       # GPU module (task 7.9), loaded by name
             OR (windows AND entry MATCHES "\\.dll$")
             OR entry MATCHES "\\.dylib$")
         set(keep TRUE)

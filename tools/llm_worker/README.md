@@ -1,7 +1,7 @@
 # gf_llm_worker
 
 GitFlux's local inference process for the managed local engine (Phase 7, task 7.5). It links
-[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) at a pinned commit, runs on the CPU, and answers one
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) at a pinned commit, runs on the CPU or, built with `GF_LLM_GPU`, on a GPU (task 7.9), and answers one
 request per process. It is not part of the desktop build: GitFlux downloads it on demand from its GitHub releases
 (`llm-worker-v*`), verified by size and SHA-256 against the catalog compiled into the app.
 
@@ -9,10 +9,10 @@ request per process. It is not part of the desktop build: GitFlux downloads it o
 
 - **Input:** one JSON object on stdin, then end of input (at most 8 MiB). Never on the command line, never a file.
 - **Output:** one JSON event per line on stdout, then the process exits.
-  - `{"event":"loaded","prompt_tokens":3161,"context_tokens":3584,"load_ms":286}`
+  - `{"event":"loaded","prompt_tokens":3161,"context_tokens":3584,"load_ms":286,"device":"cpu"}`
   - `{"event":"progress","processed":1024,"prompt_tokens":3161}` while the prompt is read
-  - `{"event":"done","text":"…","finish":"stop"|"length","prompt_tokens":…,"completion_tokens":…,"prompt_ms":…,"generation_ms":…}`
-  - or `{"event":"error","code":"bad_request"|"model_load"|"context"|"too_long"|"grammar"|"decode","message":"…"}`
+  - `{"event":"done","text":"…","finish":"stop"|"length","prompt_tokens":…,"completion_tokens":…,"prompt_ms":…,"generation_ms":…,"device":"…"}`
+  - or `{"event":"error","code":"bad_request"|"model_load"|"gpu"|"context"|"too_long"|"grammar"|"decode","message":"…"}`
     with exit code 1.
 - **Nothing else:** no socket, no file written, stderr sent to the null device (llama.cpp prints some errors with
   `fprintf`, and they can quote the prompt). Cancelling means ending the process.
@@ -22,11 +22,15 @@ request per process. It is not part of the desktop build: GitFlux downloads it o
   ```json
   {"protocol":1,"model":"/abs/path/Qwen3-1.7B-Q8_0.gguf","format":"qwen3_no_think",
    "system":"…","user":"…","grammar":"root ::= …","max_tokens":256,"threads":0,
-   "context_limit":4608,"temperature":0.2,"seed":0}
+   "context_limit":4608,"temperature":0.2,"seed":0,"gpu":"auto"}
   ```
 
   `threads: 0` means min(8, hardware threads / 2). The context allocated is prompt + `max_tokens`, never more than
   `context_limit` or the model's training context.
+- **GPU:** `gpu` is `auto` (also when absent), `off` or `on`. `auto` puts the whole model on the dedicated GPU with
+  the most free memory, if the model file, the KV cache of `context_limit` and a margin fit; otherwise, or if the GPU
+  refuses the model or the context, the processor. `on` fails with `gpu` instead. `off` keeps every tensor and
+  operation on the processor. `device` in `loaded` and `done` names the GPU, or `cpu`.
 - **Prompt:** Qwen3's chat template with thinking off (an empty `<think>` block). Template markers are tokenized
   as special tokens; system text and repository data never are, so a diff containing `<|im_end|>` stays text.
 - **Sampling:** grammar first (GBNF), then top-k 40, top-p 0.95, min-p 0.05 and the temperature, as llama-server
@@ -44,7 +48,13 @@ GF_LLM_TEST_MODEL=~/models/qwen3/Qwen3-1.7B-Q8_0.gguf ctest --test-dir build/llm
 
 # Release layout: libllama, libggml and every x86 CPU variant in build/…/bin
 cmake -S tools/llm_worker -B build/llm-worker-release -G Ninja -DGF_LLM_CPU_VARIANTS=ON
+
+# With the GPU backend (task 7.9): Vulkan (needs the Vulkan headers and glslc), Metal on macOS
+cmake -S tools/llm_worker -B build/llm-worker-gpu -G Ninja -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON
 ```
+
+The `no_gpu_*` tests hide the Vulkan driver (`VK_ICD_FILENAMES`) to check the processor fallback; they are skipped
+on macOS.
 
 Without `GF_LLM_TEST_MODEL` the tests that load a model are skipped. With a local llama.cpp checkout of the
 same commit, add `-DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP=/path/to/llama.cpp`.

@@ -78,6 +78,7 @@ namespace gf::ai::bl
         number(out, "context_limit", request.contextLimit);
         out += std::format(",\"temperature\":{}", request.temperature);
         number(out, "seed", request.seed);
+        field(out, "gpu", bo::gpuModeId(request.gpu));
         out += "}\n";
         return out;
     }
@@ -126,6 +127,14 @@ namespace gf::ai::bl
             }
             request.temperature = temperature->number;
         }
+        if (const JsonValue* gpu = root->find("gpu"); gpu != nullptr)
+        {
+            const std::string_view mode = gpu->isString() ? std::string_view(gpu->text) : std::string_view{};
+            if (mode == "auto") request.gpu = bo::LocalGpuMode::Auto;
+            else if (mode == "off") request.gpu = bo::LocalGpuMode::Off;
+            else if (mode == "on") request.gpu = bo::LocalGpuMode::On;
+            else return std::unexpected("gpu must be auto, off or on.");
+        }
         return request;
     }
 
@@ -139,6 +148,7 @@ namespace gf::ai::bl
             number(out, "prompt_tokens", event.promptTokens);
             number(out, "context_tokens", event.contextTokens);
             number(out, "load_ms", event.loadMs);
+            if (!event.device.empty()) field(out, "device", event.device);
             break;
         case LocalEngineEvent::Kind::Progress:
             number(out, "processed", event.processed);
@@ -151,6 +161,7 @@ namespace gf::ai::bl
             number(out, "completion_tokens", event.completionTokens);
             number(out, "prompt_ms", event.promptMs);
             number(out, "generation_ms", event.generationMs);
+            if (!event.device.empty()) field(out, "device", event.device);
             break;
         case LocalEngineEvent::Kind::Error:
             field(out, "code", event.code);
@@ -189,6 +200,13 @@ namespace gf::ai::bl
         event.text = root->stringAt("text");
         event.code = event.kind == LocalEngineEvent::Kind::Done ? root->stringAt("finish") : root->stringAt("code");
         event.message = root->stringAt("message");
+        // A device name is shown in Settings: printable ASCII, short
+        const std::string_view device = root->stringAt("device");
+        if (device.size() > 128 || !std::ranges::all_of(device, [](const char c) { return c >= 0x20 && c < 0x7f; }))
+        {
+            return std::unexpected("The worker wrote an invalid device name.");
+        }
+        event.device = std::string(device);
         if (event.kind == LocalEngineEvent::Kind::Done && event.code != "stop" && event.code != "length")
         {
             return std::unexpected("The worker ended with an unknown reason.");

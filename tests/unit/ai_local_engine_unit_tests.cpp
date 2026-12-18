@@ -8,6 +8,7 @@
 #include "core/modules/ai/bl/provider_json.hpp"
 
 #include <filesystem>
+#include <memory>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ TEST_CASE("Local engine requests round-trip and refuse bad input", "[unit][ai][l
     request.contextLimit = 4096;
     request.temperature = 0.5;
     request.seed = 42;
+    request.gpu = LocalGpuMode::Off;
 
     const std::string line = LocalEngineProtocol::encodeRequest(request);
     CHECK(line.ends_with("}\n"));
@@ -44,6 +46,9 @@ TEST_CASE("Local engine requests round-trip and refuse bad input", "[unit][ai][l
     CHECK(decoded->contextLimit == 4096);
     CHECK(decoded->temperature == 0.5);
     CHECK(decoded->seed == 42);
+    CHECK(decoded->gpu == LocalGpuMode::Off);
+    request.gpu = LocalGpuMode::On;
+    CHECK(LocalEngineProtocol::decodeRequest(LocalEngineProtocol::encodeRequest(request))->gpu == LocalGpuMode::On);
 
     const auto refused = [](const std::string& json) { return !LocalEngineProtocol::decodeRequest(json).has_value(); };
     CHECK(refused("not json"));
@@ -55,7 +60,7 @@ TEST_CASE("Local engine requests round-trip and refuse bad input", "[unit][ai][l
     CHECK(refused(R"({"protocol":1,"format":"qwen3_no_think","model":"m.gguf","user":""})"));
     for (const std::string bad : {R"("max_tokens":0)", R"("max_tokens":5000)", R"("max_tokens":1.5)", R"("max_tokens":-1)",
                                   R"("max_tokens":"10")", R"("threads":1000)", R"("context_limit":10)", R"("seed":5000000000)",
-                                  R"("temperature":3)", R"("temperature":"hot")"})
+                                  R"("temperature":3)", R"("temperature":"hot")", R"("gpu":"cuda")", R"("gpu":true)"})
     {
         INFO(bad);
         CHECK(refused(R"({"protocol":1,"format":"qwen3_no_think","model":"m.gguf","user":"u",)" + bad + "}"));
@@ -66,15 +71,18 @@ TEST_CASE("Local engine requests round-trip and refuse bad input", "[unit][ai][l
     CHECK(minimal->maxTokens == 256);
     CHECK(minimal->threads == 0);
     CHECK(minimal->grammar.empty());
+    CHECK(minimal->gpu == LocalGpuMode::Auto); // task 7.9: no field, as GitFlux before the GPU
 }
 
 TEST_CASE("Local engine events round-trip, one per line", "[unit][ai][local]")
 {
     using Kind = LocalEngineEvent::Kind;
-    const LocalEngineEvent loaded{.kind = Kind::Loaded, .promptTokens = 3161, .contextTokens = 3584, .loadMs = 286};
+    const LocalEngineEvent loaded{.kind = Kind::Loaded, .promptTokens = 3161, .contextTokens = 3584, .loadMs = 286,
+                                  .device = "NVIDIA GeForce RTX 4070 Laptop GPU"};
     const LocalEngineEvent progress{.kind = Kind::Progress, .promptTokens = 3161, .processed = 1024};
     const LocalEngineEvent done{.kind = Kind::Done, .promptTokens = 3161, .completionTokens = 20, .promptMs = 22780,
-                                .generationMs = 900, .text = "fix(core): reject options\n\nBody \"quoted\".", .code = "stop"};
+                                .generationMs = 900, .text = "fix(core): reject options\n\nBody \"quoted\".", .code = "stop",
+                                .device = "cpu"};
     const LocalEngineEvent error{.kind = Kind::Error, .code = "too_long", .message = "The prompt and the answer do not fit."};
     for (const auto& event : {loaded, progress, done, error})
     {
@@ -87,7 +95,12 @@ TEST_CASE("Local engine events round-trip, one per line", "[unit][ai][local]")
         CHECK(back->text == event.text);
         CHECK(back->code == event.code);
         CHECK(back->message == event.message);
+        CHECK(back->device == event.device);
     }
+    // A worker without the GPU (version 1) names no device
+    CHECK(LocalEngineProtocol::decodeEvent(R"({"event":"done","text":"x","finish":"stop"})")->device.empty());
+    CHECK_FALSE(LocalEngineProtocol::decodeEvent(R"({"event":"loaded","device":"bad\u0007name"})").has_value());
+    CHECK_FALSE(LocalEngineProtocol::decodeEvent(R"({"event":"loaded","device":")" + std::string(200, 'x') + R"("})").has_value());
     CHECK(LocalEngineProtocol::decodeEvent(LocalEngineProtocol::encodeEvent(progress))->processed == 1024);
     CHECK(LocalEngineProtocol::decodeEvent(LocalEngineProtocol::encodeEvent(loaded))->contextTokens == 3584);
     CHECK(LocalEngineProtocol::decodeEvent(LocalEngineProtocol::encodeEvent(done))->generationMs == 900);

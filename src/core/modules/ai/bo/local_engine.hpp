@@ -15,6 +15,26 @@ namespace gf::ai::bo
         Qwen3NoThink
     };
 
+    /// Whether the worker may run the model on a GPU (task 7.9). Auto uses one when it is there and has the
+    /// memory, the processor otherwise; Off never; On fails instead of falling back to the processor.
+    enum class LocalGpuMode
+    {
+        Auto,
+        Off,
+        On
+    };
+
+    [[nodiscard]] constexpr const char* gpuModeId(const LocalGpuMode mode) noexcept
+    {
+        switch (mode)
+        {
+        case LocalGpuMode::Off: return "off";
+        case LocalGpuMode::On: return "on";
+        case LocalGpuMode::Auto: break;
+        }
+        return "auto";
+    }
+
     /// One generation asked of gf_llm_worker (task 7.5). Sent as one JSON line on its standard input: never on
     /// the command line, never in a file.
     struct LocalEngineRequest
@@ -34,6 +54,8 @@ namespace gf::ai::bo
         std::size_t contextLimit = 4608;
         double temperature = 0.2;
         std::uint32_t seed = 0;
+        /// Absent in the JSON means Auto; a worker without GPU support ignores the field.
+        LocalGpuMode gpu = LocalGpuMode::Auto;
     };
 
     /// Settings of the managed local engine (task 7.5c).
@@ -43,6 +65,8 @@ namespace gf::ai::bo
         std::string workerPath{};
         /// Catalog id of the chosen weights; empty for the recommended model.
         std::string modelId{};
+        /// Whether the worker may use a GPU (task 7.9): Auto unless the user chose otherwise.
+        LocalGpuMode gpu = LocalGpuMode::Auto;
 
         auto operator<=>(const LocalEngineSettings&) const = default;
     };
@@ -67,9 +91,11 @@ namespace gf::ai::bo
         std::uint64_t promptMs = 0;
         std::uint64_t generationMs = 0;
         std::string text{};
-        /// Done: "stop" or "length". Error: "bad_request", "model_load", "context", "too_long", "grammar", "decode".
+        /// Done: "stop" or "length". Error: "bad_request", "model_load", "gpu", "context", "too_long", "grammar", "decode".
         std::string code{};
         /// Error: short English text for logs and the user; never prompt content.
         std::string message{};
+        /// Loaded and Done: the GPU the model runs on, or "cpu". Empty from a worker that does not say.
+        std::string device{};
     };
 } // namespace gf::ai::bo
