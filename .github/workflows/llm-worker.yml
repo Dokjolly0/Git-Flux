@@ -27,7 +27,9 @@ permissions:
 
 env:
   # Must match the worker release in src/core/modules/ai/bl/local_engine_catalog.cpp
-  WORKER_VERSION: '1'
+  WORKER_VERSION: '2'
+  # Vulkan SDK for the Windows build (task 7.9): the version llama.cpp b8681 releases with
+  VULKAN_VERSION: '1.4.313.2'
 
 jobs:
   # ==============================================================================
@@ -67,14 +69,17 @@ jobs:
             echo "::error::Tag llm-worker-v$tag does not match WORKER_VERSION $WORKER_VERSION"
             exit 1
           fi
-          grep -q "\.version = \"$WORKER_VERSION\"" src/core/modules/ai/bl/local_engine_catalog.cpp || {
-            echo "::error::LocalEngineCatalog does not declare worker version $WORKER_VERSION"
+          # The catalog pins the packages after the release: it may still declare the previous version
+          previous=$((WORKER_VERSION - 1))
+          grep -Eq "\.version = \"($WORKER_VERSION|$previous)\"" src/core/modules/ai/bl/local_engine_catalog.cpp || {
+            echo "::error::LocalEngineCatalog declares neither worker version $WORKER_VERSION nor $previous"
             exit 1
           }
 
       - name: Install Ninja and clang (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-19
+        # Vulkan headers, loader and glslc to build the GPU module (task 7.9); the package does not ship the loader
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-19 libvulkan-dev glslc
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -84,20 +89,33 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install ninja --no-progress
 
+      - name: Install the Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Headers, import library and glslc for the GPU module (task 7.9). vulkan-1.dll comes with the GPU driver
+          # on the user's computer and is not packed.
+          curl.exe -fsSL -o "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$env:VULKAN_VERSION\Bin"
+
       - name: Configure and build (Linux)
         if: runner.os == 'Linux'
         run: |
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
-            -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
           cmake --build build/llm-worker -j 4
+          test -f build/llm-worker/bin/libggml-vulkan.so
 
       - name: Configure and build (macOS)
         if: runner.os == 'macOS'
         run: |
           # 13.3: the first macOS whose libc++ formats floating point (std::format needs std::to_chars)
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DGF_LLM_CPU_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3
+            -DGF_LLM_CPU_VARIANTS=OFF -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3
           cmake --build build/llm-worker -j 4
 
       - name: Find Visual Studio and its Clang (Windows)
@@ -120,8 +138,9 @@ jobs:
           call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 || exit /b 1
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" ^
-            -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
           cmake --build build/llm-worker -j 4 || exit /b 1
+          if not exist build\llm-worker\bin\ggml-vulkan.dll (echo The Vulkan module was not built & exit /b 1)
           rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
           set "CRT="
           for /d %%d in ("%VCToolsRedistDir%x64\Microsoft.VC*.CRT") do set "CRT=%%d"
@@ -164,6 +183,8 @@ jobs:
           mkdir package-check
           (cd package-check && cmake -E tar xf "$archive")
           ls -l package-check
+          if [ "${{ runner.os }}" = "Linux" ]; then test -f package-check/libggml-vulkan.so; fi
+          if [ "${{ runner.os }}" = "Windows" ]; then test -f package-check/ggml-vulkan.dll; fi
           worker="$ROOT/package-check/gf_llm_worker"
           cmake_exe=$(command -v cmake)
           if [ "${{ runner.os }}" = "Windows" ]; then
@@ -213,6 +234,7 @@ jobs:
           name: llm-worker-linux-x64
           path: dist
 
+      # No Vulkan loader in these images: the GPU module stays unloaded and the processor answers (task 7.9)
       - name: Load the libraries and a CPU variant
         shell: sh
         run: |
@@ -287,11 +309,16 @@ jobs:
             ## gf_llm_worker ${{ env.WORKER_VERSION }} — GitFlux's local inference process
 
             Downloaded by GitFlux from Settings > AI > Local engine; there is no need to install it by hand.
-            Built from `tools/llm_worker` at commit `${{ github.sha }}` on llama.cpp b8681, CPU only.
+            Built from `tools/llm_worker` at commit `${{ github.sha }}` on llama.cpp b8681.
 
-            - `linux-x64`: glibc 2.39 or newer; every x86-64 CPU variant, chosen at start
-            - `windows-x64`: Windows 10 or newer; every x86-64 CPU variant, chosen at start
-            - `macos-arm64`: Apple Silicon
+            - `linux-x64`: glibc 2.39 or newer; every x86-64 CPU variant, chosen at start; a dedicated GPU through
+              Vulkan when its driver is installed
+            - `windows-x64`: Windows 10 or newer; every x86-64 CPU variant, chosen at start; a dedicated GPU through
+              Vulkan when its driver is installed
+            - `macos-arm64`: Apple Silicon, with Metal
+
+            Without a usable GPU the processor answers. Licences: MIT (GitFlux, llama.cpp/ggml), in each archive.
+            Checksums in `SHA256SUMS`.
 
             Licences: MIT (GitFlux, llama.cpp/ggml), in each archive. Checksums in `SHA256SUMS`.
             Not signed yet.

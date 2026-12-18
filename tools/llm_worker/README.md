@@ -93,6 +93,15 @@ job writes `SHA256SUMS` and, in the run summary, the `LocalWorkerPackage` entrie
 `LocalEngineCatalog`; those of the first release, `llm-worker-v1`, are pinned there. Packages are not signed yet,
 like the application's.
 
+From `llm-worker-v2` every package is built with `GF_LLM_GPU=ON`:
+- Linux uses the distribution's `libvulkan-dev` and `glslc`;
+- Windows uses the LunarG Vulkan SDK at the version llama.cpp b8681 releases with;
+- macOS uses Metal.
+
+The Vulkan loader is not packed: it comes with the GPU driver. The runners have no GPU, so the `no_gpu_*` checks
+prove that the processor answers when Vulkan finds nothing. The GPU itself is checked by hand before the tag
+(`docs/performance/phase7-gpu.md`).
+
 Locally:
 
 ```bash
