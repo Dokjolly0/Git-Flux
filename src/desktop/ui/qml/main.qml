@@ -11,6 +11,10 @@ ApplicationWindow {
 
     // Window and panel sizes of the last run (absent in QML-only tests, which keep the defaults)
     readonly property var layoutVmRef: (typeof sessionLayoutVm !== "undefined") ? sessionLayoutVm : null
+    // Context properties read here, not inside SettingsModal: there a binding named like one of its own properties
+    // would read that property, and the AI page would get null
+    readonly property var aiProviderVmRef: (typeof aiProviderVm !== "undefined") ? aiProviderVm : null
+    readonly property var localEngineVmRef: (typeof localEngineVm !== "undefined") ? localEngineVm : null
 
     // Read once at startup: the view model's values are constant
     x: layoutVmRef ? layoutVmRef.windowX : 0
@@ -194,8 +198,8 @@ ApplicationWindow {
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
         pluginsVm: appWindow.pluginsVmRef
-        aiProviderVm: (typeof aiProviderVm !== "undefined") ? aiProviderVm : null
-        localEngineVm: (typeof localEngineVm !== "undefined") ? localEngineVm : null
+        aiProviderVm: appWindow.aiProviderVmRef
+        localEngineVm: appWindow.localEngineVmRef
         repositoriesModel: (typeof homeHubVm !== "undefined") ? homeHubVm.repositories : null
     }
 

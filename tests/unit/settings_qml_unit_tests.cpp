@@ -632,6 +632,9 @@ TEST_CASE("The settings modal is global and bound to the real SettingsViewModel"
     auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("settingsVm").value<QObject*>() == &fx.vm());
+    // The AI page gets the real view models: a binding named like the modal's own property once read itself (null)
+    CHECK(modal->property("aiProviderVm").value<QObject*>() == &fx.bootstrap.aiProviderViewModel());
+    CHECK(modal->property("localEngineVm").value<QObject*>() == &fx.bootstrap.localEngineViewModel());
     CHECK_FALSE(modal->property("visible").toBool());
 
     // The Home hub no longer owns a modal of its own.
