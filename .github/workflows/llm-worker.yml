@@ -36,6 +36,8 @@ jobs:
   build:
     name: 🧠 gf_llm_worker ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+    # A hung step must not hold a runner for the 6 h default (a link once hung on windows-2025)
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -115,7 +117,7 @@ jobs:
         run: |
           call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 || exit /b 1
           cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
-            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" ^
+            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" -DCMAKE_LINKER_TYPE=LLD ^
             -DGF_LLM_CPU_VARIANTS=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
           cmake --build build/llm-worker -j 4 || exit /b 1
           rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
