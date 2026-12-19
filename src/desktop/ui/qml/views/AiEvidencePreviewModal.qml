@@ -71,8 +71,9 @@ Dialog {
     readonly property bool beside: root.explaining || root.splitting
     // Positioned in window coordinates (x, y below): the owner (WipCommitBox, CommitHistoryPanel) sits anywhere
     parent: Overlay.overlay
-    modal: !root.beside
-    closePolicy: root.beside ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+    readonly property bool generating: !!root.previewVm && root.previewVm.busyRepositoryPath.length > 0
+    modal: !root.beside && !root.generating
+    closePolicy: root.beside || root.generating ? Popup.CloseOnEscape : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
     width: Math.min(root.beside ? 560 : 820, (Overlay.overlay ? Overlay.overlay.width : 820) - 40)
     height: Math.min(640, (Overlay.overlay ? Overlay.overlay.height : 640) - 40)
     padding: 0
@@ -81,6 +82,8 @@ Dialog {
     y: Overlay.overlay ? (Overlay.overlay.height - root.height) / 2 : 0
     focus: true
 
+    property bool closing: false
+    onAboutToShow: root.closing = false
     onOpened: {
         root.excerptsShown = false;
         refreshButton.forceActiveFocus();
@@ -102,7 +105,10 @@ Dialog {
             if (root.visible && root.previewVm && root.previewVm.sendPhase === "confirm") confirmBackButton.forceActiveFocus();
         }
     }
-    onClosed: if (root.previewVm) root.previewVm.close()
+    onAboutToHide: {
+        root.closing = true;
+        if (root.previewVm) root.previewVm.close();
+    }
 
     Connections {
         target: root.workingTree
@@ -116,7 +122,7 @@ Dialog {
     Connections {
         target: root.previewVm
         function onStateChanged() {
-            if (root.visible && root.previewVm && root.previewVm.repositoryPath.length === 0) root.close();
+            if (root.visible && !root.closing && root.previewVm && root.previewVm.repositoryPath.length === 0) root.close();
         }
     }
 

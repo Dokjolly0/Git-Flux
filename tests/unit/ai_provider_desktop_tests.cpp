@@ -600,6 +600,10 @@ Window { width: 400; height: 300; visible: true
     QtObject {
         id: fakeAi; objectName: "ai"
         property bool aiEnabled: true
+        property string sendPhase: ""
+        property string busyRepositoryPath: ""
+        property bool detached: false
+        signal sendStateChanged()
         signal availabilityChanged()
         signal proposalAccepted(string repositoryPath, string subject, string body, bool includeBody)
         function isAvailableFor(id) { return true; }
@@ -646,6 +650,28 @@ Window { width: 400; height: 300; visible: true
     CHECK(description->property("text").toString() == QStringLiteral("b body"));
     session->setProperty("activeRepoPath", QStringLiteral("A"));
     CHECK(summary->property("text").toString() == QStringLiteral("feat: s2"));
+
+    // A background answer waits if the draft changed, even after switching repositories.
+    ai->setProperty("busyRepositoryPath", QStringLiteral("A"));
+    QMetaObject::invokeMethod(ai, "sendStateChanged");
+    ai->setProperty("detached", true);
+    description->setProperty("text", QStringLiteral("new body"));
+    session->setProperty("activeRepoPath", QStringLiteral("B"));
+    QMetaObject::invokeMethod(ai, "proposalAccepted", Q_ARG(QString, QStringLiteral("A")), Q_ARG(QString, QStringLiteral("fix: background")),
+                              Q_ARG(QString, QStringLiteral("background body")), Q_ARG(bool, true));
+    auto* pending = box->findChild<QQuickItem*>(QStringLiteral("aiPendingProposal"));
+    REQUIRE(pending != nullptr);
+    CHECK_FALSE(pending->isVisible());
+    session->setProperty("activeRepoPath", QStringLiteral("A"));
+    CHECK(pending->isVisible());
+    CHECK(summary->property("text").toString() == QStringLiteral("feat: s2"));
+    CHECK(description->property("text").toString() == QStringLiteral("new body"));
+    auto* apply = pending->findChild<QObject*>(QStringLiteral("aiApplyPendingProposal"));
+    REQUIRE(apply != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(apply, "clicked"));
+    CHECK_FALSE(pending->isVisible());
+    CHECK(summary->property("text").toString() == QStringLiteral("fix: background"));
+    CHECK(description->property("text").toString() == QStringLiteral("background body"));
 }
 
 TEST_CASE("Native providers: key required, provider headers on the wire, staging changes void the approval", "[viewmodel][ai][provider][native]")
@@ -1151,26 +1177,40 @@ TEST_CASE("Generate locally: no confirmation, allowed in Local only, cancellable
     CHECK(rig.runner.calls == 2);
     rig.runner.block = false;
 
-    // Another repository: the running worker is stopped
+    // A generation continues when the dialog closes, and can be reopened on the same repository.
     rig.runner.block = true;
     REQUIRE(vm.generateLocally());
     REQUIRE(QTest::qWaitFor([&vm]() { return vm.localStage() == QStringLiteral("reading"); }, 5000));
-    REQUIRE(vm.open(rig.send.path(), QStringLiteral("other")));
-    CHECK(vm.sendPhase().isEmpty());
-    CHECK_FALSE(vm.generatingLocally());
-    REQUIRE(idle(vm));
-    rig.runner.block = false;
+    CHECK(vm.busyRepositoryPath() == rig.send.path());
+    vm.close();
+    CHECK(vm.detached());
+    CHECK_FALSE(vm.open(rig.send.path(), QStringLiteral("other")));
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+    CHECK_FALSE(vm.detached());
+    CHECK(vm.sendPhase() == QStringLiteral("generating"));
+    CHECK(vm.localProgress() == 0.5);
 
-    // Disabled: the dialog closes, a running generation stops
-    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("other"), QStringLiteral("local_only")));
-    vm.refresh();
+    QSignalSpy accepted(&vm, &AiEvidencePreviewViewModel::proposalAccepted);
+    vm.close();
+    rig.runner.block = false;
+    REQUIRE(QTest::qWaitFor([&accepted]() { return accepted.size() == 1; }, 5000));
+    CHECK(accepted[0][0].toString() == rig.send.path());
+    CHECK(accepted[0][1].toString() == QStringLiteral("feat(app): return the answer"));
+    CHECK(accepted[0][2].toString() == QStringLiteral("Return 42 from main."));
+    CHECK(accepted[0][3].toBool());
+    CHECK(vm.busyRepositoryPath().isEmpty());
+
+    // Disabled: a running generation stops, including after the dialog closes.
+    REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
     REQUIRE(idle(vm));
     rig.runner.block = true;
     REQUIRE(vm.generateLocally());
+    vm.close();
     REQUIRE(QTest::qWaitFor([&vm]() { return vm.localStage() == QStringLiteral("reading"); }, 5000));
-    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("other"), QStringLiteral("disabled")));
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("disabled")));
     CHECK(vm.sendPhase().isEmpty());
     CHECK_FALSE(vm.canGenerateLocally());
+    CHECK(accepted.size() == 1);
     rig.runner.block = false;
 }
 
@@ -1218,6 +1258,20 @@ TEST_CASE("Closing or turning AI off during local inference ends the worker proc
         CHECK(gone(pid));
     }
 
+    SECTION("cancelling a detached generation ends the worker")
+    {
+        AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+        vm.setLocalEngine(&rig.engine, &runner);
+        REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
+        REQUIRE(idle(vm));
+        const int pid = startWorker(vm);
+        vm.close();
+        REQUIRE(fs::exists("/proc/" + std::to_string(pid)));
+        vm.cancelSend();
+        CHECK(vm.busyRepositoryPath().isEmpty());
+        CHECK(gone(pid));
+    }
+
     SECTION("AI is turned off while the model reads")
     {
         AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
@@ -1225,6 +1279,7 @@ TEST_CASE("Closing or turning AI off during local inference ends the worker proc
         REQUIRE(vm.open(rig.send.path(), QStringLiteral("repo")));
         REQUIRE(idle(vm));
         const int pid = startWorker(vm);
+        vm.close();
         rig.send.settings.setAiEnabled(false);
         CHECK_FALSE(vm.generatingLocally());
         CHECK(vm.sendPhase().isEmpty());

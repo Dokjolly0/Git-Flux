@@ -19,31 +19,64 @@ Rectangle {
         return commitBox.aiEvidenceVm.isAvailableFor(commitBox.activeRepoId);
     }
     property int aiPreferencesRevision: 0
+    property string generatingFor: ""
+    property var generationDraft: null
+    property var pendingProposals: ({})
+    readonly property var pendingProposal: commitBox.pendingProposals[commitBox.draftRepoPath]
 
     Connections {
         target: commitBox.aiEvidenceVm
+        ignoreUnknownSignals: true
         function onAvailabilityChanged() { commitBox.aiPreferencesRevision++; }
+        function onSendStateChanged() {
+            const path = commitBox.aiEvidenceVm.busyRepositoryPath;
+            if (path === commitBox.generatingFor) return;
+            commitBox.generatingFor = path;
+            commitBox.generationDraft = path ? commitBox.draftFor(path) : null;
+        }
         // A proposal taken in the AI dialog: it changes only the chosen fields, and only the draft of the
         // repository it was generated for (the user may have switched tab meanwhile)
         function onProposalAccepted(repositoryPath, subject, body, includeBody) {
-            commitBox.applyProposal(repositoryPath, subject, body, includeBody);
+            commitBox.applyProposal(repositoryPath, subject, body, includeBody,
+                                    commitBox.aiEvidenceVm.detached ? commitBox.generationDraft : null);
         }
     }
 
-    function applyProposal(repositoryPath, subject, body, includeBody) {
+    function draftFor(repositoryPath) {
+        return repositoryPath === commitBox.draftRepoPath
+            ? { summary: wipSummaryField.text, description: wipDescriptionField.text }
+            : (commitBox.draftsByRepo[repositoryPath] || { summary: "", description: "" });
+    }
+
+    function applyProposal(repositoryPath, subject, body, includeBody, originalDraft) {
+        const draft = commitBox.draftFor(repositoryPath);
+        if (originalDraft && (draft.summary !== originalDraft.summary || draft.description !== originalDraft.description)) {
+            commitBox.pendingProposals = Object.assign({}, commitBox.pendingProposals,
+                { [repositoryPath]: { subject: subject, body: body } });
+            return;
+        }
+        commitBox.clearPendingProposal(repositoryPath);
         if (repositoryPath === commitBox.draftRepoPath) {
             wipSummaryField.text = subject;
             if (includeBody) wipDescriptionField.text = body;
             return;
         }
-        const draft = commitBox.draftsByRepo[repositoryPath] || { summary: "", description: "" };
         commitBox.draftsByRepo[repositoryPath] = {
             summary: subject, description: includeBody ? body : draft.description
         };
     }
 
+    function clearPendingProposal(repositoryPath) {
+        if (!commitBox.pendingProposals[repositoryPath]) return;
+        const remaining = Object.assign({}, commitBox.pendingProposals);
+        delete remaining[repositoryPath];
+        commitBox.pendingProposals = remaining;
+    }
+
     function openAiPreview() {
         if (!commitBox.aiAvailable) return false;
+        const busy = commitBox.aiEvidenceVm.busyRepositoryPath;
+        if (busy && busy !== commitBox.draftRepoPath) return false;
         aiPreviewLoader.active = true;
         commitBox.aiEvidenceVm.setCurrentDraft(wipSummaryField.text, wipDescriptionField.text);
         if (!aiPreviewLoader.item.openForRepository(commitBox.draftRepoPath, commitBox.activeRepoId)) {
@@ -61,7 +94,12 @@ Rectangle {
                 objectName: "aiEvidencePreviewModal"
                 previewVm: commitBox.aiEvidenceVm
                 workingTree: commitBox.sessionVm ? commitBox.sessionVm.workingTree : null
-                onClosed: Qt.callLater(function () { aiPreviewLoader.active = false; })
+                onClosed: {
+                    const popup = this;
+                    Qt.callLater(function () {
+                        if (aiPreviewLoader.item === popup && !popup.visible) aiPreviewLoader.active = false;
+                    });
+                }
             }
         }
     }
@@ -92,6 +130,7 @@ Rectangle {
             if (committedRepo && commitBox.draftsByRepo[committedRepo]) {
                 delete commitBox.draftsByRepo[committedRepo];
             }
+            if (committedRepo) commitBox.clearPendingProposal(committedRepo);
         }
 
         function onCommitFailed() {
@@ -106,6 +145,7 @@ Rectangle {
         ? commitBox.sessionVm.activeRepoPath : ""
     property string shownDraftRepoPath: ""
     onDraftRepoPathChanged: {
+        if (aiPreviewLoader.item) aiPreviewLoader.item.close();
         if (commitBox.shownDraftRepoPath.length > 0) {
             commitBox.draftsByRepo[commitBox.shownDraftRepoPath] = {
                 summary: wipSummaryField.text, description: wipDescriptionField.text
@@ -157,6 +197,34 @@ Rectangle {
                         }
                     }
                 }
+            }
+        }
+
+        RowLayout {
+            objectName: "aiPendingProposal"
+            Layout.fillWidth: true
+            visible: !!commitBox.pendingProposal
+            spacing: 5
+
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Proposal ready")
+                color: commitBox.theme.textSecondary
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+            FluxActionButton {
+                objectName: "aiApplyPendingProposal"
+                text: qsTr("Apply")
+                onClicked: {
+                    const proposal = commitBox.pendingProposal;
+                    commitBox.applyProposal(commitBox.draftRepoPath, proposal.subject, proposal.body, true);
+                }
+            }
+            FluxActionButton {
+                objectName: "aiDiscardPendingProposal"
+                text: qsTr("Discard")
+                onClicked: commitBox.clearPendingProposal(commitBox.draftRepoPath)
             }
         }
 

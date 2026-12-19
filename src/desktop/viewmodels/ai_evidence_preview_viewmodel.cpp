@@ -190,6 +190,13 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::open(const QString& repositoryPath, const QString& repositoryId)
     {
+        if (m_detached && repositoryPath == m_repositoryPath && repositoryId == m_repositoryId)
+        {
+            m_detached = false;
+            emit sendStateChanged();
+            return true;
+        }
+        if (!busyRepositoryPath().isEmpty()) return false;
         stopWorker();
         m_selection.reset(); // the staging: never mixed with a selection
         m_parents.clear();
@@ -285,6 +292,7 @@ namespace gf::desktop
     bool AiEvidencePreviewViewModel::openSelection(const QString& repositoryPath, const QString& repositoryId,
                                                    ai::bo::EvidenceRequest request, ai::bo::ExplainSelection selection)
     {
+        if (!busyRepositoryPath().isEmpty()) return false;
         stopWorker();
         m_selection = std::move(selection);
         m_selectionRequest = std::move(request);
@@ -325,10 +333,10 @@ namespace gf::desktop
         if (m_repositoryPath.isEmpty()) return;
         if (!isAvailableFor(m_repositoryId))
         {
-            close();
+            closeNow();
             return;
         }
-        start();
+        if (busyRepositoryPath().isEmpty()) start();
     }
 
     void AiEvidencePreviewViewModel::start()
@@ -445,7 +453,7 @@ namespace gf::desktop
         m_isBuilding = false;
         if (!isAvailableFor(m_repositoryId))
         {
-            close();
+            closeNow();
             return;
         }
         if (!result.pack)
@@ -453,7 +461,9 @@ namespace gf::desktop
             m_pack.reset();
             if (rangeMode()) m_range.reset();
             m_errorMessage = [error = result.pack.error(), selection = m_selection.has_value()] { return errorText(error, selection); };
-            emit stateChanged();
+            if (m_retryLocal && m_detached) failInBackground(errorMessage());
+            else emit stateChanged();
+            m_retryLocal = false;
             return;
         }
         m_pack = std::move(*result.pack);
@@ -475,24 +485,64 @@ namespace gf::desktop
         m_style = std::move(result.style);
         m_contextPlan = std::move(result.plan);
         m_contextModelId = std::move(result.planModelId);
-        emit sendStateChanged(); // the model line follows the plan
         m_secretCheck = std::move(result.secretCheck);
         if (m_secretCheck.message.empty()) m_secretMessage.clear();
         else m_secretMessage = [message = m_secretCheck.message] { return translateCoreMessage(message); };
         if (m_secretOverride && m_secretOverride->contentKey != m_secretCheck.contentKey) m_secretOverride.reset();
+        if (m_retryLocal)
+        {
+            const bool started = generateLocally();
+            m_retryLocal = false;
+            if (!started && m_detached)
+            {
+                failInBackground(sendError());
+                return;
+            }
+        }
         emit stateChanged();
     }
 
     void AiEvidencePreviewViewModel::cancel()
     {
         if (!m_isBuilding) return;
+        if (m_retryLocal)
+        {
+            cancelSend();
+            return;
+        }
         stopWorker();
         m_isBuilding = false;
         emit stateChanged();
     }
 
+    QString AiEvidencePreviewViewModel::busyRepositoryPath() const
+    {
+        return m_sendPhase == QStringLiteral("generating") || m_retryLocal ? m_repositoryPath : QString();
+    }
+
     void AiEvidencePreviewViewModel::close()
     {
+        if (m_repositoryPath.isEmpty()) return;
+        if (!explaining() && !reviewing() && !splitting() && !busyRepositoryPath().isEmpty())
+        {
+            m_detached = true;
+            emit sendStateChanged();
+            return;
+        }
+        closeNow();
+    }
+
+    void AiEvidencePreviewViewModel::failInBackground(const QString& message)
+    {
+        const QString path = m_repositoryPath;
+        closeNow();
+        emit backgroundFailed(path, message);
+    }
+
+    void AiEvidencePreviewViewModel::closeNow()
+    {
+        m_detached = false;
+        m_retryLocal = false;
         stopWorker();
         resetSend();
         m_selection.reset();
@@ -548,24 +598,26 @@ namespace gf::desktop
         if (m_repositoryPath.isEmpty()) return;
         if (!isAvailableFor(m_repositoryId))
         {
-            close();
+            closeNow();
             return;
         }
         // Local only now: a request on its way is stopped and an approval is void. A local generation goes on
         // while the repository allows local inference.
-        if (!allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)))
+        const bool canSendExternally = allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend));
+        if (!canSendExternally)
         {
             if (m_sendPhase == QStringLiteral("generating") && !m_local) cancelSend();
             invalidateApproval();
         }
-        if (m_local && m_sendPhase == QStringLiteral("generating")
+        if (m_local && !busyRepositoryPath().isEmpty()
             && !allowedNow(static_cast<int>(ai::bl::AiCapability::LocalInference)))
         {
             cancelSend();
         }
+        if (m_repositoryPath.isEmpty()) return;
         emit sendStateChanged();
         // Local only <-> Send with confirmation: the secret check applies or not; build again on request
-        if (allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend)) != m_secretNeeded) markStale();
+        if (canSendExternally != m_secretNeeded) markStale();
         const auto mode = ai::bl::AiAccessPolicy::effectiveMode(m_settings.aiPreferences(), m_repositoryId.toStdString());
         const QString code = mode ? QString::fromStdString(std::string(ai::bo::toCode(*mode))) : QString();
         if (code != m_mode)
@@ -861,7 +913,7 @@ namespace gf::desktop
         {
             return;
         }
-        if (m_sendPhase == QStringLiteral("generating") || explaining()) return; // a selection has only "explain"
+        if (!busyRepositoryPath().isEmpty() || explaining()) return; // a selection has only "explain"
         m_task = task;
         resetSend(); // a result and an approval belong to one action
     }
@@ -1459,6 +1511,27 @@ namespace gf::desktop
     {
         m_localStage.clear();
         if (m_local && m_localEngine) m_localEngine->noteDeviceUsed(); // Settings shows the device of this run
+        if (m_detached)
+        {
+            if (!keyUnreadable && result && result->proposal)
+            {
+                emit proposalAccepted(m_repositoryPath, QString::fromStdString(result->proposal->subject),
+                                      QString::fromStdString(result->proposal->body), true);
+                closeNow();
+                return;
+            }
+            if (!keyUnreadable && !result && result.error().detail == "gpu_memory")
+            {
+                m_cpuContext = true;
+                m_retryLocal = true;
+                m_sendPhase.clear();
+                start();
+                return;
+            }
+            failInBackground(keyUnreadable ? tr("The saved API key cannot be read. Enter it again in Settings > AI.")
+                : aiProviderErrorText(result ? ai::bo::ProviderError{ai::bo::ProviderError::Kind::EmptyAnswer, 0, {}} : result.error()));
+            return;
+        }
         if (keyUnreadable)
         {
             m_sendPhase.clear();
@@ -1684,6 +1757,11 @@ namespace gf::desktop
 
     void AiEvidencePreviewViewModel::cancelSend()
     {
+        if (m_detached || m_retryLocal)
+        {
+            closeNow();
+            return;
+        }
         if (m_sendPhase == QStringLiteral("generating"))
         {
             stopSendWorker();

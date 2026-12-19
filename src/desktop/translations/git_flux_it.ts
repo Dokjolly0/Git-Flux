@@ -49,7 +49,7 @@
         <translation>Spiega la selezione con l&apos;AI</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+107"/>
         <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
         <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
     </message>
@@ -13230,7 +13230,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+131"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+171"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
@@ -13240,7 +13240,22 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+28"/>
+        <source>Proposal ready</source>
+        <translation>Proposta pronta</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+18"/>
         <source>Preview AI context</source>
         <translation>Anteprima del contesto AI</translation>
     </message>
@@ -13549,13 +13564,13 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+82"/>
-        <location line="+95"/>
+        <location line="+89"/>
+        <location line="+96"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+321"/>
+        <location line="+365"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -13707,7 +13722,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+255"/>
+        <location line="+276"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
@@ -13717,19 +13732,20 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Il modello locale è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-284"/>
-        <location line="+255"/>
+        <location line="-305"/>
+        <location line="+276"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-254"/>
-        <location line="+255"/>
+        <location line="-275"/>
+        <location line="+276"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-84"/>
+        <location line="-91"/>
+        <location line="+7"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>

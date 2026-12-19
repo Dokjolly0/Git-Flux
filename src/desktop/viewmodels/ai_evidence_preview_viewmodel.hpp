@@ -132,6 +132,9 @@ namespace gf::desktop
         Q_PROPERTY(bool sentWithoutConfirmation READ sentWithoutConfirmation NOTIFY sendStateChanged)
         /// "" (preview), "confirm", "generating", "proposal" (a message), "review" (a draft check) or "explanation"
         Q_PROPERTY(QString sendPhase READ sendPhase NOTIFY sendStateChanged)
+        /// The repository of the current generation, with the dialog open or detached.
+        Q_PROPERTY(QString busyRepositoryPath READ busyRepositoryPath NOTIFY sendStateChanged)
+        Q_PROPERTY(bool detached READ detached NOTIFY sendStateChanged)
         /// The content to approve, as readable text (instructions, then data), its size and URL.
         Q_PROPERTY(QString sendText READ sendText NOTIFY sendStateChanged)
         Q_PROPERTY(int sendBytes READ sendBytes NOTIFY sendStateChanged)
@@ -315,6 +318,8 @@ namespace gf::desktop
         [[nodiscard]] bool confirmationSuspended() const;
         [[nodiscard]] bool sentWithoutConfirmation() const noexcept { return m_sentWithoutConfirmation; }
         [[nodiscard]] QString sendPhase() const { return m_sendPhase; }
+        [[nodiscard]] QString busyRepositoryPath() const;
+        [[nodiscard]] bool detached() const noexcept { return m_detached; }
         [[nodiscard]] QString sendText() const;
         [[nodiscard]] int sendBytes() const;
         [[nodiscard]] QString sendUrl() const;
@@ -409,7 +414,7 @@ namespace gf::desktop
         /// Builds again with the current staging, keeping the user's included excerpts.
         Q_INVOKABLE void refresh();
         Q_INVOKABLE void cancel();
-        /// Drops the preview (the view closed): stops the worker and forgets the content.
+        /// A running commit message continues in the background. Other tasks stop when their dialog closes.
         Q_INVOKABLE void close();
         /// The staging may have changed: flags the preview, runs nothing.
         Q_INVOKABLE void markStale();
@@ -442,6 +447,8 @@ namespace gf::desktop
         void sendStateChanged();
         /// The user took the proposal for `repositoryPath`: replace the subject, and the body when `includeBody`.
         void proposalAccepted(const QString& repositoryPath, const QString& subject, const QString& body, bool includeBody);
+        /// A generation in the background failed; `message` says why.
+        void backgroundFailed(const QString& repositoryPath, const QString& message);
         /// The user followed a link of the explanation: show `path` in the selection's diff at new-side line
         /// `newLine` (for removed lines, the line they come before). `source` and `commit` as selectionSource and
         /// selectionCommit.
@@ -484,6 +491,9 @@ namespace gf::desktop
         void resetSend();
         /// Content, destination or permissions changed: an approval waiting for confirmation is void.
         void invalidateApproval();
+        /// close() without a background: stops everything and forgets the content.
+        void closeNow();
+        void failInBackground(const QString& message);
 
         git::ports::IGitCommandExecutor& m_git;
         const SettingsViewModel& m_settings;
@@ -550,5 +560,7 @@ namespace gf::desktop
         int m_localPart = 0;
         int m_localRemainingSeconds = -1;
         std::int64_t m_digestStartMs = 0;
+        bool m_detached = false;
+        bool m_retryLocal = false;
     };
 } // namespace gf::desktop
