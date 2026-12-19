@@ -3,6 +3,7 @@
 #include "core/modules/ai/bl/token_estimator.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <format>
 #include <map>
 #include <string_view>
@@ -14,6 +15,16 @@ namespace gf::ai::bl
     {
         constexpr std::size_t kSummaryFolders = 8;
         constexpr std::size_t kSummaryFilesPerFolder = 3;
+
+        /// Documentation in prose: Markdown, reStructuredText, AsciiDoc, plain text.
+        [[nodiscard]] bool isProse(const std::string_view path)
+        {
+            const std::size_t dot = path.rfind('.');
+            if (dot == std::string_view::npos || path.find('/', dot) != std::string_view::npos) return false;
+            std::string ext(path.substr(dot + 1));
+            std::ranges::transform(ext, ext.begin(), [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return ext == "md" || ext == "markdown" || ext == "rst" || ext == "adoc" || ext == "txt";
+        }
 
         [[nodiscard]] std::string count(const std::optional<std::uint64_t>& value)
         {
@@ -149,6 +160,11 @@ namespace gf::ai::bl
                 full = left <= 3;
             }
         }
+
+        // Prose after code (task 7.9): a document often says what earlier commits did, and the 8B model, reading it
+        // first, credited the commit with it. Code first also makes the trim below drop prose before code.
+        const auto prose = [&files](const std::size_t i) { return isProse(files[i].path); };
+        if (!std::ranges::all_of(fileOrder, prose)) std::ranges::stable_partition(fileOrder, [&prose](const std::size_t i) { return !prose(i); });
 
         // Grouped by file in the order of the first selection; within a file, in diff order
         for (const std::size_t i : fileOrder)

@@ -212,6 +212,36 @@ TEST_CASE("EvidencePathPolicy excludes secrets and keeps generated files as meta
     CHECK(EvidencePathPolicy::classify(renamed) == EvidencePathKind::Excluded);
 }
 
+TEST_CASE("EvidenceSelector shows prose after code, and only then", "[unit][ai][evidence]")
+{
+    // Task 7.9: a document added first ("the 8B enters the catalog") was credited to a commit that only pinned URLs
+    std::vector<ChangedFile> files{changed("docs/plan.md", 2, 0), changed("NOTES.TXT", 1, 0), changed("src/catalog.cpp", 1, 1)};
+    const std::vector<std::vector<EvidenceExcerpt>> candidates{
+        {excerpt(0, 0, "+The 8B enters the catalog."), excerpt(0, 1, "+Release v3.")},
+        {excerpt(1, 0, "+note")},
+        {excerpt(2, 0, "-.version = \"2\",\n+.version = \"3\",")},
+    };
+    const auto pack = EvidenceSelector::select(files, candidates, 3072);
+    REQUIRE(pack.excerpts.size() == 4);
+    CHECK(pack.files[pack.excerpts[0].fileIndex].path == "src/catalog.cpp");
+    CHECK(pack.files[pack.excerpts[1].fileIndex].path == "docs/plan.md"); // prose keeps its own order
+    CHECK(pack.files[pack.excerpts[3].fileIndex].path == "NOTES.TXT");
+    CHECK(pack.header.starts_with("2\t0\tdocs/plan.md\n")); // the inventory is unchanged
+
+    // Only documentation: nothing moves
+    files.pop_back();
+    const auto docs = EvidenceSelector::select(files, {candidates[0], candidates[1]}, 3072);
+    REQUIRE(docs.excerpts.size() == 3);
+    CHECK(docs.files[docs.excerpts[0].fileIndex].path == "docs/plan.md");
+
+    // A tight budget trims prose before code
+    const std::size_t tight = TokenEstimator::estimate(pack.render()) - 2;
+    const auto trimmed = EvidenceSelector::select({changed("docs/plan.md", 2, 0), changed("NOTES.TXT", 1, 0),
+                                                   changed("src/catalog.cpp", 1, 1)}, candidates, tight);
+    REQUIRE_FALSE(trimmed.excerpts.empty());
+    CHECK(trimmed.files[trimmed.excerpts[0].fileIndex].path == "src/catalog.cpp");
+}
+
 TEST_CASE("EvidenceSelector rotates across files and writes each path once", "[unit][ai][evidence]")
 {
     std::vector<ChangedFile> files{changed("a.cpp", 3, 0), changed("b.cpp", 2, 0)};

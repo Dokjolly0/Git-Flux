@@ -145,6 +145,36 @@ Qualità rispetto al 4B sugli stessi commit:
 
 Nel catalogo entrano entrambe: la Q8_0 per una GPU con 12 GB o più (una RTX 4090), la Q4_K_M per una da 8 GB.
 
+## Documentazione dopo il codice
+
+Su `3b5af01`, che fissa nel catalogo i pacchetti `llm-worker-v3`, l'8B Q4 scriveva «add Qwen3 8B model support
+and GPU probe». L'8B era entrato due commit prima: lo diceva il testo aggiunto alla documentazione, che il
+pacchetto mostrava per primo, in ordine alfabetico. Una regola nel prompt («la documentazione può descrivere
+lavoro precedente») non cambiava il messaggio. Ora gli estratti dei file in prosa (`.md`, `.rst`, `.adoc`,
+`.txt`) vengono dopo quelli del codice, se il commit cambia anche del codice; l'inventario resta uguale. Se il
+pacchetto va accorciato, perde prima la prosa. Con l'8B Q4 il messaggio diventa «update llm-worker to v3», con
+URL, dimensioni e SHA-256.
+
+Prova sugli ultimi 12 commit (da `1f482bb` a `3b5af01`), sulla RTX 4070 Laptop, con il contesto che GitFlux
+pianifica dalla «probe»: 26.624 token per l'1.7B, 11.776 per il 4B, 7.168 per l'8B Q4. L'8B Q8_0 non entra in
+8 GB e non è stato provato.
+
+| | Contenuto corretto | Tipo corretto | Tempo per messaggio |
+|:--|:--|:--|:--|
+| 1.7B | 3 su 12 | 2 su 12 | 1–4 s |
+| 4B | 12 su 12 | 6 su 12 | 2–15 s |
+| 8B Q4 | 11 su 12 | 4 su 12 | 2–8 s |
+
+- **1.7B:** ricopia righe del diff o l'elenco dei file nel corpo, ripete il titolo in più varianti, e su
+  `63f197b` passa al cinese. Con il pacchetto da 3.072 token i messaggi sono gli stessi: quei commit ci
+  entravano già, quindi non dipende dal contesto più grande.
+- **4B:** i messaggi più completi. Il tipo varia: `fix` anche per funzioni nuove (`8eca344`, `76fc35e`), `ci` per
+  `1f482bb`.
+- **8B Q4:** titoli precisi e corpi brevi. Scrive `feat` per tutto tranne `86cac66`, anche per i due commit `ci`
+  e per la correzione `4f1ae13`.
+- **Titolo che continua nel corpo.** Su `63f197b` l'8B arriva al limite del titolo e prosegue la frase nella
+  prima riga del corpo («…to UI and» / «logic. The local…»); l'1.7B fa lo stesso su `3b5af01` e `8eca344`.
+
 ## Ripiego sul processore
 
 Prove con il worker della build GPU:
@@ -159,5 +189,7 @@ Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nel
 
 - La memoria su GPU dell'8B Q8_0, oggi stimata: va misurata su una GPU da 12 GB o più (la RTX 4090).
 - Il tipo dei commit: l'8B scrive `feat` anche per le correzioni.
+- Il titolo che arriva al limite e continua nel corpo.
+- L'1.7B sulla GPU: ricopia il diff anche con il contesto piccolo; il consiglio lo propone solo senza GPU.
 - Lo scope suggerito dal profilo quando le cartelle sono condivise.
 - Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.
