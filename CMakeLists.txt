@@ -561,6 +561,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxColorSwatchRow.qml
             src/desktop/ui/qml/views/DiffHorizontalWheelHandler.qml
             src/desktop/ui/qml/views/FluxActionButton.qml
+            src/desktop/ui/qml/views/FluxComboBox.qml
             src/desktop/ui/qml/views/FluxIconButton.qml
             src/desktop/ui/qml/views/FluxSegmentedControl.qml
             src/desktop/ui/qml/views/SettingsModal.qml

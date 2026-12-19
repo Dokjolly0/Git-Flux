@@ -162,7 +162,7 @@ Dialog {
                     Layout.fillHeight: true
 
                     // A page taller than the dialog scrolls instead of being squeezed (rows overlapping) or
-                    // drawn past the dialog. The shortcuts page scrolls its own list, so it fills the view.
+                    // drawn past the dialog. Pages with their own scroll view fill the view.
                     Flickable {
                         id: pageFlick
                         objectName: "settingsPageFlick"
@@ -178,7 +178,8 @@ Dialog {
                         Loader {
                             id: pageLoader
                             readonly property string areaId: root.areas[root.currentArea] ? root.areas[root.currentArea].id : ""
-                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins" || areaId === "context-menus"
+                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins"
+                                || areaId === "context-menus" || areaId === "ai"
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)

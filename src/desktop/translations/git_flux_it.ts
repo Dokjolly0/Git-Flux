@@ -10601,22 +10601,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsAiPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+21"/>
+        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+20"/>
         <source>Send with confirmation</source>
         <translation>Invio con conferma</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+56"/>
+        <location line="+111"/>
         <location line="+1"/>
         <location line="+3"/>
-        <location line="+17"/>
-        <location line="+38"/>
+        <location line="+16"/>
+        <location line="+188"/>
         <source>Send without confirmation</source>
         <translation>Invia senza conferma</translation>
     </message>
     <message>
-        <location line="-114"/>
+        <location line="-318"/>
         <source>Local only</source>
         <translation>Solo locale</translation>
     </message>
@@ -10656,22 +10656,17 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Analisi locale e, su tua richiesta, invio al provider configurato. Prima di ogni invio vedi i dati esatti e la destinazione, e lo confermi.</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+94"/>
         <source>AI actions will send diffs, file names and your note to %1 as soon as you ask, without showing them first.</source>
         <translation>Le azioni AI invieranno diff, nomi dei file e la tua nota a %1 appena lo chiedi, senza mostrarli prima.</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <source>Configure a provider below first: this mode is approved for one provider, URL and model.</source>
-        <translation>Configura prima un provider qui sotto: questa modalità si approva per un provider, un URL e un modello.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+4"/>
         <source>Another provider, URL or model asks for confirmation again, and so does a send in which the secret scan found something. Excluded files and the token limit still apply. What the provider keeps depends on the provider.</source>
         <translation>Un altro provider, URL o modello richiede di nuovo la conferma, e così un invio in cui la scansione dei segreti ha trovato qualcosa. I file esclusi e il limite di token restano validi. Cosa conserva il provider dipende dal provider.</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+210"/>
         <source>Approved for %1. Sends to it from repositories in this mode skip the confirmation.</source>
         <translation>Approvato per %1. Gli invii a questo provider dai repository in questa modalità saltano la conferma.</translation>
     </message>
@@ -10686,13 +10681,13 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun provider configurato: non viene inviato nulla.</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <location line="+12"/>
+        <location line="-204"/>
+        <location line="+214"/>
         <source>Approve this provider</source>
         <translation>Approva questo provider</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-212"/>
         <source>Approve</source>
         <translation>Approva</translation>
     </message>
@@ -10702,12 +10697,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>I repository in Invia senza conferma invieranno a %1 senza mostrare prima il contenuto.</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+71"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <location line="+16"/>
         <source>Default mode</source>
         <translation>Modalità predefinita</translation>
@@ -10728,7 +10723,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Ancora nessun repository. Aggiungine uno dalla Home per impostarne la modalità.</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+42"/>
         <source>Mode for %1</source>
         <translation>Modalità per %1</translation>
     </message>
@@ -10738,17 +10733,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Predefinita</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="-202"/>
+        <location line="+91"/>
         <source>Local engine</source>
         <translation>Motore locale</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+181"/>
         <source>Generates commit messages on this computer, also in Local only repositories. Nothing is sent anywhere: the model runs in a separate process that GitFlux starts for each request and closes afterwards. It works offline once installed.</source>
         <translation>Genera i messaggi di commit su questo computer, anche nei repository Solo locale. Non si invia nulla: il modello gira in un processo separato che GitFlux avvia per ogni richiesta e chiude subito dopo. Una volta installato funziona anche offline.</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+20"/>
         <source>Engine: your gf_llm_worker (%1)</source>
         <translation>Motore: il tuo gf_llm_worker (%1)</translation>
     </message>
@@ -10773,7 +10769,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Motore: per questo sistema non c&apos;è ancora una build gestita. Scegli un file gf_llm_worker.</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+15"/>
         <source>Install engine</source>
         <translation>Installa motore</translation>
     </message>
@@ -10803,17 +10799,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Rimuovi motore</translation>
     </message>
     <message>
-        <location line="+30"/>
-        <source>Local model</source>
-        <translation>Modello locale</translation>
-    </message>
-    <message>
-        <location line="+8"/>
+        <location line="+173"/>
         <source>Recommended for this computer</source>
         <translation>Consigliato per questo computer</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+17"/>
         <source>Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.</source>
         <translation>Scrive messaggi decisamente migliori. Serve una GPU con circa %1 di memoria libera: sul processore una modifica grande richiede diversi minuti.</translation>
     </message>
@@ -10823,27 +10814,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Funziona su qualsiasi computer: circa un minuto per messaggio sul processore, pochi secondi su una GPU. Con una GPU, %1 scrive messaggi migliori.</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>no GPU found</source>
-        <translation>nessuna GPU trovata</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 with %2 free</source>
-        <translation>%1 con %2 liberi</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Recommended for this computer (%1): %2.</source>
-        <translation>Consigliato per questo computer (%1): %2.</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>%1 · %2 download · about %3 of memory while it runs · %4</source>
-        <translation>%1 · download di %2 · circa %3 di memoria mentre lavora · %4</translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="-160"/>
         <source>Model: installed. %1</source>
         <translation>Modello: installato. %1</translation>
     </message>
@@ -10858,7 +10829,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Modello: non installato. %1</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+15"/>
         <source>Resume download</source>
         <translation>Riprendi download</translation>
     </message>
@@ -10878,8 +10849,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Rimuovi modello</translation>
     </message>
     <message>
-        <location line="+12"/>
-        <location line="+6"/>
+        <location line="+146"/>
+        <location line="+5"/>
         <source>Acceleration</source>
         <translation>Accelerazione</translation>
     </message>
@@ -10889,8 +10860,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Automatica</translation>
     </message>
     <message>
-        <location line="-68"/>
-        <location line="+69"/>
+        <location line="+1"/>
         <source>Processor only</source>
         <translation>Solo processore</translation>
     </message>
@@ -10900,7 +10870,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sempre la GPU</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+13"/>
         <source>Last run: processor.</source>
         <translation>Ultima esecuzione: processore.</translation>
     </message>
@@ -10930,7 +10900,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Usa una GPU dedicata quando ha la memoria per il modello, altrimenti il processore.</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="-154"/>
         <source>Checking the download</source>
         <translation>Verifica del download</translation>
     </message>
@@ -10955,13 +10925,14 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+143"/>
         <source>Select gf_llm_worker</source>
         <translation>Seleziona gf_llm_worker</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <location line="+17"/>
+        <location line="-580"/>
+        <location line="+97"/>
+        <location line="+510"/>
         <source>Provider</source>
         <translation>Provider</translation>
     </message>
@@ -10997,14 +10968,94 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>URL di base</translation>
     </message>
     <message>
-        <location line="-271"/>
-        <location line="+279"/>
+        <location line="-309"/>
+        <location line="+317"/>
         <location line="+7"/>
         <source>Model</source>
         <translation>Modello</translation>
     </message>
     <message>
+        <location line="-728"/>
+        <source>Local engine: not installed</source>
+        <translation>Motore locale: non installato</translation>
+    </message>
+    <message>
         <location line="+4"/>
+        <source>Local engine: %1</source>
+        <translation>Motore locale: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local engine: %1 · processor</source>
+        <translation>Motore locale: %1 · processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local engine: %1 · GPU %2</source>
+        <translation>Motore locale: %1 · GPU %2</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>AI settings</source>
+        <translation>Impostazioni AI</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository</source>
+        <translation>Repository</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Configure a provider first: this mode is approved for one provider, URL and model.</source>
+        <translation>Configura prima un provider: questa modalità si approva per un provider, un URL e un modello.</translation>
+    </message>
+    <message>
+        <location line="+51"/>
+        <source>Generate without preview</source>
+        <translation>Genera senza anteprima</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>The preview opens when a provider requires confirmation, when the secret scan blocks a send, or when no engine is available.</source>
+        <translation>L’anteprima si apre se il provider richiede conferma, se la scansione dei segreti blocca l’invio o se non è disponibile alcun motore.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Provider: %1</source>
+        <translation>Provider: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Provider: not configured</source>
+        <translation>Provider: non configurato</translation>
+    </message>
+    <message>
+        <location line="+187"/>
+        <source>Engine</source>
+        <translation>Motore</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location line="+92"/>
+        <source>Local models</source>
+        <translation>Modelli locali</translation>
+    </message>
+    <message>
+        <location line="+40"/>
+        <source>%1 download · about %2 of memory</source>
+        <translation>Download di %1 · circa %2 di memoria</translation>
+    </message>
+    <message>
+        <location line="+188"/>
         <source>e.g. claude-opus-5-5</source>
         <translation>es. claude-opus-5-5</translation>
     </message>
@@ -11819,12 +11870,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+143"/>
+        <location line="+144"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-179"/>
+        <location line="-180"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
