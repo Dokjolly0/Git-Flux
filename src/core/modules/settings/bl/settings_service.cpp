@@ -259,6 +259,10 @@ namespace gf::settings::bl
             if (*v == "off") settings.aiLocal.gpu = ai::bo::LocalGpuMode::Off;
             else if (*v == "on") settings.aiLocal.gpu = ai::bo::LocalGpuMode::On;
         }
+        if (const auto* v = find(values, keys::kAiQuickGenerate))
+        {
+            settings.aiQuickGenerate = parseBool(*v, settings.aiQuickGenerate);
+        }
         for (const auto& [key, value] : values)
         {
             if (key.starts_with(keys::kAiRepositoryModePrefix))
@@ -684,6 +688,11 @@ namespace gf::settings::bl
             return {};
         }
         return put(keys::kAiLocalGpu, ai::bo::gpuModeId(mode));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiQuickGenerate(const bool enabled) const
+    {
+        return put(keys::kAiQuickGenerate, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const

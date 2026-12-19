@@ -135,6 +135,7 @@ namespace gf::desktop
         /// The repository of the current generation, with the dialog open or detached.
         Q_PROPERTY(QString busyRepositoryPath READ busyRepositoryPath NOTIFY sendStateChanged)
         Q_PROPERTY(bool detached READ detached NOTIFY sendStateChanged)
+        Q_PROPERTY(bool aiQuickGenerate READ aiQuickGenerate NOTIFY aiQuickGenerateChanged)
         /// The content to approve, as readable text (instructions, then data), its size and URL.
         Q_PROPERTY(QString sendText READ sendText NOTIFY sendStateChanged)
         Q_PROPERTY(int sendBytes READ sendBytes NOTIFY sendStateChanged)
@@ -320,6 +321,7 @@ namespace gf::desktop
         [[nodiscard]] QString sendPhase() const { return m_sendPhase; }
         [[nodiscard]] QString busyRepositoryPath() const;
         [[nodiscard]] bool detached() const noexcept { return m_detached; }
+        [[nodiscard]] bool aiQuickGenerate() const;
         [[nodiscard]] QString sendText() const;
         [[nodiscard]] int sendBytes() const;
         [[nodiscard]] QString sendUrl() const;
@@ -416,6 +418,9 @@ namespace gf::desktop
         Q_INVOKABLE void cancel();
         /// A running commit message continues in the background. Other tasks stop when their dialog closes.
         Q_INVOKABLE void close();
+        /// Builds the staged context and generates locally or via an approved provider when possible.
+        Q_INVOKABLE bool generateQuickly(const QString& repositoryPath, const QString& repositoryId,
+                                         const QString& draftSubject, const QString& draftBody);
         /// The staging may have changed: flags the preview, runs nothing.
         Q_INVOKABLE void markStale();
         /// Includes an excerpt that was left out (from omittedExcerpts) and rebuilds within the budget.
@@ -449,6 +454,9 @@ namespace gf::desktop
         void proposalAccepted(const QString& repositoryPath, const QString& subject, const QString& body, bool includeBody);
         /// A generation in the background failed; `message` says why.
         void backgroundFailed(const QString& repositoryPath, const QString& message);
+        void aiQuickGenerateChanged();
+        /// The context is ready to preview before generating for this repository.
+        void previewNeeded(const QString& repositoryPath, const QString& repositoryId);
         /// The user followed a link of the explanation: show `path` in the selection's diff at new-side line
         /// `newLine` (for removed lines, the line they come before). `source` and `commit` as selectionSource and
         /// selectionCommit.
@@ -494,6 +502,8 @@ namespace gf::desktop
         /// close() without a background: stops everything and forgets the content.
         void closeNow();
         void failInBackground(const QString& message);
+        bool beginStagingPreview(const QString& repositoryPath, const QString& repositoryId);
+        void continueQuickly();
 
         git::ports::IGitCommandExecutor& m_git;
         const SettingsViewModel& m_settings;
@@ -562,5 +572,6 @@ namespace gf::desktop
         std::int64_t m_digestStartMs = 0;
         bool m_detached = false;
         bool m_retryLocal = false;
+        bool m_quick = false;
     };
 } // namespace gf::desktop

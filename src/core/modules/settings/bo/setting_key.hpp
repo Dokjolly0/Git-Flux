@@ -57,6 +57,7 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kAiLocalWorkerPath = "ai.local.worker_path";
     inline constexpr std::string_view kAiLocalModel = "ai.local.model";
     inline constexpr std::string_view kAiLocalGpu = "ai.local.gpu";
+    inline constexpr std::string_view kAiQuickGenerate = "ai.quick_generate";
 
     // Keyboard shortcut customizations: one key per customized command, "shortcuts.<command id>" (the ids of
     // the desktop shortcut catalog, which therefore must never be renamed either). Commands left at their

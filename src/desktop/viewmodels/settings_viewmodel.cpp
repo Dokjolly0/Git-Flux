@@ -493,6 +493,13 @@ namespace gf::desktop
         emit aiEnabledChanged(enabled);
     }
 
+    void SettingsViewModel::setAiQuickGenerate(const bool enabled)
+    {
+        if (enabled == m_settings.aiQuickGenerate) return;
+        if (report(m_service.setAiQuickGenerate(enabled))) m_settings.aiQuickGenerate = enabled;
+        emit aiQuickGenerateChanged();
+    }
+
     void SettingsViewModel::setAiDefaultRepositoryMode(const QString& mode)
     {
         const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());

@@ -126,6 +126,7 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalModel(std::string_view modelId) const;
         /// GPU use of the local engine (task 7.9); Auto removes the key.
         [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalGpu(ai::bo::LocalGpuMode mode) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiQuickGenerate(bool enabled) const;
 
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;

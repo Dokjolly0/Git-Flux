@@ -95,6 +95,7 @@ namespace gf::settings::bo
         ai::bo::AiProviderSettings aiProvider{};
         // Managed local engine: custom worker path and chosen model
         ai::bo::LocalEngineSettings aiLocal{};
+        bool aiQuickGenerate = true;
 
         // Keyboard shortcuts: command id -> customized keys, in the desktop catalog's own text format (opaque
         // to the core). Commands at their default keys are absent; an empty value means "no key".

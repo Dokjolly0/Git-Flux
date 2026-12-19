@@ -214,6 +214,30 @@ TEST_CASE("SettingsViewModel turns AI on and off and keeps it off on storage fai
     CHECK_FALSE(enabledSpy.at(0).at(0).toBool());
 }
 
+TEST_CASE("Quick AI generation is enabled by default and its preference is persisted", "[unit][settings][viewmodel][ai]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    CHECK(vm.aiQuickGenerate());
+
+    QSignalSpy changed(&vm, &SettingsViewModel::aiQuickGenerateChanged);
+    vm.setAiQuickGenerate(false);
+    CHECK_FALSE(vm.aiQuickGenerate());
+    CHECK(changed.count() == 1);
+    CHECK(store.data.at("ai.quick_generate") == "false");
+    SettingsViewModel reloaded(service);
+    CHECK_FALSE(reloaded.aiQuickGenerate());
+
+    store.failing = true;
+    vm.setAiQuickGenerate(true);
+    CHECK_FALSE(vm.aiQuickGenerate());
+    CHECK(changed.count() == 2);
+    store.failing = false;
+    vm.setAiQuickGenerate(true);
+    CHECK(service.loadAll()->aiQuickGenerate);
+}
+
 TEST_CASE("SettingsViewModel edits the AI default mode and repository exceptions", "[unit][settings][viewmodel][ai]")
 {
     FakeSettingsStore store;

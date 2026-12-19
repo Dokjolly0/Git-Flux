@@ -142,6 +142,7 @@ namespace gf::desktop
     {
         // canSend and the other send properties depend on the preview state too
         connect(this, &AiEvidencePreviewViewModel::stateChanged, this, &AiEvidencePreviewViewModel::sendStateChanged);
+        connect(&m_settings, &SettingsViewModel::aiQuickGenerateChanged, this, &AiEvidencePreviewViewModel::aiQuickGenerateChanged);
         connect(&m_settings, &SettingsViewModel::aiProviderChanged, this, [this]()
         {
             invalidateApproval();
@@ -170,6 +171,11 @@ namespace gf::desktop
         return m_settings.aiEnabled();
     }
 
+    bool AiEvidencePreviewViewModel::aiQuickGenerate() const
+    {
+        return m_settings.aiQuickGenerate();
+    }
+
     void AiEvidencePreviewViewModel::retranslate()
     {
         emit stateChanged();
@@ -196,7 +202,16 @@ namespace gf::desktop
             emit sendStateChanged();
             return true;
         }
+        if (!beginStagingPreview(repositoryPath, repositoryId)) return false;
+        start();
+        return true;
+    }
+
+    bool AiEvidencePreviewViewModel::beginStagingPreview(const QString& repositoryPath, const QString& repositoryId)
+    {
         if (!busyRepositoryPath().isEmpty()) return false;
+        m_detached = false;
+        m_cpuContext = false;
         stopWorker();
         m_selection.reset(); // the staging: never mixed with a selection
         m_parents.clear();
@@ -217,7 +232,6 @@ namespace gf::desktop
             emit stateChanged();
             return false;
         }
-        start();
         return true;
     }
 
@@ -293,6 +307,7 @@ namespace gf::desktop
                                                    ai::bo::EvidenceRequest request, ai::bo::ExplainSelection selection)
     {
         if (!busyRepositoryPath().isEmpty()) return false;
+        m_detached = false;
         stopWorker();
         m_selection = std::move(selection);
         m_selectionRequest = std::move(request);
@@ -461,9 +476,11 @@ namespace gf::desktop
             m_pack.reset();
             if (rangeMode()) m_range.reset();
             m_errorMessage = [error = result.pack.error(), selection = m_selection.has_value()] { return errorText(error, selection); };
-            if (m_retryLocal && m_detached) failInBackground(errorMessage());
-            else emit stateChanged();
+            const bool backgroundBuild = m_detached && (m_retryLocal || m_quick);
+            m_quick = false;
             m_retryLocal = false;
+            if (backgroundBuild) failInBackground(errorMessage());
+            else emit stateChanged();
             return;
         }
         m_pack = std::move(*result.pack);
@@ -489,6 +506,12 @@ namespace gf::desktop
         if (m_secretCheck.message.empty()) m_secretMessage.clear();
         else m_secretMessage = [message = m_secretCheck.message] { return translateCoreMessage(message); };
         if (m_secretOverride && m_secretOverride->contentKey != m_secretCheck.contentKey) m_secretOverride.reset();
+        if (m_secretNeeded != allowedNow(static_cast<int>(ai::bl::AiCapability::ExternalSend))) m_stale = true;
+        if (m_quick)
+        {
+            continueQuickly();
+            return;
+        }
         if (m_retryLocal)
         {
             const bool started = generateLocally();
@@ -505,7 +528,7 @@ namespace gf::desktop
     void AiEvidencePreviewViewModel::cancel()
     {
         if (!m_isBuilding) return;
-        if (m_retryLocal)
+        if (m_retryLocal || m_quick)
         {
             cancelSend();
             return;
@@ -517,7 +540,7 @@ namespace gf::desktop
 
     QString AiEvidencePreviewViewModel::busyRepositoryPath() const
     {
-        return m_sendPhase == QStringLiteral("generating") || m_retryLocal ? m_repositoryPath : QString();
+        return m_sendPhase == QStringLiteral("generating") || m_retryLocal || m_quick ? m_repositoryPath : QString();
     }
 
     void AiEvidencePreviewViewModel::close()
@@ -532,6 +555,40 @@ namespace gf::desktop
         closeNow();
     }
 
+    bool AiEvidencePreviewViewModel::generateQuickly(const QString& repositoryPath, const QString& repositoryId,
+                                                     const QString& draftSubject, const QString& draftBody)
+    {
+        if (repositoryPath.isEmpty() || !isAvailableFor(repositoryId)
+            || !beginStagingPreview(repositoryPath, repositoryId)) return false;
+        m_task = QStringLiteral("message");
+        m_draftSubject = draftSubject;
+        m_draftBody = draftBody;
+        m_detached = true;
+        m_quick = true;
+        start();
+        return true;
+    }
+
+    void AiEvidencePreviewViewModel::continueQuickly()
+    {
+        m_quick = false;
+        bool needsPreview = false;
+        if (canGenerateLocally())
+        {
+            if (!generateLocally() && m_detached)
+            {
+                failInBackground(sendError());
+                return;
+            }
+        }
+        else if (!(canSend() && skipsConfirmationNow() && prepareSend()))
+        {
+            needsPreview = true;
+        }
+        emit stateChanged();
+        if (needsPreview && m_detached) emit previewNeeded(m_repositoryPath, m_repositoryId);
+    }
+
     void AiEvidencePreviewViewModel::failInBackground(const QString& message)
     {
         const QString path = m_repositoryPath;
@@ -543,6 +600,7 @@ namespace gf::desktop
     {
         m_detached = false;
         m_retryLocal = false;
+        m_quick = false;
         stopWorker();
         resetSend();
         m_selection.reset();
@@ -1757,7 +1815,7 @@ namespace gf::desktop
 
     void AiEvidencePreviewViewModel::cancelSend()
     {
-        if (m_detached || m_retryLocal)
+        if (m_detached || m_retryLocal || m_quick)
         {
             closeNow();
             return;

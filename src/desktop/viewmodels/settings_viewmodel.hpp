@@ -109,6 +109,7 @@ namespace gf::desktop
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
         // AI assistance. Off by default: while off, no AI control, service, thread, process or network activity.
         Q_PROPERTY(bool aiEnabled READ aiEnabled WRITE setAiEnabled NOTIFY aiEnabledChanged)
+        Q_PROPERTY(bool aiQuickGenerate READ aiQuickGenerate WRITE setAiQuickGenerate NOTIFY aiQuickGenerateChanged)
         // "send_with_confirmation" | "send_without_confirmation" | "local_only" | "disabled": mode of every
         // repository without an exception
         Q_PROPERTY(QString aiDefaultRepositoryMode READ aiDefaultRepositoryMode WRITE setAiDefaultRepositoryMode
@@ -178,6 +179,7 @@ namespace gf::desktop
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
         [[nodiscard]] bool aiEnabled() const noexcept { return m_settings.ai.enabled; }
+        [[nodiscard]] bool aiQuickGenerate() const noexcept { return m_settings.aiQuickGenerate; }
         [[nodiscard]] QString aiDefaultRepositoryMode() const;
         [[nodiscard]] QVariantMap aiRepositoryModes() const;
         [[nodiscard]] bool aiUsesSendWithoutConfirmation() const;
@@ -250,6 +252,7 @@ namespace gf::desktop
         Q_INVOKABLE bool replaceShortcutOverrides(const QVariantMap& overrides);
 
         void setAiEnabled(bool enabled);
+        void setAiQuickGenerate(bool enabled);
         /// Unknown modes are ignored, and so is "send_without_confirmation" without a configured provider.
         void setAiDefaultRepositoryMode(const QString& mode);
         /// Exception for one repository; an empty `mode` brings it back to the default mode. Returns false (and
@@ -303,6 +306,7 @@ namespace gf::desktop
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();
         void aiEnabledChanged(bool enabled);
+        void aiQuickGenerateChanged();
         void aiPreferencesChanged();
         void aiProviderChanged();
         void aiLocalChanged();

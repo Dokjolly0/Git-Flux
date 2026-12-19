@@ -439,6 +439,67 @@ namespace
     };
 } // namespace
 
+TEST_CASE("Quick generation uses a provider only when its approved destination needs no confirmation", "[viewmodel][ai][provider][quick]")
+{
+    SendRig rig;
+    ScriptedSecrets secrets(rig.dir.path / "plugins");
+    AiEvidencePreviewViewModel vm(*rig.git, rig.settings, &secrets.service, &rig.transport, &rig.vault);
+    QSignalSpy preview(&vm, &AiEvidencePreviewViewModel::previewNeeded);
+    QSignalSpy proposal(&vm, &AiEvidencePreviewViewModel::proposalAccepted);
+    QSignalSpy failed(&vm, &AiEvidencePreviewViewModel::backgroundFailed);
+    const auto generate = [&] { return vm.generateQuickly(rig.path(), QStringLiteral("repo"), {}, {}); };
+
+    SECTION("the approved provider answers in the background")
+    {
+        REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("send_without_confirmation")));
+        REQUIRE(generate());
+        CHECK(vm.busyRepositoryPath() == rig.path());
+        CHECK_FALSE(generate());
+        REQUIRE(QTest::qWaitFor([&] { return proposal.size() == 1; }, 10000));
+        CHECK(proposal[0][0].toString() == rig.path());
+        CHECK(rig.server.requests.size() == 1);
+        CHECK(preview.isEmpty());
+    }
+
+    SECTION("confirmation and secret findings both open the existing preview")
+    {
+        const bool blocked = GENERATE(false, true);
+        if (blocked)
+        {
+            REQUIRE(rig.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("send_without_confirmation")));
+            gf::plugins::bo::SecretFinding finding;
+            finding.file = "src/app.cpp";
+            finding.startLine = 3;
+            finding.endLine = 3;
+            secrets.scanner.findings = {finding};
+        }
+        REQUIRE(generate());
+        REQUIRE(QTest::qWaitFor([&] { return preview.size() == 1; }, 10000));
+        CHECK(vm.busyRepositoryPath().isEmpty());
+        CHECK(preview[0][0].toString() == rig.path());
+        CHECK(preview[0][1].toString() == QStringLiteral("repo"));
+        REQUIRE(vm.hasPack());
+        REQUIRE(vm.open(rig.path(), QStringLiteral("repo")));
+        CHECK_FALSE(vm.isBuilding());
+        CHECK_FALSE(vm.detached());
+        CHECK(vm.secretState() == (blocked ? QStringLiteral("blocked") : QStringLiteral("clear")));
+        CHECK(rig.server.requests.isEmpty());
+        CHECK(proposal.isEmpty());
+    }
+
+    SECTION("a build error is reported to the requesting repository")
+    {
+        rig.run({"reset", "-q", "HEAD"});
+        REQUIRE(generate());
+        REQUIRE(QTest::qWaitFor([&] { return failed.size() == 1; }, 10000));
+        CHECK(failed[0][0].toString() == rig.path());
+        CHECK(failed[0][1].toString().startsWith(QStringLiteral("Nothing is staged")));
+        CHECK(vm.busyRepositoryPath().isEmpty());
+        CHECK(preview.isEmpty());
+        CHECK(rig.server.requests.isEmpty());
+    }
+}
+
 TEST_CASE("Send without confirmation: only to the approved destination, never with a secret finding", "[viewmodel][ai][provider]")
 {
     SendRig rig;
@@ -847,6 +908,30 @@ namespace
         }
     };
 } // namespace
+
+TEST_CASE("Quick generation prefers the local model over an approved provider", "[viewmodel][ai][local][quick]")
+{
+    LocalRig rig;
+    ScriptedSecrets secrets(rig.send.dir.path / "plugins");
+    REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+    REQUIRE(rig.send.settings.setAiRepositoryMode(QStringLiteral("repo"), QStringLiteral("send_without_confirmation")));
+    rig.installModel();
+    rig.engine.refresh();
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, &secrets.service, &rig.send.transport, &rig.send.vault);
+    vm.setLocalEngine(&rig.engine, &rig.runner);
+    QSignalSpy proposal(&vm, &AiEvidencePreviewViewModel::proposalAccepted);
+    QSignalSpy preview(&vm, &AiEvidencePreviewViewModel::previewNeeded);
+    REQUIRE(vm.generateQuickly(rig.send.path(), QStringLiteral("repo"), {}, {}));
+    CHECK(vm.detached());
+    CHECK(vm.busyRepositoryPath() == rig.send.path());
+    CHECK_FALSE(vm.generateQuickly(rig.send.path(), QStringLiteral("other"), {}, {}));
+    REQUIRE(QTest::qWaitFor([&] { return proposal.size() == 1; }, 10000));
+    CHECK(proposal[0][0].toString() == rig.send.path());
+    CHECK(vm.busyRepositoryPath().isEmpty());
+    CHECK(rig.runner.calls == 1);
+    CHECK(rig.send.server.requests.isEmpty());
+    CHECK(preview.isEmpty());
+}
 
 TEST_CASE("Local engine settings: a custom worker must be an absolute executable file", "[viewmodel][ai][local]")
 {
