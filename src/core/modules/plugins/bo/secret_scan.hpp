@@ -49,6 +49,9 @@ namespace gf::plugins::bo
         bool respectGitIgnore = true;  // WorkingTree only: skip .gitignore paths and .git/
         int maxTargetMegabytes = 5;    // 0 = unlimited per-file size
         int historyCommitLimit = 500;  // GitHistory only: 0 = scan entire commit history
+        /// GitHistory only: the commits to scan instead of the history, "<base>..<head>" or "-1 <commit>" with
+        /// hexadecimal ids (anything else is refused). Used by the AI secret check (task 7b.2/7b.3).
+        std::string revisions{};
         int timeoutSeconds = 300;      // clamped to [30, 1800]
         int maxCpuThreads = 0;         // 0 = auto-throttle to max(1, hw_threads / 2) via GOMAXPROCS
 

@@ -50,6 +50,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     inside `.git`, such as a fetch or a commit, do not count); a report the files moved past is marked as such.
     *Refresh* always runs Tokei.
 
+- **Reset from a branch badge:** the branch menu of the history has a *Reset current branch here* submenu (Soft,
+  Mixed, Hard) that moves the checked-out branch to the commit of the clicked branch or tag; Hard asks for
+  confirmation. Like the commit menu, it can be renamed, reordered or hidden in *Settings → Context menus*. A branch
+  menu already customized gets the new actions from the editor's *Add* list.
+
 - **Layout presets by section:** a preset can now hold the panels, the diff preferences (mode, context lines,
   wrapping, Markdown and SVG previews, file history sidebar side) and the repository toolbar. Applying one shows
   which parts change, where (this workspace or the shared layout) and how the open diff will change, and only the

@@ -124,7 +124,7 @@ Item {
                     Text {
                         anchors.left: hunkHdrIcon.right
                         anchors.leftMargin: 8
-                        anchors.right: hunkExpandActions.left
+                        anchors.right: hunkExplainButton.left
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: hunkRow.isCardHeader ? (model.headerText || "") : ""
@@ -133,6 +133,16 @@ Item {
                         font.pixelSize: 11
                         font.bold: true
                         elide: Text.ElideRight
+                    }
+
+                    DiffHunkExplainButton {
+                        id: hunkExplainButton
+                        objectName: "diffHunkExplain"
+                        panel: hunkRoot.panel
+                        headerText: hunkRow.isCardHeader ? (model.headerText || "") : ""
+                        anchors.right: hunkExpandActions.visible ? hunkExpandActions.left : parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
                     }
 
                     DiffHunkExpandActions {

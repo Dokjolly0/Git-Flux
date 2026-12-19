@@ -34,14 +34,19 @@ namespace gf::desktop
             Action{Context::Commit, "commit.cherryPick", QT_TRANSLATE_NOOP("ContextActionRegistry", "Cherry-pick this commit"), "cherry-pick"},
             Action{Context::Commit, "commit.revert", QT_TRANSLATE_NOOP("ContextActionRegistry", "Revert this commit"), "revert"},
             Action{Context::Commit, "commit.worktree", QT_TRANSLATE_NOOP("ContextActionRegistry", "Create Git worktree at this commit..."), "worktree"},
+            Action{Context::Commit, "commit.explain", QT_TRANSLATE_NOOP("ContextActionRegistry", "Explain this commit with AI..."), "lightbulb"},
             Action{Context::Commit, "commit.copySha", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy SHA"), "copy"},
             Action{Context::Commit, "commit.copyMessage", QT_TRANSLATE_NOOP("ContextActionRegistry", "Copy commit message"), "copy"},
             Action{Context::Branch, "branch.pull", QT_TRANSLATE_NOOP("ContextActionRegistry", "Pull branch"), "pull"},
             Action{Context::Branch, "branch.push", QT_TRANSLATE_NOOP("ContextActionRegistry", "Push branch"), "push"},
+            Action{Context::Branch, "branch.summarize", QT_TRANSLATE_NOOP("ContextActionRegistry", "Summarize before push with AI..."), "lightbulb"},
             Action{Context::Branch, "branch.checkout", QT_TRANSLATE_NOOP("ContextActionRegistry", "Checkout branch"), "checkout"},
             Action{Context::Branch, "branch.checkoutTag", QT_TRANSLATE_NOOP("ContextActionRegistry", "Checkout tag"), "checkout"},
             Action{Context::Branch, "branch.merge", QT_TRANSLATE_NOOP("ContextActionRegistry", "Merge into the current branch"), "merge"},
             Action{Context::Branch, "branch.rebase", QT_TRANSLATE_NOOP("ContextActionRegistry", "Rebase the current branch"), "rebase"},
+            Action{Context::Branch, "branch.resetSoft", QT_TRANSLATE_NOOP("ContextActionRegistry", "Soft (--soft): keep changed files staged"), ""},
+            Action{Context::Branch, "branch.resetMixed", QT_TRANSLATE_NOOP("ContextActionRegistry", "Mixed (--mixed): keep files in the working tree"), ""},
+            Action{Context::Branch, "branch.resetHard", QT_TRANSLATE_NOOP("ContextActionRegistry", "Hard (--hard): discard all changes"), "", "", true},
             Action{Context::Branch, "branch.pullRequest", QT_TRANSLATE_NOOP("ContextActionRegistry", "Create pull request..."), "pull-request"},
             Action{Context::Branch, "branch.create", QT_TRANSLATE_NOOP("ContextActionRegistry", "Create branch from here..."), "branch-create"},
             Action{Context::Branch, "branch.createTag", QT_TRANSLATE_NOOP("ContextActionRegistry", "Create tag from here..."), "tag"},
@@ -77,6 +82,16 @@ namespace gf::desktop
             Action{Context::Toolbar, "toolbar.plugins", QT_TRANSLATE_NOOP("ContextActionRegistry", "Plugins"), "grid"},
             Action{Context::Toolbar, "toolbar.branchSync", QT_TRANSLATE_NOOP("ContextActionRegistry", "Branch & Sync..."), "settings"}
         };
+        // Submenus of the default layouts. Until the user names one, it shows this translated title.
+        struct BuiltInSubmenu
+        {
+            const char* id;
+            const char* title;
+        };
+        constexpr std::array submenus{
+            BuiltInSubmenu{"commit.reset", QT_TRANSLATE_NOOP("ContextActionRegistry", "Reset current branch to this commit")},
+            BuiltInSubmenu{"branch.reset", QT_TRANSLATE_NOOP("ContextActionRegistry", "Reset current branch here")}
+        };
         constexpr std::array names{"commit", "branch", "wip", "stash", "file", "repository", "toolbar"};
 
         const Action* find(const QString& id)
@@ -106,6 +121,13 @@ namespace gf::desktop
             }
             return result;
         }
+
+        QVariantMap submenu(const char* id, std::initializer_list<const char*> children)
+        {
+            return {{QStringLiteral("kind"), QStringLiteral("submenu")},
+                    {QStringLiteral("id"), QString::fromLatin1(id)},
+                    {QStringLiteral("children"), rows(children)}};
+        }
     }
 
     QStringList ContextActionRegistry::contexts() const
@@ -130,6 +152,12 @@ namespace gf::desktop
         return row ? metadata(*row) : QVariantMap{};
     }
 
+    QString ContextActionRegistry::submenuTitle(const QString& id) const
+    {
+        const auto found = std::ranges::find_if(submenus, [&](const BuiltInSubmenu& row) { return id == QLatin1String(row.id); });
+        return found == submenus.end() ? QString() : QCoreApplication::translate("ContextActionRegistry", found->title);
+    }
+
     bool ContextActionRegistry::canDispatch(const QString& context, const QString& id, const QString& captured,
                                            const QString& current, const bool available) const
     {
@@ -144,20 +172,20 @@ namespace gf::desktop
         {
             auto result = rows({"commit.pull", "commit.push", "", "commit.checkout",
                                 "commit.editMessage", "commit.createBranch", "commit.createTag", ""});
-            result.push_back(QVariantMap{
-                {QStringLiteral("kind"), QStringLiteral("submenu")},
-                {QStringLiteral("id"), QStringLiteral("commit.reset")},
-                {QStringLiteral("title"), QCoreApplication::translate("ContextActionRegistry", "Reset current branch to this commit")},
-                {QStringLiteral("children"), rows({"commit.resetSoft", "commit.resetMixed", "commit.resetHard"})}});
-            result.append(rows({"", "commit.cherryPick", "commit.revert", "commit.worktree", "",
+            result.push_back(submenu("commit.reset", {"commit.resetSoft", "commit.resetMixed", "commit.resetHard"}));
+            result.append(rows({"", "commit.cherryPick", "commit.revert", "commit.worktree", "", "commit.explain", "",
                                 "commit.copySha", "commit.copyMessage"}));
             return result;
         }
         if (context == QLatin1String("branch"))
-            return rows({"branch.pull", "branch.push", "", "branch.checkout", "branch.checkoutTag",
-                         "branch.merge", "branch.rebase", "branch.pullRequest", "", "branch.create",
-                         "branch.createTag", "branch.worktree", "", "branch.rename", "branch.delete",
-                         "branch.deleteTag", "branch.copyName"});
+        {
+            auto result = rows({"branch.pull", "branch.push", "branch.summarize", "", "branch.checkout", "branch.checkoutTag",
+                                "branch.merge", "branch.rebase"});
+            result.push_back(submenu("branch.reset", {"branch.resetSoft", "branch.resetMixed", "branch.resetHard"}));
+            result.append(rows({"branch.pullRequest", "", "branch.create", "branch.createTag", "branch.worktree", "",
+                                "branch.rename", "branch.delete", "branch.deleteTag", "branch.copyName"}));
+            return result;
+        }
         if (context == QLatin1String("wip")) return rows({"wip.discard", "wip.stash"});
         if (context == QLatin1String("stash"))
             return rows({"stash.pop", "stash.apply", "stash.drop", "", "stash.copySha", "stash.copyMessage"});

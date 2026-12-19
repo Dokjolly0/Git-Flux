@@ -71,7 +71,7 @@ ColumnLayout {
         const language = Qt.uiLanguage;
         if (row.kind === "separator") return qsTr("Separator");
         if (row.kind === "spacer") return qsTr("Right side starts here");
-        if (row.kind === "submenu") return row.title || qsTr("Reset current branch to this commit");
+        if (row.kind === "submenu") return row.title || ContextActions.submenuTitle(row.id || "");
         return ContextActions.action(row.id).title || row.id;
     }
 

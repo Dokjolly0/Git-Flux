@@ -10,6 +10,8 @@ SplitView {
     required property FluxTheme theme
     property var sessionVm: null
     property var selectedFile: null
+    // Staged paths to highlight (a group of "Assess two commits")
+    property var highlightedPaths: []
     property bool isWipSelected: false
     property bool isMultiSelectMode: false
     property string fileViewMode: "path"
@@ -146,6 +148,7 @@ SplitView {
         pathFiles: wipSplit.wipStagedPathFiles
         treeModel: wipSplit.wipStagedTreeItems
         treeScope: "wip-staged:"
+        highlightedPaths: wipSplit.highlightedPaths
         emptyText: wipSplit.wipStagedTotalCount === 0
             ? qsTr("No staged files (use + on the files above to prepare them for the commit)")
             : qsTr("No files match the selected filter")

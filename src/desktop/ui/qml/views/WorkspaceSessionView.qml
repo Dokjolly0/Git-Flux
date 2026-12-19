@@ -10,6 +10,9 @@ Rectangle {
     color: theme.canvas
 
     property var sessionVm: null
+    property var aiEvidenceVm: null
+    // "Explain selection" (task 7b.2): its own instance, never the commit box's
+    property var aiExplainVm: null
     property var pluginsVm: null
     property var codeStatsVm: null
     property var secretScanVm: null
@@ -834,6 +837,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             sessionVm: root.sessionVm
+            aiEvidenceVm: root.aiEvidenceVm
+            aiExplainVm: root.aiExplainVm
             onNoticeRequested: function (message) {
                 operationToast.showInfo(message);
             }

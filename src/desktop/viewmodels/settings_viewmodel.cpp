@@ -1,6 +1,18 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 
+#include "core/modules/ai/bl/endpoint_policy.hpp"
+#include "core/modules/ai/bl/provider_protocol.hpp"
+#include "core/modules/ai/bl/local_engine_catalog.hpp"
+#include "core/shared/utf8_path.hpp"
+#include "desktop/i18n/core_message_translator.hpp"
+
+#include "core/modules/ai/bl/ai_access_policy.hpp"
+
 #include <QVariantMap>
+#include <QUrl>
+
+#include <algorithm>
+#include <filesystem>
 
 namespace gf::desktop
 {
@@ -400,6 +412,250 @@ namespace gf::desktop
         }
         emit shortcutOverridesChanged();
         return ok;
+    }
+
+    QString SettingsViewModel::aiDefaultRepositoryMode() const
+    {
+        return fromCode(gf::ai::bo::toCode(m_settings.ai.defaultRepositoryMode));
+    }
+
+    QVariantMap SettingsViewModel::aiRepositoryModes() const
+    {
+        QVariantMap map;
+        for (const auto& [id, mode] : m_settings.ai.repositoryModes)
+        {
+            map.insert(QString::fromStdString(id), fromCode(gf::ai::bo::toCode(mode)));
+        }
+        return map;
+    }
+
+    bool SettingsViewModel::aiUsesSendWithoutConfirmation() const
+    {
+        constexpr auto without = gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (m_settings.ai.defaultRepositoryMode == without) return true;
+        return std::ranges::any_of(m_settings.ai.repositoryModes, [](const auto& entry) { return entry.second == without; });
+    }
+
+    bool SettingsViewModel::aiUnconfirmedDestinationActive() const
+    {
+        const std::string key = gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider);
+        return !key.empty() && key == m_settings.ai.unconfirmedDestination;
+    }
+
+    QString SettingsViewModel::aiProviderDestination() const
+    {
+        const auto& provider = m_settings.aiProvider;
+        if (gf::ai::bl::AiAccessPolicy::destinationKey(provider).empty()) return {};
+        QString kind;
+        switch (provider.kind)
+        {
+        case gf::ai::bo::ProviderKind::OpenAi: kind = QStringLiteral("OpenAI"); break;
+        case gf::ai::bo::ProviderKind::Gemini: kind = QStringLiteral("Gemini"); break;
+        case gf::ai::bo::ProviderKind::Anthropic: kind = QStringLiteral("Anthropic"); break;
+        case gf::ai::bo::ProviderKind::OpenAiCompatible: kind = tr("OpenAI compatible"); break;
+        }
+        const auto endpoint = gf::ai::bl::EndpointPolicy::parse(provider.baseUrl);
+        const QString host = endpoint ? QString::fromStdString(endpoint->authority()) : QString::fromStdString(provider.baseUrl);
+        return QStringLiteral("%1 · %2 · %3").arg(kind, host, QString::fromStdString(provider.model));
+    }
+
+    bool SettingsViewModel::syncAiUnconfirmedDestination(const bool approveCurrent)
+    {
+        std::string next = m_settings.ai.unconfirmedDestination;
+        if (!aiUsesSendWithoutConfirmation()) next.clear();
+        else if (approveCurrent) next = gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider);
+        if (next == m_settings.ai.unconfirmedDestination) return true;
+        if (!report(m_service.setAiUnconfirmedDestination(next))) return false;
+        m_settings.ai.unconfirmedDestination = std::move(next);
+        return true;
+    }
+
+    bool SettingsViewModel::approveAiUnconfirmedDestination()
+    {
+        if (gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty() || !aiUsesSendWithoutConfirmation())
+        {
+            return false;
+        }
+        if (!syncAiUnconfirmedDestination(true)) return false;
+        emit aiPreferencesChanged();
+        return true;
+    }
+
+    void SettingsViewModel::setAiEnabled(const bool enabled)
+    {
+        if (enabled == m_settings.ai.enabled) return;
+        if (!report(m_service.setAiEnabled(enabled)))
+        {
+            emit aiEnabledChanged(m_settings.ai.enabled); // resync the bound checkbox
+            return;
+        }
+        m_settings.ai.enabled = enabled;
+        emit aiEnabledChanged(enabled);
+    }
+
+    void SettingsViewModel::setAiDefaultRepositoryMode(const QString& mode)
+    {
+        const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
+        if (!parsed || *parsed == m_settings.ai.defaultRepositoryMode) return;
+        const bool without = *parsed == gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (without && gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty())
+        {
+            emit aiPreferencesChanged(); // resync the bound control
+            return;
+        }
+        if (!report(m_service.setAiDefaultRepositoryMode(*parsed))) return;
+        m_settings.ai.defaultRepositoryMode = *parsed;
+        syncAiUnconfirmedDestination(without);
+        emit aiPreferencesChanged();
+    }
+
+    bool SettingsViewModel::setAiRepositoryMode(const QString& repositoryId, const QString& mode)
+    {
+        const std::string id = repositoryId.toStdString();
+        auto& modes = m_settings.ai.repositoryModes;
+        if (mode.isEmpty())
+        {
+            if (!modes.contains(id)) return true;
+            if (!report(m_service.removeAiRepositoryMode(id))) return false;
+            modes.erase(id);
+            syncAiUnconfirmedDestination(false);
+            emit aiPreferencesChanged();
+            return true;
+        }
+        const auto parsed = gf::ai::bo::parseRepositoryMode(mode.toStdString());
+        if (!parsed) return false;
+        if (const auto it = modes.find(id); it != modes.end() && it->second == *parsed) return true;
+        const bool without = *parsed == gf::ai::bo::AiRepositoryMode::SendWithoutConfirmation;
+        if (without && gf::ai::bl::AiAccessPolicy::destinationKey(m_settings.aiProvider).empty())
+        {
+            emit aiPreferencesChanged();
+            return false;
+        }
+        if (!report(m_service.setAiRepositoryMode(id, *parsed))) return false;
+        modes[id] = *parsed;
+        syncAiUnconfirmedDestination(without);
+        emit aiPreferencesChanged();
+        return true;
+    }
+
+    QString SettingsViewModel::aiEffectiveMode(const QString& repositoryId) const
+    {
+        const auto mode = gf::ai::bl::AiAccessPolicy::effectiveMode(m_settings.ai, repositoryId.toStdString());
+        return mode ? fromCode(gf::ai::bo::toCode(*mode)) : QString();
+    }
+
+    QString SettingsViewModel::setAiProviderEndpoint(const QString& baseUrl, const QString& model, const QString& kindId)
+    {
+        const auto kind = kindId.isEmpty() ? m_settings.aiProvider.kind : gf::ai::bo::providerKindFromId(kindId.toStdString());
+        const std::string url = baseUrl.trimmed().toStdString();
+        const std::string name = model.trimmed().toStdString();
+        if (!name.empty())
+        {
+            if (const auto checked = gf::ai::bl::ProviderProtocol::checkModel(kind, name); !checked)
+            {
+                return tr("This model id cannot be used: only letters, digits, '.', '_' and '-' are accepted.");
+            }
+        }
+        if (!url.empty())
+        {
+            if (const auto parsed = gf::ai::bl::EndpointPolicy::parse(url); !parsed)
+            {
+                return parsed.error().kind == gf::ai::bo::ProviderError::Kind::InsecureEndpoint
+                    ? tr("Use https://. Plain http:// is accepted only on this computer (localhost, 127.0.0.1, [::1]).")
+                    : tr("This is not a valid endpoint URL: %1").arg(translateCoreMessage(parsed.error().detail));
+            }
+        }
+        if (kind == m_settings.aiProvider.kind && url == m_settings.aiProvider.baseUrl && name == m_settings.aiProvider.model)
+        {
+            return {};
+        }
+        if (!report(m_service.setAiProviderEndpoint(url, name, kind))) return m_lastError;
+        if (url != m_settings.aiProvider.keyDestination)
+        {
+            m_settings.aiProvider.encryptedKey.clear();
+            m_settings.aiProvider.keyDestination.clear();
+        }
+        m_settings.aiProvider.kind = kind;
+        m_settings.aiProvider.baseUrl = url;
+        m_settings.aiProvider.model = name;
+        emit aiProviderChanged();
+        emit aiPreferencesChanged(); // another destination suspends "Send without confirmation" until approved
+        return {};
+    }
+
+    QString SettingsViewModel::setAiLocalWorkerPath(const QString& pathOrUrl)
+    {
+        QString text = pathOrUrl.trimmed();
+        if (text.startsWith(QStringLiteral("file:"))) text = QUrl(text).toLocalFile();
+        std::string path;
+        if (!text.isEmpty())
+        {
+            // Native separators: a file:// URL gives C:/... on Windows, a typed path C:\...
+            auto file = gf::core::utf8ToPath(text.toStdString()).make_preferred();
+            std::error_code ec;
+            if (!file.is_absolute() || !std::filesystem::is_regular_file(file, ec))
+            {
+                return tr("Choose the gf_llm_worker executable file.");
+            }
+#ifndef _WIN32
+            const auto perms = std::filesystem::status(file, ec).permissions();
+            if ((perms & std::filesystem::perms::owner_exec) == std::filesystem::perms::none)
+            {
+                return tr("This file is not executable.");
+            }
+#endif
+            path = gf::core::pathToUtf8(file);
+        }
+        if (path == m_settings.aiLocal.workerPath) return {};
+        if (!report(m_service.setAiLocalWorkerPath(path))) return m_lastError;
+        m_settings.aiLocal.workerPath = path;
+        emit aiLocalChanged();
+        return {};
+    }
+
+    bool SettingsViewModel::setAiLocalModel(const QString& modelId)
+    {
+        const std::string id = modelId.trimmed().toStdString();
+        if (!id.empty() && !gf::ai::bl::LocalEngineCatalog::findModel(id)) return false;
+        if (id == m_settings.aiLocal.modelId) return true;
+        if (!report(m_service.setAiLocalModel(id))) return false;
+        m_settings.aiLocal.modelId = id;
+        emit aiLocalChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::setAiLocalGpu(const QString& mode)
+    {
+        using gf::ai::bo::LocalGpuMode;
+        LocalGpuMode value = LocalGpuMode::Auto;
+        if (mode == QStringLiteral("off")) value = LocalGpuMode::Off;
+        else if (mode == QStringLiteral("on")) value = LocalGpuMode::On;
+        else if (mode != QStringLiteral("auto")) return false;
+        if (value == m_settings.aiLocal.gpu) return true;
+        if (!report(m_service.setAiLocalGpu(value))) return false;
+        m_settings.aiLocal.gpu = value;
+        emit aiLocalChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::setAiProviderEncryptedKey(const std::string& encoded)
+    {
+        if (m_settings.aiProvider.baseUrl.empty()) return false;
+        if (!report(m_service.setAiProviderKey(encoded, m_settings.aiProvider.baseUrl))) return false;
+        m_settings.aiProvider.encryptedKey = encoded;
+        m_settings.aiProvider.keyDestination = m_settings.aiProvider.baseUrl;
+        emit aiProviderChanged();
+        return true;
+    }
+
+    bool SettingsViewModel::removeAiProviderKey()
+    {
+        if (m_settings.aiProvider.encryptedKey.empty() && m_settings.aiProvider.keyDestination.empty()) return true;
+        if (!report(m_service.removeAiProviderKey())) return false;
+        m_settings.aiProvider.encryptedKey.clear();
+        m_settings.aiProvider.keyDestination.clear();
+        emit aiProviderChanged();
+        return true;
     }
 
     void SettingsViewModel::setShowRepositories(const bool show)

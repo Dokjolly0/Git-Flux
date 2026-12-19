@@ -1,0 +1,74 @@
+{
+  "04e595cc8f76cab7a6a7f05ee6a4358a7b11126d": [
+    ["Se manca l'URL si apre la selezione del repository", "CloneRepositoryModal.qml", 1461, 1463],
+    ["Se manca la destinazione il focus passa al campo richiesto", "CloneRepositoryModal.qml", 1467, 1469]
+  ],
+  "075d19c6f49150e730b5766eac4083b085c3e1a2": [
+    ["Il comando Incolla passa al prompt", "TerminalDockPanel.qml", 853, 854, 855],
+    ["Le frecce navigano nella cronologia del prompt", "TerminalDockPanel.qml", 862, 864]
+  ],
+  "0981a5381a35e2de53339b8b0794eb4715d78b91": [
+    ["Il passaggio del mouse controlla opacità e abilitazione della chiusura", "SessionTabBar.qml", 326, 327],
+    ["Il test verifica che centro e larghezza restino stabili", "session_tab_bar_qml_unit_tests.cpp", 106, 107]
+  ],
+  "0b65abd0c81e48c92ac22dedff3484fe24390352": [
+    ["La cronologia ritaglia gli avatar con una maschera circolare", "CommitHistoryPanel.qml", 1387, 1389],
+    ["La vista diff applica la stessa maschera", "DiffViewerPanel.qml", 1094, 1096]
+  ],
+  "0ebe32536ace7e0071364fd01ff327e610ef99e6": [
+    ["Un argomento che inizia con un trattino produce un errore di operazione", "native_git_ops_internal.hpp", 30, 33],
+    ["La regola copre checkout e rinomina dei branch", "native_git_branch_ops.cpp", 411, 528]
+  ],
+  "0fc0f894057a4e767f312edca4a2c6aebe52856b": [
+    ["I setter della modalità diff e delle righe di contesto sono invocabili da QML", "diff_viewmodel.hpp", 183, 184],
+    ["Un test verifica i metodi QML contro quelli esposti", "qml_viewmodel_api_unit_tests.cpp", 53, 80]
+  ],
+  "00096d720f2fd595164ad61160a89d5847d58caf": [
+    ["Il rilascio del gruppo segnala un'associazione già presente", "HomeHubView.qml", 95, 96],
+    ["La nuova associazione viene salvata nella composizione del workspace", "home_hub_viewmodel.cpp", 1071, 1072]
+  ],
+  "031b2d00d203b64ef2549f1b3fe659256cbd5688": [
+    ["La finestra applica il colore alla scheda scelta", "TerminalDockPanel.qml", 2388, 2391],
+    ["La scheda conserva il colore ed emette la notifica", "terminal_session_viewmodel.cpp", 1163, 1167]
+  ],
+  "0728880c00bfaa65e213db40b4547b193c5a1a52": [
+    ["Le traduzioni includono i target C++ e i sorgenti QML", "CMakeLists.txt", 733, 734],
+    ["La descrizione di Invio nelle impostazioni terminale usa un parametro traducibile", "SettingsTerminalPage.qml", 237, 238]
+  ],
+  "07d62108878010eb7aca1a01ad7533104f67fabe": [
+    ["La ricerca GitHub usa l'email codificata e una richiesta GET", "commit_history_list_model.cpp", 1011, 1012, 1018],
+    ["La cache associa gli avatar alle email e li memorizza nelle impostazioni", "commit_history_list_model.cpp", 938, 941]
+  ],
+  "09352383b8826476052e9cb5af6d29850658d1e0": [
+    ["Il terminale legge lo stato di ECHO per riconoscere il prompt riservato", "native_terminal_process_runner.cpp", 547, 551],
+    ["Il campo passa alla modalità password", "TerminalPromptBar.qml", 199]
+  ],
+  "09a5f307ccacc33b15c8be3c9a52d8de204fd5b7": [
+    ["La build include i test unitari e di integrazione del terminale", "CMakeLists.txt", 488, 516],
+    ["La suite di integrazione verifica catalogo Git e processo nativo", "terminal_integration_tests.cpp", 19, 60]
+  ],
+  "02f5691f2e08984b4490bd8f81ef4ab222d9cb41": [
+    ["L'intestazione Markdown attiva solo il relativo Loader", "MarkdownBlockDelegate.qml", 117, 120],
+    ["Il blocco di codice ha un Loader condizionale", "MarkdownBlockDelegate.qml", 226, 228]
+  ],
+  "030c2b4498210a8230ed2f3cb7e31ebca1826406": [
+    ["Il servizio gruppi traduce il conflitto sul nome", "group_service.cpp", 61, 63],
+    ["La creazione del workspace segnala un gruppo mancante", "workspace_service.cpp", 36, 51]
+  ],
+  "032c5adc6f8cf0175e64bab1e9db8b4558004458": [
+    ["Il parser Markdown delega l'escape HTML alla funzione condivisa", "markdown_parser.cpp", 101],
+    ["Il terminale usa l'escape che conserva gli spazi", "ansi_parser.cpp", 249]
+  ],
+  "040483c3385cce050529f7bb095a13e0821ceebb": [
+    ["Le voci dei provider prendono la larghezza della nuova lista", "CloneRepositoryModal.qml", 169, 178],
+    ["La chiusura della scheda usa il riferimento alla sessione", "WorkspaceSessionView.qml", 198, 201]
+  ],
+  "0aaca7aea4ac75f3be7b32b0fae0dd659a806cd6": [
+    ["L'analisi distingue PowerShell, shell POSIX e batch", "script_parameter_analyzer.cpp", 1066, 1069, 1072],
+    ["L'analisi Python cerca le opzioni argparse e click", "script_parameter_analyzer.cpp", 999, 1075]
+  ],
+  "0c419f8a353b0ac6a113aec113e69a1be6297184": [
+    ["Il diff in staging usa --cached per il file richiesto", "native_repository_git_ops.cpp", 488, 489],
+    ["Il parser distingue righe aggiunte e rimosse", "unified_diff_parser.cpp", 229, 237]
+  ]
+}

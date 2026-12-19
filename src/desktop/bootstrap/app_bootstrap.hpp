@@ -52,6 +52,12 @@
 #include "desktop/viewmodels/home_hub_viewmodel.hpp"
 #include "desktop/viewmodels/plugins_viewmodel.hpp"
 #include "desktop/viewmodels/quick_open_viewmodel.hpp"
+#include "desktop/services/qt_http_transport.hpp"
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
+#include "desktop/viewmodels/ai_provider_viewmodel.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
+#include "desktop/services/local_engine_installer.hpp"
+#include "desktop/services/qt_local_engine_runner.hpp"
 #include "desktop/viewmodels/secret_scan_viewmodel.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/viewmodels/session_layout_viewmodel.hpp"
@@ -94,6 +100,10 @@ namespace gf::desktop
         [[nodiscard]] ThemeManager& themeManager() noexcept;
         [[nodiscard]] SettingsViewModel& settingsViewModel() noexcept;
         [[nodiscard]] TerminalSessionViewModel& terminalViewModel() noexcept;
+        [[nodiscard]] LocalEngineViewModel& localEngineViewModel() noexcept { return *m_localEngineVm; }
+        [[nodiscard]] AiEvidencePreviewViewModel& aiEvidenceViewModel() noexcept { return *m_aiEvidenceVm; }
+        [[nodiscard]] AiEvidencePreviewViewModel& aiExplainViewModel() noexcept { return *m_aiExplainVm; }
+        [[nodiscard]] AiProviderViewModel& aiProviderViewModel() noexcept { return *m_aiProviderVm; }
         [[nodiscard]] PluginsViewModel& pluginsViewModel() noexcept;
         [[nodiscard]] CodeStatsViewModel& codeStatsViewModel() noexcept;
         [[nodiscard]] SecretScanViewModel& secretScanViewModel() noexcept;
@@ -166,6 +176,8 @@ namespace gf::desktop
 
         std::unique_ptr<infra::persistence::profiles::SqliteProfileStore> m_profileStore;
         std::unique_ptr<infra::security::CryptoVault> m_cryptoVault;
+        // AI providers' HTTP (task 7.3): used only when the user sends or tests a connection
+        std::unique_ptr<QtHttpTransport> m_aiTransport;
         std::unique_ptr<infra::git::credentials::SystemCredentialDetector> m_credentialDetector;
         std::unique_ptr<QNetworkAccessManager> m_nam;
         std::unique_ptr<services::GitProviderApiClient> m_gitApiClient;
@@ -192,6 +204,13 @@ namespace gf::desktop
         std::unique_ptr<PluginsViewModel> m_pluginsVm;
         std::unique_ptr<CodeStatsViewModel> m_codeStatsVm;
         std::unique_ptr<SecretScanViewModel> m_secretScanVm;
+        std::unique_ptr<AiEvidencePreviewViewModel> m_aiEvidenceVm;
+        std::unique_ptr<AiEvidencePreviewViewModel> m_aiExplainVm;
+        std::unique_ptr<AiProviderViewModel> m_aiProviderVm;
+        // Managed local engine (task 7.5c): installs only on request, runs one worker per generation
+        std::unique_ptr<services::LocalEngineInstaller> m_localEngineInstaller;
+        std::unique_ptr<services::QtLocalEngineRunner> m_localEngineRunner;
+        std::unique_ptr<LocalEngineViewModel> m_localEngineVm;
         std::unique_ptr<ChangelogViewModel> m_changelogVm;
         std::unique_ptr<CodeSearchViewModel> m_codeSearchVm;
         std::unique_ptr<HistoryRewriteViewModel> m_historyRewriteVm;

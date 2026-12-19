@@ -413,7 +413,7 @@ The codebase maintains rigorous automated test coverage divided into:
 - [x] **Phase 4: Stashing, Rebase & 3-Way Conflict Resolution** (Stash manager, rebase engine, hunk conflict resolver)
 - [x] **Phase 5: Performance, Watchers & Multi-Repo Automation** (Debounced FS watcher, worker pool, batch coordinator)
 - [ ] **[Phase 6: Advanced Workspace Customization & Docking Layouts](docs/phase6-workspace-customization-docking-layouts.md)** (Draggable panel layouts, workspace presets, customizable context actions). Implementation and Linux checks complete. Windows and macOS checks pending in CI.
-- [ ] **Phase 7: AI-Assisted Commit & Review Workflows** (Local-first Ollama / OpenAI staged diff analysis)
+- [ ] **[Phase 7: AI-Assisted Commit & Review Workflows](docs/phase7-ai-assisted-commit-review-workflows.md)** (Optional AI, off by default. Git context engine for staged changes, OpenAI-compatible endpoints first, then native providers and a managed local engine). Proposal and offline context benchmarks. Implementation not started.
 
 ---
 

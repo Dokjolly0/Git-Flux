@@ -983,6 +983,10 @@ V1.
 
 ### Fase 5 — V2+ / V3: assistenza AI
 
+> Nella [roadmap attuale](../README.md) l'assistenza AI corrisponde alla **Fase 7**.
+> La [proposta tecnica](phase7-ai-assisted-commit-review-workflows.md) dettaglia attivazione facoltativa,
+> analisi dello staging, modelli scaricabili, cinque famiglie di provider e criteri di verifica.
+
 - `IAIProvider` indipendente da UI e vendor.
 - **Locale:** adapter verso Ollama e/o llama.cpp (scelta da validare).
 - **API:** OpenAI, Anthropic ed endpoint compatibili, senza obbligo di provider specifico.

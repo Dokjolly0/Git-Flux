@@ -45,6 +45,8 @@ namespace gf::desktop::services
         /// Security helpers exposed for unit testing.
         [[nodiscard]] static bool isAllowedDownloadUrl(const QUrl& url);
         [[nodiscard]] static bool isSafeArchiveMemberName(std::string_view memberName) noexcept;
+        /// The system tar (System32\tar.exe on Windows, which also reads .zip), else tar from PATH; empty if none.
+        [[nodiscard]] static std::filesystem::path findSystemTar(const plugins::ports::IExternalProcessRunner& runner);
         [[nodiscard]] static std::expected<std::string, plugins::bo::PluginError>
         computeFileSha256Hex(const std::filesystem::path& filePath);
         [[nodiscard]] static std::vector<std::string> buildTarListArguments(

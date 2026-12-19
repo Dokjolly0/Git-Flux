@@ -236,8 +236,40 @@ namespace gf::settings::bl
                 settings.tabNumberDelayMs = bo::clampTabNumberDelayMs(ms);
             }
         }
+        if (const auto* v = find(values, keys::kAiEnabled))
+        {
+            settings.ai.enabled = parseBool(*v, settings.ai.enabled);
+        }
+        if (const auto* v = find(values, keys::kAiDefaultRepositoryMode))
+        {
+            settings.ai.defaultRepositoryMode =
+                ai::bo::parseRepositoryMode(*v).value_or(settings.ai.defaultRepositoryMode);
+        }
+        if (const auto* v = find(values, keys::kAiUnconfirmedDestination)) settings.ai.unconfirmedDestination = *v;
+        if (const auto* v = find(values, keys::kAiProviderKind)) settings.aiProvider.kind = ai::bo::providerKindFromId(*v);
+        if (const auto* v = find(values, keys::kAiProviderBaseUrl)) settings.aiProvider.baseUrl = *v;
+        if (const auto* v = find(values, keys::kAiProviderModel)) settings.aiProvider.model = *v;
+        if (const auto* v = find(values, keys::kAiProviderKey)) settings.aiProvider.encryptedKey = *v;
+        if (const auto* v = find(values, keys::kAiProviderKeyDestination)) settings.aiProvider.keyDestination = *v;
+        if (const auto* v = find(values, keys::kAiLocalWorkerPath)) settings.aiLocal.workerPath = *v;
+        if (const auto* v = find(values, keys::kAiLocalModel)) settings.aiLocal.modelId = *v;
+        if (const auto* v = find(values, keys::kAiLocalGpu))
+        {
+            // An unknown value (a later version's) reads as the default
+            if (*v == "off") settings.aiLocal.gpu = ai::bo::LocalGpuMode::Off;
+            else if (*v == "on") settings.aiLocal.gpu = ai::bo::LocalGpuMode::On;
+        }
         for (const auto& [key, value] : values)
         {
+            if (key.starts_with(keys::kAiRepositoryModePrefix))
+            {
+                const std::string_view id = std::string_view(key).substr(keys::kAiRepositoryModePrefix.size());
+                const auto mode = ai::bo::parseRepositoryMode(value);
+                if (isValidShortcutId(id) && mode)
+                {
+                    settings.ai.repositoryModes.emplace(std::string(id), *mode);
+                }
+            }
             if (key.starts_with(keys::kShortcutPrefix))
             {
                 const std::string_view id = std::string_view(key).substr(keys::kShortcutPrefix.size());
@@ -514,6 +546,58 @@ namespace gf::settings::bl
         return {};
     }
 
+    namespace
+    {
+        [[nodiscard]] SettingsServiceError invalidRepositoryId(const std::string_view id)
+        {
+            return SettingsServiceError{
+                .kind = SettingsServiceError::Kind::InvalidRepositoryId,
+                .message = "Invalid repository id: " + std::string(id)
+            };
+        }
+
+        [[nodiscard]] std::string aiRepositoryModeKey(const std::string_view id)
+        {
+            return std::string(keys::kAiRepositoryModePrefix) + std::string(id);
+        }
+    } // namespace
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiEnabled(const bool enabled) const
+    {
+        return put(keys::kAiEnabled, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiDefaultRepositoryMode(const ai::bo::AiRepositoryMode mode) const
+    {
+        return put(keys::kAiDefaultRepositoryMode, ai::bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiRepositoryMode(const std::string_view repositoryId, const ai::bo::AiRepositoryMode mode) const
+    {
+        // Repository ids ("repo_<hex>_<hex>") use the same characters as the shortcut ids
+        if (!isValidShortcutId(repositoryId))
+        {
+            return std::unexpected(invalidRepositoryId(repositoryId));
+        }
+        return put(aiRepositoryModeKey(repositoryId), ai::bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::removeAiRepositoryMode(const std::string_view repositoryId) const
+    {
+        if (!isValidShortcutId(repositoryId))
+        {
+            return std::unexpected(invalidRepositoryId(repositoryId));
+        }
+        if (const auto res = store_.remove(aiRepositoryModeKey(repositoryId)); !res)
+        {
+            return std::unexpected(toServiceError(res.error()));
+        }
+        return {};
+    }
+
     std::expected<bool, SettingsServiceError> SettingsService::isLegacyImportDone() const
     {
         const auto value = store_.get(keys::kLegacyImportDone);
@@ -522,6 +606,84 @@ namespace gf::settings::bl
             return std::unexpected(toServiceError(value.error()));
         }
         return value->has_value() && parseBool(**value, false);
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiProviderEndpoint(const std::string_view baseUrl, const std::string_view model,
+                                           const ai::bo::ProviderKind kind) const
+    {
+        const auto destination = store_.get(keys::kAiProviderKeyDestination);
+        if (!destination) return std::unexpected(toServiceError(destination.error()));
+        const std::array<ports::SettingEntry, 3> entries{
+            ports::SettingEntry{std::string(keys::kAiProviderKind), std::string(ai::bo::providerKindId(kind))},
+            ports::SettingEntry{std::string(keys::kAiProviderBaseUrl), std::string(baseUrl)},
+            ports::SettingEntry{std::string(keys::kAiProviderModel), std::string(model)}};
+        if (const auto res = store_.setMany(entries); !res) return std::unexpected(toServiceError(res.error()));
+        // The key belongs to the URL it was entered for: never hand it to another one
+        if (destination->has_value() && **destination != baseUrl) return removeAiProviderKey();
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAiProviderKey(const std::string_view encryptedKey, const std::string_view destination) const
+    {
+        const std::array<ports::SettingEntry, 2> entries{
+            ports::SettingEntry{std::string(keys::kAiProviderKey), std::string(encryptedKey)},
+            ports::SettingEntry{std::string(keys::kAiProviderKeyDestination), std::string(destination)}};
+        if (const auto res = store_.setMany(entries); !res) return std::unexpected(toServiceError(res.error()));
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::removeAiProviderKey() const
+    {
+        for (const auto key : {keys::kAiProviderKey, keys::kAiProviderKeyDestination})
+        {
+            if (const auto res = store_.remove(key); !res) return std::unexpected(toServiceError(res.error()));
+        }
+        return {};
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalWorkerPath(const std::string_view workerPath) const
+    {
+        if (workerPath.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiLocalWorkerPath); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalWorkerPath, workerPath);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiUnconfirmedDestination(const std::string_view destination) const
+    {
+        if (destination.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiUnconfirmedDestination); !res)
+            {
+                return std::unexpected(toServiceError(res.error()));
+            }
+            return {};
+        }
+        return put(keys::kAiUnconfirmedDestination, destination);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalModel(const std::string_view modelId) const
+    {
+        if (modelId.empty())
+        {
+            if (const auto res = store_.remove(keys::kAiLocalModel); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalModel, modelId);
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAiLocalGpu(const ai::bo::LocalGpuMode mode) const
+    {
+        if (mode == ai::bo::LocalGpuMode::Auto)
+        {
+            if (const auto res = store_.remove(keys::kAiLocalGpu); !res) return std::unexpected(toServiceError(res.error()));
+            return {};
+        }
+        return put(keys::kAiLocalGpu, ai::bo::gpuModeId(mode));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::markLegacyImportDone() const

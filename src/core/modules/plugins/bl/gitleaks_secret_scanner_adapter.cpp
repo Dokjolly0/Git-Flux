@@ -20,6 +20,20 @@ namespace gf::plugins::bl
         constexpr int kMinTimeoutSeconds = 30;
         constexpr int kMaxTimeoutSeconds = 1800;
 
+        [[nodiscard]] bool isHexId(const std::string_view id) noexcept
+        {
+            return id.size() >= 4 && id.size() <= 64
+                && std::ranges::all_of(id, [](const char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; });
+        }
+
+        /// "<base>..<head>" or "-1 <commit>", ids only: gitleaks hands the text to `git log`, split at spaces.
+        [[nodiscard]] bool isRevisionSpan(const std::string_view text) noexcept
+        {
+            if (text.starts_with("-1 ")) return isHexId(text.substr(3));
+            const auto dots = text.find("..");
+            return dots != std::string_view::npos && isHexId(text.substr(0, dots)) && isHexId(text.substr(dots + 2));
+        }
+
         [[nodiscard]] bo::PluginError mapProcessError(const ports::ExternalProcessError& err)
         {
             switch (err.kind)
@@ -324,7 +338,17 @@ namespace gf::plugins::bl
             break;
         case bo::SecretScanScope::GitHistory:
             args.emplace_back("git");
-            if (options.historyCommitLimit > 0)
+            if (!options.revisions.empty())
+            {
+                if (!isRevisionSpan(options.revisions))
+                {
+                    return std::unexpected(bo::PluginError{.code = bo::PluginErrorCode::InvalidArgument,
+                                                           .message = "Invalid revisions to scan."});
+                }
+                args.emplace_back("--log-opts");
+                args.push_back(options.revisions);
+            }
+            else if (options.historyCommitLimit > 0)
             {
                 args.emplace_back("--log-opts");
                 args.push_back("-n " + std::to_string(options.historyCommitLimit));

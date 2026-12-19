@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/modules/ai/bo/ai_preferences.hpp"
+#include "core/modules/ai/bo/ai_provider.hpp"
+#include "core/modules/ai/bo/local_engine.hpp"
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
 #include "core/modules/settings/bo/diff_view_mode.hpp"
@@ -85,6 +88,13 @@ namespace gf::settings::bo
 
         // Integrated terminal
         TerminalSettings terminal{};
+
+        // AI assistance: global switch and per-repository modes
+        ai::bo::AiPreferences ai{};
+        // AI provider: endpoint, model and encrypted key
+        ai::bo::AiProviderSettings aiProvider{};
+        // Managed local engine: custom worker path and chosen model
+        ai::bo::LocalEngineSettings aiLocal{};
 
         // Keyboard shortcuts: command id -> customized keys, in the desktop catalog's own text format (opaque
         // to the core). Commands at their default keys are absent; an empty value means "no key".

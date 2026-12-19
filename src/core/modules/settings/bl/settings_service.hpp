@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/modules/ai/bo/ai_repository_mode.hpp"
 #include "core/modules/layouts/bo/diff_profile.hpp"
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
@@ -23,6 +24,7 @@ namespace gf::settings::bl
         {
             LastVisibleHomeColumn, // at least one Home column must stay visible
             InvalidShortcutId,     // not a catalog-style id ("tabs.closeAll")
+            InvalidRepositoryId,   // empty or with characters other than letters, digits, '.', '_' or '-'
             StorageError
         };
 
@@ -92,6 +94,38 @@ namespace gf::settings::bl
         replaceShortcutOverrides(const std::map<std::string, std::string>& overrides) const;
 
         [[nodiscard]] static bool isValidShortcutId(std::string_view id) noexcept;
+
+        /// AI global switch (AppSettings::ai). Off by default.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiEnabled(bool enabled) const;
+        /// Mode of every repository without an exception.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiDefaultRepositoryMode(ai::bo::AiRepositoryMode mode) const;
+        /// Exception for one repository (InvalidRepositoryId for an id that is not a stored repository id).
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiRepositoryMode(std::string_view repositoryId, ai::bo::AiRepositoryMode mode) const;
+        /// Back to the default mode; a repository without exception is not an error.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        removeAiRepositoryMode(std::string_view repositoryId) const;
+        /// The destination approved for "Send without confirmation"; empty removes it.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiUnconfirmedDestination(std::string_view destination) const;
+
+        /// Stores provider kind, base URL and model as given (validation is EndpointPolicy's, at use). A key saved
+        /// for another base URL is removed right after.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiProviderEndpoint(std::string_view baseUrl, std::string_view model,
+                              ai::bo::ProviderKind kind = ai::bo::ProviderKind::OpenAiCompatible) const;
+        /// Stores the encrypted key (CryptoVault output, encoded) for `destination`, the current base URL.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setAiProviderKey(std::string_view encryptedKey, std::string_view destination) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> removeAiProviderKey() const;
+
+        /// Managed local engine: an empty worker path means the managed worker, an empty model id the
+        /// recommended model. Stored as given; the desktop checks the path when it is chosen and at every use.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalWorkerPath(std::string_view workerPath) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalModel(std::string_view modelId) const;
+        /// GPU use of the local engine (task 7.9); Auto removes the key.
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAiLocalGpu(ai::bo::LocalGpuMode mode) const;
 
         /// Internal flag used by the one-shot QSettings import.
         [[nodiscard]] std::expected<bool, SettingsServiceError> isLegacyImportDone() const;
