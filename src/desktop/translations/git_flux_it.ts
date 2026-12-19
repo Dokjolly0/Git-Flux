@@ -13230,12 +13230,78 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+171"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+29"/>
+        <source>Preparing the context…</source>
+        <translation>Preparazione del contesto…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Starting the local engine…</source>
+        <translation>Avvio del motore locale…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reading the changes… %1%</source>
+        <translation>Lettura delle modifiche… %1%</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Writing the message…</source>
+        <translation>Scrittura del messaggio…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for %1…</source>
+        <translation>In attesa di %1…</translation>
+    </message>
+    <message>
+        <location line="+196"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+0"/>
+        <source>Generating the commit message…</source>
+        <translation>Generazione del messaggio…</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Generate commit message</source>
+        <translation>Genera messaggio di commit</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <location line="+1"/>
+        <source>AI actions</source>
+        <translation>Azioni AI</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Generate message</source>
+        <translation>Genera messaggio</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Preview context…</source>
+        <translation>Anteprima del contesto…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Check draft…</source>
+        <translation>Controlla la bozza…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Assess split…</source>
+        <translation>Valuta la divisione…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Cancel generation</source>
+        <translation>Annulla generazione</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Detailed description (optional)...</source>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
@@ -13255,17 +13321,17 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Scarta</translation>
     </message>
     <message>
-        <location line="+18"/>
-        <source>Preview AI context</source>
-        <translation>Anteprima del contesto AI</translation>
+        <location line="+13"/>
+        <source>Generation failed: %1</source>
+        <translation>La generazione non è riuscita: %1</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Shows what an AI commit message would be based on. Nothing is sent.</source>
-        <translation>Mostra su cosa si baserebbe un messaggio di commit generato con AI. Non viene inviato nulla.</translation>
+        <location line="+7"/>
+        <source>Open preview</source>
+        <translation>Apri anteprima</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+31"/>
         <source>Create commit (%1 staged files)</source>
         <translation>Crea commit (%1 file in staging)</translation>
     </message>
@@ -13564,13 +13630,13 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
     </message>
     <message>
-        <location line="+89"/>
+        <location line="+104"/>
         <location line="+96"/>
         <source>AI assistance is turned off for this repository.</source>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+365"/>
+        <location line="+408"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -14365,7 +14431,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>Compatibile OpenAI</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+108"/>
         <source>This model id cannot be used: only letters, digits, &apos;.&apos;, &apos;_&apos; and &apos;-&apos; are accepted.</source>
         <translation>Questo id del modello non è utilizzabile: sono ammessi solo lettere, cifre, &apos;.&apos;, &apos;_&apos; e &apos;-&apos;.</translation>
     </message>

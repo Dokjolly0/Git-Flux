@@ -224,7 +224,7 @@ TEST_CASE("AI preview reports an empty staging and conflicts in words", "[viewmo
     CHECK(vm.errorMessage().isEmpty());
 }
 
-TEST_CASE("The AI preview button exists only while AI is available for the repository", "[qml][ai]")
+TEST_CASE("Commit AI controls follow repository availability and staging", "[qml][ai]")
 {
     gf::tests::ensureQtApp();
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -237,7 +237,7 @@ TEST_CASE("The AI preview button exists only while AI is available for the repos
 import QtQuick.Window
 import "%1" as V
 Window { width: 400; height: 300; visible: true
-    QtObject { id: fakeTree; property int stagedCount: 2 }
+    QtObject { id: fakeTree; objectName: "tree"; property int stagedCount: 2 }
     QtObject { id: fakeSession; property string activeRepoPath: "/repo"; property string activeRepoId: "r1"; property var workingTree: fakeTree }
     QtObject {
         id: fakeAi; objectName: "ai"
@@ -253,18 +253,29 @@ Window { width: 400; height: 300; visible: true
     std::unique_ptr<QObject> window(component.create());
     REQUIRE(window != nullptr);
     auto* ai = window->findChild<QObject*>(QStringLiteral("ai"));
-    auto* button = window->findChild<QQuickItem*>(QStringLiteral("aiPreviewButton"));
+    auto* button = window->findChild<QQuickItem*>(QStringLiteral("aiGenerateButton"));
+    auto* menuButton = window->findChild<QQuickItem*>(QStringLiteral("aiGenerateMenuButton"));
+    auto* tree = window->findChild<QObject*>(QStringLiteral("tree"));
     REQUIRE(ai != nullptr);
+    REQUIRE(menuButton != nullptr);
+    REQUIRE(tree != nullptr);
     REQUIRE(button != nullptr);
     CHECK_FALSE(button->isVisible());
+    CHECK_FALSE(menuButton->isVisible());
 
     ai->setProperty("aiEnabled", true);
     CHECK(button->isVisible());
     CHECK(button->isEnabled());
+    CHECK(menuButton->isVisible());
+    CHECK(menuButton->isEnabled());
+    tree->setProperty("stagedCount", 0);
+    CHECK_FALSE(button->isEnabled());
+    CHECK_FALSE(menuButton->isEnabled());
 
     ai->setProperty("blocked", QStringLiteral("r1")); // the repository is now Disabled
     QMetaObject::invokeMethod(ai, "availabilityChanged");
     CHECK_FALSE(button->isVisible());
+    CHECK_FALSE(menuButton->isVisible());
 }
 
 TEST_CASE("The AI preview dialog opens inside the window wherever its owner sits", "[qml][ai]")

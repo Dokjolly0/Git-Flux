@@ -933,6 +933,106 @@ TEST_CASE("Quick generation prefers the local model over an approved provider", 
     CHECK(preview.isEmpty());
 }
 
+TEST_CASE("The commit AI button generates, protects edits and opens the confirmation preview", "[qml][ai][quick]")
+{
+    LocalRig rig;
+    AiEvidencePreviewViewModel vm(*rig.send.git, rig.send.settings, nullptr, &rig.send.transport, &rig.send.vault);
+    const bool local = GENERATE(true, false);
+    if (local)
+    {
+        REQUIRE(rig.send.settings.setAiLocalWorkerPath(gf::desktop::pathToQString(rig.worker)).isEmpty());
+        rig.installModel();
+        rig.engine.refresh();
+        vm.setLocalEngine(&rig.engine, &rig.runner);
+    }
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    const auto views = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "src" / "desktop" / "ui"
+        / "qml" / "views";
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(views.generic_string())).toString();
+    component.setData(QStringLiteral(R"(import QtQuick
+import QtQuick.Window
+import "%1" as V
+Window {
+    id: win
+    required property QtObject backend
+    required property string repoPath
+    width: 750; height: 600; visible: true
+    QtObject { id: tree; property int stagedCount: 1 }
+    QtObject {
+        id: session
+        property string activeRepoPath: win.repoPath
+        property string activeRepoId: "repo"
+        property var workingTree: tree
+    }
+    V.WipCommitBox {
+        width: 280; height: implicitHeight
+        sessionVm: session
+        aiEvidenceVm: win.backend
+        totalFilesCount: 1
+    }
+})").arg(url).toUtf8(), QUrl());
+    std::unique_ptr<QObject> window(component.createWithInitialProperties({
+        {QStringLiteral("backend"), QVariant::fromValue(static_cast<QObject*>(&vm))},
+        {QStringLiteral("repoPath"), rig.send.path()}
+    }));
+    INFO(component.errorString().toStdString());
+    REQUIRE(window != nullptr);
+    auto* quickWindow = qobject_cast<QQuickWindow*>(window.get());
+    REQUIRE(quickWindow != nullptr);
+    auto* button = window->findChild<QQuickItem*>(QStringLiteral("aiGenerateButton"));
+    auto* summary = window->findChild<QQuickItem*>(QStringLiteral("wipSummaryField"));
+    auto* body = window->findChild<QQuickItem*>(QStringLiteral("wipDescriptionField"));
+    auto* pending = window->findChild<QQuickItem*>(QStringLiteral("aiPendingProposal"));
+    auto* commit = window->findChild<QQuickItem*>(QStringLiteral("wipCommitButton"));
+    REQUIRE(button != nullptr);
+    REQUIRE(summary != nullptr);
+    REQUIRE(body != nullptr);
+    REQUIRE(commit != nullptr);
+    REQUIRE(pending != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return button->width() > 0 && button->mapToScene(QPointF()).x() > 200; }));
+    const auto click = [&] {
+        QTest::mouseClick(quickWindow, Qt::LeftButton, Qt::NoModifier,
+                         button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+    };
+
+    click();
+    if (!local)
+    {
+        REQUIRE(QTest::qWaitFor([&] {
+            auto* popup = window->findChild<QObject*>(QStringLiteral("aiEvidencePreviewModal"));
+            return popup && popup->property("opened").toBool();
+        }, 5000));
+        CHECK(vm.hasPack());
+        CHECK_FALSE(vm.detached());
+        CHECK(vm.sendPhase().isEmpty());
+        CHECK(rig.send.server.requests.isEmpty());
+        return;
+    }
+    REQUIRE(QTest::qWaitFor([&] { return rig.runner.calls == 1 && vm.busyRepositoryPath().isEmpty(); }, 5000));
+    CHECK(summary->property("text").toString() == QStringLiteral("feat(app): return the answer"));
+    CHECK(body->property("text").toString() == QStringLiteral("Return 42 from main."));
+    CHECK_FALSE(pending->isVisible());
+
+    rig.runner.block = true;
+    click();
+    REQUIRE(QTest::qWaitFor([&] { return vm.localStage() == QStringLiteral("reading"); }, 5000));
+    CHECK_FALSE(button->isEnabled());
+    CHECK(commit->isEnabled());
+    CHECK(summary->property("placeholderText").toString() == QStringLiteral("Generating the commit message…"));
+    auto* icon = button->property("contentItem").value<QQuickItem*>();
+    REQUIRE(icon != nullptr);
+    REQUIRE(QTest::qWaitFor([icon] { return icon->rotation() > 0; }));
+    body->setProperty("text", QStringLiteral("I wrote this while waiting."));
+    rig.runner.block = false;
+    REQUIRE(QTest::qWaitFor([&] { return pending->isVisible(); }, 5000));
+    CHECK(body->property("text").toString() == QStringLiteral("I wrote this while waiting."));
+    CHECK(button->isEnabled());
+    CHECK(icon->rotation() == 0);
+}
+
 TEST_CASE("Local engine settings: a custom worker must be an absolute executable file", "[viewmodel][ai][local]")
 {
     LocalRig rig;
