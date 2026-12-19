@@ -1,5 +1,7 @@
 #include "core/modules/ai/bl/commit_style_service.hpp"
 
+#include "core/modules/ai/bl/evidence_path_policy.hpp"
+
 #include "core/shared/string_utils.hpp"
 
 #include <algorithm>
@@ -226,6 +228,20 @@ namespace gf::ai::bl
             profile.medianSubjectLength = lengths[lengths.size() / 2];
         }
         profile.language = language(window);
+
+        // A change made only of CI files is "ci", whatever the models think (task 7.9: none of three chose it)
+        std::string_view implied;
+        for (const auto& path : changedPaths)
+        {
+            const std::string_view type = EvidencePathPolicy::impliedType(path);
+            if (type.empty() || (!implied.empty() && type != implied))
+            {
+                implied = {};
+                break;
+            }
+            implied = type;
+        }
+        if (!implied.empty() && types.contains(std::string(implied))) profile.pathType = std::string(implied);
         return profile;
     }
 

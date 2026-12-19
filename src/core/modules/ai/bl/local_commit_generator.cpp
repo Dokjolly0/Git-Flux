@@ -1,3 +1,4 @@
+#include "core/modules/ai/bl/local_message_repair.hpp"
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 
 #include "core/modules/ai/bl/ai_access_policy.hpp"
@@ -119,7 +120,7 @@ namespace gf::ai::bl
             auto text = runRequest(input, *single, onProgress, stop);
             if (!text) return std::unexpected(text.error());
             // The body as the digest's: lines cut by the grammar joined, then wrapped at 72 between words
-            return CommitProposalParser::parse(CommitDigest::reflowBody(*text, LocalEngineProtocol::kBodyLineChars));
+            return CommitProposalParser::parse(CommitDigest::reflowBody(LocalMessageRepair::repair(*text, LocalEngineProtocol::subjectChars(input.style)), LocalEngineProtocol::kBodyLineChars));
         }
 
         std::vector<std::vector<std::string>> summaries;
@@ -166,7 +167,7 @@ namespace gf::ai::bl
         request.contextLimit = input.context ? input.context->limitWith(1024) : input.model.contextTokens + 1024;
         auto text = runRequest(input, std::move(request), onProgress, stop);
         if (!text) return std::unexpected(text.error());
-        return CommitProposalParser::parse(CommitDigest::reflowBody(*text, CommitDigest::kMessageLineChars));
+        return CommitProposalParser::parse(CommitDigest::reflowBody(LocalMessageRepair::repair(*text, LocalEngineProtocol::subjectChars(input.style)), CommitDigest::kMessageLineChars));
     }
 
     std::expected<bo::DraftReview, bo::ProviderError> LocalCommitGenerator::review(const LocalGenerationInput& input,

@@ -56,11 +56,20 @@ namespace gf::ai::bl
         /// "numberin" at 200. Qwen3 4B writes a paragraph per line, measured up to 467 characters and 106 tokens on
         /// 9 commits. GitFlux wraps the body at 72 afterwards (CommitDigest::reflowBody).
         static constexpr std::size_t kBodyLineChars = 600;
+        /// One character of a local message (task 7.9): printable ASCII, Latin letters with accents, typographic dashes,
+        /// quotes and the ellipsis. GitFlux writes English or Italian.
+        static constexpr std::string_view kLatinChar = "[\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]";
+        /// The first character of a body line: kLatinChar without space and " # + - / < > @ ` |, which open diff lines,
+        /// paths, tags and headings.
+        static constexpr std::string_view kLineStartChar =
+            "[\\x21\\x24-\\x2A\\x2C\\x2E\\x30-\\x3B\\x3D\\x3F\\x41-\\x5F\\x61-\\x7B\\x7D\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]";
 
         /// GBNF that bounds every answer: a subject line, then optionally a blank line and at most 13 body lines
         /// of kBodyLineChars, so the model always stops (free text copied the diff or repeated lines until the
         /// token limit in 3 of 21 cases, task 7.5a). For a Conventional Commits history the subject starts with
         /// one of the repository's types and fits in 72 characters with its "type(scope): " prefix.
         [[nodiscard]] static std::string commitGrammar(const bo::CommitStyleProfile& style);
+        /// Characters of subject text the grammar allows after "type(scope): " (or the whole subject).
+        [[nodiscard]] static std::size_t subjectChars(const bo::CommitStyleProfile& style);
     };
 } // namespace gf::ai::bl

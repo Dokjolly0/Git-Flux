@@ -80,4 +80,49 @@ namespace gf::ai::bl
         if (file.oldPath.empty()) return current;
         return std::max(current, classify(file.oldPath)); // Excluded > MetadataOnly > Evidence
     }
+
+    bool EvidencePathPolicy::isProse(const std::string_view path)
+    {
+        const std::string lower = lowered(path);
+        const std::string_view name = std::string_view(lower).substr(lower.rfind('/') + 1);
+        if (name == "cmakelists.txt" || name.starts_with("requirements")) return false;
+        return endsWithAny(name, std::array<std::string_view, 5>{".md", ".markdown", ".rst", ".adoc", ".txt"});
+    }
+
+    std::string_view EvidencePathPolicy::impliedType(const std::string_view path)
+    {
+        const std::string lower = lowered(path);
+        const std::string_view p = lower;
+        const std::string_view name = p.substr(p.rfind('/') + 1);
+        const std::string folder = "/" + std::string(p.substr(0, p.size() - name.size()));
+
+        constexpr std::array<std::string_view, 7> kCiFolders{"/.github/workflows/", "/.github/actions/", "/.gitlab/", "/.circleci/",
+                                                             "/.buildkite/", "/.woodpecker/", "/.azure-pipelines/"};
+        constexpr std::array<std::string_view, 6> kCiFiles{".gitlab-ci.yml", "jenkinsfile", ".travis.yml", "azure-pipelines.yml",
+                                                           "appveyor.yml", ".woodpecker.yml"};
+        if (std::ranges::any_of(kCiFolders, [&folder](const std::string_view f) { return folder.starts_with(f); })
+            || (folder == "/" && std::ranges::find(kCiFiles, name) != kCiFiles.end()))
+        {
+            return "ci";
+        }
+        if (isProse(path)) return "docs";
+
+        constexpr std::array<std::string_view, 4> kTestFolders{"/tests/", "/test/", "/__tests__/", "/spec/"};
+        if (std::ranges::any_of(kTestFolders, [&folder](const std::string_view f) { return folder.find(f) != std::string::npos; })
+            || name.starts_with("test_") || name.find("_test.") != std::string_view::npos
+            || name.find(".test.") != std::string_view::npos || name.find(".spec.") != std::string_view::npos)
+        {
+            return "test";
+        }
+
+        constexpr std::array<std::string_view, 12> kBuildFiles{"cmakelists.txt", "cmakepresets.json", "meson.build", "meson_options.txt",
+                                                               "makefile", "gnumakefile", "build.gradle", "build.gradle.kts",
+                                                               "settings.gradle", "pom.xml", "vcpkg.json", "conanfile.txt"};
+        if (std::ranges::find(kBuildFiles, name) != kBuildFiles.end() || name.ends_with(".cmake") || name.ends_with(".mk")
+            || name == "conanfile.py")
+        {
+            return "build";
+        }
+        return {};
+    }
 } // namespace gf::ai::bl

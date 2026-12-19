@@ -357,8 +357,8 @@ TEST_CASE("Local generation reads a large change in parts, one after the other, 
     const auto& last = runner.runs.back().request;
     CHECK(last.grammar == CommitDigest::messageGrammar(input.style));
     CHECK(last.grammar.find("[^\\n]") == std::string::npos);
-    CHECK(last.grammar.find("line ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]{0,600}") != std::string::npos);
-    CHECK(last.grammar.find("subject ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]{3,72}") != std::string::npos);
+    CHECK(last.grammar.find("char ::= [\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]\n") != std::string::npos);
+    CHECK(last.grammar.find("subject ::= char{3,72}") != std::string::npos);
     CHECK(last.contextLimit == input.model.contextTokens + 1024);
     CHECK(last.user.find("- Summary of part 1.") != std::string::npos);
     REQUIRE(seen.size() == parts + 1);
@@ -423,10 +423,13 @@ TEST_CASE("The message from the summaries: lines cut by the grammar are joined a
         start = end + 1;
     }
 
-    // A line shorter than the limit ends its paragraph; items keep their own lines, wrapped under their text
+    // The lines of a paragraph are one text (task 7.9: the 8B wraps near 80 columns and left "This includes" alone);
+    // items keep their own lines, wrapped under their text
     const std::string items = "fix: x\n\nShort line.\nNext sentence.\n- " + std::string(70, 'b') + " tail";
     const std::string flowed = CommitDigest::reflowBody(items, 120);
-    CHECK(flowed == "fix: x\n\nShort line.\nNext sentence.\n- " + std::string(70, 'b') + "\n  tail");
+    CHECK(flowed == "fix: x\n\nShort line. Next sentence.\n- " + std::string(70, 'b') + "\n  tail");
+    CHECK(CommitDigest::reflowBody("feat: x\n\nUpdate the version in the catalog. This includes\nnew URLs, sizes and hashes.\n\nAlso docs.", 600)
+          == "feat: x\n\nUpdate the version in the catalog. This includes new URLs, sizes and\nhashes.\n\nAlso docs.");
     // No body: unchanged
     CHECK(CommitDigest::reflowBody("fix: only a subject", 120) == "fix: only a subject");
 }

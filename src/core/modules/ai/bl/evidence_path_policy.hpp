@@ -21,5 +21,14 @@ namespace gf::ai::bl
     public:
         [[nodiscard]] static bo::EvidencePathKind classify(std::string_view path);
         [[nodiscard]] static bo::EvidencePathKind classify(const bo::ChangedFile& file);
+
+        /// Documentation in prose: Markdown, reStructuredText, AsciiDoc, plain text (not CMakeLists.txt or a
+        /// requirements file, which are build inputs).
+        [[nodiscard]] static bool isProse(std::string_view path);
+
+        /// The Conventional Commits type the path alone implies (task 7.9): "ci" for CI configuration
+        /// (.github/workflows, .gitlab-ci.yml, Jenkinsfile...), "docs" for prose, "test" for test files and folders,
+        /// "build" for build scripts (CMake, Meson, Make, Gradle, Maven, vcpkg, Conan); empty otherwise.
+        [[nodiscard]] static std::string_view impliedType(std::string_view path);
     };
 } // namespace gf::ai::bl

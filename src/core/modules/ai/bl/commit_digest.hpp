@@ -70,9 +70,9 @@ namespace gf::ai::bl
         /// Body line limit of messageGrammar, in characters: the same as the single pass.
         static constexpr std::size_t kMessageLineChars = LocalEngineProtocol::kBodyLineChars;
 
-        /// The answer's body joined where the grammar ended a line at `lineChars` characters, which can be in the
-        /// middle of a word, then wrapped at 72 between words (task 7.9). Lines starting with "- " stay items;
-        /// the subject is left as it is.
+        /// The answer's body with each paragraph's lines joined, then wrapped at 72 between words (task 7.9). A line
+        /// the grammar ended at `lineChars` characters may stop inside a word: it is joined without a space. Lines
+        /// starting with "- " stay items; the subject is left as it is.
         [[nodiscard]] static std::string reflowBody(std::string_view answer, std::size_t lineChars);
 
         /// The summary lines of a part's answer. A line naming a staged file that is not in the part is dropped:

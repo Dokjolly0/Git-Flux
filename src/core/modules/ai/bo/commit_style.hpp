@@ -29,6 +29,9 @@ namespace gf::ai::bo
         std::size_t medianSubjectLength = 0;
         /// "en", "it" or "" when the words do not tell.
         std::string language;
+        /// The type every changed path implies (EvidencePathPolicy::impliedType: ci, docs, test, build), when the
+        /// repository uses that type; empty otherwise (task 7.9). The local grammar then allows only this type.
+        std::string pathType;
 
         auto operator<=>(const CommitStyleProfile&) const = default;
     };

@@ -161,19 +161,52 @@ pianifica dalla «probe»: 26.624 token per l'1.7B, 11.776 per il 4B, 7.168 per 
 
 | | Contenuto corretto | Tipo corretto | Tempo per messaggio |
 |:--|:--|:--|:--|
-| 1.7B | 3 su 12 | 2 su 12 | 1–4 s |
-| 4B | 12 su 12 | 6 su 12 | 2–15 s |
-| 8B Q4 | 11 su 12 | 4 su 12 | 2–8 s |
+| 1.7B | 3 su 12 | 8 su 12 | 1–4 s |
+| 4B | 12 su 12 | 7 su 12 | 2–15 s |
+| 8B Q4 | 11 su 12 | 9 su 12 | 2–8 s |
 
+Difetti trovati:
 - **1.7B:** ricopia righe del diff o l'elenco dei file nel corpo, ripete il titolo in più varianti, e su
   `63f197b` passa al cinese. Con il pacchetto da 3.072 token i messaggi sono gli stessi: quei commit ci
   entravano già, quindi non dipende dal contesto più grande.
-- **4B:** i messaggi più completi. Il tipo varia: `fix` anche per funzioni nuove (`8eca344`, `76fc35e`), `ci` per
-  `1f482bb`.
-- **8B Q4:** titoli precisi e corpi brevi. Scrive `feat` per tutto tranne `86cac66`, anche per i due commit `ci`
-  e per la correzione `4f1ae13`.
+- **Tipo:** nessun modello sceglie `ci` per i due commit che toccano solo `.github/workflows`. Il 4B scrive
+  `fix` anche per funzioni nuove (`8eca344`, `76fc35e`); l'8B scrive `feat` per la correzione `4f1ae13`.
 - **Titolo che continua nel corpo.** Su `63f197b` l'8B arriva al limite del titolo e prosegue la frase nella
   prima riga del corpo («…to UI and» / «logic. The local…»); l'1.7B fa lo stesso su `3b5af01` e `8eca344`.
+- **Righe spezzate.** L'8B va a capo da solo verso 80 colonne; GitFlux riavvolgeva ogni riga a 72 da sola e
+  lasciava una o due parole su una riga («This includes»).
+
+## Correzioni dopo la prova sui 12 commit
+
+- **Tipo dai percorsi.** Se ogni file cambiato è configurazione della CI (`.github/workflows`, `.gitlab-ci.yml`,
+  `Jenkinsfile`…), documentazione, test o script di build, il tipo è `ci`, `docs`, `test` o `build`, purché la
+  storia del repository lo usi. Il prompt lo dice, e la grammatica locale ammette solo quel tipo.
+- **Grammatica del corpo.** Solo alfabeto latino, e una riga non può iniziare come una riga di diff, un percorso,
+  un tag o un titolo (`+`, `-` senza spazio, `/`, `<`, `>`, `@`, `#`, `` ` ``, `|`). `- ` apre ancora un elenco.
+- **Riparazione del messaggio** (`LocalMessageRepair`), prima del riavvolgimento:
+  - un titolo che finisce con una parola sospesa (*and*, *to*, *with*…) la perde, e il frammento che
+    completava la frase esce dal corpo;
+  - al limite della grammatica l'ultima parola, forse tagliata («FluxSegmentedCo»), esce dal titolo;
+  - un secondo prefisso esce dal titolo («ci: feat: update» diventa «ci: update»);
+  - la maiuscola dopo i due punti diventa minuscola, se la parola non è un nome («Add», non «GPU» o «Qwen3»);
+  - escono dal corpo i percorsi, i separatori `--`, le intestazioni `type(scope):`, le righe di codice, il
+    titolo ripetuto e le righe già scritte.
+- **Riavvolgimento.** Le righe di un paragrafo vengono unite prima di andare a capo a 72.
+
+Stessi 12 commit e stessi modelli, dopo le correzioni:
+
+| | Contenuto corretto | Tipo corretto |
+|:--|:--|:--|
+| 1.7B | 9 su 12 | 10 su 12 |
+| 4B | 12 su 12 | 9 su 12 |
+| 8B Q4 | 11 su 12 | 11 su 12 |
+
+Restano due difetti:
+- **1.7B:** su `2530411` e `29dcf33` il corpo è ancora un elenco di conteggi o di frammenti.
+- **`feat` o `fix`:** dipende dal significato del cambiamento. Il 4B sbaglia 3 volte, l'8B una (`4f1ae13`).
+
+La regola sull'ultima parola al limite costa una parola intera in un caso su 36: il 4B su `29dcf33` perde
+«details» («…with gpu memory»).
 
 ## Ripiego sul processore
 
@@ -189,7 +222,7 @@ Se la GPU rifiuta il modello o il contesto, il worker riprova sul processore nel
 
 - La memoria su GPU dell'8B Q8_0, oggi stimata: va misurata su una GPU da 12 GB o più (la RTX 4090).
 - Il tipo dei commit: l'8B scrive `feat` anche per le correzioni.
-- Il titolo che arriva al limite e continua nel corpo.
-- L'1.7B sulla GPU: ricopia il diff anche con il contesto piccolo; il consiglio lo propone solo senza GPU.
+- `feat` o `fix`: una domanda separata al modello, da misurare sulla GPU.
+- L'1.7B: corpi ancora deboli su due commit su 12; il consiglio lo propone solo senza GPU.
 - Lo scope suggerito dal profilo quando le cartelle sono condivise.
 - Una misura su una GPU AMD o Intel dedicata, e sul Mac con Metal. Qui c'era solo NVIDIA.

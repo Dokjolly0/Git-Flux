@@ -63,6 +63,24 @@ namespace gf::ai::bl
             return !type.empty() && type.size() <= 16
                 && std::ranges::all_of(type, [](const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
         }
+
+        [[nodiscard]] bool conventional(const bo::CommitStyleProfile& style)
+        {
+            return style.sampledCommits > 0 && style.conventionalCommits * 2 > style.sampledCommits;
+        }
+
+        /// The types the grammar allows: the one the paths imply, or the repository's (task 7.9).
+        [[nodiscard]] std::vector<std::string_view> grammarTypes(const bo::CommitStyleProfile& style)
+        {
+            if (!style.pathType.empty() && safeType(style.pathType)) return {style.pathType};
+            std::vector<std::string_view> types;
+            for (const auto& [type, weight] : style.types)
+            {
+                if (safeType(type) && types.size() < 12) types.push_back(type);
+            }
+            if (types.empty()) types = {"feat", "fix", "docs", "refactor", "test", "chore"};
+            return types;
+        }
     } // namespace
 
     std::string LocalEngineProtocol::encodeRequest(const LocalEngineRequest& request)
@@ -262,39 +280,42 @@ namespace gf::ai::bl
         return {};
     }
 
-    std::string LocalEngineProtocol::commitGrammar(const bo::CommitStyleProfile& style)
+    std::size_t LocalEngineProtocol::subjectChars(const bo::CommitStyleProfile& style)
     {
-        static const std::string kBody = std::format("body ::= line (\"\\n\" line){{0,12}}\n"
-                                                     "line ::= [^\\n]{{0,{}}}\n",
-                                                     kBodyLineChars);
-        if (style.sampledCommits == 0 || style.conventionalCommits * 2 <= style.sampledCommits)
-        {
-            return "root ::= subject (\"\\n\\n\" body)?\n"
-                   "subject ::= [^\\n]{3,72}\n"
-                   + std::string(kBody);
-        }
-        std::vector<std::string_view> types;
-        for (const auto& [type, weight] : style.types)
-        {
-            if (safeType(type) && types.size() < 12) types.push_back(type);
-        }
-        if (types.empty()) types = {"feat", "fix", "docs", "refactor", "test", "chore"};
-        std::size_t shortest = 72;
-        std::string alternatives;
-        for (const auto type : types)
-        {
-            shortest = std::min(shortest, type.size());
-            alternatives += (alternatives.empty() ? "\"" : " | \"") + std::string(type) + "\"";
-        }
+        if (!conventional(style)) return 72;
         // The grammar cannot tie the subject to the type and scope actually chosen. Bounding it for the longest
         // type and scope cut a 57-character "feat(ai): ..." header mid-word at 47, so the bound is the shortest
         // header ("type: "): a longer header is shown with a warning, never cut.
+        std::size_t shortest = 72;
+        for (const auto type : grammarTypes(style)) shortest = std::min(shortest, type.size());
+        return 72 - shortest - 2;
+    }
+
+    std::string LocalEngineProtocol::commitGrammar(const bo::CommitStyleProfile& style)
+    {
+        // Task 7.9: the 1.7B model copied diff lines ("-        <location") and file paths into the body, and once
+        // switched to Chinese. Latin script only (the messages are English or Italian), and a body line never starts
+        // like a diff line, a tag, a heading or a path: "- " opens a bullet only before a word.
+        static const std::string kBody = std::format("body ::= line (\"\\n\" line){{0,12}}\n"
+                                                     "line ::= ((\"- \" | \"\") first char{{0,{}}})?\n"
+                                                     "first ::= {}\n"
+                                                     "char ::= {}\n",
+                                                     kBodyLineChars - 1, kLineStartChar, kLatinChar);
+        if (!conventional(style))
+        {
+            return std::format("root ::= subject (\"\\n\\n\" body)?\n"
+                               "subject ::= char{{3,{}}}\n",
+                               subjectChars(style))
+                + std::string(kBody);
+        }
+        std::string alternatives;
+        for (const auto type : grammarTypes(style)) alternatives += (alternatives.empty() ? "\"" : " | \"") + std::string(type) + "\"";
         constexpr std::size_t kScope = 16;
-        const std::size_t subject = 72 - shortest - 2;
+        const std::size_t subject = subjectChars(style);
         return std::format("root ::= type scope? \": \" subject (\"\\n\\n\" body)?\n"
                            "type ::= {}\n"
                            "scope ::= \"(\" [a-z0-9_./,-]{{1,{}}} \")\"\n"
-                           "subject ::= [^\\n]{{3,{}}}\n",
+                           "subject ::= char{{3,{}}}\n",
                            alternatives, kScope, subject)
             + std::string(kBody);
     }

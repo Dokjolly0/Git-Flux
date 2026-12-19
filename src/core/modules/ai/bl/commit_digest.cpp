@@ -237,13 +237,7 @@ namespace gf::ai::bl
         // At most 6 body lines, as the prompt asks (task 7.9): with 13 the 4B model filled them and hit the token limit
         constexpr std::string_view kLines = "(\"\\n\" line){0,12}";
         if (const auto at = grammar.find(kLines); at != std::string::npos) grammar.replace(at, kLines.size(), "(\"\\n\" line){0,5}");
-        constexpr std::string_view kAny = "[^\\n]";
-        constexpr std::string_view kLatin = "[\\x20-\\x7E\\u00A0-\\u024F\\u2013\\u2014\\u2018\\u2019\\u201C\\u201D\\u2026]";
-        for (auto at = grammar.find(kAny); at != std::string::npos; at = grammar.find(kAny, at + kLatin.size()))
-        {
-            grammar.replace(at, kAny.size(), kLatin);
-        }
-        return grammar;
+        return grammar; // Latin script already (task 7.9)
     }
 
     std::string CommitDigest::reflowBody(const std::string_view answer, const std::size_t lineChars)
@@ -266,6 +260,7 @@ namespace gf::ai::bl
         // Paragraphs of the body: a line cut at the limit goes on in the next one
         std::vector<std::string> paragraphs;
         bool open = false;
+        bool previousCut = false; // the previous line ended at the limit
         for (auto it = std::next(blank); it != lines.end(); ++it)
         {
             std::string line = *it;
@@ -277,17 +272,21 @@ namespace gf::ai::bl
                 continue;
             }
             const bool cut = characters(*it) >= lineChars;
+            // Task 7.9: the 8B model wraps its own lines near 80 columns; each one wrapped again at 72 left a word
+            // or two alone ("This includes" / "new artifact URLs..."). Every line of a paragraph is joined; only a
+            // line cut at the limit is joined without a space inside a word.
             if (open && !line.starts_with("- "))
             {
                 std::string& last = paragraphs.back();
-                const bool midWord = !last.empty() && alnum(last.back()) && alnum(line.front());
+                const bool midWord = previousCut && !last.empty() && alnum(last.back()) && alnum(line.front());
                 last += (midWord || last.back() == ' ') ? line : " " + line;
             }
             else
             {
                 paragraphs.push_back(std::move(line));
             }
-            open = cut;
+            open = true;
+            previousCut = cut;
         }
         while (!paragraphs.empty() && paragraphs.back().empty()) paragraphs.pop_back();
 

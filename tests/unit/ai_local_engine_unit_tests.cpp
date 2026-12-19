@@ -4,10 +4,15 @@
 #include "core/modules/ai/bl/local_commit_generator.hpp"
 #include "core/modules/ai/bl/local_engine_catalog.hpp"
 #include "core/modules/ai/bl/local_engine_protocol.hpp"
+#include "core/modules/ai/bl/local_message_repair.hpp"
+#include "core/modules/ai/bl/evidence_path_policy.hpp"
+#include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/shared/utf8_path.hpp"
 #include "core/modules/ai/bl/provider_json.hpp"
 
 #include <filesystem>
+#include <format>
+#include <string_view>
 #include <memory>
 #include <fstream>
 #include <string>
@@ -135,10 +140,12 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
     style.sampledCommits = 10;
     style.conventionalCommits = 4;
     // Not a Conventional Commits history: free subject, still bounded
+    const std::string body = std::format("body ::= line (\"\\n\" line){{0,12}}\n"
+                                         "line ::= ((\"- \" | \"\") first char{{0,599}})?\n"
+                                         "first ::= {}\nchar ::= {}\n",
+                                         LocalEngineProtocol::kLineStartChar, LocalEngineProtocol::kLatinChar);
     CHECK(LocalEngineProtocol::commitGrammar(style) == "root ::= subject (\"\\n\\n\" body)?\n"
-                                                       "subject ::= [^\\n]{3,72}\n"
-                                                       "body ::= line (\"\\n\" line){0,12}\n"
-                                                       "line ::= [^\\n]{0,600}\n");
+                                                       "subject ::= char{3,72}\n" + body);
     CHECK(LocalEngineProtocol::commitGrammar(CommitStyleProfile{}).starts_with("root ::= subject "));
 
     style.conventionalCommits = 9;
@@ -146,15 +153,27 @@ TEST_CASE("The commit grammar always bounds the answer and follows the history",
     const std::string grammar = LocalEngineProtocol::commitGrammar(style);
     CHECK(grammar.find(R"(type ::= "feat" | "refactor" | "fix")") != std::string::npos); // unsafe types dropped
     // Bounded by the shortest header, "fix: ": 72 - 3 - 2 leaves 67 characters of subject
-    CHECK(grammar.find("subject ::= [^\\n]{3,67}") != std::string::npos);
+    CHECK(grammar.find("subject ::= char{3,67}") != std::string::npos);
     // The case that was cut mid-word at 47 characters: "feat(ai): " + 47 is a 57-character header
     style.types = {{"feat", 27}, {"ci", 7}, {"bench", 1}, {"build", 2}};
-    CHECK(LocalEngineProtocol::commitGrammar(style).find("subject ::= [^\\n]{3,68}") != std::string::npos);
+    CHECK(LocalEngineProtocol::commitGrammar(style).find("subject ::= char{3,68}") != std::string::npos);
     CHECK(grammar.find("scope ::= \"(\" [a-z0-9_./,-]{1,16} \")\"") != std::string::npos);
-    CHECK(grammar.ends_with("body ::= line (\"\\n\" line){0,12}\nline ::= [^\\n]{0,600}\n"));
+    CHECK(grammar.ends_with(body));
+
+    // The paths settle the type (task 7.9): only that one is allowed
+    style.pathType = "ci";
+    CHECK(LocalEngineProtocol::commitGrammar(style).find("type ::= \"ci\"\n") != std::string::npos);
+    style.pathType.clear();
 
     style.types.clear();
     CHECK(LocalEngineProtocol::commitGrammar(style).find("\"feat\" | \"fix\"") != std::string::npos);
+    // A body line never opens like a diff line, a path, a tag or a heading; a bullet opens with a word
+    constexpr std::string_view start = LocalEngineProtocol::kLineStartChar;
+    for (const char c : std::string_view(" +-/<>@#`|\""))
+    {
+        INFO(c);
+        CHECK(start.find(std::format("\\x{:02X}", static_cast<int>(c))) == std::string_view::npos);
+    }
 }
 
 // --- Task 7.5c: LocalCommitGenerator against a fake runner ------------------------------------------------
@@ -546,4 +565,72 @@ TEST_CASE("Local generation with a GPU plan: the larger context, the GPU only, a
     CHECK_FALSE(generator.probe(files.worker, LocalGpuMode::Off, {}).has_value());
     runner.next = std::unexpected(ProviderError{.kind = ProviderError::Kind::BadRequest, .httpStatus = 0, .detail = "local request"});
     CHECK_FALSE(generator.probe(files.worker, LocalGpuMode::Auto, {}).has_value()); // a v2 worker
+}
+
+// --- Task 7.9: what the grammar cannot prevent -----------------------------------------------------------
+
+TEST_CASE("Local message repair: a subject cut at its limit, and body lines that are no prose", "[unit][ai][local]")
+{
+    using gf::ai::bl::LocalMessageRepair;
+    // The 8B model on 63f197b: the sentence went on in the body
+    CHECK(LocalMessageRepair::repair("feat(ai): add GPU-based model suggestion and device info to UI and\n\n"
+                                     "logic. The local engine now suggests models.")
+          == "feat(ai): add GPU-based model suggestion and device info to UI\n\nThe local engine now suggests models.");
+    // The 1.7B on 3b5af01: the rest of the subject was the whole body
+    CHECK(LocalMessageRepair::repair("feat(ai): update llm-worker-v2 to llm-worker-v3 with new artifact URLs and\n\nversion change")
+          == "feat(ai): update llm-worker-v2 to llm-worker-v3 with new artifact URLs");
+    // A complete subject and a body that starts in lower case are left alone
+    CHECK(LocalMessageRepair::repair("fix(ui): keep the selection\n\nllm-worker answers first now.")
+          == "fix(ui): keep the selection\n\nllm-worker answers first now.");
+    // A cut subject with a body of its own keeps the body
+    CHECK(LocalMessageRepair::repair("feat: add a cache for\n\nThe server answers faster.") == "feat: add a cache\n\nThe server answers faster.");
+
+    // Paths, separators, headers, the subject again and repeated lines leave the body
+    CHECK(LocalMessageRepair::repair("feat(ai): add olderWorker\n\nsrc/desktop/services/local_engine_installer.cpp\n"
+                                     "--\nfeat(ai): add olderWorker\ndocs: update the plan\nAdd olderWorker\n"
+                                     "Keep the older worker until the update.\nKeep the older worker until the update.\n\n\nThe end.")
+          == "feat(ai): add olderWorker\n\nKeep the older worker until the update.\n\nThe end.");
+    // Bullets and prose with a slash stay
+    CHECK(LocalMessageRepair::repair("feat: x\n\n- read the input/output pair\n- write it") == "feat: x\n\n- read the input/output pair\n- write it");
+    CHECK(LocalMessageRepair::repair("feat: x\n\nsrc/a.cpp\n") == "feat: x");
+
+    // The 1.7B on 6df36f4, where the paths fixed "ci": its own header goes
+    CHECK(LocalMessageRepair::repair("ci: feat: update WORKER_VERSION to '3'") == "ci: update WORKER_VERSION to '3'");
+    // A word cut at the grammar's limit leaves the subject
+    const std::string cutAt = "feat(ai): added suggestedValue and suggestedText properties to FluxSegmentedCo";
+    CHECK(LocalMessageRepair::repair(cutAt, cutAt.size() - 10) == "feat(ai): added suggestedValue and suggestedText properties");
+    CHECK(LocalMessageRepair::repair(cutAt, 200) == cutAt);
+    // A capital after the header, unless the word is a name
+    CHECK(LocalMessageRepair::repair("feat(ai): Add GPU probe") == "feat(ai): add GPU probe");
+    CHECK(LocalMessageRepair::repair("feat(ai): GPU probe") == "feat(ai): GPU probe");
+    CHECK(LocalMessageRepair::repair("feat(ai): Qwen3 in the catalog") == "feat(ai): Qwen3 in the catalog");
+    CHECK(LocalMessageRepair::repair("Add a cache") == "Add a cache"); // no header: the history decides
+    // Headers with a space before the colon and lines of code leave the body
+    CHECK(LocalMessageRepair::repair("feat(ai): add x\n\nfeat(ai) : added y to z\nfield(out, \"gpu\", id);\nAdds the probe.")
+          == "feat(ai): add x\n\nAdds the probe.");
+}
+
+TEST_CASE("The changed paths imply a commit type, used only when the history uses it", "[unit][ai][local]")
+{
+    using gf::ai::bl::CommitStyleService;
+    using gf::ai::bl::EvidencePathPolicy;
+    CHECK(EvidencePathPolicy::impliedType(".github/workflows/llm-worker.yml") == "ci");
+    CHECK(EvidencePathPolicy::impliedType(".gitlab-ci.yml") == "ci");
+    CHECK(EvidencePathPolicy::impliedType("sub/.gitlab-ci.yml").empty()); // only at the root
+    CHECK(EvidencePathPolicy::impliedType("docs/plan.md") == "docs");
+    CHECK(EvidencePathPolicy::impliedType("tests/unit/a_tests.cpp") == "test");
+    CHECK(EvidencePathPolicy::impliedType("web/src/app.spec.ts") == "test");
+    CHECK(EvidencePathPolicy::impliedType("CMakeLists.txt") == "build");
+    CHECK(EvidencePathPolicy::impliedType("cmake/Qt.cmake") == "build");
+    CHECK(EvidencePathPolicy::impliedType("src/main.cpp").empty());
+    CHECK_FALSE(EvidencePathPolicy::isProse("CMakeLists.txt"));
+    CHECK_FALSE(EvidencePathPolicy::isProse("requirements-dev.txt"));
+    CHECK(EvidencePathPolicy::isProse("NOTES.TXT"));
+
+    std::vector<gf::ai::bl::StyleSample> window(10);
+    for (std::size_t i = 0; i < window.size(); ++i) window[i].subject = i < 8 ? "feat(ai): add x" : "ci: build y";
+    CHECK(CommitStyleService::compute(window, {".github/workflows/a.yml", ".github/workflows/b.yml"}).pathType == "ci");
+    CHECK(CommitStyleService::compute(window, {".github/workflows/a.yml", "src/main.cpp"}).pathType.empty());
+    CHECK(CommitStyleService::compute(window, {"docs/plan.md"}).pathType.empty()); // the history never wrote docs
+    CHECK(CommitStyleService::compute(window, {}).pathType.empty());
 }

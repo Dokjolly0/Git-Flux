@@ -9,7 +9,7 @@
 //                  [--model <id>] [--explain-answer <file>]
 //   gf_ai_evidence <repository> --range <branch> [--base <full ref>] [--model <id>] [--explain-answer <file>]
 //   gf_ai_evidence <repository> --request-for <commit> --digest plan|<answers file>
-//   gf_ai_evidence --parse < answer.txt
+//   gf_ai_evidence --parse [<subject characters>] < answer.txt
 //
 // Without --commit it reads the staged changes. --style-for prints the style profile the engine would use for
 // that commit: the window starts at its parent and the paths are the commit's own. --request-for prints the
@@ -24,11 +24,13 @@
 // upstream's local copy first), with the range itself; nothing is fetched.
 // --digest (task 7.8) prints the part requests of a digest ("plan"), or, given the parts' answers separated by
 // lines holding only \x1e, the summaries GitFlux keeps and the final request.
-// --parse cleans a model answer read from stdin with the application's CommitProposalParser.
+// --parse cleans a model answer read from stdin as the local engine does: LocalMessageRepair, the body reflowed
+// at 72 columns, then CommitProposalParser.
 
 #include "core/modules/ai/bl/commit_digest.hpp"
 #include "core/modules/ai/bl/commit_prompt.hpp"
 #include "core/modules/ai/bl/commit_proposal_parser.hpp"
+#include "core/modules/ai/bl/local_message_repair.hpp"
 #include "core/modules/ai/bl/commit_splitter.hpp"
 #include "core/modules/ai/bl/commit_style_service.hpp"
 #include "core/modules/ai/bl/draft_review.hpp"
@@ -42,6 +44,7 @@
 
 #include <array>
 #include <charconv>
+#include <cstring>
 #include <cstdint>
 #include <format>
 #include <fstream>
@@ -106,7 +109,11 @@ int main(int argc, char* argv[])
     if (std::string_view(argv[1]) == "--parse")
     {
         const std::string text((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());
-        const auto proposal = gf::ai::bl::CommitProposalParser::parse(text);
+        std::size_t subjectChars = 0; // --parse [<subject characters of the grammar>]
+        if (argc > 2) std::from_chars(argv[2], argv[2] + std::strlen(argv[2]), subjectChars);
+        // As the local engine's single pass: mended, reflowed at 72, parsed (task 7.9)
+        const auto proposal = gf::ai::bl::CommitProposalParser::parse(gf::ai::bl::CommitDigest::reflowBody(
+            gf::ai::bl::LocalMessageRepair::repair(text, subjectChars), gf::ai::bl::LocalEngineProtocol::kBodyLineChars));
         if (!proposal)
         {
             std::cout << "{\"error\": \"empty\"}\n";

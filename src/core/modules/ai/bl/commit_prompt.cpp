@@ -55,6 +55,15 @@ namespace gf::ai::bl
             s += " Pick the type from what the change does: feat for new behaviour, fix for existing behaviour that "
                  "was wrong (also a screen that showed the wrong thing), and refactor, docs, test or chore only when "
                  "the change is nothing else.";
+            if (!style.pathType.empty())
+            {
+                // Task 7.9: the paths settle it; no model chose "ci" for a workflow-only commit
+                s += std::format(" Every changed path is {}: the type is \"{}\".", style.pathType == "ci" ? "CI configuration"
+                                                                                  : style.pathType == "docs" ? "documentation"
+                                                                                  : style.pathType == "test" ? "a test"
+                                                                                                             : "a build script",
+                                 style.pathType);
+            }
             s += '\n';
             if (style.expectScope && !style.suggestedScope.empty() && style.scopeMatchesPaths)
             {
