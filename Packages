@@ -1,0 +1,18 @@
+Package: git-flux
+Version: 0.4.0
+Architecture: amd64
+Maintainer: GitFlux Team <support@gitflux.org>
+Installed-Size: 171284
+Depends: libc6 (>= 2.38), libcom-err2 (>= 1.43.9), libegl1, libfontconfig1 (>= 2.12.6), libfreetype6 (>= 2.9.1), libgcc-s1 (>= 4.3), libgl1, libglx0, libgpg-error0 (>= 1.27), libopengl0, libssl3t64 (>= 3.0.0), libstdc++6 (>= 13.1), libwayland-client0 (>= 1.20.0), libx11-6, libx11-xcb1 (>= 2:1.8.7), libxcb1 (>= 1.12), zlib1g (>= 1:1.2.3.4), libssl3t64 | libssl3, git
+Recommends: python3
+Filename: pool/main/git-flux_0.4.0_amd64.deb
+Size: 39251524
+MD5sum: 76e076d1826da310b7087a5a2f14cbb1
+SHA1: e9fb50defb66cc24a6416db50f5e5175ed6853a4
+SHA256: ce1f3c1f4446995152e5baddd124197ef2b3322b61b6d0955aa825866f0955e2
+Section: devel
+Priority: optional
+Homepage: https://github.com/Dokjolly0/Git-Flux
+Description: Git Flux — Modern local-first desktop Git client
+ A fast, local-first desktop Git client built with C++23 and Qt Quick. It ships its own Qt, so it does not depend on the distribution's Qt packages.
+
