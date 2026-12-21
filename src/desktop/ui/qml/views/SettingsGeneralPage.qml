@@ -5,8 +5,8 @@ import QtQuick.Layouts
 import "../themes"
 import GitFlux.Native
 
-// General area: interface language, what opens at startup and the default clone folder. (The tab number mode
-// lives with the tab shortcuts, in the Shortcuts area.)
+// General area: interface language, what opens at startup, the default clone folder and the AI switch. (The tab
+// number mode lives with the tab shortcuts, in the Shortcuts area.)
 ColumnLayout {
     id: page
 
@@ -87,6 +87,27 @@ ColumnLayout {
                 Layout.preferredHeight: 36
                 fontPixelSize: 12
                 onClicked: cloneFolderDialog.open()
+            }
+        }
+    }
+
+    // The only AI control shown while AI is off: everything else appears in its own area once enabled
+    SettingsSection {
+        Layout.fillWidth: true
+        title: qsTr("AI assistance")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Enable AI features")
+            description: qsTr("Adds the AI settings and, where useful, actions such as suggesting a commit message. "
+                + "Nothing runs until you ask, and no data is sent without your confirmation. "
+                + "While off, Git Flux does no AI work at all.")
+
+            FluxCheckBox {
+                objectName: "aiEnabledCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.aiEnabled : false
+                onToggled: if (page.settingsVm) page.settingsVm.aiEnabled = checked
             }
         }
     }

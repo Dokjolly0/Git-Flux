@@ -182,3 +182,98 @@ TEST_CASE("SettingsViewModel persists and clamps diffMaxLines", "[unit][settings
     SettingsViewModel reloaded(service);
     CHECK(reloaded.diffMaxLines() == gf::settings::bo::kMinDiffMaxLines);
 }
+
+TEST_CASE("SettingsViewModel turns AI on and off and keeps it off on storage failure", "[unit][settings][viewmodel][ai]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    QSignalSpy enabledSpy(&vm, &SettingsViewModel::aiEnabledChanged);
+
+    CHECK_FALSE(vm.aiEnabled());
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_a")).isEmpty());
+
+    vm.setAiEnabled(true);
+    CHECK(vm.aiEnabled());
+    CHECK(store.data.at("ai.enabled") == "true");
+    CHECK(enabledSpy.count() == 1);
+    vm.setAiEnabled(true);
+    CHECK(enabledSpy.count() == 1);
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_a")) == QStringLiteral("send_with_confirmation"));
+
+    vm.setAiEnabled(false);
+    CHECK_FALSE(vm.aiEnabled());
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_a")).isEmpty());
+
+    store.failing = true;
+    enabledSpy.clear();
+    vm.setAiEnabled(true);
+    CHECK_FALSE(vm.aiEnabled());
+    CHECK_FALSE(vm.lastError().isEmpty());
+    REQUIRE(enabledSpy.count() == 1); // resyncs the checkbox to the stored value
+    CHECK_FALSE(enabledSpy.at(0).at(0).toBool());
+}
+
+TEST_CASE("Quick AI generation is enabled by default and its preference is persisted", "[unit][settings][viewmodel][ai]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    CHECK(vm.aiQuickGenerate());
+
+    QSignalSpy changed(&vm, &SettingsViewModel::aiQuickGenerateChanged);
+    vm.setAiQuickGenerate(false);
+    CHECK_FALSE(vm.aiQuickGenerate());
+    CHECK(changed.count() == 1);
+    CHECK(store.data.at("ai.quick_generate") == "false");
+    SettingsViewModel reloaded(service);
+    CHECK_FALSE(reloaded.aiQuickGenerate());
+
+    store.failing = true;
+    vm.setAiQuickGenerate(true);
+    CHECK_FALSE(vm.aiQuickGenerate());
+    CHECK(changed.count() == 2);
+    store.failing = false;
+    vm.setAiQuickGenerate(true);
+    CHECK(service.loadAll()->aiQuickGenerate);
+}
+
+TEST_CASE("SettingsViewModel edits the AI default mode and repository exceptions", "[unit][settings][viewmodel][ai]")
+{
+    FakeSettingsStore store;
+    store.data["ai.enabled"] = "true";
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    QSignalSpy spy(&vm, &SettingsViewModel::aiPreferencesChanged);
+
+    CHECK(vm.aiDefaultRepositoryMode() == QStringLiteral("send_with_confirmation"));
+    CHECK(vm.aiRepositoryModes().isEmpty());
+
+    vm.setAiDefaultRepositoryMode(QStringLiteral("local_only"));
+    CHECK(vm.aiDefaultRepositoryMode() == QStringLiteral("local_only"));
+    vm.setAiDefaultRepositoryMode(QStringLiteral("cloud"));
+    CHECK(vm.aiDefaultRepositoryMode() == QStringLiteral("local_only"));
+    CHECK(spy.count() == 1);
+
+    CHECK(vm.setAiRepositoryMode(QStringLiteral("repo_a"), QStringLiteral("disabled")));
+    CHECK(vm.setAiRepositoryMode(QStringLiteral("repo_b"), QStringLiteral("send_with_confirmation")));
+    CHECK_FALSE(vm.setAiRepositoryMode(QStringLiteral("repo_c"), QStringLiteral("cloud")));
+    CHECK_FALSE(vm.setAiRepositoryMode(QStringLiteral("bad id"), QStringLiteral("disabled")));
+    CHECK(spy.count() == 3);
+    CHECK(vm.aiRepositoryModes()
+          == QVariantMap{{QStringLiteral("repo_a"), QStringLiteral("disabled")},
+                         {QStringLiteral("repo_b"), QStringLiteral("send_with_confirmation")}});
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_a")) == QStringLiteral("disabled"));
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_b")) == QStringLiteral("send_with_confirmation"));
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_other")) == QStringLiteral("local_only"));
+
+    CHECK(vm.setAiRepositoryMode(QStringLiteral("repo_a"), QString()));
+    CHECK_FALSE(store.data.contains("ai.repository_modes.repo_a"));
+    CHECK(vm.aiEffectiveMode(QStringLiteral("repo_a")) == QStringLiteral("local_only"));
+    CHECK(vm.setAiRepositoryMode(QStringLiteral("repo_a"), QString())); // already at the default
+    CHECK(spy.count() == 4);
+
+    const SettingsViewModel reloaded(service);
+    CHECK(reloaded.aiDefaultRepositoryMode() == QStringLiteral("local_only"));
+    CHECK(reloaded.aiRepositoryModes() == vm.aiRepositoryModes());
+}

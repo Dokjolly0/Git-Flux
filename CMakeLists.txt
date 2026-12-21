@@ -82,6 +82,30 @@ add_library(gf_application STATIC
         src/core/modules/groups/bl/group_service.cpp
         src/core/modules/workspaces/bl/workspace_service.cpp
         src/core/modules/settings/bl/settings_service.cpp
+        src/core/modules/ai/bl/ai_access_policy.cpp
+        src/core/modules/ai/bl/commit_style_service.cpp
+        src/core/modules/ai/bl/evidence_secret_gate.cpp
+        src/core/modules/ai/bl/endpoint_policy.cpp
+        src/core/modules/ai/bl/commit_prompt.cpp
+        src/core/modules/ai/bl/openai_compatible_protocol.cpp
+        src/core/modules/ai/bl/provider_protocol.cpp
+        src/core/modules/ai/bl/local_engine_protocol.cpp
+        src/core/modules/ai/bl/local_context_planner.cpp
+        src/core/modules/ai/bl/local_message_repair.cpp
+        src/core/modules/ai/bl/local_engine_catalog.cpp
+        src/core/modules/ai/bl/local_commit_generator.cpp
+        src/core/modules/ai/bl/commit_proposal_parser.cpp
+        src/core/modules/ai/bl/draft_review.cpp
+        src/core/modules/ai/bl/selection_explainer.cpp
+        src/core/modules/ai/bl/commit_splitter.cpp
+        src/core/modules/ai/bl/commit_digest.cpp
+        src/core/modules/ai/bl/translation_catalog.cpp
+        src/core/modules/ai/bl/commit_message_generator.cpp
+        src/core/modules/ai/bl/evidence_diff_parser.cpp
+        src/core/modules/ai/bl/evidence_path_policy.cpp
+        src/core/modules/ai/bl/evidence_selector.cpp
+        src/core/modules/ai/bl/staged_evidence_service.cpp
+        src/core/modules/ai/bl/token_estimator.cpp
         src/core/modules/session/bl/session_state_service.cpp
         src/core/modules/layouts/bl/dock_layout_engine.cpp
         src/core/modules/syntax/language_detector.cpp
@@ -350,6 +374,13 @@ if (GF_BUILD_DESKTOP)
             src/desktop/viewmodels/plugins_viewmodel.cpp
             src/desktop/viewmodels/code_stats_path_list_model.cpp
             src/desktop/viewmodels/code_stats_viewmodel.cpp
+            src/desktop/viewmodels/ai_evidence_preview_viewmodel.cpp
+            src/desktop/viewmodels/ai_provider_viewmodel.cpp
+            src/desktop/viewmodels/local_engine_viewmodel.cpp
+            src/desktop/services/qt_http_transport.cpp
+            src/desktop/services/local_engine_installer.cpp
+            src/desktop/services/qt_local_engine_runner.cpp
+            src/desktop/services/ai_provider_messages.cpp
             src/desktop/viewmodels/secret_scan_viewmodel.cpp
             src/desktop/viewmodels/history_rewrite_viewmodel.cpp
             src/desktop/viewmodels/changelog_viewmodel.cpp
@@ -458,6 +489,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffCodeText.qml
             src/desktop/ui/qml/views/DiffHScrollBar.qml
             src/desktop/ui/qml/views/DiffHunkExpandActions.qml
+            src/desktop/ui/qml/views/DiffHunkExplainButton.qml
             src/desktop/ui/qml/views/DiffSelectableRow.qml
             src/desktop/ui/qml/views/DiffListSelectionMouseArea.qml
             src/desktop/ui/qml/views/DiffToolbar.qml
@@ -495,6 +527,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/CommitFilesPane.qml
             src/desktop/ui/qml/views/WipSectionCard.qml
             src/desktop/ui/qml/views/WipCommitBox.qml
+            src/desktop/ui/qml/views/AiEvidencePreviewModal.qml
             src/desktop/ui/qml/views/CommitGraphTable.qml
             src/desktop/ui/qml/views/CommitGraphSearchHeader.qml
             src/desktop/ui/qml/views/CommitGraphColumnHeader.qml
@@ -528,6 +561,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/FluxColorSwatchRow.qml
             src/desktop/ui/qml/views/DiffHorizontalWheelHandler.qml
             src/desktop/ui/qml/views/FluxActionButton.qml
+            src/desktop/ui/qml/views/FluxComboBox.qml
             src/desktop/ui/qml/views/FluxIconButton.qml
             src/desktop/ui/qml/views/FluxSegmentedControl.qml
             src/desktop/ui/qml/views/SettingsModal.qml
@@ -535,6 +569,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/SettingsNavItem.qml
             src/desktop/ui/qml/views/SettingsSection.qml
             src/desktop/ui/qml/views/SettingsRow.qml
+            src/desktop/ui/qml/views/SettingsAiPage.qml
             src/desktop/ui/qml/views/SettingsGeneralPage.qml
             src/desktop/ui/qml/views/SettingsAppearancePage.qml
             src/desktop/ui/qml/views/SettingsCommitsPage.qml
@@ -805,6 +840,13 @@ add_executable(gf_fixture_gen
 target_link_libraries(gf_fixture_gen PRIVATE gf_fixture_gen_lib)
 gf_apply_compiler_warnings(gf_fixture_gen)
 
+# Evidence packs of the Phase 7 engine, for scripts/benchmarks/ai/engine_harness.py
+add_executable(gf_ai_evidence
+        tools/ai_evidence/main.cpp
+)
+target_link_libraries(gf_ai_evidence PRIVATE gf_git_cli_native)
+gf_apply_compiler_warnings(gf_ai_evidence)
+
 
 # ==============================================================================
 # 5. TESTS & BENCHMARKS (Catch2 v3)
@@ -855,6 +897,17 @@ if (GF_BUILD_TESTING)
             tests/unit/terminal_history_policy_unit_tests.cpp
             tests/unit/settings_unit_tests.cpp
             tests/unit/settings_service_unit_tests.cpp
+            tests/unit/ai_access_policy_unit_tests.cpp
+            tests/unit/ai_evidence_unit_tests.cpp
+            tests/unit/ai_style_privacy_unit_tests.cpp
+            tests/unit/ai_provider_unit_tests.cpp
+            tests/unit/ai_native_providers_unit_tests.cpp
+            tests/unit/ai_local_engine_unit_tests.cpp
+            tests/unit/ai_draft_review_unit_tests.cpp
+            tests/unit/ai_selection_explainer_unit_tests.cpp
+            tests/unit/ai_commit_split_unit_tests.cpp
+            tests/unit/ai_digest_unit_tests.cpp
+            tests/unit/ai_local_catalog_unit_tests.cpp
             tests/unit/session_state_service_unit_tests.cpp
             tests/unit/dock_layout_unit_tests.cpp
             tests/unit/plugins_core_unit_tests.cpp
@@ -881,6 +934,7 @@ if (GF_BUILD_TESTING)
             tests/integration/sqlite_terminal_history_store_integration_tests.cpp
             tests/integration/working_tree_integration_tests.cpp
             tests/integration/staging_integration_tests.cpp
+            tests/integration/ai_evidence_integration_tests.cpp
             tests/integration/diff_integration_tests.cpp
             tests/integration/branch_integration_tests.cpp
             tests/integration/history_integration_tests.cpp
@@ -944,6 +998,10 @@ if (GF_BUILD_TESTING)
                 tests/unit/theme_manager_unit_tests.cpp
                 tests/unit/legacy_settings_importer_unit_tests.cpp
                 tests/unit/settings_viewmodel_unit_tests.cpp
+                tests/unit/ai_evidence_preview_viewmodel_tests.cpp
+                tests/unit/ai_provider_desktop_tests.cpp
+                tests/unit/ai_local_installer_desktop_tests.cpp
+                tests/unit/ai_local_runner_desktop_tests.cpp
                 tests/unit/plugins_viewmodel_unit_tests.cpp
                 tests/unit/history_rewrite_viewmodel_unit_tests.cpp
                 tests/unit/home_hub_settings_unit_tests.cpp

@@ -39,11 +39,36 @@ Settings modal. The UI supports English and Italian, switchable at runtime.
 | `history.online_avatars` | bool | `false` | Commits. Privacy: when on, author e-mail addresses are sent to `api.github.com` to find their avatars |
 | `tabs.multi_digit_numbers` | bool | `false` | Shortcuts (Repository tabs) |
 | `tabs.number_delay_ms` | int, clamped to 200-1000 | `400` | Shortcuts (Repository tabs) |
+| `ai.enabled` | bool | `false` (also when invalid) | General. Global AI switch: while off, only this control exists (no AI area, action, service or activity) |
+| `ai.default_repository_mode` | `send_with_confirmation` / `local_only` / `disabled` | `send_with_confirmation` | AI (shown only while AI is on) |
+| `ai.repository_modes.<repository id>` | same values | absent (default mode) | AI. Exception for one registered repository |
+| `ai.provider.kind` | `openai_compatible` \| `openai` \| `gemini` \| `anthropic` (unknown values read as `openai_compatible`) | `openai_compatible` | AI > Provider |
+| `ai.provider.base_url` | URL, checked by `EndpointPolicy` when saved and at each use | empty (no provider) | AI > Provider |
+| `ai.provider.model` | model id as the endpoint expects it (Gemini: `[A-Za-z0-9._-]` only, it goes in the URL path) | empty | AI > Provider |
+| `ai.provider.key` | `v1:<ciphertext>:<salt>:<iv>:<tag>` (CryptoVault, hex) | absent | AI > Provider. Never plain text |
+| `ai.provider.key_destination` | base URL the key was saved for | absent | internal: a key is used only for this URL, and saving another URL removes it |
+| `ai.local.worker_path` | absolute path of a `gf_llm_worker` the user chose (checked: regular, executable file) | absent (managed worker) | AI > Local engine |
+| `ai.local.model` | model id of `LocalEngineCatalog` (unknown ids read as the recommended model) | absent (recommended model) | AI > Local engine |
 | `shortcuts.<command id>` | JSON array of portable key texts | absent (default keys) | Keyboard shortcuts |
 | `plugins.<plugin id>.*` | per-plugin enabled flag, binary resolution mode, managed/custom paths and options | absent (disabled) | Plugins (see `docs/plugins.md`) |
 | `internal.legacy_qsettings_import_done` | bool | `false` | internal |
 
 Invalid or unknown persisted values fall back to the default.
+
+### AI preferences
+
+`AppSettings::ai` (`ai::bo::AiPreferences`) holds the global switch, the default repository mode and the
+per-repository exceptions. Every AI entry point asks `ai::bl::AiAccessPolicy` (`effectiveMode`, `allows`)
+before it starts, so a direct invocation is refused too when AI is off or the repository forbids the
+capability (`LocalAnalysis`, `LocalInference`, `ExternalSend`). `ExternalSend` only means that sending may
+be offered: each send still needs its own preview and confirmation. Presets, layouts and imported
+profiles never write these keys. UI: Settings > General (switch) and Settings > AI
+(`SettingsAiPage.qml`, an area that `SettingsModal` adds last only while AI is on). See
+[Phase 7](phase7-ai-assisted-commit-review-workflows.md).
+
+`AppSettings::aiProvider` (`ai::bo::AiProviderSettings`) is the OpenAI compatible endpoint. `SettingsViewModel`
+validates the URL (`setAiProviderEndpoint`), `AiProviderViewModel` encrypts the key on a worker and stores only the
+encrypted form; the key never goes back to QML, layouts or presets.
 
 ### Keyboard shortcuts
 

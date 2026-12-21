@@ -2,6 +2,1045 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="it_IT" sourcelanguage="en_US">
 <context>
+    <name>AiEvidencePreviewModal</name>
+    <message>
+        <location filename="../ui/qml/views/AiEvidencePreviewModal.qml" line="+56"/>
+        <source>Not shown by the changes</source>
+        <translation>Non risulta dalle modifiche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not mentioned in the draft</source>
+        <translation>Non citato nella bozza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not in the staging</source>
+        <translation>Non è nello staging</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Excerpts</source>
+        <translation>Estratti</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Excluded</source>
+        <translation>Escluso</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Metadata only</source>
+        <translation>Solo metadati</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Summarize before push with AI</source>
+        <translation>Riepiloga prima del push con l&apos;AI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>AI context preview</source>
+        <translation>Anteprima del contesto AI</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explain selection with AI</source>
+        <translation>Spiega la selezione con l&apos;AI</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Only these commits are read, with their subjects, from local refs: nothing is fetched or pushed, and the staging and the working tree are not read.</source>
+        <translation>Si leggono solo questi commit, con i loro titoli, dai riferimenti locali: nessun fetch o push, e lo staging e il working tree non vengono letti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only this selection is read: not the staging, not the rest of the working tree, not the commit message.</source>
+        <translation>Si legge solo questa selezione: non lo staging, non il resto del working tree, non il messaggio del commit.</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Compare with</source>
+        <translation>Confronta con</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Base to compare the branch with</source>
+        <translation>Base con cui confrontare il ramo</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>The %1 most recent of %2 commits are listed and sent with their subjects.</source>
+        <translation>Sono elencati, e inviati con i loro titoli, i %1 commit più recenti su %2.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Compare with parent</source>
+        <translation>Confronta con il genitore</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Parent to compare with</source>
+        <translation>Genitore con cui confrontare</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Reading the branch...</source>
+        <translation>Lettura del ramo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reading the staged changes...</source>
+        <translation>Lettura delle modifiche in staging...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Reading the selection...</source>
+        <translation>Lettura della selezione...</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>About %1 of %2 tokens. Only this content would be read; nothing is sent from this preview.</source>
+        <translation>Circa %1 di %2 token. Verrebbe letto solo questo contenuto; da questa anteprima non si invia nulla.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The branch changed after this preview was built. Refresh to read it again.</source>
+        <translation>Il ramo è cambiato dopo questa anteprima. Aggiorna per rileggerlo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The files changed after this preview was built. Refresh to read the block again.</source>
+        <translation>I file sono cambiati dopo questa anteprima. Aggiorna per rileggere il blocco.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The staging changed after this preview was built. Refresh to see the current content.</source>
+        <translation>Lo staging è cambiato dopo la creazione dell&apos;anteprima. Aggiorna per vedere il contenuto attuale.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Tests: the selection changes no test file.</source>
+        <translation>Test: la selezione non modifica file di test.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Test files added or changed in the selection: %1. Not run: GitFlux runs no test.</source>
+        <translation>File di test aggiunti o modificati nella selezione: %1. Non eseguiti: GitFlux non esegue test.</translation>
+    </message>
+    <message>
+        <location line="+53"/>
+        <source>Local only: the content stays on this device, no secret scan is needed.</source>
+        <translation>Solo locale: il contenuto resta su questo dispositivo, la scansione dei segreti non serve.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks is not installed or not enabled: the content was not scanned for secrets.</source>
+        <translation>Gitleaks non è installato o non è attivo: il contenuto non è stato controllato per i segreti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks found no secrets in this content.</source>
+        <translation>Gitleaks non ha trovato segreti in questo contenuto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The secret scan failed, so this content cannot be sent: %1</source>
+        <translation>La scansione dei segreti non è riuscita, quindi questo contenuto non può essere inviato: %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>You accepted these findings for this exact content. Any change scans again.</source>
+        <translation>Hai accettato questi risultati per questo esatto contenuto. Ogni modifica avvia una nuova scansione.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Gitleaks found possible secrets in this content. Sending stays blocked until you accept them.</source>
+        <translation>Gitleaks ha trovato possibili segreti in questo contenuto. L&apos;invio resta bloccato finché non li accetti.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>%1, line %2: %3</source>
+        <translation>%1, riga %2: %3</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Send anyway (false positive)</source>
+        <translation>Invia comunque (falso positivo)</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>AI action</source>
+        <translation>Azione AI</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Write a message</source>
+        <translation>Scrivi un messaggio</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check my draft</source>
+        <translation>Controlla la bozza</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Assess two commits</source>
+        <translation>Valuta due commit</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Draft to check: %1</source>
+        <translation>Bozza da controllare: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The commit box is empty: write a subject first, then check it here.</source>
+        <translation>Il riquadro del commit è vuoto: scrivi prima un titolo, poi controllalo qui.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Not in the staging: %1</source>
+        <translation>Non è nello staging: %1</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Proposes whether the staged files make one commit or two independent ones, file by file. Nothing is staged or unstaged for you.</source>
+        <translation>Propone se i file in staging formano un commit o due indipendenti, file per file. Nulla viene aggiunto o tolto dallo staging al posto tuo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A split needs at least two staged files the model may see.</source>
+        <translation>Per dividere servono almeno due file in staging che il modello possa vedere.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Reason for the change</source>
+        <translation>Motivo della modifica</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Why was this change made? (optional, sent with the changes)</source>
+        <translation>Perché è stata fatta questa modifica? (facoltativo, inviato con le modifiche)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Message language</source>
+        <translation>Lingua del messaggio</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explanation language</source>
+        <translation>Lingua della spiegazione</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Provider: %1, sent without confirmation</source>
+        <translation>Provider: %1, invio senza conferma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provider: %1</source>
+        <translation>Provider: %1</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Summarize</source>
+        <translation>Riepiloga</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Explain</source>
+        <translation>Spiega</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check draft</source>
+        <translation>Controlla la bozza</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Assess</source>
+        <translation>Valuta</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Generate message</source>
+        <translation>Genera messaggio</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Generate message...</source>
+        <translation>Genera messaggio...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Check draft...</source>
+        <translation>Controlla la bozza...</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Explain...</source>
+        <translation>Spiega...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Summarize...</source>
+        <translation>Riepiloga...</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Local engine not installed: install it in Settings &gt; AI.</source>
+        <translation>Motore locale non installato: installalo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Generate locally</source>
+        <translation>Genera in locale</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Check locally</source>
+        <translation>Controlla in locale</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Explain locally</source>
+        <translation>Spiega in locale</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Summarize locally</source>
+        <translation>Riepiloga in locale</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>The installed local model often misses statements the changes do not show: in our tests it found 1 invented sentence in 8. A provider or a larger model checks better.</source>
+        <translation>Il modello locale installato spesso non si accorge delle frasi che le modifiche non mostrano: nelle nostre prove ha trovato 1 frase inventata su 8. Un provider o un modello più grande controllano meglio.</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>This exact text will be sent to %1 (%2 bytes)%3. Nothing else from the repository is sent. What the provider keeps depends on the provider.</source>
+        <translation>Questo testo esatto verrà inviato a %1 (%2 byte)%3. Nient&apos;altro del repository viene inviato. Cosa conserva il provider dipende dal provider.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>, with your API key</source>
+        <translation>, con la tua chiave API</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Exactly what will be sent</source>
+        <translation>Esattamente ciò che verrà inviato</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Send and generate</source>
+        <translation>Invia e genera</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Send and check</source>
+        <translation>Invia e controlla</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Waiting for %1...</source>
+        <translation>In attesa di %1...</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Reading the changes... %1%</source>
+        <translation>Lettura delle modifiche... %1%</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the summary...</source>
+        <translation>Scrittura del riepilogo...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Writing the explanation...</source>
+        <translation>Scrittura della spiegazione...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the message...</source>
+        <translation>Scrittura del messaggio...</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Writing the review...</source>
+        <translation>Scrittura della revisione...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Starting the local engine...</source>
+        <translation>Avvio del motore locale...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Local generation progress</source>
+        <translation>Avanzamento della generazione locale</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>On the processor this can take about a minute for many changes.</source>
+        <translation>Sul processore, con molte modifiche, può servire circa un minuto.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Proposal</source>
+        <translation>Proposta</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>The subject is %1 characters long, over 72: shorten it after using it.</source>
+        <translation>Il titolo è lungo %1 caratteri, oltre 72: accorcialo dopo averlo usato.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Your current draft</source>
+        <translation>La tua bozza attuale</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>The staging changed after this proposal: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questa proposta: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Regenerate</source>
+        <translation>Rigenera</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Use subject</source>
+        <translation>Usa titolo</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Use message</source>
+        <translation>Usa messaggio</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>No problem found in the draft. A model can miss things: the changes are still worth a look.</source>
+        <translation>Nessun problema trovato nella bozza. Un modello può non accorgersi di qualcosa: vale comunque la pena guardare le modifiche.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Problems found in the draft: %1. Your draft has not been changed.</source>
+        <translation>Problemi trovati nella bozza: %1. La bozza non è stata modificata.</translation>
+    </message>
+    <message>
+        <location line="+86"/>
+        <source>Parts of the answer left out because they did not match the draft or the staging: %1.</source>
+        <translation>Parti della risposta escluse perché non corrispondevano alla bozza o allo staging: %1.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Statements of the draft not confirmed, because no changed file was named for them: %1.</source>
+        <translation>Frasi della bozza non confermate, perché non è stato indicato un file modificato: %1.</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <source>checked by GitFlux, no model</source>
+        <translation>verificato da GitFlux, senza modello</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Your draft without the statements the changes do not show</source>
+        <translation>La tua bozza senza le frasi che le modifiche non mostrano</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Use this message</source>
+        <translation>Usa questo messaggio</translation>
+    </message>
+    <message>
+        <location line="-39"/>
+        <source>The staging changed after this check: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questo controllo: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <location line="+221"/>
+        <location line="+186"/>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <location line="-401"/>
+        <source>Check again</source>
+        <translation>Controlla di nuovo</translation>
+    </message>
+    <message>
+        <location line="+254"/>
+        <source>No summary: the explanation below is what checked out.</source>
+        <translation>Nessun riepilogo: qui sotto c&apos;è la parte della spiegazione che ha superato i controlli.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>(removed)</source>
+        <translation>(rimossa)</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>To verify</source>
+        <translation>Da verificare</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Change</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Show %1 in the diff</source>
+        <translation>Mostra %1 nel diff</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Tests</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Added or changed: %1 (+%2 -%3)</source>
+        <translation>Aggiunto o modificato: %1 (+%2 -%3)</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The selection changes no test file. Run: none, GitFlux runs no test.</source>
+        <translation>La selezione non modifica file di test. Eseguiti: nessuno, GitFlux non esegue test.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Run: none. GitFlux runs no test, and a diff cannot show whether a test passes.</source>
+        <translation>Eseguiti: nessuno. GitFlux non esegue test, e un diff non può mostrare se un test passa.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Parts of the answer left out: %1, of which %2 said that tests ran or passed.</source>
+        <translation>Parti della risposta scartate: %1, di cui %2 dicevano che i test erano stati eseguiti o superati.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Parts of the answer left out because they cited no line of the selection: %1.</source>
+        <translation>Parti della risposta scartate perché non citavano righe della selezione: %1.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The files changed after this explanation: it may no longer match.</source>
+        <translation>I file sono cambiati dopo questa spiegazione: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Explain again</source>
+        <translation>Spiega di nuovo</translation>
+    </message>
+    <message>
+        <location line="-176"/>
+        <location line="+186"/>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message>
+        <location line="-1046"/>
+        <source>Assess...</source>
+        <translation>Valuta...</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Local engine: %1 on %2, with a context of %3 tokens. Nothing is sent.</source>
+        <translation>Motore locale: %1 su %2, con un contesto di %3 token. Non viene inviato nulla.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>the processor</source>
+        <translation>processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>the GPU %1</source>
+        <translation>GPU %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>this computer</source>
+        <translation>questo computer</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>No AI ready: install the local engine, or set a provider, in Settings &gt; AI.</source>
+        <translation>Nessuna AI pronta: installa il motore locale, o imposta un provider, in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Assess locally</source>
+        <translation>Valuta in locale</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Large change: the local engine reads it in %1 parts, then writes the message.</source>
+        <translation>Modifica grande: il motore locale la legge in %1 parti, poi scrive il messaggio.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Large change: the local engine reads it in %1 parts, then writes the message. On the processor this takes a few minutes.</source>
+        <translation>Modifica grande: il motore locale la legge in %1 parti, poi scrive il messaggio. Sul processore servono alcuni minuti.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>The installed local model rarely finds the right groups: in our tests it split 1 pair of independent commits right in 14. A provider or a larger model assesses better.</source>
+        <translation>Il modello locale installato trova raramente i gruppi giusti: nelle nostre prove ha diviso correttamente 1 coppia di commit indipendenti su 14. Un provider o un modello più grande valuta meglio.</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Send and assess</source>
+        <translation>Invia e valuta</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Sent to %1 without confirmation (%2 bytes).</source>
+        <translation>Inviato a %1 senza conferma (%2 byte).</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Hide</source>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Show what was sent</source>
+        <translation>Mostra cosa è stato inviato</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>What was sent</source>
+        <translation>Cosa è stato inviato</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>less than a minute left</source>
+        <translation>manca meno di un minuto</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>about %1 min left</source>
+        <translation>mancano circa %1 min</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the message from the summaries...</source>
+        <translation>Scrittura del messaggio dai riassunti...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reading part %1 of %2...</source>
+        <translation>Lettura della parte %1 di %2...</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Writing the assessment...</source>
+        <translation>Scrittura della valutazione...</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Large change: every changed line is read once, in parts, so that the message covers all of it.</source>
+        <translation>Modifica grande: ogni riga cambiata viene letta una volta, a parti, perché il messaggio la copra tutta.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The GPU failed: this answer comes from the processor, and so will the next ones in this session.</source>
+        <translation>La GPU non ha funzionato: questa risposta viene dal processore, e così le prossime di questa sessione.</translation>
+    </message>
+    <message>
+        <location line="+364"/>
+        <source>Two independent commits are possible. Click a group to highlight its files in the staging.</source>
+        <translation>Sono possibili due commit indipendenti. Fai clic su un gruppo per evidenziarne i file nello staging.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No usable split: the proposed groups did not match the staged files.</source>
+        <translation>Nessuna divisione utilizzabile: i gruppi proposti non corrispondono ai file in staging.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>One commit: the staged changes belong together.</source>
+        <translation>Un solo commit: le modifiche in staging vanno insieme.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Commit %1: %2 files</source>
+        <translation>Commit %1: %2 file</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Commit %1 · highlighted in the staging</source>
+        <translation>Commit %1 · evidenziato nello staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit %1</source>
+        <translation>Commit %1</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Only tests: they usually go in the same commit as the code they test.</source>
+        <translation>Solo test: di solito vanno nello stesso commit del codice che verificano.</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Not placed by the model, decide yourself: %1</source>
+        <translation>Non assegnati dal modello, decidi tu: %1</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Not shown to the model: %1</source>
+        <translation>Non mostrati al modello: %1</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Parts of the answer left out because they did not match the staged files: %1.</source>
+        <translation>Parti della risposta scartate perché non corrispondevano ai file in staging: %1.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Groups are whole files. To commit them apart, unstage one group, commit, then stage it again.</source>
+        <translation>I gruppi sono file interi. Per farne due commit, togli un gruppo dallo staging, fai il commit, poi rimettilo in staging.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The staging changed after this assessment: it may no longer match.</source>
+        <translation>Lo staging è cambiato dopo questa valutazione: potrebbe non corrispondere più.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Assess again</source>
+        <translation>Valuta di nuovo</translation>
+    </message>
+    <message>
+        <location line="+221"/>
+        <source>Files</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>binary</source>
+        <translation>binario</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Excerpts: %1 in the pack, %2 left out for lack of space</source>
+        <translation>Estratti: %1 nel pacchetto, %2 lasciati fuori per mancanza di spazio</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Hide excerpts</source>
+        <translation>Nascondi gli estratti</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Show excerpts</source>
+        <translation>Mostra gli estratti</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The local engine reads every excerpt, those left out too, in its parts. Include changes only what a provider receives.</source>
+        <translation>Il motore locale legge ogni estratto, anche quelli lasciati fuori, nelle sue parti. Includi cambia solo cosa riceve un provider.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine reads every excerpt, those left out too, in its parts.</source>
+        <translation>Il motore locale legge ogni estratto, anche quelli lasciati fuori, nelle sue parti.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Excerpts the model would read</source>
+        <translation>Estratti che il modello leggerebbe</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Left out for lack of space (%1)</source>
+        <translation>Esclusi per mancanza di spazio (%1)</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Commit style: no earlier commits to learn from.</source>
+        <translation>Stile dei commit: nessun commit precedente da cui imparare.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit style from the last commit</source>
+        <translation>Stile dei commit dall&apos;ultimo commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commit style from the last %1 commits</source>
+        <translation>Stile dei commit dagli ultimi %1 commit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>scope expected (%1)</source>
+        <translation>scope atteso (%1)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>no scope</source>
+        <translation>senza scope</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>with a body</source>
+        <translation>con corpo</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>subject only</source>
+        <translation>solo titolo</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>types: %1</source>
+        <translation>tipi: %1</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Remove inclusion</source>
+        <translation>Togli l&apos;inclusione</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Include</source>
+        <translation>Includi</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>This repository allows local AI only.</source>
+        <translation>Questo repository consente solo l&apos;AI locale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No provider is set: the AI runs only on this computer.</source>
+        <translation>Nessun provider impostato: l&apos;AI gira solo su questo computer.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Sends to the approved provider do not ask for confirmation, unless the scan finds a secret.</source>
+        <translation>Gli invii al provider approvato non chiedono conferma, a meno che la scansione trovi un segreto.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The provider changed since it was approved: every send asks for confirmation.</source>
+        <translation>Il provider è cambiato dopo l&apos;approvazione: ogni invio chiede conferma.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sending to a provider will always ask for confirmation.</source>
+        <translation>L&apos;invio a un provider chiederà sempre conferma.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Reading...</source>
+        <translation>Lettura...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>AiProviderMessages</name>
+    <message>
+        <location filename="../services/ai_provider_messages.cpp" line="+13"/>
+        <source>The local engine cannot start. Check the worker in Settings &gt; AI.</source>
+        <translation>Il motore locale non si avvia. Controlla il worker in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local model is missing or cannot be loaded. Install it again in Settings &gt; AI.</source>
+        <translation>Il modello locale manca o non si carica. Installalo di nuovo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The changes do not fit in the local model&apos;s context. Stage fewer files.</source>
+        <translation>Le modifiche non entrano nel contesto del modello locale. Metti in staging meno file.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No GPU with enough free memory for this model. Choose Automatic or Processor only in Settings &gt; AI.</source>
+        <translation>Nessuna GPU con abbastanza memoria libera per questo modello. Scegli Automatica o Solo processore in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The GPU no longer has the memory for these changes. They were read again for the processor: check them and generate again.</source>
+        <translation>La GPU non ha più la memoria per queste modifiche. Sono state rilette per il processore: controllale e genera di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine rejected the request.</source>
+        <translation>Il motore locale ha rifiutato la richiesta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine took too long and was stopped.</source>
+        <translation>Il motore locale ci ha messo troppo ed è stato fermato.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine stopped before answering.</source>
+        <translation>Il motore locale si è fermato prima di rispondere.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The local engine&apos;s answer could not be read.</source>
+        <translation>Non è stato possibile leggere la risposta del motore locale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The local engine had an internal error.</source>
+        <translation>Il motore locale ha avuto un errore interno.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Sending is not allowed for this repository.</source>
+        <translation>L&apos;invio non è consentito per questo repository.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>This provider needs an API key: save one in Settings &gt; AI.</source>
+        <translation>Questo provider richiede una chiave API: salvala in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Write a commit message first: there is no draft to check.</source>
+        <translation>Scrivi prima un messaggio di commit: non c&apos;è una bozza da controllare.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The selection has no changed lines to explain.</source>
+        <translation>La selezione non ha righe modificate da spiegare.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The model id contains characters this provider does not accept.</source>
+        <translation>L&apos;id del modello contiene caratteri che questo provider non accetta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Set the endpoint URL and the model in Settings &gt; AI.</source>
+        <translation>Imposta l&apos;URL dell&apos;endpoint e il modello in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The endpoint URL is not valid: %1</source>
+        <translation>L&apos;URL dell&apos;endpoint non è valido: %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Use https://. Plain http:// is accepted only on this computer.</source>
+        <translation>Usa https://. http:// semplice è accettato solo su questo computer.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The secret check does not allow this content to be sent.</source>
+        <translation>Il controllo dei segreti non consente l&apos;invio di questo contenuto.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The content changed after your approval. Review it and confirm again.</source>
+        <translation>Il contenuto è cambiato dopo la tua approvazione. Controllalo e conferma di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider refused the API key.</source>
+        <translation>Il provider ha rifiutato la chiave API.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider does not know this URL or model.</source>
+        <translation>Il provider non riconosce questo URL o modello.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s rate limit or quota was reached. Try again later.</source>
+        <translation>È stato raggiunto il limite di richieste o la quota del provider. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider had an internal error.</source>
+        <translation>Il provider ha avuto un errore interno.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider rejected the request.</source>
+        <translation>Il provider ha rifiutato la richiesta.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider did not answer in time.</source>
+        <translation>Il provider non ha risposto in tempo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider could not be reached.</source>
+        <translation>Il provider non è raggiungibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The endpoint answered with a redirect, which GitFlux does not follow. Use the final URL.</source>
+        <translation>L&apos;endpoint ha risposto con un reindirizzamento, che GitFlux non segue. Usa l&apos;URL finale.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s answer could not be read.</source>
+        <translation>La risposta del provider non è leggibile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The model gave no usable message.</source>
+        <translation>Il modello non ha dato un messaggio utilizzabile.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The answer was cut off at the output limit before the message was complete.</source>
+        <translation>La risposta è stata troncata al limite di output prima che il messaggio fosse completo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The provider&apos;s safety filters declined the request.</source>
+        <translation>I filtri di sicurezza del provider hanno rifiutato la richiesta.</translation>
+    </message>
+</context>
+<context>
     <name>ArchiveDiffView</name>
     <message>
         <location filename="../ui/qml/views/ArchiveDiffView.qml" line="+27"/>
@@ -1418,7 +2457,7 @@
 <context>
     <name>CommitDiffViewerPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+58"/>
+        <location filename="../ui/qml/views/CommitDiffViewerPane.qml" line="+61"/>
         <source>Compare:</source>
         <translation>Confronto:</translation>
     </message>
@@ -1524,7 +2563,7 @@ Autore: %1</translation>
         <translation>Nessun file</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+41"/>
         <source>In conflict: click to resolve</source>
         <translation>In conflitto: clic per risolvere</translation>
     </message>
@@ -1595,35 +2634,35 @@ Autore: %1</translation>
 <context>
     <name>CommitGraphMenus</name>
     <message>
-        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+160"/>
-        <location line="+162"/>
+        <location filename="../ui/qml/views/CommitGraphMenus.qml" line="+165"/>
+        <location line="+166"/>
         <source>Pull &apos;%1&apos;</source>
         <translation>Pull &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-153"/>
-        <location line="+162"/>
+        <location line="-157"/>
+        <location line="+166"/>
         <source>Push &apos;%1&apos;</source>
         <translation>Push &apos;%1&apos;</translation>
     </message>
     <message>
-        <location line="-153"/>
+        <location line="-157"/>
         <source>Checkout commit (%1)</source>
         <translation>Checkout commit (%1)</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+54"/>
         <location line="+59"/>
         <source>Copy SHA (%1)</source>
         <translation>Copia SHA (%1)</translation>
     </message>
     <message>
-        <location line="+390"/>
+        <location line="+395"/>
         <source>Discard all local changes</source>
         <translation>Scarta tutte le modifiche locali</translation>
     </message>
     <message>
-        <location line="-406"/>
+        <location line="-411"/>
         <source>Pop Stash (%1)</source>
         <translation>Estrai stash (Pop %1)</translation>
     </message>
@@ -1639,6 +2678,11 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+59"/>
+        <source>Summarize &apos;%1&apos; before push with AI...</source>
+        <translation>Riepiloga &apos;%1&apos; prima del push con l&apos;AI...</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Checkout branch (%1)</source>
         <translation>Checkout del branch (%1)</translation>
     </message>
@@ -1953,7 +2997,7 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryPanel</name>
     <message>
-        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+56"/>
+        <location filename="../ui/qml/views/CommitHistoryPanel.qml" line="+76"/>
         <source>%1 · this commit did not change the selected lines</source>
         <translation>%1 · questo commit non ha modificato le righe selezionate</translation>
     </message>
@@ -1968,7 +3012,12 @@ Autore: %1</translation>
         <translation>%1 · righe %2–%3</translation>
     </message>
     <message>
-        <location line="+931"/>
+        <location line="+113"/>
+        <source>%1 is no longer among the changes.</source>
+        <translation>%1 non è più tra le modifiche.</translation>
+    </message>
+    <message>
+        <location line="+923"/>
         <source>Show staging</source>
         <translation>Mostra staging</translation>
     </message>
@@ -2160,7 +3209,7 @@ Autore: %1</translation>
 <context>
     <name>CommitStagingPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitStagingPane.qml" line="+95"/>
+        <location filename="../ui/qml/views/CommitStagingPane.qml" line="+96"/>
         <source>Working tree</source>
         <translation>Working tree</translation>
     </message>
@@ -2173,7 +3222,7 @@ Autore: %1</translation>
 <context>
     <name>CommitWipFilesSplitPane</name>
     <message>
-        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+86"/>
+        <location filename="../ui/qml/views/CommitWipFilesSplitPane.qml" line="+88"/>
         <source>Unstaged / untracked changes</source>
         <translation>Modifiche Unstaged / Untracked</translation>
     </message>
@@ -2184,17 +3233,17 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+49"/>
+        <location line="+50"/>
         <source>No files match the selected filter</source>
         <translation>Nessun file corrisponde al filtro selezionato</translation>
     </message>
     <message>
-        <location line="-15"/>
+        <location line="-16"/>
         <source>Staged changes</source>
         <translation>Modifiche in Staging</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>No staged files (use + on the files above to prepare them for the commit)</source>
         <translation>Nessun file in staging (usa + sui file sopra per prepararli al commit)</translation>
     </message>
@@ -2334,18 +3383,18 @@ Autore: %1</translation>
     <name>ContextActionRegistry</name>
     <message>
         <location filename="../qml/context_action_registry.cpp" line="+25"/>
-        <location line="+14"/>
+        <location line="+15"/>
         <source>Pull branch</source>
         <translation>Esegui il pull del branch</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-14"/>
+        <location line="+15"/>
         <source>Push branch</source>
         <translation>Esegui il push del branch</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-14"/>
         <source>Checkout commit</source>
         <translation>Passa al commit</translation>
     </message>
@@ -2366,24 +3415,24 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Soft (--soft): keep changed files staged</source>
         <translation>Soft (--soft): mantieni file modificati in staging</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Mixed (--mixed): keep files in the working tree</source>
         <translation>Misto (--mixed): mantieni file nell&apos;albero di lavoro</translation>
     </message>
     <message>
-        <location line="-13"/>
-        <location line="+14"/>
+        <location line="-15"/>
+        <location line="+16"/>
         <source>Hard (--hard): discard all changes</source>
         <translation>Hard (--hard): scarta tutte le modifiche</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-15"/>
         <source>Cherry-pick this commit</source>
         <translation>Cherry-pick di questo commit</translation>
     </message>
@@ -2399,17 +3448,27 @@ Autore: %1</translation>
     </message>
     <message>
         <location line="+1"/>
-        <location line="+24"/>
+        <source>Explain this commit with AI...</source>
+        <translation>Spiega questo commit con l&apos;AI...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+25"/>
         <source>Copy SHA</source>
         <translation>Copia SHA</translation>
     </message>
     <message>
-        <location line="-23"/>
+        <location line="-24"/>
         <source>Copy commit message</source>
         <translation>Copia messaggio del commit</translation>
     </message>
     <message>
         <location line="+3"/>
+        <source>Summarize before push with AI...</source>
+        <translation>Riepiloga prima del push con l&apos;AI...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Checkout branch</source>
         <translation>Passa al branch</translation>
     </message>
@@ -2605,6 +3664,86 @@ Autore: %1</translation>
         <location filename="../i18n/core_message_catalog.cpp" line="+14"/>
         <source>A group with this name already exists</source>
         <translation>Esiste già un gruppo con questo nome</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL contains spaces or control characters.</source>
+        <translation>L&apos;URL contiene spazi o caratteri di controllo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL must start with https://.</source>
+        <translation>L&apos;URL deve iniziare con https://.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Only https:// and http:// URLs are supported.</source>
+        <translation>Sono supportati solo URL https:// e http://.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL must not have a query or a fragment.</source>
+        <translation>L&apos;URL non deve avere parametri di query o frammenti.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Put the API key in its own field, not in the URL.</source>
+        <translation>Inserisci la chiave API nel suo campo, non nell&apos;URL.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The IPv6 address is not closed.</source>
+        <translation>L&apos;indirizzo IPv6 non è chiuso.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unexpected text after the host.</source>
+        <translation>Testo inatteso dopo l&apos;host.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The IPv6 address is not valid.</source>
+        <translation>L&apos;indirizzo IPv6 non è valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The host name is not valid.</source>
+        <translation>Il nome dell&apos;host non è valido.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL has no host.</source>
+        <translation>L&apos;URL non ha un host.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The port is not valid.</source>
+        <translation>La porta non è valida.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The URL path must not contain &apos;.&apos; or &apos;..&apos;.</source>
+        <translation>Il percorso dell&apos;URL non deve contenere &apos;.&apos; o &apos;..&apos;.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>TLS handshake failed</source>
+        <translation>Negoziazione TLS non riuscita</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Connection refused</source>
+        <translation>Connessione rifiutata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Host not found</source>
+        <translation>Host non trovato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Network error</source>
+        <translation>Errore di rete</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -4931,6 +6070,15 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>DiffHunkExplainButton</name>
+    <message>
+        <location filename="../ui/qml/views/DiffHunkExplainButton.qml" line="+20"/>
+        <location line="+1"/>
+        <source>Explain this block with AI</source>
+        <translation>Spiega questo blocco con l&apos;AI</translation>
+    </message>
+</context>
+<context>
     <name>DiffOverviewScrollBar</name>
     <message>
         <location filename="../ui/qml/views/DiffOverviewScrollBar.qml" line="+166"/>
@@ -5120,7 +6268,7 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+343"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+359"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -9451,6 +10599,529 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsAiPage</name>
+    <message>
+        <location filename="../ui/qml/views/SettingsAiPage.qml" line="+20"/>
+        <source>Send with confirmation</source>
+        <translation>Invio con conferma</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+111"/>
+        <location line="+1"/>
+        <location line="+3"/>
+        <location line="+16"/>
+        <location line="+189"/>
+        <source>Send without confirmation</source>
+        <translation>Invia senza conferma</translation>
+    </message>
+    <message>
+        <location line="-319"/>
+        <source>Local only</source>
+        <translation>Solo locale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Disabled</source>
+        <translation>Disattivata</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Local analysis, plus the managed local engine once it is installed. Nothing leaves this computer, not even for a provider on localhost.</source>
+        <translation>Analisi locale e, una volta installato, il motore locale gestito. Nessun dato lascia questo computer, neanche verso un provider su localhost.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>No AI action in the repository.</source>
+        <translation>Nessuna azione AI nel repository.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Local analysis and, when you ask, sending to the provider approved here without showing the content first. Another provider, URL or model, or a secret found by the scan, asks for confirmation again. What was sent stays readable in the dialog.</source>
+        <translation>Analisi locale e, quando lo chiedi, invio al provider approvato qui senza mostrare prima il contenuto. Un altro provider, URL o modello, o un segreto trovato dalla scansione, richiede di nuovo la conferma. Quello che è stato inviato resta leggibile nel dialogo.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Local analysis and, when you ask, sending to the configured provider. Before each send you see the exact data and the destination, and you confirm it.</source>
+        <translation>Analisi locale e, su tua richiesta, invio al provider configurato. Prima di ogni invio vedi i dati esatti e la destinazione, e lo confermi.</translation>
+    </message>
+    <message>
+        <location line="+94"/>
+        <source>AI actions will send diffs, file names and your note to %1 as soon as you ask, without showing them first.</source>
+        <translation>Le azioni AI invieranno diff, nomi dei file e la tua nota a %1 appena lo chiedi, senza mostrarli prima.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Another provider, URL or model asks for confirmation again, and so does a send in which the secret scan found something. Excluded files and the token limit still apply. What the provider keeps depends on the provider.</source>
+        <translation>Un altro provider, URL o modello richiede di nuovo la conferma, e così un invio in cui la scansione dei segreti ha trovato qualcosa. I file esclusi e il limite di token restano validi. Cosa conserva il provider dipende dal provider.</translation>
+    </message>
+    <message>
+        <location line="+211"/>
+        <source>Approved for %1. Sends to it from repositories in this mode skip the confirmation.</source>
+        <translation>Approvato per %1. Gli invii a questo provider dai repository in questa modalità saltano la conferma.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The provider changed since you approved it: sends to %1 ask for confirmation until you approve it.</source>
+        <translation>Il provider è cambiato dopo l&apos;approvazione: gli invii a %1 chiedono conferma finché non lo approvi.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No provider is configured: nothing is sent.</source>
+        <translation>Nessun provider configurato: non viene inviato nulla.</translation>
+    </message>
+    <message>
+        <location line="-205"/>
+        <location line="+215"/>
+        <source>Approve this provider</source>
+        <translation>Approva questo provider</translation>
+    </message>
+    <message>
+        <location line="-213"/>
+        <source>Approve</source>
+        <translation>Approva</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Repositories in Send without confirmation will send to %1 without showing the content first.</source>
+        <translation>I repository in Invia senza conferma invieranno a %1 senza mostrare prima il contenuto.</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Repositories</source>
+        <translation>Repository</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <location line="+16"/>
+        <source>Default mode</source>
+        <translation>Modalità predefinita</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Applies to every repository without an exception below.</source>
+        <translation>Vale per ogni repository senza un&apos;eccezione qui sotto.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Exceptions</source>
+        <translation>Eccezioni</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>No repositories yet. Add one from the Home to set its own mode.</source>
+        <translation>Ancora nessun repository. Aggiungine uno dalla Home per impostarne la modalità.</translation>
+    </message>
+    <message>
+        <location line="+42"/>
+        <source>Mode for %1</source>
+        <translation>Modalità per %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Default</source>
+        <translation>Predefinita</translation>
+    </message>
+    <message>
+        <location line="-203"/>
+        <location line="+92"/>
+        <source>Local engine</source>
+        <translation>Motore locale</translation>
+    </message>
+    <message>
+        <location line="+181"/>
+        <source>Generates commit messages on this computer, also in Local only repositories. Nothing is sent anywhere: the model runs in a separate process that GitFlux starts for each request and closes afterwards. It works offline once installed.</source>
+        <translation>Genera i messaggi di commit su questo computer, anche nei repository Solo locale. Non si invia nulla: il modello gira in un processo separato che GitFlux avvia per ogni richiesta e chiude subito dopo. Una volta installato funziona anche offline.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Engine: your gf_llm_worker (%1)</source>
+        <translation>Motore: il tuo gf_llm_worker (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Engine: installed</source>
+        <translation>Motore: installato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Engine: an update is available. It adds the GPU; until then the installed version runs on the processor.</source>
+        <translation>Motore: è disponibile un aggiornamento, che aggiunge la GPU. Fino ad allora la versione installata usa il processore.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Engine: not installed</source>
+        <translation>Motore: non installato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Engine: no managed build for this system yet. Choose a gf_llm_worker file.</source>
+        <translation>Motore: per questo sistema non c&apos;è ancora una build gestita. Scegli un file gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Install engine</source>
+        <translation>Installa motore</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Update engine</source>
+        <translation>Aggiorna motore</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Choose file...</source>
+        <translation>Scegli file...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Use a gf_llm_worker you built yourself instead of the managed one.</source>
+        <translation>Usa un gf_llm_worker compilato da te al posto di quello gestito.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Use managed</source>
+        <translation>Usa quello gestito</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove engine</source>
+        <translation>Rimuovi motore</translation>
+    </message>
+    <message>
+        <location line="+173"/>
+        <source>Recommended for this computer</source>
+        <translation>Consigliato per questo computer</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Writes clearly better messages. Needs a GPU with about %1 of free memory: on the processor a large change takes several minutes.</source>
+        <translation>Scrive messaggi decisamente migliori. Serve una GPU con circa %1 di memoria libera: sul processore una modifica grande richiede diversi minuti.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Runs on any computer: about a minute per message on the processor, seconds on a GPU. With a GPU, %1 writes better messages.</source>
+        <translation>Funziona su qualsiasi computer: circa un minuto per messaggio sul processore, pochi secondi su una GPU. Con una GPU, %1 scrive messaggi migliori.</translation>
+    </message>
+    <message>
+        <location line="-160"/>
+        <source>Model: installed. %1</source>
+        <translation>Modello: installato. %1</translation>
+    </message>
+    <message>
+        <location line="-289"/>
+        <source>Quick local generation reads the selected excerpts in one pass. Open the preview to analyze large changes in parts. The preview still opens when a provider requires confirmation, the secret scan blocks a send, or no engine is available.</source>
+        <translation>La generazione rapida in locale legge gli estratti selezionati in un solo passaggio. Apri l’anteprima per analizzare le modifiche grandi in più parti. L’anteprima si apre comunque se il provider richiede conferma, se la scansione dei segreti blocca l’invio o se non è disponibile alcun motore.</translation>
+    </message>
+    <message>
+        <location line="+290"/>
+        <source>Model: download interrupted at %1. %2</source>
+        <translation>Modello: download interrotto a %1. %2</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Model: not installed. %1</source>
+        <translation>Modello: non installato. %1</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Resume download</source>
+        <translation>Riprendi download</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Download model</source>
+        <translation>Scarica modello</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Downloads the weights from Hugging Face at a pinned revision and checks their SHA-256.</source>
+        <translation>Scarica i pesi da Hugging Face a una revisione fissata e ne verifica lo SHA-256.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove model</source>
+        <translation>Rimuovi modello</translation>
+    </message>
+    <message>
+        <location line="+146"/>
+        <location line="+5"/>
+        <source>Acceleration</source>
+        <translation>Accelerazione</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Automatic</source>
+        <translation>Automatica</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Processor only</source>
+        <translation>Solo processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Always the GPU</source>
+        <translation>Sempre la GPU</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Last run: processor.</source>
+        <translation>Ultima esecuzione: processore.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Last run: GPU %1.</source>
+        <translation>Ultima esecuzione: GPU %1.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The GPU failed in this session: the processor answers until you change this setting or restart GitFlux.</source>
+        <translation>La GPU non ha funzionato in questa sessione: risponde il processore finché non cambi questa impostazione o riavvii GitFlux.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The model always runs on the processor.</source>
+        <translation>Il modello gira sempre sul processore.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The model always runs on the GPU: without one, or without enough free memory, generation fails.</source>
+        <translation>Il modello gira sempre sulla GPU: senza GPU, o senza abbastanza memoria libera, la generazione non riesce.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Uses a dedicated GPU when it has the memory for the model, the processor otherwise.</source>
+        <translation>Usa una GPU dedicata quando ha la memoria per il modello, altrimenti il processore.</translation>
+    </message>
+    <message>
+        <location line="-154"/>
+        <source>Checking the download</source>
+        <translation>Verifica del download</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Download progress</source>
+        <translation>Avanzamento del download</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Checking...</source>
+        <translation>Verifica...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 of %2</source>
+        <translation>%1 di %2</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location line="+143"/>
+        <source>Select gf_llm_worker</source>
+        <translation>Seleziona gf_llm_worker</translation>
+    </message>
+    <message>
+        <location line="-581"/>
+        <location line="+98"/>
+        <location line="+510"/>
+        <source>Provider</source>
+        <translation>Provider</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>OpenAI compatible</source>
+        <translation>Compatibile OpenAI</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>OpenAI Responses API. GitFlux calls &lt;base URL&gt;/responses once, with &quot;store&quot;: false and no tools. An API key is required.</source>
+        <translation>API Responses di OpenAI. GitFlux chiama &lt;base URL&gt;/responses una sola volta, con &quot;store&quot;: false e senza strumenti. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Gemini API. GitFlux calls &lt;base URL&gt;/models/&lt;model&gt;:generateContent; the key travels in a header, never in the URL. An API key is required.</source>
+        <translation>API Gemini. GitFlux chiama &lt;base URL&gt;/models/&lt;modello&gt;:generateContent; la chiave viaggia in un header, mai nell&apos;URL. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Anthropic Messages API. GitFlux calls &lt;base URL&gt;/messages with an explicit API version. An API key is required.</source>
+        <translation>API Messages di Anthropic. GitFlux chiama &lt;base URL&gt;/messages con una versione dell&apos;API esplicita. Serve una chiave API.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>OpenAI compatible endpoint. GitFlux calls &lt;base URL&gt;/chat/completions. Use https://; http:// is accepted only on this computer. Even a local server is treated as an external service: it may forward what it receives.</source>
+        <translation>Endpoint compatibile con OpenAI. GitFlux chiama &lt;URL di base&gt;/chat/completions. Usa https://; http:// è accettato solo su questo computer. Anche un server locale è trattato come servizio esterno: potrebbe inoltrare ciò che riceve.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location line="+7"/>
+        <source>Base URL</source>
+        <translation>URL di base</translation>
+    </message>
+    <message>
+        <location line="-309"/>
+        <location line="+317"/>
+        <location line="+7"/>
+        <source>Model</source>
+        <translation>Modello</translation>
+    </message>
+    <message>
+        <location line="-729"/>
+        <source>Local engine: not installed</source>
+        <translation>Motore locale: non installato</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Local engine: %1</source>
+        <translation>Motore locale: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local engine: %1 · processor</source>
+        <translation>Motore locale: %1 · processore</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Local engine: %1 · GPU %2</source>
+        <translation>Motore locale: %1 · GPU %2</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>AI settings</source>
+        <translation>Impostazioni AI</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Repository</source>
+        <translation>Repository</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Configure a provider first: this mode is approved for one provider, URL and model.</source>
+        <translation>Configura prima un provider: questa modalità si approva per un provider, un URL e un modello.</translation>
+    </message>
+    <message>
+        <location line="+51"/>
+        <source>Generate without preview</source>
+        <translation>Genera senza anteprima</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Provider: %1</source>
+        <translation>Provider: %1</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Provider: not configured</source>
+        <translation>Provider: non configurato</translation>
+    </message>
+    <message>
+        <location line="+187"/>
+        <source>Engine</source>
+        <translation>Motore</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location line="+92"/>
+        <source>Local models</source>
+        <translation>Modelli locali</translation>
+    </message>
+    <message>
+        <location line="+40"/>
+        <source>%1 download · about %2 of memory</source>
+        <translation>Download di %1 · circa %2 di memoria</translation>
+    </message>
+    <message>
+        <location line="+188"/>
+        <source>e.g. claude-opus-5-5</source>
+        <translation>es. claude-opus-5-5</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Model id, as the provider lists it</source>
+        <translation>Id del modello, come lo elenca il provider</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>e.g. qwen3:4b</source>
+        <translation>es. qwen3:4b</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Save endpoint</source>
+        <translation>Salva endpoint</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>An API key is saved, encrypted, for this URL. Changing the URL removes it.</source>
+        <translation>Per questo URL è salvata una chiave API cifrata. Cambiando l&apos;URL viene rimossa.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No API key saved. This provider needs one.</source>
+        <translation>Nessuna chiave API salvata. Questo provider ne richiede una.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No API key saved. Leave it empty for local servers without authentication.</source>
+        <translation>Nessuna chiave API salvata. Lasciala vuota per i server locali senza autenticazione.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <location line="+3"/>
+        <source>API key</source>
+        <translation>Chiave API</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Save key</source>
+        <translation>Salva chiave</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Remove key</source>
+        <translation>Rimuovi chiave</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Working...</source>
+        <translation>Elaborazione...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Test connection</source>
+        <translation>Verifica connessione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Sends a short fixed question, with no repository data. The provider may charge for it.</source>
+        <translation>Invia una breve domanda fissa, senza dati del repository. Il provider potrebbe addebitarla.</translation>
+    </message>
+</context>
+<context>
     <name>SettingsAppearancePage</name>
     <message>
         <location filename="../ui/qml/views/SettingsAppearancePage.qml" line="+17"/>
@@ -10105,11 +11776,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+4"/>
+        <location line="+57"/>
         <source>Enabled</source>
         <translation>Attivo</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-48"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
@@ -10134,7 +11806,22 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sfoglia...</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+11"/>
+        <source>AI assistance</source>
+        <translation>Assistenza AI</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Enable AI features</source>
+        <translation>Abilita funzionalità AI</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Adds the AI settings and, where useful, actions such as suggesting a commit message. Nothing runs until you ask, and no data is sent without your confirmation. While off, Git Flux does no AI work at all.</source>
+        <translation>Aggiunge le impostazioni AI e, dove servono, azioni come il suggerimento del messaggio di commit. Nulla parte finché non lo chiedi e nessun dato viene inviato senza la tua conferma. Da disattivata, Git Flux non svolge alcuna attività AI.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Select the default clone folder</source>
         <translation>Seleziona la cartella di clonazione predefinita</translation>
     </message>
@@ -10142,7 +11829,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsModal</name>
     <message>
-        <location filename="../ui/qml/views/SettingsModal.qml" line="+22"/>
+        <location filename="../ui/qml/views/SettingsModal.qml" line="+30"/>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -10172,18 +11859,23 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Menu contestuali</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+2"/>
+        <source>AI</source>
+        <translation>AI</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <location line="+12"/>
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <location line="+132"/>
+        <location line="+144"/>
         <source>Close</source>
         <translation>Chiudi</translation>
     </message>
     <message>
-        <location line="-162"/>
+        <location line="-180"/>
         <source>Terminal</source>
         <translation>Terminale</translation>
     </message>
@@ -11589,17 +13281,123 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WipCommitBox</name>
     <message>
-        <location filename="../ui/qml/views/WipCommitBox.qml" line="+75"/>
+        <location filename="../ui/qml/views/WipCommitBox.qml" line="+29"/>
+        <source>Preparing the context…</source>
+        <translation>Preparazione del contesto…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writing the message from the summaries…</source>
+        <translation>Composizione del messaggio dai riepiloghi…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Analyzing part %1 of %2… %3%</source>
+        <translation>Analisi della parte %1 di %2… %3%</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Analyzing part %1 of %2…</source>
+        <translation>Analisi della parte %1 di %2…</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Starting the local engine…</source>
+        <translation>Avvio del motore locale…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reading the changes… %1%</source>
+        <translation>Lettura delle modifiche… %1%</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Writing the message…</source>
+        <translation>Scrittura del messaggio…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Waiting for %1…</source>
+        <translation>In attesa di %1…</translation>
+    </message>
+    <message>
+        <location line="+196"/>
         <source>Commit summary (e.g. feat: new feature)</source>
         <translation>Riepilogo commit (es: feat: nuova funzionalità)</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+0"/>
+        <source>Generating the commit message…</source>
+        <translation>Generazione del messaggio…</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Generate commit message</source>
+        <translation>Genera messaggio di commit</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <location line="+1"/>
+        <source>AI actions</source>
+        <translation>Azioni AI</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Generate message</source>
+        <translation>Genera messaggio</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Preview context…</source>
+        <translation>Anteprima del contesto…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Check draft…</source>
+        <translation>Controlla la bozza…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Assess split…</source>
+        <translation>Valuta la divisione…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Cancel generation</source>
+        <translation>Annulla generazione</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Detailed description (optional)...</source>
         <translation>Descrizione dettagliata (opzionale)...</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+28"/>
+        <source>Proposal ready</source>
+        <translation>Proposta pronta</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Generation failed: %1</source>
+        <translation>La generazione non è riuscita: %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Open preview</source>
+        <translation>Apri anteprima</translation>
+    </message>
+    <message>
+        <location line="+31"/>
         <source>Create commit (%1 staged files)</source>
         <translation>Crea commit (%1 file in staging)</translation>
     </message>
@@ -11685,7 +13483,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>WorkspaceSessionView</name>
     <message>
-        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+206"/>
+        <location filename="../ui/qml/views/WorkspaceSessionView.qml" line="+209"/>
         <source>Pull with rebase (--rebase)</source>
         <translation>Pull con Rebase (--rebase)</translation>
     </message>
@@ -11853,6 +13651,288 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+251"/>
         <source>Resolve the pending conflicts or continue applying the commits.</source>
         <translation>Risolvi i conflitti pendenti oppure prosegui con l&apos;applicazione dei commit.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::AiEvidencePreviewViewModel</name>
+    <message>
+        <location filename="../viewmodels/ai_evidence_preview_viewmodel.cpp" line="+111"/>
+        <source>Nothing is staged: stage the changes to describe first.</source>
+        <translation>Nessuna modifica in staging: aggiungi prima allo staging le modifiche da descrivere.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Resolve the conflicts before asking for a commit message.</source>
+        <translation>Risolvi i conflitti prima di chiedere un messaggio di commit.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The staging changed while it was read. Refresh to try again.</source>
+        <translation>Lo staging è cambiato durante la lettura. Aggiorna per riprovare.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The selection is no longer in the diff: it was staged, edited or rewritten. Choose it again.</source>
+        <translation>La selezione non è più nel diff: è stata messa in staging, modificata o riscritta. Sceglila di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Nothing to summarize: the branch has no commit after the base.</source>
+        <translation>Niente da riepilogare: il ramo non ha commit dopo la base.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No local revision to compare the branch with: no local copy of its upstream, of the remote&apos;s main branch or of a local main branch shares its history. GitFlux does not fetch: fetch first, then try again.</source>
+        <translation>Nessuna revisione locale con cui confrontare il ramo: né la copia locale del suo upstream, né quella del ramo principale del remoto, né un ramo principale locale ne condividono la cronologia. GitFlux non fa fetch: esegui prima un fetch, poi riprova.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Git could not read the selection: %1</source>
+        <translation>Git non è riuscito a leggere la selezione: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Git could not read the staged changes: %1</source>
+        <translation>Git non è riuscito a leggere le modifiche in staging: %1</translation>
+    </message>
+    <message>
+        <location line="+104"/>
+        <location line="+96"/>
+        <source>AI assistance is turned off for this repository.</source>
+        <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
+    </message>
+    <message>
+        <location line="+396"/>
+        <source>1 file in the selection</source>
+        <translation>1 file nella selezione</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 files in the selection</source>
+        <translation>%1 file nella selezione</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>1 file staged</source>
+        <translation>1 file in staging</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 files staged</source>
+        <translation>%1 file in staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>, %1 with excerpts, %2 metadata only</source>
+        <translation>, %1 con estratti, %2 solo metadati</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>, %1 excluded</source>
+        <translation>, %1 esclusi</translation>
+    </message>
+    <message>
+        <location line="+293"/>
+        <source>Branch %1</source>
+        <translation>Ramo %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>1 commit of %1 after %2 (%3..%4)</source>
+        <translation>1 commit di %1 dopo %2 (%3..%4)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 commits of %2 after %3 (%4..%5)</source>
+        <translation>%1 commit di %2 dopo %3 (%4..%5)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Commit %1, the first of the history: compared with an empty tree</source>
+        <translation>Commit %1, il primo della cronologia: confrontato con un albero vuoto</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <location line="+231"/>
+        <source>Commit %1</source>
+        <translation>Commit %1</translation>
+    </message>
+    <message>
+        <location line="-230"/>
+        <source>Commit %1 against its parent %2</source>
+        <translation>Commit %1 rispetto al genitore %2</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>One block of %1 (%2)</source>
+        <translation>Un blocco di %1 (%2)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>%1, in the staged changes</source>
+        <translation>%1, nelle modifiche in staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1, in the changes not staged</source>
+        <translation>%1, nelle modifiche non in staging</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1, in: %2</source>
+        <translation>%1, in: %2</translation>
+    </message>
+    <message>
+        <location line="+91"/>
+        <source>Compared with %1 as of the last fetch. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Confrontato con %1 com&apos;era all&apos;ultimo fetch. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No local copy of the upstream %1: never fetched, or not on the remote yet. Compared with %2 instead. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Nessuna copia locale dell&apos;upstream %1: mai scaricato, o non ancora sul remoto. Confrontato invece con %2. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The branch has no upstream, so there is no local copy of a remote branch to compare with. Compared with %1 instead. GitFlux did not fetch, and pushes nothing.</source>
+        <translation>Il ramo non ha un upstream, quindi non c&apos;è una copia locale di un ramo remoto con cui confrontarlo. Confrontato invece con %1. GitFlux non ha fatto fetch e non fa push.</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>One commit: the staged changes belong together.</source>
+        <translation>Un solo commit: le modifiche in staging vanno insieme.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>No usable split: the proposed groups did not match the staged files.</source>
+        <translation>Nessuna divisione utilizzabile: i gruppi proposti non corrispondono ai file in staging.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Two independent commits:</source>
+        <translation>Due commit indipendenti:</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Not placed by the model:</source>
+        <translation>Non assegnati dal modello:</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Not shown to the model:</source>
+        <translation>Non mostrati al modello:</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Changes:</source>
+        <translation>Modifiche:</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>To verify:</source>
+        <translation>Da verificare:</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Commits (the %1 most recent of %2):</source>
+        <translation>Commit (i %1 più recenti su %2):</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Commits:</source>
+        <translation>Commit:</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Tests: the selection changes no test file.</source>
+        <translation>Test: la selezione non modifica file di test.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Tests added or changed (not run): %1</source>
+        <translation>Test aggiunti o modificati (non eseguiti): %1</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <location line="+278"/>
+        <source>The staging changed: refresh the preview first.</source>
+        <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="-99"/>
+        <source>The GPU ran out of free memory. Open the preview before trying again.</source>
+        <translation>La GPU ha esaurito la memoria disponibile. Apri l’anteprima prima di riprovare.</translation>
+    </message>
+    <message>
+        <location line="+128"/>
+        <source>The local model changed: refresh the preview first.</source>
+        <translation>Il modello locale è cambiato: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="-308"/>
+        <location line="+278"/>
+        <source>Nothing to send yet.</source>
+        <translation>Ancora niente da inviare.</translation>
+    </message>
+    <message>
+        <location line="-277"/>
+        <location line="+278"/>
+        <source>The selection changed: refresh the preview first.</source>
+        <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <location line="-96"/>
+        <location line="+7"/>
+        <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
+        <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
+    </message>
+    <message>
+        <location line="+97"/>
+        <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
+        <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::AiProviderViewModel</name>
+    <message>
+        <location filename="../viewmodels/ai_provider_viewmodel.cpp" line="+78"/>
+        <source>The key could not be encrypted, so it was not saved.</source>
+        <translation>Non è stato possibile cifrare la chiave, quindi non è stata salvata.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>The endpoint URL changed: enter the key again.</source>
+        <translation>L&apos;URL dell&apos;endpoint è cambiato: inserisci di nuovo la chiave.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>API key saved, encrypted, for this URL.</source>
+        <translation>Chiave API salvata, cifrata, per questo URL.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The key could not be saved.</source>
+        <translation>Non è stato possibile salvare la chiave.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>API key removed.</source>
+        <translation>Chiave API rimossa.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The key could not be removed.</source>
+        <translation>Non è stato possibile rimuovere la chiave.</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>The saved API key cannot be read. Enter it again.</source>
+        <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The endpoint answered.</source>
+        <translation>L&apos;endpoint ha risposto.</translation>
     </message>
 </context>
 <context>
@@ -12306,6 +14386,44 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
 </context>
 <context>
+    <name>gf::desktop::LocalEngineViewModel</name>
+    <message>
+        <location filename="../viewmodels/local_engine_viewmodel.cpp" line="+27"/>
+        <source>No managed worker is published for this system yet. Choose a gf_llm_worker file.</source>
+        <translation>Per questo sistema non è ancora pubblicato un worker gestito. Scegli un file gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>This catalog entry cannot be used.</source>
+        <translation>Questa voce del catalogo non è utilizzabile.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not enough free disk space.</source>
+        <translation>Spazio libero su disco insufficiente.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The download failed. Try again: it resumes where it stopped.</source>
+        <translation>Il download non è riuscito. Riprova: riparte da dove si è fermato.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The downloaded file does not match the expected one and was deleted.</source>
+        <translation>Il file scaricato non corrisponde a quello atteso ed è stato eliminato.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The downloaded package is not valid and was not installed.</source>
+        <translation>Il pacchetto scaricato non è valido e non è stato installato.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The file cannot be written to disk.</source>
+        <translation>Non è possibile scrivere il file su disco.</translation>
+    </message>
+</context>
+<context>
     <name>gf::desktop::PluginsViewModel</name>
     <message>
         <location filename="../viewmodels/plugins_viewmodel.cpp" line="+47"/>
@@ -12374,6 +14492,39 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <location line="+247"/>
         <source>Scan again with secret redaction off to replace only the secret, or remove the whole file.</source>
         <translation>Esegui di nuovo la scansione senza oscurare i segreti per sostituire solo il segreto, oppure rimuovi l&apos;intero file.</translation>
+    </message>
+</context>
+<context>
+    <name>gf::desktop::SettingsViewModel</name>
+    <message>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+455"/>
+        <source>OpenAI compatible</source>
+        <translation>Compatibile OpenAI</translation>
+    </message>
+    <message>
+        <location line="+108"/>
+        <source>This model id cannot be used: only letters, digits, &apos;.&apos;, &apos;_&apos; and &apos;-&apos; are accepted.</source>
+        <translation>Questo id del modello non è utilizzabile: sono ammessi solo lettere, cifre, &apos;.&apos;, &apos;_&apos; e &apos;-&apos;.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Use https://. Plain http:// is accepted only on this computer (localhost, 127.0.0.1, [::1]).</source>
+        <translation>Usa https://. http:// semplice è accettato solo su questo computer (localhost, 127.0.0.1, [::1]).</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>This is not a valid endpoint URL: %1</source>
+        <translation>Questo non è un URL di endpoint valido: %1</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Choose the gf_llm_worker executable file.</source>
+        <translation>Scegli il file eseguibile gf_llm_worker.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>This file is not executable.</source>
+        <translation>Questo file non è eseguibile.</translation>
     </message>
 </context>
 <context>

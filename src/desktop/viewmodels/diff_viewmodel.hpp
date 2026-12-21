@@ -42,6 +42,8 @@ namespace gf::desktop
         Q_PROPERTY(HunkDiffListModel* hunksModel READ hunksModel CONSTANT)
         Q_PROPERTY(BlameLineListModel* blameModel READ blameModel CONSTANT)
         Q_PROPERTY(QString filePath READ filePath NOTIFY diffLoaded)
+        /// The old name of a renamed file (empty otherwise)
+        Q_PROPERTY(QString oldPath READ oldPath NOTIFY diffLoaded)
         Q_PROPERTY(QString languageName READ languageName NOTIFY diffLoaded)
         Q_PROPERTY(QString languageIcon READ languageIcon NOTIFY diffLoaded)
         Q_PROPERTY(int additionsCount READ additionsCount NOTIFY diffLoaded)

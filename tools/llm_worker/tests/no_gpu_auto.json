@@ -1,0 +1,1 @@
+{"protocol": 1, "format": "qwen3_no_think", "model": "@MODEL@", "user": "Say ok.", "max_tokens": 4, "temperature": 0, "gpu": "auto"}

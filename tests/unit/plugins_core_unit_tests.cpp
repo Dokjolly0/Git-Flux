@@ -747,6 +747,25 @@ TEST_CASE("GitleaksJsonParser masks secrets and GitleaksSecretScannerAdapter bui
     CHECK(std::ranges::find(*histArgs, "--log-opts") != histArgs->end());
     CHECK(std::ranges::find(*histArgs, "-n 250") != histArgs->end());
 
+    // The commits the AI secret check reads (tasks 7b.2 and 7b.3): ids only, never an option for git log
+    histOpts.revisions = "0123abcd..4567ef89";
+    const auto spanArgs = GitleaksSecretScannerAdapter::buildArguments(
+        gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"), histOpts);
+    REQUIRE(spanArgs.has_value());
+    CHECK(std::ranges::find(*spanArgs, "0123abcd..4567ef89") != spanArgs->end());
+    CHECK(std::ranges::find(*spanArgs, "-n 250") == spanArgs->end());
+    histOpts.revisions = "-1 0123abcd";
+    CHECK(GitleaksSecretScannerAdapter::buildArguments(gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"), histOpts)
+              .has_value());
+    for (const char* bad : {"--all", "HEAD~3..HEAD", "0123abcd..4567ef89 --output=/tmp/x", "-1 0123abcd --all", "..", "-1 "})
+    {
+        INFO(bad);
+        histOpts.revisions = bad;
+        CHECK_FALSE(GitleaksSecretScannerAdapter::buildArguments(gf::core::utf8ToPath("/tmp/repo"),
+                                                                 gf::core::utf8ToPath("/tmp/rep.json"), histOpts).has_value());
+    }
+    histOpts.revisions.clear();
+
     histOpts.historyCommitLimit = 0;
     const auto fullHistArgs = GitleaksSecretScannerAdapter::buildArguments(
         gf::core::utf8ToPath("/tmp/repo"), gf::core::utf8ToPath("/tmp/rep.json"), histOpts);

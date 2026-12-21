@@ -23,6 +23,10 @@ namespace gf::layouts::bo
 {
     struct DiffProfile;
 }
+namespace gf::ai::bo
+{
+    struct AiPreferences;
+}
 #endif
 
 namespace gf::desktop
@@ -103,6 +107,31 @@ namespace gf::desktop
         // Keyboard shortcut customizations: command id -> stored keys (FluxShortcutCatalog's format). Edited
         // through the FluxShortcuts singleton, which validates the keys and follows this property.
         Q_PROPERTY(QVariantMap shortcutOverrides READ shortcutOverrides NOTIFY shortcutOverridesChanged)
+        // AI assistance. Off by default: while off, no AI control, service, thread, process or network activity.
+        Q_PROPERTY(bool aiEnabled READ aiEnabled WRITE setAiEnabled NOTIFY aiEnabledChanged)
+        Q_PROPERTY(bool aiQuickGenerate READ aiQuickGenerate WRITE setAiQuickGenerate NOTIFY aiQuickGenerateChanged)
+        // "send_with_confirmation" | "send_without_confirmation" | "local_only" | "disabled": mode of every
+        // repository without an exception
+        Q_PROPERTY(QString aiDefaultRepositoryMode READ aiDefaultRepositoryMode WRITE setAiDefaultRepositoryMode
+                       NOTIFY aiPreferencesChanged)
+        // Exceptions: repository id -> mode code
+        Q_PROPERTY(QVariantMap aiRepositoryModes READ aiRepositoryModes NOTIFY aiPreferencesChanged)
+        // "Send without confirmation": the default or an exception uses it, and whether the provider configured now
+        // is the destination approved for it (else every send asks for confirmation again)
+        Q_PROPERTY(bool aiUsesSendWithoutConfirmation READ aiUsesSendWithoutConfirmation NOTIFY aiPreferencesChanged)
+        Q_PROPERTY(bool aiUnconfirmedDestinationActive READ aiUnconfirmedDestinationActive NOTIFY aiPreferencesChanged)
+        // "Kind · host · model" of the configured provider, "" when it is not configured
+        Q_PROPERTY(QString aiProviderDestination READ aiProviderDestination NOTIFY aiProviderChanged)
+        // OpenAI compatible provider. The key itself never reaches QML: only whether one is saved for this URL.
+        Q_PROPERTY(QString aiProviderKind READ aiProviderKind NOTIFY aiProviderChanged)
+        Q_PROPERTY(QString aiProviderBaseUrl READ aiProviderBaseUrl NOTIFY aiProviderChanged)
+        Q_PROPERTY(QString aiProviderModel READ aiProviderModel NOTIFY aiProviderChanged)
+        Q_PROPERTY(bool aiProviderHasKey READ aiProviderHasKey NOTIFY aiProviderChanged)
+        /// Managed local engine (task 7.5c): a custom gf_llm_worker ("" for the managed one) and the model id.
+        Q_PROPERTY(QString aiLocalWorkerPath READ aiLocalWorkerPath NOTIFY aiLocalChanged)
+        Q_PROPERTY(QString aiLocalModel READ aiLocalModel NOTIFY aiLocalChanged)
+        /// "auto", "off" or "on" (task 7.9).
+        Q_PROPERTY(QString aiLocalGpu READ aiLocalGpu NOTIFY aiLocalChanged)
         Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
 
     public:
@@ -149,6 +178,28 @@ namespace gf::desktop
         [[nodiscard]] bool multiDigitTabNumbers() const noexcept { return m_settings.multiDigitTabNumbers; }
         [[nodiscard]] int tabNumberDelayMs() const noexcept { return m_settings.tabNumberDelayMs; }
         [[nodiscard]] QVariantMap shortcutOverrides() const;
+        [[nodiscard]] bool aiEnabled() const noexcept { return m_settings.ai.enabled; }
+        [[nodiscard]] bool aiQuickGenerate() const noexcept { return m_settings.aiQuickGenerate; }
+        [[nodiscard]] QString aiDefaultRepositoryMode() const;
+        [[nodiscard]] QVariantMap aiRepositoryModes() const;
+        [[nodiscard]] bool aiUsesSendWithoutConfirmation() const;
+        [[nodiscard]] bool aiUnconfirmedDestinationActive() const;
+        [[nodiscard]] QString aiProviderDestination() const;
+        /// Input of ai::bl::AiAccessPolicy, the check every AI entry point asks before it starts.
+        [[nodiscard]] const gf::ai::bo::AiPreferences& aiPreferences() const noexcept { return m_settings.ai; }
+        [[nodiscard]] const gf::ai::bo::AiProviderSettings& aiProvider() const noexcept { return m_settings.aiProvider; }
+        /// "openai_compatible", "openai", "gemini" or "anthropic".
+        [[nodiscard]] QString aiProviderKind() const
+        {
+            return QString::fromUtf8(gf::ai::bo::providerKindId(m_settings.aiProvider.kind));
+        }
+        [[nodiscard]] QString aiProviderBaseUrl() const { return QString::fromStdString(m_settings.aiProvider.baseUrl); }
+        [[nodiscard]] QString aiProviderModel() const { return QString::fromStdString(m_settings.aiProvider.model); }
+        [[nodiscard]] bool aiProviderHasKey() const noexcept { return m_settings.aiProvider.hasKey(); }
+        [[nodiscard]] const gf::ai::bo::LocalEngineSettings& aiLocal() const noexcept { return m_settings.aiLocal; }
+        [[nodiscard]] QString aiLocalWorkerPath() const { return QString::fromStdString(m_settings.aiLocal.workerPath); }
+        [[nodiscard]] QString aiLocalModel() const { return QString::fromStdString(m_settings.aiLocal.modelId); }
+        [[nodiscard]] QString aiLocalGpu() const { return QString::fromLatin1(gf::ai::bo::gpuModeId(m_settings.aiLocal.gpu)); }
         [[nodiscard]] QString lastError() const { return m_lastError; }
         [[nodiscard]] const gf::settings::bo::AppSettings& settings() const noexcept { return m_settings; }
         /// Takes the diff fields set in `profile` after they were stored elsewhere (ISettingsStore::setMany):
@@ -200,6 +251,38 @@ namespace gf::desktop
         /// Replaces all customizations with `overrides` (id -> string value); an empty map resets everything.
         Q_INVOKABLE bool replaceShortcutOverrides(const QVariantMap& overrides);
 
+        void setAiEnabled(bool enabled);
+        void setAiQuickGenerate(bool enabled);
+        /// Unknown modes are ignored, and so is "send_without_confirmation" without a configured provider.
+        void setAiDefaultRepositoryMode(const QString& mode);
+        /// Exception for one repository; an empty `mode` brings it back to the default mode. Returns false (and
+        /// sets lastError on a storage failure) when the mode or the id is rejected. "send_without_confirmation"
+        /// needs a configured provider, which becomes the approved destination; the dialog asks the user first.
+        Q_INVOKABLE bool setAiRepositoryMode(const QString& repositoryId, const QString& mode);
+        /// Approves the provider configured now for "Send without confirmation" (after a provider change).
+        Q_INVOKABLE bool approveAiUnconfirmedDestination();
+        /// Mode that applies to `repositoryId` ("" when AI is off), as AiAccessPolicy computes it.
+        Q_INVOKABLE QString aiEffectiveMode(const QString& repositoryId) const;
+        /// Checks `baseUrl` with EndpointPolicy and stores it with `model`: "" on success, else the translated
+        /// reason. A key saved for another URL is removed.
+        /// Empty `kindId` keeps the current kind. Returns "" or the message to show.
+        Q_INVOKABLE QString setAiProviderEndpoint(const QString& baseUrl, const QString& model, const QString& kindId = {});
+        /// A custom worker: an absolute path or file:// URL to an existing regular file (executable on POSIX), or
+        /// "" for the managed worker. Returns an error text, empty on success.
+        Q_INVOKABLE QString setAiLocalWorkerPath(const QString& pathOrUrl);
+        /// A model id of the catalog, or "" for the recommended one.
+        Q_INVOKABLE bool setAiLocalModel(const QString& modelId);
+        /// "auto", "off" or "on"; false for another value.
+        Q_INVOKABLE bool setAiLocalGpu(const QString& mode);
+        /// Base URL proposed for a provider kind ("" for the compatible protocol).
+        Q_INVOKABLE QString aiProviderDefaultBaseUrl(const QString& kindId) const
+        {
+            return QString::fromUtf8(gf::ai::bo::defaultBaseUrl(gf::ai::bo::providerKindFromId(kindId.toStdString())));
+        }
+        /// Stores an encrypted key (AiProviderViewModel encrypts it off the GUI thread) for the current URL.
+        bool setAiProviderEncryptedKey(const std::string& encoded);
+        Q_INVOKABLE bool removeAiProviderKey();
+
     signals:
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
@@ -222,9 +305,17 @@ namespace gf::desktop
         void multiDigitTabNumbersChanged(bool enabled);
         void tabNumberDelayMsChanged(int ms);
         void shortcutOverridesChanged();
+        void aiEnabledChanged(bool enabled);
+        void aiQuickGenerateChanged();
+        void aiPreferencesChanged();
+        void aiProviderChanged();
+        void aiLocalChanged();
         void lastErrorChanged(const QString& message);
 
     private:
+        /// Stores the approved destination for "Send without confirmation": the current provider when a mode uses it,
+        /// none otherwise. False on a storage failure.
+        bool syncAiUnconfirmedDestination(bool approveCurrent);
         /// Applies a service result: on failure records the error and returns false.
         bool report(const std::expected<void, gf::settings::bl::SettingsServiceError>& result);
         void setHomeColumnVisible(gf::settings::bo::HomeColumn column, bool visible);
