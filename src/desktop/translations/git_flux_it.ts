@@ -10611,12 +10611,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+1"/>
         <location line="+3"/>
         <location line="+16"/>
-        <location line="+188"/>
+        <location line="+189"/>
         <source>Send without confirmation</source>
         <translation>Invia senza conferma</translation>
     </message>
     <message>
-        <location line="-318"/>
+        <location line="-319"/>
         <source>Local only</source>
         <translation>Solo locale</translation>
     </message>
@@ -10666,7 +10666,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Un altro provider, URL o modello richiede di nuovo la conferma, e così un invio in cui la scansione dei segreti ha trovato qualcosa. I file esclusi e il limite di token restano validi. Cosa conserva il provider dipende dal provider.</translation>
     </message>
     <message>
-        <location line="+210"/>
+        <location line="+211"/>
         <source>Approved for %1. Sends to it from repositories in this mode skip the confirmation.</source>
         <translation>Approvato per %1. Gli invii a questo provider dai repository in questa modalità saltano la conferma.</translation>
     </message>
@@ -10681,13 +10681,13 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Nessun provider configurato: non viene inviato nulla.</translation>
     </message>
     <message>
-        <location line="-204"/>
-        <location line="+214"/>
+        <location line="-205"/>
+        <location line="+215"/>
         <source>Approve this provider</source>
         <translation>Approva questo provider</translation>
     </message>
     <message>
-        <location line="-212"/>
+        <location line="-213"/>
         <source>Approve</source>
         <translation>Approva</translation>
     </message>
@@ -10697,7 +10697,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>I repository in Invia senza conferma invieranno a %1 senza mostrare prima il contenuto.</translation>
     </message>
     <message>
-        <location line="+71"/>
+        <location line="+72"/>
         <source>Repositories</source>
         <translation>Repository</translation>
     </message>
@@ -10733,8 +10733,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Predefinita</translation>
     </message>
     <message>
-        <location line="-202"/>
-        <location line="+91"/>
+        <location line="-203"/>
+        <location line="+92"/>
         <source>Local engine</source>
         <translation>Motore locale</translation>
     </message>
@@ -10819,7 +10819,12 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Modello: installato. %1</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-289"/>
+        <source>Quick local generation reads the selected excerpts in one pass. Open the preview to analyze large changes in parts. The preview still opens when a provider requires confirmation, the secret scan blocks a send, or no engine is available.</source>
+        <translation>La generazione rapida in locale legge gli estratti selezionati in un solo passaggio. Apri l’anteprima per analizzare le modifiche grandi in più parti. L’anteprima si apre comunque se il provider richiede conferma, se la scansione dei segreti blocca l’invio o se non è disponibile alcun motore.</translation>
+    </message>
+    <message>
+        <location line="+290"/>
         <source>Model: download interrupted at %1. %2</source>
         <translation>Modello: download interrotto a %1. %2</translation>
     </message>
@@ -10930,8 +10935,8 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Seleziona gf_llm_worker</translation>
     </message>
     <message>
-        <location line="-580"/>
-        <location line="+97"/>
+        <location line="-581"/>
+        <location line="+98"/>
         <location line="+510"/>
         <source>Provider</source>
         <translation>Provider</translation>
@@ -10975,7 +10980,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Modello</translation>
     </message>
     <message>
-        <location line="-728"/>
+        <location line="-729"/>
         <source>Local engine: not installed</source>
         <translation>Motore locale: non installato</translation>
     </message>
@@ -11020,12 +11025,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Genera senza anteprima</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>The preview opens when a provider requires confirmation, when the secret scan blocks a send, or when no engine is available.</source>
-        <translation>L’anteprima si apre se il provider richiede conferma, se la scansione dei segreti blocca l’invio o se non è disponibile alcun motore.</translation>
-    </message>
-    <message>
-        <location line="+15"/>
+        <location line="+24"/>
         <source>Provider: %1</source>
         <translation>Provider: %1</translation>
     </message>
@@ -13287,6 +13287,21 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+2"/>
+        <source>Writing the message from the summaries…</source>
+        <translation>Composizione del messaggio dai riepiloghi…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Analyzing part %1 of %2… %3%</source>
+        <translation>Analisi della parte %1 di %2… %3%</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Analyzing part %1 of %2…</source>
+        <translation>Analisi della parte %1 di %2…</translation>
+    </message>
+    <message>
+        <location line="+3"/>
         <source>Starting the local engine…</source>
         <translation>Avvio del motore locale…</translation>
     </message>
@@ -13687,7 +13702,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
         <translation>L&apos;assistenza AI è disattivata per questo repository.</translation>
     </message>
     <message>
-        <location line="+408"/>
+        <location line="+396"/>
         <source>1 file in the selection</source>
         <translation>1 file nella selezione</translation>
     </message>
@@ -13839,35 +13854,40 @@ Vuoi terminarlo e chiudere la scheda?</translation>
     </message>
     <message>
         <location line="+43"/>
-        <location line="+276"/>
+        <location line="+278"/>
         <source>The staging changed: refresh the preview first.</source>
         <translation>Lo staging è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="-99"/>
+        <source>The GPU ran out of free memory. Open the preview before trying again.</source>
+        <translation>La GPU ha esaurito la memoria disponibile. Apri l’anteprima prima di riprovare.</translation>
+    </message>
+    <message>
+        <location line="+128"/>
         <source>The local model changed: refresh the preview first.</source>
         <translation>Il modello locale è cambiato: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-305"/>
-        <location line="+276"/>
+        <location line="-308"/>
+        <location line="+278"/>
         <source>Nothing to send yet.</source>
         <translation>Ancora niente da inviare.</translation>
     </message>
     <message>
-        <location line="-275"/>
-        <location line="+276"/>
+        <location line="-277"/>
+        <location line="+278"/>
         <source>The selection changed: refresh the preview first.</source>
         <translation>La selezione è cambiata: aggiorna prima l&apos;anteprima.</translation>
     </message>
     <message>
-        <location line="-91"/>
+        <location line="-96"/>
         <location line="+7"/>
         <source>The saved API key cannot be read. Enter it again in Settings &gt; AI.</source>
         <translation>La chiave API salvata non è leggibile. Inseriscila di nuovo in Impostazioni &gt; AI.</translation>
     </message>
     <message>
-        <location line="+92"/>
+        <location line="+97"/>
         <source>The local engine is not installed. Install it in Settings &gt; AI.</source>
         <translation>Il motore locale non è installato. Installalo in Impostazioni &gt; AI.</translation>
     </message>

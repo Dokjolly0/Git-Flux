@@ -476,9 +476,8 @@ namespace gf::desktop
             m_pack.reset();
             if (rangeMode()) m_range.reset();
             m_errorMessage = [error = result.pack.error(), selection = m_selection.has_value()] { return errorText(error, selection); };
-            const bool backgroundBuild = m_detached && (m_retryLocal || m_quick);
+            const bool backgroundBuild = m_detached && m_quick;
             m_quick = false;
-            m_retryLocal = false;
             if (backgroundBuild) failInBackground(errorMessage());
             else emit stateChanged();
             return;
@@ -512,23 +511,13 @@ namespace gf::desktop
             continueQuickly();
             return;
         }
-        if (m_retryLocal)
-        {
-            const bool started = generateLocally();
-            m_retryLocal = false;
-            if (!started && m_detached)
-            {
-                failInBackground(sendError());
-                return;
-            }
-        }
         emit stateChanged();
     }
 
     void AiEvidencePreviewViewModel::cancel()
     {
         if (!m_isBuilding) return;
-        if (m_retryLocal || m_quick)
+        if (m_quick)
         {
             cancelSend();
             return;
@@ -540,7 +529,7 @@ namespace gf::desktop
 
     QString AiEvidencePreviewViewModel::busyRepositoryPath() const
     {
-        return m_sendPhase == QStringLiteral("generating") || m_retryLocal || m_quick ? m_repositoryPath : QString();
+        return m_sendPhase == QStringLiteral("generating") || m_quick ? m_repositoryPath : QString();
     }
 
     void AiEvidencePreviewViewModel::close()
@@ -575,7 +564,7 @@ namespace gf::desktop
         bool needsPreview = false;
         if (canGenerateLocally())
         {
-            if (!generateLocally() && m_detached)
+            if (!startLocalGeneration(/*summarizeInParts=*/false) && m_detached)
             {
                 failInBackground(sendError());
                 return;
@@ -599,7 +588,6 @@ namespace gf::desktop
     void AiEvidencePreviewViewModel::closeNow()
     {
         m_detached = false;
-        m_retryLocal = false;
         m_quick = false;
         stopWorker();
         resetSend();
@@ -1578,12 +1566,9 @@ namespace gf::desktop
                 closeNow();
                 return;
             }
-            if (!keyUnreadable && !result && result.error().detail == "gpu_memory")
+            if (m_local && !result && result.error().detail == "gpu_memory")
             {
-                m_cpuContext = true;
-                m_retryLocal = true;
-                m_sendPhase.clear();
-                start();
+                failInBackground(tr("The GPU ran out of free memory. Open the preview before trying again."));
                 return;
             }
             failInBackground(keyUnreadable ? tr("The saved API key cannot be read. Enter it again in Settings > AI.")
@@ -1670,6 +1655,11 @@ namespace gf::desktop
 
     bool AiEvidencePreviewViewModel::generateLocally()
     {
+        return startLocalGeneration(/*summarizeInParts=*/true);
+    }
+
+    bool AiEvidencePreviewViewModel::startLocalGeneration(const bool summarizeInParts)
+    {
         if (m_sendPhase == QStringLiteral("generating")) return false;
         m_sendError.clear();
         if (!m_pack || m_isBuilding || m_stale)
@@ -1702,6 +1692,7 @@ namespace gf::desktop
         input.gpu = setup->gpu;
         input.device = m_localEngine->deviceState();
         input.digestCache = m_digestCache;
+        input.summarizeInParts = summarizeInParts;
         // A pack sized for another model's GPU context would not fit this one: build it again first
         if (m_contextPlan && m_contextPlan->onGpu && m_contextModelId != setup->model.id)
         {
@@ -1779,6 +1770,8 @@ namespace gf::desktop
                         if (part == 0) self->m_digestStartMs = now;
                         self->m_localParts = static_cast<int>(parts);
                         self->m_localPart = static_cast<int>(part) + 1;
+                        self->m_localStage = QStringLiteral("loading");
+                        self->m_localProgress = 0.0;
                         // The message itself costs about one part
                         const std::int64_t left = static_cast<std::int64_t>(parts + 1 - part);
                         self->m_localRemainingSeconds = part == 0 ? -1
@@ -1815,7 +1808,7 @@ namespace gf::desktop
 
     void AiEvidencePreviewViewModel::cancelSend()
     {
-        if (m_detached || m_retryLocal || m_quick)
+        if (m_detached || m_quick)
         {
             closeNow();
             return;

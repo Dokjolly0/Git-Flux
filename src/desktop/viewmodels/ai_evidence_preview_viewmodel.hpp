@@ -504,6 +504,7 @@ namespace gf::desktop
         void failInBackground(const QString& message);
         bool beginStagingPreview(const QString& repositoryPath, const QString& repositoryId);
         void continueQuickly();
+        bool startLocalGeneration(bool summarizeInParts);
 
         git::ports::IGitCommandExecutor& m_git;
         const SettingsViewModel& m_settings;
@@ -571,7 +572,6 @@ namespace gf::desktop
         int m_localRemainingSeconds = -1;
         std::int64_t m_digestStartMs = 0;
         bool m_detached = false;
-        bool m_retryLocal = false;
         bool m_quick = false;
     };
 } // namespace gf::desktop

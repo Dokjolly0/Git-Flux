@@ -664,6 +664,10 @@ Window { width: 400; height: 300; visible: true
         property string sendPhase: ""
         property string busyRepositoryPath: ""
         property bool detached: false
+        property bool isBuilding: false
+        property string localStage: "writing"
+        property int localParts: 3
+        property int localPart: 1
         signal sendStateChanged()
         signal availabilityChanged()
         signal proposalAccepted(string repositoryPath, string subject, string body, bool includeBody)
@@ -715,6 +719,9 @@ Window { width: 400; height: 300; visible: true
     // A background answer waits if the draft changed, even after switching repositories.
     ai->setProperty("busyRepositoryPath", QStringLiteral("A"));
     QMetaObject::invokeMethod(ai, "sendStateChanged");
+    CHECK(box->property("generationProgress").toString() == QStringLiteral("Analyzing part 1 of 3…"));
+    ai->setProperty("localPart", 4);
+    CHECK(box->property("generationProgress").toString() == QStringLiteral("Writing the message from the summaries…"));
     ai->setProperty("detached", true);
     description->setProperty("text", QStringLiteral("new body"));
     session->setProperty("activeRepoPath", QStringLiteral("B"));
@@ -1284,10 +1291,13 @@ TEST_CASE("Generate locally on a GPU: the probe sizes the evidence, a GPU short 
     class NoMemoryRunner final : public gf::ai::ports::ILocalEngineRunner
     {
     public:
+        std::atomic<int> generationCalls{0};
+
         std::expected<Event, gf::ai::bo::ProviderError> run(const gf::ai::ports::LocalEngineRun& run,
                                                              const gf::ai::ports::LocalEngineProgress&, std::stop_token) override
         {
             if (run.request.probe) return Event{.kind = Event::Kind::Probe, .device = "GPU", .gpuFreeBytes = 8'216'182'784ULL};
+            ++generationCalls;
             return std::unexpected(gf::ai::bo::ProviderError{.kind = gf::ai::bo::ProviderError::Kind::NotConfigured, .httpStatus = 0,
                                                              .detail = "gpu"});
         }
@@ -1298,6 +1308,14 @@ TEST_CASE("Generate locally on a GPU: the probe sizes the evidence, a GPU short 
     CHECK(vm.sendError().contains(QStringLiteral("read again for the processor")));
     REQUIRE(idle(vm));
     CHECK(vm.budgetTokens() == 3072);
+
+    QSignalSpy failure(&vm, &AiEvidencePreviewViewModel::backgroundFailed);
+    REQUIRE(vm.generateQuickly(rig.send.path(), QStringLiteral("repo"), {}, {}));
+    REQUIRE(QTest::qWaitFor([&failure] { return failure.size() == 1; }, 5000));
+    CHECK(failure[0][0].toString() == rig.send.path());
+    CHECK(failure[0][1].toString().contains(QStringLiteral("GPU ran out of free memory")));
+    CHECK(noMemory.generationCalls == 2); // one generation per request; the background request did not retry
+    CHECK(vm.busyRepositoryPath().isEmpty());
     vm.setLocalEngine(&rig.engine, &rig.runner);
 }
 
@@ -1991,4 +2009,12 @@ Window { width: 1200; height: 800; visible: true
     REQUIRE(QTest::qWaitFor([&vm]() { return !vm.isBuilding() && vm.hasPack(); }, 10000));
     REQUIRE(QTest::qWaitFor([&includes]() { return includes() == 0; }, 3000));
     CHECK_FALSE(item(QStringLiteral("aiPreviewDigestExcerpts"))->property("text").toString().contains(QStringLiteral("provider")));
+
+    // The same large staging is a single inference from the commit panel's quick action.
+    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    REQUIRE(QTest::qWaitFor([dialog]() { return !dialog->property("visible").toBool(); }));
+    QSignalSpy proposal(&vm, &AiEvidencePreviewViewModel::proposalAccepted);
+    REQUIRE(vm.generateQuickly(rig.send.path(), QStringLiteral("repo"), {}, {}));
+    REQUIRE(QTest::qWaitFor([&] { return proposal.size() == 1; }, 10000));
+    CHECK(rig.runner.calls == 1);
 }

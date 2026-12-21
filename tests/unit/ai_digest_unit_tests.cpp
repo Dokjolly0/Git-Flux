@@ -383,7 +383,18 @@ TEST_CASE("Local generation reads a large change in parts, one after the other, 
     CHECK(stopped.generate(input).error().kind == ProviderError::Kind::Cancelled);
     CHECK(cancelled.runs.size() == 2);
 
+    // The quick action reads the selected pack with a single message request.
+    runner.runs.clear();
+    seen.clear();
+    input.summarizeInParts = false;
+    CHECK(LocalCommitGenerator::digestParts(input) == 0);
+    REQUIRE(generator.generate(input, {}, {}, [&seen](std::size_t part, std::size_t total) { seen.emplace_back(part, total); }).has_value());
+    REQUIRE(runner.runs.size() == 1);
+    CHECK(runner.runs[0].request.user.contains(input.pack.render()));
+    CHECK(seen.empty());
+
     // Other tasks are never digested
+    input.summarizeInParts = true;
     input.task = AiTask::DraftReview;
     CHECK(LocalCommitGenerator::digestParts(input) == 0);
 }

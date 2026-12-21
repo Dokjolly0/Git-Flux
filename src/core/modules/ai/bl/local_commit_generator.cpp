@@ -86,7 +86,7 @@ namespace gf::ai::bl
 
     std::size_t LocalCommitGenerator::digestParts(const LocalGenerationInput& input)
     {
-        if (input.task != bo::AiTask::CommitMessage) return 0;
+        if (input.task != bo::AiTask::CommitMessage || !input.summarizeInParts) return 0;
         const auto plan = CommitDigest::plan(input.pack);
         return CommitDigest::applies(input.pack, plan) ? plan.parts.size() : 0;
     }
@@ -114,7 +114,7 @@ namespace gf::ai::bl
         if (input.task != bo::AiTask::CommitMessage) return fail(Kind::NotConfigured, "task");
         const auto single = prepare(input);
         if (!single) return std::unexpected(single.error());
-        const auto plan = CommitDigest::plan(input.pack);
+        const auto plan = input.summarizeInParts ? CommitDigest::plan(input.pack) : DigestPlan{};
         if (!CommitDigest::applies(input.pack, plan))
         {
             auto text = runRequest(input, *single, onProgress, stop);

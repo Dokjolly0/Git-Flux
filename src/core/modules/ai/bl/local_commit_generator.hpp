@@ -71,6 +71,8 @@ namespace gf::ai::bl
         bo::ExplainSelection selection{};
         /// Commit message: summaries kept between digests; may be null.
         std::shared_ptr<DigestCache> digestCache{};
+        /// Quick generation uses the selected evidence in one pass. The preview can analyze omitted excerpts in parts.
+        bool summarizeInParts = true;
         /// Settings > AI (task 7.9). Auto falls back to the processor once a GPU run fails.
         bo::LocalGpuMode gpu = bo::LocalGpuMode::Auto;
         /// May be null: then every run starts with the GPU again.

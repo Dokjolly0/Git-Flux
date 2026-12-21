@@ -27,6 +27,12 @@ Rectangle {
         if (!commitBox.generatingHere) return "";
         const vm = commitBox.aiEvidenceVm;
         if (vm.isBuilding) return qsTr("Preparing the context…");
+        if (vm.localParts > 0) {
+            if (vm.localPart > vm.localParts) return qsTr("Writing the message from the summaries…");
+            if (vm.localStage === "reading")
+                return qsTr("Analyzing part %1 of %2… %3%").arg(vm.localPart).arg(vm.localParts).arg(Math.round(vm.localProgress * 100));
+            return qsTr("Analyzing part %1 of %2…").arg(vm.localPart).arg(vm.localParts);
+        }
         switch (vm.localStage) {
         case "loading": return qsTr("Starting the local engine…");
         case "reading": return qsTr("Reading the changes… %1%").arg(Math.round(vm.localProgress * 100));

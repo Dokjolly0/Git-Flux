@@ -196,7 +196,8 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("The preview opens when a provider requires confirmation, when the secret scan blocks a send, or when no engine is available.")
+                        text: qsTr("Quick local generation reads the selected excerpts in one pass. Open the preview to analyze large changes in parts. "
+                            + "The preview still opens when a provider requires confirmation, the secret scan blocks a send, or no engine is available.")
                         color: page.theme.textSecondary
                         font.pixelSize: page.theme.fontCaption
                         wrapMode: Text.WordWrap
