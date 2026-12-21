@@ -171,6 +171,35 @@ TEST_CASE("NativeTerminalProcessRunner streams Git and shell output in target wo
     }
 
 #ifndef _WIN32
+    SECTION("POSIX output advertises a line-oriented terminal while keeping a PTY")
+    {
+        std::string capturedOut;
+        TerminalCommandResult finalRes;
+        TerminalExecutionRequest req;
+        req.commandLine = "test -t 0 && test -t 1 && printf '%s\\n' \"$TERM\"";
+        req.workingDirectory = workDir;
+
+        TerminalExecutionCallbacks cb;
+        cb.onOutput = [&](const TerminalOutputStream stream, const std::string_view chunk)
+        {
+            if (stream == TerminalOutputStream::Stdout)
+            {
+                capturedOut.append(chunk);
+            }
+        };
+        cb.onFinished = [&](const TerminalCommandResult& res)
+        {
+            finalRes = res;
+        };
+
+        auto handle = runner.start(req, std::move(cb));
+        REQUIRE(handle.has_value());
+        (*handle)->wait();
+
+        CHECK(finalRes.exitCode == 0);
+        CHECK(capturedOut == "dumb\n");
+    }
+
     SECTION("POSIX PTY detects no-echo password prompts, reads secret from /dev/tty, and restores echo")
     {
         std::mutex mu;

@@ -10,6 +10,7 @@
 
 #include <cctype>
 #include <chrono>
+#include <mutex>
 #include <string_view>
 #include <QCoreApplication>
 
@@ -17,6 +18,20 @@ namespace gf::desktop
 {
     namespace
     {
+        constexpr qsizetype kOutputBatchBytes = 32 * 1024;
+
+        struct TerminalOutputBatch
+        {
+            int streamKind;
+            QByteArray bytes;
+        };
+
+        struct PendingTerminalOutput
+        {
+            std::mutex mutex;
+            std::vector<TerminalOutputBatch> batches;
+        };
+
         [[nodiscard]] QString formatDuration(const std::chrono::milliseconds ms)
         {
             if (ms.count() < 1000)
@@ -322,20 +337,43 @@ namespace gf::desktop
         const QString repoPath = tab.repoRootPath;
         const bool wasGit = tab.activeCommandWasGit;
         auto alive = m_alive;
+        auto output = std::make_shared<PendingTerminalOutput>();
 
         gf::terminal::bo::TerminalExecutionCallbacks callbacks;
-        callbacks.onOutput = [this, alive, tabId](const gf::terminal::bo::TerminalOutputStream stream,
-                                                  const std::string_view chunk)
+        callbacks.onOutput = [this, alive, output, tabId](const gf::terminal::bo::TerminalOutputStream stream,
+                                                          const std::string_view chunk)
         {
             if (!alive->load(std::memory_order_acquire) || chunk.empty()) return;
-            QByteArray bytes(chunk.data(), static_cast<qsizetype>(chunk.size()));
             const int streamInt = (stream == gf::terminal::bo::TerminalOutputStream::Stderr) ? 1 : 0;
-            QMetaObject::invokeMethod(this, [this, alive, tabId, streamInt, bytes = std::move(bytes)]()
+            const auto size = static_cast<qsizetype>(chunk.size());
+            bool needsDelivery;
+            {
+                std::scoped_lock lock(output->mutex);
+                auto& batches = output->batches;
+                needsDelivery = batches.empty();
+                if (batches.empty() || batches.back().streamKind != streamInt ||
+                    batches.back().bytes.size() + size > kOutputBatchBytes)
+                {
+                    batches.push_back({streamInt, {}});
+                }
+                batches.back().bytes.append(chunk.data(), size);
+            }
+            if (!needsDelivery) return;
+
+            QMetaObject::invokeMethod(this, [this, alive, output, tabId]()
             {
                 if (!alive->load(std::memory_order_acquire)) return;
+                std::vector<TerminalOutputBatch> batches;
+                {
+                    std::scoped_lock lock(output->mutex);
+                    batches.swap(output->batches);
+                }
                 if (auto* t = findTabById(tabId))
                 {
-                    appendStreamChunk(*t, streamInt, bytes);
+                    for (const auto& batch : batches)
+                    {
+                        appendStreamChunk(*t, batch.streamKind, batch.bytes);
+                    }
                 }
             }, Qt::QueuedConnection);
         };
@@ -478,6 +516,27 @@ namespace gf::desktop
 
         pending.append(utf8Bytes.constData(), static_cast<std::size_t>(utf8Bytes.size()));
 
+        std::vector<TerminalOutputEntry> lines;
+        auto collectLine = [&](const gf::terminal::bo::TerminalRenderedLine& rendered)
+        {
+            QString html = QString::fromStdString(rendered.richHtml);
+            QString plain = QString::fromStdString(rendered.plainText);
+            if (overwriteLast)
+            {
+                targetModel->upsertProgressLine(kindStr, html, plain);
+            }
+            else
+            {
+                lines.push_back(TerminalOutputEntry{
+                    .lineKind = kindStr,
+                    .richHtml = std::move(html),
+                    .plainText = std::move(plain),
+                    .promptPrefix = {},
+                    .durationText = {}
+                });
+            }
+        };
+
         std::size_t pos = 0;
         while (true)
         {
@@ -485,19 +544,8 @@ namespace gf::desktop
             if (nl == std::string::npos) break;
 
             const std::string_view rawLine(pending.data() + pos, nl - pos);
-            const auto rendered = gf::terminal::bl::AnsiParser::parseLine(rawLine, style);
-            const QString html = QString::fromStdString(rendered.richHtml);
-            const QString plain = QString::fromStdString(rendered.plainText);
-
-            if (overwriteLast)
-            {
-                targetModel->upsertProgressLine(kindStr, html, plain);
-                overwriteLast = false;
-            }
-            else
-            {
-                targetModel->appendLine(kindStr, html, plain);
-            }
+            collectLine(gf::terminal::bl::AnsiParser::parseLine(rawLine, style));
+            overwriteLast = false;
             pos = nl + 1;
         }
 
@@ -511,19 +559,10 @@ namespace gf::desktop
             const bool hasCr = (pending.find('\r') != std::string::npos);
             auto previewStyle = style;
             const auto rendered = gf::terminal::bl::AnsiParser::parseLine(pending, previewStyle);
-            const QString html = QString::fromStdString(rendered.richHtml);
-            const QString plain = QString::fromStdString(rendered.plainText);
-            if (!plain.isEmpty())
+            if (!rendered.plainText.empty())
             {
-                if (overwriteLast)
-                {
-                    targetModel->upsertProgressLine(kindStr, html, plain);
-                }
-                else
-                {
-                    targetModel->appendLine(kindStr, html, plain);
-                    overwriteLast = true;
-                }
+                collectLine(rendered);
+                overwriteLast = true;
             }
             if (hasCr)
             {
@@ -538,6 +577,8 @@ namespace gf::desktop
                 }
             }
         }
+
+        targetModel->appendLines(std::move(lines));
 
         if (routeToPager)
         {

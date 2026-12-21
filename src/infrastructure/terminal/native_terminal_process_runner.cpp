@@ -179,7 +179,8 @@ namespace gf::infra::terminal
             std::vector<std::pair<std::string, std::string>> env = {
                 {"GIT_PAGER", "cat"},
                 {"PAGER", "cat"},
-                {"TERM", "xterm-256color"},
+                // The log view interprets SGR colors but has no addressable screen for cursor redraws.
+                {"TERM", "dumb"},
                 {"CLICOLOR_FORCE", "1"},
                 {"FORCE_COLOR", "1"}
             };

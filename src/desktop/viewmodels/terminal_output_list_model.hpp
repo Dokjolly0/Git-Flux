@@ -69,6 +69,9 @@ namespace gf::desktop
         /// Appends an output line ("stdout", "stderr", "system").
         void appendLine(const QString& lineKind, const QString& richHtml, const QString& plainText);
 
+        /// Appends a batch of output lines in one model insertion and document edit.
+        void appendLines(std::vector<TerminalOutputEntry> lines);
+
         /// Overwrites the last output line in place (for `\r` progress bar updates) if it matches `lineKind`.
         void upsertProgressLine(const QString& lineKind, const QString& richHtml, const QString& plainText);
 
@@ -86,7 +89,7 @@ namespace gf::desktop
         void detachTextDocument();
         void trimIfNeeded();
         void syncFullDocument();
-        void appendEntryToDocument(const TerminalOutputEntry& entry, bool isFirstBlock);
+        void appendEntriesToDocument(int firstRow);
         void replaceBlockInDocument(int row, const TerminalOutputEntry& entry);
         [[nodiscard]] static QString formatEntryHtml(const TerminalOutputEntry& entry);
 
