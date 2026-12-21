@@ -8,6 +8,7 @@ import "../themes"
 
 // Application settings: a sidebar of areas and one page per area. To add an area, create a
 // Settings<Name>Page.qml, add it to `areas` and to the page Loader's switch below (by area id).
+// The AI area exists only while AI is enabled; it comes last so the other areas keep their index.
 Dialog {
     id: root
 
@@ -15,20 +16,33 @@ Dialog {
 
     property var settingsVm: null
     property var pluginsVm: null
+    // AiProviderViewModel: API key and connection test of the AI provider
+    property var aiProviderVm: null
+    property var localEngineVm: null
+    // Registered repositories (RepositoryListModel: id, displayName, localPath) for the AI exceptions
+    property var repositoriesModel: null
     property int currentArea: 0
     property string requestedMenuContext: "commit"
 
-    readonly property var areas: [
-        { id: "general", iconName: "settings", title: qsTr("General") },
-        { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
-        { id: "commits", iconName: "commit", title: qsTr("Commits") },
-        { id: "terminal", iconName: "terminal", title: qsTr("Terminal") },
-        { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
-        { id: "plugins", iconName: "grid", title: qsTr("Plugins") },
-        { id: "context-menus", iconName: "list", title: qsTr("Context menus") }
-    ]
+    readonly property bool aiEnabled: Boolean(settingsVm && settingsVm.aiEnabled)
+    readonly property var areas: {
+        const list = [
+            { id: "general", iconName: "settings", title: qsTr("General") },
+            { id: "appearance", iconName: "palette", title: qsTr("Appearance") },
+            { id: "commits", iconName: "commit", title: qsTr("Commits") },
+            { id: "terminal", iconName: "terminal", title: qsTr("Terminal") },
+            { id: "shortcuts", iconName: "key", title: qsTr("Shortcuts") },
+            { id: "plugins", iconName: "grid", title: qsTr("Plugins") },
+            { id: "context-menus", iconName: "list", title: qsTr("Context menus") }
+        ];
+        if (aiEnabled) list.push({ id: "ai", iconName: "lightbulb", title: qsTr("AI") });
+        return list;
+    }
 
-    // Opens the modal on an area ("general", "appearance", "commits", "terminal", "shortcuts", "plugins")
+    // AI turned off while its area is shown (only possible from outside the modal): back to General
+    onAreasChanged: if (currentArea >= areas.length) currentArea = 0
+
+    // Opens the modal on an area ("general", "appearance", "commits", "terminal", "shortcuts", "plugins", "ai")
     function openArea(areaId) {
         const index = root.areas.findIndex(function (area) { return area.id === areaId; });
         if (index >= 0) root.currentArea = index;
@@ -87,6 +101,16 @@ Dialog {
     }
 
     Component {
+        id: aiPageComponent
+        SettingsAiPage {
+            settingsVm: root.settingsVm
+            aiProviderVm: root.aiProviderVm
+            localEngineVm: root.localEngineVm
+            repositoriesModel: root.repositoriesModel
+        }
+    }
+
+    Component {
         id: contextMenusPageComponent
         SettingsContextMenusPage { requestedContext: root.requestedMenuContext }
     }
@@ -138,7 +162,7 @@ Dialog {
                     Layout.fillHeight: true
 
                     // A page taller than the dialog scrolls instead of being squeezed (rows overlapping) or
-                    // drawn past the dialog. The shortcuts page scrolls its own list, so it fills the view.
+                    // drawn past the dialog. Pages with their own scroll view fill the view.
                     Flickable {
                         id: pageFlick
                         objectName: "settingsPageFlick"
@@ -154,7 +178,8 @@ Dialog {
                         Loader {
                             id: pageLoader
                             readonly property string areaId: root.areas[root.currentArea] ? root.areas[root.currentArea].id : ""
-                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins" || areaId === "context-menus"
+                            readonly property bool scrollsItself: areaId === "shortcuts" || areaId === "plugins"
+                                || areaId === "context-menus" || areaId === "ai"
                             width: pageFlick.width
                             height: scrollsItself ? pageFlick.height
                                 : Math.max(pageFlick.height, item ? item.implicitHeight : 0)
@@ -167,6 +192,7 @@ Dialog {
                                 case "shortcuts": return shortcutsPageComponent;
                                 case "plugins": return pluginsPageComponent;
                                 case "context-menus": return contextMenusPageComponent;
+                                case "ai": return root.aiEnabled ? aiPageComponent : generalPageComponent;
                                 default: return generalPageComponent;
                                 }
                             }

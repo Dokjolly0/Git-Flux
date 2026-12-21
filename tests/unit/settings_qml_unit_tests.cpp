@@ -7,9 +7,13 @@
 #include "desktop/bootstrap/app_bootstrap.hpp"
 #include "desktop/i18n/language_manager.hpp"
 #include "desktop/theme/theme_palette.hpp"
+#include "desktop/viewmodels/ai_evidence_preview_viewmodel.hpp"
+#include "desktop/viewmodels/ai_provider_viewmodel.hpp"
 #include "desktop/viewmodels/branch_manager_viewmodel.hpp"
+#include "desktop/viewmodels/local_engine_viewmodel.hpp"
 #include "desktop/viewmodels/code_stats_viewmodel.hpp"
 #include "desktop/viewmodels/history_rewrite_viewmodel.hpp"
+#include "desktop/viewmodels/repository_list_model.hpp"
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "desktop/viewmodels/workspace_session_viewmodel.hpp"
 #include "support/fake_settings_store.hpp"
@@ -26,6 +30,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTest>
+#include <QTranslator>
 
 #include <cmath>
 #include <cstdlib>
@@ -34,7 +39,10 @@
 #include <memory>
 #include <vector>
 
+using gf::desktop::AiEvidencePreviewViewModel;
+using gf::desktop::AiProviderViewModel;
 using gf::desktop::AppBootstrap;
+using gf::desktop::LocalEngineViewModel;
 using gf::desktop::SettingsViewModel;
 using gf::settings::bo::AppLanguage;
 
@@ -428,6 +436,60 @@ TEST_CASE("Settings General page changes and persists the language", "[unit][set
     CHECK(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::English);
 }
 
+TEST_CASE("AI messages already on screen follow a language change", "[unit][settings][i18n][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    auto& engine = fx.bootstrap.localEngineViewModel();
+    auto& provider = fx.bootstrap.aiProviderViewModel();
+    auto& preview = fx.bootstrap.aiEvidenceViewModel();
+
+    // One message per view model, produced in English: a model download that cannot write its folder (offline: it
+    // fails before any request), a key removal, a refused preview. The bootstrap's AI root for ":memory:" is this one.
+    const std::filesystem::path partial = std::filesystem::temp_directory_path() / "git-flux-ai-test" / "models" / ".partial";
+    std::filesystem::remove_all(partial);
+    std::filesystem::create_directories(partial.parent_path());
+    std::ofstream(partial) << "not a folder";
+    REQUIRE(engine.installModel());
+    REQUIRE(QTest::qWaitFor([&engine] { return engine.installing().isEmpty(); }, 5000));
+    std::filesystem::remove(partial);
+    provider.removeKey();
+    REQUIRE_FALSE(preview.open({}, QStringLiteral("repo")));
+    const QString engineEn = engine.error();
+    const QString providerEn = provider.statusText();
+    const QString previewEn = preview.errorMessage();
+    CHECK(engineEn == QStringLiteral("The file cannot be written to disk."));
+    REQUIRE_FALSE(providerEn.isEmpty());
+    CHECK(previewEn == QStringLiteral("AI assistance is turned off for this repository."));
+
+    // The test binary does not embed the catalog: load the compiled one, as the bootstrap does from resources
+    QTranslator italian;
+    REQUIRE(italian.load(QStringLiteral(GF_TEST_TRANSLATIONS_DIR "/git_flux_it.qm")));
+    QCoreApplication::installTranslator(&italian);
+
+    QSignalSpy engineChanged(&engine, &LocalEngineViewModel::changed);
+    QSignalSpy providerChanged(&provider, &AiProviderViewModel::stateChanged);
+    QSignalSpy previewChanged(&preview, &AiEvidencePreviewViewModel::stateChanged);
+    fx.vm().setLanguage(QStringLiteral("it"));
+    REQUIRE(fx.bootstrap.languageManager()->currentLanguage() == AppLanguage::Italian);
+
+    // Bindings are told, and the same messages now read in Italian
+    CHECK(engineChanged.count() >= 1);
+    CHECK(providerChanged.count() >= 1);
+    CHECK(previewChanged.count() >= 1);
+    CHECK(engine.error() ==
+          QStringLiteral("Non è possibile scrivere il file su disco."));
+    CHECK(provider.statusText() != providerEn);
+    CHECK_FALSE(provider.statusText().isEmpty());
+    CHECK(preview.errorMessage() == QStringLiteral("L'assistenza AI è disattivata per questo repository."));
+
+    QCoreApplication::removeTranslator(&italian);
+    fx.vm().setLanguage(QStringLiteral("en"));
+    CHECK(engine.error() == engineEn);
+    CHECK(provider.statusText() == providerEn);
+    CHECK(preview.errorMessage() == previewEn);
+}
+
 TEST_CASE("Settings Appearance page toggles Home columns and keeps one visible", "[unit][settings][qml]")
 {
     SettingsUiFixture fx;
@@ -570,6 +632,9 @@ TEST_CASE("The settings modal is global and bound to the real SettingsViewModel"
     auto* modal = window->findChild<QObject*>(QStringLiteral("settingsModal"));
     REQUIRE(modal != nullptr);
     CHECK(modal->property("settingsVm").value<QObject*>() == &fx.vm());
+    // The AI page gets the real view models: a binding named like the modal's own property once read itself (null)
+    CHECK(modal->property("aiProviderVm").value<QObject*>() == &fx.bootstrap.aiProviderViewModel());
+    CHECK(modal->property("localEngineVm").value<QObject*>() == &fx.bootstrap.localEngineViewModel());
     CHECK_FALSE(modal->property("visible").toBool());
 
     // The Home hub no longer owns a modal of its own.
@@ -1115,4 +1180,382 @@ TEST_CASE("CodeStatsModal switches views and edits the repository's exclusions",
 
     modal.reset();
     std::filesystem::remove_all(root);
+}
+
+TEST_CASE("SettingsModal shows the AI area only while AI is enabled", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    REQUIRE_FALSE(fx.vm().aiEnabled());
+    const QString path = QString::fromStdString((qmlViewsDir() / "SettingsModal.qml").string());
+    QQmlComponent component(fx.engine.get(), QUrl::fromLocalFile(path));
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    std::unique_ptr<QObject> modal(component.createWithInitialProperties(
+        {{QStringLiteral("settingsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.vm()))},
+         {QStringLiteral("pluginsVm"), QVariant::fromValue(static_cast<QObject*>(&fx.bootstrap.pluginsViewModel()))},
+         {QStringLiteral("parent"), QVariant::fromValue(static_cast<QObject*>(fx.window.contentItem()))}}));
+    REQUIRE(modal != nullptr);
+
+    const auto areaIds = [&modal]
+    {
+        QStringList ids;
+        for (const auto& area : modal->property("areas").toList())
+        {
+            ids << area.toMap().value(QStringLiteral("id")).toString();
+        }
+        return ids;
+    };
+    const auto aiPageShown = [&fx]
+    {
+        return gf::tests::findItemByName(fx.window.contentItem(), QStringLiteral("aiDefaultModeControl")) != nullptr;
+    };
+
+    // Off: no area, and asking for it directly opens nothing AI-related
+    CHECK_FALSE(areaIds().contains(QStringLiteral("ai")));
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 0);
+    QTest::qWait(50);
+    CHECK_FALSE(aiPageShown());
+
+    // On: the area is appended last, so the other areas keep their index
+    fx.vm().setAiEnabled(true);
+    REQUIRE(areaIds().size() == 8);
+    CHECK(areaIds().last() == QStringLiteral("ai"));
+    QMetaObject::invokeMethod(modal.get(), "openArea", Q_ARG(QVariant, QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 7);
+    REQUIRE(gf::tests::waitUntil(aiPageShown));
+
+    // Off again while the AI page is shown: back to General, the AI page is destroyed
+    fx.vm().setAiEnabled(false);
+    CHECK_FALSE(areaIds().contains(QStringLiteral("ai")));
+    CHECK(modal->property("currentArea").toInt() == 0);
+    REQUIRE(gf::tests::waitUntil([&] { return !aiPageShown(); }));
+}
+
+TEST_CASE("Settings General page turns the AI features on and off", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    auto* check = findItemByObjectName(page, QStringLiteral("aiEnabledCheck"));
+    REQUIRE(check != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().aiEnabled());
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.enabled);
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK_FALSE(fx.vm().aiEnabled());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->ai.enabled);
+}
+
+namespace
+{
+    void selectAiOption(QQuickWindow& window, QQuickItem* combo, const QString& value)
+    {
+        REQUIRE(combo != nullptr);
+        SettingsUiFixture::click(window, combo);
+        auto* choice = findItemByObjectName(window.contentItem(), combo->objectName() + "_" + value);
+        REQUIRE(choice != nullptr);
+        REQUIRE(gf::tests::waitUntil([&] { return choice->isVisible(); }));
+        SettingsUiFixture::click(window, choice);
+        REQUIRE(gf::tests::waitUntil([&] { return !choice->isVisible(); }));
+    }
+}
+
+TEST_CASE("Settings AI page opens on General and links to the engine tabs", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setWidth(530);
+    auto* tabs = findItemByObjectName(page, QStringLiteral("aiSettingsTabs"));
+    auto* check = findItemByObjectName(page, QStringLiteral("aiQuickGenerateCheck"));
+    auto* localLink = findItemByObjectName(page, QStringLiteral("aiSettingsLink_local"));
+    auto* providerLink = findItemByObjectName(page, QStringLiteral("aiSettingsLink_provider"));
+    auto* provider = findItemByObjectName(page, QStringLiteral("aiProviderSettings"));
+    auto* repository = findItemByObjectName(page, QStringLiteral("aiRepositoriesSettings"));
+    REQUIRE(tabs != nullptr);
+    REQUIRE(check != nullptr);
+    REQUIRE(provider != nullptr);
+    REQUIRE(repository != nullptr);
+    CHECK(tabs->property("currentValue").toString() == QStringLiteral("general"));
+    CHECK(check->isVisible());
+    CHECK(check->property("checked").toBool());
+    CHECK_FALSE(provider->isVisible());
+    CHECK_FALSE(repository->isVisible());
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK_FALSE(fx.vm().aiQuickGenerate());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->aiQuickGenerate);
+
+    SettingsUiFixture::click(fx.window, providerLink);
+    CHECK(tabs->property("currentValue").toString() == QStringLiteral("provider"));
+    CHECK(provider->isVisible());
+    CHECK_FALSE(check->isVisible());
+    SettingsUiFixture::click(fx.window, findItemByText(tabs, QStringLiteral("Repository")));
+    CHECK(repository->isVisible());
+    CHECK_FALSE(provider->isVisible());
+    SettingsUiFixture::click(fx.window, findItemByText(tabs, QStringLiteral("General")));
+    CHECK(check->isVisible());
+    SettingsUiFixture::click(fx.window, localLink);
+    CHECK(tabs->property("currentValue").toString() == QStringLiteral("local"));
+}
+
+TEST_CASE("Settings AI page sets the default mode and the repository exceptions", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+
+    gf::desktop::RepositoryListModel repositories;
+    gf::repositories::bo::Repository repo;
+    repo.id = gf::repositories::bo::RepositoryId("repo_18c4_00ab");
+    repo.displayName = "GitFlux";
+    repo.localPath = "/projects/GitFlux";
+    repositories.setRepositories({repo});
+
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setProperty("repositoriesModel", QVariant::fromValue(static_cast<QObject*>(&repositories)));
+    page->setProperty("currentTab", QStringLiteral("repositories"));
+
+    auto* defaultControl = findItemByObjectName(page, QStringLiteral("aiDefaultModeControl"));
+    REQUIRE(defaultControl != nullptr);
+    CHECK(defaultControl->property("currentValue").toString() == QStringLiteral("send_with_confirmation"));
+    selectAiOption(fx.window, defaultControl, QStringLiteral("local_only"));
+    CHECK(fx.vm().aiDefaultRepositoryMode() == QStringLiteral("local_only"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.defaultRepositoryMode
+          == gf::ai::bo::AiRepositoryMode::LocalOnly);
+
+    QQuickItem* row = nullptr;
+    REQUIRE(gf::tests::waitUntil([&]
+    {
+        row = findItemByObjectName(page, QStringLiteral("aiRepositoryRow_repo_18c4_00ab"));
+        return row != nullptr;
+    }));
+    auto* exception = findItemByObjectName(row, QStringLiteral("aiRepositoryMode_repo_18c4_00ab"));
+    selectAiOption(fx.window, exception, QStringLiteral("disabled"));
+    CHECK(fx.vm().aiEffectiveMode(QStringLiteral("repo_18c4_00ab")) == QStringLiteral("disabled"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->ai.repositoryModes.at("repo_18c4_00ab")
+          == gf::ai::bo::AiRepositoryMode::Disabled);
+
+    selectAiOption(fx.window, exception, {});
+    CHECK(fx.vm().aiRepositoryModes().isEmpty());
+    CHECK(fx.vm().aiEffectiveMode(QStringLiteral("repo_18c4_00ab")) == QStringLiteral("local_only"));
+
+    REQUIRE(fx.vm().setAiProviderEndpoint(QStringLiteral("http://localhost:11434/v1"), QStringLiteral("test")).isEmpty());
+    selectAiOption(fx.window, defaultControl, QStringLiteral("send_without_confirmation"));
+    auto* dialog = page->findChild<QObject*>(QStringLiteral("aiUnconfirmedDialog"));
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->property("visible").toBool());
+    CHECK(defaultControl->property("currentValue").toString() == QStringLiteral("local_only"));
+    auto* confirm = dialog->findChild<QQuickItem*>(QStringLiteral("confirmDialogConfirmButton"));
+    SettingsUiFixture::click(fx.window, confirm);
+    REQUIRE(gf::tests::waitUntil([&] { return fx.vm().aiUnconfirmedDestinationActive(); }));
+    CHECK(defaultControl->property("currentValue").toString() == QStringLiteral("send_without_confirmation"));
+}
+
+TEST_CASE("Settings AI page stores the provider endpoint and refuses unsafe URLs", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1350);
+    page->setProperty("currentTab", QStringLiteral("provider"));
+
+    auto* url = findItemByObjectName(page, QStringLiteral("aiProviderBaseUrl"));
+    auto* model = findItemByObjectName(page, QStringLiteral("aiProviderModel"));
+    auto* save = findItemByObjectName(page, QStringLiteral("aiProviderSaveEndpoint"));
+    auto* error = findItemByObjectName(page, QStringLiteral("aiProviderEndpointError"));
+    auto* saveKey = findItemByObjectName(page, QStringLiteral("aiProviderSaveKey"));
+    auto* test = findItemByObjectName(page, QStringLiteral("aiProviderTest"));
+    REQUIRE(url != nullptr);
+    REQUIRE(model != nullptr);
+    REQUIRE(save != nullptr);
+    REQUIRE(error != nullptr);
+    REQUIRE(saveKey != nullptr);
+    REQUIRE(test != nullptr);
+    CHECK_FALSE(save->isEnabled());
+    CHECK_FALSE(test->isEnabled());
+    CHECK_FALSE(saveKey->isEnabled());
+
+    url->setProperty("text", QStringLiteral("http://10.0.0.2:11434/v1"));
+    model->setProperty("text", QStringLiteral("qwen3:4b"));
+    REQUIRE(save->isEnabled());
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(error->property("text").toString().startsWith(QStringLiteral("Use https://")));
+    CHECK(fx.vm().aiProviderBaseUrl().isEmpty());
+
+    url->setProperty("text", QStringLiteral("http://localhost:11434/v1"));
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(error->property("text").toString().isEmpty());
+    CHECK(fx.vm().aiProviderBaseUrl() == QStringLiteral("http://localhost:11434/v1"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiProvider.model == "qwen3:4b");
+    CHECK_FALSE(save->isEnabled());
+    CHECK_FALSE(test->isEnabled()); // no AiProviderViewModel on this page: nothing could be sent
+}
+
+TEST_CASE("Settings AI page switches provider kind and proposes the provider's URL", "[unit][settings][qml][ai]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1350);
+    page->setProperty("currentTab", QStringLiteral("provider"));
+
+    auto* kind = findItemByObjectName(page, QStringLiteral("aiProviderKind"));
+    auto* url = findItemByObjectName(page, QStringLiteral("aiProviderBaseUrl"));
+    auto* model = findItemByObjectName(page, QStringLiteral("aiProviderModel"));
+    auto* save = findItemByObjectName(page, QStringLiteral("aiProviderSaveEndpoint"));
+    auto* intro = findItemByObjectName(page, QStringLiteral("aiProviderIntro"));
+    REQUIRE(kind != nullptr);
+    REQUIRE(url != nullptr);
+    REQUIRE(model != nullptr);
+    REQUIRE(save != nullptr);
+    REQUIRE(intro != nullptr);
+    CHECK(kind->property("currentValue").toString() == QStringLiteral("openai_compatible"));
+
+    selectAiOption(fx.window, kind, QStringLiteral("anthropic"));
+    CHECK(kind->property("currentValue").toString() == QStringLiteral("anthropic"));
+    CHECK(url->property("text").toString() == QStringLiteral("https://api.anthropic.com/v1"));
+    CHECK(intro->property("text").toString().contains(QStringLiteral("/messages")));
+    CHECK(fx.vm().aiProviderKind() == QStringLiteral("openai_compatible")); // nothing stored before Save
+
+    // The proposed URL follows the kind until the user types one
+    selectAiOption(fx.window, kind, QStringLiteral("gemini"));
+    CHECK(url->property("text").toString() == QStringLiteral("https://generativelanguage.googleapis.com/v1beta"));
+    url->setProperty("text", QStringLiteral("https://proxy.example.com/gemini"));
+    selectAiOption(fx.window, kind, QStringLiteral("openai"));
+    CHECK(url->property("text").toString() == QStringLiteral("https://proxy.example.com/gemini"));
+    url->setProperty("text", QStringLiteral("https://api.openai.com/v1"));
+
+    model->setProperty("text", QStringLiteral("model-test"));
+    REQUIRE(save->isEnabled());
+    SettingsUiFixture::click(fx.window, save);
+    CHECK(fx.vm().aiProviderKind() == QStringLiteral("openai"));
+    const auto stored = fx.bootstrap.settingsService().loadAll()->aiProvider;
+    CHECK(stored.kind == gf::ai::bo::ProviderKind::OpenAi);
+    CHECK(stored.baseUrl == "https://api.openai.com/v1");
+    CHECK_FALSE(save->isEnabled());
+}
+
+TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "[unit][settings][qml][ai][local]")
+{
+    SettingsUiFixture fx;
+    fx.vm().setAiEnabled(true);
+    std::filesystem::remove_all(std::filesystem::temp_directory_path() / "git-flux-ai-test");
+    fx.window.resize(760, 2000);
+    auto* page = fx.createPage("SettingsAiPage.qml");
+    page->setHeight(1950);
+    page->setProperty("currentTab", QStringLiteral("local"));
+    auto& engine = fx.bootstrap.localEngineViewModel();
+    page->setProperty("localEngineVm", QVariant::fromValue(static_cast<QObject*>(&engine)));
+    engine.refresh();
+
+    auto* workerStatus = findItemByObjectName(page, QStringLiteral("aiLocalWorkerStatus"));
+    auto* modelStatus = findItemByObjectName(page, QStringLiteral("aiLocalModelStatus"));
+    auto* installWorker = findItemByObjectName(page, QStringLiteral("aiLocalInstallWorker"));
+    auto* downloadModel = findItemByObjectName(page, QStringLiteral("aiLocalInstallModel"));
+    auto* resetWorker = findItemByObjectName(page, QStringLiteral("aiLocalResetWorker"));
+    REQUIRE(workerStatus != nullptr);
+    REQUIRE(modelStatus != nullptr);
+    REQUIRE(installWorker != nullptr);
+    REQUIRE(downloadModel != nullptr);
+    REQUIRE(resetWorker != nullptr);
+
+    CHECK(modelStatus->property("text").toString().startsWith(QStringLiteral("Model: not installed. Qwen3")));
+    CHECK(modelStatus->property("text").toString().contains(QStringLiteral("Apache-2.0")));
+    CHECK(downloadModel->isVisible());
+    CHECK(installWorker->isVisible() == engine.managedWorkerAvailable());
+    CHECK_FALSE(resetWorker->isVisible());
+
+#ifndef _WIN32
+    const std::filesystem::path worker = std::filesystem::temp_directory_path() / "git-flux-ai-test-worker";
+    std::ofstream(worker) << "#!/bin/sh\n";
+    std::filesystem::permissions(worker, std::filesystem::perms::owner_all);
+    REQUIRE(fx.vm().setAiLocalWorkerPath(QUrl::fromLocalFile(QString::fromStdString(worker.string())).toString()).isEmpty());
+    CHECK(workerStatus->property("text").toString().contains(QString::fromStdString(worker.string())));
+    REQUIRE(resetWorker->isVisible());
+    SettingsUiFixture::click(fx.window, resetWorker);
+    CHECK(fx.vm().aiLocalWorkerPath().isEmpty());
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.workerPath.empty());
+    std::filesystem::remove(worker);
+
+    // An earlier release (task 7.9): still used, with an update offered when the catalog has a package here
+    const auto older = std::filesystem::temp_directory_path() / "git-flux-ai-test" / "engine" / "0"; // older than any catalog version
+    std::filesystem::create_directories(older);
+    std::ofstream(older / "gf_llm_worker") << "#!/bin/sh\n";
+    engine.refresh();
+    CHECK(engine.workerState() == QStringLiteral("outdated"));
+    CHECK(engine.workerPath() == QString::fromStdString((older / "gf_llm_worker").string()));
+    CHECK(workerStatus->property("text").toString().startsWith(QStringLiteral("Engine: an update is available.")));
+    CHECK(installWorker->isVisible() == engine.managedWorkerAvailable());
+    CHECK(installWorker->property("text").toString() == QStringLiteral("Update engine"));
+    std::filesystem::remove_all(older.parent_path());
+    engine.refresh();
+    CHECK(engine.workerState() == QStringLiteral("missing"));
+    CHECK(installWorker->property("text").toString() == QStringLiteral("Install engine"));
+#endif
+
+    // Acceleration (task 7.9): saved, and the status follows the mode and the last run
+    auto* gpuControl = findItemByObjectName(page, QStringLiteral("aiLocalGpuControl"));
+    auto* gpuStatus = findItemByObjectName(page, QStringLiteral("aiLocalGpuStatus"));
+    REQUIRE(gpuControl != nullptr);
+    REQUIRE(gpuStatus != nullptr);
+    CHECK(gpuControl->property("currentValue").toString() == QStringLiteral("auto"));
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("Uses a dedicated GPU")));
+    CHECK_FALSE(gpuStatus->property("text").toString().contains(QStringLiteral("Last run")));
+    CHECK_FALSE(fx.vm().setAiLocalGpu(QStringLiteral("cuda")));
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("off")));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.gpu == gf::ai::bo::LocalGpuMode::Off);
+    CHECK(gpuControl->property("currentValue").toString() == QStringLiteral("off"));
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The model always runs on the processor.")));
+    {
+        const auto state = engine.deviceState();
+        const std::scoped_lock lock(state->mutex);
+        state->lastDevice = "NVIDIA GeForce RTX 4070 Laptop GPU";
+    }
+    engine.noteDeviceUsed();
+    CHECK(gpuStatus->property("text").toString().endsWith(QStringLiteral("Last run: GPU NVIDIA GeForce RTX 4070 Laptop GPU.")));
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("auto")));
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->aiLocal.gpu != gf::ai::bo::LocalGpuMode::Auto);
+    {
+        const auto state = engine.deviceState();
+        const std::scoped_lock lock(state->mutex);
+        state->gpuFailed = true;
+    }
+    engine.noteDeviceUsed();
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The GPU failed in this session")));
+    // A new choice gives the GPU another chance
+    REQUIRE(fx.vm().setAiLocalGpu(QStringLiteral("on")));
+    CHECK_FALSE(engine.gpuFailed());
+    CHECK(gpuStatus->property("text").toString().startsWith(QStringLiteral("The model always runs on the GPU")));
+
+    const auto model = [page](const QString& id) {
+        return findItemByObjectName(page, QStringLiteral("aiLocalModel_") + id);
+    };
+    const QString small = QStringLiteral("qwen3-1.7b-q8_0");
+    const QString medium = QStringLiteral("qwen3-4b-q8_0");
+    auto* modelAdvice = findItemByObjectName(page, QStringLiteral("aiLocalModelAdvice"));
+    REQUIRE(modelAdvice != nullptr);
+    REQUIRE(model(small) != nullptr);
+    REQUIRE(model(medium) != nullptr);
+    CHECK(model(small)->isVisible());
+    CHECK(model(small)->property("selected").toBool());
+    CHECK_FALSE(model(small)->property("recommended").toBool()); // no probe answered
+    CHECK_FALSE(model(medium)->property("selected").toBool());
+    CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Runs on any computer")));
+    CHECK(modelAdvice->property("text").toString().contains(QStringLiteral("Qwen3 4B")));
+    CHECK_FALSE(engine.chooseModel(QStringLiteral("qwen3-70b")));
+
+    SettingsUiFixture::click(fx.window, model(medium));
+    REQUIRE(fx.bootstrap.settingsService().loadAll()->aiLocal.modelId == "qwen3-4b-q8_0");
+    REQUIRE(model(medium) != nullptr);
+    CHECK(model(medium)->property("selected").toBool());
+    CHECK(modelAdvice->property("text").toString().startsWith(QStringLiteral("Writes clearly better messages")));
+    CHECK(modelStatus->property("text").toString().startsWith(QStringLiteral("Model: not installed. Qwen3 4B")));
+    SettingsUiFixture::click(fx.window, model(small));
+    CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.modelId.empty());
 }

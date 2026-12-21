@@ -3,6 +3,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QTextDocument>
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -488,6 +489,60 @@ TEST_CASE("TerminalSessionViewModel manages multi-tab per-repo state, cd, comple
             REQUIRE(execRes.value(QStringLiteral("accepted")).toBool());
             REQUIRE(execRes.value(QStringLiteral("executeNow")).toBool());
         }
+    }
+}
+
+TEST_CASE("TerminalOutputListModel batches document edits and applies output limits",
+          "[viewmodel][terminal][output]")
+{
+    ensureTerminalTestQtApp();
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }", QUrl());
+    const std::unique_ptr<QObject> edit(component.create());
+    REQUIRE(edit);
+    auto* quickDoc = edit->property("textDocument").value<QQuickTextDocument*>();
+    REQUIRE(quickDoc);
+    auto* doc = quickDoc->textDocument();
+    QSignalSpy edits(doc, &QTextDocument::contentsChanged);
+
+    const QString stdoutKind = QStringLiteral("stdout");
+    const QString stderrKind = QStringLiteral("stderr");
+    std::vector<TerminalOutputEntry> lines;
+    for (const auto& text : {QStringLiteral("first"), QStringLiteral("second"), QStringLiteral("third")})
+    {
+        TerminalOutputEntry entry;
+        entry.lineKind = lines.empty() ? stderrKind : stdoutKind;
+        entry.richHtml = text;
+        entry.plainText = text;
+        lines.push_back(std::move(entry));
+    }
+
+    SECTION("One document edit appends all rows, with later scrollback trimming in sync")
+    {
+        TerminalOutputListModel model(nullptr, 3);
+        model.attachTextDocument(quickDoc);
+        edits.clear();
+        model.appendLines(lines);
+        CHECK(edits.count() == 1);
+        CHECK(model.rowCount() == 3);
+        CHECK(model.data(model.index(0), TerminalOutputListModel::LineKindRole) == stderrKind);
+        CHECK(doc->toPlainText() == QStringLiteral("first\nsecond\nthird"));
+        model.appendLines(lines);
+        CHECK(model.rowCount() == 3);
+        CHECK(doc->toPlainText() == model.allPlainText());
+    }
+
+    SECTION("The pager keeps the first rows and adds a single truncation notice")
+    {
+        TerminalOutputListModel model(nullptr, 2, false);
+        model.attachTextDocument(quickDoc);
+        model.appendLines(lines);
+        REQUIRE(model.rowCount() == 3);
+        CHECK(model.data(model.index(2), TerminalOutputListModel::LineKindRole) == QStringLiteral("system"));
+        CHECK(doc->toPlainText().startsWith(QStringLiteral("first\nsecond\n")));
+        model.appendLines(lines);
+        CHECK(model.rowCount() == 3);
     }
 }
 

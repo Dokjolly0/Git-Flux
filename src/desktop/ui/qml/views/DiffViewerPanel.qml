@@ -19,6 +19,22 @@ Rectangle {
     // Line history of the selected lines: `range` comes from DiffViewModel::selectionLineRange
     // ({path, startLine, endLine, revision} or {error, message})
     signal selectionHistoryRequested(var range)
+    // "Explain this block with AI" (task 7b.2): {oldStart, oldCount, newStart, newCount} of the chosen hunk
+    signal explainHunkRequested(var range)
+    // The owner sets it while AI is allowed and the diff on screen can be read again (not a range or line history)
+    property bool aiExplainAvailable: false
+
+    // "@@ -12,5 +12,7 @@ fn" -> {oldStart: 12, oldCount: 5, newStart: 12, newCount: 7}; null for a combined diff,
+    // a line history (git log -L) or anything else
+    function parseHunkHeader(text) {
+        if (!root.diffViewer || root.diffViewer.isLineRangeDiff) return null;
+        const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(String(text || ""));
+        if (!match) return null;
+        return {
+            oldStart: Number(match[1]), oldCount: match[2] === undefined ? 1 : Number(match[2]),
+            newStart: Number(match[3]), newCount: match[4] === undefined ? 1 : Number(match[4])
+        };
+    }
 
     readonly property string monoFont: (typeof gfMonoFont !== "undefined" && gfMonoFont) ? gfMonoFont : "Consolas"
     // Start from the settings defaults; the toolbar toggle overrides them until the defaults change again.

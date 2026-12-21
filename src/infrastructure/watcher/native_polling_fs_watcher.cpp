@@ -34,8 +34,11 @@ namespace gf::infra::watcher
                                                                   ec), end;
                  it != end && !ec; it.increment(ec))
             {
-                // Folders too: deleting a ref (branch delete) changes only its folder's time
-                if (const auto t = it->last_write_time(ec); !ec && t > maxTime)
+                // Folders too: deleting a ref (branch delete) changes only its folder's time. A folder's time is
+                // read from the folder itself: on Windows the entry carries the time listed in its parent, which
+                // NTFS updates lazily for folders, so a deleted branch went unseen
+                const auto t = it->is_directory(ec) ? std::filesystem::last_write_time(it->path(), ec) : it->last_write_time(ec);
+                if (!ec && t > maxTime)
                 {
                     maxTime = t;
                 }

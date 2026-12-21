@@ -21,8 +21,8 @@ namespace gf::desktop
         constexpr qsizetype maxRows = 128;
 
         QVariantList sanitize(const QVariantList& rows, const QSet<QString>& allowed, QSet<QString>& visited,
-                              const bool allowSubmenus, const bool showHidden, const QString& resetTitle,
-                              const bool toolbar = false)
+                              const bool allowSubmenus, const bool showHidden,
+                              const ContextActionRegistry& registry, const bool toolbar = false)
         {
             bool spacer = false;
             QVariantList result;
@@ -58,13 +58,15 @@ namespace gf::desktop
                     const auto id = row.value("id").toString();
                     const auto title = row.value("title").toString().trimmed().left(64);
                     const auto children = sanitize(row.value("children").toList(), allowed, visited, false,
-                                                   showHidden, resetTitle);
-                    if (children.isEmpty() || (title.isEmpty() && id != QLatin1String("commit.reset"))) continue;
+                                                   showHidden, registry);
+                    // A built-in submenu keeps its id while unnamed, so its title follows the language.
+                    const auto builtInTitle = title.isEmpty() ? registry.submenuTitle(id) : QString();
+                    if (children.isEmpty() || (title.isEmpty() && builtInTitle.isEmpty())) continue;
                     QVariantMap group{{"kind", kind}, {"title", title}, {"children", children}};
-                    if (id == QLatin1String("commit.reset") && title.isEmpty())
+                    if (!builtInTitle.isEmpty())
                     {
                         group["id"] = id;
-                        if (!showHidden) group["title"] = resetTitle;
+                        if (!showHidden) group["title"] = builtInTitle;
                     }
                     result.push_back(group);
                 }
@@ -83,24 +85,15 @@ namespace gf::desktop
         for (const auto& a : actions(context)) allowed.insert(a.toMap().value("id").toString());
         if (allowed.isEmpty()) return {};
         QSet<QString> visited;
-        const auto title = QCoreApplication::translate("ContextActionRegistry", "Reset current branch to this commit");
         const bool toolbar = context == QLatin1String("toolbar");
-        return sanitize(rows, allowed, visited, !toolbar, showHidden, title, toolbar);
+        return sanitize(rows, allowed, visited, !toolbar, showHidden, *this, toolbar);
     }
 
     QVariantList ContextActionRegistry::editorLayout(const QString& context) const
     {
         if (m_profiles.contains(context)) return m_profiles.value(context).toList();
-        auto rows = defaultLayout(context);
-        // Keep the built-in submenu name translatable until the user supplies a title.
-        for (auto& obj : rows)
-        {
-            auto row = obj.toMap();
-            if (row.value("id") != QLatin1String("commit.reset")) continue;
-            row.remove("title");
-            obj = row;
-        }
-        return normalize(context, rows, true);
+        // The default submenus have no title: they show the translated one until the user names them.
+        return normalize(context, defaultLayout(context), true);
     }
 
     QVariantList ContextActionRegistry::layout(const QString& context) const

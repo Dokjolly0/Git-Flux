@@ -11,6 +11,10 @@ ApplicationWindow {
 
     // Window and panel sizes of the last run (absent in QML-only tests, which keep the defaults)
     readonly property var layoutVmRef: (typeof sessionLayoutVm !== "undefined") ? sessionLayoutVm : null
+    // Context properties read here, not inside SettingsModal: there a binding named like one of its own properties
+    // would read that property, and the AI page would get null
+    readonly property var aiProviderVmRef: (typeof aiProviderVm !== "undefined") ? aiProviderVm : null
+    readonly property var localEngineVmRef: (typeof localEngineVm !== "undefined") ? localEngineVm : null
 
     // Read once at startup: the view model's values are constant
     x: layoutVmRef ? layoutVmRef.windowX : 0
@@ -90,6 +94,8 @@ ApplicationWindow {
     readonly property var pluginsVmRef: (typeof pluginsVm !== "undefined") ? pluginsVm : null
     readonly property var codeStatsVmRef: (typeof codeStatsVm !== "undefined") ? codeStatsVm : null
     readonly property var secretScanVmRef: (typeof secretScanVm !== "undefined") ? secretScanVm : null
+    readonly property var aiEvidenceVmRef: (typeof aiEvidenceVm !== "undefined") ? aiEvidenceVm : null
+    readonly property var aiExplainVmRef: (typeof aiExplainVm !== "undefined") ? aiExplainVm : null
     readonly property var changelogVmRef: (typeof changelogVm !== "undefined") ? changelogVm : null
     readonly property var codeSearchVmRef: (typeof codeSearchVm !== "undefined") ? codeSearchVm : null
     readonly property var historyRewriteVmRef: (typeof historyRewriteVm !== "undefined") ? historyRewriteVm : null
@@ -141,6 +147,8 @@ ApplicationWindow {
                 pluginsVm: appWindow.pluginsVmRef
                 codeStatsVm: appWindow.codeStatsVmRef
                 secretScanVm: appWindow.secretScanVmRef
+                aiEvidenceVm: appWindow.aiEvidenceVmRef
+                aiExplainVm: appWindow.aiExplainVmRef
                 changelogVm: appWindow.changelogVmRef
                 codeSearchVm: appWindow.codeSearchVmRef
                 historyRewriteVm: appWindow.historyRewriteVmRef
@@ -190,6 +198,9 @@ ApplicationWindow {
         objectName: "settingsModal"
         settingsVm: appWindow.settingsVmRef
         pluginsVm: appWindow.pluginsVmRef
+        aiProviderVm: appWindow.aiProviderVmRef
+        localEngineVm: appWindow.localEngineVmRef
+        repositoriesModel: (typeof homeHubVm !== "undefined") ? homeHubVm.repositories : null
     }
 
     Connections {

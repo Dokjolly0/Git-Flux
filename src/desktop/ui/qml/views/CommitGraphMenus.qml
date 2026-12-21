@@ -12,6 +12,9 @@ Item {
 
     property var sessionVm: null
     property var branchManager: null
+    // "Explain this commit" and "Summarize before push" show only while AI is on and allowed for the repository
+    // (tasks 7b.2 and 7b.3)
+    property bool aiExplainAvailable: false
     property int repositoryRevision: 0
     readonly property string repositoryTarget: sessionVm && sessionVm.activeRepoPath
         ? repositoryRevision + "|" + sessionVm.activeRepoPath : ""
@@ -46,6 +49,8 @@ Item {
     signal createPullRequestRequested(string sourceBranch, string targetBranch)
     signal stashModalRequested()
     signal fileHistoryRequested(string filePath)
+    signal explainCommitRequested(string commitSha)
+    signal summarizeBranchRequested(string branchName)
 
     // "origin/x" for a known remote of the repository ("feature/x" is a local branch).
     function isRemoteBranchName(name) {
@@ -224,6 +229,10 @@ Item {
                     menusRoot.createWorktreeRequested(commitContextMenu.targetSha);
                 }
             },
+            "commit.explain": {
+                available: function() { return menusRoot.aiExplainAvailable && commitContextMenu.targetSha !== ""; },
+                run: function() { menusRoot.explainCommitRequested(commitContextMenu.targetSha); }
+            },
             "commit.copySha": {
                 label: function() { return qsTr("Copy SHA (%1)").arg((commitContextMenu.targetSha ? commitContextMenu.targetSha.substring(0, 7) : "")); },
                 run: function() { menusRoot.clipboard.copy(commitContextMenu.targetSha); }
@@ -307,6 +316,16 @@ Item {
         readonly property bool targetIsHead: menusRoot.branchManager
             ? menusRoot.branchManager.currentBranch === targetName : isCurrentHead
         property string targetCommitSha: ""
+
+        // Moves the checked-out branch to the commit the badge points at (a branch, remote branch or tag).
+        function canResetHere() {
+            return !targetIsHead && (targetCommitSha !== "" || targetName !== "");
+        }
+        function resetHere(mode) {
+            if (menusRoot.branchManager)
+                menusRoot.branchManager.resetCommit(targetCommitSha || targetName, mode);
+        }
+
         definitions: ({
             "branch.pull": {
                 label: function() { return qsTr("Pull '%1'").arg(badgeContextMenu.targetName); },
@@ -325,6 +344,11 @@ Item {
                         menusRoot.branchManager.pushRemote("", false, false, false, false, badgeContextMenu.targetName);
                     }
                 }
+            },
+            "branch.summarize": {
+                label: function() { return qsTr("Summarize '%1' before push with AI...").arg(badgeContextMenu.targetName); },
+                available: function() { return menusRoot.aiExplainAvailable && badgeContextMenu.badgeType === "local"; },
+                run: function() { menusRoot.summarizeBranchRequested(badgeContextMenu.targetName); }
             },
             "branch.checkout": {
                 label: function() { return qsTr("Checkout branch (%1)").arg(badgeContextMenu.badgeType === "remote"
@@ -355,6 +379,19 @@ Item {
                 run: function() {
                     if (menusRoot.branchManager) menusRoot.branchManager.rebaseOnto(badgeContextMenu.targetName);
                 }
+            },
+            "branch.resetSoft": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                run: function() { badgeContextMenu.resetHere("soft"); }
+            },
+            "branch.resetMixed": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                run: function() { badgeContextMenu.resetHere("mixed"); }
+            },
+            "branch.resetHard": {
+                available: function() { return badgeContextMenu.canResetHere(); },
+                destructive: true,
+                run: function() { badgeContextMenu.resetHere("hard"); }
             },
             "branch.pullRequest": {
                 available: function() { return badgeContextMenu.badgeType !== "tag"; },

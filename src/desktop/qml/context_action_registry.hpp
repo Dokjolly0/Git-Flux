@@ -46,6 +46,8 @@ namespace gf::desktop
         [[nodiscard]] QStringList contexts() const;
         Q_INVOKABLE QVariantList actions(const QString& context) const;
         Q_INVOKABLE QVariantMap action(const QString& id) const;
+        /// Translated title of a submenu of the default layouts (such as "commit.reset"); empty for any other id.
+        Q_INVOKABLE QString submenuTitle(const QString& id) const;
         Q_INVOKABLE QVariantList layout(const QString& context) const;
         Q_INVOKABLE QVariantList editorLayout(const QString& context) const;
         Q_INVOKABLE QVariantList normalize(const QString& context, const QVariantList& rows, bool showHidden) const;

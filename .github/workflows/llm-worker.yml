@@ -1,0 +1,350 @@
+# gf_llm_worker, the managed local engine of Phase 7 (task 7.5d): built per platform from tools/llm_worker on a
+# pinned llama.cpp, checked with a real model, packed as LocalEngineInstaller expects it and published apart from the
+# application, on its own tag (llm-worker-v<version>). GitFlux then pins URL, size and SHA-256 of each package in
+# LocalEngineCatalog; the release job prints the lines to paste.
+#
+# Not signed yet, like the application packages (docs/security.md).
+name: LLM worker
+
+on:
+  push:
+    tags:
+      - 'llm-worker-v*'
+  # Build, check and package only: the publish job runs on the tag or a manual run, never here
+  pull_request:
+    paths:
+      - 'tools/llm_worker/**'
+      - '.github/workflows/llm-worker.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, check and package only (no GitHub Release)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  # Must match the worker release in src/core/modules/ai/bl/local_engine_catalog.cpp
+  WORKER_VERSION: '3'
+  # Vulkan SDK for the Windows build (task 7.9): the version llama.cpp b8681 releases with
+  VULKAN_VERSION: '1.4.313.2'
+
+jobs:
+  # ==============================================================================
+  # 1. BUILD, TEST AND PACK — one job per platform
+  # ==============================================================================
+  build:
+    name: 🧠 gf_llm_worker ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    # A hung step must not hold a runner for the 6 h default (clang 22 once hung on a ggml source)
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # glibc 2.39, the oldest the application supports; clang 19 (clang 18 lacks std::expected with libstdc++ 13); every x86 CPU variant
+          - platform: linux-x64
+            os: ubuntu-24.04
+          # Visual Studio 2022's clang targeting MSVC, as llama.cpp's own Windows CPU release; every x86 CPU variant.
+          # Not windows-2025: its clang 22 (Visual Studio 18) never finishes ggml-cpu/amx/mmq.cpp for the
+          # sapphirerapids variant of llama.cpp b8681
+          - platform: windows-x64
+            os: windows-2022
+          # One static binary: Apple Silicon has a common baseline (M1)
+          - platform: macos-arm64
+            os: macos-15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check the tag against the catalog version
+        if: startsWith(github.ref, 'refs/tags/llm-worker-v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF#refs/tags/llm-worker-v}"
+          if [ "$tag" != "$WORKER_VERSION" ]; then
+            echo "::error::Tag llm-worker-v$tag does not match WORKER_VERSION $WORKER_VERSION"
+            exit 1
+          fi
+          # The catalog pins the packages after the release: it may still declare the previous version
+          previous=$((WORKER_VERSION - 1))
+          grep -Eq "\.version = \"($WORKER_VERSION|$previous)\"" src/core/modules/ai/bl/local_engine_catalog.cpp || {
+            echo "::error::LocalEngineCatalog declares neither worker version $WORKER_VERSION nor $previous"
+            exit 1
+          }
+
+      - name: Install Ninja and clang (Linux)
+        if: runner.os == 'Linux'
+        # Vulkan headers, loader and glslc to build the GPU module (task 7.9); the package does not ship the loader
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build clang-19 libvulkan-dev glslc
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Install Ninja (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ninja --no-progress
+
+      - name: Install the Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Headers, import library and glslc for the GPU module (task 7.9). vulkan-1.dll comes with the GPU driver
+          # on the user's computer and is not packed.
+          curl.exe -fsSL -o "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$env:VULKAN_VERSION\Bin"
+
+      - name: Configure and build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
+          cmake --build build/llm-worker -j 4
+          test -f build/llm-worker/bin/libggml-vulkan.so
+
+      - name: Configure and build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # 13.3: the first macOS whose libc++ formats floating point (std::format needs std::to_chars)
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DGF_LLM_CPU_VARIANTS=OFF -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3
+          cmake --build build/llm-worker -j 4
+
+      - name: Find Visual Studio and its Clang (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The Clang that ships with Visual Studio matches its STL; a Clang from PATH may be too old for it
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath
+          if (-not $vs) { Write-Error "No Visual Studio with the Clang component"; exit 1 }
+          $llvm = (Join-Path $vs 'VC\Tools\Llvm\x64\bin') -replace '\\', '/'
+          & "$llvm/clang.exe" --version
+          "VS_DIR=$vs" >> $env:GITHUB_ENV
+          "VS_LLVM=$llvm" >> $env:GITHUB_ENV
+
+      - name: Configure and build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 || exit /b 1
+          cmake -S tools/llm_worker -B build/llm-worker -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_C_COMPILER="%VS_LLVM%/clang.exe" -DCMAKE_CXX_COMPILER="%VS_LLVM%/clang++.exe" ^
+            -DGF_LLM_CPU_VARIANTS=ON -DGF_LLM_GPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF || exit /b 1
+          cmake --build build/llm-worker -j 4 || exit /b 1
+          if not exist build\llm-worker\bin\ggml-vulkan.dll (echo The Vulkan module was not built & exit /b 1)
+          rem The C++ runtime goes with the worker (app-local deployment): no Visual C++ Redistributable needed
+          set "CRT="
+          for /d %%d in ("%VCToolsRedistDir%x64\Microsoft.VC*.CRT") do set "CRT=%%d"
+          if not defined CRT (echo No C++ runtime in %VCToolsRedistDir% & exit /b 1)
+          for %%f in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
+            copy /y "%CRT%\%%f" build\llm-worker\bin\ || exit /b 1
+          )
+
+      - name: Cache the test model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: qwen3-0.6b-q8_0-9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031
+
+      - name: Download the test model (pinned revision, SHA-256 checked)
+        shell: bash
+        run: |
+          root=$(pwd); if command -v cygpath >/dev/null; then root=$(cygpath -m "$root"); fi
+          cmake -DDEST="$root/models" -P tools/llm_worker/tests/fetch_model.cmake
+          echo "GF_LLM_TEST_MODEL=$root/models/Qwen3-0.6B-Q8_0.gguf" >> "$GITHUB_ENV"
+          echo "ROOT=$root" >> "$GITHUB_ENV"
+
+      # The runners differ in hardware, and ggml loads the CPU variant that fits: name the processor in the log
+      - name: Show the processor
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            Linux) grep -m1 'model name' /proc/cpuinfo ;;
+            macOS) sysctl -n machdep.cpu.brand_string ;;
+            Windows) powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" ;;
+          esac
+
+      - name: Test the build
+        run: ctest --test-dir build/llm-worker --output-on-failure --no-tests=error
+
+      # Some Windows runners ended the worker with 0xc0000374 (heap corruption) after a model was loaded: run one
+      # case again with full page heap under cdb, so the log shows the module where the heap is first damaged
+      - name: Find the heap corruption (Windows, on failure)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dbg = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64"
+          if (-not (Test-Path "$dbg\cdb.exe")) { Write-Output "No cdb on this runner"; exit 0 }
+          & "$dbg\gflags.exe" /p /enable gf_llm_worker.exe /full
+          $request = (Get-Content tools/llm_worker/tests/too_long.json -Raw).Replace('@MODEL@', $env:GF_LLM_TEST_MODEL.Replace('\', '/'))
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\request.json", $request)
+          $worker = (Resolve-Path build/llm-worker/bin/gf_llm_worker.exe).Path
+          "lm; .lastevent; r; kn 60; q" | & "$dbg\cdb.exe" -o -g -G cmd.exe /c "`"$worker`" < `"$env:RUNNER_TEMP\request.json`""
+          & "$dbg\gflags.exe" /p /disable gf_llm_worker.exe
+          exit 0
+
+      - name: Pack
+        shell: bash
+        run: |
+          bin="$ROOT/build/llm-worker"
+          if [ -d build/llm-worker/bin ]; then bin="$ROOT/build/llm-worker/bin"; fi
+          cmake -DBIN="$bin" -DOUT="$ROOT/dist" -DPLATFORM=${{ matrix.platform }} -DVERSION="$WORKER_VERSION" \
+            -DLLAMA_LICENSE="$ROOT/build/llm-worker/_deps/llama_cpp-src/LICENSE" -P tools/llm_worker/package.cmake
+
+      - name: Test the package away from the build folder
+        shell: bash
+        run: |
+          # Nothing may come from the build: move it away, extract the archive in an empty folder, run every check
+          mv build build.moved
+          archive=$(ls "$ROOT"/dist/gf_llm_worker-*-${{ matrix.platform }}.* | grep -v '\.sha256$')
+          mkdir package-check
+          (cd package-check && cmake -E tar xf "$archive")
+          ls -l package-check
+          if [ "${{ runner.os }}" = "Linux" ]; then test -f package-check/libggml-vulkan.so; fi
+          if [ "${{ runner.os }}" = "Windows" ]; then test -f package-check/ggml-vulkan.dll; fi
+          worker="$ROOT/package-check/gf_llm_worker"
+          cmake_exe=$(command -v cmake)
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            worker="$worker.exe"
+            # Only the system folders: a DLL missing from the package cannot come from LLVM or Visual Studio
+            PATH="/c/Windows/System32:/c/Windows" "$cmake_exe" -DWORKER="$worker" -DMODEL="$GF_LLM_TEST_MODEL" \
+              -P tools/llm_worker/tests/check_package.cmake
+          else
+            env -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH "$cmake_exe" -DWORKER="$worker" -DMODEL="$GF_LLM_TEST_MODEL" \
+              -P tools/llm_worker/tests/check_package.cmake
+          fi
+          mv build.moved build
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-worker-${{ matrix.platform }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  # ==============================================================================
+  # 2. LINUX DISTRIBUTIONS — the package loads its libraries and CPU variant on each
+  # ==============================================================================
+  verify-linux:
+    name: ✅ linux-x64 on ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ 'ubuntu:24.04', 'debian:13', 'fedora:latest', 'archlinux:latest' ]
+
+    steps:
+      - name: Install tar
+        shell: sh
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y tar gzip; fi
+          if command -v pacman >/dev/null; then pacman -Sy --noconfirm tar gzip; fi
+
+      - name: Download the package
+        uses: actions/download-artifact@v4
+        with:
+          name: llm-worker-linux-x64
+          path: dist
+
+      # No Vulkan loader in these images: the GPU module stays unloaded and the processor answers (task 7.9)
+      - name: Load the libraries and a CPU variant
+        shell: sh
+        run: |
+          set -eu
+          mkdir /tmp/worker
+          tar -xzf dist/gf_llm_worker-*-linux-x64.tar.gz -C /tmp/worker
+          : > /tmp/worker/empty.gguf
+          out=$(printf '%s' '{"protocol":1,"format":"qwen3_no_think","model":"/tmp/worker/empty.gguf","user":"u"}' \
+            | /tmp/worker/gf_llm_worker 2>/tmp/stderr || true)
+          echo "$out"
+          test ! -s /tmp/stderr
+          # "No CPU backend fits this processor." or a loader error would mean a broken package
+          test "$out" = '{"event":"error","code":"model_load","message":"The model could not be loaded."}'
+
+  # ==============================================================================
+  # 3. RELEASE — on the llm-worker-v* tag (or a manual run with dry_run off)
+  # ==============================================================================
+  publish:
+    name: 🚀 Publish the release
+    needs: [ build, verify-linux ]
+    if: >
+      startsWith(github.ref, 'refs/tags/llm-worker-v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run != true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: SHA256SUMS and the catalog entries
+        working-directory: dist
+        run: |
+          # The Windows job writes its line with CRLF
+          cat *.sha256 | tr -d '\r' > SHA256SUMS
+          rm -f *.sha256
+          cat SHA256SUMS
+          tag="llm-worker-v${WORKER_VERSION}"
+          {
+            echo "### LocalEngineCatalog packages for $tag"
+            echo
+            echo '```cpp'
+            while read -r digest file; do
+              case "$file" in
+                *linux-x64*) target=LinuxX64; kind=TarGz ;;
+                *windows-x64*) target=WindowsX64; kind=Zip ;;
+                *macos-arm64*) target=MacOsArm64; kind=TarGz ;;
+                *) continue ;;
+              esac
+              bytes=$(stat -c %s "$file")
+              echo "LocalWorkerPackage{.platform = plugins::bo::PlatformTarget::$target, .archive = plugins::bo::ArchiveKind::$kind,"
+              echo "    .artifact = {.url = \"https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/$file\","
+              echo "                 .bytes = ${bytes}ULL, .sha256 = \"$digest\"}},"
+            done < SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: llm-worker-v${{ env.WORKER_VERSION }}
+          name: gf_llm_worker ${{ env.WORKER_VERSION }}
+          draft: false
+          prerelease: false
+          make_latest: false
+          files: dist/*
+          body: |
+            ## gf_llm_worker ${{ env.WORKER_VERSION }} — GitFlux's local inference process
+
+            Downloaded by GitFlux from Settings > AI > Local engine; there is no need to install it by hand.
+            Built from `tools/llm_worker` at commit `${{ github.sha }}` on llama.cpp b8681.
+
+            - `linux-x64`: glibc 2.39 or newer; every x86-64 CPU variant, chosen at start; a dedicated GPU through
+              Vulkan when its driver is installed
+            - `windows-x64`: Windows 10 or newer; every x86-64 CPU variant, chosen at start; a dedicated GPU through
+              Vulkan when its driver is installed
+            - `macos-arm64`: Apple Silicon, with Metal
+
+            Without a usable GPU the processor answers. A probe request names the GPU and its free memory without
+            loading a model, so GitFlux sizes the context to it.
+
+            Licences: MIT (GitFlux, llama.cpp/ggml), in each archive. Checksums in `SHA256SUMS`.
+            Not signed yet.

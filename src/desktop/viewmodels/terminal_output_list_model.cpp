@@ -8,6 +8,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include <algorithm>
 #include <unordered_map>
 #include <QCoreApplication>
 
@@ -212,15 +213,21 @@ namespace gf::desktop
     {
         if (!m_attachedDoc) return;
         m_attachedDoc->clear();
-        if (m_entries.empty()) return;
+        appendEntriesToDocument(0);
+    }
+
+    void TerminalOutputListModel::appendEntriesToDocument(const int firstRow)
+    {
+        if (!m_attachedDoc || firstRow >= count()) return;
 
         QTextCursor cursor(m_attachedDoc.data());
+        cursor.movePosition(QTextCursor::End);
         cursor.beginEditBlock();
-        for (std::size_t i = 0; i < m_entries.size(); ++i)
+        for (int row = firstRow; row < count(); ++row)
         {
-            const auto& entry = m_entries[i].data;
+            const auto& entry = m_entries[static_cast<std::size_t>(row)].data;
             const QTextBlockFormat fmt = blockFormatForKind(entry.lineKind);
-            if (i == 0)
+            if (row == 0)
             {
                 cursor.setBlockFormat(fmt);
             }
@@ -233,29 +240,6 @@ namespace gf::desktop
             {
                 cursor.insertHtml(html);
             }
-        }
-        cursor.endEditBlock();
-    }
-
-    void TerminalOutputListModel::appendEntryToDocument(const TerminalOutputEntry& entry, const bool isFirstBlock)
-    {
-        if (!m_attachedDoc) return;
-        QTextCursor cursor(m_attachedDoc.data());
-        cursor.movePosition(QTextCursor::End);
-        cursor.beginEditBlock();
-        const QTextBlockFormat fmt = blockFormatForKind(entry.lineKind);
-        if (isFirstBlock)
-        {
-            cursor.setBlockFormat(fmt);
-        }
-        else
-        {
-            cursor.insertBlock(fmt);
-        }
-        const QString html = formatEntryHtml(entry);
-        if (!html.isEmpty())
-        {
-            cursor.insertHtml(html);
         }
         cursor.endEditBlock();
     }
@@ -284,7 +268,12 @@ namespace gf::desktop
     {
         if (maxLines <= 0 || maxLines == m_maxLines) return;
         m_maxLines = maxLines;
+        const int oldCount = count();
         trimIfNeeded();
+        if (oldCount != count())
+        {
+            emit countChanged();
+        }
     }
 
     void TerminalOutputListModel::trimIfNeeded()
@@ -312,14 +301,12 @@ namespace gf::desktop
                 syncFullDocument();
             }
         }
-        emit countChanged();
     }
 
     int TerminalOutputListModel::appendCommandHeader(const QString& promptPrefix, const QString& commandText)
     {
         const int id = m_nextId++;
         const int row = static_cast<int>(m_entries.size());
-        const bool isFirst = m_entries.empty();
         TerminalOutputEntry entry{
             .lineKind = QStringLiteral("command"),
             .richHtml = commandText.toHtmlEscaped(),
@@ -333,9 +320,9 @@ namespace gf::desktop
         beginInsertRows(QModelIndex(), row, row);
         m_entries.push_back(StoredEntry{.id = id, .data = entry});
         endInsertRows();
-        appendEntryToDocument(m_entries.back().data, isFirst);
-        emit countChanged();
+        appendEntriesToDocument(row);
         trimIfNeeded();
+        emit countChanged();
         return id;
     }
 
@@ -364,53 +351,44 @@ namespace gf::desktop
                                              const QString& richHtml,
                                              const QString& plainText)
     {
-        if (!m_dropOldest)
-        {
-            if (m_truncated)
-            {
-                return;
-            }
-            if (static_cast<int>(m_entries.size()) >= m_maxLines)
-            {
-                m_truncated = true;
-                const QString notice = QCoreApplication::translate("TerminalOutputListModel", "… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).").arg(m_maxLines);
-                const int row = static_cast<int>(m_entries.size());
-                const bool isFirst = m_entries.empty();
-                TerminalOutputEntry noticeEntry{
-                    .lineKind = QStringLiteral("system"),
-                    .richHtml = notice.toHtmlEscaped(),
-                    .plainText = notice,
-                    .promptPrefix = {},
-                    .exitCode = -1,
-                    .durationText = {},
-                    .wasCancelled = false
-                };
-                beginInsertRows(QModelIndex(), row, row);
-                m_entries.push_back(StoredEntry{.id = m_nextId++, .data = std::move(noticeEntry)});
-                endInsertRows();
-                appendEntryToDocument(m_entries.back().data, isFirst);
-                emit countChanged();
-                return;
-            }
-        }
-
-        const int row = static_cast<int>(m_entries.size());
-        const bool isFirst = m_entries.empty();
-        TerminalOutputEntry entry{
+        appendLines({TerminalOutputEntry{
             .lineKind = lineKind,
             .richHtml = richHtml,
             .plainText = plainText,
             .promptPrefix = {},
-            .exitCode = -1,
-            .durationText = {},
-            .wasCancelled = false
-        };
-        beginInsertRows(QModelIndex(), row, row);
-        m_entries.push_back(StoredEntry{.id = m_nextId++, .data = std::move(entry)});
+            .durationText = {}
+        }});
+    }
+
+    void TerminalOutputListModel::appendLines(std::vector<TerminalOutputEntry> lines)
+    {
+        if (lines.empty() || m_truncated) return;
+
+        const int row = count();
+        const auto available = static_cast<std::size_t>(std::max(0, m_maxLines - row));
+        if (!m_dropOldest && lines.size() > available)
+        {
+            m_truncated = true;
+            lines.resize(available);
+            const QString notice = QCoreApplication::translate("TerminalOutputListModel", "… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).").arg(m_maxLines);
+            lines.push_back(TerminalOutputEntry{
+                .lineKind = QStringLiteral("system"),
+                .richHtml = notice.toHtmlEscaped(),
+                .plainText = notice,
+                .promptPrefix = {},
+                .durationText = {}
+            });
+        }
+
+        beginInsertRows(QModelIndex(), row, row + static_cast<int>(lines.size()) - 1);
+        for (auto& line : lines)
+        {
+            m_entries.push_back(StoredEntry{.id = m_nextId++, .data = std::move(line)});
+        }
         endInsertRows();
-        appendEntryToDocument(m_entries.back().data, isFirst);
-        emit countChanged();
+        appendEntriesToDocument(row);
         trimIfNeeded();
+        emit countChanged();
     }
 
     void TerminalOutputListModel::upsertProgressLine(const QString& lineKind,

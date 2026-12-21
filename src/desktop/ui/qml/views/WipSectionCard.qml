@@ -23,6 +23,7 @@ Rectangle {
     property string emptyText: ""
     property string fileViewMode: "path"
     property var selectedFile: null
+    property var highlightedPaths: []
     property bool isWipSelected: true
     property bool isMultiSelectMode: false
     property var sessionVm: null
@@ -183,6 +184,7 @@ Rectangle {
             emptyText: wipCard.emptyText
             fileViewMode: wipCard.fileViewMode
             selectedFile: wipCard.selectedFile
+            highlightedPaths: wipCard.highlightedPaths
             isWipSelected: wipCard.isWipSelected
             isMultiSelectMode: wipCard.isMultiSelectMode
             sessionVm: wipCard.sessionVm

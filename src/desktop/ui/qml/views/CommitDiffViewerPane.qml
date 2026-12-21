@@ -24,6 +24,9 @@ ColumnLayout {
     signal openMultiCommitFileDiffRequested(var file, string specificCommitSha)
     signal backRequested()
     signal selectionHistoryRequested(var range)
+    // "Explain this block with AI" (task 7b.2), offered while aiExplainAvailable
+    property bool aiExplainAvailable: false
+    signal explainHunkRequested(var range)
     signal lineHistoryFullFileRequested(bool fullFile)
     // -1: newer commit that touched the block, 1: older one
     signal adjacentBlockCommitRequested(int step)
@@ -216,6 +219,8 @@ ColumnLayout {
         diffViewer: diffPane.sessionVm ? diffPane.sessionVm.commitDiffViewer : null
         onBackRequested: diffPane.backRequested()
         onSelectionHistoryRequested: function (range) { diffPane.selectionHistoryRequested(range); }
+        aiExplainAvailable: diffPane.aiExplainAvailable
+        onExplainHunkRequested: function (range) { diffPane.explainHunkRequested(range); }
     }
 
     /// Keyboard shortcut: history of the current text selection (false when there is none)
