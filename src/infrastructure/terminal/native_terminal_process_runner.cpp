@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -316,6 +317,38 @@ namespace gf::infra::terminal
             return {};
         }
 
+        struct PseudoConsoleCloser
+        {
+            using Function = void (WINAPI*)(HPCON);
+            Function close = nullptr;
+
+            void operator()(HPCON console) const noexcept { close(console); }
+        };
+
+        using PseudoConsole = std::unique_ptr<void, PseudoConsoleCloser>;
+
+        [[nodiscard]] PseudoConsole openInputConsole(HANDLE input)
+        {
+            // ConPTY was introduced in Windows 10 1809. Keep pipe input where the API is unavailable.
+            using CreateConsole = HRESULT (WINAPI*)(COORD, HANDLE, HANDLE, DWORD, HPCON*);
+            static const auto kernel32 = GetModuleHandleW(L"kernel32.dll");
+            static const auto create = std::bit_cast<CreateConsole>(GetProcAddress(kernel32, "CreatePseudoConsole"));
+            static const auto close = std::bit_cast<PseudoConsoleCloser::Function>(
+                GetProcAddress(kernel32, "ClosePseudoConsole"));
+            if (!create || !close) return {};
+
+            // Stdout and stderr are captured separately. Sink screen rendering and input echo so
+            // console output cannot block teardown or duplicate the prompt's own echo.
+            const HANDLE screen = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (screen == INVALID_HANDLE_VALUE) return {};
+            HPCON console = nullptr;
+            const HRESULT result = create(COORD{120, 24}, input, screen, 0, &console);
+            CloseHandle(screen);
+            if (FAILED(result)) return {};
+            return PseudoConsole(console, PseudoConsoleCloser{close});
+        }
+
         class Win32TerminalProcessHandle final : public TerminalProcessHandleBase<Win32TerminalProcessHandle>
         {
             friend class TerminalProcessHandleBase<Win32TerminalProcessHandle>;
@@ -325,6 +358,7 @@ namespace gf::infra::terminal
                                        HANDLE stdinWrite,
                                        HANDLE stdoutRead,
                                        HANDLE stderrRead,
+                                       PseudoConsole console,
                                        tbo::TerminalExecutionCallbacks callbacks,
                                        std::filesystem::path cwdFilePath = {})
                 : TerminalProcessHandleBase(std::move(callbacks), std::move(cwdFilePath))
@@ -333,19 +367,35 @@ namespace gf::infra::terminal
                 , m_stdinWrite(stdinWrite)
                 , m_stdoutRead(stdoutRead)
                 , m_stderrRead(stderrRead)
+                , m_usesConsoleInput(static_cast<bool>(console))
+                , m_console(std::move(console))
             {
                 startWaiter();
             }
 
             ~Win32TerminalProcessHandle() override { shutdownWaiterAndCleanup(); }
 
-            bool writeStdin(const std::string_view utf8Data) override
+            bool writeStdin(std::string_view utf8Data) override
             {
                 std::scoped_lock lock(m_stdinMutex);
                 if (!m_stdinWrite || m_stdinWrite == INVALID_HANDLE_VALUE || !m_running.load(std::memory_order_acquire))
                 {
                     return false;
                 }
+                std::string consoleInput;
+                if (m_usesConsoleInput)
+                {
+                    // Enter is CR in the terminal input protocol. A CRLF must also produce one keypress.
+                    consoleInput.reserve(utf8Data.size());
+                    for (std::size_t i = 0; i < utf8Data.size(); ++i)
+                    {
+                        const char ch = utf8Data[i];
+                        if (ch == '\r' && i + 1 < utf8Data.size() && utf8Data[i + 1] == '\n') continue;
+                        consoleInput.push_back(ch == '\n' ? '\r' : ch);
+                    }
+                    utf8Data = consoleInput;
+                }
+
                 const char* ptr = utf8Data.data();
                 std::size_t remaining = utf8Data.size();
                 while (remaining > 0)
@@ -354,12 +404,13 @@ namespace gf::infra::terminal
                     DWORD written = 0;
                     if (!WriteFile(m_stdinWrite, ptr, chunk, &written, nullptr) || written == 0)
                     {
-                        return false;
+                        break;
                     }
                     ptr += written;
                     remaining -= written;
                 }
-                return true;
+                process::secureWipe(consoleInput);
+                return remaining == 0;
             }
 
             void terminate() override
@@ -399,7 +450,7 @@ namespace gf::infra::terminal
                 }
             }
 
-            [[nodiscard]] int waitForExitCode() const
+            [[nodiscard]] int waitForExitCode()
             {
                 // Read under the lock like terminate() and closeOsHandles(), wait without holding it
                 HANDLE process = nullptr;
@@ -413,6 +464,9 @@ namespace gf::infra::terminal
                     WaitForSingleObject(process, INFINITE);
                     GetExitCodeProcess(process, &exitCode);
                 }
+                // Close on the waiter thread. On older Windows versions this can block until
+                // all attached console clients exit, even once the original shell has exited.
+                m_console.reset();
                 return static_cast<int>(exitCode);
             }
 
@@ -434,6 +488,8 @@ namespace gf::infra::terminal
             HANDLE m_stdinWrite{nullptr};
             HANDLE m_stdoutRead{nullptr};
             HANDLE m_stderrRead{nullptr};
+            const bool m_usesConsoleInput;
+            PseudoConsole m_console;
             mutable std::mutex m_procMutex;
         };
 #else
@@ -908,9 +964,8 @@ namespace gf::infra::terminal
                                     applicationPath, cmdLine, cmdErr);
             if (!cmdErr.empty()) return std::unexpected(std::move(cmdErr));
 
-            SECURITY_ATTRIBUTES sa{};
-            sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-            sa.bInheritHandle = TRUE;
+            std::wstring envBlock = process::buildWindowsEnvironmentBlock(withTerminalEnvDefaults(extraEnv));
+            const std::wstring workDirW = request.workingDirectory.wstring();
 
             HANDLE stdinRead = nullptr, stdinWrite = nullptr;
             HANDLE stdoutRead = nullptr, stdoutWrite = nullptr;
@@ -923,17 +978,56 @@ namespace gf::infra::terminal
                 }
             };
 
-            if (!CreatePipe(&stdinRead, &stdinWrite, &sa, 0) ||
-                !CreatePipe(&stdoutRead, &stdoutWrite, &sa, 0) ||
-                !CreatePipe(&stderrRead, &stderrWrite, &sa, 0))
+            if (!CreatePipe(&stdinRead, &stdinWrite, nullptr, 0) ||
+                !CreatePipe(&stdoutRead, &stdoutWrite, nullptr, 0) ||
+                !CreatePipe(&stderrRead, &stderrWrite, nullptr, 0))
             {
                 cleanupPipes();
                 return std::unexpected(std::string("Unable to create the terminal I/O pipes."));
             }
 
-            SetHandleInformation(stdinWrite, HANDLE_FLAG_INHERIT, 0);
-            SetHandleInformation(stdoutRead, HANDLE_FLAG_INHERIT, 0);
-            SetHandleInformation(stderrRead, HANDLE_FLAG_INHERIT, 0);
+            auto console = useDirectGit ? PseudoConsole{} : openInputConsole(stdinRead);
+            if (!SetHandleInformation(stdoutWrite, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) ||
+                !SetHandleInformation(stderrWrite, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) ||
+                (!console && !SetHandleInformation(stdinRead, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)))
+            {
+                cleanupPipes();
+                return std::unexpected(std::string("Unable to configure the terminal I/O pipes."));
+            }
+
+            STARTUPINFOEXW siEx{};
+            siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+            siEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+            // A null stdin handle lets the new console fill in its input buffer. Commands such as
+            // timeout.exe need that console handle even when stdout and stderr are pipes.
+            siEx.StartupInfo.hStdInput = console ? nullptr : stdinRead;
+            siEx.StartupInfo.hStdOutput = stdoutWrite;
+            siEx.StartupInfo.hStdError = stderrWrite;
+
+            // Inherit only the child's pipe ends. Inheriting another process's pipe would prevent
+            // its reader from seeing EOF while this shell lives.
+            HANDLE inheritList[] = {stdoutWrite, stderrWrite, stdinRead};
+            const SIZE_T inheritSize = console ? 2 * sizeof(HANDLE) : sizeof(inheritList);
+            const DWORD attrCount = console ? 2 : 1;
+            SIZE_T attrListSize = 0;
+            InitializeProcThreadAttributeList(nullptr, attrCount, 0, &attrListSize);
+            std::vector<std::byte> attrListStorage(attrListSize);
+            auto* attrList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrListStorage.data());
+            if (attrListSize == 0 || !InitializeProcThreadAttributeList(attrList, attrCount, 0, &attrListSize))
+            {
+                cleanupPipes();
+                return std::unexpected(std::string("Unable to initialize the Windows terminal process attributes."));
+            }
+            if (!UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritList,
+                                           inheritSize, nullptr, nullptr) ||
+                (console && !UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+                                                       console.get(), sizeof(HPCON), nullptr, nullptr)))
+            {
+                DeleteProcThreadAttributeList(attrList);
+                cleanupPipes();
+                return std::unexpected(std::string("Unable to configure the Windows terminal process attributes."));
+            }
+            siEx.lpAttributeList = attrList;
 
             HANDLE job = CreateJobObjectW(nullptr, nullptr);
             if (job)
@@ -943,65 +1037,28 @@ namespace gf::infra::terminal
                 SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info));
             }
 
-            STARTUPINFOEXW siEx{};
-            siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
-            siEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-            siEx.StartupInfo.hStdInput = stdinRead;
-            siEx.StartupInfo.hStdOutput = stdoutWrite;
-            siEx.StartupInfo.hStdError = stderrWrite;
-
-            // Inherit only these three ends: without a handle list the shell also inherited every other
-            // inheritable handle of the app (pipes of git commands spawned at the same time), whose readers
-            // then never saw EOF while the shell lived
-            HANDLE inheritList[] = {stdinRead, stdoutWrite, stderrWrite};
-            SIZE_T attrListSize = 0;
-            InitializeProcThreadAttributeList(nullptr, 1, 0, &attrListSize);
-            std::vector<std::byte> attrListStorage(attrListSize);
-            auto* attrList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrListStorage.data());
-            bool hasAttrList = false;
-            if (attrListSize > 0 && InitializeProcThreadAttributeList(attrList, 1, 0, &attrListSize))
-            {
-                if (UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritList,
-                                              sizeof(inheritList), nullptr, nullptr))
-                {
-                    siEx.lpAttributeList = attrList;
-                    hasAttrList = true;
-                }
-                else
-                {
-                    DeleteProcThreadAttributeList(attrList);
-                }
-            }
-            if (!hasAttrList) siEx.StartupInfo.cb = sizeof(STARTUPINFOW);
-
             PROCESS_INFORMATION pi{};
-            std::wstring envBlock = process::buildWindowsEnvironmentBlock(withTerminalEnvDefaults(extraEnv));
-            std::wstring workDirW = request.workingDirectory.wstring();
-
             const BOOL created = CreateProcessW(
                 applicationPath.empty() ? nullptr : applicationPath.c_str(), cmdLine.data(),
                 nullptr, nullptr, TRUE,
-                CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
-                    (hasAttrList ? EXTENDED_STARTUPINFO_PRESENT : 0),
+                CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT |
+                    (console ? 0 : CREATE_NO_WINDOW),
                 envBlock.data(), workDirW.c_str(), &siEx.StartupInfo, &pi);
-            if (hasAttrList) DeleteProcThreadAttributeList(attrList);
-
-            CloseHandle(stdinRead);
-            CloseHandle(stdoutWrite);
-            CloseHandle(stderrWrite);
-
+            const DWORD createError = created ? ERROR_SUCCESS : GetLastError();
+            DeleteProcThreadAttributeList(attrList);
             if (!created)
             {
-                const DWORD err = GetLastError();
-                CloseHandle(stdinWrite);
-                CloseHandle(stdoutRead);
-                CloseHandle(stderrRead);
+                cleanupPipes();
                 if (job) CloseHandle(job);
                 std::error_code ec;
                 if (!cwdFilePath.empty()) std::filesystem::remove(cwdFilePath, ec);
                 return std::unexpected(std::string("Unable to start the process (Win32 error ") +
-                                       std::to_string(err) + ").");
+                                       std::to_string(createError) + ").");
             }
+
+            CloseHandle(stdinRead);
+            CloseHandle(stdoutWrite);
+            CloseHandle(stderrWrite);
 
             if (job && !AssignProcessToJobObject(job, pi.hProcess))
             {
@@ -1012,7 +1069,8 @@ namespace gf::infra::terminal
             CloseHandle(pi.hThread);
 
             return std::make_shared<Win32TerminalProcessHandle>(
-                pi.hProcess, job, stdinWrite, stdoutRead, stderrRead, std::move(callbacks), std::move(cwdFilePath));
+                pi.hProcess, job, stdinWrite, stdoutRead, stderrRead, std::move(console),
+                std::move(callbacks), std::move(cwdFilePath));
         }
 #else
         [[nodiscard]] std::expected<std::shared_ptr<gf::terminal::ports::ITerminalProcessHandle>, std::string>
