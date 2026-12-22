@@ -340,6 +340,11 @@ namespace gf::desktop
         m_avatarLookupsInFlight = 0; // replies of the previous source no longer count
         ++m_avatarSourceGeneration;
         AuthorAvatarHelper::setAvatarHost(m_avatarSource.host);
+        qCDebug(lcAvatars).noquote()
+            << "avatar source:" << (m_avatarSource.host.isEmpty() ? QStringLiteral("(no remote)") : m_avatarSource.host)
+            << "api" << (m_avatarSource.isValid() ? m_avatarSource.apiBase : QStringLiteral("(unsupported)"))
+            << "repo" << m_avatarSource.owner + QLatin1Char('/') + m_avatarSource.repo
+            << "token" << (m_avatarSource.requestToken ? "saved" : "none");
         refreshAvatars();
         resolveMissingAvatars();
     }
@@ -449,6 +454,7 @@ namespace gf::desktop
             }
             ++m_avatarLookupsInFlight;
 
+            qCDebug(lcAvatars).noquote() << "avatar lookup:" << lookup.email << request->url().toString();
             QNetworkReply* reply = m_networkManager.get(*request);
             connect(reply, &QNetworkReply::finished, this,
                     [this, reply, generation, provider, host, lookup]()
@@ -463,6 +469,8 @@ namespace gf::desktop
                 const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                 if (reply->error() != QNetworkReply::NoError)
                 {
+                    qCDebug(lcAvatars).noquote() << "avatar lookup failed:" << lookup.email << "HTTP" << status
+                                                           << reply->errorString();
                     if ((status == 401 || status == 403 || status == 429) && current)
                     {
                         m_avatarLookupBlocked = true;
@@ -470,6 +478,8 @@ namespace gf::desktop
                     return;
                 }
                 const QString avatarUrl = services::avatarUrlFromLookupReply(provider, reply->readAll(), lookup.committer);
+                qCDebug(lcAvatars).noquote() << "avatar lookup:" << lookup.email << "->"
+                                                       << (avatarUrl.isEmpty() ? QStringLiteral("(no linked account)") : avatarUrl);
                 if (avatarUrl.isEmpty())
                 {
                     return;

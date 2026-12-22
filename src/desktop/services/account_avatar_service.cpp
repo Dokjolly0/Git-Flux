@@ -108,8 +108,17 @@ namespace gf::desktop::services
         connect(reply, &QNetworkReply::finished, this, [this, reply, generation, account]()
         {
             reply->deleteLater();
-            if (generation != m_generation || reply->error() != QNetworkReply::NoError) return;
+            if (generation != m_generation) return;
+            if (reply->error() != QNetworkReply::NoError)
+            {
+                qCDebug(lcAvatars).noquote()
+                    << "account avatar failed:" << account.host << "HTTP"
+                    << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() << reply->errorString();
+                return;
+            }
             const AccountAvatar found = accountAvatarFromReply(account.provider, reply->readAll());
+            qCDebug(lcAvatars).noquote() << "account avatar:" << account.host << found.avatarUrl
+                                         << "for" << (found.emails + m_identityEmails).join(QStringLiteral(", "));
             if (found.avatarUrl.isEmpty()) return;
             QStringList emails = found.emails;
             for (const QString& email : m_identityEmails)

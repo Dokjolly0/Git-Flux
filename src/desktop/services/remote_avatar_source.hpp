@@ -3,6 +3,7 @@
 #include "core/modules/git/bo/git_provider_profile.hpp"
 
 #include <QByteArray>
+#include <QLoggingCategory>
 #include <QNetworkRequest>
 #include <QString>
 #include <QStringList>
@@ -10,6 +11,9 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+
+// Avatar lookups (sources, requests, replies): QT_LOGGING_RULES="gitflux.avatars.debug=true"
+Q_DECLARE_LOGGING_CATEGORY(lcAvatars)
 
 namespace gf::desktop::services
 {
@@ -52,6 +56,10 @@ namespace gf::desktop::services
                 owner == other.owner && repo == other.repo;
         }
     };
+
+    /// The provider's main host for the alternative SSH hosts it offers (e.g. "ssh.bitbucket.org",
+    /// "ssh.github.com", "altssh.gitlab.com"); any other host unchanged. Lower-case.
+    [[nodiscard]] QString canonicalProviderHost(const QString& host);
 
     /// Base URL of the Gitea/Forgejo API of a "Custom" provider profile (".../api/v1").
     [[nodiscard]] QString customServerApiBase(const core::git::bo::GitProviderProfile& profile);

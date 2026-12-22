@@ -49,6 +49,20 @@ TEST_CASE("Remote avatar source recognizes the server of a remote", "[viewmodel]
         CHECK(bb.apiBase == "https://api.bitbucket.org/2.0");
     }
 
+    SECTION("the providers' alternative SSH hosts are the provider")
+    {
+        const auto bb = avatarSourceForRemote(
+            QStringLiteral("git@ssh.bitbucket.org:gruppo/butterfly.git"), nullptr);
+        CHECK(bb.provider == AvatarProvider::Bitbucket);
+        CHECK(bb.host == "bitbucket.org");
+        CHECK(bb.owner == "gruppo");
+        CHECK(bb.repo == "butterfly");
+        CHECK(avatarSourceForRemote(QStringLiteral("ssh://git@ssh.github.com:443/o/r.git"), nullptr).provider ==
+            AvatarProvider::GitHub);
+        CHECK(gf::desktop::services::canonicalProviderHost(QStringLiteral("altssh.gitlab.com")) == "gitlab.com");
+        CHECK(gf::desktop::services::canonicalProviderHost(QStringLiteral("git.example.dev")) == "git.example.dev");
+    }
+
     SECTION("an unknown host without a profile is not looked up")
     {
         const auto s = avatarSourceForRemote(QStringLiteral("ssh://git@git.example.dev/me/repo.git"), nullptr);

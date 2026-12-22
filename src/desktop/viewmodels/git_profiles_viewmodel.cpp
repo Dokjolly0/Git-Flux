@@ -831,7 +831,13 @@ namespace gf::desktop::viewmodels
     services::RemoteAvatarSource GitProfilesViewModel::avatarSourceFor(const QString& remoteUrl)
     {
         const auto host = QString::fromStdString(core::git::bl::extractRemoteHost(remoteUrl.trimmed().toStdString()));
+        // The remote may name the server through an SSH alias or the provider's SSH host (ssh.bitbucket.org)
         const auto* profile = host.isEmpty() ? nullptr : findProfileByHost(host);
+        if (!profile && !host.isEmpty())
+        {
+            const QString canonical = services::canonicalProviderHost(host);
+            if (canonical != host) profile = findProfileByHost(canonical);
+        }
         auto source = services::avatarSourceForRemote(remoteUrl, profile);
         if (source.isValid() && profile)
         {

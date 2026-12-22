@@ -7,6 +7,8 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+Q_LOGGING_CATEGORY(lcAvatars, "gitflux.avatars")
+
 namespace gf::desktop::services
 {
     namespace
@@ -66,6 +68,18 @@ namespace gf::desktop::services
             return host.endsWith(QLatin1String("gravatar.com")) || host.endsWith(QLatin1String("libravatar.org"));
         }
     } // namespace
+
+    QString canonicalProviderHost(const QString& host)
+    {
+        const QString h = host.trimmed().toLower();
+        if (h == QLatin1String("ssh.bitbucket.org") || h == QLatin1String("altssh.bitbucket.org"))
+        {
+            return QStringLiteral("bitbucket.org");
+        }
+        if (h == QLatin1String("ssh.github.com")) return QStringLiteral("github.com");
+        if (h == QLatin1String("altssh.gitlab.com")) return QStringLiteral("gitlab.com");
+        return h;
+    }
 
     QString customServerApiBase(const core::git::bo::GitProviderProfile& profile)
     {
@@ -145,9 +159,9 @@ namespace gf::desktop::services
         }
 
         // An SSH "Host" alias resolves to the profile's real server name
-        source.host = (profile && !profile->host.empty())
-                          ? QString::fromStdString(profile->host).toLower()
-                          : QString::fromStdString(parsed->host).toLower();
+        source.host = canonicalProviderHost((profile && !profile->host.empty())
+                                                ? QString::fromStdString(profile->host)
+                                                : QString::fromStdString(parsed->host));
 
         QString path = QString::fromStdString(parsed->path).trimmed();
         while (path.startsWith(QLatin1Char('/'))) path.remove(0, 1);
@@ -176,7 +190,7 @@ namespace gf::desktop::services
     RemoteAvatarSource avatarSourceForProfile(const core::git::bo::GitProviderProfile& profile)
     {
         RemoteAvatarSource source;
-        source.host = QString::fromStdString(profile.host).trimmed().toLower();
+        source.host = canonicalProviderHost(QString::fromStdString(profile.host));
         if (source.host.isEmpty())
         {
             return source;
