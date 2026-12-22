@@ -399,8 +399,8 @@ ColumnLayout {
 
         SettingsRow {
             Layout.fillWidth: true
-            title: qsTr("Author avatars from GitHub")
-            description: qsTr("Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.")
+            title: qsTr("Author avatars from the remote server")
+            description: qsTr("Looks up the avatar of commit authors on the server of the repository's remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it. Without a remote, the e-mail address is looked up on api.github.com. When off, authors show their initials.")
 
             FluxCheckBox {
                 objectName: "onlineAvatarLookupCheck"

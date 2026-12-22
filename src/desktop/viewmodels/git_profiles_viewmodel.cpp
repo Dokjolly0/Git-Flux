@@ -794,4 +794,45 @@ namespace gf::desktop::viewmodels
             selectProfile(QStringLiteral("url"));
         }
     }
+
+    services::RemoteAvatarSource GitProfilesViewModel::avatarSourceFor(const QString& remoteUrl)
+    {
+        const auto host = QString::fromStdString(core::git::bl::extractRemoteHost(remoteUrl.trimmed().toStdString()));
+        const auto* profile = host.isEmpty() ? nullptr : findProfileByHost(host);
+        auto source = services::avatarSourceForRemote(remoteUrl, profile);
+        if (!source.isValid() || !profile)
+        {
+            return source;
+        }
+
+        const auto secret = profile->hasToken ? profile->tokenSecret : core::git::bo::EncryptedSecret{};
+        const auto providerType = profile->providerType;
+        if (secret.empty() && !detail::environmentToken(providerType))
+        {
+            return source;
+        }
+        source.tokenStamp = profile->updatedAtMs;
+        source.requestToken = [this, secret, providerType](std::function<void(const QString&)> done)
+        {
+            auto& vault = m_vault;
+            runCrypto(
+                [&vault, secret, providerType]()
+                {
+                    if (!secret.empty())
+                    {
+                        if (auto plain = vault.decrypt(secret); plain && !plain->empty())
+                        {
+                            return QString::fromStdString(*plain);
+                        }
+                    }
+                    if (const auto envTok = detail::environmentToken(providerType))
+                    {
+                        return QString::fromStdString(*envTok);
+                    }
+                    return QString();
+                },
+                [done = std::move(done)](QString token) { done(token); });
+        };
+        return source;
+    }
 } // namespace gf::desktop::viewmodels

@@ -808,7 +808,7 @@ namespace gf::desktop
         endReset();
         indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
-        resolveMissingAvatarsFromGitHub();
+        resolveMissingAvatars();
     }
 
     void CommitHistoryListModel::setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred)

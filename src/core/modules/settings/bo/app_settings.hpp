@@ -77,7 +77,7 @@ namespace gf::settings::bo
         bool diffWrapMarkdown = true;
         bool diffMarkdownPreview = false; // Markdown files open in the rendered preview
         bool diffSvgPreview = false;      // SVG files open in the image preview
-        // Privacy: commit e-mail addresses are sent to api.github.com to find author avatars only when on
+        // Privacy: commit e-mail addresses are sent to the remote's server (api.github.com without a remote) to find author avatars only when on
         bool onlineAvatarLookup = false;
         // Side of the sidebar (commit list + commit files) shown next to an open diff
         bool diffSidebarOnRight = false;

@@ -253,6 +253,19 @@ namespace gf::desktop
         });
         m_workspaceSessionVm->branchManager()->setHttpsCredentialResolver(
             [vm = m_gitProfilesVm.get()](const QString& url) { return vm->httpsCredentialLoader(url); });
+        {
+            // Commit avatars come from the server of the repository's remote, with its saved token
+            auto* branchManager = m_workspaceSessionVm->branchManager();
+            auto* profilesVm = m_gitProfilesVm.get();
+            const auto applyAvatarResolver = [branchManager, profilesVm]()
+            {
+                branchManager->setAvatarSourceResolver(
+                    [profilesVm](const QString& url) { return profilesVm->avatarSourceFor(url); });
+            };
+            applyAvatarResolver();
+            QObject::connect(profilesVm, &viewmodels::GitProfilesViewModel::profilesChanged, branchManager,
+                             applyAvatarResolver);
+        }
         linkMultiSelectScope();
         m_themeManager = std::make_unique<ThemeManager>();
         linkTheme();

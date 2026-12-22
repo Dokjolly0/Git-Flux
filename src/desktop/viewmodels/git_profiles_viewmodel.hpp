@@ -5,6 +5,7 @@
 #include "infrastructure/security/crypto_vault.hpp"
 #include "infrastructure/git/credentials/system_credential_detector.hpp"
 #include "desktop/services/git_provider_api_client.hpp"
+#include "desktop/services/remote_avatar_source.hpp"
 #include "desktop/services/ssh_connection_probe.hpp"
 #include "core/modules/git/bl/https_credential.hpp"
 #include "desktop/services/serial_git_executor.hpp"
@@ -98,6 +99,11 @@ namespace gf::desktop::viewmodels
         /// thread since decrypting runs the key derivation. Empty when no token is available.
         using HttpsCredentialLoader = std::function<std::optional<gf::git::bl::HttpsCredential>()>;
         [[nodiscard]] HttpsCredentialLoader httpsCredentialLoader(const QString& remoteUrl) const;
+
+        /// The server the commit avatars of `remoteUrl` are looked up on: its provider and API from
+        /// the well-known host or the profile saved for it, with a request for that profile's token
+        /// (or the provider's environment token), decrypted on the crypto thread when first needed.
+        [[nodiscard]] services::RemoteAvatarSource avatarSourceFor(const QString& remoteUrl);
 
         /// Test helper: processes events until the pending encryptions/decryptions are applied.
         bool waitForIdle(int timeoutMs = 10000);

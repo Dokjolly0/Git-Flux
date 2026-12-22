@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QUrl>
 
 #include <algorithm>
@@ -324,6 +325,13 @@ namespace gf::desktop
 
     void CommitHistoryListModel::indexAvatarsFromCommits()
     {
+        // Guesses from names and GitHub no-reply addresses only apply without a remote: with one,
+        // the avatars come from its server (GitHub no-reply addresses are resolved on the fly).
+        if (!m_avatarSource.host.isEmpty())
+        {
+            return;
+        }
+
         auto tryExtract = [](const QString& rawName, const QString& rawEmail) -> QString
         {
             const QString name = rawName.trimmed();
@@ -359,7 +367,7 @@ namespace gf::desktop
             {
                 if (const QString url = tryExtract(authorName, authorEmail); !url.isEmpty())
                 {
-                    cacheAvatarForEmail(authorEmail, url);
+                    AuthorAvatarHelper::cacheAvatarForHost(QString(), authorEmail, url);
                 }
             }
 
@@ -369,9 +377,18 @@ namespace gf::desktop
             {
                 if (const QString url = tryExtract(committerName, committerEmail); !url.isEmpty())
                 {
-                    cacheAvatarForEmail(committerEmail, url);
+                    AuthorAvatarHelper::cacheAvatarForHost(QString(), committerEmail, url);
                 }
             }
+        }
+    }
+
+    void CommitHistoryListModel::notifyAvatarsChanged()
+    {
+        if (!m_commits.empty())
+        {
+            emit dataChanged(index(0), index(static_cast<int>(m_commits.size()) - 1),
+                             {AuthorAvatarUrlRole, CommitterAvatarUrlRole});
         }
     }
 
@@ -379,22 +396,179 @@ namespace gf::desktop
     {
         if (enabled == m_onlineAvatarLookup) return;
         m_onlineAvatarLookup = enabled;
-        if (!m_commits.empty())
-        {
-            emit dataChanged(index(0), index(static_cast<int>(m_commits.size()) - 1),
-                             {AuthorAvatarUrlRole, CommitterAvatarUrlRole});
-        }
-        if (enabled) resolveMissingAvatarsFromGitHub();
+        notifyAvatarsChanged();
+        if (enabled) resolveMissingAvatars();
     }
 
-    void CommitHistoryListModel::resolveMissingAvatarsFromGitHub()
+    void CommitHistoryListModel::setAvatarSource(services::RemoteAvatarSource source)
+    {
+        if (source.host == m_avatarSource.host && source.sameEndpoint(m_avatarSource) &&
+            source.tokenStamp == m_avatarSource.tokenStamp &&
+            static_cast<bool>(source.requestToken) == static_cast<bool>(m_avatarSource.requestToken))
+        {
+            return;
+        }
+        m_avatarSource = std::move(source);
+        m_avatarTokenState = m_avatarSource.requestToken ? AvatarTokenState::NotRequested : AvatarTokenState::Ready;
+        m_avatarLookupBlocked = false;
+        m_avatarLookupsInFlight = 0; // replies of the previous source no longer count
+        ++m_avatarSourceGeneration;
+        AuthorAvatarHelper::setAvatarHost(m_avatarSource.host);
+        indexAvatarsFromCommits();
+        notifyAvatarsChanged();
+        resolveMissingAvatars();
+    }
+
+    void CommitHistoryListModel::resolveMissingAvatars()
     {
         // Privacy: commit e-mail addresses (often private or corporate) leave the machine only on opt-in
         if (!m_onlineAvatarLookup || qEnvironmentVariable("QT_QPA_PLATFORM") == QLatin1String("offscreen"))
         {
             return;
         }
+        if (m_avatarSource.host.isEmpty())
+        {
+            resolveMissingAvatarsFromGitHub(); // no remote: search the e-mail on GitHub
+        }
+        else if (m_avatarSource.isValid())
+        {
+            resolveMissingAvatarsFromRemote(); // only the remote's own server
+        }
+    }
 
+    void CommitHistoryListModel::resolveMissingAvatarsFromRemote()
+    {
+        if (m_avatarLookupBlocked || m_avatarLookupsInFlight > 0)
+        {
+            return;
+        }
+        if (m_avatarTokenState == AvatarTokenState::Pending)
+        {
+            return;
+        }
+        if (m_avatarTokenState == AvatarTokenState::NotRequested)
+        {
+            // Decrypting the saved token runs the key derivation off the GUI thread: look up once it is ready
+            m_avatarTokenState = AvatarTokenState::Pending;
+            QPointer<CommitHistoryListModel> self(this);
+            const std::uint64_t generation = m_avatarSourceGeneration;
+            m_avatarSource.requestToken([self, generation](const QString& token)
+            {
+                if (!self || self->m_avatarSourceGeneration != generation) return;
+                self->m_avatarSource.token = token;
+                self->m_avatarTokenState = AvatarTokenState::Ready;
+                self->resolveMissingAvatars();
+            });
+            return;
+        }
+
+        // One lookup per e-mail, through its oldest listed commit: the likeliest to be on the server
+        struct Lookup
+        {
+            QString email;
+            QString sha;
+            bool committer = false;
+        };
+        std::vector<Lookup> lookups;
+        QSet<QString> seen;
+        const QString host = m_avatarSource.host;
+        for (auto it = m_rawCommits.rbegin(); it != m_rawCommits.rend(); ++it)
+        {
+            const auto& c = *it;
+            if (c.sha.empty() || c.sha == "WIP" || CommitGraphLayoutEngine::isStashCommit(c))
+            {
+                continue;
+            }
+            const QString sha = QString::fromStdString(c.sha);
+            for (const bool committer : {false, true})
+            {
+                if (committer && m_avatarSource.provider == services::AvatarProvider::Bitbucket)
+                {
+                    continue; // Bitbucket links only the author of a commit to an account
+                }
+                const QString email = QString::fromStdString(committer ? c.committerEmail : c.authorEmail)
+                                          .trimmed().toLower();
+                if (email.isEmpty() || email == QLatin1String("noreply@github.com") || seen.contains(email))
+                {
+                    continue;
+                }
+                seen.insert(email);
+                const QString key = host + QLatin1Char('|') + email;
+                if (m_queriedEmails.contains(key) || !AuthorAvatarHelper::cachedAvatarForHost(host, email).isEmpty())
+                {
+                    continue;
+                }
+                // GitHub no-reply addresses already name the account
+                if (m_avatarSource.provider == services::AvatarProvider::GitHub && host == QLatin1String("github.com") &&
+                    email.endsWith(QLatin1String("users.noreply.github.com")))
+                {
+                    continue;
+                }
+                lookups.push_back({email, sha, committer});
+            }
+        }
+        if (lookups.empty())
+        {
+            return;
+        }
+
+        // Anonymous API quotas are small (GitHub: 60 requests an hour): spread the lookups over refreshes
+        const std::size_t budget = m_avatarSource.token.isEmpty() ? 5 : 25;
+        if (lookups.size() > budget)
+        {
+            // The newest authors (listed first) matter most: keep the end of the oldest-first list
+            lookups.erase(lookups.begin(), lookups.end() - static_cast<std::ptrdiff_t>(budget));
+        }
+
+        const std::uint64_t generation = m_avatarSourceGeneration;
+        const services::AvatarProvider provider = m_avatarSource.provider;
+        for (const auto& lookup : lookups)
+        {
+            const auto request = services::avatarLookupRequest(m_avatarSource, lookup.sha, lookup.email,
+                                                               lookup.committer);
+            m_queriedEmails.insert(host + QLatin1Char('|') + lookup.email);
+            if (!request)
+            {
+                continue;
+            }
+            ++m_avatarLookupsInFlight;
+
+            QNetworkReply* reply = m_networkManager.get(*request);
+            connect(reply, &QNetworkReply::finished, this,
+                    [this, reply, generation, provider, host, lookup]()
+            {
+                reply->deleteLater();
+                const bool current = generation == m_avatarSourceGeneration;
+                if (current && --m_avatarLookupsInFlight == 0 && !m_avatarSource.token.isEmpty())
+                {
+                    // Authenticated quotas are large: go on with the next batch once this one is done
+                    QMetaObject::invokeMethod(this, [this]() { resolveMissingAvatars(); }, Qt::QueuedConnection);
+                }
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (reply->error() != QNetworkReply::NoError)
+                {
+                    if ((status == 401 || status == 403 || status == 429) && current)
+                    {
+                        m_avatarLookupBlocked = true;
+                    }
+                    return;
+                }
+                const QString avatarUrl = services::avatarUrlFromLookupReply(provider, reply->readAll(), lookup.committer);
+                if (avatarUrl.isEmpty())
+                {
+                    return;
+                }
+                AuthorAvatarHelper::cacheAvatarForHost(host, lookup.email, avatarUrl);
+                if (current)
+                {
+                    notifyAvatarsChanged();
+                }
+            });
+        }
+    }
+
+    void CommitHistoryListModel::resolveMissingAvatarsFromGitHub()
+    {
         int queuedCount = 0;
         for (const auto& c : m_rawCommits)
         {
@@ -406,7 +580,7 @@ namespace gf::desktop
             if (email.isEmpty() ||
                 email == QLatin1String("noreply@github.com") ||
                 email.endsWith(QLatin1String("users.noreply.github.com")) ||
-                !cachedAvatarForEmail(email).isEmpty() ||
+                !AuthorAvatarHelper::cachedAvatarForHost(QString(), email).isEmpty() ||
                 m_queriedEmails.contains(email))
             {
                 continue;
@@ -451,11 +625,10 @@ namespace gf::desktop
                 }
                 if (!avatarUrl.isEmpty())
                 {
-                    cacheAvatarForEmail(email, avatarUrl);
-                    if (rowCount() > 0)
+                    AuthorAvatarHelper::cacheAvatarForHost(QString(), email, avatarUrl);
+                    if (m_avatarSource.host.isEmpty())
                     {
-                        emit dataChanged(index(0, 0), index(rowCount() - 1, 0),
-                                         {AuthorAvatarUrlRole, CommitterAvatarUrlRole});
+                        notifyAvatarsChanged();
                     }
                 }
             });

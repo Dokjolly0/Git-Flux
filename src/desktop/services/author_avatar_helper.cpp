@@ -12,13 +12,27 @@ namespace gf::desktop
     namespace
     {
         std::atomic<bool> s_onlineAvatarsEnabled{false};
+        const QString kLegacyCacheGroup = QStringLiteral("AvatarEmailCache"); // no remote: key = e-mail
+        const QString kRemoteCacheGroup = QStringLiteral("RemoteAvatarCache"); // key = "host|e-mail"
+
         QMutex& avatarCacheMutex()
         {
             static QMutex s_mutex;
             return s_mutex;
         }
 
-        QHash<QString, QString>& avatarMemoryCache()
+        QString& activeAvatarHost() // guarded by avatarCacheMutex()
+        {
+            static QString s_host;
+            return s_host;
+        }
+
+        QString cacheKey(const QString& host, const QString& email)
+        {
+            return host.isEmpty() ? email : host + QLatin1Char('|') + email;
+        }
+
+        QHash<QString, QString>& avatarMemoryCache() // guarded by avatarCacheMutex()
         {
             static QHash<QString, QString> s_cache;
             static bool s_loaded = false;
@@ -26,17 +40,39 @@ namespace gf::desktop
             {
                 s_loaded = true;
                 QSettings settings(QStringLiteral("GitFlux"), QStringLiteral("GitFlux"));
-                settings.beginGroup(QStringLiteral("AvatarEmailCache"));
-                for (const QString& key : settings.childKeys())
+                for (const QString& group : {kLegacyCacheGroup, kRemoteCacheGroup})
                 {
-                    if (const QString val = settings.value(key).toString(); !val.isEmpty())
+                    settings.beginGroup(group);
+                    for (const QString& key : settings.childKeys())
                     {
-                        s_cache.insert(key, val);
+                        if (const QString val = settings.value(key).toString(); !val.isEmpty())
+                        {
+                            s_cache.insert(key, val);
+                        }
                     }
+                    settings.endGroup();
                 }
-                settings.endGroup();
             }
             return s_cache;
+        }
+
+        QString normalizeEmail(const QString& rawEmail)
+        {
+            const QString email = rawEmail.trimmed().toLower();
+            return email == QLatin1String("noreply@github.com") ? QString() : email;
+        }
+
+        enum class AvatarMode
+        {
+            NoRemote,     // GitHub heuristics, the e-mail cache, then Gravatar
+            GitHubRemote, // GitHub heuristics and the avatars found through the GitHub API, then Gravatar
+            ServerOnly    // only the avatars found on the remote's server
+        };
+
+        AvatarMode currentMode(const QString& host)
+        {
+            if (host.isEmpty()) return AvatarMode::NoRemote;
+            return host == QLatin1String("github.com") ? AvatarMode::GitHubRemote : AvatarMode::ServerOnly;
         }
 
         QString extractGitHubNoReplyUser(const QString& normalizedEmail)
@@ -75,23 +111,38 @@ namespace gf::desktop
                 .arg(QString::fromLatin1(hash));
         }
 
-        QString resolveSingleIdentityAvatar(const QString& cleanName, const QString& normalizedEmail)
+        bool isGitHubHandle(const QString& cleanName)
         {
-            if (!cleanName.isEmpty() && !cleanName.contains(QLatin1Char(' ')) &&
-                cleanName.compare(QLatin1String("GitHub"), Qt::CaseInsensitive) != 0)
+            return !cleanName.isEmpty() && !cleanName.contains(QLatin1Char(' ')) &&
+                cleanName.compare(QLatin1String("GitHub"), Qt::CaseInsensitive) != 0;
+        }
+
+        QString resolveSingleIdentityAvatar(const QString& cleanName, const QString& normalizedEmail,
+                                            const QString& host)
+        {
+            const AvatarMode mode = currentMode(host);
+            if (mode == AvatarMode::ServerOnly)
             {
-                return formatGitHubAvatarUrl(cleanName);
+                return AuthorAvatarHelper::cachedAvatarForHost(host, normalizedEmail);
             }
             if (const QString ghUser = extractGitHubNoReplyUser(normalizedEmail); !ghUser.isEmpty())
             {
                 return formatGitHubAvatarUrl(ghUser);
             }
-            if (const QString cached = AuthorAvatarHelper::cachedAvatarForEmail(normalizedEmail);
-                !cached.isEmpty())
+            // With a GitHub remote, the account GitHub links to the e-mail beats a guess from the name
+            if (mode == AvatarMode::GitHubRemote)
             {
-                return cached;
+                if (const QString found = AuthorAvatarHelper::cachedAvatarForHost(host, normalizedEmail);
+                    !found.isEmpty())
+                {
+                    return found;
+                }
             }
-            return {};
+            if (isGitHubHandle(cleanName))
+            {
+                return formatGitHubAvatarUrl(cleanName);
+            }
+            return AuthorAvatarHelper::cachedAvatarForHost(QString(), normalizedEmail);
         }
     } // namespace
 
@@ -122,56 +173,70 @@ namespace gf::desktop
         return s_onlineAvatarsEnabled.load(std::memory_order_acquire);
     }
 
+    void AuthorAvatarHelper::setAvatarHost(const QString& host)
+    {
+        QMutexLocker locker(&avatarCacheMutex());
+        activeAvatarHost() = host.trimmed().toLower();
+    }
+
+    QString AuthorAvatarHelper::avatarHost()
+    {
+        QMutexLocker locker(&avatarCacheMutex());
+        return activeAvatarHost();
+    }
+
     QString AuthorAvatarHelper::cachedAvatarForEmail(const QString& rawEmail)
     {
-        const QString email = rawEmail.trimmed().toLower();
-        if (email.isEmpty() || email == QLatin1String("noreply@github.com"))
-        {
-            return {};
-        }
-        QMutexLocker locker(&avatarCacheMutex());
-        return avatarMemoryCache().value(email);
+        return cachedAvatarForHost(avatarHost(), rawEmail);
     }
 
     void AuthorAvatarHelper::cacheAvatarForEmail(const QString& rawEmail, const QString& avatarUrl)
     {
-        const QString email = rawEmail.trimmed().toLower();
-        if (email.isEmpty() || email == QLatin1String("noreply@github.com") || avatarUrl.isEmpty())
+        cacheAvatarForHost(avatarHost(), rawEmail, avatarUrl);
+    }
+
+    QString AuthorAvatarHelper::cachedAvatarForHost(const QString& host, const QString& rawEmail)
+    {
+        const QString email = normalizeEmail(rawEmail);
+        if (email.isEmpty())
         {
-            return;
+            return {};
         }
         QMutexLocker locker(&avatarCacheMutex());
-        auto& cache = avatarMemoryCache();
-        if (cache.value(email) == avatarUrl)
+        return avatarMemoryCache().value(cacheKey(host.trimmed().toLower(), email));
+    }
+
+    void AuthorAvatarHelper::cacheAvatarForHost(const QString& host, const QString& rawEmail, const QString& avatarUrl)
+    {
+        const QString email = normalizeEmail(rawEmail);
+        if (email.isEmpty() || avatarUrl.isEmpty())
         {
             return;
         }
-        cache.insert(email, avatarUrl);
+        const QString normHost = host.trimmed().toLower();
+        const QString key = cacheKey(normHost, email);
+        QMutexLocker locker(&avatarCacheMutex());
+        auto& cache = avatarMemoryCache();
+        if (cache.value(key) == avatarUrl)
+        {
+            return;
+        }
+        cache.insert(key, avatarUrl);
         QSettings settings(QStringLiteral("GitFlux"), QStringLiteral("GitFlux"));
-        settings.beginGroup(QStringLiteral("AvatarEmailCache"));
-        settings.setValue(email, avatarUrl);
+        settings.beginGroup(normHost.isEmpty() ? kLegacyCacheGroup : kRemoteCacheGroup);
+        settings.setValue(key, avatarUrl);
         settings.endGroup();
     }
 
     QString AuthorAvatarHelper::computeAvatarUrl(const QString& name, const QString& rawEmail)
     {
+        const QString host = avatarHost();
         const QString email = rawEmail.trimmed().toLower();
-        const QString cleanName = name.trimmed();
-
-        if (const QString ghUser = extractGitHubNoReplyUser(email); !ghUser.isEmpty())
+        if (const QString url = resolveSingleIdentityAvatar(name.trimmed(), email, host); !url.isEmpty())
         {
-            return formatGitHubAvatarUrl(ghUser);
+            return url;
         }
-        if (!cleanName.isEmpty() && !cleanName.contains(QLatin1Char(' ')) &&
-            cleanName.compare(QLatin1String("GitHub"), Qt::CaseInsensitive) != 0)
-        {
-            return formatGitHubAvatarUrl(cleanName);
-        }
-        if (const QString cached = cachedAvatarForEmail(email); !cached.isEmpty())
-        {
-            return cached;
-        }
-        return formatGravatarUrl(email);
+        return currentMode(host) == AvatarMode::ServerOnly ? QString() : formatGravatarUrl(email);
     }
 
     QString AuthorAvatarHelper::computeCommitAvatarUrl(const QString& authorName,
@@ -179,20 +244,25 @@ namespace gf::desktop
                                                          const QString& committerName,
                                                          const QString& committerEmail)
     {
-        const QString cleanAuthor = authorName.trimmed();
+        const QString host = avatarHost();
         const QString normAuthorEmail = authorEmail.trimmed().toLower();
-        if (const QString url = resolveSingleIdentityAvatar(cleanAuthor, normAuthorEmail); !url.isEmpty())
+        if (const QString url = resolveSingleIdentityAvatar(authorName.trimmed(), normAuthorEmail, host);
+            !url.isEmpty())
         {
             return url;
         }
 
-        const QString cleanCommitter = committerName.trimmed();
         const QString normCommitterEmail = committerEmail.trimmed().toLower();
-        if (const QString url = resolveSingleIdentityAvatar(cleanCommitter, normCommitterEmail); !url.isEmpty())
+        if (const QString url = resolveSingleIdentityAvatar(committerName.trimmed(), normCommitterEmail, host);
+            !url.isEmpty())
         {
             return url;
         }
 
+        if (currentMode(host) == AvatarMode::ServerOnly)
+        {
+            return {};
+        }
         const QString emailForGravatar = !normAuthorEmail.isEmpty() ? normAuthorEmail : normCommitterEmail;
         return formatGravatarUrl(emailForGravatar);
     }

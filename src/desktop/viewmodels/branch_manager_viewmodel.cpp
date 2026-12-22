@@ -134,6 +134,7 @@ namespace gf::desktop
             m_commitHistoryModel.setSearchFilter({});
             m_branchListModel.setBranches({});
             m_commitHistoryModel.setKnownRemotes({});
+            refreshAvatarSource();
             m_commitHistoryModel.setCommits({});
             resetMultiSelectionState();
             if (hadFileHistory)
@@ -400,6 +401,12 @@ namespace gf::desktop
                 m_remoteUrl = url;
                 emit remoteUrlChanged();
             }
+        }
+
+        // The upstream of the current branch decides which server the commit avatars come from
+        if (snapshot.branches || snapshot.remotes)
+        {
+            refreshAvatarSource();
         }
 
         // 3. Line history: the list stays, its branches follow the repository

@@ -110,6 +110,15 @@ namespace gf::desktop
         {
             m_httpsCredentialResolver = std::move(resolver);
         }
+        /// Recognizes the server of a remote URL for the commit avatars (provider, API, saved token).
+        /// Without a resolver only the well-known hosts are recognized, anonymously.
+        using AvatarSourceResolver = std::function<services::RemoteAvatarSource(const QString& remoteUrl)>;
+        void setAvatarSourceResolver(AvatarSourceResolver resolver)
+        {
+            m_avatarSourceResolver = std::move(resolver);
+            m_avatarRemoteUrl.clear();
+            refreshAvatarSource();
+        }
         [[nodiscard]] QString fileHistoryPath() const noexcept { return m_fileHistoryPath; }
         [[nodiscard]] bool lineHistoryActive() const noexcept { return !m_lineHistory.path.isEmpty(); }
         [[nodiscard]] QString lineHistoryPath() const noexcept { return m_lineHistory.path; }
@@ -336,6 +345,10 @@ namespace gf::desktop
         QString m_remoteUrl;
         std::vector<git::bo::GitRemote> m_remotes; // last loaded `git remote -v`
         HttpsCredentialResolver m_httpsCredentialResolver;
+        AvatarSourceResolver m_avatarSourceResolver;
+        QString m_avatarRemoteUrl; // remote whose server the commit avatars come from (upstream, else origin)
+        // Points the commit avatars at the server of the current branch's upstream remote (else origin)
+        void refreshAvatarSource();
         bool m_hasConflicts = false;
         bool m_refreshScheduled = false;   // a coalesced refresh is queued on the event loop
         bool m_refreshRunning = false;     // a background reload is in flight

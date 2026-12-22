@@ -1,6 +1,7 @@
 #pragma once
 
 #include "desktop/viewmodels/commit_graph_layout_engine.hpp"
+#include "desktop/services/remote_avatar_source.hpp"
 
 #include <QAbstractListModel>
 #include <QNetworkAccessManager>
@@ -172,7 +173,10 @@ namespace gf::desktop
         using GraphItem = CommitGraphNode;
 
         void indexAvatarsFromCommits();
+        void resolveMissingAvatars();
         void resolveMissingAvatarsFromGitHub();
+        void resolveMissingAvatarsFromRemote();
+        void notifyAvatarsChanged();
         // Model resets that defer property notifications to after endResetModel(): QML must not read the
         // properties (or the rows) of a model that is half-way through a reset
         void beginReset();
@@ -187,6 +191,9 @@ namespace gf::desktop
     public:
         /// Allows the GitHub avatar lookup (sends author e-mail addresses to api.github.com). Off by default.
         void setOnlineAvatarLookup(bool enabled);
+        /// Server of the repository's remote the avatars are looked up on. An empty source (no remote)
+        /// keeps the GitHub heuristics; a remote with an unsupported server shows initials only.
+        void setAvatarSource(services::RemoteAvatarSource source);
 
     private:
         void applyWipAndRebuild();
@@ -213,7 +220,13 @@ namespace gf::desktop
         mutable std::vector<std::uint32_t> m_reachableVisitStamp;
         mutable std::uint32_t m_reachableCurrentStamp = 0;
         QNetworkAccessManager m_networkManager;
-        QSet<QString> m_queriedEmails;
+        QSet<QString> m_queriedEmails; // "host|e-mail|role" already looked up in this session
+        services::RemoteAvatarSource m_avatarSource;
+        enum class AvatarTokenState { NotRequested, Pending, Ready };
+        AvatarTokenState m_avatarTokenState = AvatarTokenState::NotRequested;
+        std::uint64_t m_avatarSourceGeneration = 0;
+        int m_avatarLookupsInFlight = 0;
+        bool m_avatarLookupBlocked = false; // rate limited or unauthorized: stop until the source changes
         QString m_headSha;
         bool m_isFullDag = true;
         bool m_hasWip = false;

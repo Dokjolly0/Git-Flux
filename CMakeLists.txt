@@ -396,6 +396,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
+            src/desktop/services/remote_avatar_source.cpp
             src/desktop/services/legacy_settings_importer.cpp
             src/desktop/i18n/language_manager.cpp
             src/desktop/i18n/core_message_catalog.cpp
@@ -964,6 +965,7 @@ if (GF_BUILD_TESTING)
         add_executable(gf_viewmodels_tests
                 tests/unit/list_models_unit_tests.cpp
                 tests/unit/branch_commit_history_models_unit_tests.cpp
+                tests/unit/remote_avatar_source_unit_tests.cpp
                 tests/unit/home_hub_viewmodel_unit_tests.cpp
                 tests/unit/quick_open_viewmodel_unit_tests.cpp
                 tests/unit/working_tree_commit_box_unit_tests.cpp

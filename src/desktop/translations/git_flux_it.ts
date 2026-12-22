@@ -11405,13 +11405,13 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+12"/>
-        <source>Author avatars from GitHub</source>
-        <translation>Avatar degli autori da GitHub</translation>
+        <source>Author avatars from the remote server</source>
+        <translation>Avatar degli autori dal server remoto</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.</source>
-        <translation>Cerca l&apos;avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
+        <source>Looks up the avatar of commit authors on the server of the repository&apos;s remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it. Without a remote, the e-mail address is looked up on api.github.com. When off, authors show their initials.</source>
+        <translation>Cerca l&apos;avatar degli autori dei commit sul server del remote del repository (GitHub, GitLab, Gitea/Forgejo, Bitbucket), usando il token salvato per quel server. Senza remote, l&apos;indirizzo e-mail viene cercato su api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
     </message>
 </context>
 <context>

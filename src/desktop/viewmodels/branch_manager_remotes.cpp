@@ -119,6 +119,30 @@ namespace gf::desktop
         return m_httpsCredentialResolver(QString::fromStdString(url));
     }
 
+    void BranchManagerViewModel::refreshAvatarSource()
+    {
+        QString url;
+        if (!m_remotes.empty())
+        {
+            const auto name = resolveRemoteName(QString(), QString()).toStdString();
+            const auto it = std::ranges::find_if(m_remotes, [&](const git::bo::GitRemote& r) { return r.name == name; });
+            const auto& remote = it != m_remotes.end() ? *it : m_remotes.front();
+            url = QString::fromStdString(remote.fetchUrl.empty() ? remote.pushUrl : remote.fetchUrl);
+        }
+        if (url == m_avatarRemoteUrl && !url.isEmpty())
+        {
+            return;
+        }
+        m_avatarRemoteUrl = url;
+        if (url.isEmpty())
+        {
+            m_commitHistoryModel.setAvatarSource({});
+            return;
+        }
+        m_commitHistoryModel.setAvatarSource(m_avatarSourceResolver ? m_avatarSourceResolver(url)
+                                                                    : services::avatarSourceForRemote(url, nullptr));
+    }
+
     QString BranchManagerViewModel::resolveRemoteName(const QString& requestedRemote, const QString& branchName) const
     {
         if (!requestedRemote.isEmpty())

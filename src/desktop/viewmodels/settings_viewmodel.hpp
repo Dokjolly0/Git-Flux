@@ -67,7 +67,7 @@ namespace gf::desktop
         Q_PROPERTY(bool diffMarkdownPreview READ diffMarkdownPreview WRITE setDiffMarkdownPreview
                        NOTIFY diffMarkdownPreviewChanged)
         Q_PROPERTY(bool diffSvgPreview READ diffSvgPreview WRITE setDiffSvgPreview NOTIFY diffSvgPreviewChanged)
-        // Off by default: looking up an avatar sends the author's e-mail address to api.github.com
+        // Off by default: looking up an avatar sends the author's e-mail address to the server of the repository's remote (api.github.com without a remote)
         Q_PROPERTY(bool onlineAvatarLookup READ onlineAvatarLookup WRITE setOnlineAvatarLookup
                        NOTIFY onlineAvatarLookupChanged)
         // "left" | "right": side of the sidebar (commit list + files) next to an open diff
