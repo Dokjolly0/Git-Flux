@@ -1,7 +1,11 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
+#include "core/shared/string_utils.hpp"
+
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <optional>
 #include <string>
@@ -210,6 +214,23 @@ namespace gf::settings::bl
         if (const auto* v = find(values, keys::kOnlineAvatarLookup))
         {
             settings.onlineAvatarLookup = parseBool(*v, settings.onlineAvatarLookup);
+        }
+        if (const auto* v = find(values, keys::kCustomAvatarPath))
+        {
+            settings.customAvatarPath = *v;
+        }
+        if (const auto* v = find(values, keys::kCustomAvatarEmails))
+        {
+            std::vector<std::string> lines;
+            std::string_view rest = *v;
+            while (!rest.empty())
+            {
+                const auto nl = rest.find('\n');
+                lines.emplace_back(rest.substr(0, nl));
+                if (nl == std::string_view::npos) break;
+                rest.remove_prefix(nl + 1);
+            }
+            settings.customAvatarEmails = normalizeAvatarEmails(lines);
         }
         if (const auto* v = find(values, keys::kDiffSidebarSide))
         {
@@ -421,6 +442,41 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setOnlineAvatarLookup(const bool enabled) const
     {
         return put(keys::kOnlineAvatarLookup, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setCustomAvatarPath(const std::string_view path) const
+    {
+        return put(keys::kCustomAvatarPath, path);
+    }
+
+    std::vector<std::string> SettingsService::normalizeAvatarEmails(const std::vector<std::string>& emails)
+    {
+        std::vector<std::string> result;
+        for (const auto& raw : emails)
+        {
+            std::string_view view = raw;
+            while (!view.empty() && std::isspace(static_cast<unsigned char>(view.front()))) view.remove_prefix(1);
+            while (!view.empty() && std::isspace(static_cast<unsigned char>(view.back()))) view.remove_suffix(1);
+            if (view.empty()) continue;
+            std::string email = core::toLowerAscii(view);
+            if (std::ranges::find(result, email) == result.end())
+            {
+                result.push_back(std::move(email));
+            }
+        }
+        return result;
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setCustomAvatarEmails(const std::vector<std::string>& emails) const
+    {
+        std::string joined;
+        for (const auto& email : normalizeAvatarEmails(emails))
+        {
+            if (!joined.empty()) joined += '\n';
+            joined += email;
+        }
+        return put(keys::kCustomAvatarEmails, joined);
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setDiffSidebarOnRight(const bool onRight) const

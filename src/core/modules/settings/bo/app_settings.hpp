@@ -11,6 +11,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace gf::settings::bo
 {
@@ -79,6 +80,10 @@ namespace gf::settings::bo
         bool diffSvgPreview = false;      // SVG files open in the image preview
         // Privacy: commit e-mail addresses are sent to the remote's server (api.github.com without a remote) to find author avatars only when on
         bool onlineAvatarLookup = false;
+        // Custom avatar shown for the commits of these e-mail addresses, local only (works with lookup off).
+        // Patterns: '*' matches any text, e.g. "*@company.com"; case-insensitive.
+        std::string customAvatarPath{}; // image copied into the app data folder; empty = none
+        std::vector<std::string> customAvatarEmails{};
         // Side of the sidebar (commit list + commit files) shown next to an open diff
         bool diffSidebarOnRight = false;
 

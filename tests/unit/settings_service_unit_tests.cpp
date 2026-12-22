@@ -463,3 +463,20 @@ TEST_CASE("SettingsService ignores invalid stored AI modes", "[unit][settings][s
     CHECK(loaded->ai.repositoryModes
           == std::map<std::string, gf::ai::bo::AiRepositoryMode>{{"repo_b", gf::ai::bo::AiRepositoryMode::LocalOnly}});
 }
+
+TEST_CASE("SettingsService persists the custom avatar", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setCustomAvatarPath("/data/avatars/custom-1.png"));
+    REQUIRE(service.setCustomAvatarEmails({" Me@Example.com ", "", "*@company.com", "me@example.com"}));
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->customAvatarPath == "/data/avatars/custom-1.png");
+    CHECK(loaded->customAvatarEmails == std::vector<std::string>{"me@example.com", "*@company.com"});
+
+    REQUIRE(service.setCustomAvatarEmails({}));
+    CHECK(service.loadAll()->customAvatarEmails.empty());
+}

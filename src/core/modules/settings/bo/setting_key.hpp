@@ -22,6 +22,9 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kDiffMarkdownPreview = "diff.markdown_preview";
     inline constexpr std::string_view kDiffSvgPreview = "diff.svg_preview";
     inline constexpr std::string_view kOnlineAvatarLookup = "history.online_avatars";
+    // Custom avatar: the stored image file and the e-mail addresses/patterns it stands for (one per line)
+    inline constexpr std::string_view kCustomAvatarPath = "history.custom_avatar.path";
+    inline constexpr std::string_view kCustomAvatarEmails = "history.custom_avatar.emails";
     inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";
