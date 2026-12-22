@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QNetworkRequest>
 #include <QString>
+#include <QStringList>
 
 #include <cstdint>
 #include <functional>
@@ -60,6 +61,20 @@ namespace gf::desktop::services
     /// An unknown host without a profile gives a source with only `host` set (no lookup).
     [[nodiscard]] RemoteAvatarSource avatarSourceForRemote(const QString& remoteUrl,
                                                            const core::git::bo::GitProviderProfile* profile);
+
+    /// The provider and API of a saved profile, without a repository: for the account's own avatar.
+    [[nodiscard]] RemoteAvatarSource avatarSourceForProfile(const core::git::bo::GitProviderProfile& profile);
+
+    /// The account behind a token: its avatar and the e-mail addresses the provider tells.
+    struct AccountAvatar
+    {
+        QString avatarUrl;
+        QStringList emails; // lower-case
+    };
+
+    /// GET <api>/user with the source's token (std::nullopt without one).
+    [[nodiscard]] std::optional<QNetworkRequest> accountLookupRequest(const RemoteAvatarSource& source);
+    [[nodiscard]] AccountAvatar accountAvatarFromReply(AvatarProvider provider, const QByteArray& body);
 
     /// The API request that finds the avatar of the author (or, with `committer`, of the
     /// committer) of `commitSha`, whose e-mail is `email`. GitLab looks the e-mail up directly.

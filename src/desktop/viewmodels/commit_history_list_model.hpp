@@ -158,9 +158,6 @@ namespace gf::desktop
         /// Returns the inferred branch label for a commit SHA, or empty if unknown.
         [[nodiscard]] QString inferredBranchForSha(const QString& sha) const;
 
-        [[nodiscard]] static QString cachedAvatarForEmail(const QString& rawEmail);
-        static void cacheAvatarForEmail(const QString& rawEmail, const QString& avatarUrl);
-
         signals :
 
         void maxLanesChanged();
@@ -172,11 +169,7 @@ namespace gf::desktop
     private:
         using GraphItem = CommitGraphNode;
 
-        void indexAvatarsFromCommits();
         void resolveMissingAvatars();
-        void resolveMissingAvatarsFromGitHub();
-        void resolveMissingAvatarsFromRemote();
-        void notifyAvatarsChanged();
         // Model resets that defer property notifications to after endResetModel(): QML must not read the
         // properties (or the rows) of a model that is half-way through a reset
         void beginReset();
@@ -194,6 +187,8 @@ namespace gf::desktop
         /// Server of the repository's remote the avatars are looked up on. An empty source (no remote)
         /// keeps the GitHub heuristics; a remote with an unsupported server shows initials only.
         void setAvatarSource(services::RemoteAvatarSource source);
+        /// Re-reads every avatar (custom avatar, account avatars or cache changed elsewhere).
+        void refreshAvatars();
 
     private:
         void applyWipAndRebuild();

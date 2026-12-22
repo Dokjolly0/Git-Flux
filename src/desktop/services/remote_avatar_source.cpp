@@ -47,6 +47,19 @@ namespace gf::desktop::services
             return request;
         }
 
+        bool isWebUrl(const QString& url)
+        {
+            const QUrl parsed(url);
+            return parsed.isValid() && (parsed.scheme() == QLatin1String("https") || parsed.scheme() == QLatin1String("http"));
+        }
+
+        QByteArray bitbucketAuth(const RemoteAvatarSource& source)
+        {
+            return source.username.isEmpty()
+                ? QStringLiteral("Bearer %1").arg(source.token).toUtf8()
+                : "Basic " + QStringLiteral("%1:%2").arg(source.username, source.token).toUtf8().toBase64();
+        }
+
         bool isGravatarLike(const QString& url)
         {
             const QString host = QUrl(url).host().toLower();
@@ -68,6 +81,58 @@ namespace gf::desktop::services
         }
         return apiUrl;
     }
+
+    namespace
+    {
+        /// Sets provider and API base of `source` (whose host is set) from the well-known host or the
+        /// profile; `web` is the server's "https://host[:port]" used when the profile names no API URL.
+        void resolveProvider(RemoteAvatarSource& source, const QString& web, const bool webFromHttpRemote,
+                             const core::git::bo::GitProviderProfile* profile)
+        {
+            const QString customApi = profile ? trimTrailingSlash(QString::fromStdString(profile->customApiUrl))
+                                              : QString();
+            if (source.host == QLatin1String("github.com"))
+            {
+                source.provider = AvatarProvider::GitHub;
+                source.apiBase = QStringLiteral("https://api.github.com");
+            }
+            else if (source.host == QLatin1String("gitlab.com"))
+            {
+                source.provider = AvatarProvider::GitLab;
+                source.apiBase = QStringLiteral("https://gitlab.com/api/v4");
+            }
+            else if (source.host == QLatin1String("bitbucket.org"))
+            {
+                source.provider = AvatarProvider::Bitbucket;
+                source.apiBase = QStringLiteral("https://api.bitbucket.org/2.0");
+            }
+            else if (profile)
+            {
+                switch (profile->providerType)
+                {
+                case GitProviderType::GitHub: // GitHub Enterprise Server
+                    source.provider = AvatarProvider::GitHub;
+                    source.apiBase = customApi.isEmpty() ? web + QStringLiteral("/api/v3") : customApi;
+                    break;
+                case GitProviderType::GitLab:
+                    source.provider = AvatarProvider::GitLab;
+                    source.apiBase = customApi.isEmpty() ? web + QStringLiteral("/api/v4") : customApi;
+                    break;
+                case GitProviderType::Custom:
+                    source.provider = AvatarProvider::Gitea;
+                    source.apiBase = customApi.isEmpty() && webFromHttpRemote ? web + QStringLiteral("/api/v1")
+                                                                              : customServerApiBase(*profile);
+                    break;
+                case GitProviderType::Bitbucket: // Bitbucket Data Center has another API: not supported
+                    break;
+                }
+            }
+            if (profile && source.provider == AvatarProvider::Bitbucket)
+            {
+                source.username = QString::fromStdString(profile->username);
+            }
+        }
+    } // namespace
 
     RemoteAvatarSource avatarSourceForRemote(const QString& remoteUrl,
                                              const core::git::bo::GitProviderProfile* profile)
@@ -95,51 +160,10 @@ namespace gf::desktop::services
             source.owner = parts.mid(0, parts.size() - 1).join(QLatin1Char('/'));
         }
 
-        const QString customApi = profile ? trimTrailingSlash(QString::fromStdString(profile->customApiUrl)) : QString();
-        if (source.host == QLatin1String("github.com"))
-        {
-            source.provider = AvatarProvider::GitHub;
-            source.apiBase = QStringLiteral("https://api.github.com");
-        }
-        else if (source.host == QLatin1String("gitlab.com"))
-        {
-            source.provider = AvatarProvider::GitLab;
-            source.apiBase = QStringLiteral("https://gitlab.com/api/v4");
-        }
-        else if (source.host == QLatin1String("bitbucket.org"))
-        {
-            source.provider = AvatarProvider::Bitbucket;
-            source.apiBase = QStringLiteral("https://api.bitbucket.org/2.0");
-        }
-        else if (profile)
-        {
-            switch (profile->providerType)
-            {
-            case GitProviderType::GitHub: // GitHub Enterprise Server
-                source.provider = AvatarProvider::GitHub;
-                source.apiBase = customApi.isEmpty() ? webBase(*parsed, source.host) + QStringLiteral("/api/v3")
-                                                     : customApi;
-                break;
-            case GitProviderType::GitLab:
-                source.provider = AvatarProvider::GitLab;
-                source.apiBase = customApi.isEmpty() ? webBase(*parsed, source.host) + QStringLiteral("/api/v4")
-                                                     : customApi;
-                break;
-            case GitProviderType::Custom:
-                source.provider = AvatarProvider::Gitea;
-                source.apiBase = customApi.isEmpty() && !parsed->scheme.empty() && parsed->scheme != "ssh"
-                                     ? webBase(*parsed, source.host) + QStringLiteral("/api/v1")
-                                     : customServerApiBase(*profile);
-                break;
-            case GitProviderType::Bitbucket: // Bitbucket Data Center has another API: not supported
-                break;
-            }
-        }
+        const QString scheme = QString::fromStdString(parsed->scheme).toLower();
+        const bool httpRemote = scheme == QLatin1String("http") || scheme == QLatin1String("https");
+        resolveProvider(source, webBase(*parsed, source.host), httpRemote, profile);
 
-        if (profile && source.provider == AvatarProvider::Bitbucket)
-        {
-            source.username = QString::fromStdString(profile->username);
-        }
         // Every provider but GitLab finds the avatar through a commit of the repository
         if (source.provider != AvatarProvider::GitLab && (source.owner.isEmpty() || source.repo.isEmpty()))
         {
@@ -147,6 +171,85 @@ namespace gf::desktop::services
             source.apiBase.clear();
         }
         return source;
+    }
+
+    RemoteAvatarSource avatarSourceForProfile(const core::git::bo::GitProviderProfile& profile)
+    {
+        RemoteAvatarSource source;
+        source.host = QString::fromStdString(profile.host).trimmed().toLower();
+        if (source.host.isEmpty())
+        {
+            return source;
+        }
+        resolveProvider(source, QStringLiteral("https://%1").arg(source.host), false, &profile);
+        return source;
+    }
+
+    std::optional<QNetworkRequest> accountLookupRequest(const RemoteAvatarSource& source)
+    {
+        if (source.provider == AvatarProvider::None || source.apiBase.isEmpty() || source.token.isEmpty())
+        {
+            return std::nullopt;
+        }
+        auto request = jsonRequest(QUrl(source.apiBase + QStringLiteral("/user")), "application/json");
+        switch (source.provider)
+        {
+        case AvatarProvider::GitHub:
+            request.setRawHeader("Accept", "application/vnd.github+json");
+            request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+            request.setRawHeader("Authorization", QStringLiteral("Bearer %1").arg(source.token).toUtf8());
+            break;
+        case AvatarProvider::Gitea:
+            request.setRawHeader("Authorization", QStringLiteral("token %1").arg(source.token).toUtf8());
+            break;
+        case AvatarProvider::GitLab:
+            request.setRawHeader("PRIVATE-TOKEN", source.token.toUtf8());
+            break;
+        case AvatarProvider::Bitbucket:
+            request.setRawHeader("Authorization", bitbucketAuth(source));
+            break;
+        case AvatarProvider::None:
+            return std::nullopt;
+        }
+        return request;
+    }
+
+    AccountAvatar accountAvatarFromReply(const AvatarProvider provider, const QByteArray& body)
+    {
+        const QJsonObject obj = QJsonDocument::fromJson(body).object();
+        AccountAvatar account;
+        QStringList emailKeys;
+        switch (provider)
+        {
+        case AvatarProvider::GitHub:
+        case AvatarProvider::Gitea:
+            account.avatarUrl = obj.value(QStringLiteral("avatar_url")).toString().trimmed();
+            emailKeys = {QStringLiteral("email")};
+            break;
+        case AvatarProvider::GitLab:
+            account.avatarUrl = obj.value(QStringLiteral("avatar_url")).toString().trimmed();
+            emailKeys = {QStringLiteral("email"), QStringLiteral("public_email"), QStringLiteral("commit_email")};
+            break;
+        case AvatarProvider::Bitbucket:
+            account.avatarUrl = obj.value(QStringLiteral("links")).toObject().value(QStringLiteral("avatar"))
+                                   .toObject().value(QStringLiteral("href")).toString().trimmed();
+            break;
+        case AvatarProvider::None:
+            break;
+        }
+        if (!isWebUrl(account.avatarUrl) || isGravatarLike(account.avatarUrl))
+        {
+            account.avatarUrl.clear();
+        }
+        for (const QString& key : emailKeys)
+        {
+            const QString email = obj.value(key).toString().trimmed().toLower();
+            if (email.contains(QLatin1Char('@')) && !account.emails.contains(email))
+            {
+                account.emails.append(email);
+            }
+        }
+        return account;
     }
 
     std::optional<QNetworkRequest> avatarLookupRequest(const RemoteAvatarSource& source,
@@ -228,10 +331,7 @@ namespace gf::desktop::services
                 auto request = jsonRequest(url, "application/json");
                 if (!source.token.isEmpty())
                 {
-                    const QByteArray auth = source.username.isEmpty()
-                        ? QStringLiteral("Bearer %1").arg(source.token).toUtf8()
-                        : "Basic " + QStringLiteral("%1:%2").arg(source.username, source.token).toUtf8().toBase64();
-                    request.setRawHeader("Authorization", auth);
+                    request.setRawHeader("Authorization", bitbucketAuth(source));
                 }
                 return request;
             }
@@ -277,11 +377,6 @@ namespace gf::desktop::services
         case AvatarProvider::None:
             break;
         }
-        const QUrl parsed(url);
-        if (!parsed.isValid() || (parsed.scheme() != QLatin1String("https") && parsed.scheme() != QLatin1String("http")))
-        {
-            return {};
-        }
-        return url;
+        return isWebUrl(url) ? url : QString();
     }
 } // namespace gf::desktop::services

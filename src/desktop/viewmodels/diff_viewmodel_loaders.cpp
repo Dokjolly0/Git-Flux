@@ -718,9 +718,8 @@ namespace gf::desktop
                                             .author = authorQ,
                                             .authorEmail = emailQ,
                                             .date = QString::fromStdString(bl.date),
-                                            .avatarUrl = AuthorAvatarHelper::isOnlineAvatarsEnabled()
-                                                ? AuthorAvatarHelper::computeAvatarUrl(authorQ, emailQ)
-                                                : QString(),
+                                            .avatarUrl = AuthorAvatarHelper::computeAvatarUrl(
+                                                authorQ, emailQ, AuthorAvatarHelper::isOnlineAvatarsEnabled()),
                                             .initials = AuthorAvatarHelper::computeInitials(authorQ),
                                             .color = AuthorAvatarHelper::computeColorForKey(authorQ)
                                         });

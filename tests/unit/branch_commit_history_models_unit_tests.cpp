@@ -134,12 +134,16 @@ TEST_CASE (
         auto idx = model.index(0);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorNameRole).toString() == "Alex Violatto");
         CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "octocat");
-        // Privacy default: onlineAvatarLookup is false, so no external GitHub/Gravatar URLs are emitted
+        // Privacy default: onlineAvatarLookup is false, so no remote avatar URLs are emitted
         CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
         CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
 
-        // When online avatar lookup is opted in, avatar resolves to octocat's GitHub avatar
+        // Online lookup without a remote: nothing is guessed from the names, the views show initials
         model.setOnlineAvatarLookup(true);
+        CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
+
+        // With a GitHub remote, the committer's handle names the GitHub account
+        model.setAvatarSource(gf::desktop::services::avatarSourceForRemote(QStringLiteral("git@github.com:o/r.git"), nullptr));
         CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
         CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
 
@@ -162,8 +166,10 @@ TEST_CASE (
         model.setCommits(fullNameCommits);
         REQUIRE(model.rowCount() == 1);
         auto idxFull = model.index(0);
-        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
-        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString() == "https://github.com/octocat.png?size=64");
+        // Full names on both sides: no handle to go by
+        CHECK(model.data(idxFull, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
+        CHECK(model.data(idxFull, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
+        model.setAvatarSource({});
         CHECK(model.data(idx, CommitHistoryListModel::IsMergeRole).toBool() == false);
     }
 

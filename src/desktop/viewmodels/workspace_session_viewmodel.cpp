@@ -913,6 +913,14 @@ namespace gf::desktop
                 AuthorAvatarHelper::setOnlineAvatarsEnabled(on);
                 m_branchManager.commitHistory()->setOnlineAvatarLookup(on);
             });
+            // Custom avatar: shown for the matching e-mail addresses, online avatars on or off
+            const auto applyCustomAvatar = [this]()
+            {
+                AuthorAvatarHelper::setCustomAvatar(m_settings->customAvatarUrl(), m_settings->customAvatarEmails());
+                m_branchManager.commitHistory()->refreshAvatars();
+            };
+            applyCustomAvatar();
+            connect(m_settings, &SettingsViewModel::customAvatarChanged, this, applyCustomAvatar);
         }
         emit tabNumberModeChanged();
     }

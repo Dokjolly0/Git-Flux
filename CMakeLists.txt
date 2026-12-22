@@ -397,6 +397,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
             src/desktop/services/remote_avatar_source.cpp
+            src/desktop/services/account_avatar_service.cpp
             src/desktop/services/legacy_settings_importer.cpp
             src/desktop/i18n/language_manager.cpp
             src/desktop/i18n/core_message_catalog.cpp

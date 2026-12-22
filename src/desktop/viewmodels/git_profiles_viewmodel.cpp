@@ -795,23 +795,16 @@ namespace gf::desktop::viewmodels
         }
     }
 
-    services::RemoteAvatarSource GitProfilesViewModel::avatarSourceFor(const QString& remoteUrl)
+    void GitProfilesViewModel::attachTokenRequest(services::RemoteAvatarSource& source,
+                                                  const core::git::bo::GitProviderProfile& profile)
     {
-        const auto host = QString::fromStdString(core::git::bl::extractRemoteHost(remoteUrl.trimmed().toStdString()));
-        const auto* profile = host.isEmpty() ? nullptr : findProfileByHost(host);
-        auto source = services::avatarSourceForRemote(remoteUrl, profile);
-        if (!source.isValid() || !profile)
-        {
-            return source;
-        }
-
-        const auto secret = profile->hasToken ? profile->tokenSecret : core::git::bo::EncryptedSecret{};
-        const auto providerType = profile->providerType;
+        const auto secret = profile.hasToken ? profile.tokenSecret : core::git::bo::EncryptedSecret{};
+        const auto providerType = profile.providerType;
         if (secret.empty() && !detail::environmentToken(providerType))
         {
-            return source;
+            return;
         }
-        source.tokenStamp = profile->updatedAtMs;
+        source.tokenStamp = profile.updatedAtMs;
         source.requestToken = [this, secret, providerType](std::function<void(const QString&)> done)
         {
             auto& vault = m_vault;
@@ -833,6 +826,30 @@ namespace gf::desktop::viewmodels
                 },
                 [done = std::move(done)](QString token) { done(token); });
         };
+    }
+
+    services::RemoteAvatarSource GitProfilesViewModel::avatarSourceFor(const QString& remoteUrl)
+    {
+        const auto host = QString::fromStdString(core::git::bl::extractRemoteHost(remoteUrl.trimmed().toStdString()));
+        const auto* profile = host.isEmpty() ? nullptr : findProfileByHost(host);
+        auto source = services::avatarSourceForRemote(remoteUrl, profile);
+        if (source.isValid() && profile)
+        {
+            attachTokenRequest(source, *profile);
+        }
         return source;
+    }
+
+    std::vector<services::RemoteAvatarSource> GitProfilesViewModel::accountAvatarSources()
+    {
+        std::vector<services::RemoteAvatarSource> sources;
+        for (const auto& profile : m_profiles)
+        {
+            auto source = services::avatarSourceForProfile(profile);
+            if (source.provider == services::AvatarProvider::None) continue;
+            attachTokenRequest(source, profile);
+            if (source.requestToken) sources.push_back(std::move(source));
+        }
+        return sources;
     }
 } // namespace gf::desktop::viewmodels

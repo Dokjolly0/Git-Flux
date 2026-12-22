@@ -104,6 +104,8 @@ namespace gf::desktop::viewmodels
         /// the well-known host or the profile saved for it, with a request for that profile's token
         /// (or the provider's environment token), decrypted on the crypto thread when first needed.
         [[nodiscard]] services::RemoteAvatarSource avatarSourceFor(const QString& remoteUrl);
+        /// One source per profile with a token, for the avatar of the user's own accounts.
+        [[nodiscard]] std::vector<services::RemoteAvatarSource> accountAvatarSources();
 
         /// Test helper: processes events until the pending encryptions/decryptions are applied.
         bool waitForIdle(int timeoutMs = 10000);
@@ -190,6 +192,8 @@ namespace gf::desktop::viewmodels
         // Runs `work` on the crypto thread and `done(result)` on the GUI thread.
         template <typename Work, typename Done>
         void runCrypto(Work work, Done done);
+        // Lets `source` ask for the profile's token (or the provider's environment token), when there is one.
+        void attachTokenRequest(services::RemoteAvatarSource& source, const core::git::bo::GitProviderProfile& profile);
 
         int m_pendingCrypto{0};
         // Latest wins: switching profile while a token is being decrypted drops the old token.

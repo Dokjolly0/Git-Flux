@@ -1,13 +1,9 @@
 #include "desktop/viewmodels/commit_history_list_model.hpp"
 #include "desktop/services/author_avatar_helper.hpp"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
-#include <QUrl>
 
 #include <algorithm>
 #include <unordered_set>
@@ -313,77 +309,7 @@ namespace gf::desktop
         return filtered;
     }
 
-    QString CommitHistoryListModel::cachedAvatarForEmail(const QString& rawEmail)
-    {
-        return AuthorAvatarHelper::cachedAvatarForEmail(rawEmail);
-    }
-
-    void CommitHistoryListModel::cacheAvatarForEmail(const QString& rawEmail, const QString& avatarUrl)
-    {
-        AuthorAvatarHelper::cacheAvatarForEmail(rawEmail, avatarUrl);
-    }
-
-    void CommitHistoryListModel::indexAvatarsFromCommits()
-    {
-        // Guesses from names and GitHub no-reply addresses only apply without a remote: with one,
-        // the avatars come from its server (GitHub no-reply addresses are resolved on the fly).
-        if (!m_avatarSource.host.isEmpty())
-        {
-            return;
-        }
-
-        auto tryExtract = [](const QString& rawName, const QString& rawEmail) -> QString
-        {
-            const QString name = rawName.trimmed();
-            const QString email = rawEmail.trimmed().toLower();
-            if (email.endsWith(QLatin1String("users.noreply.github.com")))
-            {
-                const int atIdx = email.indexOf(QLatin1Char('@'));
-                if (atIdx > 0)
-                {
-                    QString userPart = email.left(atIdx);
-                    const int plusIdx = userPart.indexOf(QLatin1Char('+'));
-                    if (plusIdx >= 0) userPart = userPart.mid(plusIdx + 1);
-                    if (!userPart.isEmpty())
-                    {
-                        return QStringLiteral("https://github.com/%1.png?size=64").arg(userPart);
-                    }
-                }
-            }
-            if (!name.isEmpty() && !name.contains(QLatin1Char(' ')) &&
-                name.compare(QLatin1String("WIP"), Qt::CaseInsensitive) != 0 &&
-                name.compare(QLatin1String("GitHub"), Qt::CaseInsensitive) != 0)
-            {
-                return QStringLiteral("https://github.com/%1.png?size=64").arg(name);
-            }
-            return {};
-        };
-
-        for (const auto& c : m_rawCommits)
-        {
-            const QString authorEmail = QString::fromStdString(c.authorEmail).trimmed().toLower();
-            const QString authorName = QString::fromStdString(c.authorName).trimmed();
-            if (!authorEmail.isEmpty())
-            {
-                if (const QString url = tryExtract(authorName, authorEmail); !url.isEmpty())
-                {
-                    AuthorAvatarHelper::cacheAvatarForHost(QString(), authorEmail, url);
-                }
-            }
-
-            const QString committerEmail = QString::fromStdString(c.committerEmail).trimmed().toLower();
-            const QString committerName = QString::fromStdString(c.committerName).trimmed();
-            if (!committerEmail.isEmpty() && committerEmail != QLatin1String("noreply@github.com"))
-            {
-                if (const QString url = tryExtract(committerName, committerEmail); !url.isEmpty())
-                {
-                    AuthorAvatarHelper::cacheAvatarForHost(QString(), committerEmail, url);
-                }
-            }
-        }
-    }
-
-    void CommitHistoryListModel::notifyAvatarsChanged()
+    void CommitHistoryListModel::refreshAvatars()
     {
         if (!m_commits.empty())
         {
@@ -396,7 +322,7 @@ namespace gf::desktop
     {
         if (enabled == m_onlineAvatarLookup) return;
         m_onlineAvatarLookup = enabled;
-        notifyAvatarsChanged();
+        refreshAvatars();
         if (enabled) resolveMissingAvatars();
     }
 
@@ -414,30 +340,19 @@ namespace gf::desktop
         m_avatarLookupsInFlight = 0; // replies of the previous source no longer count
         ++m_avatarSourceGeneration;
         AuthorAvatarHelper::setAvatarHost(m_avatarSource.host);
-        indexAvatarsFromCommits();
-        notifyAvatarsChanged();
+        refreshAvatars();
         resolveMissingAvatars();
     }
 
     void CommitHistoryListModel::resolveMissingAvatars()
     {
-        // Privacy: commit e-mail addresses (often private or corporate) leave the machine only on opt-in
-        if (!m_onlineAvatarLookup || qEnvironmentVariable("QT_QPA_PLATFORM") == QLatin1String("offscreen"))
+        // Privacy: commit e-mail addresses (often private or corporate) leave the machine only on opt-in,
+        // and only towards the server of the repository's remote
+        if (!m_onlineAvatarLookup || !m_avatarSource.isValid() ||
+            qEnvironmentVariable("QT_QPA_PLATFORM") == QLatin1String("offscreen"))
         {
             return;
         }
-        if (m_avatarSource.host.isEmpty())
-        {
-            resolveMissingAvatarsFromGitHub(); // no remote: search the e-mail on GitHub
-        }
-        else if (m_avatarSource.isValid())
-        {
-            resolveMissingAvatarsFromRemote(); // only the remote's own server
-        }
-    }
-
-    void CommitHistoryListModel::resolveMissingAvatarsFromRemote()
-    {
         if (m_avatarLookupBlocked || m_avatarLookupsInFlight > 0)
         {
             return;
@@ -494,7 +409,8 @@ namespace gf::desktop
                 }
                 seen.insert(email);
                 const QString key = host + QLatin1Char('|') + email;
-                if (m_queriedEmails.contains(key) || !AuthorAvatarHelper::cachedAvatarForHost(host, email).isEmpty())
+                if (m_queriedEmails.contains(key) || !AuthorAvatarHelper::cachedAvatarForHost(host, email).isEmpty() ||
+                    !AuthorAvatarHelper::customAvatarFor(email).isEmpty())
                 {
                     continue;
                 }
@@ -561,75 +477,7 @@ namespace gf::desktop
                 AuthorAvatarHelper::cacheAvatarForHost(host, lookup.email, avatarUrl);
                 if (current)
                 {
-                    notifyAvatarsChanged();
-                }
-            });
-        }
-    }
-
-    void CommitHistoryListModel::resolveMissingAvatarsFromGitHub()
-    {
-        int queuedCount = 0;
-        for (const auto& c : m_rawCommits)
-        {
-            if (queuedCount >= 5)
-            {
-                break;
-            }
-            const QString email = QString::fromStdString(c.authorEmail).trimmed().toLower();
-            if (email.isEmpty() ||
-                email == QLatin1String("noreply@github.com") ||
-                email.endsWith(QLatin1String("users.noreply.github.com")) ||
-                !AuthorAvatarHelper::cachedAvatarForHost(QString(), email).isEmpty() ||
-                m_queriedEmails.contains(email))
-            {
-                continue;
-            }
-
-            m_queriedEmails.insert(email);
-            ++queuedCount;
-
-            const QString encodedEmail = QString::fromLatin1(QUrl::toPercentEncoding(email));
-            const QUrl url(
-                QStringLiteral("https://api.github.com/search/commits?q=author-email:%1&per_page=1").arg(encodedEmail));
-            QNetworkRequest req(url);
-            req.setRawHeader("Accept", "application/vnd.github+json");
-            req.setRawHeader("User-Agent", "GitFlux-Desktop");
-            req.setTransferTimeout(5000);
-
-            QNetworkReply* reply = m_networkManager.get(req);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, email]()
-            {
-                reply->deleteLater();
-                if (reply->error() != QNetworkReply::NoError)
-                {
-                    return;
-                }
-                const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
-                if (!doc.isObject())
-                {
-                    return;
-                }
-                const QJsonArray items = doc.object().value(QStringLiteral("items")).toArray();
-                if (items.isEmpty())
-                {
-                    return;
-                }
-                const QJsonObject firstItem = items.at(0).toObject();
-                const QJsonObject authorObj = firstItem.value(QStringLiteral("author")).toObject();
-                const QString login = authorObj.value(QStringLiteral("login")).toString().trimmed();
-                QString avatarUrl = authorObj.value(QStringLiteral("avatar_url")).toString().trimmed();
-                if (!login.isEmpty())
-                {
-                    avatarUrl = QStringLiteral("https://github.com/%1.png?size=64").arg(login);
-                }
-                if (!avatarUrl.isEmpty())
-                {
-                    AuthorAvatarHelper::cacheAvatarForHost(QString(), email, avatarUrl);
-                    if (m_avatarSource.host.isEmpty())
-                    {
-                        notifyAvatarsChanged();
-                    }
+                    refreshAvatars();
                 }
             });
         }

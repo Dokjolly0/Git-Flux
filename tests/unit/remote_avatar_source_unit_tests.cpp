@@ -161,9 +161,45 @@ TEST_CASE("Remote avatar lookup requests and replies", "[viewmodel][avatar]")
     }
 }
 
+TEST_CASE("Account avatars of the saved profiles", "[viewmodel][avatar]")
+{
+    using T = gf::core::git::bo::GitProviderType;
+    const auto gitea = profileFor(T::Custom, "git.example.dev");
+    auto s = gf::desktop::services::avatarSourceForProfile(gitea);
+    CHECK(s.provider == AvatarProvider::Gitea);
+    CHECK(s.apiBase == "https://git.example.dev/api/v1");
+
+    CHECK_FALSE(gf::desktop::services::accountLookupRequest(s)); // no token, no request
+    s.token = QStringLiteral("tok");
+    const auto req = gf::desktop::services::accountLookupRequest(s);
+    REQUIRE(req);
+    CHECK(req->url().toString() == "https://git.example.dev/api/v1/user");
+    CHECK(req->rawHeader("Authorization") == "token tok");
+
+    const auto account = gf::desktop::services::accountAvatarFromReply(
+        AvatarProvider::GitLab,
+        R"({"avatar_url":"https://gitlab.com/a.png","email":"Me@Example.com","public_email":"","commit_email":"me@work.com"})");
+    CHECK(account.avatarUrl == "https://gitlab.com/a.png");
+    CHECK(account.emails == QStringList{QStringLiteral("me@example.com"), QStringLiteral("me@work.com")});
+
+    const auto bitbucket = profileFor(T::Bitbucket, "bitbucket.org");
+    CHECK(gf::desktop::services::avatarSourceForProfile(bitbucket).apiBase == "https://api.bitbucket.org/2.0");
+}
+
+TEST_CASE("Custom avatar patterns", "[viewmodel][avatar]")
+{
+    CHECK(AuthorAvatarHelper::emailMatchesPattern(QStringLiteral("Me@Example.com"), QStringLiteral("me@example.com")));
+    CHECK(AuthorAvatarHelper::emailMatchesPattern(QStringLiteral("a.b@company.com"), QStringLiteral("*@company.com")));
+    CHECK_FALSE(AuthorAvatarHelper::emailMatchesPattern(QStringLiteral("a@company.com.evil"), QStringLiteral("*@company.com")));
+    CHECK(AuthorAvatarHelper::emailMatchesPattern(QStringLiteral("dependabot[bot]@users.noreply.github.com"),
+                                                  QStringLiteral("*[bot]*")));
+    CHECK_FALSE(AuthorAvatarHelper::emailMatchesPattern(QStringLiteral("me+x@example.com"), QStringLiteral("me.x@example.com")));
+}
+
 TEST_CASE("Commit avatars follow the server of the remote", "[viewmodel][avatar]")
 {
     ensureQtApp();
+    AuthorAvatarHelper::setPersistentCacheEnabled(false); // keep the user's avatar cache untouched
     CommitHistoryListModel model;
     model.setCommits({
         gf::git::bo::GitCommitLogItem{
@@ -177,24 +213,43 @@ TEST_CASE("Commit avatars follow the server of the remote", "[viewmodel][avatar]
             .subject = "subject",
         }
     });
-    model.setOnlineAvatarLookup(true);
     const auto idx = model.index(0);
+    const auto avatar = [&]() { return model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString(); };
+    const QString customUrl = QStringLiteral("file:///tmp/custom-avatar-test.png");
 
-    // A self-hosted server: no GitHub guesses and no Gravatar, only what that server answers
+    // Offline: only the custom avatar
+    CHECK(avatar().isEmpty());
+    AuthorAvatarHelper::setCustomAvatar(customUrl, {QStringLiteral("*@example.invalid")});
+    model.refreshAvatars();
+    CHECK(avatar() == customUrl);
+    AuthorAvatarHelper::setCustomAvatar({}, {});
+    CHECK(avatar().isEmpty());
+
+    model.setOnlineAvatarLookup(true);
+
+    // A self-hosted server: no GitHub guesses, only what a server answered
     const auto profile = profileFor(gf::core::git::bo::GitProviderType::Custom, "git.example.invalid");
     model.setAvatarSource(avatarSourceForRemote(QStringLiteral("git@git.example.invalid:me/repo.git"), &profile));
     CHECK(AuthorAvatarHelper::avatarHost() == "git.example.invalid");
-    CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
+    CHECK(avatar().isEmpty());
     CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
 
-    // GitHub remote: the GitHub heuristics stay
+    // GitHub remote: the account named like the author, as a last resort
     model.setAvatarSource(avatarSourceForRemote(QStringLiteral("git@github.com:o/r.git"), nullptr));
-    CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() ==
-        "https://github.com/octocat.png?size=64");
+    CHECK(avatar() == "https://github.com/octocat.png?size=64");
 
-    // No remote: back to the previous behaviour
+    // No remote: no guesses either
     model.setAvatarSource({});
     CHECK(AuthorAvatarHelper::avatarHost().isEmpty());
-    CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString() ==
-        "https://github.com/octocat.png?size=64");
+    CHECK(avatar().isEmpty());
+
+    // An avatar found on any server (e.g. the user's own account) also applies without a remote,
+    // and the custom avatar wins over it
+    const QString found = QStringLiteral("https://other.example.invalid/avatars/me");
+    AuthorAvatarHelper::cacheAvatarForHost(QStringLiteral("other.example.invalid"),
+                                           QStringLiteral("remote-avatar-test@example.invalid"), found);
+    CHECK(avatar() == found);
+    AuthorAvatarHelper::setCustomAvatar(customUrl, {QStringLiteral("remote-avatar-test@example.invalid")});
+    CHECK(avatar() == customUrl);
+    AuthorAvatarHelper::setCustomAvatar({}, {});
 }

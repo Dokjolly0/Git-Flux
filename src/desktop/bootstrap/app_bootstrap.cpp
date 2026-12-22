@@ -265,6 +265,18 @@ namespace gf::desktop
             applyAvatarResolver();
             QObject::connect(profilesVm, &viewmodels::GitProfilesViewModel::profilesChanged, branchManager,
                              applyAvatarResolver);
+
+            // The avatar of the user's own accounts, for their commits without a remote or not pushed yet
+            m_accountAvatarService = std::make_unique<services::AccountAvatarService>(m_nam.get(), m_gitExecutablePath);
+            auto* accounts = m_accountAvatarService.get();
+            accounts->setAccounts(profilesVm->accountAvatarSources());
+            accounts->setEnabled(m_settingsVm->onlineAvatarLookup());
+            QObject::connect(profilesVm, &viewmodels::GitProfilesViewModel::profilesChanged, accounts,
+                             [accounts, profilesVm]() { accounts->setAccounts(profilesVm->accountAvatarSources()); });
+            QObject::connect(m_settingsVm.get(), &SettingsViewModel::onlineAvatarLookupChanged, accounts,
+                             &services::AccountAvatarService::setEnabled);
+            QObject::connect(accounts, &services::AccountAvatarService::avatarsChanged, branchManager,
+                             [branchManager]() { branchManager->commitHistory()->refreshAvatars(); });
         }
         linkMultiSelectScope();
         m_themeManager = std::make_unique<ThemeManager>();
