@@ -4,7 +4,13 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "support/fake_settings_store.hpp"
 
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrl>
 #include <QVariantMap>
 
 using gf::desktop::SettingsViewModel;
@@ -276,4 +282,56 @@ TEST_CASE("SettingsViewModel edits the AI default mode and repository exceptions
     const SettingsViewModel reloaded(service);
     CHECK(reloaded.aiDefaultRepositoryMode() == QStringLiteral("local_only"));
     CHECK(reloaded.aiRepositoryModes() == vm.aiRepositoryModes());
+}
+
+TEST_CASE("SettingsViewModel stores the custom avatar image and its e-mail addresses", "[unit][settings][viewmodel]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    vm.setAvatarStorageDir(dir.filePath(QStringLiteral("avatars")));
+    QSignalSpy spy(&vm, &SettingsViewModel::customAvatarChanged);
+
+    CHECK(vm.customAvatarUrl().isEmpty());
+
+    // Not an image: refused, nothing stored
+    const QString notImage = dir.filePath(QStringLiteral("notes.txt"));
+    {
+        QFile f(notImage);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("hello");
+    }
+    CHECK_FALSE(vm.setCustomAvatarImage(notImage));
+    CHECK_FALSE(vm.lastError().isEmpty());
+    CHECK(vm.customAvatarUrl().isEmpty());
+
+    // A wide image: cropped to a centered square of 128 px, copied into the storage folder
+    QImage wide(200, 100, QImage::Format_RGB32);
+    wide.fill(Qt::red);
+    const QString source = dir.filePath(QStringLiteral("me.png"));
+    REQUIRE(wide.save(source));
+    REQUIRE(vm.setCustomAvatarImage(source));
+    const QString first = QUrl(vm.customAvatarUrl()).toLocalFile();
+    CHECK(QFileInfo(first).absolutePath() == QFileInfo(dir.filePath(QStringLiteral("avatars/x"))).absolutePath());
+    CHECK(QImage(first).size() == QSize(128, 128));
+    CHECK(service.loadAll()->customAvatarPath == first.toStdString());
+
+    // A new image replaces the previous copy
+    QTest::qWait(2); // distinct file name
+    REQUIRE(vm.setCustomAvatarImage(source));
+    const QString second = QUrl(vm.customAvatarUrl()).toLocalFile();
+    CHECK(second != first);
+    CHECK_FALSE(QFileInfo::exists(first));
+
+    vm.setCustomAvatarEmails({QStringLiteral(" Me@Example.com"), QStringLiteral("*@company.com"),
+                              QStringLiteral("me@example.com")});
+    CHECK(vm.customAvatarEmails() == QStringList{QStringLiteral("me@example.com"), QStringLiteral("*@company.com")});
+
+    vm.clearCustomAvatarImage();
+    CHECK(vm.customAvatarUrl().isEmpty());
+    CHECK_FALSE(QFileInfo::exists(second));
+    CHECK(service.loadAll()->customAvatarPath.empty());
+    CHECK(spy.count() == 4);
 }

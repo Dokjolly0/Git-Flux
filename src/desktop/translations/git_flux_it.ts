@@ -1279,7 +1279,7 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+115"/>
         <source>Fetching from all remotes...</source>
         <translation>Fetch da tutti i remote...</translation>
     </message>
@@ -1530,7 +1530,7 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+491"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+498"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
@@ -2971,24 +2971,24 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryListModel</name>
     <message>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+148"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+147"/>
         <source>local changes</source>
         <translation>modifiche locali</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+147"/>
+        <location line="+146"/>
         <source>modified file</source>
         <translation>file modificato</translation>
     </message>
     <message>
-        <location line="-146"/>
-        <location line="+147"/>
+        <location line="-145"/>
+        <location line="+146"/>
         <source>modified files</source>
         <translation>file modificati</translation>
     </message>
     <message>
-        <location line="-145"/>
+        <location line="-144"/>
         <location line="+3"/>
         <source>Local changes</source>
         <translation>Modifiche locali</translation>
@@ -11182,7 +11182,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsCommitsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+18"/>
+        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+20"/>
         <source>view mode</source>
         <translation>modalità di visualizzazione</translation>
     </message>
@@ -11410,8 +11410,53 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Looks up the avatar of commit authors on the server of the repository&apos;s remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it. Without a remote, the e-mail address is looked up on api.github.com. When off, authors show their initials.</source>
-        <translation>Cerca l&apos;avatar degli autori dei commit sul server del remote del repository (GitHub, GitLab, Gitea/Forgejo, Bitbucket), usando il token salvato per quel server. Senza remote, l&apos;indirizzo e-mail viene cercato su api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
+        <source>Looks up the avatar of commit authors on the server of the repository&apos;s remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it, and the avatar of your own accounts in the saved profiles. Authors without an avatar show their initials.</source>
+        <translation>Cerca l&apos;avatar degli autori dei commit sul server del remote del repository (GitHub, GitLab, Gitea/Forgejo, Bitbucket), usando il token salvato per quel server, e l&apos;avatar dei tuoi account nei profili salvati. Gli autori senza avatar mostrano le iniziali.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Custom avatar</source>
+        <translation>Avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Image shown for the commits of the e-mail addresses below, even with online avatars off.</source>
+        <translation>Immagine mostrata per i commit degli indirizzi e-mail qui sotto, anche con gli avatar online disattivati.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Choose image...</source>
+        <translation>Scegli immagine...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Custom avatar e-mail addresses</source>
+        <translation>Indirizzi e-mail dell&apos;avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Addresses whose commits show the custom avatar, separated by commas. &apos;*&apos; matches any text, e.g. *@company.com.</source>
+        <translation>Indirizzi i cui commit mostrano l&apos;avatar personalizzato, separati da virgole. &apos;*&apos; corrisponde a qualsiasi testo, ad es. *@azienda.it.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>me@example.com, *@company.com</source>
+        <translation>io@example.com, *@azienda.it</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Select the custom avatar image</source>
+        <translation>Seleziona l&apos;immagine dell&apos;avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</source>
+        <translation>Immagini (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
     </message>
 </context>
 <context>
@@ -12684,6 +12729,19 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsViewModel</name>
+    <message>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+260"/>
+        <source>The file is not an image that can be read: %1</source>
+        <translation>Il file non è un&apos;immagine leggibile: %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Cannot save the avatar image in %1</source>
+        <translation>Impossibile salvare l&apos;immagine dell&apos;avatar in %1</translation>
+    </message>
+</context>
+<context>
     <name>ShortcutCheatSheet</name>
     <message>
         <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+47"/>
@@ -12976,7 +13034,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalOutputListModel</name>
     <message>
-        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+376"/>
+        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+373"/>
         <source>… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).</source>
         <translation>… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).</translation>
     </message>
@@ -13050,7 +13108,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>GitFlux CLI • Root: %1  (digita `git ` per l&apos;autocompletamento di tutti i comandi)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/terminal_session_execution.cpp" line="+136"/>
+        <location filename="../viewmodels/terminal_session_execution.cpp" line="+151"/>
         <source>cd: directory not found: %1</source>
         <translation>cd: directory non trovata: %1</translation>
     </message>
@@ -14497,7 +14555,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::SettingsViewModel</name>
     <message>
-        <location filename="../viewmodels/settings_viewmodel.cpp" line="+455"/>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+274"/>
         <source>OpenAI compatible</source>
         <translation>Compatibile OpenAI</translation>
     </message>

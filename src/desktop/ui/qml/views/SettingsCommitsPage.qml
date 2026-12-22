@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../themes"
+import GitFlux.Native
 
 // Commits & Diff area: behaviour of the commit history and diff viewer.
 ColumnLayout {
@@ -400,7 +402,7 @@ ColumnLayout {
         SettingsRow {
             Layout.fillWidth: true
             title: qsTr("Author avatars from the remote server")
-            description: qsTr("Looks up the avatar of commit authors on the server of the repository's remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it. Without a remote, the e-mail address is looked up on api.github.com. When off, authors show their initials.")
+            description: qsTr("Looks up the avatar of commit authors on the server of the repository's remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it, and the avatar of your own accounts in the saved profiles. Authors without an avatar show their initials.")
 
             FluxCheckBox {
                 objectName: "onlineAvatarLookupCheck"
@@ -409,7 +411,74 @@ ColumnLayout {
                 onToggled: if (page.settingsVm) page.settingsVm.onlineAvatarLookup = checked
             }
         }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Custom avatar")
+            description: qsTr("Image shown for the commits of the e-mail addresses below, even with online avatars off.")
+
+            FluxAvatarBadge {
+                objectName: "customAvatarPreview"
+                Layout.preferredWidth: 36
+                Layout.preferredHeight: 36
+                avatarUrl: page.settingsVm ? page.settingsVm.customAvatarUrl : ""
+                initials: "?"
+                initialsFontSize: 13
+            }
+
+            FluxActionButton {
+                objectName: "customAvatarChooseButton"
+                text: qsTr("Choose image...")
+                Layout.preferredHeight: 36
+                fontPixelSize: 12
+                onClicked: customAvatarDialog.open()
+            }
+
+            FluxActionButton {
+                objectName: "customAvatarRemoveButton"
+                text: qsTr("Remove")
+                visible: page.settingsVm ? page.settingsVm.customAvatarUrl.length > 0 : false
+                Layout.preferredHeight: 36
+                fontPixelSize: 12
+                onClicked: if (page.settingsVm) page.settingsVm.clearCustomAvatarImage()
+            }
+        }
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Custom avatar e-mail addresses")
+            description: qsTr("Addresses whose commits show the custom avatar, separated by commas. '*' matches any text, e.g. *@company.com.")
+            controlWidth: 360
+
+            FluxTextField {
+                id: customAvatarEmailsField
+                objectName: "customAvatarEmailsField"
+                Layout.fillWidth: true
+                placeholderText: qsTr("me@example.com, *@company.com")
+                onEditingFinished: {
+                    if (page.settingsVm)
+                        page.settingsVm.customAvatarEmails = text.split(/[,;\s]+/).filter(e => e.length > 0);
+                }
+
+                // Keep the field in sync with the setting without breaking the binding while typing.
+                Binding {
+                    target: customAvatarEmailsField
+                    property: "text"
+                    value: page.settingsVm ? page.settingsVm.customAvatarEmails.join(", ") : ""
+                    when: !customAvatarEmailsField.activeFocus
+                }
+            }
+        }
     }
 
     Item { Layout.fillHeight: true }
+
+    FileDialog {
+        id: customAvatarDialog
+        title: qsTr("Select the custom avatar image")
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)")]
+        onAccepted: {
+            if (page.settingsVm) page.settingsVm.setCustomAvatarImage(UiUtils.urlToLocalPath(selectedFile));
+        }
+    }
 }

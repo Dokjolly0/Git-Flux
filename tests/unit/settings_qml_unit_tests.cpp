@@ -547,6 +547,31 @@ TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[un
     CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
 }
 
+TEST_CASE("Settings Commits page edits the custom avatar e-mail addresses", "[unit][settings][qml][avatar]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    page->setHeight(1350);
+
+    auto* field = findItemByObjectName(page, QStringLiteral("customAvatarEmailsField"));
+    auto* remove = findItemByObjectName(page, QStringLiteral("customAvatarRemoveButton"));
+    REQUIRE(field != nullptr);
+    REQUIRE(remove != nullptr);
+    REQUIRE(findItemByObjectName(page, QStringLiteral("customAvatarChooseButton")) != nullptr);
+    CHECK_FALSE(remove->isVisible()); // no image chosen yet
+
+    // The setting shows in the field
+    fx.vm().setCustomAvatarEmails({QStringLiteral("me@example.com"), QStringLiteral("*@company.com")});
+    CHECK(field->property("text").toString() == QStringLiteral("me@example.com, *@company.com"));
+
+    // Commas, semicolons and spaces all separate the addresses
+    field->setProperty("text", QStringLiteral("Me@Work.com; *[bot]*  other@example.com,"));
+    QMetaObject::invokeMethod(field, "editingFinished");
+    CHECK(fx.vm().customAvatarEmails() == QStringList{QStringLiteral("me@work.com"), QStringLiteral("*[bot]*"),
+                                                      QStringLiteral("other@example.com")});
+}
+
 TEST_CASE("Settings Commits page sets the diff defaults used by every diff viewer", "[unit][settings][qml]")
 {
     SettingsUiFixture fx;

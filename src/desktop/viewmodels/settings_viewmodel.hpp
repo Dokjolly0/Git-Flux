@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -70,6 +71,11 @@ namespace gf::desktop
         // Off by default: looking up an avatar sends the author's e-mail address to the server of the repository's remote (api.github.com without a remote)
         Q_PROPERTY(bool onlineAvatarLookup READ onlineAvatarLookup WRITE setOnlineAvatarLookup
                        NOTIFY onlineAvatarLookupChanged)
+        // Custom avatar (local, works with online avatars off): the stored image as a file URL ("" = none)
+        // and the e-mail addresses or patterns ('*' = any text) whose commits show it
+        Q_PROPERTY(QString customAvatarUrl READ customAvatarUrl NOTIFY customAvatarChanged)
+        Q_PROPERTY(QStringList customAvatarEmails READ customAvatarEmails WRITE setCustomAvatarEmails
+                       NOTIFY customAvatarChanged)
         // "left" | "right": side of the sidebar (commit list + files) next to an open diff
         Q_PROPERTY(QString diffSidebarSide READ diffSidebarSide WRITE setDiffSidebarSide NOTIFY diffSidebarSideChanged)
 
@@ -155,6 +161,10 @@ namespace gf::desktop
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
         [[nodiscard]] bool onlineAvatarLookup() const noexcept { return m_settings.onlineAvatarLookup; }
+        [[nodiscard]] QString customAvatarUrl() const;
+        [[nodiscard]] QStringList customAvatarEmails() const;
+        /// Folder the custom avatar image is copied to (default: <app data>/avatars); for tests.
+        void setAvatarStorageDir(const QString& dir) { m_avatarStorageDir = dir; }
         [[nodiscard]] const gf::settings::bo::TerminalSettings& terminalSettings() const noexcept
         {
             return m_settings.terminal;
@@ -227,6 +237,11 @@ namespace gf::desktop
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
         void setOnlineAvatarLookup(bool enabled);
+        void setCustomAvatarEmails(const QStringList& emails);
+        /// Copies `localPath` (any image Qt reads) as the custom avatar: cropped to a square, 128 px.
+        /// False, with lastError set, when the file is not a readable image or cannot be stored.
+        Q_INVOKABLE bool setCustomAvatarImage(const QString& localPath);
+        Q_INVOKABLE void clearCustomAvatarImage();
         /// Unknown modes are ignored.
         void setTerminalStartupMode(const QString& mode);
         void setTerminalOpenOnRepositoryOpen(bool enabled);
@@ -300,6 +315,7 @@ namespace gf::desktop
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
         void onlineAvatarLookupChanged(bool enabled);
+        void customAvatarChanged();
         void terminalSettingsChanged();
         void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
@@ -326,5 +342,7 @@ namespace gf::desktop
         const gf::settings::bl::SettingsService& m_service;
         gf::settings::bo::AppSettings m_settings;
         QString m_lastError;
+        QString m_avatarStorageDir;
+        void setLastError(const QString& message);
     };
 } // namespace gf::desktop
