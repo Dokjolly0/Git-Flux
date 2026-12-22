@@ -134,7 +134,7 @@ TEST_CASE (
         auto idx = model.index(0);
         CHECK(model.data(idx, CommitHistoryListModel::AuthorNameRole).toString() == "Alex Violatto");
         CHECK(model.data(idx, CommitHistoryListModel::CommitterNameRole).toString() == "octocat");
-        // Privacy default: onlineAvatarLookup is false, so no remote avatar URLs are emitted
+        // The model stays offline until the setting reaches it: no remote avatar URLs
         CHECK(model.data(idx, CommitHistoryListModel::AuthorAvatarUrlRole).toString().isEmpty());
         CHECK(model.data(idx, CommitHistoryListModel::CommitterAvatarUrlRole).toString().isEmpty());
 

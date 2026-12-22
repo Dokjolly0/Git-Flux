@@ -79,7 +79,9 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     REQUIRE(service.setDiffMarkdownPreview(true));
     REQUIRE(service.setDiffSvgPreview(true));
     REQUIRE(service.setDiffSidebarOnRight(true));
-    CHECK_FALSE(service.loadAll()->onlineAvatarLookup); // privacy: off until the user turns it on
+    CHECK(service.loadAll()->onlineAvatarLookup); // on until the user turns it off
+    REQUIRE(service.setOnlineAvatarLookup(false));
+    CHECK_FALSE(service.loadAll()->onlineAvatarLookup);
     REQUIRE(service.setOnlineAvatarLookup(true));
 
     auto loaded = service.loadAll();

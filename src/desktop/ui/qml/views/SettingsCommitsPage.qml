@@ -407,7 +407,7 @@ ColumnLayout {
             FluxCheckBox {
                 objectName: "onlineAvatarLookupCheck"
                 text: qsTr("Enabled")
-                checked: page.settingsVm ? page.settingsVm.onlineAvatarLookup : false
+                checked: page.settingsVm ? page.settingsVm.onlineAvatarLookup : true
                 onToggled: if (page.settingsVm) page.settingsVm.onlineAvatarLookup = checked
             }
         }

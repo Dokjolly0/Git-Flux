@@ -20,8 +20,8 @@ namespace gf::desktop
     public:
         [[nodiscard]] static const QStringList& palette();
 
-        /// Global opt-in flag for remote avatars. Defaults to false so commit authors stay strictly
-        /// offline (custom avatar or initials) unless the user opts in.
+        /// Global flag for remote avatars, set from the "online avatars" setting (on by default). Off, commit
+        /// authors stay strictly offline: custom avatar or initials.
         static void setOnlineAvatarsEnabled(bool enabled) noexcept;
         [[nodiscard]] static bool isOnlineAvatarsEnabled() noexcept;
 

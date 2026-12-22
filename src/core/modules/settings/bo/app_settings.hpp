@@ -78,8 +78,9 @@ namespace gf::settings::bo
         bool diffWrapMarkdown = true;
         bool diffMarkdownPreview = false; // Markdown files open in the rendered preview
         bool diffSvgPreview = false;      // SVG files open in the image preview
-        // Privacy: commit e-mail addresses are sent to the remote's server (api.github.com without a remote) to find author avatars only when on
-        bool onlineAvatarLookup = false;
+        // On by default: commit e-mail addresses go to the server of the repository's remote (and the saved
+        // profiles' tokens to their own servers) to find author avatars. Off: custom avatar and initials only.
+        bool onlineAvatarLookup = true;
         // Custom avatar shown for the commits of these e-mail addresses, local only (works with lookup off).
         // Patterns: '*' matches any text, e.g. "*@company.com"; case-insensitive.
         std::string customAvatarPath{}; // image copied into the app data folder; empty = none
