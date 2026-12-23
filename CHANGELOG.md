@@ -50,6 +50,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     inside `.git`, such as a fetch or a commit, do not count); a report the files moved past is marked as such.
     *Refresh* always runs Tokei.
 
+- **Hunk and line-level staging, unstaging and discarding:** in working-tree diffs (Inline, Split, and Hunk views),
+  each hunk header offers *Stage hunk* / *Discard hunk* (unstaged and untracked files) or *Unstage hunk* (staged
+  files), and selecting or right-clicking changed lines offers *Stage*, *Unstage*, and *Discard* actions via a
+  selection bar and the context menu. Destructive discards ask for confirmation, CRLF endings are preserved, and
+  patches are streamed to `git apply` over `stdin` without temporary files.
+
 - **Reset from a branch badge:** the branch menu of the history has a *Reset current branch here* submenu (Soft,
   Mixed, Hard) that moves the checked-out branch to the commit of the clicked branch or tag; Hard asks for
   confirmation. Like the commit menu, it can be renamed, reordered or hidden in *Settings → Context menus*. A branch

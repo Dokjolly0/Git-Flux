@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -118,6 +119,158 @@ namespace gf::infra::git
             out.childWrite.reset(writeEnd);
             return true;
         }
+
+        struct OverlappedInputPipePair
+        {
+            ScopedHandle parentWrite;
+            ScopedHandle childRead;
+        };
+
+        [[nodiscard]] bool createOverlappedChildInputPipe(OverlappedInputPipePair& out)
+        {
+            static std::atomic<std::uint64_t> counter{0};
+            const auto id = counter.fetch_add(1, std::memory_order_relaxed);
+            const std::wstring pipeName = std::format(
+                L"\\\\.\\pipe\\LOCAL\\gf_git_in_{}_{}", GetCurrentProcessId(), id);
+
+            void* const writeEnd = CreateNamedPipeW(
+                pipeName.c_str(),
+                PIPE_ACCESS_OUTBOUND | FILE_FLAG_OVERLAPPED,
+                PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                65536,
+                65536,
+                0,
+                nullptr);
+            if (writeEnd == INVALID_HANDLE_VALUE)
+            {
+                return false;
+            }
+
+            SECURITY_ATTRIBUTES saInherit{};
+            saInherit.nLength = sizeof(saInherit);
+            saInherit.bInheritHandle = TRUE;
+
+            void* const readEnd = CreateFileW(
+                pipeName.c_str(),
+                GENERIC_READ,
+                0,
+                &saInherit,
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                nullptr);
+            if (readEnd == INVALID_HANDLE_VALUE)
+            {
+                CloseHandle(writeEnd);
+                return false;
+            }
+
+            out.parentWrite.reset(writeEnd);
+            out.childRead.reset(readEnd);
+            return true;
+        }
+
+        struct AsyncPipeWriter
+        {
+            ScopedHandle* pipeOwner = nullptr;
+            ScopedHandle event;
+            OVERLAPPED ov{};
+            const char* data = nullptr;
+            std::size_t size = 0;
+            std::size_t offset = 0;
+            bool pending = false;
+            bool done = true;
+
+            bool init(ScopedHandle* owner, const std::string& bytes)
+            {
+                pipeOwner = owner;
+                data = bytes.data();
+                size = bytes.size();
+                offset = 0;
+                done = bytes.empty();
+                if (done) return true;
+                void* const ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+                if (!ev) return false;
+                event.reset(ev);
+                ov = OVERLAPPED{};
+                ov.hEvent = event.h;
+                return true;
+            }
+
+            void closePipe() noexcept
+            {
+                done = true;
+                pending = false;
+                if (pipeOwner) pipeOwner->reset();
+            }
+
+            void pumpWrites(const std::chrono::steady_clock::time_point deadline,
+                            const std::atomic<bool>& cancelled)
+            {
+                while (!done && !pending)
+                {
+                    if (cancelled.load(std::memory_order_acquire) ||
+                        std::chrono::steady_clock::now() >= deadline)
+                    {
+                        closePipe();
+                        return;
+                    }
+                    if (offset >= size)
+                    {
+                        closePipe();
+                        return;
+                    }
+                    ResetEvent(event.h);
+                    const DWORD chunk = static_cast<DWORD>(std::min<std::size_t>(size - offset, 16384));
+                    DWORD written = 0;
+                    if (WriteFile(pipeOwner->h, data + offset, chunk, &written, &ov))
+                    {
+                        offset += written;
+                        if (offset >= size) closePipe();
+                    }
+                    else if (GetLastError() == ERROR_IO_PENDING)
+                    {
+                        pending = true;
+                    }
+                    else
+                    {
+                        closePipe();
+                    }
+                }
+            }
+
+            void completePending(const std::chrono::steady_clock::time_point deadline,
+                                 const std::atomic<bool>& cancelled)
+            {
+                if (!pending) return;
+                DWORD written = 0;
+                const BOOL ok = GetOverlappedResult(pipeOwner->h, &ov, &written, FALSE);
+                pending = false;
+                if (!ok)
+                {
+                    closePipe();
+                    return;
+                }
+                offset += written;
+                if (offset >= size)
+                {
+                    closePipe();
+                    return;
+                }
+                pumpWrites(deadline, cancelled);
+            }
+
+            void cancelPendingWrite()
+            {
+                if (pending && pipeOwner && pipeOwner->h)
+                {
+                    CancelIoEx(pipeOwner->h, &ov);
+                    DWORD written = 0;
+                    (void)GetOverlappedResult(pipeOwner->h, &ov, &written, TRUE);
+                }
+                closePipe();
+            }
+        };
 
         struct AsyncPipeChannel
         {
@@ -268,30 +421,40 @@ namespace gf::infra::git
 
         void drainWin32AsyncPipes(const HANDLE jobHandle,
                                   const HANDLE procHandle,
+                                  AsyncPipeWriter& inCh,
                                   AsyncPipeChannel& outCh,
                                   AsyncPipeChannel& errCh,
                                   const std::chrono::steady_clock::time_point deadline,
                                   const std::atomic<bool>& cancelled,
                                   gf::git::bo::GitProcessResult& result)
         {
+            inCh.pumpWrites(deadline, cancelled);
             outCh.pumpReads(deadline, cancelled);
             errCh.pumpReads(deadline, cancelled);
 
             bool procExited = false;
             auto postExitDeadline = deadline;
-            while (!outCh.eof || !errCh.eof)
+            while (!outCh.eof || !errCh.eof || !inCh.done)
             {
                 if (cancelled.load(std::memory_order_acquire))
                 {
+                    inCh.cancelPendingWrite();
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
                     break;
                 }
 
-                HANDLE waitHandles[3]{};
-                AsyncPipeChannel* waitChannels[3]{};
+                HANDLE waitHandles[4]{};
+                AsyncPipeChannel* waitChannels[4]{};
                 DWORD handleCount = 0;
+                DWORD inHandleIndex = 0xFFFFFFFFu;
 
+                if (inCh.pending)
+                {
+                    inHandleIndex = handleCount;
+                    waitHandles[handleCount] = inCh.event.h;
+                    waitChannels[handleCount++] = nullptr;
+                }
                 if (outCh.pending)
                 {
                     waitHandles[handleCount] = outCh.event.h;
@@ -320,6 +483,7 @@ namespace gf::infra::git
                         result.timedOut = true;
                         terminateGitTree(jobHandle, procHandle, 124);
                     }
+                    inCh.cancelPendingWrite();
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
                     break;
@@ -342,24 +506,32 @@ namespace gf::infra::git
                         result.timedOut = true;
                         terminateGitTree(jobHandle, procHandle, 124);
                     }
+                    inCh.cancelPendingWrite();
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
                     break;
                 }
                 if (waitRc < WAIT_OBJECT_0 || waitRc >= WAIT_OBJECT_0 + handleCount)
                 {
+                    inCh.cancelPendingWrite();
                     outCh.cancelPendingRead();
                     errCh.cancelPendingRead();
                     break;
                 }
 
                 const DWORD signaledIdx = waitRc - WAIT_OBJECT_0;
+                if (signaledIdx == inHandleIndex)
+                {
+                    inCh.completePending(effectiveDeadline, cancelled);
+                    continue;
+                }
                 if (signaledIdx == procHandleIndex)
                 {
                     // Process exited: keep draining both pipes until ERROR_BROKEN_PIPE (eof) so
                     // buffered stdout/stderr is never truncated by a kernel completion race.
                     // Bound post-exit waiting only in case a grandchild unexpectedly held the pipe.
                     procExited = true;
+                    inCh.cancelPendingWrite();
                     postExitDeadline = std::min(deadline, std::chrono::steady_clock::now() + std::chrono::milliseconds{500});
                     continue;
                 }
@@ -368,6 +540,7 @@ namespace gf::infra::git
                     waitChannels[signaledIdx]->completePending(effectiveDeadline, cancelled);
                 }
             }
+            inCh.closePipe();
         }
 
         [[nodiscard]] std::expected<gf::git::bo::GitProcessResult, gf::git::bo::GitExecutionError>
@@ -403,27 +576,46 @@ namespace gf::infra::git
                 });
             }
 
-            SECURITY_ATTRIBUTES saInherit{};
-            saInherit.nLength = sizeof(saInherit);
-            saInherit.bInheritHandle = TRUE;
-            ScopedHandle nulInput(CreateFileW(L"NUL", GENERIC_READ,
-                                              FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                              &saInherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+            const bool hasStdin = !command.stdinBytes.empty();
+            OverlappedInputPipePair stdinPipe;
+            ScopedHandle nulInput;
+            HANDLE childStdinHandle = nullptr;
+            if (hasStdin)
+            {
+                if (!createOverlappedChildInputPipe(stdinPipe))
+                {
+                    return std::unexpected(GitExecutionError{
+                        .kind = GitErrorKind::PipeIoError,
+                        .message = "Overlapped stdin pipe creation failed"
+                    });
+                }
+                childStdinHandle = stdinPipe.childRead.h;
+            }
+            else
+            {
+                SECURITY_ATTRIBUTES saInherit{};
+                saInherit.nLength = sizeof(saInherit);
+                saInherit.bInheritHandle = TRUE;
+                nulInput.reset(CreateFileW(L"NUL", GENERIC_READ,
+                                           FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                           &saInherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+                childStdinHandle = nulInput.h != INVALID_HANDLE_VALUE ? nulInput.h : nullptr;
+            }
 
             STARTUPINFOEXW siEx{};
             siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
             siEx.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-            siEx.StartupInfo.hStdInput = nulInput.h != INVALID_HANDLE_VALUE
-                                             ? nulInput.h
+            siEx.StartupInfo.hStdInput = childStdinHandle != nullptr
+                                             ? childStdinHandle
                                              : GetStdHandle(STD_INPUT_HANDLE);
             siEx.StartupInfo.hStdOutput = stdoutPipe.childWrite.h;
             siEx.StartupInfo.hStdError = stderrPipe.childWrite.h;
 
             HANDLE inheritableHandles[3]{};
             DWORD inheritCount = 0;
-            if (nulInput.h != INVALID_HANDLE_VALUE && nulInput.h != nullptr)
+            if (childStdinHandle != nullptr && childStdinHandle != INVALID_HANDLE_VALUE)
             {
-                inheritableHandles[inheritCount++] = nulInput.h;
+                inheritableHandles[inheritCount++] = childStdinHandle;
             }
             inheritableHandles[inheritCount++] = stdoutPipe.childWrite.h;
             inheritableHandles[inheritCount++] = stderrPipe.childWrite.h;
@@ -476,10 +668,12 @@ namespace gf::infra::git
             if (hasExtraEnv) process::secureWipe(envBlock);
             stdoutPipe.childWrite.reset();
             stderrPipe.childWrite.reset();
+            stdinPipe.childRead.reset();
             nulInput.reset();
 
             if (!spawned)
             {
+                stdinPipe.parentWrite.reset();
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::SpawnFailed,
                     .message = "CreateProcessW failed for git.exe"
@@ -498,16 +692,20 @@ namespace gf::infra::git
             {
                 cancelledFlag.store(true, std::memory_order_release);
                 terminateGitTree(job.h, procHandle.h, 130);
+                if (stdinPipe.parentWrite.h) CancelIoEx(stdinPipe.parentWrite.h, nullptr);
                 CancelIoEx(stdoutPipe.parentRead.h, nullptr);
                 CancelIoEx(stderrPipe.parentRead.h, nullptr);
             });
 
+            AsyncPipeWriter inCh;
             AsyncPipeChannel outCh;
             AsyncPipeChannel errCh;
-            if (!outCh.init(stdoutPipe.parentRead.h, command.captureStdout ? &result.stdoutBytes : nullptr,
+            if (!inCh.init(&stdinPipe.parentWrite, command.stdinBytes) ||
+                !outCh.init(stdoutPipe.parentRead.h, command.captureStdout ? &result.stdoutBytes : nullptr,
                             command.onStdoutChunk) ||
                 !errCh.init(stderrPipe.parentRead.h, &result.stderrBytes, command.onStderrChunk))
             {
+                inCh.closePipe();
                 terminateGitTree(job.h, procHandle.h, 1);
                 return std::unexpected(GitExecutionError{
                     .kind = GitErrorKind::PipeIoError,
@@ -515,7 +713,7 @@ namespace gf::infra::git
                 });
             }
 
-            drainWin32AsyncPipes(job.h, procHandle.h, outCh, errCh,
+            drainWin32AsyncPipes(job.h, procHandle.h, inCh, outCh, errCh,
                                  startClock + command.timeout, cancelledFlag, result);
 
             WaitForSingleObject(procHandle.h, 5000);
@@ -605,10 +803,22 @@ namespace gf::infra::git
                 return cancelledResult;
             }
 
+            const bool hasStdin = !command.stdinBytes.empty();
+            if (hasStdin)
+            {
+                // Ignore SIGPIPE in the parent so writing to a child that exits early returns EPIPE
+                // instead of terminating the process; child git processes reset SIGPIPE to SIG_DFL below.
+                static std::once_flag sigpipeOnce;
+                std::call_once(sigpipeOnce, []() noexcept { ::signal(SIGPIPE, SIG_IGN); });
+            }
+
+            int inPipe[2]{-1, -1};
             int outPipe[2]{-1, -1};
             int errPipe[2]{-1, -1};
-            if (::pipe(outPipe) != 0 || ::pipe(errPipe) != 0)
+            if ((hasStdin && ::pipe(inPipe) != 0) || ::pipe(outPipe) != 0 || ::pipe(errPipe) != 0)
             {
+                if (inPipe[0] >= 0) ::close(inPipe[0]);
+                if (inPipe[1] >= 0) ::close(inPipe[1]);
                 if (outPipe[0] >= 0) ::close(outPipe[0]);
                 if (outPipe[1] >= 0) ::close(outPipe[1]);
                 if (errPipe[0] >= 0) ::close(errPipe[0]);
@@ -619,6 +829,12 @@ namespace gf::infra::git
                 });
             }
 
+            if (hasStdin)
+            {
+                setPosixCloExec(inPipe[0]);
+                setPosixCloExec(inPipe[1]);
+                setPosixNonBlock(inPipe[1]);
+            }
             setPosixCloExec(outPipe[0]);
             setPosixCloExec(outPipe[1]);
             setPosixCloExec(errPipe[0]);
@@ -628,7 +844,16 @@ namespace gf::infra::git
 
             posix_spawn_file_actions_t actions;
             ::posix_spawn_file_actions_init(&actions);
-            ::posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+            if (hasStdin)
+            {
+                ::posix_spawn_file_actions_adddup2(&actions, inPipe[0], STDIN_FILENO);
+                ::posix_spawn_file_actions_addclose(&actions, inPipe[0]);
+                ::posix_spawn_file_actions_addclose(&actions, inPipe[1]);
+            }
+            else
+            {
+                ::posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+            }
             ::posix_spawn_file_actions_adddup2(&actions, outPipe[1], STDOUT_FILENO);
             ::posix_spawn_file_actions_adddup2(&actions, errPipe[1], STDERR_FILENO);
             ::posix_spawn_file_actions_addclose(&actions, outPipe[0]);
@@ -639,7 +864,11 @@ namespace gf::infra::git
             // Place git in its own process group so cancel/timeout terminates git AND helpers (e.g. git-remote-https).
             posix_spawnattr_t attr;
             ::posix_spawnattr_init(&attr);
-            ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            sigset_t defaultSignals;
+            ::sigemptyset(&defaultSignals);
+            ::sigaddset(&defaultSignals, SIGPIPE);
+            ::posix_spawnattr_setsigdefault(&attr, &defaultSignals);
+            ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF);
             ::posix_spawnattr_setpgroup(&attr, 0);
 
             std::vector<std::string> argvStorage;
@@ -672,11 +901,13 @@ namespace gf::infra::git
             {
                 for (auto& entry : envStorage) process::secureWipe(entry);
             }
+            if (inPipe[0] >= 0) ::close(inPipe[0]);
             ::close(outPipe[1]);
             ::close(errPipe[1]);
 
             if (spawnRc != 0)
             {
+                if (inPipe[1] >= 0) ::close(inPipe[1]);
                 ::close(outPipe[0]);
                 ::close(errPipe[0]);
                 return std::unexpected(GitExecutionError{
@@ -697,10 +928,52 @@ namespace gf::infra::git
             auto postExitDeadline = deadline;
             bool procExited = false;
             bool timedOut = false;
+            bool inOpen = hasStdin;
+            std::size_t inOffset = 0;
             bool outOpen = true;
             bool errOpen = true;
             int status = 0;
             char buf[16384];
+
+            auto closeStdin = [&]() noexcept
+            {
+                if (inPipe[1] >= 0)
+                {
+                    ::close(inPipe[1]);
+                    inPipe[1] = -1;
+                }
+                inOpen = false;
+            };
+
+            auto feedStdin = [&]() noexcept
+            {
+                while (inOpen && inOffset < command.stdinBytes.size())
+                {
+                    const ssize_t n = ::write(inPipe[1], command.stdinBytes.data() + inOffset,
+                                              command.stdinBytes.size() - inOffset);
+                    if (n > 0)
+                    {
+                        inOffset += static_cast<std::size_t>(n);
+                    }
+                    else if (n < 0 && errno == EINTR)
+                    {
+                        continue;
+                    }
+                    else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+                    {
+                        return;
+                    }
+                    else
+                    {
+                        closeStdin();
+                        return;
+                    }
+                }
+                if (inOpen && inOffset >= command.stdinBytes.size())
+                {
+                    closeStdin();
+                }
+            };
 
             auto drainFd = [&](const int fd, std::string* target, const std::function<void(std::string_view)>& onChunk,
                                bool& openFlag)
@@ -732,7 +1005,9 @@ namespace gf::infra::git
                 }
             };
 
-            while (outOpen || errOpen)
+            if (inOpen) feedStdin();
+
+            while (inOpen || outOpen || errOpen)
             {
                 if (cancelledFlag.load(std::memory_order_acquire) || stopToken.stop_requested())
                 {
@@ -750,13 +1025,20 @@ namespace gf::infra::git
                 if (!procExited && ::waitpid(pid, &status, WNOHANG) == pid)
                 {
                     procExited = true;
+                    closeStdin();
                     postExitDeadline = std::min(deadline, now + std::chrono::milliseconds{500});
                 }
 
-                struct pollfd fds[2]{};
+                struct pollfd fds[3]{};
                 nfds_t nfds = 0;
+                int inIdx = -1;
                 int outIdx = -1;
                 int errIdx = -1;
+                if (inOpen)
+                {
+                    inIdx = static_cast<int>(nfds);
+                    fds[nfds++] = {inPipe[1], POLLOUT, 0};
+                }
                 if (outOpen)
                 {
                     outIdx = static_cast<int>(nfds);
@@ -778,6 +1060,17 @@ namespace gf::infra::git
                 }
                 if (rc == 0) continue;
 
+                if (inIdx >= 0 && (fds[inIdx].revents & (POLLOUT | POLLHUP | POLLERR)))
+                {
+                    if (fds[inIdx].revents & (POLLHUP | POLLERR))
+                    {
+                        closeStdin();
+                    }
+                    else
+                    {
+                        feedStdin();
+                    }
+                }
                 if (outIdx >= 0 && (fds[outIdx].revents & (POLLIN | POLLHUP | POLLERR)))
                 {
                     drainFd(outPipe[0], command.captureStdout ? &result.stdoutBytes : nullptr, command.onStdoutChunk,
@@ -789,6 +1082,7 @@ namespace gf::infra::git
                 }
             }
 
+            closeStdin();
             ::close(outPipe[0]);
             ::close(errPipe[0]);
 

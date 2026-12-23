@@ -66,8 +66,12 @@ revision makes `git diff`/`git show` write a file.
   tracked file (for example because of `index.lock`) or when `git ls-files` fails with a fatal error (`exitCode != 1`,
   timeout, cancellation), the error is returned without falling through: `git clean` and direct removal run only
   for confirmed untracked content (`ls-files` exit code `1`), using `symlink_status` + `remove` for symlinks.
+- Partial staging, unstaging and discarding (`applyPartialStaging`) validates relative paths in `GitStagingService`,
+  reads tracked diffs with `--literal-pathspecs`, enforces `MustResolveInside` before `git diff --no-index` on
+  untracked files and `RejectAll` before `git apply --reverse` writes to the working tree, and streams the patch over
+  `stdin` with no temporary files.
 - Tests: `tests/integration/staging_integration_tests.cpp` ("Discard and conflict writes never fake success nor
-  leave the repository").
+  leave the repository", "Partial (hunk and single-line) staging, unstaging and discarding with real Git").
 
 ## Saved provider tokens (`CryptoVault`)
 

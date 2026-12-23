@@ -193,7 +193,7 @@ ColumnLayout {
                     Text {
                         anchors.left: parent.left
                         anchors.leftMargin: 12
-                        anchors.right: splitExplainButton.left
+                        anchors.right: splitHeaderActionsRow.left
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
@@ -204,22 +204,33 @@ ColumnLayout {
                         elide: Text.ElideRight
                     }
 
-                    DiffHunkExplainButton {
-                        id: splitExplainButton
-                        panel: splitRoot.panel
-                        headerText: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
-                        anchors.right: splitExpandActions.visible ? splitExpandActions.left : parent.right
-                        anchors.rightMargin: splitExpandActions.visible ? 8 : 16
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    DiffHunkExpandActions {
-                        id: splitExpandActions
-                        visible: splitRow.isHeaderRow && splitRoot.diffViewer && !splitRoot.diffViewer.isFullContext && !splitRoot.diffViewer.isLineRangeDiff
-                        diffViewer: splitRoot.diffViewer
+                    Row {
+                        id: splitHeaderActionsRow
                         anchors.right: parent.right
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+
+                        DiffHunkStageActions {
+                            panel: splitRoot.panel
+                            target: "split"
+                            headerRow: splitRow.isHeaderRow ? index : -1
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExplainButton {
+                            id: splitExplainButton
+                            panel: splitRoot.panel
+                            headerText: splitRow.isHeaderRow ? (model.hunkHeader || "") : ""
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExpandActions {
+                            id: splitExpandActions
+                            visible: splitRow.isHeaderRow && splitRoot.diffViewer && !splitRoot.diffViewer.isFullContext && !splitRoot.diffViewer.isLineRangeDiff
+                            diffViewer: splitRoot.diffViewer
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                 }
 

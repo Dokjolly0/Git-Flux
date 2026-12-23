@@ -1,4 +1,5 @@
 #include "core/modules/git/bl/git_staging_service.hpp"
+#include "core/modules/git/bl/patch_builder.hpp"
 #include "core/modules/git/bl/repository_lock_coordinator.hpp"
 
 #include <atomic>
@@ -23,6 +24,8 @@ namespace
         bool unstageFilesCalled = false;
         bool unstageAllCalled = false;
         bool discardFilesCalled = false;
+        bool applyPartialStagingCalled = false;
+        gf::git::bo::PartialPatchSelection lastPartialSelection{};
         bool createCommitCalled = false;
 
         std::expected<gf::git::bo::RepoWorkingTreeStatus, gf::git::ports::GitOpsError>
@@ -74,6 +77,16 @@ namespace
             discardFilesCalled = true;
             lastRepoPath = repoPath;
             lastFilePaths = filePaths;
+            return {};
+        }
+
+        std::expected<void, gf::git::ports::GitOpsError>
+        applyPartialStaging(const std::filesystem::path& repoPath,
+                            const gf::git::bo::PartialPatchSelection& selection) override
+        {
+            applyPartialStagingCalled = true;
+            lastRepoPath = repoPath;
+            lastPartialSelection = selection;
             return {};
         }
 
@@ -482,4 +495,263 @@ TEST_CASE (
 
     std::filesystem::remove_all(tempPathA);
     std::filesystem::remove_all(tempPathB);
+}
+
+TEST_CASE("PatchBuilder builds forward and reverse partial patches accurately", "[git][staging][patch]")
+{
+    using gf::git::bl::buildPartialPatch;
+    using gf::git::bo::DiffScope;
+    using gf::git::bo::PartialPatchSelection;
+    using gf::git::bo::PartialStagingAction;
+
+    const std::string multiLineDiff =
+        "diff --git a/sample.txt b/sample.txt\n"
+        "index 1111111..2222222 100644\n"
+        "--- a/sample.txt\n"
+        "+++ b/sample.txt\n"
+        "@@ -1,4 +1,4 @@\n"
+        " line1\n"
+        "-old2\n"
+        "-old3\n"
+        "+new2\n"
+        "+new3\n"
+        " line4\n";
+
+    SECTION("Stage a single added line converts unselected deletions to context and drops unselected additions")
+    {
+        auto res = buildPartialPatch(multiLineDiff, PartialPatchSelection{
+            .filePath = "sample.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(res.has_value());
+        CHECK_FALSE(res->appliesToWholeFile);
+        CHECK(res->selectedLinesCount == 1);
+        CHECK(res->patch ==
+              "diff --git a/sample.txt b/sample.txt\n"
+              "--- a/sample.txt\n"
+              "+++ b/sample.txt\n"
+              "@@ -1,4 +1,5 @@\n"
+              " line1\n"
+              " old2\n"
+              " old3\n"
+              "+new2\n"
+              " line4\n");
+    }
+
+    SECTION("Stage one replacement pair out of two")
+    {
+        auto res = buildPartialPatch(multiLineDiff, PartialPatchSelection{
+            .filePath = "sample.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(res.has_value());
+        CHECK(res->selectedLinesCount == 2);
+        CHECK(res->patch ==
+              "diff --git a/sample.txt b/sample.txt\n"
+              "--- a/sample.txt\n"
+              "+++ b/sample.txt\n"
+              "@@ -1,4 +1,4 @@\n"
+              " line1\n"
+              "-old2\n"
+              "+new2\n"
+              " old3\n"
+              " line4\n");
+    }
+
+    SECTION("Unstage/discard a single replacement converts unselected additions to context and drops unselected deletions")
+    {
+        auto res = buildPartialPatch(multiLineDiff, PartialPatchSelection{
+            .filePath = "sample.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(res.has_value());
+        CHECK(res->selectedLinesCount == 2);
+        CHECK(res->patch ==
+              "diff --git a/sample.txt b/sample.txt\n"
+              "--- a/sample.txt\n"
+              "+++ b/sample.txt\n"
+              "@@ -1,4 +1,4 @@\n"
+              " line1\n"
+              "-old2\n"
+              "+new2\n"
+              " new3\n"
+              " line4\n");
+    }
+
+    SECTION("Multi-hunk cumulative line offsets stay exact in forward and reverse modes")
+    {
+        const std::string twoHunkDiff =
+            "diff --git a/two.txt b/two.txt\n"
+            "--- a/two.txt\n"
+            "+++ b/two.txt\n"
+            "@@ -1,2 +1,4 @@\n"
+            " top\n"
+            "+addA\n"
+            "+addB\n"
+            " keep2\n"
+            "@@ -10,2 +12,2 @@\n"
+            "-old10\n"
+            "+new12\n"
+            " tail\n";
+
+        auto fwd = buildPartialPatch(twoHunkDiff, PartialPatchSelection{
+            .filePath = "two.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {10},
+            .newLineNumbers = {2, 12}
+        });
+        REQUIRE(fwd.has_value());
+        CHECK(fwd->patch.find("@@ -1,2 +1,3 @@\n") != std::string::npos);
+        CHECK(fwd->patch.find("@@ -10,2 +11,2 @@\n") != std::string::npos);
+
+        auto rev = buildPartialPatch(twoHunkDiff, PartialPatchSelection{
+            .filePath = "two.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .oldLineNumbers = {10},
+            .newLineNumbers = {2, 12}
+        });
+        REQUIRE(rev.has_value());
+        CHECK(rev->patch.find("@@ -1,3 +1,4 @@\n") != std::string::npos);
+        CHECK(rev->patch.find("@@ -11,2 +12,2 @@\n") != std::string::npos);
+    }
+
+    SECTION("Partial unstage of a newly added file converts /dev/null header into a modify header")
+    {
+        const std::string newFileDiff =
+            "diff --git a/brand_new.txt b/brand_new.txt\n"
+            "new file mode 100644\n"
+            "index 0000000..1234567\n"
+            "--- /dev/null\n"
+            "+++ b/brand_new.txt\n"
+            "@@ -0,0 +1,3 @@\n"
+            "+first\n"
+            "+second\n"
+            "+third\n";
+
+        auto partial = buildPartialPatch(newFileDiff, PartialPatchSelection{
+            .filePath = "brand_new.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .oldLineNumbers = {},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(partial.has_value());
+        CHECK_FALSE(partial->appliesToWholeFile);
+        CHECK(partial->patch ==
+              "--- a/brand_new.txt\n"
+              "+++ b/brand_new.txt\n"
+              "@@ -1,2 +1,3 @@\n"
+              " first\n"
+              "+second\n"
+              " third\n");
+
+        auto whole = buildPartialPatch(newFileDiff, PartialPatchSelection{
+            .filePath = "brand_new.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .oldLineNumbers = {},
+            .newLineNumbers = {1, 2, 3}
+        });
+        REQUIRE(whole.has_value());
+        CHECK(whole->appliesToWholeFile);
+        CHECK(whole->patch.find("new file mode 100644\n") != std::string::npos);
+        CHECK(whole->patch.find("--- /dev/null\n") != std::string::npos);
+        CHECK(whole->patch.find("@@ -0,0 +1,3 @@\n") != std::string::npos);
+    }
+
+    SECTION("Preserves CRLF line endings and no-newline markers, rejects binary diffs")
+    {
+        const std::string crlfDiff =
+            "diff --git a/win.txt b/win.txt\n"
+            "--- a/win.txt\n"
+            "+++ b/win.txt\n"
+            "@@ -1,2 +1,2 @@\n"
+            " a\r\n"
+            "-b\r\n"
+            "\\ No newline at end of file\n"
+            "+c\r\n";
+
+        auto crlf = buildPartialPatch(crlfDiff, PartialPatchSelection{
+            .filePath = "win.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(crlf.has_value());
+        CHECK(crlf->patch.find(" a\r\n-b\r\n\\ No newline at end of file\n+c\r\n") != std::string::npos);
+
+        const std::string binDiff =
+            "diff --git a/img.png b/img.png\n"
+            "Binary files a/img.png and b/img.png differ\n";
+        auto bin = buildPartialPatch(binDiff, PartialPatchSelection{
+            .filePath = "img.png",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {},
+            .newLineNumbers = {1}
+        });
+        CHECK_FALSE(bin.has_value());
+    }
+}
+
+TEST_CASE("GitStagingService validates partial staging inputs", "[git][staging][unit]")
+{
+    MockRepositoryGitOps mockOps;
+    gf::git::bl::GitStagingService service(mockOps);
+    const auto repo = std::filesystem::temp_directory_path();
+
+    // Path traversal rejected
+    auto badPath = service.applyPartialStaging(repo, gf::git::bo::PartialPatchSelection{
+        .filePath = "../escape.txt",
+        .scope = gf::git::bo::DiffScope::Unstaged,
+        .action = gf::git::bo::PartialStagingAction::Stage,
+        .newLineNumbers = {1}
+    });
+    CHECK_FALSE(badPath.has_value());
+    CHECK_FALSE(mockOps.applyPartialStagingCalled);
+
+    // Empty line selection rejected
+    auto emptyLines = service.applyPartialStaging(repo, gf::git::bo::PartialPatchSelection{
+        .filePath = "ok.txt",
+        .scope = gf::git::bo::DiffScope::Unstaged,
+        .action = gf::git::bo::PartialStagingAction::Stage
+    });
+    CHECK_FALSE(emptyLines.has_value());
+    CHECK_FALSE(mockOps.applyPartialStagingCalled);
+
+    // Invalid scope/action combination rejected (cannot discard staged directly)
+    auto badCombo = service.applyPartialStaging(repo, gf::git::bo::PartialPatchSelection{
+        .filePath = "ok.txt",
+        .scope = gf::git::bo::DiffScope::Staged,
+        .action = gf::git::bo::PartialStagingAction::Discard,
+        .newLineNumbers = {1}
+    });
+    CHECK_FALSE(badCombo.has_value());
+    CHECK_FALSE(mockOps.applyPartialStagingCalled);
+
+    // Valid call delegates
+    auto ok = service.applyPartialStaging(repo, gf::git::bo::PartialPatchSelection{
+        .filePath = "ok.txt",
+        .scope = gf::git::bo::DiffScope::Unstaged,
+        .action = gf::git::bo::PartialStagingAction::Stage,
+        .oldLineNumbers = {2},
+        .newLineNumbers = {3}
+    });
+    REQUIRE(ok.has_value());
+    CHECK(mockOps.applyPartialStagingCalled);
+    CHECK(mockOps.lastPartialSelection.filePath == "ok.txt");
+    CHECK(mockOps.lastPartialSelection.oldLineNumbers == std::vector<int>{2});
+    CHECK(mockOps.lastPartialSelection.newLineNumbers == std::vector<int>{3});
 }

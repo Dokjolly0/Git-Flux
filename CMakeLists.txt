@@ -61,6 +61,7 @@ add_library(gf_application STATIC
         src/core/modules/git/bl/unified_diff_parser.cpp
         src/core/modules/git/bl/git_working_tree_service.cpp
         src/core/modules/git/bl/git_staging_service.cpp
+        src/core/modules/git/bl/patch_builder.cpp
         src/core/modules/git/bl/git_diff_service.cpp
         src/core/modules/git/bl/git_branch_service.cpp
         src/core/modules/git/bl/commit_log_parser.cpp
@@ -492,6 +493,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffHScrollBar.qml
             src/desktop/ui/qml/views/DiffHunkExpandActions.qml
             src/desktop/ui/qml/views/DiffHunkExplainButton.qml
+            src/desktop/ui/qml/views/DiffHunkStageActions.qml
             src/desktop/ui/qml/views/DiffSelectableRow.qml
             src/desktop/ui/qml/views/DiffListSelectionMouseArea.qml
             src/desktop/ui/qml/views/DiffToolbar.qml

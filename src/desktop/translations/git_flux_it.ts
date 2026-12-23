@@ -6079,6 +6079,24 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>DiffHunkStageActions</name>
+    <message>
+        <location filename="../ui/qml/views/DiffHunkStageActions.qml" line="+34"/>
+        <source>Stage hunk</source>
+        <translation>Prepara blocco</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Discard hunk</source>
+        <translation>Scarta blocco</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Unstage hunk</source>
+        <translation>Rimuovi blocco dallo staging</translation>
+    </message>
+</context>
+<context>
     <name>DiffOverviewScrollBar</name>
     <message>
         <location filename="../ui/qml/views/DiffOverviewScrollBar.qml" line="+166"/>
@@ -6268,7 +6286,52 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+359"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+451"/>
+        <source>Stage selected line</source>
+        <translation>Prepara riga selezionata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stage selected lines (%1)</source>
+        <translation>Prepara righe selezionate (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stage line</source>
+        <translation>Prepara riga</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Unstage selected line</source>
+        <translation>Rimuovi riga selezionata dallo staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unstage selected lines (%1)</source>
+        <translation>Rimuovi righe selezionate dallo staging (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unstage line</source>
+        <translation>Rimuovi riga dallo staging</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Discard selected line</source>
+        <translation>Scarta riga selezionata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard selected lines (%1)</source>
+        <translation>Scarta righe selezionate (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard line</source>
+        <translation>Scarta riga</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -6293,7 +6356,67 @@ Autore: %1</translation>
         <translation>Deseleziona</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+12"/>
+        <source>Discard hunk?</source>
+        <translation>Scartare il blocco?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard line?</source>
+        <translation>Scartare la riga?</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Discard selected lines?</source>
+        <translation>Scartare le righe selezionate?</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Discard 1 changed line in %1? This cannot be undone.</source>
+        <translation>Scartare 1 riga modificata in %1? L&apos;operazione non può essere annullata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard %1 changed lines in %2? This cannot be undone.</source>
+        <translation>Scartare %1 righe modificate in %2? L&apos;operazione non può essere annullata.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+61"/>
+        <source>1 changed line selected</source>
+        <translation>1 riga modificata selezionata</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 changed lines selected</source>
+        <translation>%1 righe modificate selezionate</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Stage selected lines</source>
+        <translation>Prepara righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Discard selected lines</source>
+        <translation>Scarta righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Unstage selected lines</source>
+        <translation>Rimuovi righe selezionate dallo staging</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Clear selection</source>
+        <translation>Annulla selezione</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Loading diff...</source>
         <translation>Caricamento del diff...</translation>
     </message>

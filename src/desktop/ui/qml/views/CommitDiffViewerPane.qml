@@ -216,6 +216,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         showBackButton: true
+        sessionVm: diffPane.sessionVm
         diffViewer: diffPane.sessionVm ? diffPane.sessionVm.commitDiffViewer : null
         onBackRequested: diffPane.backRequested()
         onSelectionHistoryRequested: function (range) { diffPane.selectionHistoryRequested(range); }

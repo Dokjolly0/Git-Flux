@@ -13,6 +13,12 @@ Rectangle {
     property Item dockHost: null
     property var sessionVm: null
     property var diffViewer: (sessionVm && sessionVm.diffViewer) ? sessionVm.diffViewer : null
+    readonly property var workingTree: (sessionVm && sessionVm.workingTree) ? sessionVm.workingTree : null
+    readonly property string activeRepoPath: (sessionVm && sessionVm.activeRepoPath) ? sessionVm.activeRepoPath : ""
+    readonly property bool canPartialStage: Boolean(root.diffViewer && root.diffViewer.canPartialStage
+        && root.workingTree && root.activeRepoPath !== "")
+    readonly property bool isStagedScope: Boolean(root.diffViewer
+        && String(root.diffViewer.currentScope || "").toLowerCase() === "staged")
     property bool showBackButton: false
 
     signal backRequested()
@@ -133,8 +139,10 @@ Rectangle {
     property int contextMenuRow: -1
     property string contextMenuTarget: ""
     property int contextMenuHunkIndex: -1
+    property int selectionVersion: 0
 
     signal selectionStateChanged()
+    onSelectionStateChanged: root.selectionVersion += 1
 
     readonly property bool hasSelection: selTarget !== "" && selAnchorRow >= 0 && selFocusRow >= 0
         && (selAnchorRow !== selFocusRow || selAnchorCol !== selFocusCol)
@@ -144,6 +152,28 @@ Rectangle {
     readonly property int selStartCol: selForward ? selAnchorCol : selFocusCol
     readonly property int selEndRow: selForward ? selFocusRow : selAnchorRow
     readonly property int selEndCol: selForward ? selFocusCol : selAnchorCol
+
+    readonly property var selectionPatch: {
+        const _v = root.selectionVersion;
+        if (!root.canPartialStage || !root.hasSelection || !root.diffViewer) return null;
+        const res = root.diffViewer.linesPatchSelection(
+            root.selTarget, root.selStartRow, root.selEndRow, root.selHunkIndex);
+        return (res && res.canApply === true) ? res : null;
+    }
+
+    readonly property var contextLinePatch: {
+        const _v = root.selectionVersion;
+        if (!root.canPartialStage || root.contextMenuRow < 0 || root.contextMenuTarget === "" || !root.diffViewer) return null;
+        const res = root.diffViewer.linesPatchSelection(
+            root.contextMenuTarget, root.contextMenuRow, root.contextMenuRow, root.contextMenuHunkIndex);
+        return (res && res.canApply === true) ? res : null;
+    }
+
+    readonly property var activeMenuPatch: root.selectionPatch ? root.selectionPatch : root.contextLinePatch
+    readonly property bool activeMenuUsesSelection: Boolean(root.selectionPatch)
+
+    property var pendingDiscardPatch: null
+    property string pendingDiscardKind: "hunk" // "hunk" | "lines" | "line"
 
     function clearSelection() {
         const hadAny = (selTarget !== "" || selHunkIndex !== -1 || selAnchorRow !== -1
@@ -265,8 +295,69 @@ Rectangle {
 
     function currentFileKey() {
         const rev = (root.diffViewer && root.diffViewer.currentRevision) ? root.diffViewer.currentRevision : "";
+        const scope = (root.diffViewer && root.diffViewer.currentScope) ? root.diffViewer.currentScope : "";
         const file = (root.diffViewer && root.diffViewer.filePath) ? root.diffViewer.filePath : "";
-        return rev + "::" + file;
+        return rev + "::" + scope + "::" + file;
+    }
+
+    function saveScrollForReload() {
+        const lv = root.activeVerticalListView();
+        if (lv && lv.contentHeight > lv.height) {
+            root.savedScrollRatio = Math.max(0, Math.min(1.0, lv.contentY / (lv.contentHeight - lv.height)));
+            root.savedScrollFileKey = root.currentFileKey();
+            root.pendingScrollRestore = true;
+        }
+    }
+
+    function applyLinesPatch(action, patch) {
+        if (!root.canPartialStage || !patch || patch.canApply !== true || !root.diffViewer || !root.workingTree) {
+            return false;
+        }
+        const repoPath = root.activeRepoPath;
+        const filePath = root.diffViewer.filePath || "";
+        const scope = root.diffViewer.currentScope || "unstaged";
+        if (repoPath === "" || filePath === "") return false;
+
+        root.saveScrollForReload();
+        root.clearSelection();
+
+        if (action === "stage") {
+            return root.workingTree.stageLines(repoPath, filePath, scope, patch.oldLineNumbers, patch.newLineNumbers);
+        }
+        if (action === "unstage") {
+            return root.workingTree.unstageLines(repoPath, filePath, patch.oldLineNumbers, patch.newLineNumbers);
+        }
+        if (action === "discard") {
+            return root.workingTree.discardLines(repoPath, filePath, scope, patch.oldLineNumbers, patch.newLineNumbers);
+        }
+        return false;
+    }
+
+    function requestDiscardPatch(patch, kind) {
+        if (!root.canPartialStage || !patch || patch.canApply !== true) return;
+        root.pendingDiscardPatch = patch;
+        root.pendingDiscardKind = kind || "lines";
+        discardPatchConfirmDialog.open();
+    }
+
+    function stageHunkAt(target, headerRow) {
+        if (!root.canPartialStage || !root.diffViewer) return false;
+        const patch = root.diffViewer.hunkPatchSelectionForRow(target, headerRow);
+        return root.applyLinesPatch("stage", patch);
+    }
+
+    function unstageHunkAt(target, headerRow) {
+        if (!root.canPartialStage || !root.diffViewer) return false;
+        const patch = root.diffViewer.hunkPatchSelectionForRow(target, headerRow);
+        return root.applyLinesPatch("unstage", patch);
+    }
+
+    function requestDiscardHunkAt(target, headerRow) {
+        if (!root.canPartialStage || !root.diffViewer) return;
+        const patch = root.diffViewer.hunkPatchSelectionForRow(target, headerRow);
+        if (patch && patch.canApply === true) {
+            root.requestDiscardPatch(patch, "hunk");
+        }
     }
 
     function scrollToHighlightedBlock() {
@@ -297,16 +388,12 @@ Rectangle {
         }
 
         function onContextLinesChanged() {
-            const lv = root.activeVerticalListView();
-            if (lv && lv.contentHeight > lv.height) {
-                root.savedScrollRatio = Math.max(0, Math.min(1.0, lv.contentY / (lv.contentHeight - lv.height)));
-                root.savedScrollFileKey = root.currentFileKey();
-                root.pendingScrollRestore = true;
-            }
+            root.saveScrollForReload();
         }
 
         function onDiffLoaded() {
             root.clearSelection();
+            root.selectionVersion += 1;
             root.scrollToHighlightedBlock();
             const key = root.currentFileKey();
             if (key !== root.lastLoadedFileKey) {
@@ -356,6 +443,40 @@ Rectangle {
         id: diffCopyMenu
 
         FluxMenuItem {
+            objectName: "contextStageLinesItem"
+            visible: Boolean(root.activeMenuPatch && !root.isStagedScope)
+            text: root.activeMenuUsesSelection
+                ? (root.activeMenuPatch && root.activeMenuPatch.count === 1
+                    ? qsTr("Stage selected line")
+                    : qsTr("Stage selected lines (%1)").arg(root.activeMenuPatch ? root.activeMenuPatch.count : 0))
+                : qsTr("Stage line")
+            onTriggered: root.applyLinesPatch("stage", root.activeMenuPatch)
+        }
+        FluxMenuItem {
+            objectName: "contextUnstageLinesItem"
+            visible: Boolean(root.activeMenuPatch && root.isStagedScope)
+            text: root.activeMenuUsesSelection
+                ? (root.activeMenuPatch && root.activeMenuPatch.count === 1
+                    ? qsTr("Unstage selected line")
+                    : qsTr("Unstage selected lines (%1)").arg(root.activeMenuPatch ? root.activeMenuPatch.count : 0))
+                : qsTr("Unstage line")
+            onTriggered: root.applyLinesPatch("unstage", root.activeMenuPatch)
+        }
+        FluxMenuItem {
+            objectName: "contextDiscardLinesItem"
+            visible: Boolean(root.activeMenuPatch && !root.isStagedScope)
+            text: root.activeMenuUsesSelection
+                ? (root.activeMenuPatch && root.activeMenuPatch.count === 1
+                    ? qsTr("Discard selected line")
+                    : qsTr("Discard selected lines (%1)").arg(root.activeMenuPatch ? root.activeMenuPatch.count : 0))
+                : qsTr("Discard line")
+            onTriggered: root.requestDiscardPatch(root.activeMenuPatch, root.activeMenuUsesSelection ? "lines" : "line")
+        }
+        FluxMenuSeparator {
+            visible: Boolean(root.activeMenuPatch)
+        }
+
+        FluxMenuItem {
             text: root.hasSelection ? qsTr("Copy selection") : qsTr("Copy line")
             enabled: root.hasSelection || root.contextMenuRow >= 0
             onTriggered: {
@@ -386,6 +507,29 @@ Rectangle {
         }
     }
 
+    FluxConfirmDialog {
+        id: discardPatchConfirmDialog
+        objectName: "discardPatchConfirmDialog"
+        destructive: true
+        headerText: root.pendingDiscardKind === "hunk"
+            ? qsTr("Discard hunk?")
+            : (root.pendingDiscardKind === "line" ? qsTr("Discard line?") : qsTr("Discard selected lines?"))
+        messageText: {
+            const count = root.pendingDiscardPatch ? root.pendingDiscardPatch.count : 0;
+            const file = (root.diffViewer && root.diffViewer.filePath) ? root.diffViewer.filePath : "";
+            return count === 1
+                ? qsTr("Discard 1 changed line in %1? This cannot be undone.").arg(file)
+                : qsTr("Discard %1 changed lines in %2? This cannot be undone.").arg(count).arg(file);
+        }
+        confirmText: qsTr("Discard")
+        onConfirmed: {
+            const patch = root.pendingDiscardPatch;
+            root.pendingDiscardPatch = null;
+            if (patch) root.applyLinesPatch("discard", patch);
+        }
+        onCancelled: root.pendingDiscardPatch = null
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -409,6 +553,98 @@ Rectangle {
                     root.wrapMarkdown = !root.wrapMarkdown;
                 } else {
                     root.wrapCode = !root.wrapCode;
+                }
+            }
+        }
+
+        // Selection staging bar: appears whenever changed (+/-) lines are selected in a working-tree diff.
+        Rectangle {
+            id: selectionStageBar
+            objectName: "diffSelectionStageBar"
+            visible: Boolean(root.selectionPatch && root.showingCodeDiff)
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            color: root.theme.surface
+            border.color: root.theme.borderSubtle
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 10
+                spacing: 8
+
+                Rectangle {
+                    Layout.preferredWidth: 3
+                    Layout.preferredHeight: 16
+                    radius: 1
+                    color: root.isStagedScope ? root.theme.warning : root.theme.success
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: {
+                        const c = root.selectionPatch ? root.selectionPatch.count : 0;
+                        return c === 1 ? qsTr("1 changed line selected") : qsTr("%1 changed lines selected").arg(c);
+                    }
+                    color: root.theme.textSecondary
+                    font.pixelSize: 11
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                FluxActionButton {
+                    objectName: "stageSelectedLinesButton"
+                    visible: !root.isStagedScope
+                    variant: "success"
+                    Layout.preferredHeight: 24
+                    fontPixelSize: 11
+                    horizontalPadding: 10
+                    text: (root.selectionPatch && root.selectionPatch.count === 1)
+                        ? qsTr("Stage line")
+                        : qsTr("Stage selected lines")
+                    onClicked: root.applyLinesPatch("stage", root.selectionPatch)
+                }
+
+                FluxActionButton {
+                    objectName: "discardSelectedLinesButton"
+                    visible: !root.isStagedScope
+                    variant: "danger"
+                    Layout.preferredHeight: 24
+                    fontPixelSize: 11
+                    horizontalPadding: 10
+                    text: (root.selectionPatch && root.selectionPatch.count === 1)
+                        ? qsTr("Discard line")
+                        : qsTr("Discard selected lines")
+                    onClicked: root.requestDiscardPatch(root.selectionPatch,
+                        (root.selectionPatch && root.selectionPatch.count === 1) ? "line" : "lines")
+                }
+
+                FluxActionButton {
+                    objectName: "unstageSelectedLinesButton"
+                    visible: root.isStagedScope
+                    baseColor: root.theme.warningBg
+                    hoverColor: root.theme.warning
+                    baseBorderColor: root.theme.warning
+                    textColor: root.theme.warningText
+                    hoverTextColor: root.theme.selectionText
+                    Layout.preferredHeight: 24
+                    fontPixelSize: 11
+                    horizontalPadding: 10
+                    text: (root.selectionPatch && root.selectionPatch.count === 1)
+                        ? qsTr("Unstage line")
+                        : qsTr("Unstage selected lines")
+                    onClicked: root.applyLinesPatch("unstage", root.selectionPatch)
+                }
+
+                FluxIconButton {
+                    theme: root.theme
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                    iconName: "close"
+                    iconSize: 12
+                    tooltipText: qsTr("Clear selection")
+                    onClicked: root.clearSelection()
                 }
             }
         }

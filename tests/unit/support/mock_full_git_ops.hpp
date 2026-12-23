@@ -115,6 +115,17 @@ public:
         return {};
     }
 
+    int partialStagingCalls = 0;
+    gf::git::bo::PartialPatchSelection lastPartialSelection{};
+
+    std::expected<void, gf::git::ports::GitOpsError>
+    applyPartialStaging(const std::filesystem::path&, const gf::git::bo::PartialPatchSelection& selection) override
+    {
+        ++partialStagingCalls;
+        lastPartialSelection = selection;
+        return {};
+    }
+
     std::expected<gf::git::bo::CommitResult, gf::git::ports::GitOpsError>
     createCommit(const std::filesystem::path&, const gf::git::bo::CommitOptions&) override
     {

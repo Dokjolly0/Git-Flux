@@ -29,6 +29,10 @@ namespace gf::infra::git
         [[nodiscard]] std::expected<void, gf::git::ports::GitOpsError>
         discardFiles(const std::filesystem::path& repoPath, const std::vector<std::string>& filePaths) override;
 
+        [[nodiscard]] std::expected<void, gf::git::ports::GitOpsError>
+        applyPartialStaging(const std::filesystem::path& repoPath,
+                            const gf::git::bo::PartialPatchSelection& selection) override;
+
         [[nodiscard]] std::expected<gf::git::bo::CommitResult, gf::git::ports::GitOpsError>
         createCommit(const std::filesystem::path& repoPath, const gf::git::bo::CommitOptions& options) override;
 

@@ -760,6 +760,154 @@ namespace gf::desktop
         return result(oldPath, oldFirst, oldLast, m_currentRevision + QLatin1Char('^'));
     }
 
+    bool DiffViewModel::canPartialStage() const noexcept
+    {
+        if (!m_currentRevision.isEmpty() || m_filePath.isEmpty() || m_currentRepoPath.isEmpty() ||
+            m_isBinary || m_isEmpty || m_isTruncated || isLineRangeDiff())
+        {
+            return false;
+        }
+        return m_lastScope.compare(QLatin1String("unstaged"), Qt::CaseInsensitive) == 0 ||
+               m_lastScope.compare(QLatin1String("staged"), Qt::CaseInsensitive) == 0 ||
+               m_lastScope.compare(QLatin1String("untracked"), Qt::CaseInsensitive) == 0;
+    }
+
+    QVariantMap DiffViewModel::hunkPatchSelectionForRow(const QString& target, const int headerRow) const
+    {
+        const auto emptyResult = []()
+        {
+            return QVariantMap{
+                {QStringLiteral("canApply"), false},
+                {QStringLiteral("count"), 0},
+                {QStringLiteral("oldLineNumbers"), QVariantList{}},
+                {QStringLiteral("newLineNumbers"), QVariantList{}}
+            };
+        };
+
+        if (!canPartialStage() || headerRow < 0)
+        {
+            return emptyResult();
+        }
+
+        const auto& flat = m_linesModel.flatLines();
+        int headerFlatIdx = -1;
+        if (target == QLatin1String("inline"))
+        {
+            if (headerRow < static_cast<int>(flat.size()) &&
+                flat[static_cast<std::size_t>(headerRow)].kind == gf::git::bo::DiffLineKind::Header)
+            {
+                headerFlatIdx = headerRow;
+            }
+        }
+        else if (target == QLatin1String("split") || target == QLatin1String("split-left") ||
+                 target == QLatin1String("split-right"))
+        {
+            const auto& rows = m_splitModel.rows();
+            if (headerRow < static_cast<int>(rows.size()) && rows[static_cast<std::size_t>(headerRow)].isHunkHeader)
+            {
+                headerFlatIdx = rows[static_cast<std::size_t>(headerRow)].leftFlatIndex;
+            }
+        }
+        else if (target == QLatin1String("hunk"))
+        {
+            const auto& rows = m_hunkModel.rows();
+            if (headerRow < static_cast<int>(rows.size()) &&
+                rows[static_cast<std::size_t>(headerRow)].type == HunkRowType::CardHeader)
+            {
+                headerFlatIdx = rows[static_cast<std::size_t>(headerRow)].flatIndex;
+            }
+        }
+
+        if (headerFlatIdx < 0 || headerFlatIdx >= static_cast<int>(flat.size()) ||
+            flat[static_cast<std::size_t>(headerFlatIdx)].kind != gf::git::bo::DiffLineKind::Header)
+        {
+            return emptyResult();
+        }
+
+        QVariantList oldLines;
+        QVariantList newLines;
+        for (std::size_t i = static_cast<std::size_t>(headerFlatIdx) + 1; i < flat.size(); ++i)
+        {
+            const auto& line = flat[i];
+            if (line.kind == gf::git::bo::DiffLineKind::Header) break;
+            if (line.kind == gf::git::bo::DiffLineKind::Deletion && line.oldLineNumber && *line.oldLineNumber > 0)
+            {
+                oldLines.append(*line.oldLineNumber);
+            }
+            else if (line.kind == gf::git::bo::DiffLineKind::Addition && line.newLineNumber && *line.newLineNumber > 0)
+            {
+                newLines.append(*line.newLineNumber);
+            }
+        }
+
+        const int total = static_cast<int>(oldLines.size() + newLines.size());
+        return QVariantMap{
+            {QStringLiteral("canApply"), total > 0},
+            {QStringLiteral("count"), total},
+            {QStringLiteral("oldLineNumbers"), oldLines},
+            {QStringLiteral("newLineNumbers"), newLines}
+        };
+    }
+
+    QVariantMap DiffViewModel::linesPatchSelection(const QString& target, int startRow, int endRow,
+                                                   const int hunkIndex) const
+    {
+        const auto emptyResult = []()
+        {
+            return QVariantMap{
+                {QStringLiteral("canApply"), false},
+                {QStringLiteral("count"), 0},
+                {QStringLiteral("oldLineNumbers"), QVariantList{}},
+                {QStringLiteral("newLineNumbers"), QVariantList{}}
+            };
+        };
+
+        if (!canPartialStage() || startRow < 0 || endRow < 0 || target == QLatin1String("blame"))
+        {
+            return emptyResult();
+        }
+        if (startRow > endRow) std::swap(startRow, endRow);
+
+        const auto& flat = m_linesModel.flatLines();
+        std::vector<int> oldSeen;
+        std::vector<int> newSeen;
+        QVariantList oldLines;
+        QVariantList newLines;
+
+        const auto addUnique = [](std::vector<int>& seen, QVariantList& list, const int value)
+        {
+            if (value <= 0) return;
+            if (std::ranges::find(seen, value) == seen.end())
+            {
+                seen.push_back(value);
+                list.append(value);
+            }
+        };
+
+        for (int r = startRow; r <= endRow; ++r)
+        {
+            const int fi = flatIndexForRow(target, r, hunkIndex);
+            if (fi < 0 || fi >= static_cast<int>(flat.size())) continue;
+            const auto& line = flat[static_cast<std::size_t>(fi)];
+            if (line.kind == gf::git::bo::DiffLineKind::Deletion && line.oldLineNumber)
+            {
+                addUnique(oldSeen, oldLines, *line.oldLineNumber);
+            }
+            else if (line.kind == gf::git::bo::DiffLineKind::Addition && line.newLineNumber)
+            {
+                addUnique(newSeen, newLines, *line.newLineNumber);
+            }
+        }
+
+        const int total = static_cast<int>(oldLines.size() + newLines.size());
+        return QVariantMap{
+            {QStringLiteral("canApply"), total > 0},
+            {QStringLiteral("count"), total},
+            {QStringLiteral("oldLineNumbers"), oldLines},
+            {QStringLiteral("newLineNumbers"), newLines}
+        };
+    }
+
     QString DiffViewModel::extractSelectedText(const QString& target,
                                                int startRow, int startCol,
                                                int endRow, int endCol,

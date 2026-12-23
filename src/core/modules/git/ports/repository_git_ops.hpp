@@ -88,6 +88,21 @@ namespace gf::git::ports
         [[nodiscard]] virtual std::expected<void, GitOpsError>
         discardFiles(const std::filesystem::path& repoPath, const std::vector<std::string>& filePaths) = 0;
 
+        /// Applies a partial (hunk or line-level) staging, unstaging, or discard operation via `git apply`.
+        [[nodiscard]] virtual std::expected<void, GitOpsError>
+        applyPartialStaging(const std::filesystem::path& repoPath,
+                            const bo::PartialPatchSelection& selection)
+        {
+            (void)repoPath;
+            (void)selection;
+            return std::unexpected(GitOpsError{
+                .kind = GitOpsError::Kind::InvalidOperation,
+                .exitCode = -1,
+                .message = "Partial staging is not supported by this adapter",
+                .command = "git apply"
+            });
+        }
+
         /// Creates a commit with the currently staged files.
         [[nodiscard]] virtual std::expected<bo::CommitResult, GitOpsError>
         createCommit(const std::filesystem::path& repoPath, const bo::CommitOptions& options) = 0;
