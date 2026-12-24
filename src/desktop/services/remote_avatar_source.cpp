@@ -251,7 +251,9 @@ namespace gf::desktop::services
         case AvatarProvider::None:
             break;
         }
-        if (!isWebUrl(account.avatarUrl) || isGravatarLike(account.avatarUrl))
+        // A Gravatar URL is fine here: it is the avatar the server shows for this account (Bitbucket serves
+        // every account avatar, the generic one too, as a Gravatar link with its own default image)
+        if (!isWebUrl(account.avatarUrl))
         {
             account.avatarUrl.clear();
         }

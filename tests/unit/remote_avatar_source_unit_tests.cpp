@@ -196,6 +196,13 @@ TEST_CASE("Account avatars of the saved profiles", "[viewmodel][avatar]")
     CHECK(account.avatarUrl == "https://gitlab.com/a.png");
     CHECK(account.emails == QStringList{QStringLiteral("me@example.com"), QStringLiteral("me@work.com")});
 
+    // Bitbucket links every account avatar, even the generic one, through Gravatar: it is the account's avatar
+    const QString bbAvatar = QStringLiteral(
+        "https://secure.gravatar.com/avatar/abc?d=https%3A%2F%2Favatar-management.example%2Finitials%2FAV-1.png");
+    const auto bbAccount = gf::desktop::services::accountAvatarFromReply(
+        AvatarProvider::Bitbucket, QStringLiteral(R"({"links":{"avatar":{"href":"%1"}}})").arg(bbAvatar).toUtf8());
+    CHECK(bbAccount.avatarUrl == bbAvatar);
+
     const auto bitbucket = profileFor(T::Bitbucket, "bitbucket.org");
     CHECK(gf::desktop::services::avatarSourceForProfile(bitbucket).apiBase == "https://api.bitbucket.org/2.0");
 }
