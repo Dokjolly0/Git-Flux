@@ -82,6 +82,11 @@ namespace gf::desktop
         return QString::fromStdString(m_settings.cloneDefaultParentFolder);
     }
 
+    QString SettingsViewModel::autoFetchScope() const
+    {
+        return fromCode(bo::toCode(m_settings.autoFetchScope));
+    }
+
     QString SettingsViewModel::theme() const
     {
         return fromCode(bo::toCode(m_settings.theme));
@@ -132,6 +137,24 @@ namespace gf::desktop
         if (!report(m_service.setRestoreLastSession(enabled))) return;
         m_settings.restoreLastSession = enabled;
         emit restoreLastSessionChanged(enabled);
+    }
+
+    void SettingsViewModel::setAutoFetchScope(const QString& scope)
+    {
+        const auto parsed = bo::parseAutoFetchScope(scope.trimmed().toLower().toStdString());
+        if (!parsed || *parsed == m_settings.autoFetchScope) return;
+        if (!report(m_service.setAutoFetchScope(*parsed))) return;
+        m_settings.autoFetchScope = *parsed;
+        emit autoFetchScopeChanged(autoFetchScope());
+    }
+
+    void SettingsViewModel::setAutoFetchIntervalMinutes(const int minutes)
+    {
+        const int clamped = bo::clampAutoFetchIntervalMinutes(minutes);
+        if (clamped == m_settings.autoFetchIntervalMinutes) return;
+        if (!report(m_service.setAutoFetchIntervalMinutes(clamped))) return;
+        m_settings.autoFetchIntervalMinutes = clamped;
+        emit autoFetchIntervalMinutesChanged(clamped);
     }
 
     void SettingsViewModel::setTheme(const QString& themeId)

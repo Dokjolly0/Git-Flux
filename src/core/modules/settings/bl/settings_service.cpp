@@ -165,6 +165,17 @@ namespace gf::settings::bl
         {
             settings.restoreLastSession = parseBool(*v, settings.restoreLastSession);
         }
+        if (const auto* v = find(values, keys::kAutoFetchScope))
+        {
+            settings.autoFetchScope = bo::parseAutoFetchScope(*v).value_or(settings.autoFetchScope);
+        }
+        if (const auto* v = find(values, keys::kAutoFetchIntervalMinutes))
+        {
+            if (const auto minutes = parseInt(*v))
+            {
+                settings.autoFetchIntervalMinutes = bo::clampAutoFetchIntervalMinutes(*minutes);
+            }
+        }
         if (const auto* v = find(values, keys::kTheme))
         {
             settings.theme = bo::parseTheme(*v).value_or(settings.theme);
@@ -347,6 +358,17 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setRestoreLastSession(const bool enabled) const
     {
         return put(keys::kRestoreLastSession, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAutoFetchScope(const bo::AutoFetchScope scope) const
+    {
+        return put(keys::kAutoFetchScope, bo::toCode(scope));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAutoFetchIntervalMinutes(const int minutes) const
+    {
+        return put(keys::kAutoFetchIntervalMinutes, std::to_string(bo::clampAutoFetchIntervalMinutes(minutes)));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setTheme(const bo::AppTheme theme) const

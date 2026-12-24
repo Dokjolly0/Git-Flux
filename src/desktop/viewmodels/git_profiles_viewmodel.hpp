@@ -99,6 +99,10 @@ namespace gf::desktop::viewmodels
         /// thread since decrypting runs the key derivation. Empty when no token is available.
         using HttpsCredentialLoader = std::function<std::optional<gf::git::bl::HttpsCredential>()>;
         [[nodiscard]] HttpsCredentialLoader httpsCredentialLoader(const QString& remoteUrl) const;
+        /// Thread-safe snapshot of the currently saved profiles' HTTPS credential loaders, keyed by remote URL.
+        /// Must be created on the GUI thread; the returned callable may run on worker threads while the vault lives.
+        [[nodiscard]] std::function<HttpsCredentialLoader(const std::string& remoteUrl)>
+        httpsCredentialResolverSnapshot() const;
 
         /// The server the commit avatars of `remoteUrl` are looked up on: its provider and API from
         /// the well-known host or the profile saved for it, with a request for that profile's token

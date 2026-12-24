@@ -246,6 +246,8 @@ namespace gf::desktop
         // Same outcome, tagged with the id returned by lastOperationId when the operation was
         // started: lets a dialog react only to its own operation.
         void operationFinished(int operationId, bool success, const QString& message);
+        // Emitted after a manual fetch or pull completes successfully for `repoPath`.
+        void remoteSynced(const QString& repoPath);
         void commitReworded(const QString& oldSha, const QString& newSha);
         // The history view should select the HEAD commit: HEAD moved to another commit of the same
         // repository (commit, external git command...), or an operation that targets the current

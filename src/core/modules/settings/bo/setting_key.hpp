@@ -9,6 +9,8 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kLanguage = "general.language";
     inline constexpr std::string_view kCloneDefaultParentFolder = "general.clone_default_parent_folder";
     inline constexpr std::string_view kRestoreLastSession = "general.restore_last_session";
+    inline constexpr std::string_view kAutoFetchScope = "repositories.auto_fetch_scope";
+    inline constexpr std::string_view kAutoFetchIntervalMinutes = "repositories.auto_fetch_interval_minutes";
     inline constexpr std::string_view kTheme = "appearance.theme";
     inline constexpr std::string_view kShowRepositories = "appearance.home.show_repositories";
     inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";

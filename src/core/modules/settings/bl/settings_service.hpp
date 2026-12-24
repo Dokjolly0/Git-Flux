@@ -50,6 +50,10 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setRestoreLastSession(bool enabled) const;
 
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAutoFetchScope(bo::AutoFetchScope scope) const;
+        /// Clamped to [kMinAutoFetchIntervalMinutes, kMaxAutoFetchIntervalMinutes].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAutoFetchIntervalMinutes(int minutes) const;
+
         [[nodiscard]] std::expected<void, SettingsServiceError> setTheme(bo::AppTheme theme) const;
 
         /// Rejects hiding the last visible column (LastVisibleHomeColumn).

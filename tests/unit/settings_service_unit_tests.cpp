@@ -482,3 +482,33 @@ TEST_CASE("SettingsService persists the custom avatar", "[unit][settings][servic
     REQUIRE(service.setCustomAvatarEmails({}));
     CHECK(service.loadAll()->customAvatarEmails.empty());
 }
+
+TEST_CASE("SettingsService persists, clamps and validates auto-fetch settings", "[unit][settings][service][autofetch]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setAutoFetchScope(AutoFetchScope::ActiveRepository));
+    REQUIRE(service.setAutoFetchIntervalMinutes(12));
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->autoFetchScope == AutoFetchScope::ActiveRepository);
+    CHECK(loaded->autoFetchIntervalMinutes == 12);
+    CHECK(store.data.at("repositories.auto_fetch_scope") == "active_repository");
+    CHECK(store.data.at("repositories.auto_fetch_interval_minutes") == "12");
+
+    // Clamping on write
+    REQUIRE(service.setAutoFetchIntervalMinutes(0));
+    CHECK(service.loadAll()->autoFetchIntervalMinutes == kMinAutoFetchIntervalMinutes);
+    REQUIRE(service.setAutoFetchIntervalMinutes(99999));
+    CHECK(service.loadAll()->autoFetchIntervalMinutes == kMaxAutoFetchIntervalMinutes);
+
+    // Invalid persisted values fall back to defaults
+    store.data["repositories.auto_fetch_scope"] = "everywhere";
+    store.data["repositories.auto_fetch_interval_minutes"] = "never";
+    loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->autoFetchScope == kDefaultAutoFetchScope);
+    CHECK(loaded->autoFetchIntervalMinutes == kDefaultAutoFetchIntervalMinutes);
+}

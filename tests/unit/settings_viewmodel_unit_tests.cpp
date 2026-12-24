@@ -335,3 +335,38 @@ TEST_CASE("SettingsViewModel stores the custom avatar image and its e-mail addre
     CHECK(service.loadAll()->customAvatarPath.empty());
     CHECK(spy.count() == 4);
 }
+
+TEST_CASE("SettingsViewModel manages auto-fetch scope and custom interval", "[unit][settings][viewmodel][autofetch]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+
+    CHECK(vm.autoFetchScope() == QStringLiteral("off"));
+    CHECK(vm.autoFetchIntervalMinutes() == gf::settings::bo::kDefaultAutoFetchIntervalMinutes);
+
+    QSignalSpy scopeSpy(&vm, &SettingsViewModel::autoFetchScopeChanged);
+    QSignalSpy intervalSpy(&vm, &SettingsViewModel::autoFetchIntervalMinutesChanged);
+
+    // Unknown scope is ignored
+    vm.setAutoFetchScope(QStringLiteral("invalid"));
+    CHECK(scopeSpy.isEmpty());
+    CHECK(vm.autoFetchScope() == QStringLiteral("off"));
+
+    vm.setAutoFetchScope(QStringLiteral("active_repository"));
+    CHECK(scopeSpy.count() == 1);
+    CHECK(vm.autoFetchScope() == QStringLiteral("active_repository"));
+    CHECK(store.data.at("repositories.auto_fetch_scope") == "active_repository");
+
+    vm.setAutoFetchIntervalMinutes(7);
+    CHECK(intervalSpy.count() == 1);
+    CHECK(vm.autoFetchIntervalMinutes() == 7);
+    CHECK(store.data.at("repositories.auto_fetch_interval_minutes") == "7");
+
+    // Out-of-range values are clamped
+    vm.setAutoFetchIntervalMinutes(0);
+    CHECK(vm.autoFetchIntervalMinutes() == 1);
+    vm.setAutoFetchIntervalMinutes(5000);
+    CHECK(vm.autoFetchIntervalMinutes() == 1440);
+    CHECK(intervalSpy.count() == 3);
+}

@@ -11974,6 +11974,74 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Sfoglia...</translation>
     </message>
     <message>
+        <source>Automatic background fetch</source>
+        <translation>Fetch automatico in background</translation>
+    </message>
+    <message>
+        <source>Periodically runs a silent fetch in the background to keep remote branches and ahead/behind indicators up to date.</source>
+        <translation>Esegue periodicamente un fetch silenzioso in background per mantenere aggiornati i branch remoti e gli indicatori avanti/indietro.</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Active repository</source>
+        <translation>Repository attivo</translation>
+    </message>
+    <message>
+        <source>Open tabs</source>
+        <translation>Schede aperte</translation>
+    </message>
+    <message>
+        <source>All managed</source>
+        <translation>Tutti i gestiti</translation>
+    </message>
+    <message>
+        <source>Auto-fetch interval</source>
+        <translation>Intervallo di auto-fetch</translation>
+    </message>
+    <message>
+        <source>How often each repository is fetched in the background. Busy repositories are skipped until the next check.</source>
+        <translation>Con quale frequenza ogni repository viene aggiornato in background. I repository occupati vengono saltati fino al controllo successivo.</translation>
+    </message>
+    <message>
+        <source>1 min</source>
+        <translation>1 min</translation>
+    </message>
+    <message>
+        <source>5 min</source>
+        <translation>5 min</translation>
+    </message>
+    <message>
+        <source>10 min</source>
+        <translation>10 min</translation>
+    </message>
+    <message>
+        <source>15 min</source>
+        <translation>15 min</translation>
+    </message>
+    <message>
+        <source>30 min</source>
+        <translation>30 min</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <source>Custom interval (minutes)</source>
+        <translation>Intervallo personalizzato (minuti)</translation>
+    </message>
+    <message>
+        <source>Allowed range: 1 – 1,440 minutes (24 hours).</source>
+        <translation>Intervallo consentito: 1 – 1.440 minuti (24 ore).</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
         <location line="+11"/>
         <source>AI assistance</source>
         <translation>Assistenza AI</translation>

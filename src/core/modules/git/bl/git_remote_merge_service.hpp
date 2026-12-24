@@ -5,6 +5,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,11 @@ namespace gf::git::bl
         /// Fetches from a remote acquiring the per-repository lock.
         [[nodiscard]] std::expected<bo::RemoteOperationResult, ports::GitOpsError>
         fetchRemote(const std::filesystem::path& repoPath, const bo::RemoteOperationOptions& options = {}) const;
+
+        /// Non-blocking fetch for background jobs: returns `std::nullopt` without running git when another
+        /// operation currently holds the repository lock.
+        [[nodiscard]] std::expected<std::optional<bo::RemoteOperationResult>, ports::GitOpsError>
+        tryFetchRemote(const std::filesystem::path& repoPath, const bo::RemoteOperationOptions& options = {}) const;
 
         /// Pulls from a remote acquiring the per-repository lock.
         [[nodiscard]] std::expected<bo::RemoteOperationResult, ports::GitOpsError>

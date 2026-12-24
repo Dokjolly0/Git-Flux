@@ -5,6 +5,7 @@
 #include "core/modules/ai/bo/local_engine.hpp"
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
+#include "core/modules/settings/bo/auto_fetch_scope.hpp"
 #include "core/modules/settings/bo/diff_view_mode.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/bo/terminal_settings.hpp"
@@ -31,9 +32,21 @@ namespace gf::settings::bo
     inline constexpr int kMaxDiffContextLines = 5000;
     inline constexpr int kDefaultDiffContextLines = 10;
 
+    // Periodic background fetch interval, in minutes
+    inline constexpr int kMinAutoFetchIntervalMinutes = 1;
+    inline constexpr int kMaxAutoFetchIntervalMinutes = 1440;
+    inline constexpr int kDefaultAutoFetchIntervalMinutes = 5;
+
     [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
     {
         return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
+    }
+
+    [[nodiscard]] constexpr int clampAutoFetchIntervalMinutes(const int minutes) noexcept
+    {
+        return minutes < kMinAutoFetchIntervalMinutes
+                   ? kMinAutoFetchIntervalMinutes
+                   : (minutes > kMaxAutoFetchIntervalMinutes ? kMaxAutoFetchIntervalMinutes : minutes);
     }
 
     [[nodiscard]] constexpr int clampDiffMaxLines(const int lines) noexcept
@@ -60,6 +73,8 @@ namespace gf::settings::bo
         AppLanguage language = kDefaultLanguage;
         std::string cloneDefaultParentFolder{}; // empty = derive from existing repositories
         bool restoreLastSession = true; // at startup, reopen the tabs open at the last exit
+        AutoFetchScope autoFetchScope = kDefaultAutoFetchScope;
+        int autoFetchIntervalMinutes = kDefaultAutoFetchIntervalMinutes;
 
         // Appearance
         AppTheme theme = kDefaultTheme;

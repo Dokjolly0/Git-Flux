@@ -399,6 +399,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/author_avatar_helper.cpp
             src/desktop/services/remote_avatar_source.cpp
             src/desktop/services/account_avatar_service.cpp
+            src/desktop/services/auto_fetch_service.cpp
             src/desktop/services/legacy_settings_importer.cpp
             src/desktop/i18n/language_manager.cpp
             src/desktop/i18n/core_message_catalog.cpp
@@ -989,6 +990,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
                 tests/unit/batch_operations_viewmodel_unit_tests.cpp
+                tests/unit/auto_fetch_service_unit_tests.cpp
                 tests/unit/diff_viewmodel_unit_tests.cpp
                 tests/unit/diff_preview_unit_tests.cpp
                 tests/unit/git_profiles_viewmodel_unit_tests.cpp

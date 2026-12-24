@@ -45,6 +45,12 @@ namespace gf::desktop
         // At startup, reopen the tabs open at the last exit
         Q_PROPERTY(bool restoreLastSession READ restoreLastSession WRITE setRestoreLastSession
                        NOTIFY restoreLastSessionChanged)
+        // Background auto-fetch: "off" | "active_repository" | "open_tabs" | "all_managed"
+        Q_PROPERTY(QString autoFetchScope READ autoFetchScope WRITE setAutoFetchScope
+                       NOTIFY autoFetchScopeChanged)
+        // Background auto-fetch interval in minutes (clamped to [1, 1440])
+        Q_PROPERTY(int autoFetchIntervalMinutes READ autoFetchIntervalMinutes WRITE setAutoFetchIntervalMinutes
+                       NOTIFY autoFetchIntervalMinutesChanged)
 
         // Appearance: theme is "dark" | "light"
         Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
@@ -148,6 +154,8 @@ namespace gf::desktop
         [[nodiscard]] QVariantList availableLanguages() const;
         [[nodiscard]] QString cloneDefaultParentFolder() const;
         [[nodiscard]] bool restoreLastSession() const noexcept { return m_settings.restoreLastSession; }
+        [[nodiscard]] QString autoFetchScope() const;
+        [[nodiscard]] int autoFetchIntervalMinutes() const noexcept { return m_settings.autoFetchIntervalMinutes; }
         [[nodiscard]] QString theme() const;
         [[nodiscard]] bool showRepositories() const noexcept { return m_settings.showRepositories; }
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
@@ -220,6 +228,9 @@ namespace gf::desktop
         void setLanguage(const QString& code);
         void setCloneDefaultParentFolder(const QString& folder);
         void setRestoreLastSession(bool enabled);
+        /// Unknown scopes are ignored.
+        void setAutoFetchScope(const QString& scope);
+        void setAutoFetchIntervalMinutes(int minutes);
         /// Unknown theme ids are ignored.
         void setTheme(const QString& themeId);
         void setShowRepositories(bool show);
@@ -302,6 +313,8 @@ namespace gf::desktop
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
         void restoreLastSessionChanged(bool enabled);
+        void autoFetchScopeChanged(const QString& scope);
+        void autoFetchIntervalMinutesChanged(int minutes);
         void themeChanged(const QString& themeId);
         void showRepositoriesChanged(bool show);
         void showGroupsChanged(bool show);

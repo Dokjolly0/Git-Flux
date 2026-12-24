@@ -144,6 +144,29 @@ namespace gf::git::bl
         return m_gitOps.fetchRemote(repoPath, options);
     }
 
+    std::expected<std::optional<bo::RemoteOperationResult>, ports::GitOpsError>
+    GitRemoteMergeService::tryFetchRemote(const std::filesystem::path& repoPath,
+                                          const bo::RemoteOperationOptions& options) const
+    {
+        if (auto valid = validateRepoPath(repoPath, "remote"); !valid)
+        {
+            return std::unexpected(valid.error());
+        }
+
+        auto lock = RepositoryLockCoordinator::instance().tryAcquire(repoPath);
+        if (!lock.owns_lock())
+        {
+            return std::optional<bo::RemoteOperationResult>{std::nullopt};
+        }
+
+        auto res = m_gitOps.fetchRemote(repoPath, options);
+        if (!res)
+        {
+            return std::unexpected(std::move(res.error()));
+        }
+        return std::optional<bo::RemoteOperationResult>{std::move(*res)};
+    }
+
     std::expected<bo::RemoteOperationResult, ports::GitOpsError>
     GitRemoteMergeService::pullRemote(const std::filesystem::path& repoPath,
                                       const bo::RemoteOperationOptions& options) const

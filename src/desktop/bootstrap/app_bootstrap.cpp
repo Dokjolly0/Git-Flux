@@ -16,6 +16,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFontDatabase>
+#include <QGuiApplication>
 #include <QSettings>
 #include <QDebug>
 #include <stdexcept>
@@ -80,8 +81,9 @@ namespace gf::desktop
         }
         // 2. the view models, whose destructors wait for their workers (clone, fetch/pull/push with the
         //    HTTPS credential loader that reads m_cryptoVault, token derivation...).
-        //    Destroy m_workspaceSessionVm and m_homeHubVm before m_gitProfilesVm because their
-        //    httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
+        //    Destroy m_autoFetchService, m_workspaceSessionVm and m_homeHubVm before m_gitProfilesVm because
+        //    their httpsCredentialResolver lambdas capture m_gitProfilesVm.get().
+        m_autoFetchService.reset();
         m_sessionLayoutVm.reset();
         m_batchOperationsVm.reset();
         m_historyRewriteVm.reset();
@@ -277,6 +279,75 @@ namespace gf::desktop
                              &services::AccountAvatarService::setEnabled);
             QObject::connect(accounts, &services::AccountAvatarService::avatarsChanged, branchManager,
                              [branchManager]() { branchManager->commitHistory()->refreshAvatars(); });
+        }
+        {
+            // Background auto-fetch scheduler: silent Low-priority fetches respecting scope, interval and focus
+            m_autoFetchService = std::make_unique<services::AutoFetchService>(*m_remoteMergeService, *m_taskRunner);
+            auto* autoFetch = m_autoFetchService.get();
+            auto* sessionVm = m_workspaceSessionVm.get();
+            auto* repoService = m_repoService.get();
+            auto* profilesVm = m_gitProfilesVm.get();
+            auto* settingsVm = m_settingsVm.get();
+
+            autoFetch->setActiveRepositoryProvider([sessionVm]() -> std::optional<std::filesystem::path>
+            {
+                const QString path = sessionVm->activeRepoPath();
+                if (path.isEmpty()) return std::nullopt;
+                return qStringToPath(path);
+            });
+            autoFetch->setOpenTabsProvider([sessionVm]()
+            {
+                return sessionVm->openTabPaths();
+            });
+            autoFetch->setManagedRepositoriesProvider([repoService]()
+            {
+                std::vector<std::filesystem::path> paths;
+                if (const auto all = repoService->getAllRepositories(); all)
+                {
+                    paths.reserve(all->size());
+                    for (const auto& repo : *all)
+                    {
+                        if (repo.pathStatus == repositories::bo::RepositoryPathStatus::Valid && !repo.localPath.empty())
+                        {
+                            paths.push_back(repo.localPath);
+                        }
+                    }
+                }
+                return paths;
+            });
+            autoFetch->setHttpsCredentialSnapshotProvider([profilesVm]()
+            {
+                return profilesVm->httpsCredentialResolverSnapshot();
+            });
+
+            const auto applyAutoFetchSettings = [autoFetch, settingsVm](const bool isStartup)
+            {
+                autoFetch->applySettings(settingsVm->settings().autoFetchScope,
+                                         settingsVm->autoFetchIntervalMinutes(),
+                                         isStartup);
+            };
+            applyAutoFetchSettings(true);
+
+            QObject::connect(settingsVm, &SettingsViewModel::autoFetchScopeChanged, autoFetch,
+                             [applyAutoFetchSettings](const QString&) { applyAutoFetchSettings(false); });
+            QObject::connect(settingsVm, &SettingsViewModel::autoFetchIntervalMinutesChanged, autoFetch,
+                             [applyAutoFetchSettings](int) { applyAutoFetchSettings(false); });
+            QObject::connect(sessionVm, &WorkspaceSessionViewModel::activeTabChanged, autoFetch,
+                             [autoFetch, sessionVm]()
+                             {
+                                 autoFetch->onActiveRepositoryChanged(sessionVm->activeRepoPath());
+                             });
+            QObject::connect(sessionVm->branchManager(), &BranchManagerViewModel::remoteSynced, autoFetch,
+                             &services::AutoFetchService::recordManualFetch);
+            if (auto* guiApp = qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+            {
+                autoFetch->onApplicationActiveChanged(guiApp->applicationState() == Qt::ApplicationActive);
+                QObject::connect(guiApp, &QGuiApplication::applicationStateChanged, autoFetch,
+                                 [autoFetch](const Qt::ApplicationState state)
+                                 {
+                                     autoFetch->onApplicationActiveChanged(state == Qt::ApplicationActive);
+                                 });
+            }
         }
         linkMultiSelectScope();
         m_themeManager = std::make_unique<ThemeManager>();
