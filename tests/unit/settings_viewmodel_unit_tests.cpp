@@ -370,3 +370,28 @@ TEST_CASE("SettingsViewModel manages auto-fetch scope and custom interval", "[un
     CHECK(vm.autoFetchIntervalMinutes() == 1440);
     CHECK(intervalSpy.count() == 3);
 }
+
+TEST_CASE("SettingsViewModel persists showInlineCommitDescription", "[unit][settings][viewmodel][commits]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+
+    CHECK_FALSE(vm.showInlineCommitDescription());
+    QSignalSpy spy(&vm, &SettingsViewModel::showInlineCommitDescriptionChanged);
+
+    vm.setShowInlineCommitDescription(true);
+    CHECK(vm.showInlineCommitDescription());
+    CHECK(spy.count() == 1);
+    CHECK(spy.first().first().toBool());
+    CHECK(store.data.at("commits.show_inline_description") == "true");
+
+    // Unchanged value does not re-emit
+    vm.setShowInlineCommitDescription(true);
+    CHECK(spy.count() == 1);
+
+    vm.setShowInlineCommitDescription(false);
+    CHECK_FALSE(vm.showInlineCommitDescription());
+    CHECK(spy.count() == 2);
+    CHECK(store.data.at("commits.show_inline_description") == "false");
+}

@@ -16,9 +16,11 @@ Rectangle {
     property int effGraphWidth: 80
     property int effAuthorWidth: 130
     property int effDateWidth: 155
+    property bool showInlineCommitDescription: false
 
     required property string sha
     required property string subject
+    required property string body
     required property string authorName
     required property string authorDate
     required property string authorDateFormatted
@@ -98,6 +100,12 @@ Rectangle {
         && commitRow.branchManager.commitHistory.reachableCommitCount)
         ? commitRow.branchManager.commitHistory.reachableCommitCount(commitRow.sha)
         : 0
+    readonly property string inlineDescription: (commitRow.showInlineCommitDescription
+        && commitRow.sha !== "WIP"
+        && !commitRow.isStash
+        && commitRow.body.length > 0)
+        ? commitRow.body.replace(/\s+/g, " ").trim()
+        : ""
 
     HoverHandler {
         id: rowHover
@@ -215,9 +223,11 @@ Rectangle {
 
         // COL 3: COMMIT MESSAGE
         Item {
+            id: messageCell
             Layout.fillWidth: true
             Layout.minimumWidth: 140
             Layout.fillHeight: true
+            clip: true
 
             // Line history: lines of the block added / removed by this commit
             Row {
@@ -242,11 +252,21 @@ Rectangle {
                 }
             }
 
+            readonly property real rightEdge: blockStats.visible
+                ? (messageCell.width - blockStats.width - 16)
+                : (messageCell.width - 8)
+            readonly property real availableMessageWidth: Math.max(0, rightEdge - 8)
+            readonly property real subjectWidth: Math.min(subjectText.implicitWidth, availableMessageWidth)
+            readonly property real descriptionGap: 10
+            readonly property real remainingDescriptionWidth: availableMessageWidth - subjectWidth - descriptionGap
+            readonly property bool showDescriptionText: commitRow.inlineDescription.length > 0
+                && remainingDescriptionWidth >= 24
+
             Text {
-                anchors.left: parent.left
-                anchors.right: blockStats.visible ? blockStats.left : parent.right
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
+                id: subjectText
+                objectName: "commitSubjectText"
+                x: 8
+                width: messageCell.subjectWidth
                 anchors.verticalCenter: parent.verticalCenter
                 text: commitRow.subject || qsTr("(No message)")
                 color: (commitRow.sha === "WIP")
@@ -257,6 +277,19 @@ Rectangle {
                 font.bold: (commitRow.sha === "WIP") || commitRow.isStash || commitRow.isSelected
                 font.italic: (commitRow.sha === "WIP") || commitRow.isStash
                 font.pixelSize: 12
+                elide: Text.ElideRight
+            }
+
+            Text {
+                id: descriptionText
+                objectName: "commitInlineDescriptionText"
+                visible: messageCell.showDescriptionText
+                x: 8 + messageCell.subjectWidth + messageCell.descriptionGap
+                width: Math.max(0, messageCell.remainingDescriptionWidth)
+                anchors.baseline: subjectText.baseline
+                text: commitRow.inlineDescription
+                color: commitRow.isSelected ? commitRow.theme.textSecondary : commitRow.theme.textMuted
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
         }

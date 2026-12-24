@@ -62,6 +62,9 @@ namespace gf::desktop
         // Commits: "single_branch" | "cross_branch"
         Q_PROPERTY(QString multiSelectScope READ multiSelectScope WRITE setMultiSelectScope
                        NOTIFY multiSelectScopeChanged)
+        // Show the commit description (body) inline in the remaining space after the subject in the commit list
+        Q_PROPERTY(bool showInlineCommitDescription READ showInlineCommitDescription
+                       WRITE setShowInlineCommitDescription NOTIFY showInlineCommitDescriptionChanged)
         // Diff: max rendered lines before truncation; 0 = unlimited (always full file)
         Q_PROPERTY(int diffMaxLines READ diffMaxLines WRITE setDiffMaxLines NOTIFY diffMaxLinesChanged)
         // Diff defaults every diff opens with: view mode "inline" | "split" | "hunk"; context lines, -1 = whole file
@@ -161,6 +164,7 @@ namespace gf::desktop
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
         [[nodiscard]] QString multiSelectScope() const;
+        [[nodiscard]] bool showInlineCommitDescription() const noexcept { return m_settings.showInlineCommitDescription; }
         [[nodiscard]] int diffMaxLines() const noexcept { return m_settings.diffMaxLines; }
         [[nodiscard]] QString diffDefaultViewMode() const;
         [[nodiscard]] int diffDefaultContextLines() const noexcept { return m_settings.diffDefaultContextLines; }
@@ -238,6 +242,7 @@ namespace gf::desktop
         void setShowWorkspaces(bool show);
         /// Unknown modes are ignored.
         void setMultiSelectScope(const QString& mode);
+        void setShowInlineCommitDescription(bool enabled);
         void setDiffMaxLines(int lines);
         /// Unknown modes are ignored.
         void setDiffDefaultViewMode(const QString& mode);
@@ -320,6 +325,7 @@ namespace gf::desktop
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);
         void multiSelectScopeChanged(const QString& mode);
+        void showInlineCommitDescriptionChanged(bool enabled);
         void diffMaxLinesChanged(int lines);
         void diffDefaultViewModeChanged(const QString& mode);
         void diffDefaultContextLinesChanged(int lines);

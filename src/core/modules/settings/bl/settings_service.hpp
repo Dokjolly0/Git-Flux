@@ -62,6 +62,8 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setMultiSelectScope(bo::MultiSelectScope mode) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setShowInlineCommitDescription(bool enabled) const;
 
         /// 0 means unlimited (always inspect full file); positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines].
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMaxLines(int lines) const;

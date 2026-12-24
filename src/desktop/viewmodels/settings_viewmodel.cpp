@@ -175,6 +175,14 @@ namespace gf::desktop
         emit multiSelectScopeChanged(multiSelectScope());
     }
 
+    void SettingsViewModel::setShowInlineCommitDescription(const bool enabled)
+    {
+        if (enabled == m_settings.showInlineCommitDescription) return;
+        if (!report(m_service.setShowInlineCommitDescription(enabled))) return;
+        m_settings.showInlineCommitDescription = enabled;
+        emit showInlineCommitDescriptionChanged(enabled);
+    }
+
     void SettingsViewModel::setDiffMaxLines(const int lines)
     {
         const int clamped = bo::clampDiffMaxLines(lines);

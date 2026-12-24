@@ -28,6 +28,7 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(service.setLanguage(AppLanguage::Italian));
     REQUIRE(service.setCloneDefaultParentFolder("D:/Projects"));
     REQUIRE(service.setMultiSelectScope(MultiSelectScope::CrossBranch));
+    REQUIRE(service.setShowInlineCommitDescription(true));
     REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
     REQUIRE(service.setTheme(AppTheme::Light));
     REQUIRE(service.setMultiDigitTabNumbers(true));
@@ -40,6 +41,8 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(loaded->language == AppLanguage::Italian);
     REQUIRE(loaded->cloneDefaultParentFolder == "D:/Projects");
     REQUIRE(loaded->multiSelectScope == MultiSelectScope::CrossBranch);
+    REQUIRE(loaded->showInlineCommitDescription);
+    REQUIRE(store.data.at("commits.show_inline_description") == "true");
     REQUIRE(loaded->showRepositories);
     REQUIRE_FALSE(loaded->showGroups);
     REQUIRE(loaded->showWorkspaces);

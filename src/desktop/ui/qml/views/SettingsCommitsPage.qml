@@ -98,6 +98,24 @@ ColumnLayout {
 
     SettingsSection {
         Layout.fillWidth: true
+        title: qsTr("Commit list")
+
+        SettingsRow {
+            Layout.fillWidth: true
+            title: qsTr("Inline commit description")
+            description: qsTr("Displays the commit description inline in the remaining space between the commit title and the author column.")
+
+            FluxCheckBox {
+                objectName: "showInlineCommitDescriptionCheck"
+                text: qsTr("Enabled")
+                checked: page.settingsVm ? page.settingsVm.showInlineCommitDescription : false
+                onToggled: if (page.settingsVm) page.settingsVm.showInlineCommitDescription = checked
+            }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
         title: qsTr("Diff viewer")
 
         ColumnLayout {

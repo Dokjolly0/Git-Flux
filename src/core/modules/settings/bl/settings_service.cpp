@@ -184,6 +184,10 @@ namespace gf::settings::bl
         {
             settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
         }
+        if (const auto* v = find(values, keys::kShowInlineCommitDescription))
+        {
+            settings.showInlineCommitDescription = parseBool(*v, settings.showInlineCommitDescription);
+        }
         if (const auto* v = find(values, keys::kDiffMaxLines))
         {
             int lines = 0;
@@ -403,6 +407,12 @@ namespace gf::settings::bl
     SettingsService::setMultiSelectScope(const bo::MultiSelectScope mode) const
     {
         return put(keys::kMultiSelectScope, bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setShowInlineCommitDescription(const bool enabled) const
+    {
+        return put(keys::kShowInlineCommitDescription, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setDiffMaxLines(const int lines) const

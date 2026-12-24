@@ -65,6 +65,7 @@ TEST_CASE("AppSettings defaults are sensible", "[unit][settings][defaults]")
     REQUIRE(settings.showGroups);
     REQUIRE(settings.showWorkspaces);
     REQUIRE(settings.multiSelectScope == MultiSelectScope::SingleBranch);
+    REQUIRE_FALSE(settings.showInlineCommitDescription);
     REQUIRE(settings.theme == AppTheme::Dark);
     REQUIRE(settings.autoFetchScope == AutoFetchScope::Off);
     REQUIRE(settings.autoFetchIntervalMinutes == kDefaultAutoFetchIntervalMinutes);
@@ -109,12 +110,12 @@ TEST_CASE("Setting keys are unique and namespaced", "[unit][settings][keys]")
     namespace k = gf::settings::bo::keys;
     const std::set<std::string_view> all{
         k::kLanguage, k::kCloneDefaultParentFolder, k::kShowRepositories, k::kShowGroups,
-        k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone, k::kDiffMaxLines,
-        k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode, k::kDiffWrapMarkdown,
-        k::kDiffMarkdownPreview, k::kDiffSvgPreview, k::kDiffSidebarSide,
+        k::kShowWorkspaces, k::kMultiSelectScope, k::kShowInlineCommitDescription, k::kLegacyImportDone,
+        k::kDiffMaxLines, k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode,
+        k::kDiffWrapMarkdown, k::kDiffMarkdownPreview, k::kDiffSvgPreview, k::kDiffSidebarSide,
         k::kAutoFetchScope, k::kAutoFetchIntervalMinutes};
 
-    REQUIRE(all.size() == 17);
+    REQUIRE(all.size() == 18);
     for (const auto key : all)
     {
         REQUIRE(key.find('.') != std::string_view::npos);

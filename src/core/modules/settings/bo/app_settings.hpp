@@ -85,6 +85,7 @@ namespace gf::settings::bo
 
         // Commits & Diff
         MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
+        bool showInlineCommitDescription = false; // show the commit body inline in the remaining space of the message column
         int diffMaxLines = kDefaultDiffMaxLines;
         // Defaults every diff opens with; the diff toolbar changes them only for the file on screen
         DiffViewMode diffDefaultViewMode = kDefaultDiffViewMode;

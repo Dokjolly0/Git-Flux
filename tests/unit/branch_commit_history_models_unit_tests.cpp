@@ -1552,3 +1552,166 @@ TEST_CASE("CommitGraphTable: hovering a branch badge opens the refs, a drop on a
     QMetaObject::invokeMethod(featureItem, "triggered");
     REQUIRE(QTest::qWaitFor([&]() { return root->property("fastForwardTarget").toString() == "feature/a"; }, 1000));
 }
+
+TEST_CASE("CommitGraphTable shows inline commit description only in remaining space when enabled",
+          "[qml][ui][branch][inline-description]")
+{
+    gf::tests::ensureQtApp();
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    CommitHistoryListModel historyModel;
+    historyModel.setCommits({
+        gf::git::bo::GitCommitLogItem{
+            .sha = "1111111111111111111111111111111111111111",
+            .shortSha = "1111111",
+            .parents = {"2222222222222222222222222222222222222222"},
+            .authorName = "Alice",
+            .subject = "Short title",
+            .body = "First line of body\n\nSecond   line with extra spaces",
+            .refDecorations = {"HEAD -> main"},
+        },
+        gf::git::bo::GitCommitLogItem{
+            .sha = "2222222222222222222222222222222222222222",
+            .shortSha = "2222222",
+            .parents = {"3333333333333333333333333333333333333333"},
+            .authorName = "Bob",
+            .subject = "No body commit",
+            .body = "",
+        },
+        gf::git::bo::GitCommitLogItem{
+            .sha = "3333333333333333333333333333333333333333",
+            .shortSha = "3333333",
+            .parents = {},
+            .authorName = "Carol",
+            .subject = "This commit subject is intentionally extremely long so that it completely fills the entire commit message column with no space remaining at all",
+            .body = "Should stay hidden when no room remains",
+        },
+    });
+
+    QQmlEngine engine;
+    gf::desktop::registerNativeQmlTypes();
+    gf::desktop::FluxIconProvider::install(engine);
+
+    const std::filesystem::path qmlViewsDir =
+        std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()
+        / "src" / "desktop" / "ui" / "qml" / "views";
+
+    QQmlComponent component(&engine);
+    component.setData(R"(
+        import QtQuick
+        import "."
+        import "../themes"
+
+        Item {
+            id: host
+            width: 1000
+            height: 300
+            property var historyModel: null
+            property bool showDescription: false
+
+            QtObject {
+                id: fakeBranchManager
+                property var commitHistory: host.historyModel
+                property bool isBusy: false
+                property int multiSelectRevision: 0
+                property string fileHistoryPath: ""
+                property bool lineHistoryActive: false
+                function isShaSelected(s) { return false; }
+                function isShaEffectivelySelected(s) { return false; }
+            }
+
+            CommitGraphTable {
+                id: table
+                objectName: "graphTable"
+                anchors.fill: parent
+                coordinateHost: host
+                branchManager: fakeBranchManager
+                showInlineCommitDescription: host.showDescription
+            }
+        }
+    )", QUrl::fromLocalFile(QString::fromStdString((qmlViewsDir / "InlineDescriptionProbe.qml").string())));
+
+    INFO("QML errors: " << component.errorString().toStdString());
+    REQUIRE(component.isReady());
+
+    QQuickWindow window;
+    window.resize(1000, 300);
+    std::unique_ptr<QObject> root(component.create());
+    REQUIRE(root != nullptr);
+    root->setProperty("historyModel", QVariant::fromValue(static_cast<QObject*>(&historyModel)));
+    auto* rootItem = qobject_cast<QQuickItem*>(root.get());
+    REQUIRE(rootItem != nullptr);
+    rootItem->setParentItem(window.contentItem());
+    window.show();
+    QCoreApplication::processEvents();
+    QTest::qWait(50);
+
+    auto* tableItem = rootItem->findChild<QQuickItem*>(QStringLiteral("graphTable"));
+    REQUIRE(tableItem != nullptr);
+
+    std::function<void(QQuickItem*, std::vector<QQuickItem*>&)> collectDescriptions =
+        [&](QQuickItem* item, std::vector<QQuickItem*>& out)
+    {
+        if (!item) return;
+        if (item->objectName() == QLatin1String("commitInlineDescriptionText"))
+        {
+            out.push_back(item);
+        }
+        for (auto* child : item->childItems())
+        {
+            collectDescriptions(child, out);
+        }
+    };
+
+    const auto findRowText = [](QQuickItem* descItem, const QString& siblingName) -> QQuickItem*
+    {
+        if (!descItem || !descItem->parentItem()) return nullptr;
+        for (auto* child : descItem->parentItem()->childItems())
+        {
+            if (child->objectName() == siblingName) return child;
+        }
+        return nullptr;
+    };
+
+    // Disabled by default: every inline description is hidden
+    std::vector<QQuickItem*> descriptions;
+    collectDescriptions(tableItem, descriptions);
+    REQUIRE(descriptions.size() == 3);
+    for (auto* desc : descriptions)
+    {
+        CHECK_FALSE(desc->isVisible());
+    }
+
+    // Enable the option
+    root->setProperty("showDescription", true);
+    QCoreApplication::processEvents();
+    QTest::qWait(30);
+
+    int visibleCount = 0;
+    for (auto* desc : descriptions)
+    {
+        auto* subject = findRowText(desc, QStringLiteral("commitSubjectText"));
+        REQUIRE(subject != nullptr);
+        const QString subjText = subject->property("text").toString();
+
+        if (subjText == QLatin1String("Short title"))
+        {
+            CHECK(desc->isVisible());
+            CHECK(desc->property("text").toString() == QStringLiteral("First line of body Second line with extra spaces"));
+            CHECK(desc->x() > subject->x() + subject->width());
+            CHECK(desc->width() >= 24.0);
+            ++visibleCount;
+        }
+        else if (subjText == QLatin1String("No body commit"))
+        {
+            CHECK_FALSE(desc->isVisible());
+        }
+        else
+        {
+            // Very long subject: no room left, so description stays hidden and subject is never squeezed
+            CHECK_FALSE(desc->isVisible());
+            CHECK(subject->width() > 200.0);
+        }
+    }
+    CHECK(visibleCount == 1);
+}

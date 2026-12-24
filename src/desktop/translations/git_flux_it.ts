@@ -11345,6 +11345,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>Selezione di più commit</translation>
     </message>
     <message>
+        <source>Commit list</source>
+        <translation>Elenco commit</translation>
+    </message>
+    <message>
+        <source>Inline commit description</source>
+        <translation>Descrizione del commit in linea</translation>
+    </message>
+    <message>
+        <source>Displays the commit description inline in the remaining space between the commit title and the author column.</source>
+        <translation>Mostra la descrizione del commit in linea nello spazio libero tra il titolo del commit e la colonna dell&apos;autore.</translation>
+    </message>
+    <message>
         <location line="+4"/>
         <source>Selection scope</source>
         <translation>Ambito di selezione</translation>

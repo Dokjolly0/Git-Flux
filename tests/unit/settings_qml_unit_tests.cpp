@@ -547,6 +547,27 @@ TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[un
     CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
 }
 
+TEST_CASE("Settings Commits page toggles inline commit description", "[unit][settings][qml][commits]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 800);
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    page->setHeight(760);
+
+    auto* check = findItemByObjectName(page, QStringLiteral("showInlineCommitDescriptionCheck"));
+    REQUIRE(check != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+    CHECK_FALSE(fx.vm().showInlineCommitDescription());
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().showInlineCommitDescription());
+    CHECK(fx.bootstrap.settingsService().loadAll()->showInlineCommitDescription);
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK_FALSE(fx.vm().showInlineCommitDescription());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->showInlineCommitDescription);
+}
+
 TEST_CASE("Settings Commits page edits the custom avatar e-mail addresses", "[unit][settings][qml][avatar]")
 {
     SettingsUiFixture fx;
