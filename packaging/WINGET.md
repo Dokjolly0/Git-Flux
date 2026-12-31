@@ -23,7 +23,7 @@ Nelle GitHub Releases ufficiali sono distribuiti due formati per Windows:
   aggiunta al PATH, icona Start/Desktop).
 - **git-flux-<version>-windows-x64.zip**: Pacchetto portable standalone (utilizzato attualmente dal manifest WinGet).
 
-I file manifest inclusi in questa directory seguono lo standard **WinGet Manifest Schema v1.6.0**:
+I file manifest inclusi in questa directory seguono lo standard **WinGet Manifest Schema v1.28.0**:
 
 - `GitFlux.GitFlux.yaml`: Manifest della versione
 - `GitFlux.GitFlux.installer.yaml`: Configurazione dell'installer ZIP portable e mappatura dell'eseguibile

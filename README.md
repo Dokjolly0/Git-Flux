@@ -421,3 +421,5 @@ The codebase maintains rigorous automated test coverage divided into:
 
 Git Flux is open-source software licensed under the [MIT License](LICENSE).
 Contributions, bug reports, and suggestions are welcome!
+
+See the [Privacy Policy](PRIVACY.md) for how Git Flux stores tokens and what it sends over the network.
