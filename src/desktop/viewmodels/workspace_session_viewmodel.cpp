@@ -585,6 +585,30 @@ namespace gf::desktop
         return {};
     }
 
+    std::vector<std::filesystem::path> WorkspaceSessionViewModel::openTabPaths() const
+    {
+        std::vector<std::filesystem::path> paths;
+        paths.reserve(m_tabs.size());
+        if (m_activeTabIndex >= 0 && m_activeTabIndex < static_cast<int>(m_tabs.size()))
+        {
+            const auto& activePath = m_tabs[static_cast<std::size_t>(m_activeTabIndex)].path;
+            if (!activePath.isEmpty())
+            {
+                paths.push_back(qStringToPath(activePath));
+            }
+        }
+        for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i)
+        {
+            if (i == m_activeTabIndex) continue;
+            const auto& tabPath = m_tabs[static_cast<std::size_t>(i)].path;
+            if (!tabPath.isEmpty())
+            {
+                paths.push_back(qStringToPath(tabPath));
+            }
+        }
+        return paths;
+    }
+
     void WorkspaceSessionViewModel::addTabInternal(const QString& repoId,
                                                    const QString& name,
                                                    const QString& path)
@@ -913,6 +937,14 @@ namespace gf::desktop
                 AuthorAvatarHelper::setOnlineAvatarsEnabled(on);
                 m_branchManager.commitHistory()->setOnlineAvatarLookup(on);
             });
+            // Custom avatar: shown for the matching e-mail addresses, online avatars on or off
+            const auto applyCustomAvatar = [this]()
+            {
+                AuthorAvatarHelper::setCustomAvatar(m_settings->customAvatarUrl(), m_settings->customAvatarEmails());
+                m_branchManager.commitHistory()->refreshAvatars();
+            };
+            applyCustomAvatar();
+            connect(m_settings, &SettingsViewModel::customAvatarChanged, this, applyCustomAvatar);
         }
         emit tabNumberModeChanged();
     }

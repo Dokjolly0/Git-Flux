@@ -5,12 +5,14 @@
 #include "core/modules/ai/bo/local_engine.hpp"
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
+#include "core/modules/settings/bo/auto_fetch_scope.hpp"
 #include "core/modules/settings/bo/diff_view_mode.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/bo/terminal_settings.hpp"
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace gf::settings::bo
 {
@@ -30,9 +32,21 @@ namespace gf::settings::bo
     inline constexpr int kMaxDiffContextLines = 5000;
     inline constexpr int kDefaultDiffContextLines = 10;
 
+    // Periodic background fetch interval, in minutes
+    inline constexpr int kMinAutoFetchIntervalMinutes = 1;
+    inline constexpr int kMaxAutoFetchIntervalMinutes = 1440;
+    inline constexpr int kDefaultAutoFetchIntervalMinutes = 5;
+
     [[nodiscard]] constexpr int clampTabNumberDelayMs(const int ms) noexcept
     {
         return ms < kMinTabNumberDelayMs ? kMinTabNumberDelayMs : (ms > kMaxTabNumberDelayMs ? kMaxTabNumberDelayMs : ms);
+    }
+
+    [[nodiscard]] constexpr int clampAutoFetchIntervalMinutes(const int minutes) noexcept
+    {
+        return minutes < kMinAutoFetchIntervalMinutes
+                   ? kMinAutoFetchIntervalMinutes
+                   : (minutes > kMaxAutoFetchIntervalMinutes ? kMaxAutoFetchIntervalMinutes : minutes);
     }
 
     [[nodiscard]] constexpr int clampDiffMaxLines(const int lines) noexcept
@@ -59,6 +73,8 @@ namespace gf::settings::bo
         AppLanguage language = kDefaultLanguage;
         std::string cloneDefaultParentFolder{}; // empty = derive from existing repositories
         bool restoreLastSession = true; // at startup, reopen the tabs open at the last exit
+        AutoFetchScope autoFetchScope = kDefaultAutoFetchScope;
+        int autoFetchIntervalMinutes = kDefaultAutoFetchIntervalMinutes;
 
         // Appearance
         AppTheme theme = kDefaultTheme;
@@ -69,6 +85,7 @@ namespace gf::settings::bo
 
         // Commits & Diff
         MultiSelectScope multiSelectScope = kDefaultMultiSelectScope;
+        bool showInlineCommitDescription = false; // show the commit body inline in the remaining space of the message column
         int diffMaxLines = kDefaultDiffMaxLines;
         // Defaults every diff opens with; the diff toolbar changes them only for the file on screen
         DiffViewMode diffDefaultViewMode = kDefaultDiffViewMode;
@@ -77,8 +94,13 @@ namespace gf::settings::bo
         bool diffWrapMarkdown = true;
         bool diffMarkdownPreview = false; // Markdown files open in the rendered preview
         bool diffSvgPreview = false;      // SVG files open in the image preview
-        // Privacy: commit e-mail addresses are sent to api.github.com to find author avatars only when on
-        bool onlineAvatarLookup = false;
+        // On by default: commit e-mail addresses go to the server of the repository's remote (and the saved
+        // profiles' tokens to their own servers) to find author avatars. Off: custom avatar and initials only.
+        bool onlineAvatarLookup = true;
+        // Custom avatar shown for the commits of these e-mail addresses, local only (works with lookup off).
+        // Patterns: '*' matches any text, e.g. "*@company.com"; case-insensitive.
+        std::string customAvatarPath{}; // image copied into the app data folder; empty = none
+        std::vector<std::string> customAvatarEmails{};
         // Side of the sidebar (commit list + commit files) shown next to an open diff
         bool diffSidebarOnRight = false;
 

@@ -20,13 +20,20 @@ namespace gf::desktop
 {
     namespace
     {
-        QString computeCommitAvatarUrl(const git::bo::GitCommitLogItem& c)
+        QString computeCommitAvatarUrl(const git::bo::GitCommitLogItem& c, const bool online)
         {
             return AuthorAvatarHelper::computeCommitAvatarUrl(
                 QString::fromStdString(c.authorName),
                 QString::fromStdString(c.authorEmail),
                 QString::fromStdString(c.committerName),
-                QString::fromStdString(c.committerEmail));
+                QString::fromStdString(c.committerEmail),
+                online);
+        }
+
+        QString computeCommitterAvatarUrl(const git::bo::GitCommitLogItem& c, const bool online)
+        {
+            return AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
+                                                        QString::fromStdString(c.committerEmail), online);
         }
 
         QString formatCommitDate(const QString& isoStr)
@@ -110,9 +117,8 @@ namespace gf::desktop
                 QVariantMap entry;
                 entry[QStringLiteral("name")] = displayName;
                 entry[QStringLiteral("email")] = email;
-                entry[QStringLiteral("avatarUrl")] = allowOnlineAvatars
-                    ? AuthorAvatarHelper::computeAvatarUrl(displayName, email)
-                    : QString();
+                entry[QStringLiteral("avatarUrl")] = AuthorAvatarHelper::computeAvatarUrl(displayName, email,
+                                                                                          allowOnlineAvatars);
                 entry[QStringLiteral("initials")] = AuthorAvatarHelper::computeInitials(displayName);
                 entry[QStringLiteral("color")] = AuthorAvatarHelper::computeAuthorColor(displayName, email);
                 result.append(entry);
@@ -184,7 +190,7 @@ namespace gf::desktop
                 return list;
             }
         case AuthorAvatarUrlRole:
-            return m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
+            return computeCommitAvatarUrl(c, m_onlineAvatarLookup);
         case AuthorInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         case AuthorColorRole:
@@ -199,10 +205,7 @@ namespace gf::desktop
         case CommitterDateFormattedRole:
             return formatCommitDate(QString::fromStdString(c.committerDateIso));
         case CommitterAvatarUrlRole:
-            return m_onlineAvatarLookup
-                ? AuthorAvatarHelper::computeAvatarUrl(QString::fromStdString(c.committerName),
-                                                       QString::fromStdString(c.committerEmail))
-                : QString();
+            return computeCommitterAvatarUrl(c, m_onlineAvatarLookup);
         case CommitterInitialsRole:
             return AuthorAvatarHelper::computeInitials(QString::fromStdString(c.committerName));
         case GraphLaneRole:
@@ -317,7 +320,7 @@ namespace gf::desktop
         map[QStringLiteral("authorEmail")] = QString::fromStdString(c.authorEmail);
         map[QStringLiteral("authorDate")] = QString::fromStdString(c.authorDateIso);
         map[QStringLiteral("authorDateFormatted")] = formatCommitDate(QString::fromStdString(c.authorDateIso));
-        map[QStringLiteral("authorAvatarUrl")] = m_onlineAvatarLookup ? computeCommitAvatarUrl(c) : QString();
+        map[QStringLiteral("authorAvatarUrl")] = computeCommitAvatarUrl(c, m_onlineAvatarLookup);
         map[QStringLiteral("authorInitials")] = AuthorAvatarHelper::computeInitials(QString::fromStdString(c.authorName));
         map[QStringLiteral("authorColor")] = AuthorAvatarHelper::computeAuthorColor(
             QString::fromStdString(c.authorName), QString::fromStdString(c.authorEmail));
@@ -327,10 +330,7 @@ namespace gf::desktop
         map[QStringLiteral("committerName")] = QString::fromStdString(c.committerName);
         map[QStringLiteral("committerEmail")] = QString::fromStdString(c.committerEmail);
         map[QStringLiteral("committerDateFormatted")] = formatCommitDate(QString::fromStdString(c.committerDateIso));
-        map[QStringLiteral("committerAvatarUrl")] = m_onlineAvatarLookup
-            ? AuthorAvatarHelper::computeAvatarUrl(
-                QString::fromStdString(c.committerName), QString::fromStdString(c.committerEmail))
-            : QString();
+        map[QStringLiteral("committerAvatarUrl")] = computeCommitterAvatarUrl(c, m_onlineAvatarLookup);
         map[QStringLiteral("committerInitials")] = AuthorAvatarHelper::computeInitials(
             QString::fromStdString(c.committerName));
 
@@ -647,7 +647,6 @@ namespace gf::desktop
 
     void CommitHistoryListModel::applyWipAndRebuild()
     {
-        indexAvatarsFromCommits();
         m_commits.clear();
 
         if (m_searchFilter.isEmpty())
@@ -806,9 +805,8 @@ namespace gf::desktop
             m_reachableVisitStamp.shrink_to_fit();
         }
         endReset();
-        indexAvatarsFromCommits();
         emit totalCommitsCountChanged();
-        resolveMissingAvatarsFromGitHub();
+        resolveMissingAvatars();
     }
 
     void CommitHistoryListModel::setInferredBranches(std::unordered_map<std::string, InferredBranchInfo> inferred)

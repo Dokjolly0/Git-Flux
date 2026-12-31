@@ -50,6 +50,10 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError> setRestoreLastSession(bool enabled) const;
 
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAutoFetchScope(bo::AutoFetchScope scope) const;
+        /// Clamped to [kMinAutoFetchIntervalMinutes, kMaxAutoFetchIntervalMinutes].
+        [[nodiscard]] std::expected<void, SettingsServiceError> setAutoFetchIntervalMinutes(int minutes) const;
+
         [[nodiscard]] std::expected<void, SettingsServiceError> setTheme(bo::AppTheme theme) const;
 
         /// Rejects hiding the last visible column (LastVisibleHomeColumn).
@@ -58,6 +62,8 @@ namespace gf::settings::bl
 
         [[nodiscard]] std::expected<void, SettingsServiceError>
         setMultiSelectScope(bo::MultiSelectScope mode) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setShowInlineCommitDescription(bool enabled) const;
 
         /// 0 means unlimited (always inspect full file); positive values are clamped to [kMinDiffMaxLines, kMaxDiffMaxLines].
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMaxLines(int lines) const;
@@ -69,6 +75,12 @@ namespace gf::settings::bl
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffMarkdownPreview(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSvgPreview(bool enabled) const;
         [[nodiscard]] std::expected<void, SettingsServiceError> setOnlineAvatarLookup(bool enabled) const;
+        [[nodiscard]] std::expected<void, SettingsServiceError> setCustomAvatarPath(std::string_view path) const;
+        /// Stored one per line, trimmed, lower-case, without empty lines or duplicates.
+        [[nodiscard]] std::expected<void, SettingsServiceError>
+        setCustomAvatarEmails(const std::vector<std::string>& emails) const;
+        /// The normalized form setCustomAvatarEmails stores.
+        [[nodiscard]] static std::vector<std::string> normalizeAvatarEmails(const std::vector<std::string>& emails);
         [[nodiscard]] std::expected<void, SettingsServiceError> setDiffSidebarOnRight(bool onRight) const;
         /// Stored form of the fields set in `profile`, with the keys and encoding of the setters above. Nothing is
         /// written: the caller stores them together with other values (ISettingsStore::setMany).

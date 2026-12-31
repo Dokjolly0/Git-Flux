@@ -30,6 +30,10 @@ namespace gf::git::bo
         bool rebase{false};
         bool fastForwardOnly{false};
         bool allRemotes{false};
+        /// Passes `--no-write-fetch-head` to `git fetch` (used by background auto-fetch).
+        bool noWriteFetchHead{false};
+        /// Command timeout in milliseconds (0 or negative falls back to the operation's default).
+        int timeoutMs{60'000};
         /// Token for HTTPS remotes (fetch/pull/push), see bl::applyHttpsCredential. Empty = none.
         HttpsCredentialLoader httpsCredential{};
     };

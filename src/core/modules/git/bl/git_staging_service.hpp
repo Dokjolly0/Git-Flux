@@ -35,6 +35,11 @@ namespace gf::git::bl
         [[nodiscard]] std::expected<void, ports::GitOpsError>
         discardFiles(const std::filesystem::path& repoPath, const std::vector<std::string>& filePaths) const;
 
+        /// Stages, unstages, or discards a subset of hunks or lines in a single file.
+        [[nodiscard]] std::expected<void, ports::GitOpsError>
+        applyPartialStaging(const std::filesystem::path& repoPath,
+                            const bo::PartialPatchSelection& selection) const;
+
         /// Creates a git commit after validating the message and staging prerequisites.
         [[nodiscard]] std::expected<bo::CommitResult, ports::GitOpsError>
         createCommit(const std::filesystem::path& repoPath, const bo::CommitOptions& options) const;

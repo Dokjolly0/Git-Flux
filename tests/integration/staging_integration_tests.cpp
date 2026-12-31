@@ -403,3 +403,194 @@ TEST_CASE("Discard and conflict writes never fake success nor leave the reposito
 #endif
     }
 }
+
+TEST_CASE("Partial (hunk and single-line) staging, unstaging and discarding with real Git", "[git][staging][partial][integration]")
+{
+    using gf::git::bo::DiffScope;
+    using gf::git::bo::PartialPatchSelection;
+    using gf::git::bo::PartialStagingAction;
+
+    auto gitDiscovery = gf::infra::git::GitDiscovery::discover();
+    REQUIRE(gitDiscovery.has_value());
+    const auto gitExe = gitDiscovery->directBinaryPath.empty()
+                            ? gitDiscovery->discoveredInPath
+                            : gitDiscovery->directBinaryPath;
+
+    gf::infra::git::NativeGitCommandExecutor executor(gitExe);
+    gf::infra::git::NativeRepositoryGitOps gitOps(executor);
+    gf::git::bl::GitStagingService stagingService(gitOps);
+    gf::git::bl::GitWorkingTreeService statusService(gitOps);
+
+    StagingTestSandbox sandbox;
+    const auto runGit = [&](std::vector<std::string> args)
+    {
+        auto res = executor.execute(gf::git::bo::GitCommand{
+            .args = std::move(args),
+            .workingDirectory = sandbox.root,
+            .lockPolicy = gf::git::bo::GitLockPolicy::Standard
+        });
+        REQUIRE(res.has_value());
+        REQUIRE(res->exitCode == 0);
+        return res->stdoutBytes;
+    };
+
+    runGit({"init", "-b", "main"});
+    runGit({"config", "user.name", "GitFlux TestBot"});
+    runGit({"config", "user.email", "testbot@gitflux.local"});
+
+    const auto readIndexFile = [&](const std::string& path)
+    {
+        return runGit({"show", ":" + path});
+    };
+
+    SECTION("Stage single line, stage hunk, unstage single line, and discard single line on multi-hunk file")
+    {
+        sandbox.writeFile("app.txt",
+            "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11\nL12\n");
+        REQUIRE(stagingService.stageAll(sandbox.root).has_value());
+        REQUIRE(stagingService.createCommit(sandbox.root, {.message = "initial"}).has_value());
+
+        // Modify two well-separated regions (2 hunks)
+        sandbox.writeFile("app.txt",
+            "L1\nL2_edit\nL3_edit\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11_edit\nL12\n");
+
+        // 1. Stage ONLY the first replacement pair (old line 2 -> new line 2)
+        auto res1 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "app.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(res1.has_value());
+        CHECK(readIndexFile("app.txt") ==
+              "L1\nL2_edit\nL3\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11\nL12\n");
+
+        // File must be present in BOTH staged and unstaged lists
+        auto st1 = statusService.getWorkingTreeStatus(sandbox.root);
+        REQUIRE(st1.has_value());
+        CHECK(st1->stagedFiles.size() == 1);
+        CHECK(st1->unstagedFiles.size() == 1);
+
+        // 2. Stage hunk 2 (old line 11 -> new line 11)
+        auto res2 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "app.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {11},
+            .newLineNumbers = {11}
+        });
+        REQUIRE(res2.has_value());
+        CHECK(readIndexFile("app.txt") ==
+              "L1\nL2_edit\nL3\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11_edit\nL12\n");
+
+        // 3. Unstage ONLY line 2 from staged changes (leaving line 11 staged!)
+        auto res3 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "app.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(res3.has_value());
+        CHECK(readIndexFile("app.txt") ==
+              "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11_edit\nL12\n");
+
+        // 4. Discard ONLY line 3 in the working tree (keeping L2_edit in working tree!)
+        auto res4 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "app.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Discard,
+            .oldLineNumbers = {3},
+            .newLineNumbers = {3}
+        });
+        REQUIRE(res4.has_value());
+        CHECK(sandbox.readFile("app.txt") ==
+              "L1\nL2_edit\nL3\nL4\nL5\nL6\nL7\nL8\nL9\nL10\nL11_edit\nL12\n");
+    }
+
+    SECTION("Untracked file partial stage, partial unstage on unborn HEAD, and full discard")
+    {
+        sandbox.writeFile("fresh.txt", "one\ntwo\nthree\n");
+
+        // Stage only lines 1 and 3 of untracked file
+        auto stg = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "fresh.txt",
+            .scope = DiffScope::Untracked,
+            .action = PartialStagingAction::Stage,
+            .newLineNumbers = {1, 3}
+        });
+        REQUIRE(stg.has_value());
+        CHECK(readIndexFile("fresh.txt") == "one\nthree\n");
+        CHECK(sandbox.readFile("fresh.txt") == "one\ntwo\nthree\n");
+
+        // Partial unstage on unborn HEAD: remove line 1 from index, leaving "three\n" staged
+        auto unstg1 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "fresh.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .newLineNumbers = {1}
+        });
+        REQUIRE(unstg1.has_value());
+        CHECK(readIndexFile("fresh.txt") == "three\n");
+
+        // Unstage remaining line -> file disappears from index completely
+        auto unstg2 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "fresh.txt",
+            .scope = DiffScope::Staged,
+            .action = PartialStagingAction::Unstage,
+            .newLineNumbers = {1}
+        });
+        REQUIRE(unstg2.has_value());
+        auto status = statusService.getWorkingTreeStatus(sandbox.root);
+        REQUIRE(status.has_value());
+        CHECK(status->stagedFiles.empty());
+        CHECK(status->untrackedFiles.size() == 1);
+
+        // Discard partial lines of untracked file
+        auto disc1 = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "fresh.txt",
+            .scope = DiffScope::Untracked,
+            .action = PartialStagingAction::Discard,
+            .newLineNumbers = {2}
+        });
+        REQUIRE(disc1.has_value());
+        CHECK(sandbox.readFile("fresh.txt") == "one\nthree\n");
+
+        // Discard all remaining lines of untracked file -> removes file safely
+        auto discAll = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "fresh.txt",
+            .scope = DiffScope::Untracked,
+            .action = PartialStagingAction::Discard,
+            .newLineNumbers = {1, 2}
+        });
+        REQUIRE(discAll.has_value());
+        CHECK_FALSE(std::filesystem::exists(sandbox.root / "fresh.txt"));
+    }
+
+    SECTION("Preserves CRLF endings during partial stage and unstage")
+    {
+        runGit({"config", "core.autocrlf", "false"});
+        {
+            std::ofstream ofs(sandbox.root / "crlf.txt", std::ios::binary | std::ios::trunc);
+            ofs << "alpha\r\nbeta\r\ngamma\r\n";
+        }
+        REQUIRE(stagingService.stageAll(sandbox.root).has_value());
+        REQUIRE(stagingService.createCommit(sandbox.root, {.message = "crlf base"}).has_value());
+
+        {
+            std::ofstream ofs(sandbox.root / "crlf.txt", std::ios::binary | std::ios::trunc);
+            ofs << "alpha\r\nbeta_1\r\ngamma_2\r\n";
+        }
+
+        auto stg = stagingService.applyPartialStaging(sandbox.root, PartialPatchSelection{
+            .filePath = "crlf.txt",
+            .scope = DiffScope::Unstaged,
+            .action = PartialStagingAction::Stage,
+            .oldLineNumbers = {2},
+            .newLineNumbers = {2}
+        });
+        REQUIRE(stg.has_value());
+        CHECK(readIndexFile("crlf.txt") == "alpha\r\nbeta_1\r\ngamma\r\n");
+    }
+}

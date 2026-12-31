@@ -4,7 +4,13 @@
 #include "desktop/viewmodels/settings_viewmodel.hpp"
 #include "support/fake_settings_store.hpp"
 
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrl>
 #include <QVariantMap>
 
 using gf::desktop::SettingsViewModel;
@@ -276,4 +282,116 @@ TEST_CASE("SettingsViewModel edits the AI default mode and repository exceptions
     const SettingsViewModel reloaded(service);
     CHECK(reloaded.aiDefaultRepositoryMode() == QStringLiteral("local_only"));
     CHECK(reloaded.aiRepositoryModes() == vm.aiRepositoryModes());
+}
+
+TEST_CASE("SettingsViewModel stores the custom avatar image and its e-mail addresses", "[unit][settings][viewmodel]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    vm.setAvatarStorageDir(dir.filePath(QStringLiteral("avatars")));
+    QSignalSpy spy(&vm, &SettingsViewModel::customAvatarChanged);
+
+    CHECK(vm.customAvatarUrl().isEmpty());
+
+    // Not an image: refused, nothing stored
+    const QString notImage = dir.filePath(QStringLiteral("notes.txt"));
+    {
+        QFile f(notImage);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("hello");
+    }
+    CHECK_FALSE(vm.setCustomAvatarImage(notImage));
+    CHECK_FALSE(vm.lastError().isEmpty());
+    CHECK(vm.customAvatarUrl().isEmpty());
+
+    // A wide image: cropped to a centered square of 128 px, copied into the storage folder
+    QImage wide(200, 100, QImage::Format_RGB32);
+    wide.fill(Qt::red);
+    const QString source = dir.filePath(QStringLiteral("me.png"));
+    REQUIRE(wide.save(source));
+    REQUIRE(vm.setCustomAvatarImage(source));
+    const QString first = QUrl(vm.customAvatarUrl()).toLocalFile();
+    CHECK(QFileInfo(first).absolutePath() == QFileInfo(dir.filePath(QStringLiteral("avatars/x"))).absolutePath());
+    CHECK(QImage(first).size() == QSize(128, 128));
+    CHECK(service.loadAll()->customAvatarPath == first.toStdString());
+
+    // A new image replaces the previous copy
+    QTest::qWait(2); // distinct file name
+    REQUIRE(vm.setCustomAvatarImage(source));
+    const QString second = QUrl(vm.customAvatarUrl()).toLocalFile();
+    CHECK(second != first);
+    CHECK_FALSE(QFileInfo::exists(first));
+
+    vm.setCustomAvatarEmails({QStringLiteral(" Me@Example.com"), QStringLiteral("*@company.com"),
+                              QStringLiteral("me@example.com")});
+    CHECK(vm.customAvatarEmails() == QStringList{QStringLiteral("me@example.com"), QStringLiteral("*@company.com")});
+
+    vm.clearCustomAvatarImage();
+    CHECK(vm.customAvatarUrl().isEmpty());
+    CHECK_FALSE(QFileInfo::exists(second));
+    CHECK(service.loadAll()->customAvatarPath.empty());
+    CHECK(spy.count() == 4);
+}
+
+TEST_CASE("SettingsViewModel manages auto-fetch scope and custom interval", "[unit][settings][viewmodel][autofetch]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+
+    CHECK(vm.autoFetchScope() == QStringLiteral("off"));
+    CHECK(vm.autoFetchIntervalMinutes() == gf::settings::bo::kDefaultAutoFetchIntervalMinutes);
+
+    QSignalSpy scopeSpy(&vm, &SettingsViewModel::autoFetchScopeChanged);
+    QSignalSpy intervalSpy(&vm, &SettingsViewModel::autoFetchIntervalMinutesChanged);
+
+    // Unknown scope is ignored
+    vm.setAutoFetchScope(QStringLiteral("invalid"));
+    CHECK(scopeSpy.isEmpty());
+    CHECK(vm.autoFetchScope() == QStringLiteral("off"));
+
+    vm.setAutoFetchScope(QStringLiteral("active_repository"));
+    CHECK(scopeSpy.count() == 1);
+    CHECK(vm.autoFetchScope() == QStringLiteral("active_repository"));
+    CHECK(store.data.at("repositories.auto_fetch_scope") == "active_repository");
+
+    vm.setAutoFetchIntervalMinutes(7);
+    CHECK(intervalSpy.count() == 1);
+    CHECK(vm.autoFetchIntervalMinutes() == 7);
+    CHECK(store.data.at("repositories.auto_fetch_interval_minutes") == "7");
+
+    // Out-of-range values are clamped
+    vm.setAutoFetchIntervalMinutes(0);
+    CHECK(vm.autoFetchIntervalMinutes() == 1);
+    vm.setAutoFetchIntervalMinutes(5000);
+    CHECK(vm.autoFetchIntervalMinutes() == 1440);
+    CHECK(intervalSpy.count() == 3);
+}
+
+TEST_CASE("SettingsViewModel persists showInlineCommitDescription", "[unit][settings][viewmodel][commits]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+    SettingsViewModel vm(service);
+
+    CHECK_FALSE(vm.showInlineCommitDescription());
+    QSignalSpy spy(&vm, &SettingsViewModel::showInlineCommitDescriptionChanged);
+
+    vm.setShowInlineCommitDescription(true);
+    CHECK(vm.showInlineCommitDescription());
+    CHECK(spy.count() == 1);
+    CHECK(spy.first().first().toBool());
+    CHECK(store.data.at("commits.show_inline_description") == "true");
+
+    // Unchanged value does not re-emit
+    vm.setShowInlineCommitDescription(true);
+    CHECK(spy.count() == 1);
+
+    vm.setShowInlineCommitDescription(false);
+    CHECK_FALSE(vm.showInlineCommitDescription());
+    CHECK(spy.count() == 2);
+    CHECK(store.data.at("commits.show_inline_description") == "false");
 }

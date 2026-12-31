@@ -1,4 +1,5 @@
 #include "infrastructure/git/native/native_git_ops_internal.hpp"
+#include "core/modules/git/bl/patch_builder.hpp"
 #include "core/modules/git/bl/porcelain_status_parser.hpp"
 #include "core/shared/utf8_path.hpp"
 
@@ -441,5 +442,143 @@ namespace gf::infra::git
             .summary = extractSummaryLine(options.message),
             .branch = std::move(branch)
         };
+    }
+
+    std::expected<void, gf::git::ports::GitOpsError>
+    NativeRepositoryGitOps::applyPartialStaging(const std::filesystem::path& repoPath,
+                                                const gf::git::bo::PartialPatchSelection& selection)
+    {
+        using gf::git::bo::DiffScope;
+        using gf::git::bo::PartialStagingAction;
+        using gf::git::ports::GitOpsError;
+
+        std::vector<std::string> diffArgs;
+        bool acceptExitOne = false;
+        if (selection.scope == DiffScope::Staged)
+        {
+            diffArgs = {
+                "--literal-pathspecs", "diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
+                "-U3", "-p", "--", selection.filePath
+            };
+        }
+        else if (selection.scope == DiffScope::Unstaged)
+        {
+            diffArgs = {
+                "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-color",
+                "-U3", "-p", "--", selection.filePath
+            };
+        }
+        else
+        {
+            // --no-index reads arbitrary paths: enforce inside-repo check first.
+            const auto inside = detail::resolveInsideRepo(
+                repoPath, selection.filePath, "git diff --no-index", core::RepoSymlinkPolicy::MustResolveInside);
+            if (!inside) return std::unexpected(inside.error());
+            diffArgs = {
+                "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color",
+                "-U3", "-p", "--", "/dev/null", selection.filePath
+            };
+            acceptExitOne = true;
+        }
+
+        const auto diffExec = m_executor.execute(gf::git::bo::GitCommand{
+            .args = std::move(diffArgs),
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::NoOptionalLocks,
+            .timeout = std::chrono::milliseconds{30'000}
+        });
+        if (!diffExec)
+        {
+            return std::unexpected(GitOpsError{
+                .kind = GitOpsError::Kind::ExecutionFailed,
+                .exitCode = -1,
+                .message = "Unable to run git diff: " + diffExec.error().message,
+                .command = "git diff"
+            });
+        }
+        if (diffExec->timedOut || diffExec->cancelled)
+        {
+            return std::unexpected(GitOpsError{
+                .kind = GitOpsError::Kind::ExecutionFailed,
+                .exitCode = diffExec->exitCode,
+                .message = diffExec->timedOut ? "git diff timed out" : "git diff cancelled",
+                .command = "git diff"
+            });
+        }
+        const bool diffOk = diffExec->exitCode == 0 || (acceptExitOne && diffExec->exitCode == 1);
+        if (!diffOk)
+        {
+            return std::unexpected(classifyIndexLockedOrPath(*diffExec, "git diff"));
+        }
+
+        auto patchRes = gf::git::bl::buildPartialPatch(diffExec->stdoutBytes, selection);
+        if (!patchRes)
+        {
+            return std::unexpected(GitOpsError{
+                .kind = GitOpsError::Kind::InvalidOperation,
+                .exitCode = -1,
+                .message = patchRes.error(),
+                .command = "git apply"
+            });
+        }
+
+        // Discarding every line of an untracked file deletes the file safely via discardFiles.
+        if (selection.action == PartialStagingAction::Discard &&
+            selection.scope == DiffScope::Untracked &&
+            patchRes->appliesToWholeFile)
+        {
+            return discardFiles(repoPath, {selection.filePath});
+        }
+
+        std::vector<std::string> applyArgs{"apply"};
+        if (selection.action == PartialStagingAction::Stage)
+        {
+            applyArgs.emplace_back("--cached");
+        }
+        else if (selection.action == PartialStagingAction::Unstage)
+        {
+            applyArgs.emplace_back("--cached");
+            applyArgs.emplace_back("--reverse");
+        }
+        else
+        {
+            // Discard writes to the working tree: reject any symlink along the path.
+            const auto inside = detail::resolveInsideRepo(
+                repoPath, selection.filePath, "git apply", core::RepoSymlinkPolicy::RejectAll);
+            if (!inside) return std::unexpected(inside.error());
+            applyArgs.emplace_back("--reverse");
+        }
+        applyArgs.emplace_back("--unidiff-zero");
+        applyArgs.emplace_back("--whitespace=nowarn");
+        applyArgs.emplace_back("-");
+
+        const auto applyExec = m_executor.execute(gf::git::bo::GitCommand{
+            .args = std::move(applyArgs),
+            .workingDirectory = repoPath,
+            .lockPolicy = gf::git::bo::GitLockPolicy::Standard,
+            .timeout = std::chrono::milliseconds{30'000},
+            .stdinBytes = std::move(patchRes->patch)
+        });
+        if (!applyExec)
+        {
+            return std::unexpected(GitOpsError{
+                .kind = GitOpsError::Kind::ExecutionFailed,
+                .exitCode = -1,
+                .message = "Unable to run git apply: " + applyExec.error().message,
+                .command = "git apply"
+            });
+        }
+        if (applyExec->timedOut || applyExec->cancelled || applyExec->exitCode != 0)
+        {
+            auto err = classifyIndexLockedOrPath(*applyExec, "git apply");
+            if (err.message.empty())
+            {
+                err.message = applyExec->timedOut ? "git apply timed out"
+                    : (applyExec->cancelled ? "git apply cancelled" : "Failed to apply partial patch");
+            }
+            return std::unexpected(std::move(err));
+        }
+
+        return {};
     }
 } // namespace gf::infra::git

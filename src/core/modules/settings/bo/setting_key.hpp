@@ -9,11 +9,14 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kLanguage = "general.language";
     inline constexpr std::string_view kCloneDefaultParentFolder = "general.clone_default_parent_folder";
     inline constexpr std::string_view kRestoreLastSession = "general.restore_last_session";
+    inline constexpr std::string_view kAutoFetchScope = "repositories.auto_fetch_scope";
+    inline constexpr std::string_view kAutoFetchIntervalMinutes = "repositories.auto_fetch_interval_minutes";
     inline constexpr std::string_view kTheme = "appearance.theme";
     inline constexpr std::string_view kShowRepositories = "appearance.home.show_repositories";
     inline constexpr std::string_view kShowGroups = "appearance.home.show_groups";
     inline constexpr std::string_view kShowWorkspaces = "appearance.home.show_workspaces";
     inline constexpr std::string_view kMultiSelectScope = "commits.multi_select_scope";
+    inline constexpr std::string_view kShowInlineCommitDescription = "commits.show_inline_description";
     inline constexpr std::string_view kDiffMaxLines = "diff.max_lines";
     inline constexpr std::string_view kDiffDefaultViewMode = "diff.default_view_mode";
     inline constexpr std::string_view kDiffDefaultContextLines = "diff.default_context_lines";
@@ -22,6 +25,9 @@ namespace gf::settings::bo::keys
     inline constexpr std::string_view kDiffMarkdownPreview = "diff.markdown_preview";
     inline constexpr std::string_view kDiffSvgPreview = "diff.svg_preview";
     inline constexpr std::string_view kOnlineAvatarLookup = "history.online_avatars";
+    // Custom avatar: the stored image file and the e-mail addresses/patterns it stands for (one per line)
+    inline constexpr std::string_view kCustomAvatarPath = "history.custom_avatar.path";
+    inline constexpr std::string_view kCustomAvatarEmails = "history.custom_avatar.emails";
     inline constexpr std::string_view kDiffSidebarSide = "diff.sidebar_side"; // "left" | "right"
     inline constexpr std::string_view kMultiDigitTabNumbers = "tabs.multi_digit_numbers";
     inline constexpr std::string_view kTabNumberDelayMs = "tabs.number_delay_ms";

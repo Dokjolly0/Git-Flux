@@ -28,6 +28,7 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(service.setLanguage(AppLanguage::Italian));
     REQUIRE(service.setCloneDefaultParentFolder("D:/Projects"));
     REQUIRE(service.setMultiSelectScope(MultiSelectScope::CrossBranch));
+    REQUIRE(service.setShowInlineCommitDescription(true));
     REQUIRE(service.setHomeColumnVisible(HomeColumn::Groups, false));
     REQUIRE(service.setTheme(AppTheme::Light));
     REQUIRE(service.setMultiDigitTabNumbers(true));
@@ -40,6 +41,8 @@ TEST_CASE("SettingsService persists and reloads typed values", "[unit][settings]
     REQUIRE(loaded->language == AppLanguage::Italian);
     REQUIRE(loaded->cloneDefaultParentFolder == "D:/Projects");
     REQUIRE(loaded->multiSelectScope == MultiSelectScope::CrossBranch);
+    REQUIRE(loaded->showInlineCommitDescription);
+    REQUIRE(store.data.at("commits.show_inline_description") == "true");
     REQUIRE(loaded->showRepositories);
     REQUIRE_FALSE(loaded->showGroups);
     REQUIRE(loaded->showWorkspaces);
@@ -79,7 +82,9 @@ TEST_CASE("SettingsService persists the diff defaults", "[unit][settings][servic
     REQUIRE(service.setDiffMarkdownPreview(true));
     REQUIRE(service.setDiffSvgPreview(true));
     REQUIRE(service.setDiffSidebarOnRight(true));
-    CHECK_FALSE(service.loadAll()->onlineAvatarLookup); // privacy: off until the user turns it on
+    CHECK(service.loadAll()->onlineAvatarLookup); // on until the user turns it off
+    REQUIRE(service.setOnlineAvatarLookup(false));
+    CHECK_FALSE(service.loadAll()->onlineAvatarLookup);
     REQUIRE(service.setOnlineAvatarLookup(true));
 
     auto loaded = service.loadAll();
@@ -462,4 +467,51 @@ TEST_CASE("SettingsService ignores invalid stored AI modes", "[unit][settings][s
     CHECK(loaded->ai.defaultRepositoryMode == gf::ai::bo::kDefaultRepositoryMode);
     CHECK(loaded->ai.repositoryModes
           == std::map<std::string, gf::ai::bo::AiRepositoryMode>{{"repo_b", gf::ai::bo::AiRepositoryMode::LocalOnly}});
+}
+
+TEST_CASE("SettingsService persists the custom avatar", "[unit][settings][service]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setCustomAvatarPath("/data/avatars/custom-1.png"));
+    REQUIRE(service.setCustomAvatarEmails({" Me@Example.com ", "", "*@company.com", "me@example.com"}));
+
+    const auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->customAvatarPath == "/data/avatars/custom-1.png");
+    CHECK(loaded->customAvatarEmails == std::vector<std::string>{"me@example.com", "*@company.com"});
+
+    REQUIRE(service.setCustomAvatarEmails({}));
+    CHECK(service.loadAll()->customAvatarEmails.empty());
+}
+
+TEST_CASE("SettingsService persists, clamps and validates auto-fetch settings", "[unit][settings][service][autofetch]")
+{
+    FakeSettingsStore store;
+    const SettingsService service(store);
+
+    REQUIRE(service.setAutoFetchScope(AutoFetchScope::ActiveRepository));
+    REQUIRE(service.setAutoFetchIntervalMinutes(12));
+
+    auto loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->autoFetchScope == AutoFetchScope::ActiveRepository);
+    CHECK(loaded->autoFetchIntervalMinutes == 12);
+    CHECK(store.data.at("repositories.auto_fetch_scope") == "active_repository");
+    CHECK(store.data.at("repositories.auto_fetch_interval_minutes") == "12");
+
+    // Clamping on write
+    REQUIRE(service.setAutoFetchIntervalMinutes(0));
+    CHECK(service.loadAll()->autoFetchIntervalMinutes == kMinAutoFetchIntervalMinutes);
+    REQUIRE(service.setAutoFetchIntervalMinutes(99999));
+    CHECK(service.loadAll()->autoFetchIntervalMinutes == kMaxAutoFetchIntervalMinutes);
+
+    // Invalid persisted values fall back to defaults
+    store.data["repositories.auto_fetch_scope"] = "everywhere";
+    store.data["repositories.auto_fetch_interval_minutes"] = "never";
+    loaded = service.loadAll();
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->autoFetchScope == kDefaultAutoFetchScope);
+    CHECK(loaded->autoFetchIntervalMinutes == kDefaultAutoFetchIntervalMinutes);
 }

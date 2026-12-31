@@ -516,4 +516,69 @@ TEST_CASE("DiffViewModel - selection to line history range, restricted diff and 
         CHECK(diffVm.highlightStartLine() == 0);
         CHECK(diffVm.firstHighlightedRow("inline") == -1);
     }
+
+    SECTION("partial staging selections resolve hunk and line ranges across inline, split, and hunk views")
+    {
+        // Commit diff: partial staging is disabled
+        REQUIRE(diffVm.loadCommitFileDiff(repoPath, "abc", "main.cpp"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK_FALSE(diffVm.canPartialStage());
+        CHECK(diffVm.currentScope().isEmpty());
+        CHECK_FALSE(diffVm.hunkPatchSelectionForRow("inline", 0).value("canApply").toBool());
+
+        // Working-tree unstaged diff: partial staging is enabled
+        REQUIRE(diffVm.loadDiff(repoPath, "main.cpp", "unstaged"));
+        REQUIRE(diffVm.waitForIdle());
+        CHECK(diffVm.canPartialStage());
+        CHECK(diffVm.currentScope() == "unstaged");
+
+        // Whole hunk from header row 0 in inline, split, and hunk views
+        for (const QString& target : {QStringLiteral("inline"), QStringLiteral("split"), QStringLiteral("hunk")})
+        {
+            const auto hunkSel = diffVm.hunkPatchSelectionForRow(target, 0);
+            CHECK(hunkSel.value("canApply").toBool());
+            CHECK(hunkSel.value("count").toInt() == 3); // 1 deletion (old 2) + 2 additions (new 2, 3)
+            CHECK(hunkSel.value("oldLineNumbers").toList() == QVariantList{2});
+            CHECK(hunkSel.value("newLineNumbers").toList() == QVariantList{2, 3});
+        }
+
+        // Single context line (inline row 1): not patchable
+        CHECK_FALSE(diffVm.linesPatchSelection("inline", 1, 1).value("canApply").toBool());
+
+        // Single deletion line (inline row 2)
+        const auto delOnly = diffVm.linesPatchSelection("inline", 2, 2);
+        CHECK(delOnly.value("canApply").toBool());
+        CHECK(delOnly.value("oldLineNumbers").toList() == QVariantList{2});
+        CHECK(delOnly.value("newLineNumbers").toList().isEmpty());
+
+        // Single addition line on split-right (split row 3 = new2)
+        const auto addOnly = diffVm.linesPatchSelection("split-right", 3, 3);
+        CHECK(addOnly.value("canApply").toBool());
+        CHECK(addOnly.value("oldLineNumbers").toList().isEmpty());
+        CHECK(addOnly.value("newLineNumbers").toList() == QVariantList{3});
+
+        // WorkingTreeViewModel delegates stageLines / unstageLines / discardLines
+        gf::git::bl::GitWorkingTreeService statusService(mockOps);
+        gf::git::bl::GitStagingService stagingService(mockOps);
+        WorkingTreeViewModel wtVm(statusService, stagingService);
+
+        REQUIRE(wtVm.stageLines(repoPath, "main.cpp", "unstaged", QVariantList{2}, QVariantList{3}));
+        REQUIRE(wtVm.waitForIdle());
+        CHECK(mockOps.partialStagingCalls == 1);
+        CHECK(mockOps.lastPartialSelection.action == gf::git::bo::PartialStagingAction::Stage);
+        CHECK(mockOps.lastPartialSelection.scope == gf::git::bo::DiffScope::Unstaged);
+        CHECK(mockOps.lastPartialSelection.oldLineNumbers == std::vector<int>{2});
+        CHECK(mockOps.lastPartialSelection.newLineNumbers == std::vector<int>{3});
+
+        REQUIRE(wtVm.unstageLines(repoPath, "main.cpp", QVariantList{}, QVariantList{2}));
+        REQUIRE(wtVm.waitForIdle());
+        CHECK(mockOps.partialStagingCalls == 2);
+        CHECK(mockOps.lastPartialSelection.action == gf::git::bo::PartialStagingAction::Unstage);
+        CHECK(mockOps.lastPartialSelection.scope == gf::git::bo::DiffScope::Staged);
+
+        REQUIRE(wtVm.discardLines(repoPath, "main.cpp", "unstaged", QVariantList{2}, QVariantList{}));
+        REQUIRE(wtVm.waitForIdle());
+        CHECK(mockOps.partialStagingCalls == 3);
+        CHECK(mockOps.lastPartialSelection.action == gf::git::bo::PartialStagingAction::Discard);
+    }
 }

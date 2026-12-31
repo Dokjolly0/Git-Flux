@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -44,6 +45,12 @@ namespace gf::desktop
         // At startup, reopen the tabs open at the last exit
         Q_PROPERTY(bool restoreLastSession READ restoreLastSession WRITE setRestoreLastSession
                        NOTIFY restoreLastSessionChanged)
+        // Background auto-fetch: "off" | "active_repository" | "open_tabs" | "all_managed"
+        Q_PROPERTY(QString autoFetchScope READ autoFetchScope WRITE setAutoFetchScope
+                       NOTIFY autoFetchScopeChanged)
+        // Background auto-fetch interval in minutes (clamped to [1, 1440])
+        Q_PROPERTY(int autoFetchIntervalMinutes READ autoFetchIntervalMinutes WRITE setAutoFetchIntervalMinutes
+                       NOTIFY autoFetchIntervalMinutesChanged)
 
         // Appearance: theme is "dark" | "light"
         Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
@@ -55,6 +62,9 @@ namespace gf::desktop
         // Commits: "single_branch" | "cross_branch"
         Q_PROPERTY(QString multiSelectScope READ multiSelectScope WRITE setMultiSelectScope
                        NOTIFY multiSelectScopeChanged)
+        // Show the commit description (body) inline in the remaining space after the subject in the commit list
+        Q_PROPERTY(bool showInlineCommitDescription READ showInlineCommitDescription
+                       WRITE setShowInlineCommitDescription NOTIFY showInlineCommitDescriptionChanged)
         // Diff: max rendered lines before truncation; 0 = unlimited (always full file)
         Q_PROPERTY(int diffMaxLines READ diffMaxLines WRITE setDiffMaxLines NOTIFY diffMaxLinesChanged)
         // Diff defaults every diff opens with: view mode "inline" | "split" | "hunk"; context lines, -1 = whole file
@@ -67,9 +77,14 @@ namespace gf::desktop
         Q_PROPERTY(bool diffMarkdownPreview READ diffMarkdownPreview WRITE setDiffMarkdownPreview
                        NOTIFY diffMarkdownPreviewChanged)
         Q_PROPERTY(bool diffSvgPreview READ diffSvgPreview WRITE setDiffSvgPreview NOTIFY diffSvgPreviewChanged)
-        // Off by default: looking up an avatar sends the author's e-mail address to api.github.com
+        // On by default: looking up an avatar sends the author's e-mail address to the server of the repository's remote
         Q_PROPERTY(bool onlineAvatarLookup READ onlineAvatarLookup WRITE setOnlineAvatarLookup
                        NOTIFY onlineAvatarLookupChanged)
+        // Custom avatar (local, works with online avatars off): the stored image as a file URL ("" = none)
+        // and the e-mail addresses or patterns ('*' = any text) whose commits show it
+        Q_PROPERTY(QString customAvatarUrl READ customAvatarUrl NOTIFY customAvatarChanged)
+        Q_PROPERTY(QStringList customAvatarEmails READ customAvatarEmails WRITE setCustomAvatarEmails
+                       NOTIFY customAvatarChanged)
         // "left" | "right": side of the sidebar (commit list + files) next to an open diff
         Q_PROPERTY(QString diffSidebarSide READ diffSidebarSide WRITE setDiffSidebarSide NOTIFY diffSidebarSideChanged)
 
@@ -142,11 +157,14 @@ namespace gf::desktop
         [[nodiscard]] QVariantList availableLanguages() const;
         [[nodiscard]] QString cloneDefaultParentFolder() const;
         [[nodiscard]] bool restoreLastSession() const noexcept { return m_settings.restoreLastSession; }
+        [[nodiscard]] QString autoFetchScope() const;
+        [[nodiscard]] int autoFetchIntervalMinutes() const noexcept { return m_settings.autoFetchIntervalMinutes; }
         [[nodiscard]] QString theme() const;
         [[nodiscard]] bool showRepositories() const noexcept { return m_settings.showRepositories; }
         [[nodiscard]] bool showGroups() const noexcept { return m_settings.showGroups; }
         [[nodiscard]] bool showWorkspaces() const noexcept { return m_settings.showWorkspaces; }
         [[nodiscard]] QString multiSelectScope() const;
+        [[nodiscard]] bool showInlineCommitDescription() const noexcept { return m_settings.showInlineCommitDescription; }
         [[nodiscard]] int diffMaxLines() const noexcept { return m_settings.diffMaxLines; }
         [[nodiscard]] QString diffDefaultViewMode() const;
         [[nodiscard]] int diffDefaultContextLines() const noexcept { return m_settings.diffDefaultContextLines; }
@@ -155,6 +173,10 @@ namespace gf::desktop
         [[nodiscard]] bool diffMarkdownPreview() const noexcept { return m_settings.diffMarkdownPreview; }
         [[nodiscard]] bool diffSvgPreview() const noexcept { return m_settings.diffSvgPreview; }
         [[nodiscard]] bool onlineAvatarLookup() const noexcept { return m_settings.onlineAvatarLookup; }
+        [[nodiscard]] QString customAvatarUrl() const;
+        [[nodiscard]] QStringList customAvatarEmails() const;
+        /// Folder the custom avatar image is copied to (default: <app data>/avatars); for tests.
+        void setAvatarStorageDir(const QString& dir) { m_avatarStorageDir = dir; }
         [[nodiscard]] const gf::settings::bo::TerminalSettings& terminalSettings() const noexcept
         {
             return m_settings.terminal;
@@ -210,6 +232,9 @@ namespace gf::desktop
         void setLanguage(const QString& code);
         void setCloneDefaultParentFolder(const QString& folder);
         void setRestoreLastSession(bool enabled);
+        /// Unknown scopes are ignored.
+        void setAutoFetchScope(const QString& scope);
+        void setAutoFetchIntervalMinutes(int minutes);
         /// Unknown theme ids are ignored.
         void setTheme(const QString& themeId);
         void setShowRepositories(bool show);
@@ -217,6 +242,7 @@ namespace gf::desktop
         void setShowWorkspaces(bool show);
         /// Unknown modes are ignored.
         void setMultiSelectScope(const QString& mode);
+        void setShowInlineCommitDescription(bool enabled);
         void setDiffMaxLines(int lines);
         /// Unknown modes are ignored.
         void setDiffDefaultViewMode(const QString& mode);
@@ -227,6 +253,11 @@ namespace gf::desktop
         void setDiffMarkdownPreview(bool enabled);
         void setDiffSvgPreview(bool enabled);
         void setOnlineAvatarLookup(bool enabled);
+        void setCustomAvatarEmails(const QStringList& emails);
+        /// Copies `localPath` (any image Qt reads) as the custom avatar: cropped to a square, 128 px.
+        /// False, with lastError set, when the file is not a readable image or cannot be stored.
+        Q_INVOKABLE bool setCustomAvatarImage(const QString& localPath);
+        Q_INVOKABLE void clearCustomAvatarImage();
         /// Unknown modes are ignored.
         void setTerminalStartupMode(const QString& mode);
         void setTerminalOpenOnRepositoryOpen(bool enabled);
@@ -287,11 +318,14 @@ namespace gf::desktop
         void languageChanged(const QString& code);
         void cloneDefaultParentFolderChanged(const QString& folder);
         void restoreLastSessionChanged(bool enabled);
+        void autoFetchScopeChanged(const QString& scope);
+        void autoFetchIntervalMinutesChanged(int minutes);
         void themeChanged(const QString& themeId);
         void showRepositoriesChanged(bool show);
         void showGroupsChanged(bool show);
         void showWorkspacesChanged(bool show);
         void multiSelectScopeChanged(const QString& mode);
+        void showInlineCommitDescriptionChanged(bool enabled);
         void diffMaxLinesChanged(int lines);
         void diffDefaultViewModeChanged(const QString& mode);
         void diffDefaultContextLinesChanged(int lines);
@@ -300,6 +334,7 @@ namespace gf::desktop
         void diffMarkdownPreviewChanged(bool enabled);
         void diffSvgPreviewChanged(bool enabled);
         void onlineAvatarLookupChanged(bool enabled);
+        void customAvatarChanged();
         void terminalSettingsChanged();
         void diffSidebarSideChanged(const QString& side);
         void multiDigitTabNumbersChanged(bool enabled);
@@ -326,5 +361,7 @@ namespace gf::desktop
         const gf::settings::bl::SettingsService& m_service;
         gf::settings::bo::AppSettings m_settings;
         QString m_lastError;
+        QString m_avatarStorageDir;
+        void setLastError(const QString& message);
     };
 } // namespace gf::desktop

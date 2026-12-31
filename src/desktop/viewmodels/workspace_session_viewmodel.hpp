@@ -151,6 +151,8 @@ namespace gf::desktop
 
         [[nodiscard]] QString activeRepoName() const;
         [[nodiscard]] QString activeRepoPath() const;
+        /// Local paths of every open tab, active tab first.
+        [[nodiscard]] std::vector<std::filesystem::path> openTabPaths() const;
         [[nodiscard]] bool hasOpenTabs() const noexcept { return !m_tabs.empty(); }
         [[nodiscard]] bool canReopenClosedTabs() const noexcept { return !m_closedTabs.empty(); }
         [[nodiscard]] QString currentGroupName() const noexcept { return m_currentGroupName; }

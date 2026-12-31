@@ -177,23 +177,34 @@ Item {
                         fontPixelSize: 12
                     }
 
-                    DiffHunkExpandActions {
-                        id: inlineExpandActions
-                        visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext && !inlineRoot.diffViewer.isLineRangeDiff
-                        diffViewer: inlineRoot.diffViewer
+                    Row {
+                        id: inlineHeaderActionsRow
+                        visible: inlineRowDelegate.isHeaderRow
                         anchors.right: parent.right
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
                         z: 5
-                    }
 
-                    DiffHunkExplainButton {
-                        panel: inlineRoot.panel
-                        headerText: inlineRowDelegate.isHeaderRow ? (model.content || "") : ""
-                        anchors.right: inlineExpandActions.visible ? inlineExpandActions.left : parent.right
-                        anchors.rightMargin: inlineExpandActions.visible ? 8 : 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        z: 5
+                        DiffHunkStageActions {
+                            panel: inlineRoot.panel
+                            target: "inline"
+                            headerRow: inlineRowDelegate.isHeaderRow ? index : -1
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExplainButton {
+                            panel: inlineRoot.panel
+                            headerText: inlineRowDelegate.isHeaderRow ? (model.content || "") : ""
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExpandActions {
+                            id: inlineExpandActions
+                            visible: inlineRowDelegate.isHeaderRow && inlineRoot.diffViewer && !inlineRoot.diffViewer.isFullContext && !inlineRoot.diffViewer.isLineRangeDiff
+                            diffViewer: inlineRoot.diffViewer
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                 }
             }

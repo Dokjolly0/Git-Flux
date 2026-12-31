@@ -240,6 +240,7 @@ namespace gf::infra::git
         if (options.prune) args.emplace_back("--prune");
         if (options.tags) args.emplace_back("--tags");
         if (options.force) args.emplace_back("--force");
+        if (options.noWriteFetchHead) args.emplace_back("--no-write-fetch-head");
         if (options.allRemotes)
         {
             args.emplace_back("--all");
@@ -259,10 +260,11 @@ namespace gf::infra::git
             }
         }
 
+        const int timeoutMs = options.timeoutMs > 0 ? options.timeoutMs : 60'000;
         auto exec = detail::runGitChecked(
             m_executor, repoPath, std::move(args), "run the fetch", "git fetch",
             detail::classifyRemoteFailure,
-            gf::git::bo::GitLockPolicy::Standard, 60'000, options.httpsCredential);
+            gf::git::bo::GitLockPolicy::Standard, timeoutMs, options.httpsCredential);
         if (!exec) return std::unexpected(exec.error());
 
         gf::git::bo::RemoteOperationResult result;

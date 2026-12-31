@@ -124,7 +124,7 @@ Item {
                     Text {
                         anchors.left: hunkHdrIcon.right
                         anchors.leftMargin: 8
-                        anchors.right: hunkExplainButton.left
+                        anchors.right: hunkHeaderActionsRow.left
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: hunkRow.isCardHeader ? (model.headerText || "") : ""
@@ -135,23 +135,34 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    DiffHunkExplainButton {
-                        id: hunkExplainButton
-                        objectName: "diffHunkExplain"
-                        panel: hunkRoot.panel
-                        headerText: hunkRow.isCardHeader ? (model.headerText || "") : ""
-                        anchors.right: hunkExpandActions.visible ? hunkExpandActions.left : parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    DiffHunkExpandActions {
-                        id: hunkExpandActions
-                        visible: hunkRow.isCardHeader && hunkRoot.diffViewer && !hunkRoot.diffViewer.isFullContext && !hunkRoot.diffViewer.isLineRangeDiff
-                        diffViewer: hunkRoot.diffViewer
+                    Row {
+                        id: hunkHeaderActionsRow
                         anchors.right: parent.right
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+
+                        DiffHunkStageActions {
+                            panel: hunkRoot.panel
+                            target: "hunk"
+                            headerRow: hunkRow.isCardHeader ? index : -1
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExplainButton {
+                            id: hunkExplainButton
+                            objectName: "diffHunkExplain"
+                            panel: hunkRoot.panel
+                            headerText: hunkRow.isCardHeader ? (model.headerText || "") : ""
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        DiffHunkExpandActions {
+                            id: hunkExpandActions
+                            visible: hunkRow.isCardHeader && hunkRoot.diffViewer && !hunkRoot.diffViewer.isFullContext && !hunkRoot.diffViewer.isLineRangeDiff
+                            diffViewer: hunkRoot.diffViewer
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                 }
             }

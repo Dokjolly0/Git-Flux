@@ -265,6 +265,101 @@ namespace gf::desktop
         });
     }
 
+    namespace
+    {
+        [[nodiscard]] std::vector<int> toPositiveLineNumbers(const QVariantList& items)
+        {
+            std::vector<int> out;
+            out.reserve(static_cast<std::size_t>(items.size()));
+            for (const QVariant& item : items)
+            {
+                bool ok = false;
+                const int line = item.toInt(&ok);
+                if (ok && line > 0)
+                {
+                    out.push_back(line);
+                }
+            }
+            return out;
+        }
+
+        [[nodiscard]] gf::git::bo::DiffScope parseDiffScope(const QString& scope) noexcept
+        {
+            if (scope.compare(QLatin1String("staged"), Qt::CaseInsensitive) == 0)
+            {
+                return gf::git::bo::DiffScope::Staged;
+            }
+            if (scope.compare(QLatin1String("untracked"), Qt::CaseInsensitive) == 0)
+            {
+                return gf::git::bo::DiffScope::Untracked;
+            }
+            return gf::git::bo::DiffScope::Unstaged;
+        }
+    } // namespace
+
+    bool WorkingTreeViewModel::stageLines(const QString& repoPath, const QString& filePath, const QString& scope,
+                                          const QVariantList& oldLines, const QVariantList& newLines)
+    {
+        gf::git::bo::PartialPatchSelection selection{
+            .filePath = filePath.toStdString(),
+            .scope = parseDiffScope(scope),
+            .action = gf::git::bo::PartialStagingAction::Stage,
+            .oldLineNumbers = toPositiveLineNumbers(oldLines),
+            .newLineNumbers = toPositiveLineNumbers(newLines)
+        };
+        if (!selection.hasSelectedLines()) return false;
+
+        auto& staging = m_stagingService;
+        const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
+        return runMutation(repoPath, [&staging, rPath, selection = std::move(selection)]() -> std::string
+        {
+            auto res = staging.applyPartialStaging(rPath, selection);
+            return res ? std::string{} : res.error().message;
+        });
+    }
+
+    bool WorkingTreeViewModel::unstageLines(const QString& repoPath, const QString& filePath,
+                                            const QVariantList& oldLines, const QVariantList& newLines)
+    {
+        gf::git::bo::PartialPatchSelection selection{
+            .filePath = filePath.toStdString(),
+            .scope = gf::git::bo::DiffScope::Staged,
+            .action = gf::git::bo::PartialStagingAction::Unstage,
+            .oldLineNumbers = toPositiveLineNumbers(oldLines),
+            .newLineNumbers = toPositiveLineNumbers(newLines)
+        };
+        if (!selection.hasSelectedLines()) return false;
+
+        auto& staging = m_stagingService;
+        const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
+        return runMutation(repoPath, [&staging, rPath, selection = std::move(selection)]() -> std::string
+        {
+            auto res = staging.applyPartialStaging(rPath, selection);
+            return res ? std::string{} : res.error().message;
+        });
+    }
+
+    bool WorkingTreeViewModel::discardLines(const QString& repoPath, const QString& filePath, const QString& scope,
+                                            const QVariantList& oldLines, const QVariantList& newLines)
+    {
+        gf::git::bo::PartialPatchSelection selection{
+            .filePath = filePath.toStdString(),
+            .scope = parseDiffScope(scope),
+            .action = gf::git::bo::PartialStagingAction::Discard,
+            .oldLineNumbers = toPositiveLineNumbers(oldLines),
+            .newLineNumbers = toPositiveLineNumbers(newLines)
+        };
+        if (!selection.hasSelectedLines()) return false;
+
+        auto& staging = m_stagingService;
+        const auto rPath = gf::core::utf8ToPath(repoPath.toStdString());
+        return runMutation(repoPath, [&staging, rPath, selection = std::move(selection)]() -> std::string
+        {
+            auto res = staging.applyPartialStaging(rPath, selection);
+            return res ? std::string{} : res.error().message;
+        });
+    }
+
     bool WorkingTreeViewModel::waitForIdle(int timeoutMs)
     {
         return waitUntilIdle(timeoutMs, [this]()

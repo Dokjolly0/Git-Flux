@@ -14,6 +14,30 @@ namespace gf::git::bo
         Untracked
     };
 
+    enum class PartialStagingAction
+    {
+        Stage,
+        Unstage,
+        Discard
+    };
+
+    /// Target lines for partial (hunk or line-level) staging, unstaging, or discarding.
+    /// Deleted lines are identified by their 1-based old-side line numbers; added lines
+    /// by their 1-based new-side line numbers. Both are invariant to diff context size.
+    struct PartialPatchSelection
+    {
+        std::string filePath{};
+        DiffScope scope = DiffScope::Unstaged;
+        PartialStagingAction action = PartialStagingAction::Stage;
+        std::vector<int> oldLineNumbers{};
+        std::vector<int> newLineNumbers{};
+
+        [[nodiscard]] bool hasSelectedLines() const noexcept
+        {
+            return !oldLineNumbers.empty() || !newLineNumbers.empty();
+        }
+    };
+
     enum class DiffLineKind
     {
         Context,

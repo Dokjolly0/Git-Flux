@@ -33,6 +33,9 @@ namespace gf::git::bo
         /// False: stdout goes only to `onStdoutChunk` and GitProcessResult::stdoutBytes stays empty, so a
         /// large output parsed on the fly (e.g. `git log -L` patches) is never held in memory as a whole.
         bool captureStdout = true;
+        /// Optional bytes written to the child process's stdin (closed on EOF once sent).
+        /// Empty means stdin is attached to `/dev/null` / `NUL`.
+        std::string stdinBytes{};
     };
 
     struct GitProcessResult

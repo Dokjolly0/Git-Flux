@@ -1,7 +1,11 @@
 #include "core/modules/settings/bl/settings_service.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
+#include "core/shared/string_utils.hpp"
+
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <optional>
 #include <string>
@@ -161,6 +165,17 @@ namespace gf::settings::bl
         {
             settings.restoreLastSession = parseBool(*v, settings.restoreLastSession);
         }
+        if (const auto* v = find(values, keys::kAutoFetchScope))
+        {
+            settings.autoFetchScope = bo::parseAutoFetchScope(*v).value_or(settings.autoFetchScope);
+        }
+        if (const auto* v = find(values, keys::kAutoFetchIntervalMinutes))
+        {
+            if (const auto minutes = parseInt(*v))
+            {
+                settings.autoFetchIntervalMinutes = bo::clampAutoFetchIntervalMinutes(*minutes);
+            }
+        }
         if (const auto* v = find(values, keys::kTheme))
         {
             settings.theme = bo::parseTheme(*v).value_or(settings.theme);
@@ -168,6 +183,10 @@ namespace gf::settings::bl
         if (const auto* v = find(values, keys::kMultiSelectScope))
         {
             settings.multiSelectScope = bo::parseMultiSelectScope(*v).value_or(settings.multiSelectScope);
+        }
+        if (const auto* v = find(values, keys::kShowInlineCommitDescription))
+        {
+            settings.showInlineCommitDescription = parseBool(*v, settings.showInlineCommitDescription);
         }
         if (const auto* v = find(values, keys::kDiffMaxLines))
         {
@@ -210,6 +229,23 @@ namespace gf::settings::bl
         if (const auto* v = find(values, keys::kOnlineAvatarLookup))
         {
             settings.onlineAvatarLookup = parseBool(*v, settings.onlineAvatarLookup);
+        }
+        if (const auto* v = find(values, keys::kCustomAvatarPath))
+        {
+            settings.customAvatarPath = *v;
+        }
+        if (const auto* v = find(values, keys::kCustomAvatarEmails))
+        {
+            std::vector<std::string> lines;
+            std::string_view rest = *v;
+            while (!rest.empty())
+            {
+                const auto nl = rest.find('\n');
+                lines.emplace_back(rest.substr(0, nl));
+                if (nl == std::string_view::npos) break;
+                rest.remove_prefix(nl + 1);
+            }
+            settings.customAvatarEmails = normalizeAvatarEmails(lines);
         }
         if (const auto* v = find(values, keys::kDiffSidebarSide))
         {
@@ -328,6 +364,17 @@ namespace gf::settings::bl
         return put(keys::kRestoreLastSession, boolToString(enabled));
     }
 
+    std::expected<void, SettingsServiceError>
+    SettingsService::setAutoFetchScope(const bo::AutoFetchScope scope) const
+    {
+        return put(keys::kAutoFetchScope, bo::toCode(scope));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setAutoFetchIntervalMinutes(const int minutes) const
+    {
+        return put(keys::kAutoFetchIntervalMinutes, std::to_string(bo::clampAutoFetchIntervalMinutes(minutes)));
+    }
+
     std::expected<void, SettingsServiceError> SettingsService::setTheme(const bo::AppTheme theme) const
     {
         return put(keys::kTheme, bo::toCode(theme));
@@ -360,6 +407,12 @@ namespace gf::settings::bl
     SettingsService::setMultiSelectScope(const bo::MultiSelectScope mode) const
     {
         return put(keys::kMultiSelectScope, bo::toCode(mode));
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setShowInlineCommitDescription(const bool enabled) const
+    {
+        return put(keys::kShowInlineCommitDescription, boolToString(enabled));
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setDiffMaxLines(const int lines) const
@@ -421,6 +474,41 @@ namespace gf::settings::bl
     std::expected<void, SettingsServiceError> SettingsService::setOnlineAvatarLookup(const bool enabled) const
     {
         return put(keys::kOnlineAvatarLookup, boolToString(enabled));
+    }
+
+    std::expected<void, SettingsServiceError> SettingsService::setCustomAvatarPath(const std::string_view path) const
+    {
+        return put(keys::kCustomAvatarPath, path);
+    }
+
+    std::vector<std::string> SettingsService::normalizeAvatarEmails(const std::vector<std::string>& emails)
+    {
+        std::vector<std::string> result;
+        for (const auto& raw : emails)
+        {
+            std::string_view view = raw;
+            while (!view.empty() && std::isspace(static_cast<unsigned char>(view.front()))) view.remove_prefix(1);
+            while (!view.empty() && std::isspace(static_cast<unsigned char>(view.back()))) view.remove_suffix(1);
+            if (view.empty()) continue;
+            std::string email = core::toLowerAscii(view);
+            if (std::ranges::find(result, email) == result.end())
+            {
+                result.push_back(std::move(email));
+            }
+        }
+        return result;
+    }
+
+    std::expected<void, SettingsServiceError>
+    SettingsService::setCustomAvatarEmails(const std::vector<std::string>& emails) const
+    {
+        std::string joined;
+        for (const auto& email : normalizeAvatarEmails(emails))
+        {
+            if (!joined.empty()) joined += '\n';
+            joined += email;
+        }
+        return put(keys::kCustomAvatarEmails, joined);
     }
 
     std::expected<void, SettingsServiceError> SettingsService::setDiffSidebarOnRight(const bool onRight) const

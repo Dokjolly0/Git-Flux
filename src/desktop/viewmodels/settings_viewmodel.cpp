@@ -10,6 +10,14 @@
 
 #include <QVariantMap>
 #include <QUrl>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
+#include <QStandardPaths>
 
 #include <algorithm>
 #include <filesystem>
@@ -74,6 +82,11 @@ namespace gf::desktop
         return QString::fromStdString(m_settings.cloneDefaultParentFolder);
     }
 
+    QString SettingsViewModel::autoFetchScope() const
+    {
+        return fromCode(bo::toCode(m_settings.autoFetchScope));
+    }
+
     QString SettingsViewModel::theme() const
     {
         return fromCode(bo::toCode(m_settings.theme));
@@ -126,6 +139,24 @@ namespace gf::desktop
         emit restoreLastSessionChanged(enabled);
     }
 
+    void SettingsViewModel::setAutoFetchScope(const QString& scope)
+    {
+        const auto parsed = bo::parseAutoFetchScope(scope.trimmed().toLower().toStdString());
+        if (!parsed || *parsed == m_settings.autoFetchScope) return;
+        if (!report(m_service.setAutoFetchScope(*parsed))) return;
+        m_settings.autoFetchScope = *parsed;
+        emit autoFetchScopeChanged(autoFetchScope());
+    }
+
+    void SettingsViewModel::setAutoFetchIntervalMinutes(const int minutes)
+    {
+        const int clamped = bo::clampAutoFetchIntervalMinutes(minutes);
+        if (clamped == m_settings.autoFetchIntervalMinutes) return;
+        if (!report(m_service.setAutoFetchIntervalMinutes(clamped))) return;
+        m_settings.autoFetchIntervalMinutes = clamped;
+        emit autoFetchIntervalMinutesChanged(clamped);
+    }
+
     void SettingsViewModel::setTheme(const QString& themeId)
     {
         const auto parsed = bo::parseTheme(themeId.trimmed().toLower().toStdString());
@@ -142,6 +173,14 @@ namespace gf::desktop
         if (!report(m_service.setMultiSelectScope(*parsed))) return;
         m_settings.multiSelectScope = *parsed;
         emit multiSelectScopeChanged(multiSelectScope());
+    }
+
+    void SettingsViewModel::setShowInlineCommitDescription(const bool enabled)
+    {
+        if (enabled == m_settings.showInlineCommitDescription) return;
+        if (!report(m_service.setShowInlineCommitDescription(enabled))) return;
+        m_settings.showInlineCommitDescription = enabled;
+        emit showInlineCommitDescriptionChanged(enabled);
     }
 
     void SettingsViewModel::setDiffMaxLines(const int lines)
@@ -209,6 +248,96 @@ namespace gf::desktop
         if (!report(m_service.setOnlineAvatarLookup(enabled))) return;
         m_settings.onlineAvatarLookup = enabled;
         emit onlineAvatarLookupChanged(enabled);
+    }
+
+    QString SettingsViewModel::customAvatarUrl() const
+    {
+        const QString path = QString::fromStdString(m_settings.customAvatarPath);
+        return path.isEmpty() || !QFileInfo::exists(path) ? QString() : QUrl::fromLocalFile(path).toString();
+    }
+
+    QStringList SettingsViewModel::customAvatarEmails() const
+    {
+        QStringList list;
+        for (const auto& email : m_settings.customAvatarEmails) list.append(QString::fromStdString(email));
+        return list;
+    }
+
+    void SettingsViewModel::setCustomAvatarEmails(const QStringList& emails)
+    {
+        std::vector<std::string> values;
+        for (const QString& email : emails) values.push_back(email.toStdString());
+        values = gf::settings::bl::SettingsService::normalizeAvatarEmails(values);
+        if (values == m_settings.customAvatarEmails) return;
+        if (!report(m_service.setCustomAvatarEmails(values))) return;
+        m_settings.customAvatarEmails = std::move(values);
+        emit customAvatarChanged();
+    }
+
+    void SettingsViewModel::setLastError(const QString& message)
+    {
+        if (message == m_lastError) return;
+        m_lastError = message;
+        emit lastErrorChanged(m_lastError);
+    }
+
+    bool SettingsViewModel::setCustomAvatarImage(const QString& localPath)
+    {
+        QImageReader reader(localPath);
+        reader.setAutoTransform(true);
+        const QImage source = reader.read();
+        if (source.isNull())
+        {
+            setLastError(QCoreApplication::translate("SettingsViewModel", "The file is not an image that can be read: %1")
+                             .arg(localPath));
+            return false;
+        }
+
+        // Centered square, 128 px: what the avatar badges show (64 px at 2x)
+        const int side = std::min(source.width(), source.height());
+        const QImage square = source.copy((source.width() - side) / 2, (source.height() - side) / 2, side, side)
+                                  .scaled(128, 128, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+
+        const QString dir = m_avatarStorageDir.isEmpty()
+                                ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                                    QStringLiteral("/avatars")
+                                : m_avatarStorageDir;
+        // A new name each time: the views cache images by URL
+        const QString target = QDir(dir).filePath(
+            QStringLiteral("custom-%1.png").arg(QDateTime::currentMSecsSinceEpoch()));
+        if (!QDir().mkpath(dir) || !square.save(target, "PNG"))
+        {
+            setLastError(QCoreApplication::translate("SettingsViewModel", "Cannot save the avatar image in %1").arg(dir));
+            return false;
+        }
+
+        const QString previous = QString::fromStdString(m_settings.customAvatarPath);
+        if (!report(m_service.setCustomAvatarPath(target.toStdString())))
+        {
+            QFile::remove(target);
+            return false;
+        }
+        m_settings.customAvatarPath = target.toStdString();
+        if (!previous.isEmpty() && QFileInfo(previous).absolutePath() == QFileInfo(target).absolutePath())
+        {
+            QFile::remove(previous);
+        }
+        emit customAvatarChanged();
+        return true;
+    }
+
+    void SettingsViewModel::clearCustomAvatarImage()
+    {
+        const QString previous = QString::fromStdString(m_settings.customAvatarPath);
+        if (previous.isEmpty()) return;
+        if (!report(m_service.setCustomAvatarPath({}))) return;
+        m_settings.customAvatarPath.clear();
+        // Only files this view model stored (custom-*.png) are deleted
+        if (QFileInfo(previous).fileName().startsWith(QLatin1String("custom-")))
+        {
+            QFile::remove(previous);
+        }
+        emit customAvatarChanged();
     }
 
     template <typename Change>

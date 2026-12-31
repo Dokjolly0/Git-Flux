@@ -508,4 +508,45 @@ namespace gf::desktop::viewmodels
         }
         return {};
     }
+
+    std::function<GitProfilesViewModel::HttpsCredentialLoader(const std::string& remoteUrl)>
+    GitProfilesViewModel::httpsCredentialResolverSnapshot() const
+    {
+        struct HostEntry
+        {
+            std::string host;
+            std::string sshHostAlias;
+            HttpsCredentialLoader loader;
+        };
+
+        std::vector<HostEntry> entries;
+        entries.reserve(m_profiles.size());
+        for (const auto& p : m_profiles)
+        {
+            if (p.host.empty()) continue;
+            auto loader = httpsCredentialLoader(QStringLiteral("https://%1").arg(QString::fromStdString(p.host)));
+            if (!loader) continue;
+            entries.push_back(HostEntry{
+                .host = p.host,
+                .sshHostAlias = p.sshHostAlias,
+                .loader = std::move(loader),
+            });
+        }
+
+        return [entries = std::move(entries)](const std::string& remoteUrl) -> HttpsCredentialLoader
+        {
+            if (!gf::git::bl::isHttpRemoteUrl(remoteUrl)) return {};
+            const auto host = core::git::bl::extractRemoteHost(remoteUrl);
+            if (host.empty()) return {};
+            for (const auto& entry : entries)
+            {
+                if (detail::equalsIgnoreCase(entry.host, host) ||
+                    (!entry.sshHostAlias.empty() && detail::equalsIgnoreCase(entry.sshHostAlias, host)))
+                {
+                    return entry.loader;
+                }
+            }
+            return {};
+        };
+    }
 } // namespace gf::desktop::viewmodels

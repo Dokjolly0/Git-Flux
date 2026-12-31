@@ -61,6 +61,7 @@ add_library(gf_application STATIC
         src/core/modules/git/bl/unified_diff_parser.cpp
         src/core/modules/git/bl/git_working_tree_service.cpp
         src/core/modules/git/bl/git_staging_service.cpp
+        src/core/modules/git/bl/patch_builder.cpp
         src/core/modules/git/bl/git_diff_service.cpp
         src/core/modules/git/bl/git_branch_service.cpp
         src/core/modules/git/bl/commit_log_parser.cpp
@@ -396,6 +397,9 @@ if (GF_BUILD_DESKTOP)
             src/desktop/services/diff_image_provider.cpp
             src/desktop/services/diff_file_inspector.cpp
             src/desktop/services/author_avatar_helper.cpp
+            src/desktop/services/remote_avatar_source.cpp
+            src/desktop/services/account_avatar_service.cpp
+            src/desktop/services/auto_fetch_service.cpp
             src/desktop/services/legacy_settings_importer.cpp
             src/desktop/i18n/language_manager.cpp
             src/desktop/i18n/core_message_catalog.cpp
@@ -490,6 +494,7 @@ if (GF_BUILD_DESKTOP)
             src/desktop/ui/qml/views/DiffHScrollBar.qml
             src/desktop/ui/qml/views/DiffHunkExpandActions.qml
             src/desktop/ui/qml/views/DiffHunkExplainButton.qml
+            src/desktop/ui/qml/views/DiffHunkStageActions.qml
             src/desktop/ui/qml/views/DiffSelectableRow.qml
             src/desktop/ui/qml/views/DiffListSelectionMouseArea.qml
             src/desktop/ui/qml/views/DiffToolbar.qml
@@ -964,6 +969,7 @@ if (GF_BUILD_TESTING)
         add_executable(gf_viewmodels_tests
                 tests/unit/list_models_unit_tests.cpp
                 tests/unit/branch_commit_history_models_unit_tests.cpp
+                tests/unit/remote_avatar_source_unit_tests.cpp
                 tests/unit/home_hub_viewmodel_unit_tests.cpp
                 tests/unit/quick_open_viewmodel_unit_tests.cpp
                 tests/unit/working_tree_commit_box_unit_tests.cpp
@@ -984,6 +990,7 @@ if (GF_BUILD_TESTING)
                 tests/unit/stash_manager_viewmodel_unit_tests.cpp
                 tests/unit/conflict_resolver_viewmodel_unit_tests.cpp
                 tests/unit/batch_operations_viewmodel_unit_tests.cpp
+                tests/unit/auto_fetch_service_unit_tests.cpp
                 tests/unit/diff_viewmodel_unit_tests.cpp
                 tests/unit/diff_preview_unit_tests.cpp
                 tests/unit/git_profiles_viewmodel_unit_tests.cpp

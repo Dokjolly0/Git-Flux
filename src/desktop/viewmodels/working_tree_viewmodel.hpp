@@ -76,6 +76,12 @@ namespace gf::desktop
         Q_INVOKABLE bool unstageAll(const QString& repoPath);
         Q_INVOKABLE bool discardFile(const QString& repoPath, const QString& filePath);
         Q_INVOKABLE bool discardAll(const QString& repoPath);
+        Q_INVOKABLE bool stageLines(const QString& repoPath, const QString& filePath, const QString& scope,
+                                    const QVariantList& oldLines, const QVariantList& newLines);
+        Q_INVOKABLE bool unstageLines(const QString& repoPath, const QString& filePath,
+                                      const QVariantList& oldLines, const QVariantList& newLines);
+        Q_INVOKABLE bool discardLines(const QString& repoPath, const QString& filePath, const QString& scope,
+                                      const QVariantList& oldLines, const QVariantList& newLines);
 
         /// Test helper: processes events until no refresh or operation is pending.
         bool waitForIdle(int timeoutMs = 10000);

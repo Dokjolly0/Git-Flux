@@ -547,6 +547,52 @@ TEST_CASE("Settings Commits page selects the multi-commit selection scope", "[un
     CHECK_FALSE(fx.bootstrap.workspaceSessionViewModel().branchManager()->allowCrossBranchMultiSelect());
 }
 
+TEST_CASE("Settings Commits page toggles inline commit description", "[unit][settings][qml][commits]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 800);
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    page->setHeight(760);
+
+    auto* check = findItemByObjectName(page, QStringLiteral("showInlineCommitDescriptionCheck"));
+    REQUIRE(check != nullptr);
+    CHECK_FALSE(check->property("checked").toBool());
+    CHECK_FALSE(fx.vm().showInlineCommitDescription());
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK(fx.vm().showInlineCommitDescription());
+    CHECK(fx.bootstrap.settingsService().loadAll()->showInlineCommitDescription);
+
+    SettingsUiFixture::click(fx.window, check);
+    CHECK_FALSE(fx.vm().showInlineCommitDescription());
+    CHECK_FALSE(fx.bootstrap.settingsService().loadAll()->showInlineCommitDescription);
+}
+
+TEST_CASE("Settings Commits page edits the custom avatar e-mail addresses", "[unit][settings][qml][avatar]")
+{
+    SettingsUiFixture fx;
+    fx.window.resize(760, 1400);
+    auto* page = fx.createPage("SettingsCommitsPage.qml");
+    page->setHeight(1350);
+
+    auto* field = findItemByObjectName(page, QStringLiteral("customAvatarEmailsField"));
+    auto* remove = findItemByObjectName(page, QStringLiteral("customAvatarRemoveButton"));
+    REQUIRE(field != nullptr);
+    REQUIRE(remove != nullptr);
+    REQUIRE(findItemByObjectName(page, QStringLiteral("customAvatarChooseButton")) != nullptr);
+    CHECK_FALSE(remove->isVisible()); // no image chosen yet
+
+    // The setting shows in the field
+    fx.vm().setCustomAvatarEmails({QStringLiteral("me@example.com"), QStringLiteral("*@company.com")});
+    CHECK(field->property("text").toString() == QStringLiteral("me@example.com, *@company.com"));
+
+    // Commas, semicolons and spaces all separate the addresses
+    field->setProperty("text", QStringLiteral("Me@Work.com; *[bot]*  other@example.com,"));
+    QMetaObject::invokeMethod(field, "editingFinished");
+    CHECK(fx.vm().customAvatarEmails() == QStringList{QStringLiteral("me@work.com"), QStringLiteral("*[bot]*"),
+                                                      QStringLiteral("other@example.com")});
+}
+
 TEST_CASE("Settings Commits page sets the diff defaults used by every diff viewer", "[unit][settings][qml]")
 {
     SettingsUiFixture fx;
@@ -1236,7 +1282,9 @@ TEST_CASE("SettingsModal shows the AI area only while AI is enabled", "[unit][se
 TEST_CASE("Settings General page turns the AI features on and off", "[unit][settings][qml][ai]")
 {
     SettingsUiFixture fx;
+    fx.window.resize(760, 800);
     auto* page = fx.createPage("SettingsGeneralPage.qml");
+    page->setHeight(760);
     auto* check = findItemByObjectName(page, QStringLiteral("aiEnabledCheck"));
     REQUIRE(check != nullptr);
     CHECK_FALSE(check->property("checked").toBool());
@@ -1558,4 +1606,73 @@ TEST_CASE("Settings AI page shows the local engine and takes a custom worker", "
     CHECK(modelStatus->property("text").toString().startsWith(QStringLiteral("Model: not installed. Qwen3 4B")));
     SettingsUiFixture::click(fx.window, model(small));
     CHECK(fx.bootstrap.settingsService().loadAll()->aiLocal.modelId.empty());
+}
+
+TEST_CASE("Settings General page configures auto-fetch scope, presets and custom interval",
+          "[unit][settings][qml][autofetch]")
+{
+    SettingsUiFixture fx;
+    auto* page = fx.createPage("SettingsGeneralPage.qml");
+    fx.window.resize(760, 1400);
+    page->setHeight(1350);
+
+    auto* scopeControl = gf::tests::findItemByName(page, QStringLiteral("autoFetchScopeControl"));
+    auto* intervalControl = gf::tests::findItemByName(page, QStringLiteral("autoFetchIntervalControl"));
+    auto* customField = gf::tests::findItemByName(page, QStringLiteral("autoFetchCustomIntervalField"));
+    auto* applyButton = gf::tests::findItemByName(page, QStringLiteral("autoFetchCustomIntervalApplyButton"));
+    REQUIRE(scopeControl != nullptr);
+    REQUIRE(intervalControl != nullptr);
+    REQUIRE(customField != nullptr);
+    REQUIRE(applyButton != nullptr);
+
+    // Default: off -> interval controls are hidden
+    CHECK(fx.vm().autoFetchScope() == QStringLiteral("off"));
+    CHECK_FALSE(intervalControl->isVisible());
+
+    // Select "Active repository"
+    auto* activeRepoBtn = findItemByText(scopeControl, QStringLiteral("Active repository"));
+    REQUIRE(activeRepoBtn != nullptr);
+    SettingsUiFixture::click(fx.window, activeRepoBtn);
+    CHECK(fx.vm().autoFetchScope() == QStringLiteral("active_repository"));
+    CHECK(intervalControl->isVisible());
+    CHECK_FALSE(customField->isVisible());
+
+    // Select a preset ("15 min")
+    auto* preset15 = findItemByText(intervalControl, QStringLiteral("15 min"));
+    REQUIRE(preset15 != nullptr);
+    SettingsUiFixture::click(fx.window, preset15);
+    CHECK(fx.vm().autoFetchIntervalMinutes() == 15);
+    CHECK(fx.bootstrap.settingsService().loadAll()->autoFetchIntervalMinutes == 15);
+
+    // Select "Custom" and enter a custom interval (23 minutes)
+    auto* customBtn = findItemByText(intervalControl, QStringLiteral("Custom"));
+    REQUIRE(customBtn != nullptr);
+    SettingsUiFixture::click(fx.window, customBtn);
+    CHECK(customField->isVisible());
+
+    customField->setProperty("text", QStringLiteral("23"));
+    SettingsUiFixture::click(fx.window, applyButton);
+    CHECK(fx.vm().autoFetchIntervalMinutes() == 23);
+    CHECK(fx.bootstrap.settingsService().loadAll()->autoFetchIntervalMinutes == 23);
+    CHECK(intervalControl->property("currentValue").toString() == QStringLiteral("custom"));
+    CHECK(customField->isVisible());
+
+    // Out-of-range custom value is clamped to 1440
+    customField->setProperty("text", QStringLiteral("9999"));
+    SettingsUiFixture::click(fx.window, applyButton);
+    CHECK(fx.vm().autoFetchIntervalMinutes() == 1440);
+    CHECK(customField->property("text").toString() == QStringLiteral("1440"));
+
+    // Select "All managed", then turn "Off" again
+    auto* allManagedBtn = findItemByText(scopeControl, QStringLiteral("All managed"));
+    REQUIRE(allManagedBtn != nullptr);
+    SettingsUiFixture::click(fx.window, allManagedBtn);
+    CHECK(fx.vm().autoFetchScope() == QStringLiteral("all_managed"));
+    CHECK(fx.bootstrap.settingsService().loadAll()->autoFetchScope == gf::settings::bo::AutoFetchScope::AllManaged);
+
+    auto* offBtn = findItemByText(scopeControl, QStringLiteral("Off"));
+    REQUIRE(offBtn != nullptr);
+    SettingsUiFixture::click(fx.window, offBtn);
+    CHECK(fx.vm().autoFetchScope() == QStringLiteral("off"));
+    CHECK_FALSE(intervalControl->isVisible());
 }

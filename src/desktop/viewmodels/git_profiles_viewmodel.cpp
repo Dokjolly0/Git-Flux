@@ -794,4 +794,68 @@ namespace gf::desktop::viewmodels
             selectProfile(QStringLiteral("url"));
         }
     }
+
+    void GitProfilesViewModel::attachTokenRequest(services::RemoteAvatarSource& source,
+                                                  const core::git::bo::GitProviderProfile& profile)
+    {
+        const auto secret = profile.hasToken ? profile.tokenSecret : core::git::bo::EncryptedSecret{};
+        const auto providerType = profile.providerType;
+        if (secret.empty() && !detail::environmentToken(providerType))
+        {
+            return;
+        }
+        source.tokenStamp = profile.updatedAtMs;
+        source.requestToken = [this, secret, providerType](std::function<void(const QString&)> done)
+        {
+            auto& vault = m_vault;
+            runCrypto(
+                [&vault, secret, providerType]()
+                {
+                    if (!secret.empty())
+                    {
+                        if (auto plain = vault.decrypt(secret); plain && !plain->empty())
+                        {
+                            return QString::fromStdString(*plain);
+                        }
+                    }
+                    if (const auto envTok = detail::environmentToken(providerType))
+                    {
+                        return QString::fromStdString(*envTok);
+                    }
+                    return QString();
+                },
+                [done = std::move(done)](QString token) { done(token); });
+        };
+    }
+
+    services::RemoteAvatarSource GitProfilesViewModel::avatarSourceFor(const QString& remoteUrl)
+    {
+        const auto host = QString::fromStdString(core::git::bl::extractRemoteHost(remoteUrl.trimmed().toStdString()));
+        // The remote may name the server through an SSH alias or the provider's SSH host (ssh.bitbucket.org)
+        const auto* profile = host.isEmpty() ? nullptr : findProfileByHost(host);
+        if (!profile && !host.isEmpty())
+        {
+            const QString canonical = services::canonicalProviderHost(host);
+            if (canonical != host) profile = findProfileByHost(canonical);
+        }
+        auto source = services::avatarSourceForRemote(remoteUrl, profile);
+        if (source.isValid() && profile)
+        {
+            attachTokenRequest(source, *profile);
+        }
+        return source;
+    }
+
+    std::vector<services::RemoteAvatarSource> GitProfilesViewModel::accountAvatarSources()
+    {
+        std::vector<services::RemoteAvatarSource> sources;
+        for (const auto& profile : m_profiles)
+        {
+            auto source = services::avatarSourceForProfile(profile);
+            if (source.provider == services::AvatarProvider::None) continue;
+            attachTokenRequest(source, profile);
+            if (source.requestToken) sources.push_back(std::move(source));
+        }
+        return sources;
+    }
 } // namespace gf::desktop::viewmodels

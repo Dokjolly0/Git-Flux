@@ -1,5 +1,6 @@
 #include "desktop/viewmodels/branch_manager_internal.hpp"
 #include "desktop/i18n/core_message_translator.hpp"
+#include "desktop/services/qt_path.hpp"
 
 #include "core/modules/git/bl/git_remote_merge_service.hpp"
 
@@ -119,6 +120,30 @@ namespace gf::desktop
         return m_httpsCredentialResolver(QString::fromStdString(url));
     }
 
+    void BranchManagerViewModel::refreshAvatarSource()
+    {
+        QString url;
+        if (!m_remotes.empty())
+        {
+            const auto name = resolveRemoteName(QString(), QString()).toStdString();
+            const auto it = std::ranges::find_if(m_remotes, [&](const git::bo::GitRemote& r) { return r.name == name; });
+            const auto& remote = it != m_remotes.end() ? *it : m_remotes.front();
+            url = QString::fromStdString(remote.fetchUrl.empty() ? remote.pushUrl : remote.fetchUrl);
+        }
+        if (url == m_avatarRemoteUrl && !url.isEmpty())
+        {
+            return;
+        }
+        m_avatarRemoteUrl = url;
+        if (url.isEmpty())
+        {
+            m_commitHistoryModel.setAvatarSource({});
+            return;
+        }
+        m_commitHistoryModel.setAvatarSource(m_avatarSourceResolver ? m_avatarSourceResolver(url)
+                                                                    : services::avatarSourceForRemote(url, nullptr));
+    }
+
     QString BranchManagerViewModel::resolveRemoteName(const QString& requestedRemote, const QString& branchName) const
     {
         if (!requestedRemote.isEmpty())
@@ -194,7 +219,7 @@ namespace gf::desktop
         const int operationId = runOperation(
             allRemotes ? QCoreApplication::translate("BranchManagerViewModel", "Fetching from all remotes...") : QCoreApplication::translate("BranchManagerViewModel", "Fetching from %1...").arg(remoteName),
             [&service, repoPath, opts]() { return service.fetchRemote(repoPath, opts); },
-            [this, remoteName, allRemotes](int id, bool sameRepo, auto res)
+            [this, repoPath, remoteName, allRemotes](int id, bool sameRepo, auto res)
             {
                 endRemoteOperation(id);
                 if (!res)
@@ -202,6 +227,7 @@ namespace gf::desktop
                     completeOperation(id, false, formatRemoteError(res.error().message));
                     return;
                 }
+                emit remoteSynced(pathToQString(repoPath));
                 if (sameRepo)
                 {
                     refresh();
@@ -246,7 +272,7 @@ namespace gf::desktop
                 QCoreApplication::translate("BranchManagerViewModel", "Pulling '%1' from %2...")
                     .arg(targetBranch, resolvedRemote),
                 [&service, repoPath, opts]() { return service.fetchRemote(repoPath, opts); },
-                [this, targetBranch, resolvedRemote](int id, bool sameRepo, auto res)
+                [this, repoPath, targetBranch, resolvedRemote](int id, bool sameRepo, auto res)
                 {
                     endRemoteOperation(id);
                     if (!res)
@@ -254,6 +280,7 @@ namespace gf::desktop
                         completeOperation(id, false, formatRemoteError(res.error().message));
                         return;
                     }
+                    emit remoteSynced(pathToQString(repoPath));
                     if (sameRepo)
                     {
                         refresh();
@@ -281,7 +308,7 @@ namespace gf::desktop
         const int operationId = runOperation(
             QCoreApplication::translate("BranchManagerViewModel", "Pulling from %1%2...").arg(resolvedRemote, stratLabel),
             [&service, repoPath, opts]() { return service.pullRemote(repoPath, opts); },
-            [this, resolvedRemote, stratLabel](int id, bool sameRepo, auto res)
+            [this, repoPath, resolvedRemote, stratLabel](int id, bool sameRepo, auto res)
             {
                 endRemoteOperation(id);
                 if (!res)
@@ -289,6 +316,7 @@ namespace gf::desktop
                     completeOperation(id, false, formatRemoteError(res.error().message));
                     return;
                 }
+                emit remoteSynced(pathToQString(repoPath));
                 if (sameRepo)
                 {
                     m_followHeadPending = true;

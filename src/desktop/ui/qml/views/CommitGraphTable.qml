@@ -15,6 +15,9 @@ ColumnLayout {
     property string draggingBranchName: ""
     property string hoveredTargetBranch: ""
     property Item coordinateHost: graphCol
+    property bool showInlineCommitDescription: (typeof settingsVm !== "undefined" && settingsVm)
+        ? settingsVm.showInlineCommitDescription
+        : false
 
     readonly property int commitCount: commitTableListView.count
     readonly property int currentCommitIndex: commitTableListView.currentIndex
@@ -324,6 +327,7 @@ ColumnLayout {
                 effGraphWidth: graphCol.effGraphWidth
                 effAuthorWidth: graphCol.effAuthorWidth
                 effDateWidth: graphCol.effDateWidth
+                showInlineCommitDescription: graphCol.showInlineCommitDescription
 
                 onFocusListRequested: commitTableListView.forceActiveFocus()
                 onHandleCommitRowClickRequested: function (rowIdx, mods) { graphCol.handleCommitRowClickRequested(rowIdx, mods); }

@@ -1279,7 +1279,7 @@
         <translation>Autenticazione SSH fallita. Verifica che la chiave SSH sia caricata nell&apos;agente (ssh-add) e configurata su GitHub/GitLab. Dettagli: %1</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+115"/>
         <source>Fetching from all remotes...</source>
         <translation>Fetch da tutti i remote...</translation>
     </message>
@@ -1530,7 +1530,7 @@
         <translation>&apos;%1&apos; aggiornato a &apos;%2&apos; (fast-forward)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+491"/>
+        <location filename="../viewmodels/branch_manager_viewmodel.cpp" line="+498"/>
         <source>Checking out %1...</source>
         <translation>Checkout di %1 in corso...</translation>
     </message>
@@ -2971,24 +2971,24 @@ Autore: %1</translation>
 <context>
     <name>CommitHistoryListModel</name>
     <message>
-        <location filename="../viewmodels/commit_history_list_model.cpp" line="+148"/>
+        <location filename="../viewmodels/commit_history_list_model.cpp" line="+147"/>
         <source>local changes</source>
         <translation>modifiche locali</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+147"/>
+        <location line="+146"/>
         <source>modified file</source>
         <translation>file modificato</translation>
     </message>
     <message>
-        <location line="-146"/>
-        <location line="+147"/>
+        <location line="-145"/>
+        <location line="+146"/>
         <source>modified files</source>
         <translation>file modificati</translation>
     </message>
     <message>
-        <location line="-145"/>
+        <location line="-144"/>
         <location line="+3"/>
         <source>Local changes</source>
         <translation>Modifiche locali</translation>
@@ -6079,6 +6079,24 @@ Autore: %1</translation>
     </message>
 </context>
 <context>
+    <name>DiffHunkStageActions</name>
+    <message>
+        <location filename="../ui/qml/views/DiffHunkStageActions.qml" line="+34"/>
+        <source>Stage hunk</source>
+        <translation>Prepara blocco</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Discard hunk</source>
+        <translation>Scarta blocco</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Unstage hunk</source>
+        <translation>Rimuovi blocco dallo staging</translation>
+    </message>
+</context>
+<context>
     <name>DiffOverviewScrollBar</name>
     <message>
         <location filename="../ui/qml/views/DiffOverviewScrollBar.qml" line="+166"/>
@@ -6268,7 +6286,52 @@ Autore: %1</translation>
 <context>
     <name>DiffViewerPanel</name>
     <message>
-        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+359"/>
+        <location filename="../ui/qml/views/DiffViewerPanel.qml" line="+451"/>
+        <source>Stage selected line</source>
+        <translation>Prepara riga selezionata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stage selected lines (%1)</source>
+        <translation>Prepara righe selezionate (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Stage line</source>
+        <translation>Prepara riga</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Unstage selected line</source>
+        <translation>Rimuovi riga selezionata dallo staging</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unstage selected lines (%1)</source>
+        <translation>Rimuovi righe selezionate dallo staging (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unstage line</source>
+        <translation>Rimuovi riga dallo staging</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Discard selected line</source>
+        <translation>Scarta riga selezionata</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard selected lines (%1)</source>
+        <translation>Scarta righe selezionate (%1)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard line</source>
+        <translation>Scarta riga</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Copy selection</source>
         <translation>Copia selezione</translation>
     </message>
@@ -6293,7 +6356,67 @@ Autore: %1</translation>
         <translation>Deseleziona</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+12"/>
+        <source>Discard hunk?</source>
+        <translation>Scartare il blocco?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard line?</source>
+        <translation>Scartare la riga?</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Discard selected lines?</source>
+        <translation>Scartare le righe selezionate?</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Discard 1 changed line in %1? This cannot be undone.</source>
+        <translation>Scartare 1 riga modificata in %1? L&apos;operazione non può essere annullata.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Discard %1 changed lines in %2? This cannot be undone.</source>
+        <translation>Scartare %1 righe modificate in %2? L&apos;operazione non può essere annullata.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <location line="+61"/>
+        <source>1 changed line selected</source>
+        <translation>1 riga modificata selezionata</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 changed lines selected</source>
+        <translation>%1 righe modificate selezionate</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Stage selected lines</source>
+        <translation>Prepara righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Discard selected lines</source>
+        <translation>Scarta righe selezionate</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Unstage selected lines</source>
+        <translation>Rimuovi righe selezionate dallo staging</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Clear selection</source>
+        <translation>Annulla selezione</translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Loading diff...</source>
         <translation>Caricamento del diff...</translation>
     </message>
@@ -11182,7 +11305,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>SettingsCommitsPage</name>
     <message>
-        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+18"/>
+        <location filename="../ui/qml/views/SettingsCommitsPage.qml" line="+20"/>
         <source>view mode</source>
         <translation>modalità di visualizzazione</translation>
     </message>
@@ -11220,6 +11343,18 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+50"/>
         <source>Multi-commit selection</source>
         <translation>Selezione di più commit</translation>
+    </message>
+    <message>
+        <source>Commit list</source>
+        <translation>Elenco commit</translation>
+    </message>
+    <message>
+        <source>Inline commit description</source>
+        <translation>Descrizione del commit in linea</translation>
+    </message>
+    <message>
+        <source>Displays the commit description inline in the remaining space between the commit title and the author column.</source>
+        <translation>Mostra la descrizione del commit in linea nello spazio libero tra il titolo del commit e la colonna dell&apos;autore.</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -11405,13 +11540,58 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
     <message>
         <location line="+12"/>
-        <source>Author avatars from GitHub</source>
-        <translation>Avatar degli autori da GitHub</translation>
+        <source>Author avatars from the remote server</source>
+        <translation>Avatar degli autori dal server remoto</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Looks up the GitHub avatar of commit authors by sending their e-mail address to api.github.com. When off, authors show their initials.</source>
-        <translation>Cerca l&apos;avatar GitHub degli autori dei commit inviando il loro indirizzo e-mail ad api.github.com. Se disattivato, gli autori mostrano le iniziali.</translation>
+        <source>Looks up the avatar of commit authors on the server of the repository&apos;s remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket), using the token saved for it, and the avatar of your own accounts in the saved profiles. Authors without an avatar show their initials.</source>
+        <translation>Cerca l&apos;avatar degli autori dei commit sul server del remote del repository (GitHub, GitLab, Gitea/Forgejo, Bitbucket), usando il token salvato per quel server, e l&apos;avatar dei tuoi account nei profili salvati. Gli autori senza avatar mostrano le iniziali.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Custom avatar</source>
+        <translation>Avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Image shown for the commits of the e-mail addresses below, even with online avatars off.</source>
+        <translation>Immagine mostrata per i commit degli indirizzi e-mail qui sotto, anche con gli avatar online disattivati.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Choose image...</source>
+        <translation>Scegli immagine...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Custom avatar e-mail addresses</source>
+        <translation>Indirizzi e-mail dell&apos;avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Addresses whose commits show the custom avatar, separated by commas. &apos;*&apos; matches any text, e.g. *@company.com.</source>
+        <translation>Indirizzi i cui commit mostrano l&apos;avatar personalizzato, separati da virgole. &apos;*&apos; corrisponde a qualsiasi testo, ad es. *@azienda.it.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>me@example.com, *@company.com</source>
+        <translation>io@example.com, *@azienda.it</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Select the custom avatar image</source>
+        <translation>Seleziona l&apos;immagine dell&apos;avatar personalizzato</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</source>
+        <translation>Immagini (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
     </message>
 </context>
 <context>
@@ -11804,6 +11984,74 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <location line="+15"/>
         <source>Browse...</source>
         <translation>Sfoglia...</translation>
+    </message>
+    <message>
+        <source>Automatic background fetch</source>
+        <translation>Fetch automatico in background</translation>
+    </message>
+    <message>
+        <source>Periodically runs a silent fetch in the background to keep remote branches and ahead/behind indicators up to date.</source>
+        <translation>Esegue periodicamente un fetch silenzioso in background per mantenere aggiornati i branch remoti e gli indicatori avanti/indietro.</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Disattivato</translation>
+    </message>
+    <message>
+        <source>Active repository</source>
+        <translation>Repository attivo</translation>
+    </message>
+    <message>
+        <source>Open tabs</source>
+        <translation>Schede aperte</translation>
+    </message>
+    <message>
+        <source>All managed</source>
+        <translation>Tutti i gestiti</translation>
+    </message>
+    <message>
+        <source>Auto-fetch interval</source>
+        <translation>Intervallo di auto-fetch</translation>
+    </message>
+    <message>
+        <source>How often each repository is fetched in the background. Busy repositories are skipped until the next check.</source>
+        <translation>Con quale frequenza ogni repository viene aggiornato in background. I repository occupati vengono saltati fino al controllo successivo.</translation>
+    </message>
+    <message>
+        <source>1 min</source>
+        <translation>1 min</translation>
+    </message>
+    <message>
+        <source>5 min</source>
+        <translation>5 min</translation>
+    </message>
+    <message>
+        <source>10 min</source>
+        <translation>10 min</translation>
+    </message>
+    <message>
+        <source>15 min</source>
+        <translation>15 min</translation>
+    </message>
+    <message>
+        <source>30 min</source>
+        <translation>30 min</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personalizzato</translation>
+    </message>
+    <message>
+        <source>Custom interval (minutes)</source>
+        <translation>Intervallo personalizzato (minuti)</translation>
+    </message>
+    <message>
+        <source>Allowed range: 1 – 1,440 minutes (24 hours).</source>
+        <translation>Intervallo consentito: 1 – 1.440 minuti (24 ore).</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -12684,6 +12932,19 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
     </message>
 </context>
 <context>
+    <name>SettingsViewModel</name>
+    <message>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+260"/>
+        <source>The file is not an image that can be read: %1</source>
+        <translation>Il file non è un&apos;immagine leggibile: %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Cannot save the avatar image in %1</source>
+        <translation>Impossibile salvare l&apos;immagine dell&apos;avatar in %1</translation>
+    </message>
+</context>
+<context>
     <name>ShortcutCheatSheet</name>
     <message>
         <location filename="../ui/qml/views/ShortcutCheatSheet.qml" line="+47"/>
@@ -12976,7 +13237,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
 <context>
     <name>TerminalOutputListModel</name>
     <message>
-        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+376"/>
+        <location filename="../viewmodels/terminal_output_list_model.cpp" line="+373"/>
         <source>… Output limited to %1 lines in the pager (use filters such as -n to narrow it down).</source>
         <translation>… Output limitato a %1 righe nel pager (usa filtri come -n per restringere).</translation>
     </message>
@@ -13050,7 +13311,7 @@ Nessuna directory &apos;.git&apos; trovata.</translation>
         <translation>GitFlux CLI • Root: %1  (digita `git ` per l&apos;autocompletamento di tutti i comandi)</translation>
     </message>
     <message>
-        <location filename="../viewmodels/terminal_session_execution.cpp" line="+136"/>
+        <location filename="../viewmodels/terminal_session_execution.cpp" line="+151"/>
         <source>cd: directory not found: %1</source>
         <translation>cd: directory non trovata: %1</translation>
     </message>
@@ -14497,7 +14758,7 @@ Vuoi terminarlo e chiudere la scheda?</translation>
 <context>
     <name>gf::desktop::SettingsViewModel</name>
     <message>
-        <location filename="../viewmodels/settings_viewmodel.cpp" line="+455"/>
+        <location filename="../viewmodels/settings_viewmodel.cpp" line="+274"/>
         <source>OpenAI compatible</source>
         <translation>Compatibile OpenAI</translation>
     </message>

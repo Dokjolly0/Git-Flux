@@ -3,6 +3,7 @@
 #include "core/modules/settings/bo/app_language.hpp"
 #include "core/modules/settings/bo/app_settings.hpp"
 #include "core/modules/settings/bo/app_theme.hpp"
+#include "core/modules/settings/bo/auto_fetch_scope.hpp"
 #include "core/modules/settings/bo/multi_select_scope.hpp"
 #include "core/modules/settings/bo/setting_key.hpp"
 
@@ -64,8 +65,33 @@ TEST_CASE("AppSettings defaults are sensible", "[unit][settings][defaults]")
     REQUIRE(settings.showGroups);
     REQUIRE(settings.showWorkspaces);
     REQUIRE(settings.multiSelectScope == MultiSelectScope::SingleBranch);
+    REQUIRE_FALSE(settings.showInlineCommitDescription);
     REQUIRE(settings.theme == AppTheme::Dark);
+    REQUIRE(settings.autoFetchScope == AutoFetchScope::Off);
+    REQUIRE(settings.autoFetchIntervalMinutes == kDefaultAutoFetchIntervalMinutes);
     REQUIRE(settings.hasVisibleHomeColumn());
+}
+
+TEST_CASE("AutoFetchScope codes round-trip and interval clamping works", "[unit][settings][autofetch]")
+{
+    for (const auto scope : {AutoFetchScope::Off, AutoFetchScope::ActiveRepository,
+                             AutoFetchScope::OpenTabs, AutoFetchScope::AllManaged})
+    {
+        const auto parsed = parseAutoFetchScope(toCode(scope));
+        REQUIRE(parsed.has_value());
+        REQUIRE(*parsed == scope);
+    }
+
+    REQUIRE(toCode(AutoFetchScope::ActiveRepository) == "active_repository");
+    REQUIRE(toCode(AutoFetchScope::OpenTabs) == "open_tabs");
+    REQUIRE(toCode(AutoFetchScope::AllManaged) == "all_managed");
+    REQUIRE_FALSE(parseAutoFetchScope("").has_value());
+    REQUIRE_FALSE(parseAutoFetchScope("hourly").has_value());
+
+    REQUIRE(clampAutoFetchIntervalMinutes(0) == kMinAutoFetchIntervalMinutes);
+    REQUIRE(clampAutoFetchIntervalMinutes(-5) == kMinAutoFetchIntervalMinutes);
+    REQUIRE(clampAutoFetchIntervalMinutes(12) == 12);
+    REQUIRE(clampAutoFetchIntervalMinutes(5000) == kMaxAutoFetchIntervalMinutes);
 }
 
 TEST_CASE("AppSettings detects when every Home column is hidden", "[unit][settings][appearance]")
@@ -84,11 +110,12 @@ TEST_CASE("Setting keys are unique and namespaced", "[unit][settings][keys]")
     namespace k = gf::settings::bo::keys;
     const std::set<std::string_view> all{
         k::kLanguage, k::kCloneDefaultParentFolder, k::kShowRepositories, k::kShowGroups,
-        k::kShowWorkspaces, k::kMultiSelectScope, k::kLegacyImportDone, k::kDiffMaxLines,
-        k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode, k::kDiffWrapMarkdown,
-        k::kDiffMarkdownPreview, k::kDiffSvgPreview, k::kDiffSidebarSide};
+        k::kShowWorkspaces, k::kMultiSelectScope, k::kShowInlineCommitDescription, k::kLegacyImportDone,
+        k::kDiffMaxLines, k::kDiffDefaultViewMode, k::kDiffDefaultContextLines, k::kDiffWrapCode,
+        k::kDiffWrapMarkdown, k::kDiffMarkdownPreview, k::kDiffSvgPreview, k::kDiffSidebarSide,
+        k::kAutoFetchScope, k::kAutoFetchIntervalMinutes};
 
-    REQUIRE(all.size() == 15);
+    REQUIRE(all.size() == 18);
     for (const auto key : all)
     {
         REQUIRE(key.find('.') != std::string_view::npos);

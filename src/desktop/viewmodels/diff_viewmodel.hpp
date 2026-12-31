@@ -57,6 +57,8 @@ namespace gf::desktop
         Q_PROPERTY(int totalDiffLines READ totalDiffLines NOTIFY diffLoaded)
         Q_PROPERTY(int maxDiffLines READ maxDiffLines WRITE setMaxDiffLines NOTIFY maxDiffLinesChanged)
         Q_PROPERTY(QString currentRevision READ currentRevision NOTIFY diffLoaded)
+        Q_PROPERTY(QString currentScope READ currentScope NOTIFY diffLoaded)
+        Q_PROPERTY(bool canPartialStage READ canPartialStage NOTIFY diffLoaded)
         Q_PROPERTY(int maxLineLength READ maxLineLength NOTIFY diffLoaded)
         Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
         Q_PROPERTY(QVariantList splitOverviewMarkers READ splitOverviewMarkers NOTIFY diffLoaded)
@@ -151,6 +153,11 @@ namespace gf::desktop
         [[nodiscard]] int totalDiffLines() const noexcept { return m_totalDiffLines; }
         [[nodiscard]] int maxDiffLines() const noexcept { return m_maxDiffLines; }
         [[nodiscard]] QString currentRevision() const noexcept { return m_currentRevision; }
+        [[nodiscard]] QString currentScope() const noexcept
+        {
+            return m_currentRevision.isEmpty() ? m_lastScope : QString{};
+        }
+        [[nodiscard]] bool canPartialStage() const noexcept;
         [[nodiscard]] int maxLineLength() const noexcept { return m_maxLineLength; }
         [[nodiscard]] QString viewMode() const noexcept { return m_viewMode; }
         [[nodiscard]] QVariantList splitOverviewMarkers() const noexcept { return m_splitOverviewMarkers; }
@@ -245,6 +252,13 @@ namespace gf::desktop
         /// (error = "noHistory" for lines not committed yet, "unsupported" when lines cannot be resolved).
         Q_INVOKABLE QVariantMap selectionLineRange(const QString& target, int startRow, int endRow,
                                                    int hunkIndex = -1) const;
+        /// Changed line numbers inside the hunk whose header sits at `headerRow` of `target`
+        /// ("inline", "split", "hunk"). Returns {canApply, count, oldLineNumbers, newLineNumbers}.
+        Q_INVOKABLE QVariantMap hunkPatchSelectionForRow(const QString& target, int headerRow) const;
+        /// Changed line numbers inside rows `[startRow, endRow]` of `target` ("inline", "split-left",
+        /// "split-right", "hunk"). Returns {canApply, count, oldLineNumbers, newLineNumbers}.
+        Q_INVOKABLE QVariantMap linesPatchSelection(const QString& target, int startRow, int endRow,
+                                                    int hunkIndex = -1) const;
         Q_INVOKABLE QString extractSelectedText(const QString& target,
                                                 int startRow, int startCol,
                                                 int endRow, int endCol,
