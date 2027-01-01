@@ -865,8 +865,9 @@ namespace gf::infra::git
             posix_spawnattr_t attr;
             ::posix_spawnattr_init(&attr);
             sigset_t defaultSignals;
-            ::sigemptyset(&defaultSignals);
-            ::sigaddset(&defaultSignals, SIGPIPE);
+            // Macros on macOS: a leading "::" does not compile there
+            sigemptyset(&defaultSignals);
+            sigaddset(&defaultSignals, SIGPIPE);
             ::posix_spawnattr_setsigdefault(&attr, &defaultSignals);
             ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF);
             ::posix_spawnattr_setpgroup(&attr, 0);
