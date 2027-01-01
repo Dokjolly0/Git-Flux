@@ -1,0 +1,31 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: GitFlux
+Label: Git Flux
+Suite: stable
+Codename: stable
+Components: main
+Architectures: amd64
+Date: Fri, 01 Jan 2027 11:25:19 +0000
+Description: Git Flux Official Debian & Ubuntu Package Repository
+SHA256:
+ 35569c19fe75b453ae4c642343339a7db73ebf24f97801c05365011648fb9117 1028 Packages
+ 80ff24f42ff1b8cf50273f3c887c815aeac3c91562833e90a0711ecebe17eba6 664 Packages.gz
+MD5Sum:
+ 93faa39dd646ac51624cf3f27b6abd22 1028 Packages
+ 945863bf763ee19f56d825692b517d51 664 Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQGzBAEBCgAdFiEENSACPT+KQE2K/u7OtsKUdtjoOyEFAms3jR8ACgkQtsKUdtjo
+OyEWjAv6Ao7QLOhuB2/rAt3c9B9/007g0fuFE6ta++9VXjBMI3LsKrva6PnU2eq2
+YeZHo9qytNfS+WFJcwrrvLIOA+AsJ6vDTDUxFRI342CdLLmCv0XTR0t4yqf51Uc8
+EcfhC7CgM/uiQgUwLkvYu2nLSD1eGqepg++XdywUbgrkUcaQxsv+1sMYK7lRlrNF
+1VYnZpN23VwJrL/A1WUQl2LrAqxo4QJ6s9lusqAmXT8Mh18uUCXyVQIYzyRjDbqH
+yGY0qMgDBZ0Uh87OfwIBkXRLWvXLfzbN/klXtC8pPow8NqiEk/Vjv9XnzYVGp2ff
+UxKnGPs6ts01Iguc4+AoJGAjTzgdno23Vzp9RcUbXtafuIJxsaX4HIXjXslprxeX
+QW5NmGGuq7Pd/WL3uJzDiBLecXeAOmoxvhN9GXUukRm/ceQ6VHqKdym4F0uFVt5L
+koJO4TH7kUO9/pTER9VCd4R/wMCFdtX9sPCG+iXYTv0ps5/CeQMlx1vBRSWDgbJF
+y/xmnovu
+=gJKH
+-----END PGP SIGNATURE-----
