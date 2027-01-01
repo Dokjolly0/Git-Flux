@@ -67,13 +67,13 @@ TEST_CASE("Packaging manifests and scripts stay aligned with CMakeLists.txt proj
     CHECK(rcText.find("\"ProductVersion\", \"" + versionDot4 + "\\0\"") != std::string::npos);
 
     // WinGet manifests
-    CHECK(extractFirstMatch(readTextFile(root / "packaging/winget/GitFlux.GitFlux.yaml"),
+    CHECK(extractFirstMatch(readTextFile(root / "packaging/winget/Dokjolly0.GitFlux.yaml"),
                             R"(PackageVersion:\s+([0-9]+\.[0-9]+\.[0-9]+))") == version);
-    const std::string wingetInstaller = readTextFile(root / "packaging/winget/GitFlux.GitFlux.installer.yaml");
+    const std::string wingetInstaller = readTextFile(root / "packaging/winget/Dokjolly0.GitFlux.installer.yaml");
     CHECK(extractFirstMatch(wingetInstaller, R"(PackageVersion:\s+([0-9]+\.[0-9]+\.[0-9]+))") == version);
     CHECK(wingetInstaller.find("/v" + version + "/git-flux-" + version + "-windows-x64.zip") != std::string::npos);
 
-    const std::string wingetLocale = readTextFile(root / "packaging/winget/GitFlux.GitFlux.locale.en-US.yaml");
+    const std::string wingetLocale = readTextFile(root / "packaging/winget/Dokjolly0.GitFlux.locale.en-US.yaml");
     CHECK(extractFirstMatch(wingetLocale, R"(PackageVersion:\s+([0-9]+\.[0-9]+\.[0-9]+))") == version);
     CHECK(wingetLocale.find("/releases/tag/v" + version) != std::string::npos);
 

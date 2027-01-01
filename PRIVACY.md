@@ -2,9 +2,9 @@
 
 Effective date: 31 December 2026
 
-This policy covers the Git Flux desktop application (package `GitFlux.GitFlux`), published by Dokjolly0 at
-<https://github.com/Dokjolly0/Git-Flux>. It explains what the application stores, how it handles credentials, and
-what it sends over the network.
+This policy covers the Git Flux desktop application (WinGet package `Dokjolly0.GitFlux`, or `GitFlux.GitFlux` for
+version 0.4.0), published by Dokjolly0 at <https://github.com/Dokjolly0/Git-Flux>. It explains what the application
+stores, how it handles credentials, and what it sends over the network.
 
 ## Summary
 

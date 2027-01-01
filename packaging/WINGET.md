@@ -9,13 +9,13 @@ Package Manager (`microsoft/winget-pkgs`).
 
 | Campo                   | Valore                           |
 |-------------------------|----------------------------------|
-| **PackageIdentifier**   | `GitFlux.GitFlux`                |
+| **PackageIdentifier**   | `Dokjolly0.GitFlux`              |
 | **InstallerType**       | `zip` (portable)                 |
 | **NestedInstallerType** | `portable`                       |
 | **Target Architecture** | `x64`                            |
 | **Executable**          | `git_flux.exe`                   |
 | **Command Alias**       | `git-flux`                       |
-| **Install Command**     | `winget install GitFlux.GitFlux` |
+| **Install Command**     | `winget install Dokjolly0.GitFlux` |
 
 Nelle GitHub Releases ufficiali sono distribuiti due formati per Windows:
 
@@ -25,9 +25,9 @@ Nelle GitHub Releases ufficiali sono distribuiti due formati per Windows:
 
 I file manifest inclusi in questa directory seguono lo standard **WinGet Manifest Schema v1.28.0**:
 
-- `GitFlux.GitFlux.yaml`: Manifest della versione
-- `GitFlux.GitFlux.installer.yaml`: Configurazione dell'installer ZIP portable e mappatura dell'eseguibile
-- `GitFlux.GitFlux.locale.en-US.yaml`: Metadati, descrizione, licenza e URL ufficiali
+- `Dokjolly0.GitFlux.yaml`: Manifest della versione
+- `Dokjolly0.GitFlux.installer.yaml`: Configurazione dell'installer ZIP portable e mappatura dell'eseguibile
+- `Dokjolly0.GitFlux.locale.en-US.yaml`: Metadati, descrizione, licenza e URL ufficiali
 
 ---
 
@@ -51,8 +51,13 @@ Per abilitare il rilascio automatico continuo su WinGet sono necessari due passa
 
 ### 1. Primo inserimento su `microsoft/winget-pkgs`
 
-Poiché `winget-releaser` aggiorna pacchetti già presenti nel catalogo comunitario, la prima versione (`0.1.0`) deve
-essere approvata una volta nel repository `microsoft/winget-pkgs`.
+Poiché `winget-releaser` aggiorna pacchetti già presenti nel catalogo comunitario, la prima versione con l'ID
+`Dokjolly0.GitFlux` (`0.5.0`) deve essere approvata una volta nel repository `microsoft/winget-pkgs`. Fino ad allora il
+job `publish-winget` non può pubblicare.
+
+> **Cambio di ID:** la `0.4.0` è stata pubblicata come `GitFlux.GitFlux`. Per WinGet l'ID nuovo è un pacchetto nuovo:
+> dopo l'approvazione di `Dokjolly0.GitFlux` va aperta una seconda PR che rimuove `manifests/g/GitFlux/GitFlux/`. Chi ha
+> installato il vecchio pacchetto deve disinstallarlo e installare quello nuovo.
 
 È possibile effettuare il primo submit in due modi:
 
@@ -64,18 +69,18 @@ Da una macchina Windows con terminale PowerShell:
 # Installa wingetcreate se non presente
 winget install wingetcreate
 
-# Invia la prima release
-wingetcreate new https://github.com/dokjolly/GitFlux/releases/download/v0.1.0/git-flux-0.1.0-windows-x64.zip
+# Invia la prima release con il nuovo ID
+wingetcreate new https://github.com/Dokjolly0/Git-Flux/releases/download/v0.5.0/git-flux-0.5.0-windows-x64.zip
 ```
 
-Segui le istruzioni interattive impostando l'ID `GitFlux.GitFlux`. `wingetcreate` creerà la PR per te.
+Segui le istruzioni interattive impostando l'ID `Dokjolly0.GitFlux`. `wingetcreate` creerà la PR per te.
 
 #### Opzione B — Tramite PR manuale
 
 1. Esegui un fork di [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
-2. Crea la cartella `manifests/g/GitFlux/GitFlux/0.1.0/`.
+2. Crea la cartella `manifests/d/Dokjolly0/GitFlux/0.5.0/`.
 3. Copia i tre file di `packaging/winget/` al suo interno.
-4. Sostituisci `InstallerSha256` in `GitFlux.GitFlux.installer.yaml` con l'hash calcolato presente in `SHA256SUMS.txt`
+4. Sostituisci `InstallerSha256` in `Dokjolly0.GitFlux.installer.yaml` con l'hash calcolato presente in `SHA256SUMS.txt`
    della release.
 5. Apri la Pull Request verso `microsoft/winget-pkgs:master`.
 

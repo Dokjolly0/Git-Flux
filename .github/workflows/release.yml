@@ -455,7 +455,7 @@ jobs:
         if: steps.check_conditions.outputs.should_publish == 'true'
         uses: vedantmgoyal9/winget-releaser@v2
         with:
-          identifier: GitFlux.GitFlux
+          identifier: Dokjolly0.GitFlux
           token: ${{ secrets.WINGET_TOKEN }}
           installers-regex: 'windows-x64\.zip$'
           release-tag: ${{ needs.publish-release.outputs.tag_name }}

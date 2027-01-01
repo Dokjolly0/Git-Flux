@@ -389,7 +389,7 @@ sudo apt update &amp;&amp; sudo apt install -y git-flux
       <h2>🪟 Windows Package Manager (WinGet)</h2>
       <div class="code-block" id="block-winget">
         <button class="copy-btn" onclick="copyCode('block-winget')">Copy</button>
-winget install GitFlux.GitFlux
+winget install Dokjolly0.GitFlux
       </div>
     </div>
 
