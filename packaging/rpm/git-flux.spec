@@ -1,5 +1,5 @@
 Name:           git-flux
-Version:        0.4.0
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Git Flux — Modern local-first desktop Git client
 
@@ -52,6 +52,9 @@ conflict resolution, stash management, and multi-repository workspaces.
 %{_datadir}/metainfo/com.gitflux.GitFlux.metainfo.xml
 
 %changelog
+* Fri Jan 01 2027 GitFlux Team <support@gitflux.org> - 0.5.0-1
+- History Cleanup plugin (git-filter-repo), hunk and line staging, background auto-fetch, avatars from the remote's server, layout presets by section, Code Statistics exclusions and views
+
 * Sat Dec 12 2026 GitFlux Team <support@gitflux.org> - 0.4.0-1
 - Qt 6.12 LTS, Linux packages with Qt bundled, terminal history and preferences, multi-line commands, Gitleaks scan options and finding inspection
 

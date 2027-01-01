@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: Dokjolly0.GitFlux
-PackageVersion: 0.4.0
+PackageVersion: 0.5.0
 PackageLocale: en-US
 Publisher: Dokjolly0
 PublisherUrl: https://github.com/Dokjolly0/Git-Flux
@@ -24,6 +24,6 @@ Tags:
   - gui
   - desktop
   - source-control
-ReleaseNotesUrl: https://github.com/Dokjolly0/Git-Flux/releases/tag/v0.4.0
+ReleaseNotesUrl: https://github.com/Dokjolly0/Git-Flux/releases/tag/v0.5.0
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

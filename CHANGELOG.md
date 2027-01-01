@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
 ### Added
 
 - **History Cleanup with git-filter-repo**, the fifth official plugin (*Plugins → History Cleanup...*):
@@ -73,7 +75,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Layouts and presets from a newer version are kept as they are, and *Use the shared layout* is the only way to
     replace them.
 
+- **Background auto-fetch** in Settings, off by default: fetches the active repository, the open tabs or every managed
+  repository at a chosen interval (1 minute to 24 hours, 5 minutes by default). A repository that keeps failing is
+  tried less often.
+
+- **Custom avatar** in *Settings → Commits*: an image shown for the commits of the e-mail addresses you list (`*`
+  matches any text), even with online avatars off.
+
+- **Inline commit description** in *Settings → Commits*, off by default: shows the commit description next to its title
+  in the commit list.
+
 ### Changed
+
+- **Commit avatars** come from the server of the repository's remote (GitHub, GitLab, Gitea/Forgejo, Bitbucket) and
+  from the accounts of your saved profiles, using the token saved for each server. The e-mail search on GitHub and the
+  direct Gravatar lookup are gone.
+  - **Online avatars are now on by default**; a choice already saved is kept. They can be turned off in
+    *Settings → Commits*.
+
+- **WinGet:** the package ID is now `Dokjolly0.GitFlux`. To move from `GitFlux.GitFlux` (0.4.0), uninstall it and
+  install the new one.
 
 - **Code Statistics:** Tokei now runs on `.` inside the repository, so exclusion patterns holding a `/` match from the
   repository root as in `.gitignore` (with an absolute path Tokei ignored them).
