@@ -344,6 +344,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.release_info.outputs.tag_name }}
+      app_version: ${{ steps.release_info.outputs.app_version }}
 
     steps:
       - name: Checkout Code
@@ -364,18 +365,19 @@ jobs:
       - name: Determine Release Tag and Name
         id: release_info
         run: |
+          APP_VERSION="$(bash scripts/package/read_version.sh)"
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
             RELEASE_NAME="Git Flux ${TAG_NAME}"
             PRERELEASE="false"
           else
             SHORT_SHA=$(git rev-parse --short HEAD)
-            APP_VERSION="$(bash scripts/package/read_version.sh)"
             TAG_NAME="v${APP_VERSION}-build.${{ github.run_number }}"
             RELEASE_NAME="Git Flux v${APP_VERSION} (Build ${{ github.run_number }} - ${SHORT_SHA})"
             PRERELEASE="false"
           fi
           echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT
+          echo "app_version=${APP_VERSION}" >> $GITHUB_OUTPUT
           echo "release_name=${RELEASE_NAME}" >> $GITHUB_OUTPUT
           echo "prerelease=${PRERELEASE}" >> $GITHUB_OUTPUT
 
@@ -416,46 +418,55 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Every release reaches this job, including repeated builds of one version from main:
+      # a version is submitted only if WinGet does not have it and no PR for it is open.
       - name: Evaluate Publication Conditions
         id: check_conditions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          PACKAGE_ID: Dokjolly0.GitFlux
+          PACKAGE_PATH: manifests/d/Dokjolly0/GitFlux
+          APP_VERSION: ${{ needs.publish-release.outputs.app_version }}
         run: |
-          IS_TAG="false"
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            IS_TAG="true"
+          skip() {
+            echo "$1"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [ -z "$WINGET_TOKEN" ]; then
+            skip "::warning::WINGET_TOKEN is not set: see packaging/WINGET.md."
           fi
 
-          IS_DISPATCH="false"
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            IS_DISPATCH="true"
+          # Only a 404 means "not in the catalog": any other API error fails the job.
+          if ! VERSIONS="$(gh api "repos/microsoft/winget-pkgs/contents/${PACKAGE_PATH}" --jq '.[].name' 2>api_error.txt)"; then
+            if grep -q 'HTTP 404' api_error.txt; then
+              skip "::warning::${PACKAGE_ID} is not in WinGet yet: its first version needs a manual PR, see packaging/WINGET.md."
+            fi
+            cat api_error.txt >&2
+            exit 1
+          fi
+          if grep -Fxq -- "$APP_VERSION" <<< "$VERSIONS"; then
+            skip "::notice::${PACKAGE_ID} ${APP_VERSION} is already in WinGet."
           fi
 
-          HAS_TOKEN="false"
-          if [ -n "${{ secrets.WINGET_TOKEN }}" ]; then
-            HAS_TOKEN="true"
+          OPEN_PRS="$(gh pr list --repo microsoft/winget-pkgs --state open \
+            --search "${PACKAGE_ID} ${APP_VERSION} in:title" --json url --jq 'map(.url) | join(" ")')"
+          if [ -n "$OPEN_PRS" ]; then
+            skip "::notice::A PR for ${PACKAGE_ID} ${APP_VERSION} is already open: ${OPEN_PRS}"
           fi
 
-          echo "is_tag=${IS_TAG}" >> $GITHUB_OUTPUT
-          echo "is_dispatch=${IS_DISPATCH}" >> $GITHUB_OUTPUT
-          echo "has_token=${HAS_TOKEN}" >> $GITHUB_OUTPUT
-
-          if [ "$IS_TAG" != "true" ] && [ "$IS_DISPATCH" != "true" ]; then
-            echo "ℹ️ Push su branch '${{ github.ref_name }}' rilevato (non un tag di release)."
-            echo "ℹ️ La pubblicazione su WinGet (microsoft/winget-pkgs) è attiva per i tag ufficiali (es: 'git tag v0.1.0 && git push origin v0.1.0') oppure tramite avvio manuale con 'Run workflow' dalla tab Actions."
-            echo "should_publish=false" >> $GITHUB_OUTPUT
-          elif [ "$HAS_TOKEN" != "true" ]; then
-            echo "::warning::Il secret WINGET_TOKEN non è ancora configurato nei Secret di GitHub."
-            echo "::notice::Per abilitare la pubblicazione automatica su WinGet, configura WINGET_TOKEN seguendo le istruzioni in packaging/winget/README.md."
-            echo "should_publish=false" >> $GITHUB_OUTPUT
-          else
-            echo "✔ Condizioni soddisfatte: avvio pubblicazione WinGet per tag '${{ needs.publish-release.outputs.tag_name }}'."
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-          fi
+          echo "Submitting ${PACKAGE_ID} ${APP_VERSION} to WinGet."
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Publish to microsoft/winget-pkgs via winget-releaser
         if: steps.check_conditions.outputs.should_publish == 'true'
         uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: Dokjolly0.GitFlux
+          # Without it the version would be the tag, e.g. 0.5.0-build.38
+          version: ${{ needs.publish-release.outputs.app_version }}
           token: ${{ secrets.WINGET_TOKEN }}
           installers-regex: 'windows-x64\.zip$'
           release-tag: ${{ needs.publish-release.outputs.tag_name }}

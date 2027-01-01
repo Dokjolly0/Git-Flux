@@ -35,7 +35,9 @@ I file manifest inclusi in questa directory seguono lo standard **WinGet Manifes
 
 La pipeline in `.github/workflows/release.yml` include il job automatico `publish-winget`:
 
-1. Viene eseguito al rilascio di ogni tag (`v*`) o su trigger manuale (`workflow_dispatch`).
+1. Viene eseguito dopo ogni GitHub Release: push su `main`, tag `v*` o `workflow_dispatch` con `dry_run` disattivato.
+   Salta la pubblicazione se il pacchetto non è ancora nel catalogo, se la versione c'è già o se ha già una PR aperta:
+   le build ripetute della stessa versione non aprono altre PR.
 2. Individua l'archivio `git-flux-<version>-windows-x64.zip` caricato nella GitHub Release.
 3. Utilizza [`vedantmgoyal9/winget-releaser@v2`](https://github.com/vedantmgoyal9/winget-releaser) (basato su
    **Komac**).
@@ -81,7 +83,7 @@ Segui le istruzioni interattive impostando l'ID `Dokjolly0.GitFlux`. `wingetcrea
 2. Crea la cartella `manifests/d/Dokjolly0/GitFlux/0.5.0/`.
 3. Copia i tre file di `packaging/winget/` al suo interno.
 4. Sostituisci `InstallerSha256` in `Dokjolly0.GitFlux.installer.yaml` con l'hash calcolato presente in `SHA256SUMS.txt`
-   della release.
+   della release. In `InstallerUrl` e `ReleaseNotesUrl` usa il tag reale della release (es. `v0.5.0-build.38`).
 5. Apri la Pull Request verso `microsoft/winget-pkgs:master`.
 
 ---
@@ -102,5 +104,4 @@ Per consentire a GitHub Actions di aprire le PR automatiche per ogni futura vers
     - Nome: `WINGET_TOKEN`.
     - Valore: Incolla il PAT generato.
 
-Da questo momento, ogni nuovo tag `v*` pubblicato genererà istantaneamente la PR di aggiornamento su WinGet in
-automatico!
+Da questo momento, ogni release con un nuovo numero di versione genererà in automatico la PR di aggiornamento su WinGet.
